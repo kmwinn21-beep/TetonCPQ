@@ -1433,10 +1433,13 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
   .bc-ls-two .bc-ls-col + .bc-ls-col { border-left: 0; padding-left: 0; border-top: 1px solid var(--bc-line); padding-top: 8px; margin-top: 8px; }
 }
 @media (prefers-reduced-motion: reduce) { .bc-ls-two .bc-ls-col + .bc-ls-col { animation: none; } }
-/* The pilot communities table's one-time line: gone (no gap) once removed. */
-.bc-csub-once:empty, .bc-csub-once:not(:has(:not([hidden]))) { display: none; }
 /* Compact tables: only the main row values; the lines under them (places, notes, math) are hidden so rows close up. */
 .bc-tbl table[data-compact] td small:not(.bc-keep),
 .bc-tbl table[data-compact] td .bc-csub,
 .bc-tbl table[data-compact] td .bc-site-note { display: none !important; }
 .bc-tbl table[data-compact] td.bc-op-strong small { display: inline !important; }
+/* Pilot communities table: the one-time line under each pilot cost needs the room; tighter cells keep it in the card. */
+.bc-pilot-comm.bc-hrs th, .bc-pilot-comm.bc-hrs td { padding-left: 10px; padding-right: 10px; }
+.bc-pilot-comm.bc-hrs th:first-child, .bc-pilot-comm.bc-hrs td:first-child { padding-left: 16px; }
+.bc-pilot-comm.bc-hrs th:last-child, .bc-pilot-comm.bc-hrs td:last-child { padding-right: 16px; }
+.bc-pilot-comm td.bc-big small { font-size: 10.5px; }

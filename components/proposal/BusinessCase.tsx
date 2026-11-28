@@ -2104,7 +2104,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     execPilot = { name: pilotName, beds: sum(pilotSites.map((x) => { const b = beds(x.dc); return b.il + b.al + b.mc + b.snf; })), total: pilotTotal, months, install: pilotOneTime, monthly: pilotMonthlyTotal };
     const pvars = { ...vars, pilot: pilotName, months: String(months), term: String(term) };
     pilotCommunityTable = (id: string, name: string, heading?: React.ReactNode) => (
-          <div className={`bc-card bc-tbl bc-hrs bc-pilot-tbl ${heading ? 'bc-tbl-headed' : ''}`}>
+          <div className={`bc-card bc-tbl bc-hrs bc-pilot-tbl bc-pilot-comm ${heading ? 'bc-tbl-headed' : ''}`}>
             {heading && <div className="bc-tbl-head">{heading}</div>}
             <RTable>
               <thead>
@@ -2129,20 +2129,16 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <td className="bc-m">
                         <CommunityName index={i}>{d.perCommunity[i].name}</CommunityName>
                         <span className="bc-csub">{d.perCommunity[i].detail && <small>{d.perCommunity[i].detail}</small>}<MissingPlanPill communityId={dc.id} name={d.perCommunity[i].name} /></span>
-                        {/* The community's one-time charges (after credits): removable per row; the wording is shared. */}
-                        {(
-                          <span className="bc-csub bc-csub-once">
-                            <V k={`bc.pilot.once.${dc.id}`} label={`One-time cost · ${d.perCommunity[i].name}`}>
-                              <small><T k="bc.pilot.once" d="One-time: {amount}" v={{ amount: usd(once) }} /></small>
-                            </V>
-                          </span>
-                        )}
                       </td>
                       <td>{count(b.al)}</td>
                       <td>{count(b.mc)}</td>
                       <td>{count(b.snf)}</td>
                       <td>{usd(sum(fees.map((l) => l.qty * l.unitNet)))}</td>
-                      <td className="bc-hl bc-big">{usd(cost)}</td>
+                      <td className="bc-hl bc-big">
+                        {usd(cost)}
+                        {/* The community's one-time charges (after credits), as on the investment page's community table. */}
+                        <small><V k={`bc.pilot.once.${dc.id}`} label={`One-time cost · ${d.perCommunity[i].name}`}><T k="bc.pilot.once" d="({amount} one-time)" v={{ amount: usd(once) }} /></V></small>
+                      </td>
                     </tr>
                   );
                 })}
@@ -2152,7 +2148,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   <td>{count(sum(pilotSites.map((x) => beds(x.dc).mc)))}</td>
                   <td>{count(sum(pilotSites.map((x) => beds(x.dc).snf)))}</td>
                   <td>{usd(pilotMonthlyTotal)}</td>
-                  <td className="bc-hl bc-big">{usd(pilotTotal)}</td>
+                  <td className="bc-hl bc-big">
+                    {usd(pilotTotal)}
+                    <small><V k="bc.pilot.once.total" label="One-time cost · pilot total"><T k="bc.pilot.once" d="({amount} one-time)" v={{ amount: usd(pilotOneTime) }} /></V></small>
+                  </td>
                 </tr>
               </RTbody>
             </RTable>
