@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agreement Emails</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1E2228; --body:#4A5260; --muted:#8A919C; --line:#ECEEF1; --coral:#D9553F; --cream:#F4F1EC; --blue:#1F5FB5; --app:#F7F4EE; --appline:#E7E2D9; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 920px; margin: 0; }
+  .intro b { color: #fff; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #D3D6DA; background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; overflow: hidden; }
+  table.t th { text-align: left; color: #fff; font-size: 11.5px; padding: 9px 10px; border-bottom: 1px solid #3A3E45; white-space: nowrap; }
+  table.t td { padding: 9px 10px; border-bottom: 1px solid #2E3238; vertical-align: top; line-height: 1.5; }
+  table.t td b { color: #fff; }
+  .scroll { overflow-x: auto; }
+  .tag { display: inline-block; border-radius: 5px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .t-have { background: #23402F; color: #8FD3A6; } .t-new { background: #3B2F52; color: #C7B3F5; } .t-opt { background: #44391F; color: #F2C98F; }
+  /* email cards */
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 16px; margin-top: 12px; }
+  @media (max-width: 400px) { .grid { grid-template-columns: minmax(0,1fr); } }
+  .mail { background: var(--cream); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); color: var(--ink); display: flex; flex-direction: column; }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: var(--muted); }
+  .mh b { display: block; color: var(--ink); font-size: 13px; margin-bottom: 2px; line-height: 1.35; }
+  .mh .num { float: right; font: 800 10px Inter; color: #fff; background: var(--ink); border-radius: 99px; padding: 2px 7px; margin-left: 6px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px 18px 16px; flex: 1; }
+  .logo { font: 700 14px Inter; display: flex; align-items: center; gap: 6px; }
+  .logo i { width: 16px; height: 16px; border-radius: 99px; background: var(--ink); display: inline-block; }
+  .eb { font: 800 9px Inter; letter-spacing: 2px; text-transform: uppercase; color: var(--coral); margin: 14px 0 4px; }
+  .h { font: 600 17px/1.25 Inter; margin: 0; }
+  .p { font: 400 12.5px/1.55 Inter; color: var(--body); margin: 7px 0 0; }
+  .box { border: 1px solid var(--line); border-radius: 10px; margin-top: 12px; font-size: 12px; }
+  .row { display: flex; gap: 8px; padding: 9px 11px; border-top: 1px solid var(--line); align-items: flex-start; }
+  .row:first-child { border-top: 0; }
+  .row b { display: block; font-size: 12.5px; } .row small { color: var(--body); }
+  .row .sp { flex: 1; }
+  .pill { border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 600; white-space: nowrap; }
+  .p-turn { background: #FDE3DD; color: #B23A26; } .p-teton { background: #EEF5FE; color: var(--blue); } .p-final { background: #DDF3E5; color: #256B41; }
+  .chip { display: inline-block; border-radius: 7px; padding: 3px 7px; margin: 5px 4px 0 0; font: 600 11px Inter; }
+  .quote { margin-top: 10px; background: #FBF8F3; border-left: 3px solid var(--coral); border-radius: 10px; padding: 9px 11px; font-size: 12px; color: #2A2F36; }
+  .quote small { display: block; font: 700 9.5px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin-bottom: 2px; }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: var(--ink); color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .after { margin-top: 12px; background: #F6F7F9; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: var(--body); line-height: 1.5; }
+  .who { padding: 10px 14px 12px; font-size: 11.5px; color: #5A6270; line-height: 1.5; border-top: 1px solid #E7E2D9; }
+  .who b { color: var(--ink); }
+  /* editor */
+  .app { background: var(--app); color: var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); margin-top: 12px; }
+  .apptop { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--appline); flex-wrap: wrap; background: #fff; }
+  .apptop h1 { margin: 0; font-size: 20px; font-weight: 600; }
+  .seg { display: inline-flex; background: #F1EEE8; border-radius: 9px; padding: 3px; gap: 2px; }
+  .seg span { padding: 6px 12px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: var(--ink); color: #fff; }
+  .ed { display: grid; grid-template-columns: 260px minmax(0,1fr) minmax(0,1fr); min-height: 760px; }
+  @media (max-width: 1100px) { .ed { grid-template-columns: 220px minmax(0,1fr); } .ed .pv { grid-column: 1 / -1; border-left: 0; border-top: 1px solid var(--appline); } }
+  @media (max-width: 720px) { .ed { grid-template-columns: minmax(0,1fr); } .ed .ls { border-right: 0; border-bottom: 1px solid var(--appline); } }
+  .ls { border-right: 1px solid var(--appline); padding: 12px; background: #FBF9F5; }
+  .ls .g { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 12px 4px 6px; }
+  .ls .it { display: flex; align-items: center; gap: 8px; padding: 8px 9px; border-radius: 9px; font-size: 12.5px; margin-bottom: 2px; }
+  .ls .it.on { background: #fff; box-shadow: 0 0 0 1px var(--appline); font-weight: 600; }
+  .ls .it small { margin-left: auto; font-size: 10px; font-weight: 700; color: var(--muted); }
+  .sw { width: 28px; height: 16px; border-radius: 99px; background: var(--ink); position: relative; flex: none; }
+  .sw::after { content: ''; position: absolute; top: 2px; left: 14px; width: 12px; height: 12px; border-radius: 99px; background: #fff; }
+  .sw.off { background: #D5CFC5; } .sw.off::after { left: 2px; }
+  .fm { padding: 16px 18px; border-right: 1px solid var(--appline); }
+  .fm h3 { margin: 0; font-size: 16px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .fm .meta { font-size: 11.5px; color: var(--muted); margin: 3px 0 12px; }
+  .fl { display: block; font: 600 11.5px Inter; color: #3A3F47; margin-top: 12px; }
+  .fl small { font-weight: 400; color: var(--muted); }
+  .in { margin-top: 4px; background: #fff; border: 1px solid #DCD6CC; border-radius: 9px; padding: 8px 10px; font-size: 12.5px; line-height: 1.5; min-height: 36px; }
+  .in.ta { min-height: 64px; }
+  .var { display: inline-block; background: #EEF5FE; color: var(--blue); border: 1px solid #CFE0F7; border-radius: 6px; padding: 0 5px; font-size: 11.5px; font-weight: 600; margin: 0 1px; }
+  .vars { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .vars span { background: #fff; border: 1px dashed #CFE0F7; color: var(--blue); border-radius: 6px; padding: 2px 7px; font-size: 11px; font-weight: 600; }
+  .auto { margin-top: 12px; border: 1px dashed #D5CFC5; border-radius: 10px; padding: 9px 11px; font-size: 12px; color: var(--muted); background: #FBFAF7; }
+  .auto b { color: #3A3F47; }
+  .acts { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; align-items: center; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; min-height: 36px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.line { background: #fff; border: 1px solid var(--appline); color: var(--ink); } .btn.ghost { background: none; color: #5A6270; }
+  .pv { padding: 16px 18px; background: #fff; border-left: 0; }
+  .pvh { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .pvh b { font-size: 14px; }
+  .sel { border: 1px solid #DCD6CC; border-radius: 8px; padding: 5px 8px; font-size: 12px; background: #fff; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Agreement emails to the prospect</h2>
+  <p class="intro">Every moment in the negotiation where someone on the prospect's side needs to know something or act. Two templates exist today (<b>documents sent</b> and <b>Teton responded</b>), previewed and test-sent from the workspace's ✉ Test email; none go out on their own yet. Below: the full set, then an <b>Emails</b> tab on the Templates page where admins edit them.</p>
+
+  <h2 class="sec">When the prospect gets an email</h2>
+  <div class="scroll"><table class="t" style="min-width:900px">
+    <thead><tr><th>#</th><th>Email</th><th>Sent when</th><th>Who gets it</th><th>Notes</th><th></th></tr></thead>
+    <tbody>
+      <tr><td>1</td><td><b>Documents ready to review</b></td><td>Teton sends a document's round 1 (several sent together → one email)</td><td>The people ticked in the Send dialog</td><td>Lists each document; Teton's note as a quote. Also used for round 1 after a start over (worded "the new MSA").</td><td><span class="tag t-have">Template exists</span></td></tr>
+      <tr><td>2</td><td><b>Teton responded to your changes</b></td><td>Teton sends a round answering the prospect's redlines</td><td>The people ticked in the Send dialog</td><td>Accepted / not accepted / Teton edits tally, not-accepted changes with Teton's shared notes, the other documents' state.</td><td><span class="tag t-have">Template exists</span></td></tr>
+      <tr><td>3</td><td><b>You've been given access</b></td><td>Someone is added: by Teton (People panel or Send dialog) or invited by their signatory</td><td>The new person</td><td>Who added them, what they can do (View, Comment, Upload, Lead reviewer), how to sign in to the link.</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>4</td><td><b>Review requested</b></td><td>An uploader asks a lead reviewer to check their redlines first</td><td>That lead reviewer</td><td>The uploader's note; buttons go to the review. Prospect-side only: Teton never gets a copy.</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>5</td><td><b>Your redlines were sent back</b></td><td>A lead reviewer sends an uploader's redlines back</td><td>The uploader</td><td>The lead's note. Prospect-side only.</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>6</td><td><b>Redlines sent to Teton</b></td><td>Someone on their side sends redlines to Teton</td><td>Their other lead reviewers and uploaders (not the sender)</td><td>Keeps the client's team in the loop: who sent which document. Optional (decision 2).</td><td><span class="tag t-opt">Optional</span></td></tr>
+      <tr><td>7</td><td><b>Teton replied</b></td><td>Teton adds a note "the prospect sees" on a change or round, outside a response round</td><td>Everyone with Comment access or above</td><td>Batched like the proposal comment emails (one email per few minutes, several replies grouped).</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>8</td><td><b>A document is final</b></td><td>Teton marks a document final</td><td>Everyone with agreement access</td><td>Download link for the clean file; what's still open on the other documents.</td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>9</td><td><b>Agreement signed</b></td><td>Teton marks the agreement signed</td><td>Everyone with agreement access</td><td>Thank-you, the finals zip, what happens next (kick-off). </td><td><span class="tag t-new">New</span></td></tr>
+      <tr><td>10</td><td><b>Teton started a document over</b></td><td>Teton starts one document or the whole agreement over</td><td>Everyone with agreement access</td><td>The reason; the earlier version stays under Previous versions (if shared). The new draft arrives with email 1.</td><td><span class="tag t-new">New</span></td></tr>
+    </tbody>
+  </table></div>
+  <p style="font-size:12px;color:#A9AEB6;margin:8px 2px 0">Not emailed: anything Teton does that the prospect doesn't see (Teton-only notes, unsent rounds, decisions before Teton's response), renames, documents added or marked not needed (they show up in the next email 1 or 2).</p>
+
+  <h2 class="sec">The emails (sample deal: ABC Senior Living, rep Kevin Winn)</h2>
+  <div class="grid">
+    <!-- 1 -->
+    <div class="mail"><div class="mh"><span class="num">1</span><b>Your agreement with Teton is ready to review: MSA and Order Form</b>Kevin Winn · Teton · to Dana Lee</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Your agreement documents are ready</p>
+        <p class="p">Hi Dana, Kevin sent the Master Services Agreement and the Order Form for your review. Each one moves on its own.</p>
+        <div class="box"><div class="row"><span class="sp"><b>Master Services Agreement</b><small>Round 1 · ready for your review</small></span><span class="pill p-turn">Your turn</span></div><div class="row"><span class="sp"><b>Order Form</b><small>Round 1 · ready for your review</small></span><span class="pill p-turn">Your turn</span></div></div>
+        <span class="cta">Review the agreement</span><div class="after"><b>Two ways to respond.</b> Accept a document as it is, or redline it in Word with Track Changes on and upload it.</div></div>
+      <div class="who"><b>Editable:</b> subject, opening line, the "two ways" note, button. <b>Automatic:</b> the document list.</div></div>
+    <!-- 2 -->
+    <div class="mail"><div class="mh"><span class="num">2</span><b>Teton responded to your MSA changes</b>Kevin Winn · Teton · to Dana Lee, Alex Smith</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Teton responded to your changes</p>
+        <p class="p">Hi Dana, Kevin reviewed the MSA you sent (round 2). Here's where it stands.</p>
+        <div class="box"><div class="row"><span class="sp"><b>Master Services Agreement</b><small>Round 3 · Teton's response to your round 2</small><br><span class="chip" style="background:#DDF3E5;color:#256B41">3 accepted</span><span class="chip" style="background:#F8E1DC;color:#9A2E1C">1 not accepted</span><span class="chip" style="background:#EDE7FA;color:#5B3FA8">1 Teton edit</span></span><span class="pill p-turn">Your turn again</span></div><div class="row"><span class="sp" style="color:var(--muted)"><b style="color:#5A6270">Order Form</b>✓ Final</span></div></div>
+        <span class="cta">See Teton's response</span></div>
+      <div class="who"><b>Editable:</b> subject, opening line, the "happy with it?" note, button. <b>Automatic:</b> tally, not-accepted list, other documents.</div></div>
+    <!-- 3 -->
+    <div class="mail"><div class="mh"><span class="num">3</span><b>You've been given access to the ABC Senior Living agreement</b>Kevin Winn · Teton · to Priya Rao</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">You can now review the agreement</p>
+        <p class="p">Hi Priya, Kevin added you to the agreement between ABC Senior Living and Teton.</p>
+        <div class="box"><div class="row"><span class="sp"><b>What you can do: Upload</b><small>Read the documents, comment, and upload redlined Word files (send them to Teton, or to a lead reviewer first).</small></span></div></div>
+        <span class="cta">Open the agreement</span><div class="after">Sign in with this email: <b>priya@abcsenior.com</b>. We'll email you a 6-digit code to confirm it's you.</div></div>
+      <div class="who"><b>Invited by their signatory:</b> "Dana Lee invited you…" (Teton's name stays the sender). <b>Automatic:</b> the access description.</div></div>
+    <!-- 4 -->
+    <div class="mail"><div class="mh"><span class="num">4</span><b>Alex Smith asked you to review the MSA redlines</b>Teton Agreements · to Dana Lee</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Review requested</p>
+        <p class="p">Hi Dana, Alex Smith uploaded redlines to the Master Services Agreement and asked you to check them before they go to Teton.</p>
+        <div class="quote"><small>A note from Alex</small>Two changes on term and payment. Please check before it goes over.</div>
+        <span class="cta">Review the redlines</span><div class="after">Send them to Teton as they are, send them back to Alex with a note, or upload your own version. Teton doesn't see them until they're sent.</div></div>
+      <div class="who"><b>Sender:</b> "Teton Agreements" (not the rep: this one is between their own people).</div></div>
+    <!-- 5 -->
+    <div class="mail"><div class="mh"><span class="num">5</span><b>Dana Lee sent your MSA redlines back</b>Teton Agreements · to Alex Smith</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Your redlines were sent back</p>
+        <p class="p">Hi Alex, Dana Lee reviewed your redlines to the Master Services Agreement and sent them back.</p>
+        <div class="quote"><small>A note from Dana</small>Drop the governing law change, keep the term.</div>
+        <span class="cta">Open the MSA</span><div class="after">Replace the file, send it to Teton as it is, or ask Dana again.</div></div>
+      <div class="who"><b>Sender:</b> "Teton Agreements".</div></div>
+    <!-- 6 -->
+    <div class="mail"><div class="mh"><span class="num">6</span><b>Dana Lee sent the MSA redlines to Teton</b>Teton Agreements · to Alex Smith, Priya Rao</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Redlines sent to Teton</p>
+        <p class="p">Hi Alex, Dana Lee sent ABC's redlines to the Master Services Agreement to Teton (round 2). You'll hear when Teton responds.</p>
+        <span class="cta">See what was sent</span></div>
+      <div class="who"><b>Optional</b> (decision 2). Not sent to whoever sent it.</div></div>
+    <!-- 7 -->
+    <div class="mail"><div class="mh"><span class="num">7</span><b>Kevin replied on the MSA</b>Kevin Winn · Teton · to Dana Lee, Alex Smith</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">2 new replies from Teton</p>
+        <div class="box"><div class="row"><span class="sp"><b>MSA · Change 1 (term)</b><small>“We can do 24 months on a pilot, but the main term stays 36.”</small></span></div><div class="row"><span class="sp"><b>MSA · Round 2</b><small>“Thanks: we'll send our response by Friday.”</small></span></div></div>
+        <span class="cta">Reply on the agreement</span></div>
+      <div class="who"><b>Batched:</b> replies within a few minutes go out as one email. Not sent for notes inside a response round (email 2 covers those).</div></div>
+    <!-- 8 -->
+    <div class="mail"><div class="mh"><span class="num">8</span><b>The Order Form is final</b>Kevin Winn · Teton · to everyone with access</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">The Order Form is final</p>
+        <p class="p">Hi Dana, the Order Form is final: every change is settled and the clean copy is ready.</p>
+        <div class="box"><div class="row"><span class="sp"><b>Order Form</b><small>Final · clean Word file</small></span><span class="pill p-final">✓ Final</span></div><div class="row"><span class="sp"><b>Master Services Agreement</b><small>Round 3 · your turn</small></span><span class="pill p-turn">Your turn</span></div></div>
+        <span class="cta">Download the final Order Form</span><div class="after">Teton sends everything for signature once every document is final.</div></div>
+      <div class="who"><b>Automatic:</b> the documents still open.</div></div>
+    <!-- 9 -->
+    <div class="mail"><div class="mh"><span class="num">9</span><b>Your agreement with Teton is signed</b>Kevin Winn · Teton · to everyone with access</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Welcome to Teton</p>
+        <p class="p">Hi Dana, the agreement is signed. Thank you! Kevin will be in touch about kick-off and your first install dates.</p>
+        <div class="box"><div class="row"><span class="sp"><b>Master Services Agreement</b></span><span class="pill p-final">Signed</span></div><div class="row"><span class="sp"><b>Order Form</b></span><span class="pill p-final">Signed</span></div></div>
+        <span class="cta">Download the final documents</span></div>
+      <div class="who"><b>Editable:</b> heading ("Welcome to Teton"), the next-steps line.</div></div>
+    <!-- 10 -->
+    <div class="mail"><div class="mh"><span class="num">10</span><b>Teton is starting the MSA over</b>Kevin Winn · Teton · to everyone with access</div>
+      <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">The MSA is starting over</p>
+        <p class="p">Hi Dana, Kevin is starting the Master Services Agreement over. Teton will send the new draft soon.</p>
+        <div class="quote"><small>Why</small>ABC wants to use their own MSA template</div>
+        <span class="cta">Open the agreement</span><div class="after">The earlier negotiation (rounds 1–3) is kept under Previous versions on the Agreement tab.</div></div>
+      <div class="who"><b>Automatic:</b> the reason, the "previous versions" line (left out when it's Teton-only).</div></div>
+  </div>
+
+  <!-- editor -->
+  <h2 class="sec">Admins: Templates → Emails</h2>
+  <p class="intro">The Templates page gets a second tab. Admins edit the wording of each email; the parts built from the deal (document lists, tallies, quotes, sign-in line) stay automatic and are shown as locked blocks. A live preview uses a real deal's data, and a test can be sent. Reps see the tab read-only.</p>
+  <div class="app">
+    <div class="apptop"><h1>Templates</h1><div class="seg"><span>Business case</span><span class="on">Emails</span></div><span style="flex:1"></span><span style="font-size:12px;color:var(--muted)">Admins can edit · reps can view</span></div>
+    <div class="ed">
+      <div class="ls">
+        <p class="g" style="margin-top:2px">Proposal</p>
+        <div class="it"><i class="sw"></i>Proposal shared</div>
+        <div class="it"><i class="sw"></i>Team replies (batched)</div>
+        <div class="it"><i class="sw"></i>Sign-in code<small>LOCKED</small></div>
+        <p class="g">Agreement</p>
+        <div class="it"><i class="sw"></i>1 · Documents ready</div>
+        <div class="it on"><i class="sw"></i>2 · Teton responded<small>EDITED</small></div>
+        <div class="it"><i class="sw"></i>3 · Access given</div>
+        <div class="it"><i class="sw"></i>4 · Review requested</div>
+        <div class="it"><i class="sw"></i>5 · Sent back</div>
+        <div class="it"><i class="sw off"></i>6 · Sent to Teton</div>
+        <div class="it"><i class="sw"></i>7 · Teton replied</div>
+        <div class="it"><i class="sw"></i>8 · Document final</div>
+        <div class="it"><i class="sw"></i>9 · Agreement signed</div>
+        <div class="it"><i class="sw"></i>10 · Started over</div>
+        <p class="tiny" style="font-size:11px;color:var(--muted);margin:10px 4px 0">The switch turns an email on or off for every deal.</p>
+      </div>
+      <div class="fm">
+        <h3>Teton responded <span style="font-size:11px;font-weight:700;color:#8A5A00;background:#FFF3D6;border-radius:5px;padding:1px 6px">Edited</span></h3>
+        <p class="meta">Sent when Teton sends a round answering the prospect's redlines · last edited by Kevin Winn, Dec 3</p>
+        <label class="fl">Subject</label>
+        <div class="in">Teton responded to your <span class="var">{documents}</span> changes</div>
+        <label class="fl">Heading</label>
+        <div class="in">Teton responded to your changes</div>
+        <label class="fl">Opening line</label>
+        <div class="in ta">Hi <span class="var">{first name}</span>, <span class="var">{rep first name}</span> reviewed the <span class="var">{document}</span> you sent (round <span class="var">{their round}</span>). Here's where it stands.</div>
+        <div class="vars"><span>+ {first name}</span><span>+ {rep first name}</span><span>+ {rep name}</span><span>+ {deal}</span><span>+ {document}</span><span>+ {documents}</span><span>+ {round}</span><span>+ {their round}</span></div>
+        <div class="auto">🔒 <b>Documents and tally</b> · automatic: each document answered, accepted / not accepted / Teton edits, not-accepted changes with Teton's shared notes, the deal's other documents.</div>
+        <div class="auto">🔒 <b>Note from the rep</b> · automatic: shown when the rep adds one while sending.</div>
+        <label class="fl">Button</label>
+        <div class="in">See Teton's response</div>
+        <label class="fl">Box under the button <small>(shown when it's their turn)</small></label>
+        <div class="in ta"><b>Happy with it?</b> Click Accept Teton's <span class="var">{document}</span> on the Agreement tab. Otherwise download round <span class="var">{round}</span>, make your changes in Word and upload it.</div>
+        <label class="fl">Footer</label>
+        <div class="in">You're getting this because you have access to <span class="var">{deal}</span>'s agreement with Teton. Questions? Reply to reach <span class="var">{rep first name}</span>.</div>
+        <div class="acts"><button class="btn dark">Save</button><button class="btn line">✉ Send a test</button><span style="flex:1"></span><button class="btn ghost">↺ Back to the default wording</button></div>
+      </div>
+      <div class="pv">
+        <div class="pvh"><b>Preview</b><span style="flex:1"></span><select class="sel"><option>ABC Senior Living (sample)</option><option>Maple Grove Senior Living</option></select><div class="seg"><span class="on" style="background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.1)">Desktop</span><span>Phone</span></div></div>
+        <div class="mail" style="box-shadow:none;border:1px solid #E3DFD8">
+          <div class="mh"><b>Teton responded to your MSA changes</b>Kevin Winn · Teton · to Dana Lee</div>
+          <div class="mb"><div class="logo"><i></i>Teton</div><p class="eb">Agreement · ABC Senior Living</p><p class="h">Teton responded to your changes</p>
+            <p class="p">Hi Dana, Kevin reviewed the Master Services Agreement you sent (round 2). Here's where it stands.</p>
+            <div class="box"><div class="row"><span class="sp"><b>Master Services Agreement</b><small>Round 3 · Teton's response to your round 2</small><br><span class="chip" style="background:#DDF3E5;color:#256B41">3 accepted</span><span class="chip" style="background:#F8E1DC;color:#9A2E1C">1 not accepted</span><span class="chip" style="background:#EDE7FA;color:#5B3FA8">1 Teton edit</span><br><small style="display:block;margin-top:6px">Not accepted: <s style="color:#9A2E1C">sixty (60)</s>. Kevin's note: “We can do net 45.”</small></span><span class="pill p-turn">Your turn again</span></div><div class="row"><span class="sp" style="color:var(--muted)"><b style="color:#5A6270">Order Form</b>✓ Final</span></div></div>
+            <span class="cta">See Teton's response</span><div class="after"><b>Happy with it?</b> Click Accept Teton's Master Services Agreement on the Agreement tab. Otherwise download round 3, make your changes in Word and upload it.</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How the editor works</h3>
+    <ul>
+      <li><b>Each email</b> has the same editable parts: subject, heading, opening line, button, box under the button (where it has one), footer. Placeholders like <code>{first name}</code> are inserted from the chips and filled per recipient.</li>
+      <li><b>Automatic blocks</b> (document lists, tally, notes, sign-in line) are shown locked: they're built from the deal so they're always right.</li>
+      <li><b>On/off switch</b> per email, for every deal. The sign-in code email can't be turned off or reworded beyond the code line (it's needed to get in).</li>
+      <li><b>Preview</b> with a sample deal or any real one, desktop or phone; <b>Send a test</b> to yourself; <b>Back to the default wording</b> anytime. Edits show "Edited" in the list and who last changed it.</li>
+      <li>The rep's own per-send edits (the ✉ Test email dialog today, and the note in the Send dialog) start from these saved templates.</li>
+      <li>Phone: the list becomes a dropdown at the top; the preview moves under the form.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Turning emails on:</b> once you're done testing, should these go out automatically (with the switch per email), or stay off until you flip each one on?</li>
+      <li><b>Email 6</b> (telling their team someone sent redlines to Teton): include it, or leave it off by default?</li>
+      <li><b>Sender name</b> for the prospect-to-prospect emails (4, 5, 6): "Teton Agreements", or the rep's name like the others?</li>
+      <li><b>Include the proposal emails</b> (share, replies, sign-in code) in the same editor now, or agreement emails only?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
