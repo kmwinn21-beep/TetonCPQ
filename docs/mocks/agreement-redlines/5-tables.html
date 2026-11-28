@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agreement Tables</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1d232b; --muted:#6E737B; --line:#E7E2D9; --ins:#1F6B3A; --insbg:#E3F4E8; --del:#B4442C; --delbg:#FBE6E1; --coral:#E8664A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 30px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 860px; margin: 0; }
+  .intro b { color: #fff; }
+  .cols { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 18px; align-items: start; }
+  @media (max-width: 900px) { .cols { grid-template-columns: minmax(0,1fr); } }
+  .lab { font-size: 11px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .doc { background: #fff; color: var(--ink); border-radius: 6px; padding: 30px 34px; font: 14px/1.7 'Source Serif 4', Georgia, serif; box-shadow: 0 2px 12px rgba(0,0,0,.25); }
+  .doc p { margin: 0 0 12px; }
+  .doc .h { font: 600 13px Inter, sans-serif; text-align: center; letter-spacing: 1.2px; text-transform: uppercase; margin-bottom: 18px; }
+  .doc .cellp { padding-left: 12px; border-left: 2px solid #EFEAE2; }
+  /* The fix: Word tables drawn as tables. */
+  .tw { overflow-x: auto; margin: 4px 0 16px; -webkit-overflow-scrolling: touch; }
+  table.dt { border-collapse: collapse; width: 100%; font-size: 12.5px; line-height: 1.45; }
+  table.dt td { border: 1px solid #D9D4CB; padding: 6px 8px; vertical-align: top; }
+  table.dt tr.title td { font-weight: 600; background: #F4F1EC; text-align: center; }
+  table.dt tr.head td { font-weight: 600; background: #FAF8F4; }
+  table.dt td.n { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.dt tr.tot td { font-weight: 600; }
+  table.plain td { border: 0; padding: 4px 8px 4px 0; }
+  ins { background: var(--insbg); color: var(--ins); text-decoration: underline 1.5px; text-underline-offset: 2px; }
+  del { background: var(--delbg); color: var(--del); }
+  sup.k { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 99px; background: var(--coral); color: #fff; font: 800 9px Inter, sans-serif; vertical-align: 3px; margin-left: 2px; }
+  .sel { outline: 2px solid #3F8CEA; outline-offset: 1px; border-radius: 2px; }
+  .side { background: #fff; color: var(--ink); border-radius: 12px; padding: 12px 14px; font-size: 12.5px; border: 1px solid var(--line); margin-top: 12px; }
+  .side b { font-size: 12px; } .side small { color: var(--muted); display: block; margin-top: 3px; }
+  .phone { width: 375px; max-width: 100%; margin: 0 auto; background: #F7F4EE; border-radius: 26px; padding: 14px 10px; border: 8px solid #111; }
+  .phone .doc { padding: 18px 14px; font-size: 13.5px; }
+  .hint { font: 500 11px Inter, sans-serif; color: var(--muted); margin: -10px 0 14px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Tables in agreement documents</h2>
+  <p class="intro">Today the Word reader treats every table cell as its own paragraph, so the Order Form's fee tables come out as a long column of loose values (left). The fix keeps each table's <b>rows, columns, merged title cells and borders</b> and draws it as a table (right). Tracked changes inside a cell are marked and numbered just like in a paragraph. The content below is your Dial Senior Living Order Form, with two sample redlines from the prospect.</p>
+
+  <h2 class="sec">1 · Core Recurring Fees, before and after</h2>
+  <div class="cols">
+    <div>
+      <p class="lab bad">Today</p>
+      <div class="doc" id="today"></div>
+    </div>
+    <div>
+      <p class="lab good">With the fix</p>
+      <div class="doc">
+        <p><b>Fees.</b> The Client commits to purchase and maintain the Solution for the number of beds specified for each Site below…</p>
+        <div class="tw"><table class="dt">
+          <tr class="title"><td colspan="7">Core Recurring Fees</td></tr>
+          <tr class="head"><td>Community Name</td><td>Bed Count</td><td>Pilot Term (months)</td><td>Service Term (months)</td><td>Pilot Per Bed Rate</td><td>Per Bed Rate (post-pilot)</td><td>Quarterly recurring fee (after pilot)</td></tr>
+          <tr><td>Jackson Creek</td><td class="n">137</td><td class="n"><del>3</del> <ins>6</ins><sup class="k">1</sup></td><td class="n">36</td><td class="n">$0</td><td class="n"><span class="sel"><del>$99</del> <ins>$89</ins></span><sup class="k">2</sup></td><td class="n">$40,689</td></tr>
+          <tr class="tot"><td>Total</td><td class="n">137</td><td></td><td class="n">-</td><td class="n">$0</td><td class="n">$99</td><td class="n">$40,689</td></tr>
+        </table></div>
+        <div class="side"><b>2 · Replaced</b> <span style="color:#A63A22;font-weight:700;font-size:10.5px">◆ Commercial terms</span><br><del>$99</del> <ins>$89</ins><small>Table: Core Recurring Fees · Jackson Creek · Per Bed Rate (post-pilot)</small></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">2 · The other tables in the same file</h2>
+  <div class="cols">
+    <div class="doc">
+      <div class="tw"><table class="dt">
+        <tr class="title"><td colspan="4">Implementation Fees</td></tr>
+        <tr class="head"><td>Community Name</td><td>Bed Count</td><td>Installation Fee (per Bed, one-time)</td><td>Total Installation Cost</td></tr>
+        <tr><td>Jackson Creek</td><td class="n">137</td><td class="n">$400</td><td class="n">$54,800</td></tr>
+        <tr class="tot"><td>Total</td><td class="n">137</td><td class="n">-</td><td class="n">$54,800</td></tr>
+        <tr><td>Credits</td><td class="n">137</td><td class="n">($400)</td><td class="n">($54,800)</td></tr>
+        <tr class="tot"><td>Total One-Time Cost Due</td><td class="n">137</td><td class="n">$0</td><td class="n">$0</td></tr>
+      </table></div>
+    </div>
+    <div class="doc">
+      <p class="hint">A table with no borders in Word (the signature block) stays borderless: it's laid out side by side, like the file.</p>
+      <div class="tw"><table class="dt plain">
+        <tr><td style="width:46%"><b>For the Client</b><br>Date:</td><td></td><td style="width:46%"><b>For Teton</b><br>Date:</td></tr>
+        <tr><td style="height:48px;border-bottom:1px solid #999"></td><td></td><td style="border-bottom:1px solid #999"></td></tr>
+        <tr><td>Name:<br>Title:</td><td></td><td>Mikkel Wad Thorsen<br>CEO</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · On a phone</h2>
+  <div class="phone">
+    <div class="doc">
+      <p class="hint">Wide tables scroll sideways inside the page (the page itself doesn't). Text stays readable size.</p>
+      <div class="tw"><table class="dt" style="min-width:560px">
+        <tr class="title"><td colspan="7">Core Recurring Fees</td></tr>
+        <tr class="head"><td>Community Name</td><td>Bed Count</td><td>Pilot Term (months)</td><td>Service Term (months)</td><td>Pilot Per Bed Rate</td><td>Per Bed Rate (post-pilot)</td><td>Quarterly fee</td></tr>
+        <tr><td>Jackson Creek</td><td class="n">137</td><td class="n"><del>3</del> <ins>6</ins><sup class="k">1</sup></td><td class="n">36</td><td class="n">$0</td><td class="n"><del>$99</del> <ins>$89</ins><sup class="k">2</sup></td><td class="n">$40,689</td></tr>
+        <tr class="tot"><td>Total</td><td class="n">137</td><td></td><td class="n">-</td><td class="n">$0</td><td class="n">$99</td><td class="n">$40,689</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it works</h3>
+    <ul>
+      <li><b>Reading the file:</b> each paragraph remembers which table, row and cell it sits in, plus merged cells (Word's column span), and whether the table has borders. Nothing else about how changes are found or applied changes, so decisions, the response file and the clean final keep working exactly as now.</li>
+      <li><b>Showing it:</b> the page groups a table's cells back into a real table. Numbers line up right; a merged top row (the table's title) is centered and shaded; the row under it is bold as the column headings.</li>
+      <li><b>Changes in cells:</b> marked green / red and numbered, clickable like any other. The change card says where it is: "Table: Core Recurring Fees · Jackson Creek · Per Bed Rate". Changes to numbers in fee tables are flagged ◆ Commercial terms.</li>
+      <li><b>Edits made without Track Changes</b> inside a table are still caught, now named by row and column instead of "paragraph 37".</li>
+      <li><b>Everywhere the document shows:</b> Teton's workspace, the prospect's Agreement tab, and Compare rounds (side by side, row by row).</li>
+      <li><b>Files already uploaded</b> (like this Order Form) show as tables without re-uploading: the cell positions are read again from the stored Word file.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li>Shade the table's title row and bold the column headings as above (my default), or copy the Word file's own shading and bold exactly? Copying is closer to the file, but many templates have no shading, so tables can look plain.</li>
+      <li>Nested tables (a table inside a cell) are rare in agreements. OK to show an inner table's text inside its cell, rather than as a second table?</li>
+    </ol>
+  </div>
+</div>
+<script>
+  // "Today": every cell as its own paragraph, as the workspace shows it now.
+  const cells = ['Core Recurring Fees','Community Name','Bed Count','Pilot Term (months)','Service Term (months)','Pilot Per Bed Rate','Per Bed Rate (post-pilot)','Quarterly recurring fee (after pilot)','Jackson Creek','137','<del>3</del> <ins>6</ins><sup class="k">1</sup>','36','$0','<del>$99</del> <ins>$89</ins><sup class="k">2</sup>','$40,689','Total','137','-','$0','$99','$40,689'];
+  document.getElementById('today').innerHTML = '<p><b>Fees.</b> The Client commits to purchase and maintain the Solution for the number of beds specified for each Site below…</p>' + cells.map((c) => `<p class="cellp">${c}</p>`).join('');
+</script>
+</body>
+</html>
