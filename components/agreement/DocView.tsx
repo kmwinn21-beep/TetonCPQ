@@ -7,6 +7,8 @@
  * as tables: merged cells, each cell's own lines, a shaded title row and bold headings on data tables; wide ones scroll
  * sideways inside the page.
  */
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { Paragraph } from '@/lib/agreement/docx';
 
 export interface DocChange {
@@ -97,7 +99,84 @@ export function cellLabel(paragraphs: Paragraph[], idx: number | null | undefine
   return ['Table: ' + title, rowName, colName].filter(Boolean).join(' · ');
 }
 
-export function DocView({ paragraphs, partOf, changes, selected, onSelect, compact = false }: { paragraphs: Paragraph[]; /** Word's change marks → change ids (c1…). */ partOf?: Record<string, string>; changes: DocChange[]; selected?: number | null; onSelect?: (changeId: number) => void; compact?: boolean }) {
+const usePhone = () => {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 767px)');
+    const f = () => setPhone(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return phone;
+};
+const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/**
+ * `renderCard`: clicking a change's number (or its marked words) opens that change's card right under it (a sheet
+ * from the bottom on phones), with ‹ › to step through the changes. Without it, a click only selects the change.
+ */
+export function DocView({ paragraphs, partOf, changes, selected, onSelect, compact = false, renderCard }: { paragraphs: Paragraph[]; /** Word's change marks → change ids (c1…). */ partOf?: Record<string, string>; changes: DocChange[]; selected?: number | null; onSelect?: (changeId: number) => void; compact?: boolean; renderCard?: (changeId: number) => React.ReactNode }) {
+  const root = useRef<HTMLDivElement>(null);
+  const popRef = useRef<HTMLDivElement>(null);
+  const [pop, setPop] = useState<{ id: number; leaving?: boolean } | null>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; arrow: number } | null>(null);
+  const phone = usePhone();
+  const open = useCallback(
+    (id: number) => {
+      onSelect?.(id);
+      if (renderCard) setPop({ id });
+    },
+    [onSelect, renderCard],
+  );
+  const closePop = useCallback(() => {
+    setPop((p) => (p && !p.leaving ? { ...p, leaving: true } : p));
+    setTimeout(() => setPop((p) => (p?.leaving ? null : p)), 160);
+  }, []);
+  const anchorOf = (id: number) => root.current?.querySelector<HTMLElement>(`sup[data-chg="${id}"], button[data-chg="${id}"]`) ?? root.current?.querySelector<HTMLElement>(`[data-chg="${id}"]`) ?? null;
+  // Under the badge, kept inside the page; follows resizes.
+  useLayoutEffect(() => {
+    if (!pop || phone) return;
+    const place = () => {
+      const a = anchorOf(pop.id);
+      const r = root.current;
+      if (!a || !r) return setPos(null);
+      const ra = a.getBoundingClientRect();
+      const rr = r.getBoundingClientRect();
+      const w = Math.min(320, rr.width - 16);
+      const x = ra.left - rr.left + ra.width / 2;
+      const left = Math.max(8, Math.min(x - 28, rr.width - w - 8));
+      setPos({ top: ra.bottom - rr.top + 9, left, arrow: Math.max(12, Math.min(x - left - 6, w - 24)) });
+    };
+    place();
+    window.addEventListener('resize', place);
+    return () => window.removeEventListener('resize', place);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pop?.id, phone, paragraphs]);
+  // Esc or a click outside closes it.
+  useEffect(() => {
+    if (!pop || pop.leaving) return;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), closePop());
+    const down = (e: MouseEvent) => {
+      const t = e.target as HTMLElement;
+      if (popRef.current?.contains(t) || t.closest?.('[data-chg]')) return;
+      closePop();
+    };
+    window.addEventListener('keydown', key, true);
+    document.addEventListener('mousedown', down);
+    return () => {
+      window.removeEventListener('keydown', key, true);
+      document.removeEventListener('mousedown', down);
+    };
+  }, [pop, closePop]);
+  const step = (dir: 1 | -1) => {
+    if (!pop) return;
+    const i = changes.findIndex((c) => c.id === pop.id);
+    const next = changes[(i + dir + changes.length) % changes.length];
+    if (!next) return;
+    open(next.id);
+    anchorOf(next.id)?.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+  };
   const nos = changeNo(changes);
   const keyToCid = new Map(Object.entries(partOf ?? {}));
   const byCid = new Map(changes.map((c) => [c.cid, c]));
@@ -124,14 +203,15 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
             <span
               role={onSelect && c ? 'button' : undefined}
               tabIndex={onSelect && c ? 0 : undefined}
-              onClick={() => c && onSelect?.(c.id)}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && c && (e.preventDefault(), onSelect?.(c.id))}
+              data-chg={c?.id}
+              onClick={() => c && open(c.id)}
+              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && c && (e.preventDefault(), open(c.id))}
               className={`${s.kind === 'ins' ? 'bg-[#E3F4E8] text-[#1F6B3A] underline decoration-[1.5px] underline-offset-2' : 'bg-[#FBE6E1] text-[#B4442C] line-through'} ${gone ? 'opacity-35' : ''} ${sel ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1 rounded-sm' : ''} ${onSelect && c ? 'cursor-pointer' : ''} transition-opacity duration-200`}
             >
               {s.text}
             </span>
             {showNo && (
-              <sup className={`ml-0.5 inline-grid place-items-center w-4 h-4 rounded-full text-[9px] font-extrabold text-white align-[3px] ${decided === 'accepted' ? 'bg-[#1F6B3A]' : decided === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
+              <sup data-chg={c?.id} onClick={() => c && open(c.id)} className={`${c && (onSelect || renderCard) ? 'cursor-pointer' : ''} ${c && pop?.id === c.id ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1' : ''} ml-0.5 inline-grid place-items-center w-4 h-4 rounded-full text-[9px] font-extrabold text-white align-[3px] ${decided === 'accepted' ? 'bg-[#1F6B3A]' : decided === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
                 {no}
               </sup>
             )}
@@ -142,7 +222,8 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
         <button
           key={c.cid}
           type="button"
-          onClick={() => onSelect?.(c.id)}
+          data-chg={c.id}
+          onClick={() => open(c.id)}
           title="Changed here without Track Changes"
           className={`ml-1 inline-grid place-items-center min-w-4 h-4 px-1 rounded-full text-[9px] font-extrabold align-[3px] border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6] ${selected === c.id ? 'outline outline-2 outline-[#3F8CEA]' : ''}`}
           style={{ fontFamily: 'Inter, sans-serif' }}
@@ -193,8 +274,42 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
     );
   };
 
+  const no = pop ? nos.get(changes.find((c) => c.id === pop.id)?.cid ?? '') : undefined;
+  const head = pop && (
+    <div className="flex items-center gap-1.5 mb-1.5" style={{ fontFamily: 'Inter, sans-serif' }}>
+      <span className="text-[10.5px] font-extrabold uppercase tracking-[.8px] text-teton-ui-gray">Change {no} of {changes.length}</span>
+      <span className="flex-1" />
+      {changes.length > 1 && (
+        <>
+          <button type="button" aria-label="Previous change" onClick={() => step(-1)} className="w-8 h-8 rounded-lg border border-[#E7E2D9] bg-white text-[13px] hover:bg-[#FBFAF7]">‹</button>
+          <button type="button" aria-label="Next change" onClick={() => step(1)} className="w-8 h-8 rounded-lg border border-[#E7E2D9] bg-white text-[13px] hover:bg-[#FBFAF7]">›</button>
+        </>
+      )}
+      <button type="button" aria-label="Close" onClick={closePop} className="w-8 h-8 rounded-lg text-teton-ui-gray hover:bg-[#F3F1EC]">✕</button>
+    </div>
+  );
+  const popover =
+    pop && renderCard
+      ? phone
+        ? createPortal(
+            <div ref={popRef} role="dialog" aria-label={`Change ${no}`} className={`fixed inset-x-0 bottom-0 z-[96] max-h-[70vh] overflow-y-auto rounded-t-2xl bg-white px-3.5 pt-2 pb-4 shadow-[0_-10px_30px_rgba(0,0,0,.18)] ${pop.leaving ? 'sheet-out' : '[animation:sheetUp_.25s_ease-out]'} motion-reduce:[animation:none]`}>
+              <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#D5CFC5]" aria-hidden="true" />
+              {head}
+              {renderCard(pop.id)}
+            </div>,
+            document.body,
+          )
+        : pos && (
+            <div ref={popRef} role="dialog" aria-label={`Change ${no}`} className={`absolute z-20 w-[min(320px,calc(100%-16px))] rounded-xl border border-[#CFE0F7] bg-white p-2.5 shadow-[0_14px_34px_rgba(15,23,32,.18)] ${pop.leaving ? '[animation:bcImpOut_.15s_ease-in_forwards]' : '[animation:bcImpIn_.2s_ease-out]'} motion-reduce:[animation:none]`} style={{ top: pos.top, left: pos.left, fontFamily: 'Inter, sans-serif' }}>
+              <span aria-hidden="true" className="absolute -top-[7px] w-3 h-3 rotate-45 bg-white border-l border-t border-[#CFE0F7]" style={{ left: pos.arrow }} />
+              {head}
+              {renderCard(pop.id)}
+            </div>
+          )
+      : null;
+
   return (
-    <div className={`bg-white rounded-md shadow-[0_2px_12px_rgba(15,23,32,.08)] min-w-0 ${compact ? 'px-5 py-5 text-[13.5px]' : 'px-6 sm:px-10 py-8 text-[14.5px]'} leading-[1.7] text-[#1d232b]`} style={{ fontFamily: "'Source Serif 4', Georgia, serif" }}>
+    <div ref={root} className={`relative bg-white rounded-md shadow-[0_2px_12px_rgba(15,23,32,.08)] min-w-0 ${compact ? 'px-5 py-5 text-[13.5px]' : 'px-6 sm:px-10 py-8 text-[14.5px]'} leading-[1.7] text-[#1d232b]`} style={{ fontFamily: "'Source Serif 4', Georgia, serif" }}>
       {paragraphs.length === 0 && <p className="text-teton-ui-gray text-sm" style={{ fontFamily: 'Inter, sans-serif' }}>This file has no text.</p>}
       {blocksOf(paragraphs).map((b) => {
         if (b.kind === 'table') return table(b);
@@ -207,6 +322,7 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
           </p>
         );
       })}
+      {popover}
     </div>
   );
 }

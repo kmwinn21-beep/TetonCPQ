@@ -14,6 +14,7 @@ import { SegGroup } from '@/components/form/SegGroup';
 import type { AgreementView, ChangeView, DocMeta, Level, NoteView, PersonView, RoundView, Settings, TeamCaps } from '@/lib/data/agreementDocs';
 import { DocSwitcher, docNeedingYou, docState, shortName } from './DocSwitcher';
 import { TestEmail } from './TestEmail';
+import { SendDialog } from './SendDialog';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 
@@ -235,7 +236,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
                 {v.documents.length > 1 && <SignBox st={st!} quoteId={quoteId} act={act} busy={busy} pick={(id) => void pickDoc(id)} />}
               </>
             ) : (
-              <RoundPanel quoteId={quoteId} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} />
+              <RoundPanel quoteId={quoteId} dealName={dealName} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} />
             )}
           </main>
         </div>
@@ -257,13 +258,14 @@ function Empty({ name, canUpload, onUpload }: { name: string; canUpload: boolean
   );
 }
 
-function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: { quoteId: number; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
+function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy, pick }: { quoteId: number; dealName: string; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
   const { view: v, caps, notes, blockers } = st;
   const isLast = last?.id === round.id;
   const live = v.status !== 'final' && v.status !== 'signed';
   const reviewable = round.side === 'prospect' && isLast && live && round.sent;
   const open = round.changes.filter((c) => !c.decision).length;
   const [confirm, setConfirm] = useState(false);
+  const [sending, setSending] = useState(false);
   const roundNotes = notes.filter((n) => n.roundId === round.id && n.changeId == null);
   const status = !live && isLast
     ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file is below. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
@@ -284,7 +286,8 @@ function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: 
           <b className="block text-[13.5px] text-teton-ink">{status.title}</b>
           {status.body}
         </div>
-        {!round.sent && round.side === 'teton' && caps.review && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => void act({ action: 'send' })}>Send round {round.no} to the prospect →</button>}
+        {!round.sent && round.side === 'teton' && caps.review && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => setSending(true)}>Send round {round.no} to the prospect →</button>}
+        {sending && <SendDialog quoteId={quoteId} docId={v.doc?.id ?? null} docName={v.doc?.name ?? 'agreement'} dealName={dealName} round={{ no: round.no, fileName: round.fileName }} canAddPeople={caps.people} onClose={() => setSending(false)} act={act} />}
         {!round.sent && round.side === 'teton' && (caps.upload || caps.review) && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm(`Remove round ${round.no}? It hasn’t been sent.`) && void act({ action: 'deleteRound' })}>Remove</button>}
         {reviewable && caps.review && open > 0 && (
           <>
@@ -299,8 +302,19 @@ function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: 
         <p className="mb-4 rounded-lg bg-[#FFF3D6] px-3 py-2 text-[12.5px] text-[#5E3E00]">Rejected edits made without Track Changes aren’t undone in the downloaded file: undo them in Word before uploading Teton’s response.</p>
       )}
       <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] gap-4">
-        <DocView paragraphs={round.doc.paragraphs} partOf={round.doc.partOf} changes={round.changes} selected={sel} onSelect={setSel} />
-        <div className="flex flex-col gap-2.5">
+        <DocView
+          paragraphs={round.doc.paragraphs}
+          partOf={round.doc.partOf}
+          changes={round.changes}
+          selected={sel}
+          onSelect={setSel}
+          renderCard={(id) => {
+            const i = round.changes.findIndex((x) => x.id === id);
+            const c = round.changes[i];
+            return c ? <ChangeCard bare n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} /> : null;
+          }}
+        />
+        <div data-rail className="flex flex-col gap-2.5 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
             <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} />
@@ -327,14 +341,21 @@ function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: 
   );
 }
 
-function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canReply, canNote, act, busy }: { n: number; c: ChangeView; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
+function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canReply, canNote, act, busy, bare = false }: { bare?: boolean; n: number; c: ChangeView; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // Brought into view inside the right column (which scrolls on its own), leaving the document where it is.
   useEffect(() => {
-    if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
-  }, [selected]);
+    if (!selected || bare) return;
+    const el = ref.current;
+    const rail = el?.closest<HTMLElement>('[data-rail]');
+    if (!el || !rail || rail.scrollHeight <= rail.clientHeight) return;
+    const a = el.getBoundingClientRect();
+    const b = rail.getBoundingClientRect();
+    if (a.top < b.top || a.bottom > b.bottom) rail.scrollTo({ top: rail.scrollTop + a.top - b.top - 12, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [selected, bare]);
   const [noting, setNoting] = useState(false);
   return (
-    <div ref={ref} onClick={onSelect} className={`rounded-xl bg-white border px-3 py-2.5 transition-shadow duration-200 ${selected ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E7E2D9]'}`}>
+    <div ref={ref} onClick={onSelect} className={bare ? '' : `rounded-xl bg-white border px-3 py-2.5 transition-shadow duration-200 ${selected ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E7E2D9]'}`}>
       <div className="flex flex-wrap items-center gap-1.5">
         <span className={`inline-grid place-items-center w-5 h-5 rounded-full text-[10px] font-extrabold ${c.kind === 'untracked' ? 'border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6]' : c.decision === 'accepted' ? 'bg-[#1F6B3A] text-white' : c.decision === 'rejected' ? 'bg-[#B4442C] text-white' : 'bg-[#E8664A] text-white'}`}>{n}</span>
         <b className="text-[12px]">{kindLabel(c.kind)}</b>

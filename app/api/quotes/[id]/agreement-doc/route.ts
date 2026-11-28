@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
 import type { Client } from '@libsql/client';
-import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendTetonRound, setPerson, skipDocument, type Actor } from '@/lib/data/agreementDocs';
+import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setPerson, skipDocument, type Actor } from '@/lib/data/agreementDocs';
 
 const docParam = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
 
@@ -18,7 +18,10 @@ async function payload(db: Client, dealId: number, actor: Extract<Actor, { kind:
 export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, dealId, actor } = await teamActor(params.id);
-    const p = await payload(db, dealId, actor, docParam(new URL(req.url).searchParams.get('doc')));
+    const q = new URL(req.url).searchParams;
+    // Who a send would go to (the confirmation before sending).
+    if (q.get('recipients')) return NextResponse.json(await sendRecipients(db, dealId, docParam(q.get('doc'))), { headers: { 'cache-control': 'no-store' } });
+    const p = await payload(db, dealId, actor, docParam(q.get('doc')));
     const shared = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM share_links WHERE deal_id = ? AND revoked_at IS NULL', args: [dealId] })).rows[0].n;
     return NextResponse.json({ ...p, shared: Number(shared) > 0 }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
@@ -35,7 +38,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     let docId = docParam(b.docId);
     switch (b.action) {
       case 'send':
-        await sendTetonRound(db, dealId, actor, docId);
+        await sendTetonRound(db, dealId, actor, docId, { to: b.to, add: b.add, note: b.note });
         break;
       case 'decide':
         await decideChange(db, dealId, actor, Number(b.changeId), b.decision ?? null);

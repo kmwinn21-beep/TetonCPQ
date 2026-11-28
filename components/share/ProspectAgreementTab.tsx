@@ -211,26 +211,23 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
         {d.team && <p className="mb-3 rounded-lg bg-[#EEF5FE] px-3 py-2 text-[12.5px] text-[#1F4F96]">You’re viewing as the Teton team: this is what the prospect sees. Work on the agreement from the deal page.</p>}
         {round && (
           <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_320px] gap-4">
-            <DocView paragraphs={round.doc.paragraphs} partOf={round.doc.partOf} changes={changesOf(round)} selected={sel} onSelect={setSel} />
-            <div className="flex flex-col gap-2.5 max-lg:order-first">
+            <DocView
+              paragraphs={round.doc.paragraphs}
+              partOf={round.doc.partOf}
+              changes={changesOf(round)}
+              selected={sel}
+              onSelect={setSel}
+              renderCard={(id) => {
+                const k = changesOf(round).findIndex((x) => x.id === id);
+                const c = changesOf(round)[k];
+                return c ? <ChangeCard bare c={c} n={k + 1} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canComment={canComment} act={act} busy={busy} /> : null;
+              }}
+            />
+            <div data-rail className="flex flex-col gap-2.5 max-lg:order-first lg:sticky lg:top-[72px] lg:self-start lg:max-h-[calc(100vh-90px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
               {answered && round.id === last?.id && <TetonDid answered={answered} edits={last.changes.length} notes={notes} />}
-              {changesOf(round).map((c, i) => {
-                const cn = notes.filter((n) => n.changeId === c.id);
-                return (
-                  <div key={c.id} onClick={() => setSel(c.id)} className={`rounded-xl bg-white border px-3 py-2.5 transition-shadow duration-200 ${sel === c.id ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E7E2D9]'}`}>
-                    <div className="flex items-center gap-1.5">
-                      <span className={`inline-grid place-items-center w-5 h-5 rounded-full text-[10px] font-extrabold text-white ${c.decision === 'accepted' ? 'bg-[#1F6B3A]' : c.decision === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`}>{i + 1}</span>
-                      <b className="text-[12px]">{kindLabel(c.kind)}</b>
-                      <span className="ml-auto text-[11px] text-teton-ui-gray truncate max-w-[50%]">{c.author}</span>
-                    </div>
-                    <p className="mt-1.5"><ChangeText c={c} /></p>
-                    {cellLabel(round.doc.paragraphs, c.paragraph) && <p className="mt-1 text-[11px] text-teton-ui-gray truncate">{cellLabel(round.doc.paragraphs, c.paragraph)}</p>}
-                    {c.decision && <p className={`mt-1 text-[11.5px] font-semibold ${c.decision === 'accepted' ? 'text-[#1F6B3A]' : 'text-[#B4442C]'}`}>{c.decision === 'accepted' ? '✓ Accepted by Teton' : '✕ Not accepted by Teton'}</p>}
-                    {cn.map((n) => <NoteBubble key={n.id} n={n} />)}
-                    {canComment && <Collapse open={sel === c.id}><Composer onSend={(body) => act({ action: 'note', changeId: c.id, body })} busy={busy} /></Collapse>}
-                  </div>
-                );
-              })}
+              {changesOf(round).map((c, k) => (
+                <ChangeCard key={c.id} c={c} n={k + 1} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canComment={canComment} act={act} busy={busy} />
+              ))}
               <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
                 <p className="text-[10.5px] font-extrabold uppercase tracking-[.8px] text-teton-ui-gray mb-1">Comments on round {round.no}</p>
                 {notes.filter((n) => n.roundId === round.id && n.changeId == null).map((n) => <NoteBubble key={n.id} n={n} />)}
@@ -242,6 +239,36 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
       </main>
     </div>
       {inviting && <InviteDialog token={token} settings={v.settings} onClose={() => setInviting(false)} onDone={() => (setInviting(false), void a.load())} />}
+    </div>
+  );
+}
+
+/** A change as the prospect sees it: the words, Teton's decision, the notes, and a comment box. `bare`: inside the
+ * card that opens from the document (no frame of its own; the comment box always open). */
+function ChangeCard({ c, n, where, notes, selected, onSelect, canComment, act, busy, bare = false }: { c: RoundView['changes'][number]; n: number; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canComment: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; bare?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  // Brought into view inside the right column (which scrolls on its own), leaving the document where it is.
+  useEffect(() => {
+    if (!selected || bare) return;
+    const el = ref.current;
+    const rail = el?.closest<HTMLElement>('[data-rail]');
+    if (!el || !rail || rail.scrollHeight <= rail.clientHeight) return;
+    const a = el.getBoundingClientRect();
+    const b = rail.getBoundingClientRect();
+    if (a.top < b.top || a.bottom > b.bottom) rail.scrollTo({ top: rail.scrollTop + a.top - b.top - 12, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [selected, bare]);
+  return (
+    <div ref={ref} onClick={onSelect} className={bare ? '' : `rounded-xl bg-white border px-3 py-2.5 transition-shadow duration-200 ${selected ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E7E2D9]'}`}>
+      <div className="flex items-center gap-1.5">
+        <span className={`inline-grid place-items-center w-5 h-5 rounded-full text-[10px] font-extrabold text-white ${c.decision === 'accepted' ? 'bg-[#1F6B3A]' : c.decision === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`}>{n}</span>
+        <b className="text-[12px]">{kindLabel(c.kind)}</b>
+        <span className="ml-auto text-[11px] text-teton-ui-gray truncate max-w-[50%]">{c.author}</span>
+      </div>
+      <p className="mt-1.5"><ChangeText c={c} /></p>
+      {where && <p className="mt-1 text-[11px] text-teton-ui-gray truncate" title={where}>{where}</p>}
+      {c.decision && <p className={`mt-1 text-[11.5px] font-semibold ${c.decision === 'accepted' ? 'text-[#1F6B3A]' : 'text-[#B4442C]'}`}>{c.decision === 'accepted' ? '✓ Accepted by Teton' : '✕ Not accepted by Teton'}</p>}
+      {notes.map((x) => <NoteBubble key={x.id} n={x} />)}
+      {canComment && <Collapse open={bare || selected}><Composer onSend={(body) => act({ action: 'note', changeId: c.id, body })} busy={busy} /></Collapse>}
     </div>
   );
 }

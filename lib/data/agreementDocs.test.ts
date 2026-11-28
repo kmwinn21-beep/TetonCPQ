@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
 import { createDeal } from './quotes';
 import { unzipSync } from 'fflate';
-import { acceptTetonRound, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
+import { acceptTetonRound, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, sendRecipients, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
 import { acceptedText, parseDocx } from '@/lib/agreement/docx';
 import { del, h, ins, makeDocx, p, r } from '@/lib/agreement/testDocx';
 
@@ -163,5 +163,29 @@ describe('an agreement, round by round', () => {
     await expect(removePerson(db, dealId, signer, 'cfo@maple.test')).rejects.toThrow(/can’t remove/);
     await removePerson(db, dealId, signer, 'alex@smithlee.test');
     expect((await prospectAccess(db, dealId, 'alex@smithlee.test')).onLink).toBe(false);
+  });
+});
+
+describe('sending a round', () => {
+  it('picks recipients, adds new people (all four fields required), records who it went to and the note', async () => {
+    const { dealId: d2, quoteId: q2 } = await createDeal(db, 'Cedar Ridge', { userId: owner });
+    await db.execute({ sql: 'UPDATE deals SET details = ? WHERE id = ?', args: [JSON.stringify({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [{ first: 'Jordan', last: 'Ortiz', title: 'COO', email: 'jordan@cedar.test' }], closeDate: '' }), d2] });
+    const v2 = Number((await db.execute({ sql: 'SELECT id FROM quote_versions WHERE quote_id = ?', args: [q2] })).rows[0].id);
+    await db.execute({ sql: "INSERT INTO share_links (deal_id, version_id, token, expires_on, created_by) VALUES (?, ?, 'tok2', '2099-01-01', ?)", args: [d2, v2, owner] });
+    await uploadTetonRound(db, d2, team, { name: 'MSA.docx', data: draft });
+    const before = await sendRecipients(db, d2);
+    expect(before.picked).toEqual(['jordan@cedar.test']);
+    expect(before.people[0].title).toBe('COO');
+    await expect(sendTetonRound(db, d2, team, null, { add: [{ first: 'Priya', last: 'Rao', email: 'priya@cedar.test' }] })).rejects.toThrow(/first name, last name, title and email/);
+    await expect(sendTetonRound(db, d2, team, null, { to: [] })).rejects.toThrow(/at least one/);
+    await sendTetonRound(db, d2, team, null, { to: ['jordan@cedar.test'], add: [{ first: 'Priya', last: 'Rao', title: 'VP Operations', email: 'Priya@Cedar.test', level: 'redline' }], note: 'Here it is.' });
+    expect(await prospectAccess(db, d2, 'priya@cedar.test')).toMatchObject({ name: 'Priya Rao', title: 'VP Operations', level: 'redline', onLink: true });
+    const jordan: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'jordan@cedar.test', name: 'Jordan Ortiz', level: 'lead', signatory: true };
+    const v = await getAgreement(db, d2, jordan);
+    expect(v.status).toBe('with_prospect');
+    expect((await agreementNotes(db, d2, jordan)).map((n) => n.body)).toEqual(['Here it is.']);
+    expect((await getAgreement(db, d2, team)).events[0].message).toMatch(/sent .+ round 1 to Jordan Ortiz, Priya Rao$/);
+    // The next send starts from the same people.
+    expect((await sendRecipients(db, d2)).picked.sort()).toEqual(['jordan@cedar.test', 'priya@cedar.test']);
   });
 });

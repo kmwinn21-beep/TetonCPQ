@@ -1066,4 +1066,14 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 42,
+    name: 'agreement recipients',
+    sql: [
+      // A prospect person's job title (asked for when Teton adds them while sending a round).
+      `ALTER TABLE agreement_people ADD COLUMN title TEXT`,
+      // Who Teton sent a round to (JSON list of emails), so the next send starts from the same people.
+      `ALTER TABLE agreement_rounds ADD COLUMN sent_to TEXT`,
+    ],
+  },
 ];

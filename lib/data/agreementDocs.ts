@@ -119,6 +119,8 @@ export interface PersonView {
   email: string;
   name: string | null;
   organization: string | null;
+  /** Job title (signatories: from Deal details). */
+  title: string | null;
   level: Level;
   signatory: boolean;
   showProposal: boolean;
@@ -282,6 +284,7 @@ export async function agreementPeople(db: Client, dealId: number): Promise<Perso
   const det = await getDealDetails(db, dealId);
   const sig = new Set((det?.signatories ?? []).map((s) => s.email.trim().toLowerCase()).filter(Boolean));
   const sigName = new Map((det?.signatories ?? []).map((s) => [s.email.trim().toLowerCase(), `${s.first} ${s.last}`.trim() || null]));
+  const sigTitle = new Map((det?.signatories ?? []).map((s) => [s.email.trim().toLowerCase(), s.title?.trim() || null]));
   const link = await db.execute({
     sql: `SELECT e.email, e.name FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id = ? AND l.revoked_at IS NULL`,
     args: [dealId],
@@ -298,6 +301,7 @@ export async function agreementPeople(db: Client, dealId: number): Promise<Perso
         email,
         name: (r?.name as string | null) ?? onLink.get(email) ?? sigName.get(email) ?? null,
         organization: r?.organization == null ? null : String(r.organization),
+        title: (r?.title == null ? null : String(r.title)) ?? sigTitle.get(email) ?? null,
         level: signatory ? 'lead' : r ? (String(r.level) as Level) : 'none',
         signatory,
         showProposal: r ? Number(r.show_proposal) === 1 : true,
@@ -312,7 +316,7 @@ export async function agreementPeople(db: Client, dealId: number): Promise<Perso
 /** One prospect's access (a person not listed has none for the agreement and sees the proposal and deal room). */
 export async function prospectAccess(db: Client, dealId: number, email: string): Promise<PersonView> {
   const e = email.trim().toLowerCase();
-  return (await agreementPeople(db, dealId)).find((p) => p.email === e) ?? { email: e, name: null, organization: null, level: 'none', signatory: false, showProposal: true, showResources: true, invitedBy: null, onLink: false };
+  return (await agreementPeople(db, dealId)).find((p) => p.email === e) ?? { email: e, name: null, organization: null, title: null, level: 'none', signatory: false, showProposal: true, showResources: true, invitedBy: null, onLink: false };
 }
 
 export async function getAgreement(db: Client, dealId: number, actor: Actor, docId?: number | null): Promise<AgreementView> {
@@ -567,20 +571,82 @@ export async function uploadTetonRound(db: Client, dealId: number, actor: Extrac
   return r;
 }
 
-/** Teton sends its waiting round to the prospect. */
-export async function sendTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId?: number | null) {
+/** Who a Teton round would go to: the people with agreement access, ticked as on the document's last send (else all). */
+export async function sendRecipients(db: Client, dealId: number, docId?: number | null): Promise<{ people: PersonView[]; picked: string[] }> {
+  const people = (await agreementPeople(db, dealId)).filter((p) => p.level !== 'none');
+  const d = await docRow(db, dealId, docId);
+  let last: string[] | null = null;
+  if (d) {
+    const r = (await db.execute({ sql: "SELECT sent_to FROM agreement_rounds WHERE document_id = ? AND side = 'teton' AND sent_to IS NOT NULL ORDER BY no DESC LIMIT 1", args: [Number(d.id)] })).rows[0];
+    try {
+      last = r ? (JSON.parse(String(r.sent_to)) as string[]) : null;
+    } catch {
+      last = null;
+    }
+  }
+  const all = people.map((p) => p.email);
+  const picked = last ? all.filter((e) => last!.includes(e)) : all;
+  return { people, picked: picked.length ? picked : all };
+}
+
+export interface NewRecipient {
+  first?: unknown;
+  last?: unknown;
+  title?: unknown;
+  email?: unknown;
+  level?: unknown;
+}
+
+/**
+ * Teton sends its waiting round to the prospect: to the people ticked (who keep or get agreement access), adding new
+ * people first (first name, last name, title and email required; they join the shared link). An optional note is
+ * shared with them on the round. No email goes out yet.
+ */
+export async function sendTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId?: number | null, opts: { to?: unknown; add?: unknown; note?: unknown } = {}) {
   if (!actor.caps.review) throw httpError('You don’t have permission to send agreement rounds', 403);
   const d = await needDoc(db, dealId, docId);
   const last = await latestRound(db, Number(d.id));
   if (!last || last.side !== 'teton' || last.sent_at != null) throw httpError('Upload Teton’s round first.');
+  // New people: checked before anything changes.
+  const adds = (Array.isArray(opts.add) ? opts.add : []).slice(0, 20).map((x: NewRecipient) => ({
+    first: line(x?.first, 60),
+    last: line(x?.last, 60),
+    title: line(x?.title, 100),
+    email: line(x?.email, 200).toLowerCase(),
+    level: (['view', 'comment', 'redline', 'lead'] as Level[]).includes(x?.level as Level) ? (x!.level as Level) : ('comment' as Level),
+  }));
+  for (const x of adds) {
+    if (!x.first || !x.last || !x.title || !x.email) throw httpError('Each new recipient needs a first name, last name, title and email.');
+    if (!EMAIL_RE.test(x.email)) throw httpError(`${x.email} isn’t a valid email.`);
+  }
+  if (adds.length && !actor.caps.people) throw httpError('You don’t have permission to add people to the agreement', 403);
+  if (adds.length) {
+    const l = await db.execute({ sql: 'SELECT id FROM share_links WHERE deal_id = ? AND revoked_at IS NULL LIMIT 1', args: [dealId] });
+    if (!l.rows.length) throw httpError('Share the proposal first, so new people can open the Agreement tab.');
+  }
+  for (const x of adds) {
+    const cur = await prospectAccess(db, dealId, x.email);
+    const name = `${x.first} ${x.last}`;
+    await upsertPerson(db, dealId, { email: x.email, name, organization: cur.organization, level: cur.signatory ? 'lead' : x.level, showProposal: cur.showProposal, showResources: cur.showResources, invitedBy: cur.invitedBy });
+    await db.execute({ sql: 'UPDATE agreement_people SET title = ? WHERE deal_id = ? AND email = ?', args: [x.title, dealId, x.email] });
+    await addToLink(db, dealId, x.email, name);
+    await log(db, dealId, Number(d.agreement_id), 'person_set', `added ${name} (${x.title}) as ${x.level === 'lead' ? 'lead reviewer' : x.level}`, actor);
+  }
+  const people = (await agreementPeople(db, dealId)).filter((p) => p.level !== 'none');
+  const wanted = Array.isArray(opts.to) ? new Set([...(opts.to as unknown[]).map((e) => String(e).toLowerCase()), ...adds.map((x) => x.email)]) : null;
+  const to = wanted ? people.filter((p) => wanted.has(p.email)) : people;
+  if (!to.length) throw httpError('Pick at least one person with agreement access to send it to.');
+  const note = para(opts.note, 2000);
   await db.batch(
     [
-      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now') WHERE id = ?", args: [Number(last.id)] },
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_to = ? WHERE id = ?", args: [JSON.stringify(to.map((p) => p.email)), Number(last.id)] },
       { sql: "UPDATE agreement_documents SET status = 'with_prospect', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
+      ...(note ? [{ sql: "INSERT INTO agreement_notes (agreement_id, document_id, round_id, visibility, body, author_id) VALUES (?, ?, ?, 'shared', ?, ?)", args: [Number(d.agreement_id), Number(d.id), Number(last.id), note, actor.id] }] : []),
     ],
     'write',
   );
-  await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to the prospect`, actor, Number(d.id));
+  const names = to.map((p) => p.name || p.email);
+  await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to ${names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}`, actor, Number(d.id));
 }
 
 /** Take back a round that hasn't been sent. */
@@ -884,6 +950,8 @@ async function upsertPerson(db: Client, dealId: number, p: { email: string; name
 }
 
 /** Add someone to the deal's live shared link (so they can sign in). */
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
 async function addToLink(db: Client, dealId: number, email: string, name: string | null) {
   const l = await db.execute({ sql: 'SELECT id FROM share_links WHERE deal_id = ? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1', args: [dealId] });
   if (!l.rows.length) throw httpError('The proposal isn’t shared right now.');
