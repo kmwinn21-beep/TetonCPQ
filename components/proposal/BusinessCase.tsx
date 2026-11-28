@@ -43,7 +43,7 @@ import { QuarterlyWaterfall } from './QuarterlyWaterfall';
 import { TermsList } from './TermControls';
 import { resolveTerms } from '@/lib/quote/terms';
 import { renderText } from '@/lib/proposal/text';
-import { commonAreaColumns, installColumns, installMath, sensorColumns, sensorMath } from '@/lib/proposal/costMath';
+import { commonAreaColumns, deviceColumns, installColumns, installMath, sensorColumns, sensorMath } from '@/lib/proposal/costMath';
 import { buildProposalData } from './proposalData';
 import { useWhatIf } from './WhatIf';
 import { MissingPlanPill } from './FloorPlanStatus';
@@ -2072,12 +2072,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     const install = pIns.gross - pIns.credit;
     // Common-area sensor setup at the pilot sites, less its own pilot credit (like installation).
     const pCa = commonAreaColumns(siteLines);
-    const pilotTotal = pilotFees + install + pSen.total + pCa.total;
+    // Every one-time charge at the pilot sites, net of credits (installation, sensors, setup, E-Call devices, items).
+    const pilotOneTime = sum(siteLines.filter((l) => l.billing === 'one_time').map(lineTotal));
+    const pilotTotal = pilotFees + pilotOneTime;
     const pilotEcall = draft.commercial.ecall !== 'none' && pilotSites.some((x) => hasEcall(x.dc));
     const months = inputs.schedule.pilotLengthMonths;
     const beds = bedsOf;
     const pilotName = pilotSites.length === 1 ? d.perCommunity[pilotSites[0].i].name || customer : `${pilotSites.length} pilot communities`;
-    execPilot = { name: pilotName, beds: sum(pilotSites.map((x) => { const b = beds(x.dc); return b.il + b.al + b.mc + b.snf; })), total: pilotTotal, months, install: install + pSen.total + pCa.total, monthly: pilotMonthlyTotal };
+    execPilot = { name: pilotName, beds: sum(pilotSites.map((x) => { const b = beds(x.dc); return b.il + b.al + b.mc + b.snf; })), total: pilotTotal, months, install: pilotOneTime, monthly: pilotMonthlyTotal };
     const pvars = { ...vars, pilot: pilotName, months: String(months), term: String(term) };
     pilotCommunityTable = (id: string, name: string, heading?: React.ReactNode) => (
           <div className={`bc-card bc-tbl bc-hrs bc-pilot-tbl ${heading ? 'bc-tbl-headed' : ''}`}>
@@ -2215,7 +2217,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     </tr>
                     <tr>
                       <td className="bc-m"><T k="bc.pilot.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
-                      <td>{range(ins.minPer, ins.maxPer)} per room, one-time</td>
+                      <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                       <td>{count(ins.units)}</td>
                       {credit(ins, 'beds')}
                       <td className="bc-hl bc-big"><V k="bc.pilot.install.value" label="Pilot installation amount">{usd(ins.total)}</V></td>
@@ -2238,12 +2240,24 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                         <td className="bc-hl bc-big"><V k="bc.pilot.caSetup.value" label="Pilot common-area setup amount">{usd(pCa.total)}</V></td>
                       </tr>
                     )}
+                    {(() => {
+                      const dv = deviceColumns(siteLines);
+                      return dv.units > 0 ? (
+                        <tr>
+                          <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
+                          <td>{count(dv.units)}</td>
+                          {credit(dv, 'devices')}
+                          <td className="bc-hl bc-big">{usd(dv.total)}</td>
+                        </tr>
+                      ) : null;
+                    })()}
                     <tr>
                       <td className="bc-m">
                         <T k="bc.pilot.fees" d="Monthly Fees" />
                         <small><T k="bc.pilot.feesSub" d={pilotEcall ? 'Teton Resident Monitoring and E-Call' : 'Teton Resident Monitoring'} /></small>
                       </td>
-                      <td>{money(perBed)} per room, per month</td>
+                      <td>{money(perBed)} per bed, per month</td>
                       <td>{count(months)} Months</td>
                       <td>–</td>
                       <td className="bc-hl bc-big">
@@ -2801,8 +2815,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                         card('base', 'Base package', base.length ? perUnitText(baseRange, (n) => usd(n)) : usd(capex.pricing.basePrice), 'per room · one-time', 'Edge unit and a sensor for each resident, installed in each resident room'),
                         card('sensors', 'Additional sensors', sensor ? perUnitText(sensor, (n) => usd(n)) : usd(capex.pricing.sensorPrice), 'per sensor · one-time', 'For rooms that need more than one sensor (bedrooms, living areas)'),
                         capex.softwareBilling === 'upfront'
-                          ? card('software', 'Software & services', usd(capex.pricing.softwareUpfront ?? 480), `per room · one-time, ${capex.ownershipMonths / 12} years`, 'Platform, staff app, updates and support, paid upfront')
-                          : card('software', 'Software & services', usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) }), 'per room · per month', 'Platform, staff app, updates and support'),
+                          ? card('software', 'Software & services', usd(capex.pricing.softwareUpfront ?? 480), `per bed · one-time, ${capex.ownershipMonths / 12} years`, 'Platform, staff app, updates and support, paid upfront')
+                          : card('software', 'Software & services', usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) }), 'per bed · per month', 'Platform, staff app, updates and support'),
                       ];
                     })()}
                   </div>
@@ -2887,7 +2901,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   </tr>
                   <tr>
                     <td className="bc-m"><T k="bc.capex.software" d={'Software & services'} /><small>{capex.softwareBilling === 'upfront' ? <T k="bc.inv.paidUpfront" d="Paid upfront" /> : <T k="bc.inv.billedMonthly" d="Billed monthly" />}</small></td>
-                    <td>{capex.softwareBilling === 'upfront' ? `${usd(capex.pricing.softwareUpfront ?? 480)} per room, one-time` : `${usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) })} per room, per month`}</td>
+                    <td>{capex.softwareBilling === 'upfront' ? `${usd(capex.pricing.softwareUpfront ?? 480)} per bed, one-time` : `${usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) })} per bed, per month`}</td>
                     <td>{count(capex.ownershipMonths)} Months</td>
                     <td className="bc-hl bc-big">{capex.softwareBilling === 'upfront' ? <V k="capex.softwareUpfront.value" label="Software and services, upfront">{usd(capex.softwareUpfront ?? 0)}</V> : <V k="capex.software.value" label="Software and services per month">{usd(capex.softwareMonthly)} / mo</V>}</td>
                   </tr>
@@ -3005,7 +3019,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     return [
                       card('recurring', 'Recurring Costs', <V k="bc.overview.perBed.value" label="Total cost per bed per month">{perBedMonthly}</V>, 'per bed · per month', 'Monthly Costs for {products}', { products }),
                       card('install', 'Installation', <V k="bc.opunit.install.value" label="Installation per bed">{money(k.installRate)}</V>, 'per bed · one-time', 'Edge unit and a sensor for each resident, installed in each resident room'),
-                      card('sensors', 'Additional Sensors', <V k="bc.opunit.sensors.value" label="Price per additional sensor">{money(k.sensorPrice)}</V>, 'per sensor · per room', 'For rooms that need more than one sensor (multiple bedrooms, living areas)'),
+                      card('sensors', 'Additional Sensors', <V k="bc.opunit.sensors.value" label="Price per additional sensor">{money(k.sensorPrice)}</V>, 'per sensor · one-time', 'For rooms that need more sensors than residents (multiple bedrooms, living areas)'),
                     ];
                   })()}
                 </div>
@@ -3062,7 +3076,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                         </tr>
                         <tr>
                           <td className="bc-m"><T k="bc.scope.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
-                          <td>{range(ins.minPer, ins.maxPer)} per room, one-time</td>
+                          <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                           <td>{count(ins.units)}</td>
                           {credit(ins, 'beds')}
                           <td className="bc-hl bc-big"><V k="scope.install.value" label="Installation amount">{usd(ins.total)}</V></td>
@@ -3083,6 +3097,18 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                             <td className="bc-hl bc-big"><V k="scope.caSetup.value" label="Common-area setup amount">{usd(ca.total)}</V></td>
                           </tr>
                         )}
+                        {(() => {
+                          const dv = deviceColumns(lines);
+                          return dv.units > 0 ? (
+                            <tr>
+                              <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                              <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
+                              <td>{count(dv.units)}</td>
+                              {credit(dv, 'devices')}
+                              <td className="bc-hl bc-big">{usd(dv.total)}</td>
+                            </tr>
+                          ) : null;
+                        })()}
                         {itemsOn(draft, 'subscription').filter((it) => it.spec.billing !== 'monthly').map((it) => {
                           const ls = lines.filter((l) => l.sku === it.sku && l.billing === 'one_time');
                           const gross = ls.filter((l) => l.unitNet > 0);
@@ -3111,7 +3137,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                               return its.length ? <small><T k="bc.inv.monthlyItems" d="Includes {items}" v={{ items: its.map((it) => it.spec.name).join(', ') }} /></small> : null;
                             })()}
                           </td>
-                          <td>{perBedMonthly} per room, per month</td>
+                          <td>{perBedMonthly} per bed, per month</td>
                           <td>{count(term)} Months</td>
                           <td>–</td>
                           <td className="bc-hl bc-big"><V k="scope.serviceMonthly.value" label="Monthly once in service amount">{usd(d.serviceMonthly)} / mo</V></td>
@@ -4412,7 +4438,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
       const k = unitsFor === 'all' ? 'all' : 'only';
       const rm = [
         row(<T k="bc.exec.unit.install" d="Installation" />, <T k="bc.exec.unit.install.v" d="{price} per bed, one-time" v={{ price: unit.install }} />),
-        row(<T k="bc.exec.unit.sensors" d="Additional Sensors" />, <T k="bc.exec.unit.sensors.v" d="{price} per bed, one-time" v={{ price: unit.sensor }} />),
+        row(<T k="bc.exec.unit.sensors" d="Additional Sensors" />, <T k="bc.exec.unit.sensors.v" d="{price} per sensor, one-time" v={{ price: unit.sensor }} />),
         row(<T k="bc.exec.unit.monthly" d="Monthly Subscription" />, <T k="bc.exec.unit.monthly.v" d="{price} per bed, per month" v={{ price: unit.monthly }} />),
       ];
       const ecInstall = row(<T k={`bc.exec.unit.ec.${k}.install`} d={`${pre}Installation`.replace('E-Call Installation', 'E-Call installation')} />, <T k="bc.exec.unit.ec.install.v" d="{price} per bed, one-time" v={{ price: ecUnit.install }} />);
@@ -4746,7 +4772,15 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
   {
     const opScope = scopeMode === 'mon' ? 'rm' : scopeMode === 'ecall' ? 'ec' : 'both';
     const quoteDate = savedAt ? new Date(savedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
-    const opPilot = execPilot ? { months: execPilot.months, install: execPilot.install, monthly: execPilot.monthly, total: execPilot.total, creditPct: draft.commercial.installCreditPct } : null;
+    // The pilot's one-time charges: say how they're credited (installation and additional sensors have their own credits).
+    const pilotNote = (() => {
+      const ip = draft.commercial.installCreditPct;
+      const sp = draft.commercial.sensorCreditPct ?? 0;
+      const pilotSensors = pilotSites.some((x) => (Number(x.dc.additionalSensors) || 0) > 0);
+      if (pilotSensors && sp !== ip && (ip > 0 || sp > 0)) return 'one-time, after pilot credits';
+      return ip > 0 ? `one-time, ${Math.round(ip * 100)}% credited` : 'one-time';
+    })();
+    const opPilot = execPilot ? { months: execPilot.months, install: execPilot.install, monthly: execPilot.monthly, total: execPilot.total, installNote: pilotNote } : null;
     for (const id of ONE_PAGERS) {
       if (onePagerParts(id).scope !== opScope) continue;
       defs[id] = (no) => (

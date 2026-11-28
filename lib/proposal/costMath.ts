@@ -97,3 +97,32 @@ export const sensorColumns = (ls: PriceLine[]) =>
     ls.filter((l) => l.billing === 'one_time' && l.sku === SKU.sensor && l.qty > 0 && !l.concessionCode?.startsWith('SENSOR_CREDIT')),
     ls.filter((l) => l.concessionCode?.startsWith('SENSOR_CREDIT') && l.qty > 0),
   );
+
+/** Extra E-Call devices (pendants / pull-cords beyond one per room): devices × price, less the pilot device credit. */
+export const deviceColumns = (ls: PriceLine[]) =>
+  columns(
+    ls.filter((l) => l.billing === 'one_time' && (l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord) && l.unitNet > 0 && l.qty > 0),
+    ls.filter((l) => l.billing === 'one_time' && (l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord) && l.unitNet < 0 && l.qty > 0),
+  );
+
+/**
+ * One-time charges net of the pilot credits that follow them in the price lines (install, sensor, device, setup and
+ * item credits): each charge line with its credit per unit, in line order.
+ */
+export function netOneTime(ls: PriceLine[]): Array<{ line: PriceLine; creditPer: number }> {
+  const out: Array<{ line: PriceLine; creditPer: number }> = [];
+  const last = new Map<string, { line: PriceLine; creditPer: number }>();
+  for (const l of ls) {
+    if (l.billing !== 'one_time' || l.qty <= 0) continue;
+    const key = `${l.sku}:${l.communityPosition ?? ''}`;
+    if (l.unitNet > 0) {
+      const row = { line: l, creditPer: 0 };
+      out.push(row);
+      last.set(key, row);
+    } else if (l.unitNet < 0) {
+      const row = last.get(key);
+      if (row) row.creditPer += (-l.unitNet * l.qty) / Math.max(1, row.line.qty);
+    }
+  }
+  return out;
+}

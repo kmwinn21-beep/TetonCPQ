@@ -14,6 +14,8 @@ import { monitors, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { caSensorScope, communityEdges, pendantScope, sharedResidents } from '@/lib/quote/roomTypes';
 import { itemsOn } from '@/lib/pricing/items';
 import { ONE_PAGERS } from './layout';
+import { netOneTime } from './costMath';
+import { usd } from '@/lib/format';
 
 export const OP_SCOPES = ['rm', 'ec', 'both'] as const;
 export const OP_MODES = ['both', 'opex', 'capex'] as const;
@@ -82,6 +84,8 @@ export interface OpRow {
   max: number;
   total: number;
   kind: 'once' | 'monthly' | 'total';
+  /** Under the label: the credit already taken off the unit price (e.g. "After 50% pilot credit"). */
+  note?: string;
 }
 export interface OpTable {
   rows: OpRow[];
@@ -110,13 +114,25 @@ function group(key: string, label: string, ls: PriceLine[], kind: 'once' | 'mont
   return { key, label, qty, min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total, kind };
 }
 
-/** Subscription: monthly fees after any pilot (standard rates, not introductory) and the one-time charges, before credits. */
+/** One-time charges as a row, net of the pilot credits taken off them (unit price after credit; a range where sites differ). */
+function onceGroup(key: string, label: string, rows: ReturnType<typeof netOneTime>): OpRow {
+  const qty = rows.reduce((s, r) => s + r.line.qty, 0);
+  const per = rows.map((r) => r.line.unitNet - r.creditPer);
+  const total = rows.reduce((s, r) => s + r.line.qty * (r.line.unitNet - r.creditPer), 0);
+  const credited = rows.filter((r) => r.creditPer > 0);
+  const pcts = Array.from(new Set(credited.map((r) => Math.round((r.creditPer / r.line.unitNet) * 100))));
+  const note = credited.length ? `${pcts.length === 1 ? `After ${pcts[0]}% pilot credit` : 'After pilot credits'}${credited.length < rows.length ? ' at pilot sites' : ''}` : undefined;
+  return { key, label, qty, min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total, kind: 'once', ...(note ? { note } : {}) };
+}
+
+/** Subscription: monthly fees after any pilot (standard rates, not introductory) and the one-time charges, net of pilot credits. */
 export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
   const d = sys ? draftForSystem(draft, sys) : draft;
   const lines = buildPriceLines(d, toModelInputs(d), {});
   const pilotish = (l: PriceLine) => l.description.includes('pilot') || l.description.includes('introductory');
   const monthly = lines.filter((l) => l.billing === 'monthly' && !pilotish(l));
-  const once = lines.filter((l) => l.billing === 'one_time' && l.unitNet > 0);
+  const once = netOneTime(lines);
+  const onceOf = (f: (l: PriceLine) => boolean) => once.filter((r) => f(r.line));
   const isEc = (l: PriceLine) => l.sku === SKU.ecallBle || l.sku === SKU.ecallInovonics;
   const perRoom = d.commercial.ecallBilling !== 'device';
   const areas = d.communities.reduce((s, c) => s + pendantScope(c, d.commercial.ecall !== 'none').areas, 0);
@@ -125,45 +141,58 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable
     [
       group('sub', 'Resident Monitoring subscription, per bed', monthly.filter((l) => l.sku === SKU.platform), 'monthly'),
       group('ecall', `E-Call, ${ecWhat}`, monthly.filter(isEc), 'monthly'),
-      group('install', 'Installation, per bed', once.filter((l) => l.sku === SKU.install && l.description !== 'E-Call installation'), 'once'),
-      group('ecinstall', 'E-Call installation, per bed', once.filter((l) => l.description === 'E-Call installation'), 'once'),
-      group('sensors', 'Additional sensors', once.filter((l) => l.sku === SKU.sensor), 'once'),
-      group('devices', perRoom ? 'Additional E-Call devices' : 'E-Call devices', once.filter((l) => l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord), 'once'),
+      onceGroup('install', 'Installation, per bed', onceOf((l) => l.sku === SKU.install && l.description !== 'E-Call installation')),
+      onceGroup('ecinstall', 'E-Call installation, per bed', onceOf((l) => l.description === 'E-Call installation')),
+      onceGroup('sensors', 'Additional sensors', onceOf((l) => l.sku === SKU.sensor)),
+      onceGroup('casetup', 'Common area sensor setup', onceOf((l) => l.sku === SKU.commonAreaSetup)),
+      onceGroup('devices', perRoom ? 'Additional E-Call devices' : 'E-Call devices', onceOf((l) => l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord)),
       // Generic items (added in the price book): monthly after any pilot, or their first one-time charge.
       ...itemsOn(d, 'subscription').map((it) =>
         it.spec.billing === 'monthly'
           ? group(`item.${it.sku}`, it.spec.name, monthly.filter((l) => l.sku === it.sku), 'monthly')
-          : group(`item.${it.sku}`, it.spec.billing === 'years' ? `${it.spec.name} (every ${it.spec.everyYears ?? 1} years)` : it.spec.name, once.filter((l) => l.sku === it.sku && !l.description.endsWith('(renewal)')), 'once'),
+          : onceGroup(`item.${it.sku}`, it.spec.billing === 'years' ? `${it.spec.name} (every ${it.spec.everyYears ?? 1} years)` : it.spec.name, onceOf((l) => l.sku === it.sku && !l.description.endsWith('(renewal)'))),
       ),
     ],
     false,
   );
 }
 
-/** Purchase: the equipment (list prices, before any conversion credit), then software and services per month. */
+/** Purchase: the equipment (after any conversion credit at pilot communities), then software and services per month. */
 export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
   const d = sys ? draftForSystem(draft, sys) : draft;
   const c = computeCapex(d);
   const parts = c.communities.flatMap(partsOf).filter((p) => p.beds > 0);
   const pkg = (key: string, label: string, ps: typeof parts): OpRow => {
     const qty = ps.reduce((s, p) => s + p.beds, 0);
-    const per = ps.map((p) => p.listPerBed);
-    return { key, label, qty, min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total: ps.reduce((s, p) => s + p.beds * p.listPerBed, 0), kind: 'once' };
+    const per = ps.map((p) => p.perBed);
+    return { key, label, qty, min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total: ps.reduce((s, p) => s + p.total, 0), kind: 'once', ...convNote(ps.map((p) => p.credit)) };
   };
-  const sensors = c.communities.reduce((s, x) => s + x.sensors, 0);
-  const sensorPrice = c.pricing.sensorPrice;
+  // The conversion credit taken off pilot communities' equipment, said once under the row.
+  const convNote = (credits: number[]): { note?: string } => {
+    const on = credits.filter((x) => x > 0);
+    if (!on.length) return {};
+    const each = Array.from(new Set(on));
+    return { note: `${each.length === 1 ? `After ${usd(each[0])} conversion credit` : 'After conversion credits'}${on.length < credits.length ? ' at pilot sites' : ''}` };
+  };
+  const sensorSites = c.communities.filter((x) => x.sensors > 0);
+  const sensors = sensorSites.reduce((s, x) => s + x.sensors, 0);
+  const sensorPer = sensorSites.map((x) => x.sensorPrice ?? c.pricing.sensorPrice);
+  const devSites = c.communities.filter((x) => (x.ecallDevices ?? 0) > 0);
+  const devPrice = Math.max(0, Number(c.pricing.ecallDevice) || 0);
   const ecallOn = d.commercial.ecall !== 'none';
   const monBeds = d.communities.reduce((s, x) => s + scopeOf(x, ecallOn).monitored, 0);
   const ecOnly = d.communities.reduce((s, x) => s + scopeOf(x, ecallOn).ecallOnly, 0);
   const ecSw = Math.max(0, Number(c.pricing.ecallSoftware ?? 5));
   return finish(
     [
-      pkg('base', 'Base package (edge unit + sensor), per bed', parts.filter((p) => p.monitoring && p.ecall === 'none')),
-      pkg('baseec', 'Base package + E-Call, per bed', parts.filter((p) => p.monitoring && p.ecall !== 'none')),
+      // One base package per room (residents sharing a room share its Edge unit).
+      pkg('base', 'Base package (edge unit + sensor), per room', parts.filter((p) => p.monitoring && p.ecall === 'none')),
+      pkg('baseec', 'Base package + E-Call, per room', parts.filter((p) => p.monitoring && p.ecall !== 'none')),
       pkg('ecunit', 'E-Call infrastructure and installation, per bed', parts.filter((p) => !p.monitoring)),
-      { key: 'sensors', label: 'Additional sensors', qty: sensors, min: sensorPrice, max: sensorPrice, total: sensors * sensorPrice, kind: 'once' },
-      // Generic one-time items, with the equipment (at list).
-      ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name, qty: x.qty, min: x.list, max: x.list, total: x.qty * x.list, kind: 'once' as const })),
+      { key: 'sensors', label: 'Additional sensors', qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
+      { key: 'devices', label: 'Additional E-Call devices', qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devPrice, max: devPrice, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
+      // Generic one-time items, with the equipment (at the deal's price).
+      ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name, qty: x.qty, min: x.perUnit, max: x.perUnit, total: x.total, kind: 'once' as const })),
       ...(c.pricing.softwareBilling === 'upfront'
         ? [
             { key: 'software', label: 'Software & services, upfront, per bed', qty: monBeds, min: c.pricing.softwareUpfront ?? 480, max: c.pricing.softwareUpfront ?? 480, total: monBeds * (c.pricing.softwareUpfront ?? 480), kind: 'once' as const },
@@ -178,9 +207,9 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
         key: `item.${x.sku}`,
         label: x.billing === 'monthly' ? `Plus ${x.name}` : x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name,
         qty: x.qty,
-        min: x.list,
-        max: x.list,
-        total: x.qty * x.list,
+        min: x.perUnit,
+        max: x.perUnit,
+        total: x.total,
         kind: x.billing === 'monthly' ? ('monthly' as const) : ('once' as const),
       })),
     ],

@@ -23,7 +23,8 @@ export interface OnePagerPilot {
   install: number;
   monthly: number;
   total: number;
-  creditPct: number;
+  /** Under the installation figure: "one-time, 50% credited" (or "one-time, after pilot credits"). */
+  installNote: string;
 }
 
 const SYS_WORD: Record<OpSys, string> = { ble: 'Bluetooth', inov: 'Inovonics' };
@@ -157,7 +158,7 @@ export function OnePagerBody({
               const tot = first.kind === 'total';
               return (
                 <tr key={rk} className={tot ? 'bc-op-tot' : ''}>
-                  <td className="bc-m">{first.label}</td>
+                  <td className="bc-m">{first.label}{first.note && <small>{first.note}</small>}</td>
                   <td className="bc-r">{first.qty == null ? '' : count(first.qty)}</td>
                   {systems.map((s) => {
                     const r = rowOf(s ?? 'rm', rk);
@@ -304,7 +305,7 @@ export function OnePagerBody({
               <div>
                 <span><T k="bc.op.p.install" d="Installation" /></span>
                 <b><CallOut k={`${id}.pilot.install`}>{usd(pilot.install)}</CallOut></b>
-                <small><T k="bc.op.p.install.sub" d={pilot.creditPct > 0 ? `one-time, ${Math.round(pilot.creditPct * 100)}% credited` : 'one-time'} /></small>
+                <small><T k="bc.op.p.install.sub" d={pilot.installNote} /></small>
               </div>
               <div>
                 <span><T k="bc.op.p.fees" d="Monthly fees" /></span>

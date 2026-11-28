@@ -50,7 +50,8 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
   // The pilot phase ends when the last pilot site converts to the service term.
   const pilotEndMonth = anyPilot ? Math.max(...cf.communities.filter((c) => c.inPilot).map((c) => c.firstPostPilotMonth - 1)) : null;
   const term = POLICY.serviceTermMonths;
-  const credit = draft.commercial.installCreditPct;
+  // Any pilot credit (installation or additional sensors): the one-time figures are then after credits.
+  const credit = Math.max(draft.commercial.installCreditPct, draft.commercial.sensorCreditPct ?? 0);
 
   const oneTime = sum(lines.filter((l) => l.billing === 'one_time').map(lineTotal));
   const pilotMonthly = sum(lines.filter((l) => l.billing === 'monthly' && l.description.includes('pilot')).map((l) => l.qty * l.unitNet));
