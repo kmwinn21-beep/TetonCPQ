@@ -1414,3 +1414,29 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-op-tbl td small.bc-op-note { display: inline; margin: 0 0 0 .45em; font-weight: 400; color: var(--bc-muted); }
 /* A closed fold (animated collapse) takes no room on paper: print engines don't shrink a 0fr grid row. */
 @media print { .bc-print-closed { display: none !important; } }
+
+/* Bulleted list boxes (added from the Add panel): one or two columns, each a bulleted list. */
+.bc-ls-box { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0 28px; padding: 14px 22px 12px; }
+.bc-ls-box.bc-ls-two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.bc-ls-two .bc-ls-col + .bc-ls-col { border-left: 1px solid var(--bc-line); padding-left: 28px; animation: bc-unit-in .3s ease; }
+.bc-ls-title { font-size: 13px; font-weight: 700; color: var(--bc-ink); margin: 2px 0 6px; }
+.bc-ls-ul { list-style: none; margin: 0; padding: 0; }
+.bc-ls-ul li { position: relative; display: flex; gap: 8px; align-items: baseline; padding: 2px 24px 2px 0; font-size: 12.5px; line-height: 1.55; color: var(--bc-body); }
+.bc-ls-ul li::before { content: '•'; color: var(--bc-ink); flex: none; }
+.bc-ls-text { flex: 1; min-width: 0; }
+.bc-ls-text:empty::before { content: attr(data-placeholder); color: #B9B2A8; }
+.bc-ls-rm { position: absolute; right: 0; top: 4px; width: 18px; height: 18px; border-radius: 99px; background: var(--bc-ink); color: #fff; font-size: 11px; line-height: 18px; text-align: center; }
+.bc-ls-add { font-size: 12px; font-weight: 500; color: var(--bc-body); padding: 5px 0 1px; }
+.bc-ls-add:hover { color: var(--bc-ink); text-decoration: underline; }
+@media (max-width: 640px) {
+  .bc-ls-box.bc-ls-two { grid-template-columns: minmax(0, 1fr); }
+  .bc-ls-two .bc-ls-col + .bc-ls-col { border-left: 0; padding-left: 0; border-top: 1px solid var(--bc-line); padding-top: 8px; margin-top: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { .bc-ls-two .bc-ls-col + .bc-ls-col { animation: none; } }
+/* The pilot communities table's one-time line: gone (no gap) once removed. */
+.bc-csub-once:empty, .bc-csub-once:not(:has(:not([hidden]))) { display: none; }
+/* Compact tables: only the main row values; the lines under them (places, notes, math) are hidden so rows close up. */
+.bc-tbl table[data-compact] td small:not(.bc-keep),
+.bc-tbl table[data-compact] td .bc-csub,
+.bc-tbl table[data-compact] td .bc-site-note { display: none !important; }
+.bc-tbl table[data-compact] td.bc-op-strong small { display: inline !important; }

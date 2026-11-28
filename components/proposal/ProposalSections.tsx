@@ -809,7 +809,7 @@ export function ProposalSections({ sections }: { sections: Partial<Record<Standa
 /** Something that can be added to the business case (the floating Add menu): what it is, where it goes, how. */
 export interface Addable {
   key: string;
-  group: 'onepager' | 'page' | 'section' | 'copy' | 'row' | 'figure';
+  group: 'onepager' | 'page' | 'section' | 'copy' | 'text' | 'row' | 'figure';
   name: string;
   sub: string;
   add: (l: ProposalLayout) => ProposalLayout;

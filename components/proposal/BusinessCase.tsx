@@ -30,6 +30,8 @@ import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTy
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
+import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
+import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
 import { totalOccupiedUnits } from '@/lib/model/annual';
@@ -234,7 +236,26 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
         ];
       })
     : [];
-  const items = [...own, ...copies];
+  // Bulleted list boxes added to this page (named by their heading in the section list).
+  const lists = (layout.bcLists?.[page] ?? []).map((box) => {
+    const bid = listBlockId(box.key);
+    const heading = (edits[listHeadingKey(box.key)] ?? 'Key points').trim();
+    return (
+      <B
+        key={bid}
+        id={bid}
+        label={heading ? `${heading} (list)` : 'Bulleted list'}
+        onRemove={() => {
+          const scope = listScope(box.key);
+          for (const k of Object.keys(edits)) if (k.startsWith(scope)) set(k, null);
+          setLayout((l) => ({ ...removeList(l, page, box.key), hiddenValues: l.hiddenValues.filter((k) => !k.startsWith(scope)) }));
+        }}
+      >
+        <BulletBox page={page} box={box} />
+      </B>
+    );
+  });
+  const items = [...own, ...copies, ...lists];
   const ids = items.map((c) => c.props.id);
   const hidden = layout.bcHiddenBlocks?.[page] ?? {};
   const saved = (layout.bcBlocks?.[page] ?? []).filter((id) => ids.includes(id));
@@ -848,7 +869,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const bcCustom = { ...(l.bcCustom ?? {}) };
       delete bcCustom[id];
       // An added page's copied sections go with it (a standard page keeps them, for when it comes back).
-      return { ...(custom ? dropCopies(l, (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
+      return { ...(custom ? dropLists(dropCopies(l, (p) => p === id), (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
     });
   };
   const btn = 'w-7 h-7 flex items-center justify-center rounded-md hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-transparent';
@@ -865,7 +886,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const n = Object.fromEntries(Object.entries(m).filter(([k]) => !mine(k)));
       return Object.keys(n).length ? n : undefined;
     };
-    setLayout((l) => ({ ...dropCopies(resetLayoutParts(l, parts), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
+    setLayout((l) => ({ ...dropLists(dropCopies(resetLayoutParts(l, parts), mine), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
     // Sections that were removed are back now: reset what's inside them too (their wording, tables and switches).
     setTimeout(() => {
       const again = customisedIn(el);
@@ -2101,12 +2122,21 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   const b = beds(dc);
                   const ls = siteLines.filter((l) => l.communityPosition === i);
                   const fees = ls.filter((l) => l.billing === 'monthly' && l.description.includes('— pilot'));
-                  const cost = sum(fees.map(lineTotal)) + sum(ls.filter((l) => l.billing === 'one_time').map(lineTotal));
+                  const once = sum(ls.filter((l) => l.billing === 'one_time').map(lineTotal));
+                  const cost = sum(fees.map(lineTotal)) + once;
                   return (
                     <tr key={dc.id}>
                       <td className="bc-m">
                         <CommunityName index={i}>{d.perCommunity[i].name}</CommunityName>
                         <span className="bc-csub">{d.perCommunity[i].detail && <small>{d.perCommunity[i].detail}</small>}<MissingPlanPill communityId={dc.id} name={d.perCommunity[i].name} /></span>
+                        {/* The community's one-time charges (after credits): removable per row; the wording is shared. */}
+                        {(
+                          <span className="bc-csub bc-csub-once">
+                            <V k={`bc.pilot.once.${dc.id}`} label={`One-time cost · ${d.perCommunity[i].name}`}>
+                              <small><T k="bc.pilot.once" d="One-time: {amount}" v={{ amount: usd(once) }} /></small>
+                            </V>
+                          </span>
+                        )}
                       </td>
                       <td>{count(b.al)}</td>
                       <td>{count(b.mc)}</td>
