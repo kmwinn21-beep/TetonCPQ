@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Change Badges & Send</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --ins:#1F6B3A; --insbg:#E3F4E8; --del:#B4442C; --delbg:#FBE6E1; --coral:#E8664A; --blue:#3F8CEA; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 32px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 860px; margin: 0; }
+  .intro b { color: #fff; }
+  .frame { background: var(--cream); color: var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .grid { display: grid; grid-template-columns: minmax(0,1fr) 300px; gap: 16px; padding: 18px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: minmax(0,1fr); } .rail { display: none; } }
+  .doc { position: relative; background: #fff; border-radius: 6px; padding: 26px 30px; font: 14px/1.75 'Source Serif 4', Georgia, serif; box-shadow: 0 2px 12px rgba(15,23,32,.08); }
+  .doc p { margin: 0 0 12px; }
+  ins { background: var(--insbg); color: var(--ins); text-decoration: underline 1.5px; text-underline-offset: 2px; }
+  del { background: var(--delbg); color: var(--del); }
+  .b { display: inline-grid; place-items: center; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 99px; font: 800 9.5px Inter, sans-serif; vertical-align: 2px; margin-left: 3px; cursor: pointer; border: 1px dashed #B5762A; color: #8A5A00; background: #FFF3D6; transition: box-shadow .2s; }
+  .b.t { border: 0; background: var(--coral); color: #fff; }
+  .b.on { box-shadow: 0 0 0 3px rgba(63,140,234,.35); outline: 2px solid var(--blue); }
+  /* The popover card beside the badge. */
+  .pop { position: absolute; z-index: 3; width: 300px; background: #fff; border: 1px solid #CFE0F7; border-radius: 12px; box-shadow: 0 14px 34px rgba(15,23,32,.18); padding: 12px 13px; font: 12.5px/1.5 Inter, sans-serif; color: var(--ink); animation: popIn .2s ease-out; }
+  .pop::before { content: ''; position: absolute; top: -7px; left: 22px; width: 12px; height: 12px; background: #fff; border-left: 1px solid #CFE0F7; border-top: 1px solid #CFE0F7; transform: rotate(45deg); }
+  @keyframes popIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .pop, .sheet { animation: none; } }
+  .pop .hd { display: flex; align-items: center; gap: 6px; }
+  .pop .n { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 99px; font-size: 10px; font-weight: 800; border: 1px dashed #B5762A; color: #8A5A00; background: #FFF3D6; }
+  .pop .x { margin-left: auto; border: 0; background: none; font-size: 16px; color: var(--muted); cursor: pointer; width: 28px; height: 28px; border-radius: 8px; }
+  .pop .x:hover { background: #F3F1EC; }
+  .pop .w { font: 13.5px 'Source Serif 4', Georgia, serif; margin: 6px 0 2px; }
+  .pop small { color: var(--muted); display: block; }
+  .pop textarea { width: 100%; margin-top: 8px; border: 1px solid #DCD6CC; border-radius: 8px; padding: 6px 8px; font: 12.5px Inter, sans-serif; min-height: 52px; resize: vertical; }
+  .pop .row { display: flex; gap: 6px; margin-top: 7px; align-items: center; }
+  .btn { border: 0; border-radius: 8px; font: 600 12.5px Inter, sans-serif; padding: 7px 12px; cursor: pointer; min-height: 32px; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  .nav { margin-left: auto; display: flex; gap: 4px; }
+  .nav button { width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--line); background: #fff; cursor: pointer; font-size: 13px; }
+  .rail .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-bottom: 8px; font: 12px/1.45 Inter, sans-serif; transition: border-color .2s, box-shadow .2s; }
+  .rail .card.on { border-color: var(--blue); box-shadow: 0 0 0 3px rgba(63,140,234,.15); }
+  .rail .lab { font: 800 10px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 0 0 8px; }
+  .callout { font: 500 11.5px Inter, sans-serif; color: #1F5FB5; background: #EEF5FE; border-radius: 8px; padding: 6px 9px; margin-bottom: 8px; }
+  .phone { width: 375px; max-width: 100%; margin: 0 auto; color: var(--ink); background: var(--cream); border: 8px solid #111; border-radius: 28px; overflow: hidden; position: relative; height: 640px; }
+  .phone .doc { border-radius: 0; box-shadow: none; padding: 18px 16px; font-size: 13.5px; height: 100%; }
+  .sheet { position: absolute; left: 0; right: 0; bottom: 0; background: #fff; border-radius: 16px 16px 0 0; box-shadow: 0 -10px 30px rgba(0,0,0,.18); padding: 8px 14px 16px; font: 12.5px/1.5 Inter, sans-serif; color: var(--ink); animation: up .25s ease-out; }
+  @keyframes up { from { transform: translateY(100%); } to { transform: none; } }
+  .grab { width: 38px; height: 4px; background: #D5CFC5; border-radius: 4px; margin: 2px auto 10px; }
+  /* Send dialog */
+  .scrim { background: rgba(20,25,31,.45); padding: 34px 16px; border-radius: 14px; }
+  .dlg { max-width: 600px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 18px; box-shadow: 0 20px 50px rgba(0,0,0,.3); overflow: hidden; }
+  .dlg .top { padding: 20px 22px 6px; }
+  .dlg h3 { margin: 0; font-size: 18px; } .dlg .sub { color: var(--muted); font-size: 13px; margin: 4px 0 0; }
+  .dlg .body { padding: 10px 22px 6px; }
+  .eb { font: 800 10.5px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 7px; }
+  .docs { display: flex; gap: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 8px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 11px; font-size: 12.5px; }
+  .chip b { font-weight: 600; } .chip small { color: var(--muted); }
+  .ppl { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .p { display: grid; grid-template-columns: 22px 34px minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid #F1EEE7; font-size: 12.5px; }
+  .p:first-child { border-top: 0; }
+  .av { width: 34px; height: 34px; border-radius: 99px; background: #EEE9FB; color: #5B3FA8; display: grid; place-items: center; font-weight: 700; font-size: 12px; }
+  .p b { display: block; font-size: 13px; } .p small { color: var(--muted); }
+  .pill { border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .pl { background: #F0EBFB; color: #5B3FA8; } .pr { background: #E8F1FD; color: #1F5FB5; } .pv { background: #F1EEE8; color: var(--muted); } .pn { background: #E3F4E8; color: var(--ins); }
+  select.lv { border: 1px solid #DCD6CC; border-radius: 8px; padding: 5px 6px; font: 12px Inter, sans-serif; background: #fff; }
+  .addf { border: 1.5px dashed #CFC8BC; border-radius: 12px; padding: 12px; margin-top: 10px; }
+  .f2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  @media (max-width: 520px) { .f2 { grid-template-columns: 1fr; } .p { grid-template-columns: 22px minmax(0,1fr) auto; } .av { display: none; } }
+  .fld label { display: block; font: 600 11.5px Inter, sans-serif; color: var(--body); margin-bottom: 3px; }
+  .fld label i { color: var(--del); font-style: normal; }
+  .fld input { width: 100%; border: 1px solid #DCD6CC; border-radius: 9px; padding: 8px 10px; font: 13px Inter, sans-serif; }
+  .fld input.bad { border-color: var(--del); background: #FFF8F6; }
+  .fld .err { color: var(--del); font-size: 11px; margin-top: 2px; }
+  .addbtn { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; border: 0; background: none; color: #1F5FB5; font: 600 12.5px Inter, sans-serif; cursor: pointer; padding: 6px 0; min-height: 36px; }
+  .note textarea { width: 100%; border: 1px solid #DCD6CC; border-radius: 9px; padding: 8px 10px; font: 13px Inter, sans-serif; min-height: 60px; }
+  .foot { display: flex; align-items: center; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid #F1EEE7; margin-top: 14px; flex-wrap: wrap; }
+  .foot .sum { flex: 1; min-width: 200px; font-size: 12px; color: var(--muted); }
+  .note2 { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note2 h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note2 ul, .note2 ol { margin: 0; padding-left: 18px; } .note2 li { margin: 3px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · 1 · Click a change number, see its card right there</h2>
+  <p class="intro">Today a change's card lives in the right column, near the top of the page. Clicking badge <b>②</b> far down the Order Form highlights it, but the card is out of sight. With this, clicking a numbered badge <b>opens that change's card right under the badge</b>: the change, who made it, Teton's decision and notes, and the comment box. The card in the right column is highlighted too, and the column scrolls to it. Click the badges below to try it.</p>
+  <div class="frame" style="margin-top:12px">
+    <div class="grid">
+      <div class="doc" id="doc">
+        <p>Billing. Implementation Fees are billed upon the Effective Date, and Recurring Fees are paid <del>quarterly</del> <ins>Annually</ins> in advance, upon the first date of install.<span class="b" data-n="1">1</span></p>
+        <p>Add-On Services. The Client may request the addition of the following services to the Solution during the Term by providing written notice to Teton…</p>
+        <p>Multicam: <del>$300</del> <ins>$450</ins> per unit one-time<span class="b" data-n="2">2</span></p>
+        <p>Phones: $20 per phone per month</p>
+        <p>E-Call: $10 per bed per month</p>
+        <p>Credits. Teton will provide the credits to be applied against any installation fees due under this Order Form, provided this Order Form is accepted and signed by <del>XX</del> <ins>December</ins><span class="b" data-n="3">3</span> <ins>31,</ins><span class="b" data-n="4">4</span> 2026.</p>
+        <p>Break Clause. The Client may terminate this Order Form for convenience at any time prior to the end of the first three (3) months of the Service Term…</p>
+      </div>
+      <div class="rail" id="rail">
+        <p class="callout">The column follows: the clicked change's card scrolls into view and is outlined.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">On a phone: the card slides up from the bottom</h2>
+  <div class="phone">
+    <div class="doc">
+      <p>Multicam: <del>$300</del> <ins>$450</ins> per unit one-time<span class="b on">2</span></p>
+      <p>Phones: $20 per phone per month</p>
+      <p>E-Call: $10 per bed per month</p>
+      <p>Common area: $50 per sensor per month, as well as a $200 per sensor one-time fee</p>
+      <p>Special Terms</p>
+      <p>Credits. Teton will provide the credits…</p>
+    </div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div class="hd" style="display:flex;align-items:center;gap:6px"><span class="b" style="margin:0">2</span><b style="font-size:13px">Changed without Track Changes</b><div class="nav"><button aria-label="Previous change">‹</button><button aria-label="Next change">›</button></div></div>
+      <div style="font:13.5px 'Source Serif 4',Georgia,serif;margin:6px 0 2px"><del>$300</del> <ins>$450</ins></div>
+      <small style="color:var(--muted)">Add-On Services · Multicam</small>
+      <textarea style="width:100%;margin-top:8px;border:1px solid #DCD6CC;border-radius:8px;padding:6px 8px;font:12.5px Inter;min-height:48px" placeholder="Comment for Teton"></textarea>
+      <div style="display:flex;justify-content:flex-end;margin-top:6px"><button class="btn dark">Send</button></div>
+    </div>
+  </div>
+
+  <div class="note2">
+    <h3>How it works</h3>
+    <ul>
+      <li>Clicking a <b>numbered badge</b> (or the marked words) opens that change's card just below it, pointing at it. Click another badge to switch; ✕, Esc or a click outside closes it.</li>
+      <li>The card is the same one as in the right column, with the same actions: on Teton's side Accept / Reject and notes; on the prospect's side the decision and the comment box.</li>
+      <li><b>‹ ›</b> step to the previous or next change, scrolling the document to it, so you can review in order without leaving the text.</li>
+      <li>The right column card highlights and scrolls into view at the same time. Clicking a card there still jumps the document to the change, as now.</li>
+      <li>Both sides: Teton's workspace and the prospect's Agreement tab. Phones get a bottom sheet instead (no room beside the text).</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">Mock · 2 · Confirm who gets it before sending</h2>
+  <p class="intro">"Send round 1 to the prospect →" opens this first. It lists who will get the documents (everyone on the prospect's side with agreement access), lets the rep untick anyone for this send, and add people. A new person needs <b>first name, last name, title and email</b>, all required; they're given agreement access and added to the shared link.</p>
+  <div class="scrim" style="margin-top:12px">
+    <div class="dlg" role="dialog" aria-label="Send to the prospect">
+      <div class="top">
+        <h3>Send the Order Form to ABC Senior Living</h3>
+        <p class="sub">Check who gets it. They'll see it on the Agreement tab of their link.</p>
+      </div>
+      <div class="body">
+        <p class="eb">Sending</p>
+        <div class="docs">
+          <span class="chip"><b>Order Form</b><small>Round 1 · Teton Order Form #1 - Dial Senior Living.docx</small></span>
+        </div>
+        <p class="eb">Recipients</p>
+        <div class="ppl">
+          <div class="p"><input type="checkbox" checked aria-label="Send to Dana Lee"><span class="av">DL</span><span><b>Dana Lee</b><small>COO · dana@abcsenior.com</small></span><span class="pill pl">Signatory · lead</span></div>
+          <div class="p"><input type="checkbox" checked aria-label="Send to Alex Smith"><span class="av">AS</span><span><b>Alex Smith</b><small>Outside counsel · alex@smithlee.com</small></span><span class="pill pr">Redline</span></div>
+          <div class="p"><input type="checkbox" aria-label="Send to Sam Ortiz"><span class="av">SO</span><span><b>Sam Ortiz</b><small>CFO · sam@abcsenior.com</small></span><span class="pill pv">View</span></div>
+          <div class="p"><input type="checkbox" checked aria-label="Send to Priya Rao"><span class="av" style="background:#E3F4E8;color:#1F6B3A">PR</span><span><b>Priya Rao</b><small>VP Operations · priya@abcsenior.com</small></span><span class="pill pn">New · Comment</span></div>
+        </div>
+        <div class="addf">
+          <p class="eb" style="margin-top:0">Add a recipient</p>
+          <div class="f2">
+            <div class="fld"><label>First name <i>*</i></label><input value="Jordan"></div>
+            <div class="fld"><label>Last name <i>*</i></label><input value="Kim"></div>
+            <div class="fld"><label>Title <i>*</i></label><input class="bad" value=""><div class="err">Add their title</div></div>
+            <div class="fld"><label>Email <i>*</i></label><input value="jordan.kim@abcsenior.com"></div>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+            <label style="font:600 11.5px Inter;color:var(--body)">They can
+              <select class="lv"><option>Comment</option><option>View</option><option>Redline</option><option>Lead reviewer</option></select>
+            </label>
+            <span style="flex:1"></span>
+            <button class="btn ghost">Cancel</button><button class="btn line">Add</button>
+          </div>
+        </div>
+        <button class="addbtn">＋ Add another recipient</button>
+        <div class="note">
+          <p class="eb">Note for them (optional)</p>
+          <textarea placeholder="e.g. Here's the Order Form for the Jackson Creek pilot. Happy to walk through it."></textarea>
+        </div>
+      </div>
+      <div class="foot">
+        <span class="sum">Sending to 3 people · Sam Ortiz won't get this one</span>
+        <button class="btn ghost">Cancel</button>
+        <button class="btn dark">Send to 3 people →</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="note2">
+    <h3>How it works</h3>
+    <ul>
+      <li><b>Recipients</b> start as everyone on the prospect's side with agreement access (signatories first), ticked. Untick someone to leave them out of this send only; they keep their access.</li>
+      <li><b>Adding someone:</b> first name, last name, title and email are all required (fields show what's missing). Pick what they can do (Comment by default). On Send they're added to the shared link and the people list, with that access, and the title is saved.</li>
+      <li>Needs at least one ticked recipient with agreement access; a signatory missing from the list shows a prompt to add them in Deal details.</li>
+      <li>The note shows on their Agreement tab beside the round (and in the email, once emails go out).</li>
+      <li>Phones: the dialog fills the screen; the form fields stack in one column.</li>
+    </ul>
+  </div>
+  <div class="note2">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Should Send also email them</b> (the "documents sent" / "Teton responded" templates you already have)? V1 holds emails back, so today this dialog only records who it went to and who was added. I'd turn the emails on here, since this is the moment it makes sense.</li>
+      <li>The same dialog for every Teton send, including later responses (round 3, 5…)? I'd say yes, with the list remembered from the last send.</li>
+      <li>Should Title also be required for the existing people missing one (e.g. invited by the signatory without a title)? I'd leave existing people as they are and only require it for people added here.</li>
+    </ol>
+  </div>
+</div>
+<script>
+  const changes = {
+    1: { kind: 'Changed without Track Changes', words: '<del>quarterly</del> <ins>Annually</ins>', where: 'Billing', t: false },
+    2: { kind: 'Changed without Track Changes', words: '<del>$300</del> <ins>$450</ins>', where: 'Add-On Services · Multicam', t: false },
+    3: { kind: 'Changed without Track Changes', words: '<del>XX</del> <ins>December</ins>', where: 'Special Terms · Credits', t: false },
+    4: { kind: 'Changed without Track Changes', words: '<ins>31,</ins>', where: 'Special Terms · Credits', t: false },
+  };
+  const rail = document.getElementById('rail');
+  rail.insertAdjacentHTML('beforeend', '<p class="lab">Changes</p>' + Object.entries(changes).map(([n, c]) => `<div class="card" data-c="${n}"><b><span class="b" style="margin:0 5px 0 0">${n}</span>${c.kind}</b><div style="font:13px 'Source Serif 4',Georgia,serif;margin-top:4px">${c.words}</div></div>`).join(''));
+  const doc = document.getElementById('doc');
+  let pop = null;
+  const open = (n) => {
+    document.querySelectorAll('.b.on').forEach((x) => x.classList.remove('on'));
+    document.querySelectorAll('.card.on').forEach((x) => x.classList.remove('on'));
+    pop?.remove();
+    const badge = doc.querySelector(`.b[data-n="${n}"]`);
+    badge.classList.add('on');
+    rail.querySelector(`[data-c="${n}"]`).classList.add('on');
+    const c = changes[n];
+    pop = document.createElement('div');
+    pop.className = 'pop';
+    pop.innerHTML = `<div class="hd"><span class="n">${n}</span><b>${c.kind}</b><div class="nav"><button data-go="-1" aria-label="Previous change">‹</button><button data-go="1" aria-label="Next change">›</button></div><button class="x" aria-label="Close">✕</button></div><div class="w">${c.words}</div><small>${c.where} · Kevin Winn</small><textarea placeholder="Comment for Teton"></textarea><div class="row"><span style="flex:1"></span><button class="btn dark">Send</button></div>`;
+    const d = doc.getBoundingClientRect(), b = badge.getBoundingClientRect();
+    pop.style.top = (b.bottom - d.top + 9) + 'px';
+    pop.style.left = Math.max(8, Math.min(b.left - d.left - 22, d.width - 308)) + 'px';
+    doc.appendChild(pop);
+    pop.querySelector('.x').onclick = (e) => { e.stopPropagation(); pop.remove(); pop = null; badge.classList.remove('on'); rail.querySelector('.card.on')?.classList.remove('on'); };
+    pop.querySelectorAll('[data-go]').forEach((btn) => (btn.onclick = (e) => { e.stopPropagation(); const m = ((Number(n) - 1 + Number(btn.dataset.go) + 4) % 4) + 1; open(m); }));
+  };
+  doc.querySelectorAll('.b[data-n]').forEach((b) => (b.onclick = (e) => { e.stopPropagation(); open(b.dataset.n); }));
+  open(2);
+</script>
+</body>
+</html>
