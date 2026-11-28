@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agreement Start Over</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#3F8CEA; --amber:#B5762A; --violet:#5B3FA8; --green:#1F6B3A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.good { color: #8FD3A6; } .lab.bad { color: #F2A595; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 12px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .tabs { display: flex; gap: 3px; background: #EDE8DF; border-radius: 10px; padding: 3px; width: max-content; max-width: 100%; flex-wrap: wrap; }
+  .tabs span { padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--body); display: inline-flex; gap: 6px; align-items: center; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+  .pill { border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .p-turn { background: #FDE3DD; color: #B23A26; } .p-other { background: #E8F1FD; color: #1F5FB5; } .p-g { background: #F1EEE8; color: var(--muted); } .p-done { background: #E3F4E8; color: var(--green); }
+  .bar { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--body); margin-top: 10px; }
+  .bar b { display: block; color: var(--ink); font-size: 13.5px; }
+  .bar .t { flex: 1; min-width: 210px; }
+  .bar.amber { box-shadow: inset 4px 0 0 var(--amber); } .bar.blue { box-shadow: inset 4px 0 0 var(--blue); } .bar.violet { box-shadow: inset 4px 0 0 var(--violet); }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; white-space: nowrap; min-height: 36px; cursor: default; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); } .btn.ghost { background: none; color: var(--body); } .btn.red { background: #B4442C; color: #fff; }
+  .rc { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
+  .rc b { display: block; font-size: 12.5px; } .rc small { color: var(--muted); }
+  .rc .s { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .rail { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .old { border-style: dashed; background: #FBFAF7; color: var(--muted); }
+  .menu { width: 290px; background: #fff; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 12px 30px rgba(0,0,0,.15); padding: 4px; font-size: 12.5px; color: var(--ink); }
+  .menu div { padding: 8px 11px; border-radius: 8px; } .menu div small { display: block; color: var(--muted); font-size: 11px; }
+  .menu .hi { background: #F7F4EE; }
+  .scrim { background: rgba(20,25,31,.42); border-radius: 12px; padding: 22px 14px; }
+  .dlg { max-width: 540px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px 18px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .eb { font: 800 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .opt { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin-top: 7px; font-size: 12.5px; color: var(--body); }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt b { display: block; color: var(--ink); font-size: 13px; }
+  .rad { width: 18px; height: 18px; border-radius: 99px; border: 2px solid #C9C2B6; margin-top: 1px; }
+  .opt.on .rad { border: 5px solid var(--ink); }
+  .chk { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 12.5px; color: var(--body); }
+  .chk input { margin-top: 2px; accent-color: #14191F; }
+  .fld { display: block; margin-top: 10px; font: 600 11.5px Inter; color: var(--body); }
+  .fld i { color: #B4442C; font-style: normal; }
+  .fld input, .fld textarea { display: block; width: 100%; margin-top: 4px; border: 1px solid #DCD6CC; border-radius: 9px; padding: 7px 9px; font: 12.5px Inter; }
+  .drop { margin-top: 8px; border: 1.5px dashed #CFC8BC; border-radius: 12px; padding: 11px; font-size: 12.5px; font-weight: 600; color: var(--body); background: #FBFAF7; }
+  .warn { margin-top: 12px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .hist { margin-top: 10px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12.5px; }
+  .hist summary { font-weight: 600; cursor: default; list-style: none; display: flex; align-items: center; gap: 6px; }
+  .hist .row { display: flex; gap: 8px; padding: 6px 0; border-top: 1px solid #F1EEE7; margin-top: 6px; align-items: center; flex-wrap: wrap; }
+  .hist .row small { color: var(--muted); }
+  .ev { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 9px; padding: 7px 0; font-size: 12.5px; border-bottom: 1px solid #F6F3EE; }
+  .ev .i { width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; font-size: 12px; }
+  .ev small { display: block; color: var(--muted); font-size: 11px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+  table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; color: #D3D6DA; }
+  table.t th { text-align: left; color: #fff; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid #3A3E45; }
+  table.t td { padding: 6px 8px; border-bottom: 1px solid #2E3238; vertical-align: top; }
+  .y { color: #8FD3A6; font-weight: 700; } .n { color: #F2A595; font-weight: 700; } .m { color: #F2C98F; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Starting an agreement over (new format, new file)</h2>
+  <p class="intro">Sometimes the documents being negotiated stop being the right ones. The customer wants their own paper, Legal switches templates, or the deal changes shape. Teton needs to <b>retire what's there and start again at round 1</b>, without losing the record of what was said.</p>
+
+  <h2 class="sec">What exists today</h2>
+  <div class="note" style="margin-top:0">
+    <table class="t">
+      <thead><tr><th>Need</th><th>Today</th><th>Gap</th></tr></thead>
+      <tbody>
+        <tr><td>Remove a document</td><td class="m">Only before its first round is sent</td><td>Once it's been sent, it can't be removed.</td></tr>
+        <tr><td>Retire a document</td><td class="m">"Not needed for this deal"</td><td>Hides it from the prospect without saying why; it's meant for "MSA already signed", not "replaced".</td></tr>
+        <tr><td>Start the same document again at round 1</td><td class="n">No</td><td>Workaround: rename the old one, mark it not needed, add a new one with the same name. A new Order Form added that way doesn't count as an Order Form (no version check when finishing).</td></tr>
+        <tr><td>Start the whole agreement over</td><td class="n">No</td><td>You'd repeat the workaround per document.</td></tr>
+        <tr><td>Keep the old negotiation for reference</td><td class="m">Teton only, in the hidden document</td><td>The prospect loses it; nothing links old to new.</td></tr>
+        <tr><td>Their paper (the prospect drafts round 1)</td><td class="n">No</td><td>Round 1 always comes from Teton. You could upload their file as Teton's round 1, but it reads as Teton's draft.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Teton: "Start over" on a document</h2>
+  <div class="pair">
+    <div>
+      <p class="lab">The ⋯ Document menu</p>
+      <div class="scr">
+        <div class="tabs"><span class="on"><i class="dot" style="background:var(--coral)"></i>MSA <span class="pill p-turn">Your turn</span></span><span><i class="dot" style="background:var(--green)"></i>Order Form <span class="pill p-done">✓ Final</span></span></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px">
+          <div class="menu">
+            <div>✎ Rename…</div>
+            <div class="hi">↻ Start over…<small>Retire this negotiation and begin again at round 1 (new file, or their paper). The old rounds are kept as a previous version.</small></div>
+            <div>⊘ Not needed for this deal<small>Hidden from the prospect; doesn't block signing.</small></div>
+            <div style="color:#B4442C">🗑 Remove document<small>Only before its first round is sent.</small></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="lab">Or the whole agreement, from the "Whole agreement" box</p>
+      <div class="scr">
+        <div class="rc" style="padding:12px">
+          <span style="font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">The whole agreement</span>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:8px;font-size:12.5px"><b style="display:inline">Master Services Agreement</b><span style="color:var(--muted)">Round 3 · your turn</span></div>
+          <div style="display:flex;gap:8px;align-items:center;margin-top:4px;font-size:12.5px"><b style="display:inline">Order Form</b><span style="color:var(--green)">✓ Final</span></div>
+          <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button class="btn dark" style="opacity:.4">Mark signed</button><button class="btn line">↻ Start the agreement over…</button></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · The Start over dialog</h2>
+  <div class="scrim">
+    <div class="dlg" role="dialog" aria-label="Start over">
+      <h3>Start the MSA over</h3>
+      <p class="sub">The 3 rounds so far are kept as a previous version (read-only). The MSA starts again at round 1, and it becomes Teton's turn, or theirs if they're drafting.</p>
+      <label class="fld">Why are you starting over? <i>*</i><input value="ABC wants to use their own MSA template"></label>
+      <p class="tiny" style="font-size:11px;color:var(--muted);margin:3px 0 0">The prospect sees this, and it's recorded in activity.</p>
+      <p class="eb">Who drafts round 1</p>
+      <div class="opt"><span class="rad"></span><span><b>Teton uploads the new draft</b>Upload it now, or later. It waits until you send it, as usual.</span></div>
+      <div class="drop">⤒ Upload the new MSA (.docx), optional now</div>
+      <div class="opt on"><span class="rad"></span><span><b>The prospect sends their paper</b>Their lead reviewers and uploaders get an Upload button; their file becomes round 1 and it's Teton's turn.</span></div>
+      <p class="eb">Name and type</p>
+      <label class="fld" style="margin-top:0">Name shown to everyone<input value="Master Services Agreement"></label>
+      <label class="chk"><input type="checkbox" checked><span>Keep the previous version visible to the prospect<small style="display:block;color:var(--muted)">Under "Previous versions" on their Agreement tab, read-only. Untick to keep it Teton-only.</small></span></label>
+      <div class="warn">Anything unsent is dropped: Teton's unsent round, and any draft or review waiting on the prospect's side. Teton's open decisions on round 3 are kept with the previous version.</div>
+      <div class="acts"><button class="btn ghost">Cancel</button><button class="btn red">↻ Start over</button></div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · After starting over</h2>
+  <div class="pair">
+    <div>
+      <p class="lab good">Teton's workspace</p>
+      <div class="scr">
+        <div class="tabs"><span class="on"><i class="dot" style="background:var(--blue)"></i>MSA <span class="pill p-other">Waiting for their paper</span></span><span><i class="dot" style="background:var(--green)"></i>Order Form <span class="pill p-done">✓ Final</span></span></div>
+        <div class="bar blue"><div class="t"><b>Started over: waiting for ABC's MSA</b>“ABC wants to use their own MSA template”. Their file comes in as round 1. Or upload it yourself if they email it to you.</div><button class="btn line">⤒ Upload their file for them</button></div>
+        <div class="rail">
+          <div class="rc"><b>No rounds yet</b><small>Started over by Kevin Winn · just now</small></div>
+        </div>
+        <details class="hist" open>
+          <summary>▾ Previous versions (1)</summary>
+          <div class="row"><b>MSA · version 1</b><small>Rounds 1–3 · Nov 20 – Dec 2 · retired Dec 4: “ABC wants to use their own MSA template”</small><span style="flex:1"></span><button class="btn line" style="min-height:30px;padding:5px 10px">Open (read-only)</button><button class="btn ghost" style="min-height:30px;padding:5px 10px">⤓ Last round</button></div>
+        </details>
+      </div>
+    </div>
+    <div>
+      <p class="lab good">The prospect's Agreement tab</p>
+      <div class="scr">
+        <div class="tabs"><span class="on"><i class="dot" style="background:var(--coral)"></i>MSA <span class="pill p-turn">Your turn</span></span><span><i class="dot" style="background:var(--green)"></i>Order Form <span class="pill p-done">✓ Final</span></span></div>
+        <div class="bar violet"><div class="t"><b>Teton started the MSA over</b>“ABC wants to use their own MSA template.” Upload your MSA as a Word file: it becomes round 1 and Teton responds.</div><button class="btn dark">⤒ Upload your MSA</button></div>
+        <details class="hist">
+          <summary>▸ Previous versions (1)</summary>
+        </details>
+        <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Uploading uses the same choice as now (send to Teton, or ask a lead reviewer first).</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec">4 · Starting the whole agreement over</h2>
+  <div class="scrim">
+    <div class="dlg" role="dialog" aria-label="Start the agreement over">
+      <h3>Start the agreement over</h3>
+      <p class="sub">Every document's rounds are kept as previous versions. Pick the documents to negotiate from here; people and access stay as they are.</p>
+      <label class="fld">Why? <i>*</i><input value="Moving to ABC's paper: one combined agreement"></label>
+      <p class="eb">Documents from here</p>
+      <label class="chk"><input type="checkbox"><span>Master Services Agreement</span></label>
+      <label class="chk"><input type="checkbox"><span>Order Form <small style="color:var(--muted)">(final: its final file is retired too)</small></span></label>
+      <label class="chk"><input type="checkbox" checked><span><b>+ New:</b> “ABC Services Agreement” · type: Order Form (asks the version check)</span></label>
+      <p class="eb">Who drafts round 1</p>
+      <div class="opt on"><span class="rad"></span><span><b>The prospect sends their paper</b></span></div>
+      <div class="opt"><span class="rad"></span><span><b>Teton uploads new drafts</b></span></div>
+      <div class="acts"><button class="btn ghost">Cancel</button><button class="btn red">↻ Start over</button></div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec">5 · In the Activity panel</h2>
+  <div class="scr" style="max-width:460px">
+    <div class="ev"><span class="i" style="background:#FFF3D6;color:#8A5A00">↻</span><span><b>Kevin Winn</b> started the MSA over: “ABC wants to use their own MSA template”. Rounds 1–3 kept as version 1.<small>Dec 4 · 10:12 AM</small></span></div>
+    <div class="ev"><span class="i" style="background:#E8F1FD;color:#1F5FB5">↗</span><span><b>Dana Lee</b> uploaded and sent their MSA to Teton (round 1)<small>Dec 4 · 2:40 PM</small></span></div>
+  </div>
+
+  <div class="note">
+    <h3>How it works</h3>
+    <ul>
+      <li><b>Start over</b> retires the document's current negotiation as a numbered <b>previous version</b> (its rounds, changes, decisions, notes and any final file, read-only) and starts the same document again at round 1, with the same name and type unless changed. Nothing is deleted.</li>
+      <li><b>A reason is required.</b> It shows to the prospect and in activity.</li>
+      <li><b>Who drafts round 1:</b> Teton (as now), or the prospect ("their paper"). With their paper, the document opens on their side with an Upload button; their upload is round 1 and it's then Teton's turn. Teton can also upload it for them if it arrives by email.</li>
+      <li><b>Unsent work is dropped:</b> Teton's unsent round, and the prospect's draft or review request. Their acceptance of an old round no longer counts.</li>
+      <li><b>Final documents</b> can be started over too (the final file goes with the previous version). <b>Signed agreements can't:</b> the deal is won; that would need "unsign", which is out of scope.</li>
+      <li><b>Who can:</b> people with permission to finish agreements (the same permission as Mark final / Reopen).</li>
+      <li>Compare rounds stays within a version (round 1 of a new format rarely lines up with the old one).</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Previous versions visible to the prospect</b> by default (read-only), or Teton-only by default? I'd show them: it's the record of what both sides said, and they can see why it restarted.</li>
+      <li><b>"Their paper"</b> (the prospect drafts round 1): include it now? It covers the "they want their own format" case directly. Without it, Teton uploads the customer's file as round 1.</li>
+      <li><b>Whole-agreement start over</b> (section 4) now, or just per document first? Per document covers most cases; the whole-agreement version mostly saves clicks.</li>
+      <li><b>Who can start over:</b> finish permission (owner and RevOps by default), or upload permission?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
