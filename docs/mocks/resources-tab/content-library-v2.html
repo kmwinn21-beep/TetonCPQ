@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Library v2</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --red:#B23A26; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .cap { color: #A9AEB6; font-size: 12.5px; line-height: 1.55; margin: 8px 0 0; max-width: 900px; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); min-width: 0; }
+  .scrim { background: rgba(20,25,31,.45); border-radius: 14px; padding: 22px 14px; }
+  .dlg { max-width: 520px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .eb { font: 800 10.5px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .field { border: 1px solid #D5D9DE; border-radius: 10px; padding: 9px 11px; font-size: 13px; background: #fff; color: var(--ink); }
+  .field.ph { color: #9AA0A8; }
+  .row2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+  @media (max-width: 520px) { .row2 { grid-template-columns: minmax(0,1fr); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; background: #F1EEE8; color: var(--body); white-space: nowrap; }
+  .chip.on { background: var(--ink); color: #fff; }
+  .chip.won { background: #E3F4E8; color: var(--green); } .chip.lost { background: #FBE3DE; color: var(--red); } .chip.open { background: #EEF5FE; color: var(--blue); } .chip.nd { background: #F1EEE8; color: var(--muted); }
+  .seg { display: flex; background: #F1EEE8; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter, sans-serif; padding: 9px 13px; min-height: 38px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid #D5D9DE; color: var(--ink); }
+  .info { margin-top: 12px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .warn { margin-top: 12px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+  .thumb { height: 74px; border-radius: 9px; display: grid; place-items: center; font-size: 22px; margin-bottom: 9px; }
+  .t-pdf { background: linear-gradient(135deg,#FBE3DE,#F7C7BC); } .t-vid { background: linear-gradient(135deg,#1C232C,#3A4656); color: #fff; } .t-link { background: linear-gradient(135deg,#E6EEFB,#C9DBF5); } .t-deck { background: linear-gradient(135deg,#FFF0D6,#F6D79A); }
+  .card b { display: block; font-size: 13.5px; line-height: 1.3; }
+  .meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .bar { display: flex; height: 7px; border-radius: 99px; overflow: hidden; background: #EEE9E0; margin-top: 9px; }
+  .bar i { display: block; } .bw { background: #2E9A5B; } .bl { background: #D9553F; } .bo { background: #8DB4EA; }
+  .bl2 { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 5px; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .top h3 { margin: 0; font-size: 18px; flex: 1; min-width: 160px; }
+  .search { flex: 1; min-width: 200px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .filters .lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-right: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  .tbl { overflow-x: auto; }
+  .drawer { background: #fff; border-radius: 14px; box-shadow: -12px 0 30px rgba(0,0,0,.12); padding: 16px; color: var(--ink); min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+  @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .kpi { background: var(--cream); border-radius: 10px; padding: 9px 10px; }
+  .kpi small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .kpi b { font-size: 18px; }
+  .ed { background: #fff; border-radius: 14px; color: var(--ink); overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .edtop { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #EFECE6; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .lib-row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #F1EEE7; }
+  .lib-row:first-child { border-top: 0; }
+  .lib-row .ic { width: 38px; height: 38px; border-radius: 9px; flex: none; display: grid; place-items: center; }
+  .lib-row .tx { flex: 1; min-width: 0; font-size: 12.5px; }
+  .lib-row .tx b { display: block; font-size: 13px; }
+  .check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #C5CAD1; flex: none; display: grid; place-items: center; font-size: 12px; }
+  .check.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .drop { border: 1.5px dashed #C5CAD1; border-radius: 12px; padding: 18px; text-align: center; font-size: 12.5px; color: var(--muted); background: #FBFAF7; }
+  .drop b { color: var(--ink); display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 5px 0; } .note b { color: #fff; }
+  .side { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 0; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); color: var(--ink); }
+  .nav { background: #14191F; color: #C9CCD1; padding: 14px 10px; font-size: 13px; }
+  .nav div { padding: 7px 9px; border-radius: 8px; margin-bottom: 2px; }
+  .nav div.on { background: #2B323B; color: #fff; font-weight: 600; }
+  .nav small { display: block; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: #6E737B; margin: 10px 9px 4px; }
+  .main { padding: 16px; background: var(--cream); min-width: 0; }
+  @media (max-width: 700px) { .side { grid-template-columns: minmax(0,1fr); } .nav { display: none; } }
+  .phone { width: 360px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; padding: 14px 12px; border: 6px solid #111; }
+</style>
+<style>
+  .badge { display:inline-flex; align-items:center; gap:4px; border-radius:6px; padding:1px 6px; font-size:10.5px; font-weight:700; background:#F0EBFB; color:var(--violet); }
+  .match { font-size:11px; color:var(--blue); margin-top:3px; }
+  .match b { display:inline; font-size:11px; background:#FFF1B8; color:var(--ink); border-radius:3px; padding:0 2px; }
+  .hl { background:#FFF1B8; border-radius:3px; padding:0 1px; }
+  .cats { display:flex; gap:4px; border-bottom:1px solid var(--line); margin-bottom:10px; overflow-x:auto; }
+  .cats span { padding:8px 10px; font-size:12.5px; font-weight:600; color:var(--muted); white-space:nowrap; border-bottom:2px solid transparent; }
+  .cats span.on { color:var(--ink); border-color:var(--ink); }
+  .cats span i { font-style:normal; color:#9AA0A8; font-weight:500; margin-left:3px; }
+  .catrow { display:flex; align-items:center; gap:8px; padding:9px 0; border-top:1px solid #F1EEE7; font-size:13px; }
+  .catrow:first-child { border-top:0; }
+  .grip { color:#B5BAC1; cursor:grab; }
+  .pm { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .pm th, .pm td { padding:9px 8px; border-bottom:1px solid #F1EEE7; text-align:center; }
+  .pm th:first-child, .pm td:first-child { text-align:left; }
+  .pm td small { display:block; font-size:11px; color:var(--muted); }
+  .on-pill { display:inline-block; border-radius:99px; padding:2px 9px; font-size:11px; font-weight:700; background:#E3F4E8; color:var(--green); }
+  .new { display:inline-block; border-radius:99px; padding:1px 7px; font-size:10px; font-weight:800; background:#FFE3DB; color:#A63A22; margin-left:6px; letter-spacing:.3px; }
+  .picker { display:grid; grid-template-columns:minmax(0,1.3fr) minmax(0,1fr); }
+  @media (max-width:760px) { .picker { grid-template-columns:minmax(0,1fr); } .picker .pv { display:none; } }
+  .picker .pv { background:var(--cream); border-left:1px solid #EFECE6; padding:14px; }
+  .roomcard { background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px; font-size:12px; position:relative; }
+  .roomcard b { display:block; font-size:13px; margin-top:6px; }
+  .toast { display:inline-flex; gap:8px; align-items:center; background:#14191F; color:#fff; border-radius:10px; padding:9px 12px; font-size:12.5px; }
+  .dis { opacity:.5; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mock · Content Library (v2: your changes)</h1>
+  <p class="intro">Updated with your answers: <b>everyone</b> can add and edit (as new rows in the permission matrix, so it can be tightened later); replacing a file asks <b>update everywhere or only new deal rooms</b>; the library <b>starts empty</b>; "Save to library?" is asked <b>every time</b> with "don't ask again", and <b>never</b> for deal-specific content. New: <b>categories you can edit and add</b>, a <b>search</b> across file name, tag, deal name and product, <b>tags as filter buttons</b>, and the full flow for <b>adding library content to a deal room</b>.</p>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Adding content to a deal room: the prompt, and when it's skipped</h2>
+  <div class="pair">
+    <div>
+      <div class="scrim">
+        <div class="dlg">
+          <p style="margin:0;font:800 10.5px Inter;letter-spacing:1.6px;text-transform:uppercase;color:#1F5FB5">✓ Added to ABC Senior Living</p>
+          <h3 style="margin-top:6px">Save it to the Content Library too?</h3>
+          <p class="sub">Anyone on the team can then add it to their deal rooms, and we'll see how deals that used it turned out.</p>
+          <div class="eb">Library title</div>
+          <div class="field">Case study: Brookdale cut night falls 41%</div>
+          <div class="row2">
+            <div><div class="eb">Category</div><div class="field">Case studies ▾</div></div>
+            <div><div class="eb">Product</div><div class="field">Teton Resident Monitoring ▾</div></div>
+          </div>
+          <div class="eb">Tags</div>
+          <div class="chips"><span class="chip on">memory care ✕</span><span class="chip on">falls ✕</span><span class="chip">＋ add (or pick an existing tag)</span></div>
+          <div class="acts" style="align-items:center;justify-content:space-between">
+            <label style="font-size:12px;color:var(--muted);display:flex;gap:6px;align-items:center"><span class="check"></span>Don't ask me again</label>
+            <span><span class="btn ghost">Just this deal room</span> <span class="btn dark">Save to library</span></span>
+          </div>
+        </div>
+      </div>
+      <p class="cap">Asked after every file, video, link or deck added straight to a deal room. "Don't ask me again" can be turned back on in <b>Profile → Content library prompts</b>. If the same file is already in the library, the prompt becomes "This is already in the library: <b>Link to it</b>" instead.</p>
+    </div>
+    <div>
+      <div class="scr">
+        <p style="margin:0 0 8px;font-weight:700;font-size:13.5px">Never asked for deal-specific content</p>
+        <table>
+          <thead><tr><th>Added to a deal room</th><th>Prompt?</th></tr></thead>
+          <tbody>
+            <tr><td>Uploaded PDF, deck, document, image</td><td><span class="chip won">Asks</span></td></tr>
+            <tr><td>Video (uploaded or YouTube / Vimeo / Loom)</td><td><span class="chip won">Asks</span></td></tr>
+            <tr><td>Link</td><td><span class="chip won">Asks</span></td></tr>
+            <tr><td>Floor plan (from the deal's communities)</td><td><span class="chip nd">Never</span></td></tr>
+            <tr><td>One-pager (made from the deal's pricing)</td><td><span class="chip nd">Never</span></td></tr>
+            <tr><td>Something added <b>from</b> the library</td><td><span class="chip nd">Never</span> <small style="color:var(--muted)">(it's already there)</small></td></tr>
+          </tbody>
+        </table>
+        <p class="sub" style="margin-top:10px">Deal-specific content just shows the usual confirmation:</p>
+        <div style="margin-top:6px"><span class="toast">✓ Floor plan added to Floor plans <span style="color:#8DB4EA;font-weight:600">Undo</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · The library page: search, categories, tag filters</h2>
+  <div class="side">
+    <div class="nav">
+      <small>Sales</small><div>Deals</div><div>Price book</div><div>Templates</div><div class="on">Content library</div>
+      <small>You</small><div>Notifications</div><div>Open tasks</div>
+    </div>
+    <div class="main">
+      <div class="top">
+        <h3>Content library <span style="font-size:12.5px;color:var(--muted);font-weight:500">· 14 items</span></h3>
+        <span class="btn line">⚙ Categories</span><span class="btn line">⤒ Upload</span><span class="btn dark">＋ Link or video</span>
+      </div>
+      <div class="field" style="margin-bottom:4px;display:flex;gap:8px;align-items:center"><span style="color:var(--muted)">🔍</span><span style="flex:1">memory care</span><span style="color:var(--muted);font-size:12px">✕</span></div>
+      <p class="sub" style="margin:0 0 10px;font-size:11.5px">Searches file names, titles, tags, the deals an item is in, and products.</p>
+      <div class="cats"><span class="on">All <i>14</i></span><span>Decks &amp; documents <i>5</i></span><span>Case studies <i>4</i></span><span>Videos <i>3</i></span><span>Links <i>2</i></span></div>
+      <div class="filters">
+        <span class="lbl">Tags</span><span class="chip on">memory care ✕</span><span class="chip">falls</span><span class="chip">night shift</span><span class="chip">ROI</span><span class="chip">pilot</span><span class="chip">E-Call</span><span class="chip">overview</span><span class="chip">＋4 more</span>
+      </div>
+      <div class="filters">
+        <span class="lbl">Product</span><span class="chip">Resident Monitoring</span><span class="chip">Nurse / E-Call</span>
+        <span class="lbl" style="margin-left:8px">Sort</span><span class="chip on">Most used in won deals ▾</span>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="thumb t-pdf">📄</div>
+          <b>Case study: Brookdale cut night falls 41%</b>
+          <div class="meta">Case study · Brookdale-case-study.pdf</div>
+          <div class="match">Tag: <b>memory care</b></div>
+          <div class="bar"><i class="bw" style="width:50%"></i><i class="bl" style="width:12%"></i><i class="bo" style="width:38%"></i></div>
+          <div class="bl2"><span>In 8 deal rooms</span><span><b style="color:var(--green)">4 won</b> · 1 lost · 3 open</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb t-vid">▶</div>
+          <b>Night shift walk-through</b>
+          <div class="meta">Video · Loom</div>
+          <div class="match">Deal: Oak Ridge <b>Memory Care</b></div>
+          <div class="bar"><i class="bw" style="width:27%"></i><i class="bl" style="width:36%"></i><i class="bo" style="width:37%"></i></div>
+          <div class="bl2"><span>In 11 deal rooms</span><span><b style="color:var(--green)">3 won</b> · 4 lost · 4 open</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb t-deck">🗂</div>
+          <b>Teton for <span class="hl">memory care</span> (deck)</b>
+          <div class="meta">Deck · teton-<span class="hl">memory-care</span>.pptx</div>
+          <div class="match">Title and file name</div>
+          <div class="bar"></div>
+          <div class="bl2"><span>Not in any deal room yet</span><span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Category tabs across the top (with counts), tags as filter buttons (several can be on at once; an item must have all of them), product buttons, then sort. Each result says <b>why it matched</b> (title, file name, tag, a deal it's in, or product), so a search for a deal name finds everything that deal used.</p>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · Editing and adding categories</h2>
+  <div class="pair">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Categories</h3>
+        <p class="sub">Shown as tabs in the library and as a filter when adding to a deal room. Drag to reorder.</p>
+        <div style="margin-top:10px">
+          <div class="catrow"><span class="grip">⋮⋮</span><span style="flex:1;font-weight:600">Decks &amp; documents</span><span class="meta">5 items</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">✎</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">🗑</span></div>
+          <div class="catrow"><span class="grip">⋮⋮</span><div class="field" style="flex:1;padding:6px 9px">Customer stories</div><span class="btn dark" style="min-height:30px;padding:5px 10px">Save</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">Cancel</span></div>
+          <div class="catrow"><span class="grip">⋮⋮</span><span style="flex:1;font-weight:600">Videos</span><span class="meta">3 items</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">✎</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">🗑</span></div>
+          <div class="catrow"><span class="grip">⋮⋮</span><span style="flex:1;font-weight:600">Links</span><span class="meta">2 items</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">✎</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">🗑</span></div>
+          <div class="catrow"><span class="grip">⋮⋮</span><span style="flex:1;font-weight:600">Security &amp; IT <span class="new">NEW</span></span><span class="meta">0 items</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">✎</span><span class="btn ghost" style="min-height:30px;padding:5px 8px">🗑</span></div>
+        </div>
+        <div style="display:flex;gap:8px;margin-top:10px"><div class="field ph" style="flex:1">New category name</div><span class="btn line">＋ Add</span></div>
+        <div class="acts"><span class="btn dark">Done</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="scrim">
+        <div class="dlg">
+          <h3>Delete “Videos”?</h3>
+          <p class="sub">3 items are in it. Move them to:</p>
+          <div class="field" style="margin-top:10px">Decks &amp; documents ▾</div>
+          <p class="sub" style="margin-top:8px">Deal rooms that use these items don't change: library categories only organize the library.</p>
+          <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark" style="background:var(--red)">Move and delete</span></div>
+        </div>
+      </div>
+      <p class="cap">Opened from <b>⚙ Categories</b> on the library page. Renaming updates every item. Categories start as <b>Decks &amp; documents, Case studies, Videos, Links</b> (the deal room's section names, minus floor plans). Tags need no setup: they're made by typing one on an item, and unused tags disappear on their own.</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec">4 · Adding library content to a deal room</h2>
+  <p class="cap" style="margin-top:0">Step 1 · In the deal room editor, each section's <b>＋ Add</b> menu gets a first option, <b>From the library</b>. There's also a <b>Library</b> button in the editor's header to add to any section.</p>
+  <div class="pair" style="margin-top:10px">
+    <div class="ed">
+      <div class="edtop"><span>Deal room · ABC Senior Living</span><span style="flex:1"></span><span class="btn line" style="min-height:32px;padding:6px 10px">📚 Library</span></div>
+      <div style="padding:12px 14px;background:var(--cream)">
+        <p style="margin:0 0 8px;font-weight:700;font-size:13px">Case studies <span class="meta">· 1 card</span></p>
+        <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px">
+          <div class="roomcard"><div class="thumb t-pdf" style="height:52px;margin:0">📄</div><b>Sunrise: 30 days to go-live</b><span class="meta">PDF</span></div>
+          <div style="position:relative">
+            <div class="roomcard" style="border-style:dashed;text-align:center;color:var(--muted);height:100%;display:grid;place-items:center">＋ Add</div>
+            <div style="position:absolute;left:10px;top:44px;width:220px;background:#fff;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.18);padding:6px;font-size:12.5px;z-index:2">
+              <div style="padding:8px 9px;border-radius:8px;background:#F1EEE8;font-weight:600">📚 From the library</div>
+              <div style="padding:8px 9px">⤒ Upload a file</div>
+              <div style="padding:8px 9px">▶ Video</div>
+              <div style="padding:8px 9px">🔗 Link</div>
+              <div style="padding:8px 9px">📄 One-pager</div>
+            </div>
+          </div>
+        </div>
+        <div style="height:110px"></div>
+      </div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Empty library (how it starts)</p>
+      <div style="text-align:center;padding:16px 8px;background:#fff;border-radius:12px;border:1px solid var(--line)">
+        <div style="font-size:28px">📚</div>
+        <b style="display:block;margin-top:6px;font-size:14px">The library is empty</b>
+        <p class="sub">Upload content here, or save something when you add it to a deal room; it'll show up for everyone.</p>
+        <div class="acts" style="justify-content:center"><span class="btn line">⤒ Upload to the library</span><span class="btn dark">Upload to this deal room</span></div>
+      </div>
+      <p class="sub" style="margin-top:8px">Same empty state on the library page (without the deal room button).</p>
+    </div>
+  </div>
+
+  <p class="cap">Step 2 · The picker: the same search, category tabs and tag buttons as the library page, with a preview. It opens on the section's category (here, Case studies).</p>
+  <div class="ed" style="margin-top:10px">
+    <div class="edtop"><span>Add from the library</span><span class="meta" style="font-weight:500">to ABC Senior Living</span><span style="flex:1"></span><span style="color:var(--muted)">✕</span></div>
+    <div class="picker">
+      <div style="padding:12px 14px;min-width:0">
+        <div class="field" style="display:flex;gap:8px;align-items:center"><span style="color:var(--muted)">🔍</span><span class="ph" style="color:#9AA0A8;flex:1">Search by name, file, tag, deal or product</span></div>
+        <div class="cats" style="margin-top:8px"><span>All <i>14</i></span><span>Decks &amp; documents <i>5</i></span><span class="on">Case studies <i>4</i></span><span>Videos <i>3</i></span><span>Links <i>2</i></span></div>
+        <div class="filters" style="margin-bottom:4px"><span class="lbl">Tags</span><span class="chip">memory care</span><span class="chip">falls</span><span class="chip">pilot</span><span class="chip">ROI</span><span class="chip">＋5</span></div>
+        <div class="filters"><span class="lbl">Sort</span><span class="chip on">Most used in won deals ▾</span></div>
+        <div class="lib-row"><span class="check on">✓</span><div class="ic t-pdf">📄</div><div class="tx"><b>Brookdale cut night falls 41%</b><span class="meta">Case study · 8 deal rooms · <span style="color:var(--green);font-weight:600">4 won</span> · 1 lost</span></div></div>
+        <div class="lib-row" style="background:#FBFAF7;margin:0 -6px;padding-left:6px;padding-right:6px;border-radius:8px"><span class="check on">✓</span><div class="ic t-pdf">📄</div><div class="tx"><b>Maple Grove: 3 communities in 60 days</b><span class="meta">Case study · 3 deal rooms · <span style="color:var(--green);font-weight:600">2 won</span> · 0 lost</span></div></div>
+        <div class="lib-row dis"><span class="check">–</span><div class="ic t-pdf">📄</div><div class="tx"><b>Sunrise: 30 days to go-live</b><span class="meta">Already in this deal room</span></div></div>
+        <div class="lib-row"><span class="check"></span><div class="ic t-link">🔗</div><div class="tx"><b>Senior Housing News: Teton at Brookdale</b><span class="meta">Link · not in any deal room yet</span></div></div>
+      </div>
+      <div class="pv">
+        <div class="thumb t-pdf" style="height:120px;font-size:30px">📄</div>
+        <b style="font-size:14px">Maple Grove: 3 communities in 60 days</b>
+        <div class="meta">Case study · PDF · 1.8 MB · added by Priya Rao</div>
+        <div class="chips" style="margin-top:6px"><span class="chip">Resident Monitoring</span><span class="chip">pilot</span><span class="chip">rollout</span></div>
+        <p class="sub">Used in: Maple Grove Senior Living (<span style="color:var(--green);font-weight:600">won</span>), Forest Hills (<span style="color:var(--green);font-weight:600">won</span>), Lakeview (open)</p>
+        <span class="btn line" style="display:inline-block;margin-top:6px">Open preview ↗</span>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:12px 14px;border-top:1px solid #EFECE6">
+      <span style="font-size:12.5px;color:var(--muted)">Add to section</span><div class="field" style="padding:7px 10px">Case studies ▾</div>
+      <span style="flex:1"></span><span class="btn ghost">Cancel</span><span class="btn dark">Add 2 to the deal room</span>
+    </div>
+  </div>
+  <p class="cap">Pick one or several. Items already in this deal room are greyed out. The section defaults to the one you came from and can be changed. No "save to library?" question here: it's already in the library.</p>
+
+  <p class="cap">Step 3 · They land as normal cards, marked as library content (for the team only).</p>
+  <div class="pair" style="margin-top:10px">
+    <div class="ed">
+      <div class="edtop"><span>Case studies <span class="meta">· 3 cards</span></span></div>
+      <div style="padding:12px 14px;background:var(--cream);display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px">
+        <div class="roomcard"><div class="thumb t-pdf" style="height:52px;margin:0">📄</div><b>Sunrise: 30 days to go-live</b><span class="badge">📚 Library</span></div>
+        <div class="roomcard" style="box-shadow:0 0 0 2px #8DB4EA"><div class="thumb t-pdf" style="height:52px;margin:0">📄</div><b>Brookdale cut night falls 41%</b><span class="badge">📚 Library</span></div>
+        <div class="roomcard" style="box-shadow:0 0 0 2px #8DB4EA"><div class="thumb t-pdf" style="height:52px;margin:0">📄</div><b>Maple Grove: 3 communities</b><span class="badge">📚 Library</span></div>
+      </div>
+      <div style="padding:0 14px 12px;background:var(--cream)"><span class="toast">✓ Added 2 from the library <span style="color:#8DB4EA;font-weight:600">Undo</span></span></div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Editing a library card in a deal room</p>
+      <p class="sub" style="margin-top:0">Changing the <b>title, note, icon or blocks</b> only changes this deal room's card (it stays linked, so it still counts toward the item's deals and outcomes). Replacing the <b>file</b> asks:</p>
+      <div class="seg" style="margin-top:8px"><span class="on">Just this deal room</span><span>Replace it in the library</span></div>
+      <p class="sub">"Just this deal room" unlinks the card (it's now different content). The prospect sees a normal card either way; the 📚 badge is only on the Teton side.</p>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec">5 · Replacing a library file: update everywhere, or only new deal rooms</h2>
+  <div class="pair">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Replace the file?</h3>
+        <p class="sub">Brookdale-case-study.pdf → <b>Brookdale-case-study-v2.pdf</b></p>
+        <div style="margin-top:12px;display:grid;gap:8px">
+          <div class="card" style="border-color:var(--ink);box-shadow:0 0 0 1px var(--ink)"><b>Update everywhere</b><span class="meta" style="display:block;line-height:1.5">The 3 <b style="display:inline;font-size:inherit">open</b> deal rooms using it show the new file now. Won and lost deals keep the file they had, so their history stays true.</span></div>
+          <div class="card"><b>Only new deal rooms</b><span class="meta" style="display:block;line-height:1.5">Deal rooms that already have it keep the old file. Anything added from now on gets the new one.</span></div>
+        </div>
+        <p class="sub" style="margin-top:10px">The old file stays as an earlier version of the item (Details → Versions).</p>
+        <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Replace</span></div>
+      </div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Upload straight to the library</p>
+      <div class="drop"><b>⤒ Drop files here, or browse</b>PDF, deck, document, image or video · or paste a link</div>
+      <div class="lib-row" style="margin-top:8px"><div class="ic t-deck">🗂</div><div class="tx"><b>teton-overview-2026.pptx</b><span class="meta">18 MB · uploading 64%</span></div><span style="color:var(--muted)">✕</span></div>
+      <div class="row2">
+        <div><div class="eb">Category</div><div class="field">Decks &amp; documents ▾</div></div>
+        <div><div class="eb">Product</div><div class="field">Both ▾</div></div>
+      </div>
+      <div class="eb">Tags</div>
+      <div class="chips"><span class="chip on">overview ✕</span><span class="chip">＋ add</span></div>
+      <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Add to library</span></div>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <h2 class="sec">6 · Permission matrix: a new "Content library" group</h2>
+  <div class="scr">
+    <div class="tbl">
+      <table class="pm">
+        <thead><tr><th>Content library</th><th>Rep</th><th>Deal desk</th><th>VP Sales</th><th>CEO</th></tr></thead>
+        <tbody>
+          <tr><td>See the library<small>Browse, search, add items to deal rooms they can edit</small></td><td colspan="4" style="color:var(--muted);font-size:12px">Everyone (fixed)</td></tr>
+          <tr><td>Add to the library<small>Upload, add links and videos, "Save to library" from a deal room</small></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td></tr>
+          <tr><td>Edit and replace library items<small>Title, tags, category, product, file ("update everywhere" included)</small></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td></tr>
+          <tr><td>Archive library items<small>Hidden from the library; deal rooms that use them keep their cards</small></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td></tr>
+          <tr><td>Edit categories<small>Add, rename, reorder, delete</small></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td><td><span class="on-pill">On</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="sub" style="margin-top:8px">Everyone on by default, as asked; Admin is always all on. Turning a row off later hides that button for the role and the server refuses it. Adding library items <i>to a deal room</i> still follows the existing "Edit the deal room" permission.</p>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>Library items</b> (title, file or link, category, product, tags, who added it, versions) in their own tables, plus <b>categories</b> (name, order). Deal room cards added from or saved to the library keep a link to their item.</li>
+      <li><b>Search</b> matches title, file name, tags, product, and the names of deals whose rooms use the item; tag buttons and product buttons narrow it further.</li>
+      <li><b>Outcomes</b> as in v1: won / lost from the deal's status, open otherwise; "no decision" and duplicates left out; the item drawer still shows per-deal outcome and whether the prospect opened it.</li>
+      <li><b>Prompt</b>: every time a file, video or link is added directly to a deal room, unless the person ticked "don't ask again" (Profile turns it back on). Never for floor plans, one-pagers, or anything added from the library.</li>
+      <li><b>Replace</b>: always asks "update everywhere" (open deal rooms only) or "only new deal rooms"; old files are kept as versions.</li>
+      <li><b>Starts empty</b>, with the empty states above.</li>
+      <li><b>Permissions</b>: a new "Content library" group in the matrix, all on for every role.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Small calls I made (tell me if you want them different)</h3>
+    <ol>
+      <li>Several tag buttons on at once means an item must have <b>all</b> of them (narrowing), not any.</li>
+      <li>Editing a library card's title or blocks inside one deal room changes only that card and keeps it counted; replacing its file there unlinks it unless you choose "Replace it in the library".</li>
+      <li>The 📚 Library badge is only shown to Teton, never to the prospect.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
