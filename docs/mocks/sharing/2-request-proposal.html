@@ -97,6 +97,33 @@
   .mini { border-radius: 9px; padding: 6px 11px; font: 600 12px Inter; border: 1px solid var(--line); color: var(--ink); background: #fff; }
   .mini.p { background: var(--ink); color: #fff; border-color: var(--ink); }
   .hint { margin: 10px 0 0; font-size: 12px; color: var(--body); background: #F1F7FE; border-radius: 8px; padding: 7px 10px; }
+  .bnwrap { margin-top: 12px; }
+  .bn { position: relative; overflow: hidden; border-radius: 18px; border: 1px solid #C9DCF6; background: linear-gradient(90deg,#EEF5FE,#fff); box-shadow: 0 10px 30px rgba(63,140,234,.12); color: #14191F; }
+  .bn .bar { position: absolute; inset: 0 auto 0 0; width: 5px; background: #3F8CEA; }
+  .bn.late { border-color: #8DB7EE; background: linear-gradient(90deg,#DCEAFD,#F1F7FE); }
+  .bn.late .bar { background: #1F5FB5; }
+  .bn.ag { border-color: #F3C9BF; background: linear-gradient(90deg,#FFF4F1,#fff); box-shadow: 0 10px 30px rgba(217,85,63,.12); }
+  .bn.ag .bar { background: #D9553F; } .bn.ag .ic { background: #D9553F; box-shadow: 0 6px 14px rgba(217,85,63,.35); } .bn.ag .be { color: #C4371F; }
+  .bnr { display: flex; align-items: center; gap: 14px; padding: 16px 18px 16px 24px; flex-wrap: wrap; }
+  .bn .ic { position: relative; width: 46px; height: 46px; border-radius: 13px; background: #3F8CEA; color: #fff; display: grid; place-items: center; font-size: 20px; box-shadow: 0 6px 14px rgba(63,140,234,.35); flex: none; }
+  .bn .ic i { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 99px; background: #E5484D; border: 2.5px solid #fff; }
+  .bt { flex: 1; min-width: 220px; }
+  .be { margin: 0; font: 800 10px Inter; letter-spacing: 1.8px; text-transform: uppercase; color: #1F5FB5; }
+  .bh { margin: 2px 0 0; font-size: 16.5px; font-weight: 700; }
+  .bs { margin: 2px 0 0; font-size: 12.5px; color: #6B7380; } .bs b { color: #1F5FB5; }
+  .chips2 { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .c2 { border-radius: 99px; padding: 3px 10px; font-size: 11.5px; font-weight: 600; background: #EEF0F2; color: #5A6270; }
+  .c2.b { background: #E4EFFD; color: #1F5FB5; } .c2.g { background: #DDF3E5; color: #256B41; }
+  .ba { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .ba .lk { font: 600 12px Inter; color: #6B7380; }
+  .b2 { height: 38px; padding: 0 14px; border-radius: 10px; border: 1px solid #D5D9DE; background: #fff; font: 600 13px Inter; display: inline-flex; align-items: center; }
+  .b2.p { background: #14191F; color: #fff; border-color: #14191F; }
+  .bx { border-top: 1px solid #D9E7F8; background: rgba(255,255,255,.7); padding: 14px 24px; }
+  .bx a { color: #1F5FB5; font-weight: 600; }
+  .nt { margin-top: 10px; background: #fff; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; color: #3A3F47; line-height: 1.5; }
+  .nt b { display: block; font-size: 11px; letter-spacing: .8px; text-transform: uppercase; color: #6E737B; margin-bottom: 2px; }
+  .dn { border-radius: 12px; border: 1px solid #BFE3CC; background: #F5FBF7; padding: 10px 14px; font-size: 13px; color: #256B41; display: flex; gap: 10px; flex-wrap: wrap; }
+  .dn span { margin-left: auto; color: #1F5FB5; font-weight: 600; }
   /* rep */
   .scr { background: var(--cream); color: #14191F; border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
   .alert { background: #FFF8E6; border: 1px solid #F1D68A; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #5E3E00; line-height: 1.5; }
@@ -226,11 +253,61 @@
     </div>
   </div>
 
-  <h2 class="sec">3 · Teton's side</h2>
+  <h2 class="sec">3 · Deal page: the "proposal requested" banner</h2>
+  <p class="intro">Same place and behavior as the "agreement requested" banner on the inputs page, in <b>blue</b> instead of coral, so the two never get confused. It stays until the proposal is shared (or someone marks it done); it can be snoozed for a day; after two days it says how long they've been waiting.</p>
+  <div class="bnwrap">
+    <p class="lab">New request</p>
+    <div class="bn">
+      <span class="bar"></span>
+      <div class="bnr">
+        <span class="ic">📄<i></i></span>
+        <div class="bt">
+          <p class="be">Proposal requested</p>
+          <p class="bh">Dana Lee asked for a proposal</p>
+          <p class="bs">Requested <b>today, 9:42 AM</b> from the deal room</p>
+          <div class="chips2"><span class="c2 b">Teton Resident Monitoring</span><span class="c2 b">Teton Nurse / E-Call</span><span class="c2">3 communities · 281 beds</span><span class="c2 g">✓ 3 floor plans</span><span class="c2">Compare both pricing</span></div>
+        </div>
+        <div class="ba"><span class="lk">Snooze 1 day</span><span class="b2">Review request ▾</span><span class="b2 p">Mark proposal sent</span></div>
+      </div>
+    </div>
+
+    <p class="lab" style="margin-top:16px">Opened ("Review request")</p>
+    <div class="bn">
+      <span class="bar"></span>
+      <div class="bnr">
+        <span class="ic">📄</span>
+        <div class="bt"><p class="be">Proposal requested</p><p class="bh">Dana Lee asked for a proposal</p><p class="bs">Requested <b>today, 9:42 AM</b> from the deal room</p></div>
+        <div class="ba"><span class="b2">Hide request ▴</span><span class="b2 p">Mark proposal sent</span></div>
+      </div>
+      <div class="bx">
+        <table class="sum" style="margin:0">
+          <tr><td>Products</td><td>Teton Resident Monitoring, Teton Nurse / E-Call (current: Inovonics, ~8 years old)</td></tr>
+          <tr><td>Communities</td><td>Jackson Creek, Overland Park KS · AL 96, MC 41 · <a>⤓ 1 floor plan</a><br>Prairie View, Olathe KS · AL 72, MC 24, SNF 30 · <a>⤓ 2 floor plans</a><br>Meadow Ridge, Lenexa KS · AL 48 · no floor plan</td></tr>
+          <tr><td>Pricing structure</td><td>Compare both</td></tr>
+          <tr><td>Copy sent to</td><td>Sam Ortiz, CFO · sam@abcsenior.com (added to the link)</td></tr>
+        </table>
+        <div class="nt"><b>Additional notes</b>“Budget is set in January. Prairie View is renovating its memory care wing next spring, so we'd like to start at Jackson Creek.”</div>
+      </div>
+    </div>
+
+    <div class="pair" style="margin-top:16px">
+      <div><p class="lab">Waiting 2+ days</p>
+        <div class="bn late"><span class="bar"></span><div class="bnr"><span class="ic">📄</span><div class="bt"><p class="be">Waiting on you · 3 days</p><p class="bh">Dana Lee is still waiting for a proposal</p></div><div class="ba"><span class="b2 p">Mark proposal sent</span></div></div></div></div>
+      <div><p class="lab">Done (proposal shared, or marked sent)</p>
+        <div class="dn">✓ Proposal shared with Dana Lee · Dec 4 <span>Undo</span></div>
+        <p class="cap" style="color:#A9AEB6">A short green line for a few days, like the agreement banner.</p></div>
+    </div>
+
+    <p class="lab" style="margin-top:16px">Both at once (rare): proposal on top</p>
+    <div class="bn"><span class="bar"></span><div class="bnr"><span class="ic">📄</span><div class="bt"><p class="be">Proposal requested</p><p class="bh">Sam Ortiz asked for a proposal for Meadow Ridge</p></div><div class="ba"><span class="b2">Review request ▾</span></div></div></div>
+    <div class="bn ag" style="margin-top:8px"><span class="bar"></span><div class="bnr"><span class="ic">✍</span><div class="bt"><p class="be">Agreement requested</p><p class="bh">Dana Lee asked for the pilot agreement</p></div><div class="ba"><span class="b2">Review request ▾</span></div></div></div>
+  </div>
+
+  <h2 class="sec">4 · Notification and email</h2>
   <div class="pair">
     <div class="scr">
-      <p style="margin:0 0 8px;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:#6E737B">In-app notification → the request (read-only)</p>
-      <div class="alert"><b>Dana Lee requested a proposal · Dec 2</b>Teton Resident Monitoring · 3 communities (281 beds) with 3 floor plans · wants to compare both pricing structures.<div class="bt"><span class="p">Open the deal</span><span>⤓ Floor plans (3)</span><span>Mark as read</span></div></div>
+      <p style="margin:0 0 8px;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:#6E737B">In-app notification (Notifications panel)</p>
+      <div class="alert"><b>Dana Lee requested a proposal · Dec 2</b>Teton Resident Monitoring · 3 communities (281 beds) with 3 floor plans · wants to compare both pricing structures.<div class="bt"><span class="p">Open the deal</span><span>Mark as read</span></div></div>
       <table class="sum">
         <tr><td>Products</td><td>Teton Resident Monitoring</td></tr>
         <tr><td>Communities</td><td>Jackson Creek: AL 96, MC 41 (matches) · 1 floor plan<br>Prairie View: AL 72, MC 24, SNF 30 <b style="color:#1F5FB5">new</b> · 2 floor plans<br>Meadow Ridge: AL 48 <b style="color:#1F5FB5">new</b></td></tr>
@@ -256,7 +333,7 @@
       <li><b>Communities</b> (optional) start from what the deal already has; each can be edited, and new ones added with name, city and beds by care type. <b>Floor plans attach per community</b> and upload as soon as they're picked; they stay with the request for the rep to download (not added to the deal's floor plans).</li>
       <li><b>Preferred Pricing Structure:</b> Monthly Subscription, Purchase / Upfront, or Compare Both (the proposal then shows both).</li>
       <li><b>Send a copy to:</b> name, title and email for each person (add more). They're added to the link right away with deal room access, and see the proposal once it's shared. <b>Additional Notes:</b> a paragraph.</li>
-      <li><b>On sending:</b> the deal owner gets an email and an in-app notification with the whole request. <b>Nothing is written to the deal</b>: the rep reads the request and enters what they need, as usual. Removed from the earlier version: pilot, decision timing, and the separate floor plans section.</li>
+      <li><b>On sending:</b> the deal owner gets an email, an in-app notification, and a blue <b>Proposal requested</b> banner on the deal page (like the coral agreement one) with the whole request under Review request and its floor plans to download. The banner goes when the proposal is shared or is marked sent. <b>Nothing is written to the deal</b>: the rep reads the request and enters what they need, as usual. Removed from the earlier version: pilot, decision timing, and the separate floor plans section.</li>
       <li>Phones: the form fills the screen; the bed fields go two per row; the "Send a copy to" fields stack.</li>
     </ul>
   </div>
