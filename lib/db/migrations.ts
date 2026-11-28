@@ -1076,4 +1076,20 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE agreement_rounds ADD COLUMN sent_to TEXT`,
     ],
   },
+  {
+    id: 43,
+    name: 'agreement review requests',
+    sql: [
+      // A prospect upload waiting on their side: the lead reviewer asked to look at it first (and their note), or the
+      // note a lead reviewer sent it back with.
+      `ALTER TABLE agreement_rounds ADD COLUMN review_by TEXT`,
+      `ALTER TABLE agreement_rounds ADD COLUMN review_note TEXT`,
+      `ALTER TABLE agreement_rounds ADD COLUMN returned_by TEXT`,
+      `ALTER TABLE agreement_rounds ADD COLUMN returned_note TEXT`,
+      // Events only the prospect's side sees (drafts and reviews before anything is sent to Teton).
+      `ALTER TABLE agreement_events ADD COLUMN prospect_only INTEGER NOT NULL DEFAULT 0`,
+      `UPDATE agreement_events SET prospect_only = 1 WHERE kind = 'prospect_upload'`,
+      `DELETE FROM user_notifications WHERE kind = 'agreement_event' AND task_id IN (SELECT id FROM agreement_events WHERE kind = 'prospect_upload')`,
+    ],
+  },
 ];

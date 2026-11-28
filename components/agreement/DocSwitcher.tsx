@@ -10,8 +10,15 @@ import type { DocMeta } from '@/lib/data/agreementDocs';
 
 type Side = 'team' | 'prospect';
 
-export function docState(d: DocMeta, side: Side): { label: string; tone: 'turn' | 'other' | 'done' | 'idle' } {
+export function docState(d: DocMeta, side: Side): { label: string; tone: 'turn' | 'other' | 'done' | 'idle' | 'wait' } {
   if (d.skipped) return { label: 'Not needed', tone: 'idle' };
+  // The prospect's side: an upload not sent to Teton yet.
+  if (side === 'prospect' && d.pending && d.status === 'with_prospect') {
+    if (d.pending === 'mine') return { label: 'Review requested', tone: 'turn' };
+    if (d.pending === 'review') return { label: 'In review', tone: 'wait' };
+    if (d.pending === 'returned') return { label: 'Sent back', tone: 'turn' };
+    return { label: 'Draft', tone: 'turn' };
+  }
   if (d.status === 'signed') return { label: 'Signed', tone: 'done' };
   if (d.status === 'final') return { label: '✓ Final', tone: 'done' };
   if (d.status === 'draft' || !d.started) return { label: side === 'team' ? 'Not sent' : 'Coming', tone: 'idle' };
@@ -19,8 +26,8 @@ export function docState(d: DocMeta, side: Side): { label: string; tone: 'turn' 
   return { label: mine ? 'Your turn' : side === 'team' ? 'With the prospect' : 'With Teton', tone: mine ? 'turn' : 'other' };
 }
 
-const DOT = { turn: 'bg-[#E8664A]', other: 'bg-[#3F8CEA]', done: 'bg-[#1F6B3A]', idle: 'bg-[#C9C2B6]' };
-const PILL = { turn: 'bg-[#FDE3DD] text-[#B23A26]', other: 'bg-[#E8F1FD] text-[#1F5FB5]', done: 'bg-[#E3F4E8] text-[#1F6B3A]', idle: 'bg-[#F1EEE8] text-teton-ui-gray' };
+const DOT = { turn: 'bg-[#E8664A]', other: 'bg-[#3F8CEA]', done: 'bg-[#1F6B3A]', idle: 'bg-[#C9C2B6]', wait: 'bg-[#B5762A]' };
+const PILL = { turn: 'bg-[#FDE3DD] text-[#B23A26]', other: 'bg-[#E8F1FD] text-[#1F5FB5]', done: 'bg-[#E3F4E8] text-[#1F6B3A]', idle: 'bg-[#F1EEE8] text-teton-ui-gray', wait: 'bg-[#FFF3D6] text-[#8A5A00]' };
 
 /** A short name for the switcher ("Master Services Agreement" → "MSA"). */
 export const shortName = (d: Pick<DocMeta, 'kind' | 'name'>) => (d.kind === 'msa' && /^master services agreement$/i.test(d.name) ? 'MSA' : d.name);
@@ -55,6 +62,6 @@ export function DocSwitcher({ docs, current, onPick, side, dark = false }: { doc
 /** The document that needs this side first: their turn, then the one furthest from final. */
 export function docNeedingYou(docs: DocMeta[], side: Side): number | null {
   const needed = docs.filter((d) => !d.skipped);
-  const rank = (d: DocMeta) => ({ turn: 0, idle: 1, other: 2, done: 3 })[docState(d, side).tone];
+  const rank = (d: DocMeta) => ({ turn: 0, idle: 1, wait: 2, other: 2, done: 3 })[docState(d, side).tone];
   return [...needed].sort((a, b) => rank(a) - rank(b) || a.position - b.position)[0]?.id ?? docs[0]?.id ?? null;
 }

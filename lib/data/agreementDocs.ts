@@ -111,6 +111,10 @@ export interface RoundView {
   sent: boolean;
   sentAt: string | null;
   note: string | null;
+  /** Prospect rounds not sent yet (the prospect's side only): who uploaded it, the lead reviewer asked to look first, or the note it was sent back with. */
+  uploadedEmail: string | null;
+  review: { by: string; byName: string; note: string | null } | null;
+  returned: { by: string; note: string } | null;
   /** The text, Word comments, and which change each of Word's change marks belongs to. */
   doc: Pick<ParsedDoc, 'paragraphs' | 'comments'> & { partOf?: Record<string, string> };
   changes: ChangeView[];
@@ -137,6 +141,9 @@ export interface EventView {
   createdAt: string;
   /** The document it happened in (null: the whole agreement, e.g. people). */
   doc: string | null;
+  docId: number | null;
+  /** Done by someone on the prospect's side. */
+  prospect: boolean;
 }
 /** One of the deal's documents, as the switcher shows it. */
 export interface DocMeta {
@@ -151,6 +158,8 @@ export interface DocMeta {
   label: string;
   /** A round has been sent (it can no longer be removed). */
   started: boolean;
+  /** The prospect's side only: an upload not sent to Teton yet: a draft, waiting on a lead reviewer (for the viewer: "mine"), or sent back. */
+  pending: 'draft' | 'review' | 'mine' | 'returned' | null;
 }
 export interface DefaultDoc {
   kind: string;
@@ -252,14 +261,23 @@ async function docRow(db: Client, dealId: number, docId?: number | null, opts: {
 const statusLabel = (status: Status, skipped: boolean, dealSigned: boolean) =>
   skipped ? 'Not needed' : dealSigned ? 'Signed' : status === 'final' ? 'Final' : status === 'with_prospect' ? 'With the prospect' : status === 'with_teton' ? 'With Teton' : 'Not sent';
 
-async function docMetas(db: Client, aid: number, dealSigned: boolean): Promise<DocMeta[]> {
+async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: string): Promise<DocMeta[]> {
   const rows = await documentRows(db, aid);
+  const drafts = viewer
+    ? (await db.execute({ sql: "SELECT document_id, review_by, returned_note FROM agreement_rounds WHERE agreement_id = ? AND side = 'prospect' AND sent_at IS NULL", args: [aid] })).rows
+    : [];
+  const pendingOf = (id: number): DocMeta['pending'] => {
+    const r = drafts.find((x) => Number(x.document_id) === id);
+    if (!r) return null;
+    if (r.review_by != null) return String(r.review_by) === viewer ? 'mine' : 'review';
+    return r.returned_note != null ? 'returned' : 'draft';
+  };
   const sent = await db.execute({ sql: 'SELECT document_id, COUNT(*) AS n FROM agreement_rounds WHERE agreement_id = ? AND sent_at IS NOT NULL GROUP BY document_id', args: [aid] });
   const started = new Set(sent.rows.filter((r) => Number(r.n) > 0).map((r) => Number(r.document_id)));
   return rows.map((d) => {
     const skipped = Number(d.skipped) === 1;
     const status = dealSigned && !skipped ? 'signed' : (String(d.status) as Status);
-    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)) };
+    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)), pending: pendingOf(Number(d.id)) };
   });
 }
 
@@ -329,7 +347,7 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
   const aid = Number(a.id);
   const did = Number(d.id);
   const dealSigned = String(a.status) === 'signed';
-  const documents = (await docMetas(db, aid, dealSigned)).filter((x) => team || !x.skipped);
+  const documents = (await docMetas(db, aid, dealSigned, actor.kind === 'prospect' ? actor.email : undefined)).filter((x) => team || !x.skipped);
   const rs = await db.execute({
     sql: `SELECT r.*, u.name AS uploader FROM agreement_rounds r LEFT JOIN users u ON u.id = r.uploaded_by WHERE r.document_id = ? ORDER BY r.no`,
     args: [did],
@@ -338,8 +356,10 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
     sql: `SELECT c.*, u.name AS decider FROM agreement_changes c LEFT JOIN users u ON u.id = c.decided_by WHERE c.round_id IN (SELECT id FROM agreement_rounds WHERE document_id = ?) ORDER BY c.round_id, c.id`,
     args: [did],
   });
-  // The prospect sees sent rounds, and their own side's round still waiting to be sent.
-  const visible = rs.rows.filter((r) => team || r.sent_at != null || r.side === 'prospect');
+  // Teton sees its own rounds and what the prospect has sent (never their drafts or reviews); the prospect sees sent
+  // rounds and their own side's round still waiting to be sent.
+  const visible = rs.rows.filter((r) => (team ? r.side === 'teton' || r.sent_at != null : r.sent_at != null || r.side === 'prospect'));
+  const nameOf = (email: string) => people.find((p) => p.email === email)?.name || email;
   const docs = new Map<number, RoundView['doc']>();
   for (const r of visible) {
     let doc: RoundView['doc'] = { paragraphs: [], comments: [] };
@@ -362,6 +382,9 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
       sent: r.sent_at != null,
       sentAt: r.sent_at == null ? null : String(r.sent_at),
       note: r.note == null ? null : String(r.note),
+      uploadedEmail: r.uploaded_email == null ? null : String(r.uploaded_email),
+      review: !team && r.sent_at == null && r.review_by != null ? { by: String(r.review_by), byName: nameOf(String(r.review_by)), note: r.review_note == null ? null : String(r.review_note) } : null,
+      returned: !team && r.sent_at == null && r.review_by == null && r.returned_note != null ? { by: nameOf(String(r.returned_by ?? '')), note: String(r.returned_note) } : null,
       doc,
       changes: cs.rows
         .filter((c) => Number(c.round_id) === Number(r.id))
@@ -409,9 +432,68 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
   };
 }
 
+/** Kinds that only record looking (the Activity panel shows them; Recent and notifications don't). */
+const LOOKS = ['prospect_view', 'prospect_download'];
+
 async function events(db: Client, aid: number): Promise<EventView[]> {
-  const r = await db.execute({ sql: 'SELECT e.*, u.name AS uname, d.name AS dname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN agreement_documents d ON d.id = e.document_id WHERE e.agreement_id = ? ORDER BY e.id DESC LIMIT 30', args: [aid] });
-  return r.rows.map((x) => ({ id: Number(x.id), kind: String(x.kind), message: String(x.message), who: String(x.uname ?? x.actor_name ?? x.actor_email ?? 'Someone'), createdAt: String(x.created_at), doc: x.dname == null ? null : String(x.dname) }));
+  const r = await db.execute({ sql: `SELECT e.*, u.name AS uname, d.name AS dname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN agreement_documents d ON d.id = e.document_id WHERE e.agreement_id = ? AND e.prospect_only = 0 AND e.kind NOT IN ('prospect_view', 'prospect_download') ORDER BY e.id DESC LIMIT 30`, args: [aid] });
+  return r.rows.map(eventView);
+}
+
+const eventView = (x: Record<string, unknown>): EventView => ({ id: Number(x.id), kind: String(x.kind), message: String(x.message), who: String(x.uname ?? x.actor_name ?? x.actor_email ?? 'Someone'), createdAt: String(x.created_at), doc: x.dname == null ? null : String(x.dname), docId: x.document_id == null ? null : Number(x.document_id), prospect: x.actor_id == null && x.actor_email != null });
+
+/** Someone on the prospect's side opened a document on the Agreement tab (counted once per half hour). */
+export async function trackView(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId: number) {
+  const d = await docRow(db, dealId, docId, { prospect: true });
+  if (!d) return;
+  const recent = await db.execute({ sql: "SELECT 1 FROM agreement_events WHERE document_id = ? AND kind = 'prospect_view' AND actor_email = ? AND created_at >= datetime('now', '-30 minutes') LIMIT 1", args: [Number(d.id), actor.email] });
+  if (recent.rows.length) return;
+  await log(db, dealId, Number(d.agreement_id), 'prospect_view', `opened the ${docName(d)}`, actor, Number(d.id));
+}
+
+/** Someone on the prospect's side downloaded a Word file (a round, a final, or every final). */
+export async function trackDownload(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, what: { roundId?: number; docId?: number | null; zip?: boolean }) {
+  const a = await agreementRow(db, dealId);
+  if (!a) return;
+  if (what.zip) return log(db, dealId, Number(a.id), 'prospect_download', 'downloaded every final document (.zip)', actor);
+  if (what.roundId) {
+    const r = (await db.execute({ sql: 'SELECT r.no, r.side, r.sent_at, r.document_id, d.name FROM agreement_rounds r JOIN agreement_documents d ON d.id = r.document_id WHERE r.id = ? AND r.agreement_id = ?', args: [what.roundId, Number(a.id)] })).rows[0];
+    // Their own unsent draft stays on their side.
+    if (!r || (r.side === 'prospect' && r.sent_at == null)) return;
+    return log(db, dealId, Number(a.id), 'prospect_download', `downloaded ${String(r.name)} round ${Number(r.no)}`, actor, Number(r.document_id));
+  }
+  const d = await docRow(db, dealId, what.docId, { prospect: true });
+  if (d) await log(db, dealId, Number(a.id), 'prospect_download', `downloaded the final ${docName(d)}`, actor, Number(d.id));
+}
+
+export interface ActivityPerson extends PersonView {
+  visits: number;
+  firstOpened: string | null;
+  lastOpened: string | null;
+}
+
+/** Teton's Activity panel: the prospect's people (access, shared-link visits) and everything that happened, newest first. */
+export async function agreementActivity(db: Client, dealId: number): Promise<{ people: ActivityPerson[]; events: EventView[]; documents: Array<{ id: number; name: string }> }> {
+  const a = await agreementRow(db, dealId);
+  const people = await agreementPeople(db, dealId);
+  const visits = await db.execute({
+    sql: 'SELECT lower(e.email) AS email, SUM(e.views) AS views, MIN(e.first_opened_at) AS first, MAX(e.last_opened_at) AS last FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id = ? GROUP BY lower(e.email)',
+    args: [dealId],
+  });
+  const v = new Map(visits.rows.map((x) => [String(x.email), x]));
+  const withVisits: ActivityPerson[] = people
+    .filter((p) => p.level !== 'none' || v.has(p.email))
+    .map((p) => {
+      const x = v.get(p.email);
+      return { ...p, visits: Number(x?.views ?? 0), firstOpened: x?.first == null ? null : String(x.first), lastOpened: x?.last == null ? null : String(x.last) };
+    });
+  if (!a) return { people: withVisits, events: [], documents: [] };
+  const r = await db.execute({
+    sql: 'SELECT e.*, u.name AS uname, d.name AS dname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN agreement_documents d ON d.id = e.document_id WHERE e.agreement_id = ? AND e.prospect_only = 0 ORDER BY e.id DESC LIMIT 400',
+    args: [Number(a.id)],
+  });
+  const documents = (await documentRows(db, Number(a.id))).map((d) => ({ id: Number(d.id), name: String(d.name) }));
+  return { people: withVisits, events: r.rows.map(eventView), documents };
 }
 
 /** Notes the actor can see: everything for Teton, shared ones for the prospect. */
@@ -419,7 +501,7 @@ export async function agreementNotes(db: Client, dealId: number, actor: Actor, d
   const d = await docRow(db, dealId, docId, { prospect: actor.kind !== 'team' });
   if (!d) return [];
   const r = await db.execute({
-    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.document_id = ? ${actor.kind === 'team' ? '' : "AND n.visibility = 'shared'"} ORDER BY n.id`,
+    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.document_id = ? ${actor.kind === 'team' ? "AND NOT EXISTS (SELECT 1 FROM agreement_rounds r WHERE r.id = n.round_id AND r.side = 'prospect' AND r.sent_at IS NULL)" : "AND n.visibility = 'shared'"} ORDER BY n.id`,
     args: [Number(d.id)],
   });
   return r.rows.map((x) => ({
@@ -438,13 +520,14 @@ export async function agreementNotes(db: Client, dealId: number, actor: Actor, d
 
 const who = (actor: Actor) => (actor.kind === 'team' ? actor.name : actor.name || actor.email);
 
-async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor, docId: number | null = null) {
+/** Record what happened. `prospectOnly`: the prospect's side sees it, Teton doesn't (drafts and reviews). */
+async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor, docId: number | null = null, opts: { prospectOnly?: boolean } = {}) {
   const r = await db.execute({
-    sql: 'INSERT INTO agreement_events (agreement_id, document_id, kind, message, actor_id, actor_email, actor_name) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
-    args: [aid, docId, kind, message, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
+    sql: 'INSERT INTO agreement_events (agreement_id, document_id, kind, message, actor_id, actor_email, actor_name, prospect_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+    args: [aid, docId, kind, message, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null, opts.prospectOnly ? 1 : 0],
   });
-  // What the prospect does reaches the deal's owner (in Notifications).
-  if (actor.kind === 'prospect') {
+  // What the prospect does reaches the deal's owner (in Notifications), except their side's drafts and just looking.
+  if (actor.kind === 'prospect' && !opts.prospectOnly && !LOOKS.includes(kind)) {
     await db.execute({
       sql: `INSERT OR IGNORE INTO user_notifications (user_id, deal_id, kind, task_id, step) SELECT owner_id, id, 'agreement_event', ?, 0 FROM deals WHERE id = ? AND owner_id IS NOT NULL`,
       args: [Number(r.rows[0].id), dealId],
@@ -656,32 +739,94 @@ export async function deleteUnsentRound(db: Client, dealId: number, actor: Actor
   if (!last || last.sent_at != null) throw httpError('There’s no round waiting to be sent.');
   if (actor.kind === 'team' ? last.side !== 'teton' || !(actor.caps.upload || actor.caps.review) : last.side !== 'prospect' || !atLeast(actor.level, 'redline')) throw httpError('You can’t remove that round', 403);
   await removeRound(db, dealId, Number(last.id));
-  await log(db, dealId, Number(d.agreement_id), 'round_removed', `removed ${docName(d)} round ${Number(last.no)} before it was sent`, actor, Number(d.id));
+  if (actor.kind === 'prospect') await log(db, dealId, Number(d.agreement_id), 'round_removed', `withdrew their unsent ${docName(d)} redlines`, actor, Number(d.id), { prospectOnly: true });
+  else await log(db, dealId, Number(d.agreement_id), 'round_removed', `removed ${docName(d)} round ${Number(last.no)} before it was sent`, actor, Number(d.id));
 }
 
-/** The prospect uploads their redlined Word file (redline or lead). A lead reviewer sends it to Teton. */
-export async function uploadProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, file: { name: string; data: Uint8Array }, note?: unknown, docId?: number | null) {
+export type UploadMode = 'send' | 'review' | 'draft';
+
+/** The prospect's round waiting on their side for this document (uploaded, not sent to Teton), or null. */
+async function prospectDraft(db: Client, docId: number) {
+  const last = await latestRound(db, docId);
+  return last && last.side === 'prospect' && last.sent_at == null ? last : null;
+}
+
+/** A lead reviewer on the prospect's side (not `except`), by email. */
+async function leadReviewer(db: Client, dealId: number, email: unknown, except: string) {
+  const e = line(email, 200).toLowerCase();
+  const p = (await agreementPeople(db, dealId)).find((x) => x.email === e && x.level === 'lead');
+  if (!p) throw httpError('Pick a lead reviewer to ask.');
+  if (p.email === except) throw httpError('You’re a lead reviewer yourself: send it to Teton instead.');
+  return p;
+}
+
+/**
+ * The prospect uploads their redlined Word file (Upload or Lead reviewer access), and says where it goes: straight to
+ * Teton ("send"), to a lead reviewer first ("review"), or (lead reviewers) kept as a draft. Teton sees nothing until
+ * it's sent. A new upload replaces the one waiting on their side.
+ */
+export async function uploadProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, file: { name: string; data: Uint8Array }, note?: unknown, docId?: number | null, opts: { mode?: unknown; reviewer?: unknown } = {}) {
   if (!atLeast(actor.level, 'redline')) throw httpError('You can read the agreement but not upload redlines. Ask the person who invited you.', 403);
   const d = await needDoc(db, dealId, docId, true);
   if (String(d.status) !== 'with_prospect') throw httpError(`The ${docName(d)} isn’t with you right now.`);
-  const r = await addRound(db, dealId, d, 'prospect', file, actor, line(note, 500) || null);
-  await log(db, dealId, Number(d.agreement_id), 'prospect_upload', `uploaded redlines to the ${docName(d)} (${line(file.name, 80)})`, actor, Number(d.id));
-  return r;
+  const mode: UploadMode = opts.mode === 'review' ? 'review' : opts.mode === 'draft' ? 'draft' : opts.mode === 'send' ? 'send' : actor.level === 'lead' ? 'send' : 'draft';
+  const reviewer = mode === 'review' ? await leadReviewer(db, dealId, opts.reviewer, actor.email) : null;
+  const text = line(note, 500) || null;
+  const r = await addRound(db, dealId, d, 'prospect', file, actor, mode === 'review' ? null : text);
+  const did = Number(d.id);
+  const aid = Number(d.agreement_id);
+  if (mode === 'send') {
+    await sendProspectRound(db, dealId, actor, did, { uploaded: file.name });
+  } else if (reviewer) {
+    await db.execute({ sql: 'UPDATE agreement_rounds SET review_by = ?, review_note = ? WHERE id = ?', args: [reviewer.email, text, r.roundId] });
+    await log(db, dealId, aid, 'review_requested', `uploaded redlines to the ${docName(d)} and asked ${reviewer.name || reviewer.email} to review them`, actor, did, { prospectOnly: true });
+  } else {
+    await log(db, dealId, aid, 'prospect_upload', `uploaded a draft of their ${docName(d)} redlines (${line(file.name, 80)})`, actor, did, { prospectOnly: true });
+  }
+  return { ...r, mode };
 }
 
-export async function sendProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId?: number | null) {
-  if (actor.level !== 'lead') throw httpError('Only a lead reviewer can send redlines to Teton.', 403);
+/** Send the prospect's waiting round to Teton (Upload or Lead reviewer access), with an optional note Teton sees on it. */
+export async function sendProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId?: number | null, opts: { note?: unknown; uploaded?: string } = {}) {
+  if (!atLeast(actor.level, 'redline')) throw httpError('You can read the agreement but not send redlines.', 403);
   const d = await needDoc(db, dealId, docId, true);
-  const last = await latestRound(db, Number(d.id));
-  if (!last || last.side !== 'prospect' || last.sent_at != null) throw httpError('Upload your redlined Word file first.');
+  const last = await prospectDraft(db, Number(d.id));
+  if (!last) throw httpError('Upload your redlined Word file first.');
+  const note = para(opts.note, 2000) || (last.note == null ? '' : String(last.note));
+  const reviewed = last.review_by != null && String(last.review_by) === actor.email;
   await db.batch(
     [
-      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_by_email = ? WHERE id = ?", args: [actor.email, Number(last.id)] },
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_by_email = ?, review_by = NULL, review_note = NULL, returned_by = NULL, returned_note = NULL WHERE id = ?", args: [actor.email, Number(last.id)] },
       { sql: "UPDATE agreement_documents SET status = 'with_teton', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
+      ...(note ? [{ sql: "INSERT INTO agreement_notes (agreement_id, document_id, round_id, visibility, body, author_email, author_name) VALUES (?, ?, ?, 'shared', ?, ?, ?)", args: [Number(d.agreement_id), Number(d.id), Number(last.id), note, actor.email, actor.name] }] : []),
     ],
     'write',
   );
-  await log(db, dealId, Number(d.agreement_id), 'prospect_send', `sent their ${docName(d)} redlines to Teton (round ${Number(last.no)})`, actor, Number(d.id));
+  const by = String(last.uploaded_email ?? '') !== actor.email && last.uploaded_name ? ` (uploaded by ${String(last.uploaded_name)})` : '';
+  await log(db, dealId, Number(d.agreement_id), 'prospect_send', `${opts.uploaded ? 'uploaded and sent' : reviewed ? 'reviewed and sent' : 'sent'} their ${docName(d)} redlines to Teton (round ${Number(last.no)})${by}`, actor, Number(d.id));
+}
+
+/** Ask a lead reviewer to look at the waiting round first (again, or after keeping it as a draft). */
+export async function askReview(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId: number | null | undefined, input: { reviewer?: unknown; note?: unknown }) {
+  if (!atLeast(actor.level, 'redline')) throw httpError('You can read the agreement but not upload redlines.', 403);
+  const d = await needDoc(db, dealId, docId, true);
+  const last = await prospectDraft(db, Number(d.id));
+  if (!last) throw httpError('Upload your redlined Word file first.');
+  const reviewer = await leadReviewer(db, dealId, input.reviewer, actor.email);
+  await db.execute({ sql: 'UPDATE agreement_rounds SET review_by = ?, review_note = ?, returned_by = NULL, returned_note = NULL WHERE id = ?', args: [reviewer.email, line(input.note, 500) || null, Number(last.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'review_requested', `asked ${reviewer.name || reviewer.email} to review their ${docName(d)} redlines`, actor, Number(d.id), { prospectOnly: true });
+}
+
+/** A lead reviewer sends the redlines they were asked to review back to the uploader, with a note (Teton never sees it). */
+export async function returnProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId: number | null | undefined, noteIn: unknown) {
+  if (actor.level !== 'lead') throw httpError('Only a lead reviewer can send redlines back.', 403);
+  const d = await needDoc(db, dealId, docId, true);
+  const last = await prospectDraft(db, Number(d.id));
+  if (!last || last.review_by == null) throw httpError('There’s nothing waiting for your review.');
+  const note = para(noteIn, 2000);
+  if (!note) throw httpError('Say what should change before sending it back.');
+  await db.execute({ sql: 'UPDATE agreement_rounds SET review_by = NULL, review_note = NULL, returned_by = ?, returned_note = ? WHERE id = ?', args: [actor.email, note, Number(last.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'review_returned', `sent the ${docName(d)} redlines back to ${String(last.uploaded_name || last.uploaded_email || 'the uploader')}`, actor, Number(d.id), { prospectOnly: true });
 }
 
 /** The prospect accepts Teton's latest round as it stands (lead). */
@@ -711,6 +856,7 @@ export async function decideChange(db: Client, dealId: number, actor: Extract<Ac
   const x = r.rows[0];
   if (!x) throw httpError('Change not found', 404);
   if (x.side !== 'prospect') throw httpError('Teton’s own changes are accepted by the prospect.');
+  if (x.sent_at == null) throw httpError('Change not found', 404);
   if (!live(String(x.status) as Status) || String(x.deal_status) === 'signed') throw httpError('This document is final.');
   const later = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND no > ? AND sent_at IS NOT NULL', args: [Number(x.document_id), Number(x.no)] })).rows[0].n;
   if (Number(later) > 0) throw httpError('A later round has been sent: decide changes in the latest round.');
@@ -735,19 +881,24 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
   if (actor.kind === 'prospect' && !atLeast(actor.level, 'comment')) throw httpError('You can read the agreement but not comment on it.', 403);
   const changeId = Number(input.changeId) > 0 ? Number(input.changeId) : null;
   let roundId = Number(input.roundId) > 0 ? Number(input.roundId) : null;
+  const hidden = actor.kind === 'team' ? " AND NOT (r.side = 'prospect' AND r.sent_at IS NULL)" : '';
   if (changeId) {
-    const c = await db.execute({ sql: 'SELECT c.round_id FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id WHERE c.id = ? AND r.document_id = ?', args: [changeId, did] });
+    const c = await db.execute({ sql: `SELECT c.round_id FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id WHERE c.id = ? AND r.document_id = ?${hidden}`, args: [changeId, did] });
     if (!c.rows.length) throw httpError('Change not found', 404);
     roundId = Number(c.rows[0].round_id);
   } else if (roundId) {
-    const c = await db.execute({ sql: 'SELECT id FROM agreement_rounds WHERE id = ? AND document_id = ?', args: [roundId, did] });
+    const c = await db.execute({ sql: `SELECT r.id FROM agreement_rounds r WHERE r.id = ? AND r.document_id = ?${hidden}`, args: [roundId, did] });
     if (!c.rows.length) throw httpError('Round not found', 404);
   }
   await db.execute({
     sql: 'INSERT INTO agreement_notes (agreement_id, document_id, round_id, change_id, visibility, body, author_id, author_email, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
     args: [Number(d.agreement_id), did, roundId, changeId, visibility, body, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
-  if (actor.kind === 'prospect') await log(db, dealId, Number(d.agreement_id), 'prospect_comment', `commented on the ${docName(d)}: “${body.slice(0, 120)}”`, actor, did);
+  if (actor.kind === 'prospect') {
+    // A comment on their own unsent round stays on their side until it's sent.
+    const draft = roundId ? (await db.execute({ sql: "SELECT 1 FROM agreement_rounds WHERE id = ? AND side = 'prospect' AND sent_at IS NULL", args: [roundId] })).rows.length > 0 : false;
+    await log(db, dealId, Number(d.agreement_id), 'prospect_comment', `commented on the ${docName(d)}: “${body.slice(0, 120)}”`, actor, did, { prospectOnly: draft });
+  }
 }
 
 // ---------------------------------------------------------------- files

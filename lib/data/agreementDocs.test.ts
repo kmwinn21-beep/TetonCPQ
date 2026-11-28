@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
 import { createDeal } from './quotes';
 import { unzipSync } from 'fflate';
-import { acceptTetonRound, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, sendRecipients, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
+import { acceptTetonRound, askReview, returnProspectRound, trackDownload, trackView, agreementActivity, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, sendRecipients, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
 import { acceptedText, parseDocx } from '@/lib/agreement/docx';
 import { del, h, ins, makeDocx, p, r } from '@/lib/agreement/testDocx';
 
@@ -79,9 +79,20 @@ describe('an agreement, round by round', () => {
 
   it('the prospect uploads redlines (a redline reviewer) and a lead sends them; Word and untracked edits are read', async () => {
     const alex: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'alex@smithlee.test', name: 'Alex Smith', level: 'redline', signatory: false };
-    await uploadProspectRound(db, dealId, alex, { name: 'MSA - SL redline.docx', data: redlines });
-    await expect(sendProspectRound(db, dealId, alex)).rejects.toThrow(/lead reviewer/);
+    // Alex (Upload) asks the lead reviewer to look first: Teton sees nothing of it.
+    await expect(uploadProspectRound(db, dealId, alex, { name: 'x.docx', data: redlines }, null, null, { mode: 'review', reviewer: 'alex@smithlee.test' })).rejects.toThrow(/lead reviewer/);
+    await uploadProspectRound(db, dealId, alex, { name: 'MSA - SL redline.docx', data: redlines }, 'Please check the term change.', null, { mode: 'review', reviewer: 'jordan@maple.test' });
+    expect((await getAgreement(db, dealId, team)).rounds.map((x) => x.no)).toEqual([1]);
+    expect((await getAgreement(db, dealId, team)).events.some((e) => /review/.test(e.message))).toBe(false);
+    const asJordan = await getAgreement(db, dealId, signer);
+    expect(asJordan.rounds[1].review).toMatchObject({ by: 'jordan@maple.test', note: 'Please check the term change.' });
+    expect(asJordan.doc?.pending).toBe('mine');
+    // Jordan sends it back with a note, Alex asks again, Jordan sends it on.
+    await returnProspectRound(db, dealId, signer, null, 'Keep the term change, drop nothing else.');
+    expect((await getAgreement(db, dealId, alex)).rounds[1].returned).toMatchObject({ note: 'Keep the term change, drop nothing else.' });
+    await askReview(db, dealId, alex, null, { reviewer: 'jordan@maple.test' });
     await sendProspectRound(db, dealId, signer);
+    expect((await getAgreement(db, dealId, team)).events[0].message).toMatch(/reviewed and sent their Master Services Agreement redlines to Teton \(round 2\) \(uploaded by Alex Smith\)/);
     const v = await getAgreement(db, dealId, team);
     expect(v.status).toBe('with_teton');
     const r2 = v.rounds[1];
@@ -187,5 +198,33 @@ describe('sending a round', () => {
     expect((await getAgreement(db, d2, team)).events[0].message).toMatch(/sent .+ round 1 to Jordan Ortiz, Priya Rao$/);
     // The next send starts from the same people.
     expect((await sendRecipients(db, d2)).picked.sort()).toEqual(['jordan@cedar.test', 'priya@cedar.test']);
+  });
+});
+
+describe('tracking and activity', () => {
+  it('opens (once per half hour) and downloads are recorded; drafts stay off Teton’s activity', async () => {
+    const { dealId: d3, quoteId: q3 } = await createDeal(db, 'Birch Lane', { userId: owner });
+    await db.execute({ sql: 'UPDATE deals SET details = ? WHERE id = ?', args: [JSON.stringify({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [{ first: 'Lee', last: 'Park', title: 'CEO', email: 'lee@birch.test' }], closeDate: '' }), d3] });
+    const v3 = Number((await db.execute({ sql: 'SELECT id FROM quote_versions WHERE quote_id = ?', args: [q3] })).rows[0].id);
+    await db.execute({ sql: "INSERT INTO share_links (deal_id, version_id, token, expires_on, created_by) VALUES (?, ?, 'tok3', '2099-01-01', ?)", args: [d3, v3, owner] });
+    await uploadTetonRound(db, d3, team, { name: 'MSA.docx', data: draft });
+    await sendTetonRound(db, d3, team);
+    const lee: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'lee@birch.test', name: 'Lee Park', level: 'lead', signatory: true };
+    const doc = (await getAgreement(db, d3, lee)).doc!.id;
+    await trackView(db, d3, lee, doc);
+    await trackView(db, d3, lee, doc);
+    const r1 = (await getAgreement(db, d3, lee)).rounds[0].id;
+    await trackDownload(db, d3, lee, { roundId: r1 });
+    await uploadProspectRound(db, d3, lee, { name: 'mine.docx', data: redlines }, null, null, { mode: 'draft' });
+    const act = await agreementActivity(db, d3);
+    const msgs = act.events.map((e) => e.message);
+    expect(msgs.filter((m) => /^opened the/.test(m))).toHaveLength(1);
+    expect(msgs.some((m) => /^downloaded .+ round 1$/.test(m))).toBe(true);
+    expect(msgs.some((m) => /draft/.test(m))).toBe(false);
+    expect(act.events.find((e) => /^opened/.test(e.message))?.prospect).toBe(true);
+    expect(act.people.find((p) => p.email === 'lee@birch.test')).toMatchObject({ level: 'lead', visits: 0 });
+    // Looks don't crowd Recent, and don't notify the owner.
+    expect((await getAgreement(db, d3, team)).events.some((e) => /^opened|^downloaded/.test(e.message))).toBe(false);
+    expect((await agreementNotifications(db, owner, q3)).some((n) => /opened|downloaded|draft/.test(n.message))).toBe(false);
   });
 });

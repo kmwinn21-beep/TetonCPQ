@@ -15,6 +15,7 @@ import type { AgreementView, ChangeView, DocMeta, Level, NoteView, PersonView, R
 import { DocSwitcher, docNeedingYou, docState, shortName } from './DocSwitcher';
 import { TestEmail } from './TestEmail';
 import { SendDialog } from './SendDialog';
+import { ActivityPanel } from './ActivityPanel';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 
@@ -34,7 +35,7 @@ const ago = (s: string) => {
   if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
-const LEVEL_LABEL: Record<Level, string> = { none: 'No agreement access', view: 'View', comment: 'Comment', redline: 'Redline', lead: 'Lead reviewer' };
+const LEVEL_LABEL: Record<Level, string> = { none: 'No agreement access', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 
 export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: number; dealName: string; onClose: () => void }) {
   const [st, setSt] = useState<State | null>(null);
@@ -46,6 +47,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const [leaving, setLeaving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [emailing, setEmailing] = useState(false);
+  const [activity, setActivity] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<number | null>(null);
 
@@ -167,12 +169,14 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
             <button type="button" disabled={busy} onClick={() => setAdding(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">＋ Add document</button>
           )}
           {caps?.upload && v.doc && v.status !== 'signed' && <DocMenu doc={v.doc} count={v.documents.length} neededCount={needed.length} act={act} busy={busy} />}
+          <button type="button" onClick={() => setActivity(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">◷ Activity</button>
           {caps?.review && (
             <button type="button" onClick={() => setEmailing(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]" title="Preview the emails the prospect will get, edit them, and send a test">✉ Test email</button>
           )}
         </div>
       )}
       {adding && v && <AddDocument onClose={() => setAdding(false)} act={act} upload={upload} busy={busy} />}
+      {activity && <ActivityPanel quoteId={quoteId} dealName={dealName} onClose={() => setActivity(false)} />}
       {emailing && v && <TestEmail quoteId={quoteId} docs={v.documents} current={v.doc?.id ?? null} onClose={() => setEmailing(false)} />}
       {err && <p role="alert" className="mx-4 sm:mx-5 mt-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C] [animation:fadeIn_.2s_ease-out]">{err}</p>}
       {!v ? (
@@ -210,7 +214,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
             </button>
             {v.events.length > 0 && (
               <>
-                <Eb>Recent</Eb>
+                <div className="flex items-center"><Eb>Recent</Eb><button type="button" onClick={() => setActivity(true)} className="ml-auto mt-1.5 px-1 text-[11.5px] font-semibold text-[#1F5FB5] hover:underline">All activity →</button></div>
                 <ul className="rounded-xl border border-[#E7E2D9] bg-white px-3 py-2 space-y-1.5 text-[11.5px] text-teton-dark-gray">
                   {v.events.slice(0, 6).map((e) => (
                     <li key={e.id} className="flex gap-2">
@@ -679,6 +683,11 @@ function People({ st, act, busy }: { st: State; act: (b: Record<string, unknown>
         </form>
       )}
       {can && <p className="text-[11.5px] text-teton-ui-gray -mt-2">People also need to be on the shared link to sign in: add them in the Share dialog.</p>}
+      <ul className="grid gap-1.5 sm:grid-cols-2 text-[12px] text-teton-dark-gray">
+        <li className="rounded-lg bg-white border border-[#E7E2D9] px-3 py-2"><b>View · Comment</b> read the documents (and comment on changes).</li>
+        <li className="rounded-lg bg-white border border-[#E7E2D9] px-3 py-2"><b>Upload</b> uploads redlined files and sends them to Teton, or to a lead reviewer first.</li>
+        <li className="rounded-lg bg-white border border-[#E7E2D9] px-3 py-2 sm:col-span-2"><b>Lead reviewer</b> also reviews what uploaders send them, and accepts Teton’s documents. Signatories always are.</li>
+      </ul>
       <div className="rounded-xl bg-white border border-[#E7E2D9] px-3.5 py-1.5">
         {setting('signatoryCanInvite', 'Signatory can invite reviewers', 'You’re notified and can remove anyone')}
         {setting('inviteesSeeProposal', 'People they invite see the proposal', 'Off: the Agreement tab only')}

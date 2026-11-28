@@ -64,7 +64,7 @@ export function useAgreementTab(token: string) {
 }
 export type AgreementTab = ReturnType<typeof useAgreementTab>;
 
-const LEVEL_LABEL: Record<Level, string> = { none: '', view: 'View', comment: 'Comment', redline: 'Redline', lead: 'Lead reviewer' };
+const LEVEL_LABEL: Record<Level, string> = { none: '', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 const ago = (s: string) => {
   const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
@@ -81,6 +81,9 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   const [err, setErr] = useState<string | null>(null);
   const [inviting, setInviting] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const [picked, setPicked] = useState<File | null>(null);
+  const [returning, setReturning] = useState(false);
+  const [backNote, setBackNote] = useState('');
   const round = v.rounds.find((r) => r.id === roundId) ?? v.rounds[v.rounds.length - 1];
   const last = v.rounds[v.rounds.length - 1];
   const live = v.status !== 'final' && v.status !== 'signed';
@@ -88,6 +91,9 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   const draft = last && last.side === 'prospect' && !last.sent ? last : null;
   const canAccept = !d.team && me.level === 'lead' && myTurn && !draft && last?.side === 'teton' && last.sent;
   const canUpload = !d.team && myTurn && (me.level === 'redline' || me.level === 'lead');
+  // Lead reviewers on their side (other than me): who an uploader can ask to review first.
+  const leads = v.people.filter((p) => p.level === 'lead' && p.email !== me.email);
+  const reviewingMe = !!draft?.review && draft.review.by === me.email;
   const canComment = !d.team && live && (me.level === 'comment' || me.level === 'redline' || me.level === 'lead');
 
   async function act(body: Record<string, unknown>) {
@@ -106,15 +112,17 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
       setBusy(false);
     }
   }
-  async function upload(f: File) {
+  async function upload(f: File, choice: { mode: 'send' | 'review' | 'draft'; reviewer?: string; note?: string }) {
     setBusy(true);
     setErr(null);
     try {
-      const r = await fetch(`/api/share/${token}/agreement-doc/upload?name=${encodeURIComponent(f.name)}${v.doc ? `&doc=${v.doc.id}` : ''}`, { method: 'POST', body: f });
+      const q = new URLSearchParams({ name: f.name, mode: choice.mode, ...(v.doc ? { doc: String(v.doc.id) } : {}), ...(choice.reviewer ? { reviewer: choice.reviewer } : {}), ...(choice.note?.trim() ? { note: choice.note.trim() } : {}) });
+      const r = await fetch(`/api/share/${token}/agreement-doc/upload?${q}`, { method: 'POST', body: f });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Couldn’t upload that file');
       await a.load();
       setRoundId(null);
+      setPicked(null);
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
@@ -136,7 +144,13 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
       ? { title: 'Signed', body: 'Thank you. The final agreement is below.' }
       : { title: `The ${name} is final`, body: v.documents.length > 1 ? 'Teton sends everything for signature once every document is final. You can download the final copy.' : 'Teton is sending it for signature. You can download the final copy.' }
     : draft
-      ? { title: 'Your redlines are ready to send', body: me.level === 'lead' ? 'Send them to Teton, or upload a newer file to replace them.' : 'A lead reviewer sends them to Teton.' }
+      ? reviewingMe
+        ? { title: `${draft.uploadedBy} asked you to review their redlines before they go to Teton`, body: draft.review?.note ? `“${draft.review.note}”` : 'Check their changes below, then send them to Teton or send them back with a note.' }
+        : draft.review
+          ? { title: `Waiting for ${draft.review.byName} to review`, body: `${draft.uploadedBy === (me.name || me.email) || draft.uploadedEmail === me.email ? 'You' : draft.uploadedBy} sent these redlines for review. Teton doesn’t see them until they’re sent.` }
+          : draft.returned
+            ? { title: `${draft.returned.by} sent these redlines back`, body: `“${draft.returned.note}” Replace the file, or send it to Teton as it is.` }
+            : { title: 'Your redlines are saved as a draft', body: 'Teton doesn’t see them until they’re sent. Send them now, or upload a newer file to replace them.' }
       : myTurn
         ? {
             title: answered ? `Your turn: Teton responded to your round ${answered.no}` : `Your turn: review Teton’s ${short}`,
@@ -160,7 +174,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
             <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setSel(null))} className={`flex-shrink-0 text-left rounded-xl bg-white border px-3 py-2.5 min-w-[180px] md:min-w-0 ${round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
               <b className="block text-[12.5px]">Round {r.no} · {r.side === 'teton' ? 'Teton' : r.uploadedBy === me.email ? 'Your redlines' : 'Your side'}</b>
               <small className="block text-[11.5px] text-teton-ui-gray truncate">{r.uploadedBy} · {ago(r.createdAt)}</small>
-              {!r.sent && <small className="block text-[11px] font-semibold text-[#8A5A00]">Not sent to Teton yet</small>}
+              {!r.sent && <small className="block text-[11px] font-semibold text-[#8A5A00]">{r.review ? (r.review.by === me.email ? 'Waiting for your review' : `With ${r.review.byName.split(' ')[0]} for review`) : r.returned ? 'Sent back' : 'Draft · not sent to Teton'}</small>}
             </button>
           ))}
         </div>
@@ -187,7 +201,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
         )}
         {canUpload && (
           <>
-            <input ref={fileRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+            <input ref={fileRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={(e) => e.target.files?.[0] && setPicked(e.target.files[0])} />
             <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="rounded-xl border-[1.5px] border-dashed border-[#CFC8BC] py-2.5 text-[12.5px] font-semibold text-teton-dark-gray hover:bg-white disabled:opacity-50">
               ⤒ {draft ? 'Replace your redlined file' : 'Upload a redlined Word file'}
             </button>
@@ -202,11 +216,25 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
             <b className="block text-[13.5px] text-teton-ink">{status.title}</b>
             {status.body}
           </div>
-          {draft && me.level === 'lead' && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => void act({ action: 'send' })}>Send redlines to Teton →</button>}
-          {draft && (me.level === 'redline' || me.level === 'lead') && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm('Remove your uploaded redlines? They haven’t been sent.') && void act({ action: 'deleteRound' })}>Remove</button>}
+          {draft && canUpload && <button type="button" disabled={busy} className="btn-primary text-sm max-sm:w-full" onClick={() => void act({ action: 'send' })}>{reviewingMe ? 'Send to Teton →' : draft.review ? 'Send to Teton instead →' : 'Send to Teton →'}</button>}
+          {draft && reviewingMe && <button type="button" disabled={busy} className="btn-secondary text-sm max-sm:w-full" onClick={() => setReturning((x) => !x)}>Send back to {draft.uploadedBy.split(' ')[0]}</button>}
+          {draft && canUpload && <button type="button" disabled={busy} className="btn-secondary text-sm max-sm:w-full" onClick={() => fileRef.current?.click()}>{reviewingMe ? '⤒ Upload my version' : '⤒ Replace file'}</button>}
+          {draft && canUpload && !reviewingMe && (draft.returned || (!draft.review && me.level !== 'lead')) && leads.length > 0 && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => void act({ action: 'askReview', reviewer: (draft.returned && leads.find((l) => (l.name || l.email) === draft.returned!.by)?.email) || leads[0].email })}>{draft.returned ? 'Ask again' : `Ask ${(leads[0].name || leads[0].email).split(' ')[0]} to review`}</button>}
+          {draft && canUpload && !reviewingMe && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm('Withdraw these redlines? They haven’t been sent to Teton.') && void act({ action: 'deleteRound' })}>Withdraw</button>}
           {canAccept && <button type="button" disabled={busy} className="btn-primary text-sm max-sm:w-full" onClick={() => window.confirm(`Accept Teton’s ${short} as it is? Teton will then mark it final.`) && void act({ action: 'accept' })}>Accept Teton’s {short}</button>}
           {canUpload && !draft && <button type="button" disabled={busy} className="btn-secondary text-sm max-sm:w-full" onClick={() => fileRef.current?.click()}>⤒ Upload a redlined file</button>}
         </div>
+        <Collapse open={returning && reviewingMe}>
+          <div className="mb-4 rounded-xl border border-[#E7E2D9] bg-white p-3">
+            <label className="block text-[12px] font-semibold text-teton-dark-gray">What should {draft?.uploadedBy.split(' ')[0] ?? 'they'} change? <span className="font-normal text-teton-ui-gray">Only your side sees this; Teton never does.</span>
+              <textarea value={backNote} onChange={(e) => setBackNote(e.target.value)} maxLength={2000} rows={2} className="input-field mt-1.5 font-normal text-[13px] resize-y" placeholder="e.g. Drop the payment change, keep the term." />
+            </label>
+            <div className="mt-2 flex justify-end gap-2">
+              <button type="button" className="btn-ghost text-sm" onClick={() => setReturning(false)}>Cancel</button>
+              <button type="button" className="btn-primary text-sm" disabled={busy || !backNote.trim()} onClick={async () => { if (await act({ action: 'returnRound', note: backNote })) { setReturning(false); setBackNote(''); } }}>Send back</button>
+            </div>
+          </div>
+        </Collapse>
         {err && <p role="alert" className="mb-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C]">{err}</p>}
         {d.team && <p className="mb-3 rounded-lg bg-[#EEF5FE] px-3 py-2 text-[12.5px] text-[#1F4F96]">You’re viewing as the Teton team: this is what the prospect sees. Work on the agreement from the deal page.</p>}
         {round && (
@@ -238,8 +266,74 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
         )}
       </main>
     </div>
+      {picked && <UploadChoice file={picked} docName={name} lead={me.level === 'lead'} leads={leads} busy={busy} onCancel={() => { setPicked(null); if (fileRef.current) fileRef.current.value = ''; }} onUpload={(c) => void upload(picked, c)} />}
       {inviting && <InviteDialog token={token} settings={v.settings} onClose={() => setInviting(false)} onDone={() => (setInviting(false), void a.load())} />}
     </div>
+  );
+}
+
+/**
+ * After picking a redlined file: where it goes. Uploaders choose "Send to Teton now" or "Ask a lead reviewer first"
+ * (the default when there's one to ask); lead reviewers send it, or keep it as a draft.
+ */
+function UploadChoice({ file, docName, lead, leads, busy, onCancel, onUpload }: { file: File; docName: string; lead: boolean; leads: AgreementView['people']; busy: boolean; onCancel: () => void; onUpload: (c: { mode: 'send' | 'review' | 'draft'; reviewer?: string; note?: string }) => void }) {
+  const [mode, setMode] = useState<'send' | 'review'>(!lead && leads.length ? 'review' : 'send');
+  const [reviewer, setReviewer] = useState(leads[0]?.email ?? '');
+  const [note, setNote] = useState('');
+  const [leaving, setLeaving] = useState(false);
+  const close = () => {
+    setLeaving(true);
+    setTimeout(onCancel, 180);
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && close();
+    window.addEventListener('keydown', k);
+    return () => window.removeEventListener('keydown', k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+  const who = leads.find((l) => l.email === reviewer);
+  const first = (who?.name || who?.email || 'them').split(' ')[0];
+  const option = (m: 'send' | 'review', title: string, body: string) => (
+    <button type="button" role="radio" aria-checked={mode === m} onClick={() => setMode(m)} className={`w-full grid grid-cols-[18px_1fr] gap-2.5 rounded-xl border px-3 py-2.5 text-left transition-shadow duration-200 ${mode === m ? 'border-teton-ink shadow-[0_0_0_1px_#0F1720]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
+      <span className={`mt-0.5 w-[18px] h-[18px] rounded-full transition-all duration-200 ${mode === m ? 'border-[5px] border-teton-ink' : 'border-2 border-[#C9C2B6]'}`} aria-hidden="true" />
+      <span><b className="block text-[13.5px] font-semibold">{title}</b><small className="text-[12px] text-teton-ui-gray">{body}</small></span>
+    </button>
+  );
+  return createPortal(
+    <div className="fixed inset-0 z-[90] flex items-end sm:items-center justify-center bg-black/40 sm:p-3" role="dialog" aria-modal="true" aria-label="Upload redlines" onClick={() => !busy && close()} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div className={`w-full sm:max-w-md max-h-[92vh] overflow-y-auto rounded-t-2xl sm:rounded-2xl bg-white p-5 shadow-xl ${leaving ? 'sheet-out' : '[animation:fadeScale_.2s_ease-out]'} motion-reduce:[animation:none]`} onClick={(e) => e.stopPropagation()}>
+        <p className="text-[17px] font-semibold">{lead ? 'Send your redlines to Teton?' : `Your redlines to the ${docName}`}</p>
+        {!lead && <p className="text-[12.5px] text-teton-ui-gray">Where should they go?</p>}
+        <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-[#E7E2D9] px-3 py-2.5">
+          <span className="grid place-items-center w-8 h-10 rounded-md bg-[#E8F1FD] text-[9px] font-extrabold text-[#1F5FB5]">DOCX</span>
+          <span className="min-w-0"><b className="block text-[13px] font-semibold truncate">{file.name}</b><small className="text-[11.5px] text-teton-ui-gray">Tracked changes are read when it uploads</small></span>
+        </div>
+        {!lead && (
+          <div role="radiogroup" aria-label="Where should they go?" className="mt-3 space-y-2">
+            {leads.length > 0 && option('review', 'Ask a lead reviewer to review first', 'They can send it to Teton as is, or send it back to you with a note. Teton doesn’t see it until it’s sent.')}
+            {option('send', 'Send to Teton now', 'Teton sees your changes and responds. It’s their turn until they do.')}
+          </div>
+        )}
+        <Collapse open={!lead && mode === 'review'}>
+          <label className="mt-3 block text-[11.5px] font-semibold text-teton-dark-gray">Reviewer
+            <select value={reviewer} onChange={(e) => setReviewer(e.target.value)} className="input-field mt-1 font-normal text-[13px]">
+              {leads.map((l) => <option key={l.email} value={l.email}>{l.name || l.email}{l.title ? ` · ${l.title}` : ''}{l.signatory ? ' (signatory)' : ''}</option>)}
+            </select>
+          </label>
+        </Collapse>
+        <label className="mt-3 block text-[11.5px] font-semibold text-teton-dark-gray">Note for {!lead && mode === 'review' ? first : 'Teton'} (optional)
+          <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} rows={2} className="input-field mt-1 font-normal text-[13px] resize-y" placeholder={!lead && mode === 'review' ? 'e.g. Two changes on term and payment. Please check before it goes over.' : 'e.g. Our counsel’s comments are in the Word file.'} />
+        </label>
+        <div className="mt-4 flex flex-wrap justify-end gap-2">
+          <button type="button" className="btn-ghost py-2" onClick={close} disabled={busy}>Cancel</button>
+          {lead && <button type="button" className="btn-secondary py-2" disabled={busy} onClick={() => onUpload({ mode: 'draft', note })}>Save as draft</button>}
+          <button type="button" className="btn-primary py-2" disabled={busy || (mode === 'review' && !lead && !reviewer)} onClick={() => onUpload(!lead && mode === 'review' ? { mode: 'review', reviewer, note } : { mode: 'send', note })}>
+            {busy ? 'Uploading…' : !lead && mode === 'review' ? `Send to ${first} for review →` : 'Send to Teton →'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
   );
 }
 
@@ -372,7 +466,7 @@ function InviteDialog({ token, settings, onClose, onDone }: { token: string; set
           <div role="radiogroup" aria-label="What can they do?" className="space-y-1.5">
             <span className="label">What can they do?</span>
             {opt('comment', 'Comment', 'Read and ask questions')}
-            {opt('redline', 'Redline', 'Upload redlines; you send them to Teton')}
+            {opt('redline', 'Upload', 'Upload redlines, and send them to Teton or to you first')}
             {opt('lead', 'Lead reviewer', 'Upload redlines and send them to Teton for you')}
           </div>
           {settings.signatoryCanGiveTabs && (

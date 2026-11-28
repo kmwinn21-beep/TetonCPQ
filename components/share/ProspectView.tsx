@@ -82,6 +82,8 @@ function Body(p: Props) {
   useEffect(() => {
     if (ag.ready && new URLSearchParams(window.location.search).get('tab') === 'agreement') setTab('agreement');
   }, [ag.ready, setTab]);
+  // Agreement documents waiting for this person's review (a badge on the Agreement tab).
+  const reviewCount = ag.data?.view?.documents.filter((d) => d.pending === 'mine').length ?? 0;
   const onProposal = rt.tab === 'proposal';
   // Leaving the proposal closes its contents panel and comment mode.
   useEffect(() => {
@@ -122,7 +124,7 @@ function Body(p: Props) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src="/TetonLogoWordmark.png" alt="Teton" width={3037} height={686} className="h-[18px] sm:h-[22px] w-auto" />
           </span>
-          <TabSwitch rt={rt} tabs={tabs} className="hidden sm:inline-flex" />
+          <TabSwitch rt={rt} tabs={tabs} className="hidden sm:inline-flex" agreementCount={reviewCount} />
           {onProposal && <ContentsButton c={contents} className={rt.room ? 'hidden sm:inline-flex h-9 px-3' : 'inline-flex h-9 px-2.5 sm:px-3'} />}
           <span className={`${onProposal ? 'hidden lg:block' : 'hidden'} min-w-0 truncate border-l border-[#E6E8EB] pl-3 text-[13px] text-[#6B7380]`}>
             Proposal for <b className="text-teton-ink">{p.dealName}</b> · from {p.ownerName}
@@ -161,7 +163,7 @@ function Body(p: Props) {
         {/* Phones: the Proposal / Resources switch, with the menu beside it: the proposal's contents, or the Resources sections. */}
         {tabs.length > 1 && (
           <div className="sm:hidden flex items-center gap-2.5 px-3 pb-2 pt-0.5">
-            <TabSwitch rt={rt} tabs={tabs} className="flex flex-1 min-w-0" />
+            <TabSwitch rt={rt} tabs={tabs} className="flex flex-1 min-w-0" agreementCount={reviewCount} />
             {onProposal ? <ContentsButton c={contents} className="inline-flex flex-shrink-0 w-10 h-10" /> : rt.tab === 'resources' ? <SectionsButton rt={rt} /> : null}
           </div>
         )}

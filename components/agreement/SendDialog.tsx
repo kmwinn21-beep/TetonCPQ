@@ -20,7 +20,7 @@ interface Draft {
 }
 const EMPTY: Draft = { first: '', last: '', title: '', email: '', level: 'comment' };
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const LEVEL: Record<Level, string> = { none: 'No access', view: 'View', comment: 'Comment', redline: 'Redline', lead: 'Lead reviewer' };
+const LEVEL: Record<Level, string> = { none: 'No access', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
 export function SendDialog({ quoteId, docId, docName, dealName, round, canAddPeople, onClose, act }: { quoteId: number; docId: number | null; docName: string; dealName: string; round: { no: number; fileName: string }; canAddPeople: boolean; onClose: () => void; act: (b: Record<string, unknown>) => Promise<boolean> }) {
