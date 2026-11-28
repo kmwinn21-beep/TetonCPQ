@@ -8,6 +8,7 @@
  */
 import { PersonAccess, usePeopleAccess } from './PersonAccess';
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
 import { EmailPreview, type EmailPart } from './EmailPreview';
@@ -65,8 +66,9 @@ export function ShareButton({ quoteId, versionId, versionNo, className }: { quot
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M9 7h8v8" /></svg>
         <span data-hide-at="2">Share</span>
       </button>
-      {open && <ShareDialog quoteId={quoteId} versionId={versionId} versionNo={versionNo} onClose={() => setOpen(false)} />}
-      {room !== false && <ResourcesEditor quoteId={quoteId} versionId={versionId} linkUrl={room} onClose={closeRoom} />}
+      {/* On the page itself, not inside the toolbar (whose no-wrap text and layout would leak in). */}
+      {open && createPortal(<ShareDialog quoteId={quoteId} versionId={versionId} versionNo={versionNo} onClose={() => setOpen(false)} />, document.body)}
+      {room !== false && createPortal(<ResourcesEditor quoteId={quoteId} versionId={versionId} linkUrl={room} onClose={closeRoom} />, document.body)}
     </>
   );
 }
@@ -310,7 +312,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
   const focusOn = (part: EmailPart) => ({ onFocus: () => setFocus(part), onBlur: () => setFocus((f) => (f === part ? null : f)) });
 
   return (
-    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center whitespace-normal text-left" role="dialog" aria-modal="true" aria-label={content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`absolute inset-0 bg-black/45 transition-opacity duration-200 motion-reduce:transition-none ${closing ? 'opacity-0' : 'opacity-100 [animation:fadeIn_.2s_ease-out]'}`} onClick={close} />
       <div
         className={`relative w-full sm:w-[600px] min-[1180px]:w-[1140px] max-h-[92dvh] min-[1180px]:h-[88dvh] flex rounded-t-2xl sm:rounded-2xl bg-white text-teton-ink shadow-[0_24px_60px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-200 motion-reduce:transition-none ${closing ? 'opacity-0 translate-y-3' : 'max-sm:[animation:sheetUp_.25s_ease-out] sm:[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}
