@@ -1,0 +1,291 @@
+/**
+ * Every email the app sends to prospects, as the Templates → Emails editor lists them: what it is, when it goes and
+ * to whom, the wording an admin can change (with {placeholders}), what is built from the deal (shown locked), and
+ * whether it's on. Saved wording lives in email_templates; anything left blank uses the default here.
+ */
+import type { Client } from '@libsql/client';
+
+export interface EmailText {
+  subject?: string;
+  heading?: string;
+  intro?: string;
+  button?: string;
+  after?: string;
+  footer?: string;
+}
+export type EmailField = keyof EmailText;
+
+export interface EmailDef {
+  key: string;
+  group: 'proposal' | 'agreement';
+  name: string;
+  /** When it goes, and to whom. */
+  when: string;
+  who: string;
+  /** The parts an admin can edit, with their default wording. */
+  defaults: EmailText;
+  /** Placeholders that work in this email. */
+  vars: string[];
+  /** What's built from the deal (shown locked in the editor). */
+  auto: string[];
+  /** Whether the switch can turn it off (the sign-in code can't). */
+  canDisable: boolean;
+  /** On unless an admin changes it. */
+  defaultOn: boolean;
+  /** Sender name shown in the inbox. */
+  from: string;
+}
+
+const COMMON = ['first name', 'rep name', 'rep first name', 'deal'];
+const FOOT_AG = 'You’re getting this because you have access to {deal}’s agreement with Teton. Questions? Reply to this email.';
+
+export const EMAILS: EmailDef[] = [
+  {
+    key: 'share',
+    group: 'proposal',
+    name: 'Proposal shared',
+    when: 'The rep sends the shared link from the Share dialog',
+    who: 'The people the rep picks',
+    defaults: { subject: '{rep name} shared a proposal with you: {proposal}', heading: '{rep name} shared a proposal with you', intro: 'Hey {first name} - here is your proposal from Teton!', button: 'Open the proposal', footer: 'You’re getting this because {rep name} at Teton shared a proposal with this address. Questions? Reply to this email to reach {rep first name}.' },
+    vars: [...COMMON, 'proposal'],
+    auto: ['The rep’s note (from the Share dialog)', 'The proposal card and what they can do (comment, PDF)', 'How to open it (sign-in email, code, expiry date)'],
+    canDisable: true,
+    defaultOn: true,
+    from: 'The rep',
+  },
+  {
+    key: 'replies',
+    group: 'proposal',
+    name: 'Team replies and comments',
+    when: 'The team replies to a prospect’s comment or comments on the proposal (held a few minutes and grouped)',
+    who: 'The prospects in the thread, or everyone on the link for new comments',
+    defaults: { subject: '', heading: '', intro: '', button: 'View and/or Reply', footer: 'You’re getting this because {rep name} shared a proposal with you. Reply in the proposal so the whole thread stays together.' },
+    vars: [...COMMON, 'proposal'],
+    auto: ['Subject, heading and opening line fit what’s in it (a reply, new comments, or both) unless you write your own', 'The comments and replies, by thread', '“Stop these emails” link'],
+    canDisable: true,
+    defaultOn: true,
+    from: 'The rep',
+  },
+  {
+    key: 'code',
+    group: 'proposal',
+    name: 'Sign-in code',
+    when: 'Someone signs in to a link that confirms emails',
+    who: 'That person',
+    defaults: { intro: 'Hey {first name} - here’s your code to open {proposal}.', footer: 'You’re getting this because someone entered this email to open a proposal from Teton.' },
+    vars: [...COMMON, 'proposal'],
+    auto: ['The subject and the code itself', 'How long it works (10 minutes)'],
+    canDisable: false,
+    defaultOn: true,
+    from: 'The deal owner',
+  },
+  {
+    key: 'ag_sent',
+    group: 'agreement',
+    name: 'Documents ready to review',
+    when: 'Teton sends a document’s first round (also after starting over)',
+    who: 'The people picked in the Send dialog',
+    defaults: { subject: 'Your agreement with Teton is ready to review: {documents}', heading: 'Your agreement documents are ready', intro: 'Hi {first name}, {rep first name} sent {document list} for your review.', button: 'Review the agreement', after: 'Two ways to respond. Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.', footer: FOOT_AG },
+    vars: [...COMMON, 'documents', 'document list'],
+    auto: ['The documents sent, with their round', 'The rep’s note from the Send dialog'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+  {
+    key: 'ag_responded',
+    group: 'agreement',
+    name: 'Teton responded',
+    when: 'Teton sends a round answering the prospect’s redlines',
+    who: 'The people picked in the Send dialog',
+    defaults: { subject: 'Teton responded to your {documents} changes', heading: 'Teton responded to your changes', intro: 'Hi {first name}, {rep first name} reviewed the changes you sent on {document list}. Here’s where they stand.', button: 'See Teton’s response', after: 'Happy with it? Click Accept on the Agreement tab. Otherwise download Teton’s round, make your changes in Word and upload it.', footer: FOOT_AG },
+    vars: [...COMMON, 'documents', 'document list'],
+    auto: ['Each document answered: accepted / not accepted / Teton edits, and the changes Teton didn’t accept with its shared notes', 'The deal’s other documents and where they stand', 'The rep’s note from the Send dialog'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+  {
+    key: 'ag_access',
+    group: 'agreement',
+    name: 'Access given',
+    when: 'Someone is given agreement access (by Teton in People, or invited by their signatory)',
+    who: 'The new person',
+    defaults: { subject: 'You’ve been given access to the {deal} agreement', heading: 'You can now review the agreement', intro: 'Hi {first name}, {added by} added you to the agreement between {deal} and Teton.', button: 'Open the agreement', footer: FOOT_AG },
+    vars: [...COMMON, 'added by', 'access'],
+    auto: ['What they can do (their access)', 'How to sign in (their email, the code)'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep (Teton Agreements when their signatory invited them)',
+  },
+  {
+    key: 'ag_review',
+    group: 'agreement',
+    name: 'Review requested',
+    when: 'An uploader asks a lead reviewer to check their redlines first',
+    who: 'That lead reviewer',
+    defaults: { subject: '{uploader} asked you to review the {document} redlines', heading: 'Review requested', intro: 'Hi {first name}, {uploader} uploaded redlines to the {document} and asked you to check them before they go to Teton.', button: 'Review the redlines', after: 'Send them to Teton as they are, send them back with a note, or upload your own version. Teton doesn’t see them until they’re sent.', footer: FOOT_AG },
+    vars: [...COMMON, 'uploader', 'document'],
+    auto: ['The uploader’s note'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'Teton Agreements (replies go to the uploader)',
+  },
+  {
+    key: 'ag_returned',
+    group: 'agreement',
+    name: 'Redlines sent back',
+    when: 'A lead reviewer sends an uploader’s redlines back',
+    who: 'The uploader',
+    defaults: { subject: '{lead} sent your {document} redlines back', heading: 'Your redlines were sent back', intro: 'Hi {first name}, {lead} reviewed your redlines to the {document} and sent them back.', button: 'Open the {document}', after: 'Replace the file, send it to Teton as it is, or ask them again.', footer: FOOT_AG },
+    vars: [...COMMON, 'lead', 'document'],
+    auto: ['The lead reviewer’s note'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'Teton Agreements (replies go to the lead reviewer)',
+  },
+  {
+    key: 'ag_sent_to_teton',
+    group: 'agreement',
+    name: 'Redlines sent to Teton',
+    when: 'Someone on the prospect’s side sends redlines to Teton',
+    who: 'Their other lead reviewers and uploaders (not the sender)',
+    defaults: { subject: '{sender} sent the {document} redlines to Teton', heading: 'Redlines sent to Teton', intro: 'Hi {first name}, {sender} sent {deal}’s redlines to the {document} to Teton (round {round}). You’ll hear when Teton responds.', button: 'See what was sent', footer: FOOT_AG },
+    vars: [...COMMON, 'sender', 'document', 'round'],
+    auto: [],
+    canDisable: true,
+    defaultOn: false,
+    from: 'Teton Agreements (replies go to the sender)',
+  },
+  {
+    key: 'ag_replied',
+    group: 'agreement',
+    name: 'Teton replied',
+    when: 'Teton adds a note the prospect sees, outside a response round (held a few minutes and grouped)',
+    who: 'Everyone with Comment access or above',
+    defaults: { subject: '{rep first name} replied on the {deal} agreement', heading: 'New replies from Teton', intro: 'Hi {first name}, {rep first name} replied on the agreement.', button: 'Reply on the agreement', footer: FOOT_AG },
+    vars: [...COMMON],
+    auto: ['The replies, with what each is on'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+  {
+    key: 'ag_final',
+    group: 'agreement',
+    name: 'Document final',
+    when: 'Teton marks a document final',
+    who: 'Everyone with agreement access',
+    defaults: { subject: 'The {document} is final', heading: 'The {document} is final', intro: 'Hi {first name}, the {document} is final: every change is settled and the clean copy is ready.', button: 'Download the final {document}', after: 'Teton sends everything for signature once every document is final.', footer: FOOT_AG },
+    vars: [...COMMON, 'document'],
+    auto: ['The deal’s documents and where they stand'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+  {
+    key: 'ag_signed',
+    group: 'agreement',
+    name: 'Agreement signed',
+    when: 'Teton marks the agreement signed',
+    who: 'Everyone with agreement access',
+    defaults: { subject: 'Your agreement with Teton is signed', heading: 'Welcome to Teton', intro: 'Hi {first name}, the agreement is signed. Thank you! {rep first name} will be in touch about kick-off and your first install dates.', button: 'Download the final documents', footer: FOOT_AG },
+    vars: [...COMMON],
+    auto: ['The signed documents'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+  {
+    key: 'ag_restart',
+    group: 'agreement',
+    name: 'Started over',
+    when: 'Teton starts one document or the whole agreement over',
+    who: 'Everyone with agreement access',
+    defaults: { subject: 'Teton is starting the {documents} over', heading: 'Starting over', intro: 'Hi {first name}, {rep first name} is starting {document list} over. Teton will send the new draft soon.', button: 'Open the agreement', footer: FOOT_AG },
+    vars: [...COMMON, 'documents', 'document list'],
+    auto: ['The reason', 'Where the earlier negotiation is kept (left out when it’s Teton-only)'],
+    canDisable: true,
+    defaultOn: false,
+    from: 'The rep',
+  },
+];
+
+export const emailDef = (key: string) => EMAILS.find((e) => e.key === key);
+const FIELDS: EmailField[] = ['subject', 'heading', 'intro', 'button', 'after', 'footer'];
+
+export interface EmailSetting {
+  key: string;
+  enabled: boolean;
+  /** Saved wording (only what was changed). */
+  text: EmailText;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+/** Every email's switch and saved wording. */
+export async function emailSettings(db: Client): Promise<Record<string, EmailSetting>> {
+  const r = await db.execute('SELECT t.*, u.name AS uname FROM email_templates t LEFT JOIN users u ON u.id = t.updated_by');
+  const saved = new Map(r.rows.map((x) => [String(x.key), x]));
+  return Object.fromEntries(
+    EMAILS.map((d) => {
+      const x = saved.get(d.key);
+      let text: EmailText = {};
+      try {
+        text = x ? (JSON.parse(String(x.text)) as EmailText) : {};
+      } catch {
+        text = {};
+      }
+      return [d.key, { key: d.key, enabled: !d.canDisable ? true : x ? Number(x.enabled) === 1 : d.defaultOn, text, updatedBy: x?.uname == null ? null : String(x.uname), updatedAt: x?.updated_at == null ? null : String(x.updated_at) }];
+    }),
+  );
+}
+
+/** One email's switch and the wording to use (saved, else default). */
+export async function emailConfig(db: Client, key: string): Promise<{ enabled: boolean; text: EmailText }> {
+  const d = emailDef(key);
+  if (!d) throw new Error(`Unknown email ${key}`);
+  const s = (await emailSettings(db))[key];
+  return { enabled: s.enabled, text: wording(d, s.text) };
+}
+
+/** The defaults with the saved changes on top (blank saved text means the default). */
+export function wording(d: EmailDef, saved: EmailText): EmailText {
+  const out: EmailText = {};
+  for (const f of FIELDS) {
+    if (!(f in d.defaults)) continue;
+    const v = saved[f];
+    out[f] = typeof v === 'string' && v.trim() ? v : d.defaults[f];
+  }
+  return out;
+}
+
+/** Save an email's switch and wording (admins). Only fields the email has; empty means "use the default". */
+export async function saveEmailSetting(db: Client, key: string, userId: number, input: { enabled?: unknown; text?: unknown }): Promise<EmailSetting> {
+  const d = emailDef(key);
+  if (!d) throw Object.assign(new Error('Unknown email'), { status: 404 });
+  const cur = (await emailSettings(db))[key];
+  const raw = (input.text && typeof input.text === 'object' ? input.text : cur.text) as Record<string, unknown>;
+  const text: EmailText = {};
+  for (const f of FIELDS) {
+    if (!(f in d.defaults)) continue;
+    const v = typeof raw[f] === 'string' ? (raw[f] as string).slice(0, f === 'subject' || f === 'button' ? 200 : 1200) : '';
+    if (v.trim() && v !== d.defaults[f]) text[f] = v;
+  }
+  const enabled = !d.canDisable ? true : input.enabled === undefined ? cur.enabled : input.enabled === true;
+  await db.execute({
+    sql: "INSERT INTO email_templates (key, enabled, text, updated_by) VALUES (?, ?, ?, ?) ON CONFLICT (key) DO UPDATE SET enabled = excluded.enabled, text = excluded.text, updated_by = excluded.updated_by, updated_at = datetime('now')",
+    args: [key, enabled ? 1 : 0, JSON.stringify(text), userId],
+  });
+  return (await emailSettings(db))[key];
+}
+
+/** {placeholders} filled in ("there" for a missing first name); unknown ones are left out. */
+export function fill(s: string | undefined, vars: Record<string, string | null | undefined>): string {
+  if (!s) return '';
+  const map = new Map(Object.entries(vars).map(([k, v]) => [k.toLowerCase(), v]));
+  return s.replace(/\{([a-z ]+)\}/gi, (_, k: string) => {
+    const v = map.get(k.toLowerCase().trim());
+    return v == null || v === '' ? (k.toLowerCase().trim() === 'first name' ? 'there' : '') : v;
+  });
+}

@@ -3,7 +3,11 @@
  * code. Table layout with inline styles (what email clients render), and a plain-text version of each.
  */
 
+import { fill, type EmailText } from './registry';
+
 export const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
+/** {placeholders} in admin wording, HTML-escaped for the footer. */
+const fillHtml = (s: string | undefined, v: Record<string, string | null | undefined>) => esc(fill(s, v));
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const para = (s: string) => esc(s).replace(/\r?\n/g, '<br>');
@@ -103,9 +107,12 @@ export interface ShareEmailInput {
   expiresOn: string;
   /** For the live preview: tag the editable parts. */
   marks?: boolean;
+  /** The admin's wording (Templates → Emails). */
+  t?: EmailText;
 }
 export function shareEmail(i: ShareEmailInput) {
-  const lede = fillIntro(i.intro, i.first);
+  const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), proposal: i.proposalName };
+  const lede = fillIntro(i.intro?.trim() || i.t?.intro, i.first);
   const note = i.note?.trim();
   const can = [
     ['✓', 'Read it online, on any device'],
@@ -122,26 +129,27 @@ export function shareEmail(i: ShareEmailInput) {
     `To open it, enter this email: <b style="color:${C.ink}">${esc(i.email)}</b>.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
     `The link is open until <b style="color:${C.ink}">${esc(longDay(i.expiresOn))}</b>.`,
   ]);
-  const subject = `${i.repName} shared a proposal with you: ${i.proposalName}`;
+  const subject = i.t?.subject ? fill(i.t.subject, v) : `${i.repName} shared a proposal with you: ${i.proposalName}`;
+  const ctaLabel = i.t?.button ? fill(i.t.button, v) : 'Open the proposal';
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `${lede} Open it to read and comment.`,
     eyebrow: 'Proposal',
-    heading: `${i.repName} shared a proposal with you`,
+    heading: i.t?.heading ? fill(i.t.heading, v) : `${i.repName} shared a proposal with you`,
     lede,
     body,
-    cta: { label: 'Open the proposal', url: i.url },
+    cta: { label: ctaLabel, url: i.url },
     after,
     sentBy: i.repName,
     marks: i.marks,
-    footer: `You’re getting this because ${esc(i.repName)} at Teton shared a proposal with this address.<br>Questions? Reply to this email to reach ${esc(firstWord(i.repName))}.`,
+    footer: i.t?.footer ? fillHtml(i.t.footer, v) : `You’re getting this because ${esc(i.repName)} at Teton shared a proposal with this address.<br>Questions? Reply to this email to reach ${esc(firstWord(i.repName))}.`,
   });
   const text = [
     lede,
     '',
     ...(note ? [`A note from ${firstWord(i.repName)}:`, note, ''] : []),
     `${i.proposalName}`,
-    `Open the proposal: ${i.url}`,
+    `${ctaLabel}: ${i.url}`,
     '',
     `To open it, enter this email: ${i.email}.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
     `The link is open until ${longDay(i.expiresOn)}.`,
@@ -171,18 +179,23 @@ export interface CommentEmailInput {
   proposalName: string;
   items: CommentEmailItem[];
   unsubscribeUrl: string;
+  t?: EmailText;
 }
 export function commentEmail(i: CommentEmailInput) {
+  const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), proposal: i.proposalName };
   const replies = i.items.some((x) => x.kind === 'reply');
   const comments = i.items.filter((x) => x.kind === 'comment').length;
   const rep = firstWord(i.repName);
-  const lede = replies && comments
+  const autoLede = replies && comments
     ? `${hey(i.first)} - ${rep} replied to the comment you made on your proposal, and added ${comments === 1 ? 'a comment' : 'comments'}.`
     : replies
       ? `${hey(i.first)} - ${rep} replied to the comment you made on your proposal.`
       : `${hey(i.first)} - ${rep} added ${comments === 1 ? 'a comment' : 'comments'} to your proposal.`;
-  const heading = replies && comments ? `${i.repName} replied and added ${comments === 1 ? 'a comment' : 'comments'}` : replies ? `${i.repName} replied to your comment` : `${i.repName} added ${comments === 1 ? 'a comment' : 'comments'}`;
-  const subject = replies ? `${i.repName} replied to your comment on ${i.proposalName}` : `${i.repName} added ${comments === 1 ? 'a comment' : 'comments'} to ${i.proposalName}`;
+  const lede = i.t?.intro ? fill(i.t.intro, v) : autoLede;
+  const autoHeading = replies && comments ? `${i.repName} replied and added ${comments === 1 ? 'a comment' : 'comments'}` : replies ? `${i.repName} replied to your comment` : `${i.repName} added ${comments === 1 ? 'a comment' : 'comments'}`;
+  const heading = i.t?.heading ? fill(i.t.heading, v) : autoHeading;
+  const subject = i.t?.subject ? fill(i.t.subject, v) : replies ? `${i.repName} replied to your comment on ${i.proposalName}` : `${i.repName} added ${comments === 1 ? 'a comment' : 'comments'} to ${i.proposalName}`;
+  const ctaLabel = i.t?.button ? fill(i.t.button, v) : 'View and/or Reply';
   const msg = (who: string, ini: string, body: string, at: string, team: boolean) =>
     `<tr><td style="padding:14px 16px;${team ? 'background:#F6FAF7;' : ''}border-top:1px solid #F1F2F4"><table role="presentation" cellpadding="0" cellspacing="0" width="100%"><tr>
       <td style="width:32px;vertical-align:top"><div style="width:32px;height:32px;border-radius:16px;text-align:center;font:700 11px/32px ${FONT};${team ? `background:${C.ink};color:#fff` : 'background:#E7E2FB;color:#6A5BC7'}">${esc(ini)}</div></td>
@@ -208,15 +221,15 @@ export function commentEmail(i: CommentEmailInput) {
     heading,
     lede,
     body,
-    cta: { label: 'View and/or Reply', url: i.url },
+    cta: { label: ctaLabel, url: i.url },
     sentBy: i.repName,
-    footer: `You’re getting this because ${esc(i.repName)} shared a proposal with you.<br>Reply in the proposal so the whole thread stays together. <a href="${esc(i.unsubscribeUrl)}" style="color:#6B7380">Stop these emails</a>`,
+    footer: `${i.t?.footer ? fillHtml(i.t.footer, v) : `You’re getting this because ${esc(i.repName)} shared a proposal with you.<br>Reply in the proposal so the whole thread stays together.`} <a href="${esc(i.unsubscribeUrl)}" style="color:#6B7380">Stop these emails</a>`,
   });
   const text = [
     lede,
     '',
     ...i.items.flatMap((it) => [`On ${it.label}:`, ...(it.original ? [`${it.original.who}: ${it.original.body}`] : []), ...it.messages.map((m) => `${m.author} (Teton): ${m.body}`), '']),
-    `View and/or Reply: ${i.url}`,
+    `${ctaLabel}: ${i.url}`,
     '',
     `Sent by ${i.repName} · Teton`,
     `Stop these emails: ${i.unsubscribeUrl}`,
@@ -226,8 +239,9 @@ export function commentEmail(i: CommentEmailInput) {
 
 // ---------------------------------------------------------------- the sign-in code
 
-export function codeEmail(i: { baseUrl: string; first: string | null; code: string; proposalName: string; repName: string }) {
-  const lede = `${hey(i.first)} - here’s your code to open ${i.proposalName}.`;
+export function codeEmail(i: { baseUrl: string; first: string | null; code: string; proposalName: string; repName: string; t?: EmailText }) {
+  const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), proposal: i.proposalName };
+  const lede = i.t?.intro ? fill(i.t.intro, v) : `${hey(i.first)} - here’s your code to open ${i.proposalName}.`;
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `Your code is ${i.code}. It works for 10 minutes.`,
@@ -236,7 +250,7 @@ export function codeEmail(i: { baseUrl: string; first: string | null; code: stri
     lede,
     body: box(`<div style="font:400 13.5px/1.55 ${FONT};color:${C.body}">Enter it on the page you just came from. It works for 10 minutes.<br>If you didn’t ask for it, you can ignore this email.</div>`, 14),
     sentBy: i.repName,
-    footer: 'You’re getting this because someone entered this email to open a proposal from Teton.',
+    footer: i.t?.footer ? fillHtml(i.t.footer, v) : 'You’re getting this because someone entered this email to open a proposal from Teton.',
   });
   return { subject: `Your code to open ${i.proposalName}: ${i.code}`, html, text: `${lede}\n\nYour code: ${i.code}\nIt works for 10 minutes. If you didn’t ask for it, you can ignore this email.` };
 }
@@ -359,13 +373,20 @@ export interface AgreementDocsEmailInput {
   /** View-only people get "Review" without the two-ways note. */
   viewer?: boolean;
   marks?: boolean;
+  /** The admin's wording (Templates → Emails); the rep's subject / intro above win over it. */
+  t?: EmailText;
 }
 
 /** The default subject and opening line (the rep can change both before sending). */
-export function agreementDocsDefaults(i: Pick<AgreementDocsEmailInput, 'kind' | 'repName' | 'docs'>): { subject: string; intro: string } {
+export function agreementDocsDefaults(i: Pick<AgreementDocsEmailInput, 'kind' | 'repName' | 'docs' | 't' | 'dealName'>): { subject: string; intro: string } {
   const answered = i.docs.filter((d) => d.answered !== false);
   const names = answered.map((d) => d.name);
   const rep = firstWord(i.repName) || 'Teton';
+  if (i.t?.subject && i.t.intro) {
+    const v = { 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: answered.map((d) => shortDoc(d.name)).join(' and '), 'document list': docList(names) };
+    // {first name} stays a placeholder here: it's filled per person.
+    return { subject: fill(i.t.subject, v), intro: fill(i.t.intro.replace(/\{first name\}/gi, '\u0000'), v).replace(/\u0000/g, '{first name}') };
+  }
   if (i.kind === 'sent') {
     return {
       subject: `Your agreement with Teton is ready to review: ${answered.map((d) => shortDoc(d.name)).join(' and ')}`,
@@ -408,14 +429,16 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
   const table = box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px">${rows}</table>`);
   const noteHtml = note ? box(`<div${i.marks ? ' data-part="note"' : ''} style="background:#FBF8F3;border-left:3px solid ${C.coral};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">A note from ${esc(rep)}</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(note)}</div></div>`, 14) : '';
   const turn = i.docs.find((d) => d.answered !== false && d.pill?.tone === 'turn');
-  const how = i.viewer
+  let how = i.viewer
     ? null
     : i.kind === 'sent'
       ? `<b style="color:${C.ink}">Two ways to respond.</b> Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.`
       : turn
         ? `<b style="color:${C.ink}">Happy with it?</b> Click <b style="color:${C.ink}">Accept Teton’s ${esc(turn.name)}</b> on the Agreement tab. Otherwise download round ${turn.round ?? ''}, make your changes in Word and upload it.`
         : null;
-  const heading = i.kind === 'sent' ? (i.docs.filter((d) => d.answered !== false).length > 1 ? 'Your agreement documents are ready' : `Your ${shortDoc(i.docs[0]?.name ?? 'agreement')} is ready`) : 'Teton responded to your changes';
+  const tv = { 'first name': i.first, 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: i.docs.filter((d) => d.answered !== false).map((d) => shortDoc(d.name)).join(' and '), 'document list': docList(i.docs.filter((d) => d.answered !== false).map((d) => d.name)) };
+  const heading = i.t?.heading ? fill(i.t.heading, tv) : i.kind === 'sent' ? (i.docs.filter((d) => d.answered !== false).length > 1 ? 'Your agreement documents are ready' : `Your ${shortDoc(i.docs[0]?.name ?? 'agreement')} is ready`) : 'Teton responded to your changes';
+  if (i.t?.after && how && !i.viewer) how = esc(fill(i.t.after, tv)).replace(/^([^.?!]+[.?!])/, `<b style="color:${C.ink}">$1</b>`);
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
@@ -423,11 +446,11 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
     heading,
     lede,
     body: table + noteHtml,
-    cta: { label: i.viewer ? 'Review the agreement' : i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response', url: i.url },
+    cta: { label: i.t?.button ? fill(i.t.button, tv) : i.viewer ? 'Review the agreement' : i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response', url: i.url },
     after: how ? accessNote([how]) : '',
     sentBy: i.repName,
     marks: i.marks,
-    footer: `You’re getting this because you have access to ${esc(i.dealName)}’s agreement with Teton.<br>Questions? Reply to this email to reach ${esc(rep)}.`,
+    footer: i.t?.footer ? fillHtml(i.t.footer, tv) : `You’re getting this because you have access to ${esc(i.dealName)}’s agreement with Teton.<br>Questions? Reply to this email to reach ${esc(rep)}.`,
   });
   const text = [
     lede,
@@ -446,3 +469,6 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
   ].join('\n');
   return { subject, html, text };
 }
+
+/** The building blocks, for the other email modules (agreement notices). */
+export const emailKit = { layout: (l: Parameters<typeof layout>[0]) => layout(l), box, accessNote, esc, para, FONT, C };

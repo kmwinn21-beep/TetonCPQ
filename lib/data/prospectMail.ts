@@ -12,6 +12,7 @@ import type { Client } from '@libsql/client';
 import { mailer } from '@/lib/email/send';
 import { codeEmail, commentEmail, firstNameOf, shareEmail, type CommentEmailItem } from '@/lib/email/templates';
 import { getDealShareLink, linkByToken, linkState, newCode, type PublicLink, type ShareLink } from './shareLinks';
+import { emailConfig } from '@/lib/email/registry';
 
 export const HOLD_MS = 3 * 60_000;
 export const MAX_HOLD_MS = 10 * 60_000;
@@ -41,6 +42,8 @@ export async function sendShareEmails(db: Client, quoteId: number, baseUrl: stri
   if (!live) throw httpError('Create the link first', 400);
   const l = (await linkByToken(db, live.token))!;
   if (linkState(l) !== 'ok') throw httpError('This link has expired: change the expiry date first', 400);
+  const cfg = await emailConfig(db, 'share');
+  if (!cfg.enabled) throw httpError('The “Proposal shared” email is turned off in Templates → Emails.', 400);
   const rep = (await userOf(db, sender.id)) ?? { name: l.ownerName, email: l.ownerEmail };
   const want = only?.length ? l.people.filter((p) => only.includes(p.email)) : l.people.filter((p) => !p.emailedAt);
   const v = await db.execute({ sql: 'SELECT saved_at FROM quote_versions WHERE id = ?', args: [l.versionId] });
@@ -61,6 +64,7 @@ export async function sendShareEmails(db: Client, quoteId: number, baseUrl: stri
       allowPdf: l.allowPdf,
       verify: l.verifyEmail,
       expiresOn: l.expiresOn,
+      t: cfg.text,
     });
     await mailer().send({ fromName: `${rep.name} (Teton)`, to: p.email, replyTo: rep.email, ...e });
     await db.execute({ sql: "UPDATE share_link_emails SET emailed_at = datetime('now') WHERE link_id = ? AND email = ?", args: [l.id, p.email] });
@@ -81,7 +85,7 @@ export async function sendSignInCode(db: Client, l: PublicLink, email: string, b
   const code = newCode();
   await db.execute({ sql: 'INSERT INTO share_link_codes (link_id, email, code_hash, expires_at, created_at) VALUES (?, ?, ?, ?, ?)', args: [l.id, e, hashCode(l.id, e, code), sqlTime(new Date(now.getTime() + CODE_MS)), sqlTime(now)] });
   const person = l.people.find((p) => p.email === e);
-  const msg = codeEmail({ baseUrl, first: firstNameOf(person?.name, e), code, proposalName: proposalNameOf(l, l.dealName), repName: l.ownerName });
+  const msg = codeEmail({ baseUrl, first: firstNameOf(person?.name, e), code, proposalName: proposalNameOf(l, l.dealName), repName: l.ownerName, t: (await emailConfig(db, 'code')).text });
   await mailer().send({ fromName: `${l.ownerName} (Teton)`, to: e, replyTo: l.ownerEmail || null, ...msg });
 }
 
@@ -124,6 +128,7 @@ export async function queueProspectMail(db: Client, commentId: number, baseUrl: 
   const lr = await db.execute({ sql: 'SELECT token FROM share_links WHERE id = ?', args: [Number(row.share_link_id)] });
   const l = lr.rows[0] ? await linkByToken(db, String(lr.rows[0].token)) : null;
   if (!l || linkState(l) !== 'ok') return 0;
+  if (!(await emailConfig(db, 'replies')).enabled) return 0;
   const reply = row.parent_id != null;
   let to: string[];
   if (reply) {
@@ -204,6 +209,7 @@ async function buildCommentEmail(db: Client, l: PublicLink, email: string, comme
     proposalName: proposalNameOf(l, l.dealName),
     items,
     unsubscribeUrl: unsubscribeUrl(baseUrl, l, email),
+    t: (await emailConfig(db, 'replies')).text,
   });
   return { fromName: `${rep} (Teton)`, replyTo: items[0].repEmail, ...mail };
 }

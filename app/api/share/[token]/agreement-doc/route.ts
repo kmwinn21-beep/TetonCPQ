@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { prospectActor } from '@/lib/agreement/server';
+import { baseUrlOf } from '@/lib/email/send';
+import { notifyAccess, notifyReturned, notifyReview, notifySentToTeton } from '@/lib/agreement/notify';
 import { acceptTetonRound, addNote, agreementNotes, askReview, deleteUnsentRound, getAgreement, invite, removePerson, returnProspectRound, sendProspectRound, trackView } from '@/lib/data/agreementDocs';
 
 /** The agreement for the prospect: sent rounds (and theirs waiting), shared notes, people, and what they can do. */
@@ -27,15 +29,20 @@ export async function POST(req: Request, { params }: { params: { token: string }
     if (who.team) throw Object.assign(new Error('You’re viewing as the Teton team: open the agreement from the deal to work on it.'), { status: 403 });
     const b = (await req.json()) as Record<string, unknown>;
     const docId = Number(b.docId) || null;
+    const base = baseUrlOf(req);
+    const after: Array<(d: number | null) => Promise<unknown>> = [];
     switch (b.action) {
       case 'send':
         await sendProspectRound(db, l.dealId, actor, docId, { note: b.note });
+        after.push((d) => (d ? notifySentToTeton(db, l.dealId, base, actor, d) : Promise.resolve()));
         break;
       case 'askReview':
         await askReview(db, l.dealId, actor, docId, { reviewer: b.reviewer, note: b.note });
+        after.push((d) => (d ? notifyReview(db, l.dealId, base, actor, d) : Promise.resolve()));
         break;
       case 'returnRound':
         await returnProspectRound(db, l.dealId, actor, docId, b.note);
+        after.push((d) => (d ? notifyReturned(db, l.dealId, base, actor, d) : Promise.resolve()));
         break;
       case 'accept':
         await acceptTetonRound(db, l.dealId, actor, docId);
@@ -45,6 +52,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
         break;
       case 'invite':
         await invite(db, l.dealId, actor, b);
+        after.push(() => notifyAccess(db, l.dealId, base, String(b.email ?? ''), { name: actor.name || actor.email, email: actor.email, team: false }));
         break;
       case 'removePerson':
         await removePerson(db, l.dealId, actor, b.email);
@@ -56,6 +64,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
         throw Object.assign(new Error('Unknown action'), { status: 400 });
     }
     const view = await getAgreement(db, l.dealId, actor, docId);
+    for (const f of after) await f(docId ?? view.doc?.id ?? null).catch((e) => console.error('[agreement email]', e));
     return NextResponse.json({ view, notes: await agreementNotes(db, l.dealId, actor, view.doc?.id ?? null) });
   } catch (e) {
     return jsonError(e);

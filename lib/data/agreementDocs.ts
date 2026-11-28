@@ -929,8 +929,8 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
     const c = await db.execute({ sql: `SELECT r.id FROM agreement_rounds r WHERE r.id = ? AND r.document_id = ?${hidden}`, args: [roundId, did] });
     if (!c.rows.length) throw httpError('Round not found', 404);
   }
-  await db.execute({
-    sql: 'INSERT INTO agreement_notes (agreement_id, document_id, round_id, change_id, visibility, body, author_id, author_email, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+  const ins = await db.execute({
+    sql: 'INSERT INTO agreement_notes (agreement_id, document_id, round_id, change_id, visibility, body, author_id, author_email, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
     args: [Number(d.agreement_id), did, roundId, changeId, visibility, body, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
   if (actor.kind === 'prospect') {
@@ -938,6 +938,7 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
     const draft = roundId ? (await db.execute({ sql: "SELECT 1 FROM agreement_rounds WHERE id = ? AND side = 'prospect' AND sent_at IS NULL", args: [roundId] })).rows.length > 0 : false;
     await log(db, dealId, Number(d.agreement_id), 'prospect_comment', `commented on the ${docName(d)}: “${body.slice(0, 120)}”`, actor, did, { prospectOnly: draft });
   }
+  return { id: Number(ins.rows[0].id), visibility };
 }
 
 // ---------------------------------------------------------------- files

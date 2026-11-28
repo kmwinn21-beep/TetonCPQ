@@ -1,6 +1,9 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
+import { baseUrlOf } from '@/lib/email/send';
+import { notifyAccess, notifyFinal, notifyRestart, notifySigned, notifyTetonSend, queueTetonReply } from '@/lib/agreement/notify';
+import { prospectAccess } from '@/lib/data/agreementDocs';
 import type { Client } from '@libsql/client';
 import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
 
@@ -36,9 +39,13 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     const { db, dealId, actor } = await teamActor(params.id);
     const b = (await req.json()) as Record<string, unknown>;
     let docId = docParam(b.docId);
+    // Emails that follow the action (each only while switched on in Templates → Emails).
+    const after: Array<(viewDoc: number | null) => Promise<unknown>> = [];
+    const base = baseUrlOf(req);
     switch (b.action) {
       case 'send':
         await sendTetonRound(db, dealId, actor, docId, { to: b.to, add: b.add, note: b.note });
+        after.push((d) => (d ? notifyTetonSend(db, dealId, base, actor, d) : Promise.resolve()));
         break;
       case 'decide':
         await decideChange(db, dealId, actor, Number(b.changeId), b.decision ?? null);
@@ -47,20 +54,29 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await decideAll(db, dealId, actor, Number(b.roundId), b.decision === 'rejected' ? 'rejected' : 'accepted');
         break;
       case 'note':
-        await addNote(db, dealId, actor, b);
+        {
+          const n = await addNote(db, dealId, actor, b);
+          if (n?.visibility === 'shared') after.push(() => queueTetonReply(db, dealId, base, n.id));
+        }
         break;
       case 'final':
         await markFinal(db, dealId, actor, { versionMatches: b.versionMatches }, docId);
+        after.push((d) => (d ? notifyFinal(db, dealId, base, actor, d) : Promise.resolve()));
         break;
       case 'reopen':
         await reopen(db, dealId, actor, docId);
         break;
       case 'signed':
         await markSigned(db, dealId, actor);
+        after.push(() => notifySigned(db, dealId, base, actor));
         break;
-      case 'person':
+      case 'person': {
+        const before = (await prospectAccess(db, dealId, String(b.email ?? ''))).level;
         await setPerson(db, dealId, actor, b);
+        const now = (await prospectAccess(db, dealId, String(b.email ?? ''))).level;
+        if (before === 'none' && now !== 'none') after.push(async () => notifyAccess(db, dealId, base, String(b.email), { name: actor.name, email: String((await db.execute({ sql: 'SELECT email FROM users WHERE id = ?', args: [actor.id] })).rows[0]?.email ?? ''), team: true }));
         break;
+      }
       case 'removePerson':
         await removePerson(db, dealId, actor, b.email);
         break;
@@ -80,7 +96,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await skipDocument(db, dealId, actor, Number(b.docId), b.skip === true, b.note);
         break;
       case 'startOver':
-        await startOver(db, dealId, actor, { docId: b.docId, all: b.all, reason: b.reason, prospectSees: b.prospectSees });
+        {
+          const names = await startOver(db, dealId, actor, { docId: b.docId, all: b.all, reason: b.reason, prospectSees: b.prospectSees });
+          after.push(() => notifyRestart(db, dealId, base, actor, names, String(b.reason ?? '').trim(), b.prospectSees !== false));
+        }
         if (b.all === true) docId = null;
         break;
       case 'removeDocument':
@@ -90,7 +109,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
       default:
         throw Object.assign(new Error('Unknown action'), { status: 400 });
     }
-    return NextResponse.json(await payload(db, dealId, actor, docId));
+    const p = await payload(db, dealId, actor, docId);
+    for (const f of after) await f(docId ?? p.view.doc?.id ?? null).catch((e) => console.error('[agreement email]', e));
+    return NextResponse.json(p);
   } catch (e) {
     return jsonError(e);
   }

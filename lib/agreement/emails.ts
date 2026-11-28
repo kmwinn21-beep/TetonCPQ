@@ -1,12 +1,13 @@
 /**
- * The agreement emails to the prospect, built from the deal's documents: "Teton sent the documents" and "Teton
- * responded to your changes". V1 doesn't send them on its own yet: the rep previews them, edits the wording and sends
- * a test to themselves (or any address).
+ * The agreement emails to the prospect built from the deal's documents: "Teton sent the documents" and "Teton
+ * responded to your changes". The wording starts from Templates → Emails; the rep can preview, edit and test-send
+ * them, and they go out when Teton sends a round (if the email is switched on).
  */
 import type { Client } from '@libsql/client';
 import { agreementDocsDefaults, agreementDocsEmail, type AgreementEmailDoc } from '@/lib/email/templates';
 import { getDealDetails } from '@/lib/data/dealDetails';
 import { agreementNotes, getAgreement, type Actor, type DocMeta } from '@/lib/data/agreementDocs';
+import { emailConfig } from '@/lib/email/registry';
 
 export type AgreementEmailKind = 'sent' | 'responded';
 
@@ -66,14 +67,16 @@ export interface AgreementEmailRequest {
 }
 
 /** The email as the prospect's signatory would get it, with the rep's edits, plus the defaults (to reset to). */
-export async function renderAgreementEmail(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, baseUrl: string, req: AgreementEmailRequest) {
+export async function renderAgreementEmail(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, baseUrl: string, req: AgreementEmailRequest, to?: { name: string | null; email: string }) {
   const docs = await agreementEmailDocs(db, dealId, actor, req.kind, req.docIds);
+  const { text: t } = await emailConfig(db, req.kind === 'responded' ? 'ag_responded' : 'ag_sent');
   const deal = (await db.execute({ sql: 'SELECT customer_name FROM deals WHERE id = ?', args: [dealId] })).rows[0];
   const det = await getDealDetails(db, dealId);
   const sig = det?.signatories?.find((s) => s.first || s.email) ?? null;
   const link = (await db.execute({ sql: 'SELECT token FROM share_links WHERE deal_id = ? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1', args: [dealId] })).rows[0];
   const firstDoc = req.docIds[0];
   const url = link ? `${baseUrl}/p/${String(link.token)}?tab=agreement${firstDoc ? `&doc=${firstDoc}` : ''}` : `${baseUrl}/`;
-  const input = { kind: req.kind, baseUrl, url, first: sig?.first?.trim() || null, repName: actor.name || 'Teton', dealName: String(deal?.customer_name ?? 'Your organization'), docs, intro: req.intro, note: req.note, subject: req.subject };
+  const first = to ? to.name?.trim().split(/\s+/)[0] || null : sig?.first?.trim() || null;
+  const input = { kind: req.kind, baseUrl, url, first, repName: actor.name || 'Teton', dealName: String(deal?.customer_name ?? 'Your organization'), docs, intro: req.intro, note: req.note, subject: req.subject, t };
   return { ...agreementDocsEmail(input), defaults: agreementDocsDefaults(input), shared: !!link, recipient: sig ? `${sig.first} ${sig.last}`.trim() : null };
 }

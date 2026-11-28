@@ -1146,4 +1146,31 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 45,
+    name: 'email templates',
+    sql: [
+      // Admin-edited wording and on/off switches for the emails to prospects (Templates → Emails). Only changes are
+      // stored; the defaults live in code.
+      `CREATE TABLE email_templates (
+        key TEXT PRIMARY KEY,
+        enabled INTEGER NOT NULL DEFAULT 0,
+        text TEXT NOT NULL DEFAULT '{}',
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // Teton's replies on the agreement, held a few minutes and grouped into one email per person.
+      `CREATE TABLE agreement_mail (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        note_id INTEGER NOT NULL,
+        email_id TEXT,
+        send_at TEXT,
+        status TEXT NOT NULL DEFAULT 'scheduled',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_agreement_mail ON agreement_mail(deal_id, email, status)`,
+    ],
+  },
 ];
