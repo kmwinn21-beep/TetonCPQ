@@ -115,6 +115,34 @@ table.of th{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:
 .q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px}
 .q b{display:block;margin-bottom:3px}
 .q .rec{font-size:12.5px;color:var(--ins);margin-top:4px}
+
+/* emails */
+.mailwrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+@media(max-width:900px){.mailwrap{grid-template-columns:1fr}}
+.client{background:#EEF0F3;border-radius:14px;overflow:hidden;border:1px solid #DDE1E6}
+.chead{background:#fff;padding:10px 14px;border-bottom:1px solid #E3E6EA;font-size:12px;color:#5A6270}
+.chead b{color:var(--ink);font-size:13.5px;display:block;margin-top:2px}
+.mail{background:#FBF8F3;padding:20px 12px}
+.mcard{background:#fff;border:1px solid #ECE7DF;border-radius:14px;padding:24px 26px;max-width:560px;margin:0 auto}
+.mlogo{font-weight:700;font-size:17px}
+.mey{font-size:10px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase;color:#D9553F;margin:20px 0 5px}
+.mh{font-size:20px;font-weight:600;line-height:1.25;margin:0}
+.ml{font-size:14px;color:#3A3F47;line-height:1.55;margin:8px 0 0}
+.mdocs{margin-top:16px;border:1px solid #ECE7DF;border-radius:10px;overflow:hidden}
+.mdoc{display:flex;gap:10px;align-items:center;padding:10px 12px;border-top:1px solid #F1EEE7;font-size:13px}
+.mdoc:first-child{border-top:0}
+.mdoc .nm{font-weight:700}.mdoc .sm{font-size:12px;color:#6E737B}
+.mbtn{display:block;width:max-content;margin:20px auto 0;background:#0F1720;color:#fff;border-radius:11px;padding:12px 26px;font-weight:600;font-size:14px;text-decoration:none}
+.mnote{margin-top:16px;background:#F6F7F9;border-radius:10px;padding:11px 13px;font-size:12.5px;color:#3A3F47;line-height:1.55}
+.msent{margin-top:18px;border-top:1px solid #F1EEE7;padding-top:12px;display:flex;align-items:center;gap:9px;font-size:12px;color:#5A6270}
+.mav{width:26px;height:26px;border-radius:50%;background:#0F1720;color:#fff;display:grid;place-items:center;font-size:10px;font-weight:700}
+.mfoot{text-align:center;font-size:11px;color:#8A919C;margin-top:12px}
+.tally{display:flex;gap:6px;flex-wrap:wrap}
+/* prospect order form view */
+.ofwrap{display:grid;grid-template-columns:minmax(0,1fr) 290px;gap:14px}
+@media(max-width:900px){.ofwrap{grid-template-columns:1fr}}
+.tnote{display:block;margin:4px 0 2px;font:12px/1.45 Inter,sans-serif;color:#5B3FA8;background:#F5F1FD;border-left:3px solid #8C6FE0;padding:5px 8px;border-radius:4px}
+.kept{background:#F1EEE8;color:var(--ink2);text-decoration:line-through}
 </style>
 </head>
 <body>
@@ -280,6 +308,125 @@ table.of th{font-size:10.5px;text-transform:uppercase;letter-spacing:.8px;color:
       Medium. The Word engine doesn't change; the work is the data layer, the switcher in both screens, and signed waiting on all documents.
     </div>
   </div>
+
+
+  <!-- ============================================================ 7 -->
+  <h2>7 · Email: Teton sends the documents</h2>
+  <p class="sub">Sent to everyone with access to the Agreement tab when the rep sends a round. One email per send, even if both documents go out together. If only one document is sent, the list shows just that one.</p>
+  <div class="mailwrap">
+    <div class="client">
+      <div class="chead">From: Kevin Winn · Teton &lt;agreements@teton.ai&gt;<b>Your agreement with Teton is ready to review: MSA and Order Form</b></div>
+      <div class="mail"><div class="mcard">
+        <div class="mlogo">● Teton</div>
+        <div class="mey">Agreement · Heritage Communities</div>
+        <p class="mh">Your agreement documents are ready</p>
+        <p class="ml">Hi Dana, Kevin sent the Master Services Agreement and the Order Form for your review. Each one moves on its own: you can accept one and redline the other.</p>
+        <div class="mdocs">
+          <div class="mdoc"><span class="dot d-coral"></span><div><div class="nm">Master Services Agreement</div><div class="sm">Round 1 · ready for your review</div></div></div>
+          <div class="mdoc"><span class="dot d-coral"></span><div><div class="nm">Order Form</div><div class="sm">Round 1 · 6 communities, 421 beds, 36-month term</div></div></div>
+        </div>
+        <a class="mbtn">Review the agreement</a>
+        <div class="mnote"><b>Two ways to respond</b><br>Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.</div>
+        <div class="msent"><span class="mav">KW</span>Kevin Winn · Teton</div>
+      </div><div class="mfoot">You're getting this because you have access to Heritage Communities' agreement with Teton.</div></div>
+    </div>
+    <div class="card" style="font-size:13px;color:var(--ink2)">
+      <p class="eb">How it works</p>
+      <ul style="margin:0;padding-left:18px;line-height:1.7">
+        <li><b>Who gets it:</b> the signatory and every prospect person whose access includes the Agreement tab. Viewers get it too, with "Review" instead of the two-ways note.</li>
+        <li><b>The button</b> opens their shared link on the Agreement tab, on the first document waiting for them. The usual sign-in code applies.</li>
+        <li><b>Rep's note:</b> if the rep types a note when sending, it shows as a quote above the button, like the proposal share email.</li>
+        <li><b>Later rounds</b> use the "Teton responded" email (next section), not this one.</li>
+        <li><b>The subject names the documents</b> so it's clear in an inbox: "…ready to review: Order Form" when only one goes out.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============================================================ 8 -->
+  <h2>8 · Email: Teton responds to their changes</h2>
+  <p class="sub">Sent when the rep sends Teton's response to a round the prospect uploaded. It tells them what happened to their changes, per document, without opening Word.</p>
+  <div class="mailwrap">
+    <div class="client">
+      <div class="chead">From: Kevin Winn · Teton &lt;agreements@teton.ai&gt;<b>Teton responded to your Order Form changes</b></div>
+      <div class="mail"><div class="mcard">
+        <div class="mlogo">● Teton</div>
+        <div class="mey">Agreement · Heritage Communities</div>
+        <p class="mh">Teton responded to your changes</p>
+        <p class="ml">Hi Dana, Kevin reviewed the Order Form you sent on Dec 2 (round 2). Here's where it stands.</p>
+        <div class="mdocs">
+          <div class="mdoc" style="align-items:flex-start"><span class="dot d-coral" style="margin-top:6px"></span><div style="flex:1"><div class="nm">Order Form · round 3</div><div class="sm" style="margin:2px 0 6px">Your turn again</div>
+            <div class="tally"><span class="pill p-g">3 accepted</span><span class="pill p-c">1 not accepted</span><span class="pill p-v">1 Teton edit</span></div>
+            <div class="sm" style="margin-top:8px;color:#3A3F47">Not accepted: <i>Payment within 60 days</i>. Kevin's note: "We can do net 45; net 60 needs CFO sign-off."</div></div></div>
+          <div class="mdoc"><span class="dot d-b"></span><div><div class="nm">Master Services Agreement</div><div class="sm">Still with Teton · we'll email you when it's ready</div></div></div>
+        </div>
+        <a class="mbtn">See Teton's response</a>
+        <div class="mnote">Happy with it? Click <b>Accept Teton's Order Form</b> on the Agreement tab. Otherwise download round 3, make your changes in Word and upload it.</div>
+        <div class="msent"><span class="mav">KW</span>Kevin Winn · Teton</div>
+      </div><div class="mfoot">You're getting this because you have access to Heritage Communities' agreement with Teton.</div></div>
+    </div>
+    <div class="card" style="font-size:13px;color:var(--ink2)">
+      <p class="eb">How it works</p>
+      <ul style="margin:0;padding-left:18px;line-height:1.7">
+        <li><b>The tally</b> counts the rep's decisions on their round: accepted, not accepted, and Teton's own edits in the new round.</li>
+        <li><b>Not-accepted changes</b> are listed (up to 3, then "and 2 more"), with the note the rep shared with the prospect. Teton-only notes never appear.</li>
+        <li><b>Both documents</b> are listed so they always know the full picture, even if only one was answered.</li>
+        <li><b>Answering both at once</b> (rep sends both responses within a few minutes) sends one email with both documents, using the same batching as comment emails.</li>
+        <li><b>Final:</b> when the rep marks a document final, the email says "The Order Form is final", with a download link, and the dot turns green.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ============================================================ 9 -->
+  <h2>9 · What the prospect sees on the Order Form</h2>
+  <p class="sub">The Order Form open on their Agreement tab after Teton's response. The document reads like the Word file, with Teton's decisions on their changes marked in place and a summary on the right.</p>
+  <div class="frame" style="background:#fff">
+    <div class="pvtop"><span class="logo">● Teton</span><span class="tabs"><span>Proposal</span><span>Resources</span><span class="on">Agreement</span></span></div>
+    <div style="padding:14px 16px;background:var(--ws)">
+      <div class="row" style="margin-bottom:12px">
+        <div class="seg"><span class="pillbg" style="left:181px;width:168px"></span>
+          <button><span class="dot d-b"></span>MSA <span class="pill p-b">With Teton</span></button>
+          <button class="on"><span class="dot d-coral"></span>Order Form <span class="pill p-c">Your turn</span></button>
+        </div>
+        <span class="sp"></span>
+        <button class="btn">⤓ Download round 3 (.docx)</button>
+      </div>
+      <div class="status st-coral"><div style="flex:1"><b>Your turn: Teton responded to your round 2</b>3 of your changes accepted, 1 not accepted, 1 Teton edit. Accept the Order Form as it is, or redline it again.</div><button class="btn k">Accept Teton's Order Form</button><button class="btn">⤒ Upload a redlined file</button></div>
+      <div class="ofwrap">
+        <div class="page">
+          <h4>Order Form</h4>
+          <p style="font-family:Inter,sans-serif;font-size:12.5px;color:var(--ink2);margin-bottom:14px">Under the Master Services Agreement between Teton AI, Inc. and <b>Heritage Communities, LLC</b> · Effective upon signature</p>
+          <table class="of">
+            <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th style="text-align:right">Amount</th></tr></thead>
+            <tbody>
+              <tr><td>Resident Monitoring subscription, per bed / month</td><td>421</td><td>$99.00</td><td style="text-align:right">$41,679 / mo</td></tr>
+              <tr><td>Installation, per bed (one-time, 50% pilot credit)</td><td>421</td><td>$200.00</td><td style="text-align:right">$84,200</td></tr>
+              <tr><td>Additional sensors (one-time, 50% pilot credit)</td><td>332</td><td>$150.00</td><td style="text-align:right">$49,800</td></tr>
+            </tbody>
+          </table>
+          <p><b>Pilot.</b> <ins>Three (3)</ins><sup class="n ok">1</sup> months at all six communities at $75 per bed per month, converting to the Service Term unless Customer gives notice before the pilot ends.</p>
+          <p><b>Service Term.</b> Thirty-six (36) months per community from the end of its pilot.</p>
+          <p><b>Payment.</b> Invoices are due within <del>thirty (30)</del> <ins>forty-five (45)</ins><sup class="n ok">2</sup> days. <span class="kept">sixty (60)</span><sup class="n">3</sup>
+            <span class="tnote"><b>Kevin · Teton:</b> We can do net 45; net 60 needs CFO sign-off.</span></p>
+          <p><b>Billing.</b> One-time charges are billed at pilot completion; recurring fees quarterly in advance from go-live<ins>, with invoices sent to ap@heritagecommunities.com</ins><sup class="n ok">4</sup>.</p>
+          <p><b>Signatures.</b> <ins style="background:var(--vioBg);color:var(--vio)">Each party may sign electronically.</ins><sup class="n" style="background:#8C6FE0">5</sup></p>
+        </div>
+        <div>
+          <div class="cc"><div class="k" style="margin-bottom:6px">What Teton did with your changes</div>
+            <div class="dl" style="padding:6px 0;border-top:0"><sup class="n ok" style="margin:0">1</sup><div><div class="nm">Pilot length: 3 months</div><div class="sm" style="color:var(--ins)">Accepted</div></div></div>
+            <div class="dl" style="padding:6px 0"><sup class="n ok" style="margin:0">2</sup><div><div class="nm">Payment: net 45</div><div class="sm" style="color:var(--ins)">Accepted (Teton's counter)</div></div></div>
+            <div class="dl" style="padding:6px 0"><sup class="n" style="margin:0">3</sup><div><div class="nm">Payment: net 60</div><div class="sm" style="color:#A63A22">Not accepted · see Kevin's note</div></div></div>
+            <div class="dl" style="padding:6px 0"><sup class="n ok" style="margin:0">4</sup><div><div class="nm">Billing contact added</div><div class="sm" style="color:var(--ins)">Accepted</div></div></div>
+            <div class="dl" style="padding:6px 0"><sup class="n" style="margin:0;background:#8C6FE0">5</sup><div><div class="nm">Electronic signatures</div><div class="sm" style="color:var(--vio)">Teton edit</div></div></div>
+          </div>
+          <div class="cc"><div class="k">Comment</div><div style="color:var(--ink2);margin:4px 0 8px">Ask a question about a change. Teton sees it on their side.</div><div class="rc" style="padding:8px 10px;color:var(--mut)">Write a comment…</div></div>
+          <div class="cc"><div class="k">Rounds</div>
+            <div class="sm" style="color:var(--ink2);line-height:1.8">Round 3 · Teton · Dec 4 <span class="pill p-c">Current</span><br>Round 2 · You (Dana Lee) · Dec 2<br>Round 1 · Teton · Nov 28</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="cap">Green: accepted (their wording is now part of the document). Crossed out in gray with a note: a change Teton didn't accept, with the note the rep chose to share. Violet: an edit Teton made in this round. Numbers match the list on the right; tapping one jumps to it. On phones the summary moves above the document and the buttons stack full width. Viewers see the same page without Accept or Upload.</p>
 
   <h2>Open questions</h2>
   <div class="q"><b>1. Version match: which document?</b>Today Mark final asks you to confirm the deal's active version matches the agreed terms. Price, term and pilot live in the Order Form, so I'd ask it only when finishing the Order Form.<div class="rec">Recommendation: Order Form only (any document can turn it on).</div></div>
