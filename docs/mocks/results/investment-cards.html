@@ -43,6 +43,16 @@
   .ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 12.5px; color: #C9CCD1; align-items: center; }
   .ctl button { border: 1px solid #4A4F57; background: #1C1F24; color: #E9EAEC; border-radius: 8px; padding: 5px 10px; font: 500 12.5px Inter, sans-serif; cursor: pointer; }
   .ctl button.on { background: #fff; color: var(--ink); }
+  .move { display: flex; justify-content: flex-end; max-width: 8.5in; margin: 12px auto 0; }
+  .opts { width: 340px; max-width: 100%; background: #fff; color: var(--ink); border-radius: 12px; padding: 14px 16px; font-family: Inter, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  .oh { font-size: 11.5px; color: #1F5FB5; } .ot { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #6E737B; font-weight: 600; margin: 8px 0 6px; }
+  #secs { list-style: none; margin: 0; padding: 0; border: 1px solid #ECE7DF; border-radius: 10px; overflow: hidden; }
+  #secs li { display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-top: 1px solid #F1EEE7; font-size: 13px; background: #fff; transition: background .3s; }
+  #secs li:first-child { border-top: 0; } #secs li.flash { background: #FFF6DA; }
+  .dr { color: #B9B2A8; cursor: grab; } .nw { font-size: 10px; font-weight: 700; color: #8A5A00; background: #FFF3C9; border-radius: 99px; padding: 1px 6px; }
+  .ar { margin-left: auto; display: inline-flex; gap: 2px; } .ar button { border: 1px solid #ECE7DF; background: #fff; border-radius: 6px; width: 24px; height: 24px; cursor: pointer; font-size: 12px; }
+  .tg { width: 28px; height: 16px; border-radius: 99px; background: #3F8CEA; position: relative; flex: none; } .tg::after { content: ''; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .oc { font-size: 11.5px; color: #6E737B; margin: 8px 0 0; line-height: 1.5; }
   @media (max-width: 720px) { .page { padding: 26px 16px 32px; } .cards { grid-template-columns: 1fr; } .bar { flex-direction: column; align-items: flex-start; } }
 </style>
 </head>
@@ -51,10 +61,10 @@
   <h2 class="sec">Mock · The investment page, unit price cards</h2>
   <p class="intro">Today the Installation and Additional sensors cards show list prices ($400, $300) even when the deal gives a pilot credit. The table under them already takes the credit off. In this version the cards show <b>what they actually pay</b> by default. A new <b>Prices</b> switch (yellow outline, it works) adds the original price, crossed out, right next to the discounted one.</p>
   <div class="ctl">Preview the deal as:
-    <button class="on" data-d="all">All communities in the pilot (Heritage)</button>
+    <button data-d="all">All communities in the pilot (Heritage)</button>
     <button data-d="mixed">Some communities in the pilot</button>
     <button data-d="none">No credits</button>
-    <button data-d="disc">Pilot rate $75 (below $99)</button>
+    <button class="on" data-d="disc">Pilot at $75 (below the $99 rate)</button>
   </div>
 
   <div class="page" id="page">
@@ -135,10 +145,23 @@
       </div>
     </div>
   </div>
+  <div class="move">
+    <div class="opts">
+      <div class="oh">Page 3 · The pilot</div>
+      <div class="ot">Sections on this page</div>
+      <ul id="secs">
+        <li><span class="dr">⠿</span>Pilot unit prices <span class="nw">new</span><span class="ar"><button data-m="-1" aria-label="Move up">↑</button><button data-m="1" aria-label="Move down">↓</button></span><span class="tg on"></span></li>
+        <li><span class="dr">⠿</span>Pilot scope and costs<span class="ar"><button data-m="-1" aria-label="Move up">↑</button><button data-m="1" aria-label="Move down">↓</button></span><span class="tg on"></span></li>
+        <li><span class="dr">⠿</span>Pilot communities<span class="ar"><button data-m="-1" aria-label="Move up">↑</button><button data-m="1" aria-label="Move down">↓</button></span><span class="tg on"></span></li>
+        <li><span class="dr">⠿</span>Measuring pilot success<span class="ar"><button data-m="-1" aria-label="Move up">↑</button><button data-m="1" aria-label="Move down">↓</button></span><span class="tg on"></span></li>
+      </ul>
+      <p class="oc">Drag to reorder, or use the arrows. Switch a section off to remove it. The cards start above the pilot table, and the same applies to the Unit prices cards on the investment page.</p>
+    </div>
+  </div>
   <div class="note">
     <h3>Pilot page differences</h3>
     <ul>
-      <li><b>Pilot fees</b> show the pilot rate. When it's below the subscription rate (e.g. a $75 pilot against $99), Show discount crosses out the $99 with a "pilot rate" tag. Heritage pilots at $99, so there's nothing to cross out.</li>
+      <li><b>Pilot fees</b> show the pilot rate. When it's below the subscription rate, Show discount crosses out the subscription rate next to it: <b>$99 crossed out, $75</b>, tagged "Pilot rate" (shown above). A pilot at the full rate (Heritage, $99) has nothing to cross out.</li>
       <li>Installation and sensors count only the pilot communities, so the price never shows a range here: the credit applies to every bed on this page.</li>
       <li>A free pilot (100% credits, $0 pilot rate) shows <b>$0</b> on each card, with "Free during the pilot".</li>
       <li>Under each price, a line gives the quantity and total, so the three cards add up to the pilot total ($259,037).</li>
@@ -163,14 +186,22 @@ function wire(pageId, vsId) {
     vs.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
     page.classList.toggle('showdisc', b.dataset.v === 'disc'); place();
   }));
-  window.addEventListener('resize', place); place();
+  window.addEventListener('resize', place); window.addEventListener('load', place); document.fonts && document.fonts.ready.then(place); place();
   return (on) => { vs.style.visibility = on ? 'visible' : 'hidden'; page.classList.toggle('showdisc', on && vs.querySelector('[aria-pressed=true]').dataset.v === 'disc'); };
 }
 const inv = wire('page', 'vs'), pil = wire('ppage', 'pvs');
 const put = (p, v) => { document.getElementById(p + 'Was').textContent = v[0]; document.getElementById(p + 'Now').textContent = v[1]; document.getElementById(p + 'Tag').textContent = v[2]; document.getElementById(p + 'C').textContent = v[3]; if (v[4] != null) document.getElementById(p + 'E').textContent = v[4]; };
 const set = (k) => { const d = D[k]; put('i', d.i); put('s', d.s); put('pf', d.pf); put('pi', d.pi); put('ps', d.ps); inv(d.sw); pil(d.psw); };
 document.querySelectorAll('.ctl button').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.ctl button').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.d); }));
-set('all');
+document.querySelectorAll('#secs button').forEach((b) => b.addEventListener('click', () => {
+  const li = b.closest('li'), ul = li.parentElement, d = +b.dataset.m;
+  if (d < 0 && li.previousElementSibling) ul.insertBefore(li, li.previousElementSibling);
+  if (d > 0 && li.nextElementSibling) ul.insertBefore(li.nextElementSibling, li);
+  li.classList.add('flash'); setTimeout(() => li.classList.remove('flash'), 400);
+}));
+set('disc');
+document.querySelector('#pvs [data-v=disc]').click();
+document.querySelector('#vs [data-v=disc]').click();
 </script>
 </body>
 </html>
