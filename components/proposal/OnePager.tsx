@@ -158,7 +158,7 @@ export function OnePagerBody({
               const tot = first.kind === 'total';
               return (
                 <tr key={rk} className={tot ? 'bc-op-tot' : ''}>
-                  <td className="bc-m">{first.label}{first.note && <small>{first.note}</small>}</td>
+                  <td className="bc-m">{first.label}{first.note && <small className="bc-op-note"><T k={`bc.op.note.${rk}`} d={first.note} /></small>}</td>
                   <td className="bc-r">{first.qty == null ? '' : count(first.qty)}</td>
                   {systems.map((s) => {
                     const r = rowOf(s ?? 'rm', rk);

@@ -185,7 +185,9 @@ export function T({ k, d, v, placeholder = 'Add text' }: { k: string; d: string;
   if (!editable) return <>{renderText(template, vars)}</>;
 
   const segments = fillTemplate(template, vars);
-  return (
+  // Reworded here: a small ↺ beside it (on hover or focus) puts back the standard wording.
+  const edited = edits[own] != null;
+  const text = (
     <span
       // Remount whenever the stored wording changes, so React and the edited DOM never disagree.
       key={`${rev}:${template}`}
@@ -235,6 +237,24 @@ export function T({ k, d, v, placeholder = 'Add text' }: { k: string; d: string;
           s.text
         ),
       )}
+    </span>
+  );
+  if (!edited) return text;
+  return (
+    <span className="group/t relative">
+      {text}
+      <button
+        type="button"
+        data-edit-ui
+        contentEditable={false}
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => set(own, null)}
+        title="Reset to the standard wording"
+        aria-label="Reset to the standard wording"
+        className="no-print absolute -top-3 -right-3 z-10 hidden h-5 w-5 items-center justify-center rounded-full bg-teton-near-black text-[11px] leading-none text-white shadow group-hover/t:flex group-focus-within/t:flex"
+      >
+        ↺
+      </button>
     </span>
   );
 }

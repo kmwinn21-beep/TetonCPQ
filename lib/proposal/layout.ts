@@ -132,6 +132,9 @@ export interface ProposalLayout {
   bcEcDashSize?: 'full';
   /** Business case, subscription: the overview cards as unit prices (default) or the summary. */
   bcOpexCards?: 'overview';
+  /** Business case unit price cards: the original price crossed out beside the discounted one (investment / pilot page). */
+  bcUnitDisc?: true;
+  bcPilotUnitDisc?: true;
   /** Business case scope page, scope cards removed: the rooms table at full row height instead of compact. */
   bcSiteRows?: 'full';
   /** Business case tables shown with compact rows (table id → true); full rows otherwise. */
@@ -296,6 +299,8 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcEcDashSize: raw.bcEcDashSize === 'full' ? 'full' : undefined,
     bcExecUnitsFor: raw.bcExecUnitsFor === 'rm' || raw.bcExecUnitsFor === 'ecall' || raw.bcExecUnitsFor === 'all' ? raw.bcExecUnitsFor : undefined,
     bcOpexCards: raw.bcOpexCards === 'overview' ? 'overview' : undefined,
+    bcUnitDisc: raw.bcUnitDisc === true ? true : undefined,
+    bcPilotUnitDisc: raw.bcPilotUnitDisc === true ? true : undefined,
     bcSiteRows: raw.bcSiteRows === 'full' ? 'full' : undefined,
     bcCompact: (() => {
       const v = raw.bcCompact;

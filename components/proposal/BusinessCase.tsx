@@ -51,6 +51,7 @@ import { CallOut } from './CallOut';
 import { ViewSwitch } from './ViewSwitch';
 import { Collapse } from '@/components/form/fields';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
+import { UnitCard, unitPriceOf } from './UnitPriceCards';
 import { ImpactLegend, ImpactsCell } from './Impacts';
 import { impactsFor } from '@/lib/proposal/impacts';
 import { CompareChart } from './CompareChart';
@@ -2307,6 +2308,44 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
           <T k="bc.pilot.lede" d="Teton will provide a low-risk, {months}-month pilot to prove value & outcomes." v={pvars} />
         </p>
         <Blocks page="pilot">
+        <B id="units" label="Pilot unit prices">
+          {(() => {
+            // The pilot's unit prices: the pilot rate per bed (vs the rate once in service), and installation and
+            // additional sensors at the pilot sites after their credits, from the same price lines as the table.
+            const um = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
+            const feeBeds = sum(pilotFeeLines.filter((l) => l.sku === SKU.platform).map((l) => l.qty));
+            const perBedPilot = feeBeds > 0 ? pilotMonthlyTotal / feeBeds : 0;
+            const service = siteLines.filter((l) => l.billing === 'monthly' && !l.description.includes('pilot') && !l.description.includes('introductory'));
+            const serviceBeds = sum(service.filter((l) => l.sku === SKU.platform).map((l) => l.qty));
+            const perBedService = serviceBeds > 0 ? sum(service.map((l) => l.qty * l.unitNet)) / serviceBeds : 0;
+            const feeDisc = perBedService > perBedPilot + 0.005;
+            const fees = { now: um(perBedPilot), was: feeDisc ? um(perBedService) : null, tag: feeDisc ? (perBedPilot === 0 ? 'Free pilot' : 'Pilot rate') : null, credit: feeDisc ? `Pilot rate, ${um(perBedService)} once in service` : null, qty: feeBeds, total: pilotFees };
+            const ins = unitPriceOf(siteLines, (l) => l.sku === SKU.install && l.description !== 'E-Call installation', um, draft.commercial.installRate);
+            const sen = unitPriceOf(siteLines, (l) => l.sku === SKU.sensor, um, draft.commercial.sensorPrice);
+            const anyDisc = !!(fees.was || ins.was || sen.was);
+            const disc = !!layout.bcPilotUnitDisc && anyDisc;
+            return (
+              <div className="relative group/view">
+                {editable && anyDisc && (
+                  <ViewSwitch
+                    field="bcPilotUnitDisc"
+                    position="absolute right-0 -top-1"
+                    label="Prices"
+                    options={[['actual', 'Prices: Actual'], ['disc', 'Show discount']] as const}
+                    value={layout.bcPilotUnitDisc ? 'disc' : 'actual'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcPilotUnitDisc: v === 'disc' ? true : undefined }))}
+                  />
+                )}
+                <p className="bc-eyebrow bc-gray"><T k="bc.pilotunit.eyebrow" d="Pilot unit prices" /></p>
+                <div className="bc-unit-cards">
+                  <UnitCard k="bc.pilotunit.fees" ck="pilotunit.fees" name="Pilot fees" figure="Pilot fee per bed per month" price={fees} freq={`per bed · per month · ${months} months`} desc="{beds} pilot beds: {monthly} / mo, {total} over the pilot" descVars={{ beds: count(feeBeds), monthly: usd(pilotMonthlyTotal), total: usd(pilotFees) }} showDiscount={disc} />
+                  {ins.qty > 0 && <UnitCard k="bc.pilotunit.install" ck="pilotunit.install" name="Installation" figure="Pilot installation per bed" price={ins} freq="per bed · one-time" desc="{qty} pilot beds: {total}" descVars={{ qty: count(ins.qty), total: usd(ins.total) }} showDiscount={disc} />}
+                  {sen.qty > 0 && <UnitCard k="bc.pilotunit.sensors" ck="pilotunit.sensors" name="Additional Sensors" figure="Pilot additional sensor price" price={sen} freq="per sensor · one-time" desc="{qty} sensors at the pilot sites: {total}" descVars={{ qty: count(sen.qty), total: usd(sen.total) }} showDiscount={disc} />}
+                </div>
+              </div>
+            );
+          })()}
+        </B>
         <B id="costs" label="Pilot costs">
         {pilotCostsCard!()}
         </B>
@@ -2346,6 +2385,15 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
   const anyMonitoring = draft.communities.some((c) => monitors(c));
   const perBed = units > 0 ? d.serviceMonthly / units : 0;
   const perBedMonthly = usd(perBed, { cents: !Number.isInteger(Math.round(perBed * 100) / 100) });
+  // Unit price cards: what they pay per unit after the pilot credits (from the price lines, like the table below them).
+  const unitMoney = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
+  const isMonInstall = (l: PriceLine) => l.sku === SKU.install && l.description !== 'E-Call installation';
+  const isSensorLine = (l: PriceLine) => l.sku === SKU.sensor;
+  const invUnit = {
+    install: unitPriceOf(lines, isMonInstall, unitMoney, draft.commercial.installRate),
+    sensors: unitPriceOf(lines, isSensorLine, unitMoney, draft.commercial.sensorPrice),
+  };
+  const invUnitDiscount = !!(invUnit.install.was || invUnit.sensors.was);
   const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
   // Year 1: one-time charges and monthly fees billed in the first 12 months (they add up to the Year 1 investment).
   const y1OneTime = sum(cf.install.slice(0, 12));
@@ -2991,14 +3039,26 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             <B id="overview" label="Overview">
             <div className="relative group/view">
             {editable && (
-              <ViewSwitch
-                field="bcOpexCards"
-                position="absolute right-0 -top-1"
-                label="Overview cards"
-                options={[['overview', 'Overview'], ['units', 'Unit prices']] as const}
-                value={layout.bcOpexCards ?? 'units'}
-                onChange={(v) => setLayout((l) => ({ ...l, bcOpexCards: v === 'overview' ? 'overview' : undefined }))}
-              />
+              <div className="absolute right-0 -top-1 z-[5] flex flex-wrap justify-end gap-1.5">
+                {layout.bcOpexCards !== 'overview' && invUnitDiscount && (
+                  <ViewSwitch
+                    field="bcUnitDisc"
+                    position="relative"
+                    label="Prices"
+                    options={[['actual', 'Prices: Actual'], ['disc', 'Show discount']] as const}
+                    value={layout.bcUnitDisc ? 'disc' : 'actual'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcUnitDisc: v === 'disc' ? true : undefined }))}
+                  />
+                )}
+                <ViewSwitch
+                  field="bcOpexCards"
+                  position="relative"
+                  label="Overview cards"
+                  options={[['overview', 'Overview'], ['units', 'Unit prices']] as const}
+                  value={layout.bcOpexCards ?? 'units'}
+                  onChange={(v) => setLayout((l) => ({ ...l, bcOpexCards: v === 'overview' ? 'overview' : undefined }))}
+                />
+              </div>
             )}
             {layout.bcOpexCards !== 'overview' ? (
               <>
@@ -3018,8 +3078,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     const k = draft.commercial;
                     return [
                       card('recurring', 'Recurring Costs', <V k="bc.overview.perBed.value" label="Total cost per bed per month">{perBedMonthly}</V>, 'per bed · per month', 'Monthly Costs for {products}', { products }),
-                      card('install', 'Installation', <V k="bc.opunit.install.value" label="Installation per bed">{money(k.installRate)}</V>, 'per bed · one-time', 'Edge unit and a sensor for each resident, installed in each resident room'),
-                      card('sensors', 'Additional Sensors', <V k="bc.opunit.sensors.value" label="Price per additional sensor">{money(k.sensorPrice)}</V>, 'per sensor · one-time', 'For rooms that need more sensors than residents (multiple bedrooms, living areas)'),
+                      <UnitCard key="install" k="bc.opunit.install" ck="unit.install" name="Installation" figure="Installation per bed" price={invUnit.install} freq="per bed · one-time" desc="Edge unit and a sensor for each resident, installed in each resident room" showDiscount={!!layout.bcUnitDisc} />,
+                      <UnitCard key="sensors" k="bc.opunit.sensors" ck="unit.sensors" name="Additional Sensors" figure="Price per additional sensor" price={invUnit.sensors} freq="per sensor · one-time" desc="For rooms that need more sensors than residents (multiple bedrooms, living areas)" showDiscount={!!layout.bcUnitDisc} />,
                     ];
                   })()}
                 </div>
