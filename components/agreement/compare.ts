@@ -2,8 +2,32 @@
 import type { Paragraph } from '@/lib/agreement/docx';
 import { lcs, norm, words } from '@/lib/agreement/diff';
 
-export const acceptedTextOf = (ps: Paragraph[]) =>
-  ps.map((p) => p.segments.filter((s) => s.kind !== 'del').map((s) => s.text).join('')).filter((t) => norm(t));
+/** Each paragraph as it reads with its changes accepted; a table row is one line, its cells joined by "  |  ". */
+export function acceptedTextOf(ps: Paragraph[]): string[] {
+  const out: string[] = [];
+  const cur: { key: string | null; cells: Map<number, string[]> } = { key: null, cells: new Map() };
+  const flush = () => {
+    if (cur.key != null) out.push([...cur.cells.entries()].sort((a, b) => a[0] - b[0]).map(([, t]) => t.join(' ').trim()).join('  |  '));
+    cur.key = null;
+    cur.cells = new Map();
+  };
+  for (const p of ps) {
+    const text = p.segments.filter((s) => s.kind !== 'del').map((s) => s.text).join('');
+    if (!p.cell) {
+      flush();
+      out.push(text);
+      continue;
+    }
+    const key = `${p.cell.t}:${p.cell.r}`;
+    if (cur.key !== key) {
+      flush();
+      cur.key = key;
+    }
+    cur.cells.set(p.cell.c, [...(cur.cells.get(p.cell.c) ?? []), text]);
+  }
+  flush();
+  return out.filter((t) => norm(t.replace(/\|/g, '')));
+}
 
 export interface CompareRow {
   changed: boolean;

@@ -336,13 +336,18 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
   });
   // The prospect sees sent rounds, and their own side's round still waiting to be sent.
   const visible = rs.rows.filter((r) => team || r.sent_at != null || r.side === 'prospect');
-  const rounds: RoundView[] = visible.map((r) => {
+  const docs = new Map<number, RoundView['doc']>();
+  for (const r of visible) {
     let doc: RoundView['doc'] = { paragraphs: [], comments: [] };
     try {
       doc = JSON.parse(String(r.doc_json)) as RoundView['doc'];
     } catch {
       /* ignore */
     }
+    docs.set(Number(r.id), await withCells(db, dealId, r, doc));
+  }
+  const rounds: RoundView[] = visible.map((r) => {
+    const doc = docs.get(Number(r.id))!;
     return {
       id: Number(r.id),
       no: Number(r.no),
@@ -454,6 +459,23 @@ const isCommercial = (c: Pick<Change, 'deleted' | 'inserted' | 'before'> & { aft
   const ctx = `${c.before.slice(-60)} ${(c.after ?? '').slice(0, 30)}`;
   return MONEY.test(`${text} ${ctx}`) || (TERM.test(`${text} ${ctx}`) && /\d|\bmonths?\b|\byears?\b|\bdays?\b/i.test(text));
 };
+
+/**
+ * Rounds uploaded before tables were read as tables: their paragraphs lack cell positions. Read them once more from
+ * the stored Word file (same reader, same paragraph order) and save them back.
+ */
+async function withCells(db: Client, dealId: number, r: Record<string, unknown>, doc: RoundView['doc']): Promise<RoundView['doc']> {
+  if (!doc.paragraphs.some((p) => p.table && !p.cell)) return doc;
+  try {
+    const fresh = parseDocx(await roundBytes(db, dealId, Number(r.file_id))).paragraphs;
+    if (fresh.length !== doc.paragraphs.length) return doc;
+    const next = { ...doc, paragraphs: doc.paragraphs.map((p, i) => (fresh[i].cell ? { ...p, table: true, cell: fresh[i].cell } : p)) };
+    await db.execute({ sql: 'UPDATE agreement_rounds SET doc_json = ? WHERE id = ?', args: [JSON.stringify(next), Number(r.id)] });
+    return next;
+  } catch {
+    return doc;
+  }
+}
 
 async function latestRound(db: Client, docId: number) {
   return (await db.execute({ sql: 'SELECT * FROM agreement_rounds WHERE document_id = ? ORDER BY no DESC LIMIT 1', args: [docId] })).rows[0] ?? null;

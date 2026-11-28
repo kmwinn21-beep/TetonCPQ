@@ -12,7 +12,7 @@ import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import type { AgreementView, Level, NoteView, RoundView } from '@/lib/data/agreementDocs';
 import { DocSwitcher, docNeedingYou, shortName } from '@/components/agreement/DocSwitcher';
-import { ChangeText, DocView, kindLabel } from '@/components/agreement/DocView';
+import { ChangeText, DocView, cellLabel, kindLabel } from '@/components/agreement/DocView';
 
 export interface AgreementTabData {
   access: boolean;
@@ -224,6 +224,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
                       <span className="ml-auto text-[11px] text-teton-ui-gray truncate max-w-[50%]">{c.author}</span>
                     </div>
                     <p className="mt-1.5"><ChangeText c={c} /></p>
+                    {cellLabel(round.doc.paragraphs, c.paragraph) && <p className="mt-1 text-[11px] text-teton-ui-gray truncate">{cellLabel(round.doc.paragraphs, c.paragraph)}</p>}
                     {c.decision && <p className={`mt-1 text-[11.5px] font-semibold ${c.decision === 'accepted' ? 'text-[#1F6B3A]' : 'text-[#B4442C]'}`}>{c.decision === 'accepted' ? '✓ Accepted by Teton' : '✕ Not accepted by Teton'}</p>}
                     {cn.map((n) => <NoteBubble key={n.id} n={n} />)}
                     {canComment && <Collapse open={sel === c.id}><Composer onSend={(body) => act({ action: 'note', changeId: c.id, body })} busy={busy} /></Collapse>}

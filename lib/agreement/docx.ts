@@ -24,12 +24,30 @@ export interface Segment {
   kind?: 'ins' | 'del';
 }
 
+/** Where a paragraph sits in a table (the outermost one: a nested table's text belongs to its outer cell). */
+export interface Cell {
+  /** The table's number in the document (0, 1, …). */
+  t: number;
+  /** Row, and the first grid column the cell covers. */
+  r: number;
+  c: number;
+  /** Grid columns it covers (Word's gridSpan). */
+  span: number;
+  /** Merged down: the first cell of a vertical merge, or one it continues. */
+  vm?: 'restart' | 'cont';
+  /** A data table (most cells draw lines), not a layout table like a signature block. */
+  borders: boolean;
+  /** The cell's sides that draw a line: some of "t", "r", "b", "l". */
+  edges?: string;
+}
+
 export interface Paragraph {
   idx: number;
   segments: Segment[];
   heading: boolean;
   /** Inside a table cell. */
   table: boolean;
+  cell?: Cell;
 }
 
 export interface Change {
@@ -110,10 +128,75 @@ interface Walked {
   commentAt: Map<string, { paragraph: number; anchor: string }>;
 }
 
+const drawnSide = (b: El | undefined, side: string) => {
+  const e = b ? (Array.from(b.childNodes).find((n) => n.nodeName === `w:${side}`) as El | undefined) : undefined;
+  return e ? !['none', 'nil', ''].includes(attr(e, 'w:val')) : undefined;
+};
+
+/**
+ * The sides of a cell that draw a line ("t", "r", "b", "l"): the cell's own borders (Google Docs sets them per cell),
+ * else the table's (inside lines for inner edges), else every side for a named table style with nothing else said.
+ */
+function edgesOf(tc: El, tbl: El, first: { row: boolean; col: boolean; lastRow: boolean; lastCol: boolean }): string {
+  const own = els(tc, 'w:tcBorders').find((b) => ancestor(b, 'w:tc') === tc);
+  const pr = Array.from(tbl.childNodes).find((n) => n.nodeName === 'w:tblPr') as El | undefined;
+  const tb = pr ? els(pr, 'w:tblBorders')[0] : undefined;
+  const st = pr ? els(pr, 'w:tblStyle')[0] : undefined;
+  const styled = !tb && !!st && !/^(tablenormal|normaltable)$/i.test(attr(st, 'w:val'));
+  const side = (s: string, outer: boolean, inner: string) => drawnSide(own, s) ?? drawnSide(tb, outer ? s : inner) ?? (s === 'left' ? drawnSide(tb, outer ? 'start' : inner) : s === 'right' ? drawnSide(tb, outer ? 'end' : inner) : undefined) ?? styled;
+  return [side('top', first.row, 'insideH') ? 't' : '', side('right', first.lastCol, 'insideV') ? 'r' : '', side('bottom', first.lastRow, 'insideH') ? 'b' : '', side('left', first.col, 'insideV') ? 'l' : ''].join('');
+}
+
+/** The table cell a paragraph is in (outermost table), or undefined. */
+function cellFinder(body: El) {
+  const tables = new Map<El, { t: number; borders: boolean; rows: El[]; width: number }>();
+  return (p: El): Cell | undefined => {
+    let tc: El | null = null;
+    let tbl: El | null = null;
+    for (let n = p.parentNode; n && n !== body; n = n.parentNode) {
+      const name = (n as El).nodeName;
+      if (name === 'w:tc') tc = n as El;
+      else if (name === 'w:tbl') tbl = n as El;
+    }
+    if (!tc || !tbl) return undefined;
+    let info = tables.get(tbl);
+    const span = (x: El) => Math.max(1, Number(attr(els(x, 'w:gridSpan').find((g) => ancestor(g, 'w:tc') === x) ?? x, 'w:val')) || 1);
+    const cellsOf = (tr: El) => els(tr, 'w:tc').filter((x) => ancestor(x, 'w:tr') === tr);
+    if (!info) {
+      const rows = els(tbl, 'w:tr').filter((tr) => ancestor(tr, 'w:tbl') === tbl);
+      const width = Math.max(1, ...rows.map((tr) => cellsOf(tr).reduce((n, x) => n + span(x), 0)));
+      // A data table when most cells draw lines; a layout table (the signature block: a few signature lines) otherwise.
+      const all = rows.flatMap((tr, ri) => {
+        let c = 0;
+        return cellsOf(tr).map((x) => {
+          const e = edgesOf(x, tbl, { row: ri === 0, col: c === 0, lastRow: ri === rows.length - 1, lastCol: c + span(x) >= width });
+          c += span(x);
+          return e;
+        });
+      });
+      info = { t: tables.size, borders: all.filter((e) => e.length > 0).length * 2 > all.length, rows, width };
+      tables.set(tbl, info);
+    }
+    const tr = ancestor(tc, 'w:tr');
+    if (!tr) return undefined;
+    let c = 0;
+    for (const x of cellsOf(tr)) {
+      if (x === tc) break;
+      c += span(x);
+    }
+    const r = info.rows.indexOf(tr);
+    const vmEl = els(tc, 'w:vMerge').find((g) => ancestor(g, 'w:tc') === tc);
+    const vm = vmEl ? (attr(vmEl, 'w:val') === 'restart' ? 'restart' : 'cont') : undefined;
+    const edges = edgesOf(tc, tbl, { row: r === 0, col: c === 0, lastRow: r === info.rows.length - 1, lastCol: c + span(tc) >= info.width });
+    return { t: info.t, r, c, span: span(tc), ...(vm ? { vm } : {}), borders: info.borders, edges };
+  };
+}
+
 function walk(doc: Document): Walked {
   const body = els(doc, 'w:body')[0];
   if (!body) throw httpError('That Word document has no text.');
   const allP = els(body, 'w:p');
+  const cellOf = cellFinder(body);
   const paragraphs: Paragraph[] = [];
   const parts: Walked['parts'] = [];
   const partIndex = new Map<El, number>();
@@ -125,7 +208,8 @@ function walk(doc: Document): Walked {
     const idx = paragraphs.length;
     const style = els(p, 'w:pStyle')[0];
     const sv = style ? attr(style, 'w:val').toLowerCase() : '';
-    const para: Paragraph = { idx, segments: [], heading: /heading|title/.test(sv), table: !!ancestor(p, 'w:tc') };
+    const cell = cellOf(p);
+    const para: Paragraph = { idx, segments: [], heading: /heading|title/.test(sv), table: !!cell, ...(cell ? { cell } : {}) };
     const visit = (n: Node) => {
       for (let c = n.firstChild; c; c = c.nextSibling) {
         if (c.nodeType !== 1) continue;

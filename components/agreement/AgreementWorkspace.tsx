@@ -15,7 +15,7 @@ import type { AgreementView, ChangeView, DocMeta, Level, NoteView, PersonView, R
 import { DocSwitcher, docNeedingYou, docState, shortName } from './DocSwitcher';
 import { TestEmail } from './TestEmail';
 import { acceptedTextOf, compareRounds } from './compare';
-import { ChangeText, DocView, kindLabel } from './DocView';
+import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 
 interface State {
   view: AgreementView;
@@ -177,7 +177,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
       {!v ? (
         <p className="m-auto text-sm text-teton-ui-gray">{err ? '' : 'Loading…'}</p>
       ) : (
-        <div className="flex-1 min-h-0 grid md:grid-cols-[270px_minmax(0,1fr)] overflow-hidden">
+        <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)] md:grid-cols-[270px_minmax(0,1fr)] overflow-hidden">
           {/* Rail */}
           <aside className="overflow-y-auto border-b md:border-b-0 md:border-r border-[#E7E2D9] p-3.5 flex flex-col gap-2 max-md:max-h-[40vh]">
             <Eb>Rounds · {docLabel}</Eb>
@@ -298,12 +298,12 @@ function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: 
       {round.side === 'prospect' && round.changes.some((c) => c.kind === 'untracked' && c.decision === 'rejected') && (
         <p className="mb-4 rounded-lg bg-[#FFF3D6] px-3 py-2 text-[12.5px] text-[#5E3E00]">Rejected edits made without Track Changes aren’t undone in the downloaded file: undo them in Word before uploading Teton’s response.</p>
       )}
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_340px] gap-4">
+      <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_340px] gap-4">
         <DocView paragraphs={round.doc.paragraphs} partOf={round.doc.partOf} changes={round.changes} selected={sel} onSelect={setSel} />
         <div className="flex flex-col gap-2.5">
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
-            <ChangeCard key={c.id} n={i + 1} c={c} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} />
+            <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} />
           ))}
           {round.doc.comments.length > 0 && (
             <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
@@ -327,7 +327,7 @@ function RoundPanel({ quoteId, st, round, last, sel, setSel, act, busy, pick }: 
   );
 }
 
-function ChangeCard({ n, c, notes, selected, onSelect, canDecide, canReply, canNote, act, busy }: { n: number; c: ChangeView; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
+function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canReply, canNote, act, busy }: { n: number; c: ChangeView; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (selected) ref.current?.scrollIntoView({ block: 'nearest', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
@@ -342,7 +342,8 @@ function ChangeCard({ n, c, notes, selected, onSelect, canDecide, canReply, canN
         <span className="ml-auto text-[11px] text-teton-ui-gray truncate max-w-[45%]">{c.author}</span>
       </div>
       <p className="mt-1.5"><ChangeText c={c} /></p>
-      {(c.before || c.after) && c.kind !== 'untracked' && <p className="mt-1 text-[11px] text-teton-light-gray truncate">…{c.before.slice(-40).trimEnd()} <b className="text-teton-ui-gray">[{n}]</b> {c.after.slice(0, 40).trimStart()}…</p>}
+      {where && <p className="mt-1 text-[11px] text-teton-ui-gray truncate" title={where}>{where}</p>}
+      {!where && (c.before || c.after) && c.kind !== 'untracked' && <p className="mt-1 text-[11px] text-teton-light-gray truncate">…{c.before.slice(-40).trimEnd()} <b className="text-teton-ui-gray">[{n}]</b> {c.after.slice(0, 40).trimStart()}…</p>}
       {c.decision && <p className={`mt-1.5 text-[11.5px] font-semibold ${c.decision === 'accepted' ? 'text-[#1F6B3A]' : 'text-[#B4442C]'}`}>{c.decision === 'accepted' ? '✓ Accepted' : '✕ Rejected'}{c.decidedBy ? ` · ${c.decidedBy}` : ''}</p>}
       {canDecide && (
         <div className="mt-2 flex flex-wrap gap-1.5" onClick={(e) => e.stopPropagation()}>
