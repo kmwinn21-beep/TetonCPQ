@@ -72,6 +72,31 @@
   .ff { padding: 14px 24px 20px; border-top: 1px solid #F1F2F4; margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   .ff span { flex: 1; font-size: 12px; color: var(--muted); min-width: 180px; }
   .btn { border: 0; border-radius: 11px; font: 600 14px Inter; padding: 11px 18px; background: var(--ink); color: #fff; }
+  .cm { border-top: 1px solid #F1F2F4; padding: 10px 0; }
+  .cm:first-of-type { border-top: 0; }
+  .cm.new { border: 1px dashed #CFD6DE; border-radius: 12px; padding: 10px; margin-top: 8px; background: #FBFCFD; }
+  .cmh { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 8px; align-items: center; font-size: 13px; }
+  .cmh small { display: block; color: var(--muted); font-size: 11.5px; }
+  .ed2 { width: 30px; height: 30px; border: 1px solid #D5D9DE; border-radius: 8px; display: grid; place-items: center; color: var(--blue); font-size: 13px; }
+  .fp { display: flex; align-items: center; gap: 8px; margin-top: 8px; border: 1px dashed #CFD6DE; border-radius: 10px; padding: 7px 9px; font-size: 12.5px; }
+  .fp.ok2 { border-style: solid; border-color: #BFE3CC; background: #F5FBF7; }
+  .fp .fi { width: 28px; height: 32px; border-radius: 5px; background: #E8F1FD; color: var(--blue); font: 800 8.5px Inter; display: grid; place-items: center; flex: none; }
+  .fp .fn { flex: 1; min-width: 0; font-weight: 500; overflow: hidden; text-overflow: ellipsis; }
+  .fp .fn small { display: block; color: var(--muted); font-size: 11px; font-weight: 400; }
+  .fp .up { font-weight: 600; color: var(--blue); white-space: nowrap; }
+  .fp .rm { color: var(--muted); width: 26px; text-align: center; }
+  .barp { display: inline-block; width: 70px; height: 5px; border-radius: 99px; background: #EEF0F2; vertical-align: middle; margin-right: 4px; overflow: hidden; }
+  .barp i { display: block; width: 64%; height: 100%; background: var(--blue); }
+  .row2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+  .row3 { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 6px; }
+  .row3.c3 { grid-template-columns: 1fr .8fr 1.4fr; }
+  @media (max-width: 520px) { .row2, .row3, .row3.c3 { grid-template-columns: 1fr 1fr; } .row3.c3 label:last-child { grid-column: 1 / -1; } }
+  .row3 label { font: 600 11px Inter; color: var(--body); }
+  .row2 .in, .row3 .in { margin-top: 4px; }
+  .in.ta { min-height: 84px; line-height: 1.5; }
+  .mini { border-radius: 9px; padding: 6px 11px; font: 600 12px Inter; border: 1px solid var(--line); color: var(--ink); background: #fff; }
+  .mini.p { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .hint { margin: 10px 0 0; font-size: 12px; color: var(--body); background: #F1F7FE; border-radius: 8px; padding: 7px 10px; }
   /* rep */
   .scr { background: var(--cream); color: #14191F; border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
   .alert { background: #FFF8E6; border: 1px solid #F1D68A; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #5E3E00; line-height: 1.5; }
@@ -95,7 +120,7 @@
 <body>
 <div class="wrap">
   <h2 class="sec">Mock · "Request a proposal" on a deal-room-only link</h2>
-  <p class="intro">The round button in the corner of the shared link follows where the deal is. With the deal room shared and no proposal yet, it asks for a <b>proposal</b>; its form gathers what the rep needs to build one (communities and beds, what they're interested in, how they'd buy, timing). Once the proposal is shared, the button becomes <b>Request agreement</b>, exactly as today.</p>
+  <p class="intro">The round button in the corner of the shared link follows where the deal is. With the deal room shared and no proposal yet, it asks for a <b>proposal</b>; its form gathers what the rep needs to build one (the products, communities with floor plans, and the preferred pricing structure). Once the proposal is shared, the button becomes <b>Request agreement</b>, exactly as today.</p>
 
   <h2 class="sec">1 · The button, as the deal moves</h2>
   <div class="grid3">
@@ -117,50 +142,87 @@
         <span class="x">✕</span>
         <p class="eyeb">Next step</p>
         <h3>Request your proposal</h3>
-        <p>Kevin will put together pricing and a business case for ABC Senior Living. Tell us about your communities so it's right the first time. Only the communities are needed; the rest helps.</p>
-        <div class="prog"><div><i></i></div>2 of 5 answered</div>
+        <p>Kevin will put together pricing and a business case for ABC Senior Living. Pick the products you're interested in; anything else you add helps us get it right the first time.</p>
       </div>
       <div class="fb">
+        <!-- products -->
+        <div class="r ok">
+          <p class="k">Select Product(s) <i>*</i></p>
+          <p class="s">Choose one or more.</p>
+          <div class="chips"><span class="chip on">✓ Teton Resident Monitoring</span><span class="chip on">✓ Fall Prevention / Detection</span><span class="chip">Teton Nurse / E-Call</span></div>
+          <p class="s" style="margin-top:8px;color:var(--muted)">With Teton Nurse / E-Call picked, a field appears: <b style="color:var(--body)">Current nurse call system</b> (optional), e.g. "Inovonics, about 8 years old".</p>
+        </div>
         <!-- communities -->
-        <div class="r ok">
-          <div class="top"><div class="g"><p class="k">Communities <i>*</i></p><p class="s">From what Kevin has so far. Correct anything, or add the rest.</p></div><div class="acts"><span class="okb">✓</span><span class="ed">✎</span></div></div>
-          <div class="comm"><span><b>Jackson Creek</b><small>Overland Park, KS</small></span><span class="beds"><span>AL 96</span><span>MC 41</span></span></div>
-          <div class="comm"><span><b>Prairie View</b><small>Olathe, KS</small></span><span class="beds"><span>AL 72</span><span>MC 24</span><span>SNF 30</span></span></div>
+        <div class="r">
+          <div class="top"><div class="g"><p class="k">Communities <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></p><p class="s">From what Kevin has so far. Correct anything, add the rest, and attach floor plans.</p></div></div>
+          <div class="cm">
+            <div class="cmh"><span><b>Jackson Creek</b><small>Overland Park, KS</small></span><span class="beds"><span>AL 96</span><span>MC 41</span></span><span class="ed2">✎</span></div>
+            <div class="fp ok2"><span class="fi">PDF</span><span class="fn">Jackson Creek - floor plan.pdf<small>2.4 MB · uploaded</small></span><span class="rm">✕</span></div>
+          </div>
+          <div class="cm">
+            <div class="cmh"><span><b>Prairie View</b><small>Olathe, KS</small></span><span class="beds"><span>AL 72</span><span>MC 24</span><span>SNF 30</span></span><span class="ed2">✎</span></div>
+            <div class="fp"><span class="up">⤒ Add floor plans</span><span class="fn" style="color:var(--muted)">PDF or image · drop files here</span></div>
+          </div>
+          <div class="cm new">
+            <p class="k" style="margin-bottom:6px">New community</p>
+            <div class="row2"><div class="in f">Meadow Ridge</div><div class="in f">Lenexa, KS</div></div>
+            <div class="row3"><label>AL beds<div class="in f">48</div></label><label>MC beds<div class="in">0</div></label><label>SNF beds<div class="in">0</div></label><label>IL beds<div class="in">0</div></label></div>
+            <div class="fp" style="margin-top:8px"><span class="up">⤒ Add floor plans</span><span class="fn" style="color:var(--muted)">PDF or image · drop files here</span></div>
+            <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><span class="mini">Cancel</span><span class="mini p">Add community</span></div>
+          </div>
           <div class="add">＋ Add a community</div>
+          <p class="hint">Providing floor plans will help us propose accurate numbers.</p>
         </div>
-        <!-- interest -->
-        <div class="r ok">
-          <p class="k">What are you looking at?</p>
-          <div class="chips"><span class="chip on">AI Ambient Monitoring</span><span class="chip on">Nurse Call</span><span class="chip">Not sure yet</span></div>
-          <div class="in f">Current nurse call: Inovonics, about 8 years old</div>
-        </div>
-        <!-- buy -->
+        <!-- pricing structure -->
         <div class="r">
-          <p class="k">How would you like to pay?</p>
-          <div class="chips"><span class="chip">Subscription (monthly)</span><span class="chip">Buy the equipment</span><span class="chip">Show me both</span></div>
+          <p class="k">Preferred Pricing Structure</p>
+          <div class="chips"><span class="chip">Monthly Subscription</span><span class="chip">Purchase / Upfront</span><span class="chip on">Compare Both</span></div>
         </div>
-        <!-- pilot + timing -->
+        <!-- copy -->
         <div class="r">
-          <p class="k">Start with a pilot?</p>
-          <div class="chips"><span class="chip">Yes, at one community</span><span class="chip">Yes, at all of them</span><span class="chip">No</span><span class="chip">Not sure</span></div>
-          <p class="k" style="margin-top:12px">When are you hoping to decide?</p>
-          <div class="chips"><span class="chip">This month</span><span class="chip">This quarter</span><span class="chip">Next quarter</span><span class="chip">Later</span></div>
+          <p class="k">Send a copy to:</p>
+          <div class="row3 c3"><label>Name<div class="in f">Sam Ortiz</div></label><label>Title<div class="in f">CFO</div></label><label>Email<div class="in f">sam@abcsenior.com</div></label></div>
+          <div class="add">＋ Add another person</div>
         </div>
-        <!-- floor plans -->
+        <!-- notes -->
         <div class="r">
-          <p class="k">Floor plans</p>
-          <p class="s">They let us count rooms exactly. Optional; you can send them from the deal room any time.</p>
-          <div class="plans"><div><b>Jackson Creek</b><span class="pill p-ok">✓ Uploaded</span></div><div><b>Prairie View</b><span class="pill p-no">Not yet</span><span style="color:var(--blue);font-weight:600;font-size:12px">Upload</span></div></div>
-        </div>
-        <!-- people + note -->
-        <div class="r">
-          <p class="k">Anyone else who should see the proposal?</p>
-          <div class="in">Name, email and title (e.g. your CFO)</div>
-          <p class="k" style="margin-top:12px">Anything else Kevin should know?</p>
-          <div class="in">e.g. budget is set in January; Prairie View is renovating its MC wing</div>
+          <p class="k">Additional Notes</p>
+          <div class="in ta">e.g. Budget is set in January. Prairie View is renovating its memory care wing next spring, so we'd like to start at Jackson Creek.</div>
         </div>
       </div>
       <div class="ff"><span>Kevin gets this right away and will be in touch.</span><button class="btn">Request my proposal</button></div>
+    </div>
+  </div>
+
+  <h2 class="sec">2b · The Communities section, close up</h2>
+  <div class="pair">
+    <div class="scr" style="background:#fff">
+      <p class="lab" style="color:#6E737B">Nothing on the deal yet</p>
+      <div class="r" style="margin-top:0">
+        <p class="k">Communities <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></p>
+        <p class="s">Add the communities you'd like priced, with their beds. Attach floor plans if you have them.</p>
+        <div class="cm new">
+          <div class="row2"><div class="in">Community name</div><div class="in">City, state</div></div>
+          <div class="row3"><label>AL beds<div class="in">0</div></label><label>MC beds<div class="in">0</div></label><label>SNF beds<div class="in">0</div></label><label>IL beds<div class="in">0</div></label></div>
+          <div class="fp" style="margin-top:8px"><span class="up">⤒ Add floor plans</span><span class="fn" style="color:var(--muted)">PDF or image · drop files here</span></div>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><span class="mini p">Add community</span></div>
+        </div>
+        <p class="hint">Providing floor plans will help us propose accurate numbers.</p>
+      </div>
+    </div>
+    <div class="scr" style="background:#fff">
+      <p class="lab" style="color:#6E737B">Uploading, and editing a community</p>
+      <div class="r" style="margin-top:0">
+        <p class="k">Communities <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></p>
+        <div class="cm">
+          <div class="cmh"><span><b>Prairie View</b><small>Olathe, KS</small></span><span class="beds"><span>AL 72</span><span>MC 24</span><span>SNF 30</span></span><span class="ed2">✎</span></div>
+          <div class="fp ok2"><span class="fi">PDF</span><span class="fn">PV - Level 1.pdf<small>1.1 MB · uploaded</small></span><span class="rm">✕</span></div>
+          <div class="fp"><span class="fi">PDF</span><span class="fn">PV - Level 2.pdf<small><span class="barp"><i></i></span> uploading 64%</small></span><span class="rm">✕</span></div>
+          <div class="add" style="margin-top:6px;font-size:12px">⤒ Add more floor plans</div>
+        </div>
+        <p class="hint">Providing floor plans will help us propose accurate numbers.</p>
+      </div>
+      <p class="cap" style="color:#6E737B">Files upload as soon as they're picked, into the same floor plans the deal room's floor plan card and Scope Mode use, filed under that community. Several files per community are fine.</p>
     </div>
   </div>
 
@@ -168,21 +230,20 @@
   <div class="pair">
     <div class="scr">
       <p style="margin:0 0 8px;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:#6E737B">Deal page · inputs (like today's "agreement requested" alert)</p>
-      <div class="alert"><b>Dana Lee requested a proposal · Dec 2</b>2 communities (233 beds), AI Ambient Monitoring + Nurse Call (replacing Inovonics), wants to see both ways to pay, deciding this quarter.<div class="bt"><span class="p">Apply to the deal</span><span>See the request</span><span>Dismiss</span></div></div>
+      <div class="alert"><b>Dana Lee requested a proposal · Dec 2</b>Resident Monitoring + Fall Prevention / Detection · 3 communities (281 beds) with 3 floor plans · wants to compare both pricing structures.<div class="bt"><span class="p">Apply to the deal</span><span>See the request</span><span>Dismiss</span></div></div>
       <table class="sum">
-        <tr><td>Communities</td><td>Jackson Creek: AL 96, MC 41 (matches)<br>Prairie View: AL 72, MC 24, SNF 30 <b style="color:#1F5FB5">new</b></td></tr>
-        <tr><td>Interested in</td><td>AI Ambient Monitoring, Nurse Call</td></tr>
-        <tr><td>Nurse call today</td><td>Inovonics, about 8 years old</td></tr>
-        <tr><td>Pay</td><td>Show me both</td></tr>
-        <tr><td>Pilot · timing</td><td>Not sure · this quarter</td></tr>
-        <tr><td>Also show it to</td><td>Sam Ortiz, CFO · sam@abcsenior.com</td></tr>
+        <tr><td>Products</td><td>Teton Resident Monitoring, Fall Prevention / Detection</td></tr>
+        <tr><td>Communities</td><td>Jackson Creek: AL 96, MC 41 (matches) · 1 floor plan<br>Prairie View: AL 72, MC 24, SNF 30 <b style="color:#1F5FB5">new</b> · 2 floor plans<br>Meadow Ridge: AL 48 <b style="color:#1F5FB5">new</b></td></tr>
+        <tr><td>Pricing structure</td><td>Compare both</td></tr>
+        <tr><td>Send a copy to</td><td>Sam Ortiz, CFO · sam@abcsenior.com</td></tr>
+        <tr><td>Notes</td><td>Budget is set in January. Prairie View is renovating its memory care wing next spring…</td></tr>
       </table>
       <p style="font-size:12px;color:#6E737B;margin:8px 2px 0">"Apply to the deal" adds the new communities and beds to the deal's inputs (and turns on Nurse Call); nothing changes without the rep's click. The request is also in Notifications and the deal's activity.</p>
     </div>
     <div>
       <p class="lab">Email to the deal owner</p>
       <div class="mail"><div class="mh"><b>Dana Lee requested a proposal: ABC Senior Living</b>Teton Proposals · to Kevin Winn</div>
-        <div class="mb"><p style="font:800 9px Inter;letter-spacing:2px;text-transform:uppercase;color:#D9553F;margin:0">Proposal requested</p><h4>Dana is ready for a proposal</h4>Dana Lee asked for a proposal for ABC Senior Living from the deal room: 2 communities (233 beds), AI Ambient Monitoring and Nurse Call, deciding this quarter.<span class="cta">Open the deal</span></div></div>
+        <div class="mb"><p style="font:800 9px Inter;letter-spacing:2px;text-transform:uppercase;color:#D9553F;margin:0">Proposal requested</p><h4>Dana is ready for a proposal</h4>Dana Lee asked for a proposal for ABC Senior Living from the deal room: Teton Resident Monitoring and Fall Prevention / Detection, 3 communities (281 beds) with floor plans, comparing both pricing structures.<span class="cta">Open the deal</span></div></div>
       <p class="cap">Same style as today's "requested the agreement" email to the owner.</p>
     </div>
   </div>
@@ -191,18 +252,20 @@
     <h3>How it would work</h3>
     <ul>
       <li><b>The corner button</b> reads "Request a proposal" while the link has no proposal, "Proposal requested" once anyone asks (tap to view or update), and "Request agreement" as soon as the proposal is shared.</li>
-      <li><b>The form</b> starts from what the deal already knows (communities, beds). Only communities are required; each other part is optional and counts toward "x of 5 answered". Floor plans link to the deal room's floor plan card.</li>
-      <li><b>On sending:</b> the deal owner gets an email and a notification; the deal page shows the request with "Apply to the deal" (adds communities and beds to the inputs, turns on products asked for). People listed under "Anyone else" are added to the link once the rep shares the proposal.</li>
-      <li><b>Sharing the proposal</b> (Share dialog → Proposal + deal room) marks the request done, and the button turns into Request agreement.</li>
-      <li>Phones: the form fills the screen; chips wrap; the button sits beside the tabs as today.</li>
+      <li><b>Select Product(s)</b> is the only required part: Teton Resident Monitoring, Fall Prevention / Detection, Teton Nurse / E-Call (any combination). Picking Nurse / E-Call shows an optional "Current nurse call system" field.</li>
+      <li><b>Communities</b> (optional) start from what the deal already has; each can be edited, and new ones added with name, city and beds by care type. <b>Floor plans attach per community</b>, upload as soon as they're picked, and land in the deal's floor plans (the same ones the deal room card and Scope Mode use).</li>
+      <li><b>Preferred Pricing Structure:</b> Monthly Subscription, Purchase / Upfront, or Compare Both (the proposal then shows both).</li>
+      <li><b>Send a copy to:</b> name, title and email for each person (add more). <b>Additional Notes:</b> a paragraph.</li>
+      <li><b>On sending:</b> the deal owner gets an email and a notification; the deal page shows the request with "Apply to the deal" (adds communities and beds, turns on the products picked, and the pricing structure). Removed from the earlier version: pilot, decision timing, and the separate floor plans section.</li>
+      <li>Phones: the form fills the screen; the bed fields go two per row; the "Send a copy to" fields stack.</li>
     </ul>
   </div>
   <div class="note">
     <h3>Decisions for you</h3>
     <ol>
-      <li><b>Questions:</b> keep all of them (communities, products, current nurse call, how to pay, pilot, timing, floor plans, people, note), or trim to a shorter set?</li>
-      <li><b>"Anyone else" people:</b> add them to the link right away with deal room access, or only once the proposal is shared?</li>
-      <li><b>Apply to the deal:</b> a button the rep clicks (as mocked), or apply the communities and beds automatically when the deal has none yet?</li>
+      <li><b>Product names:</b> does "Fall Prevention / Detection" map to an existing product line in the price book (it isn't one today: Resident Monitoring covers falls), or is it a new product to add? Until then, I'd record it on the request and show it to the rep without changing pricing.</li>
+      <li><b>"Send a copy to" people:</b> add them to the link right away with deal room access, or only once the proposal is shared?</li>
+      <li><b>Apply to the deal:</b> a button the rep clicks (as mocked), or applied automatically when the deal has no communities yet?</li>
     </ol>
   </div>
 </div>
