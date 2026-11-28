@@ -7,7 +7,8 @@
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
-import { shareEmail, type ShareEmailInput } from '@/lib/email/templates';
+import { roomEmail, shareEmail, type ShareEmailInput } from '@/lib/email/templates';
+import type { EmailText } from '@/lib/email/registry';
 
 export type EmailPart = 'name' | 'intro' | 'note';
 interface Person {
@@ -27,6 +28,7 @@ export function EmailPreview({
   from,
   focus,
   email,
+  room = null,
 }: {
   people: Person[];
   repName: string;
@@ -35,6 +37,8 @@ export function EmailPreview({
   focus: EmailPart | null;
   /** Everything else the email needs (as in shareEmail), minus who it's to. */
   email: Omit<ShareEmailInput, 'email' | 'first' | 'repName' | 'baseUrl' | 'marks'>;
+  /** Deal room only: the "Your deal room is ready" email instead (with the admin's wording). */
+  room?: { dealName: string; resources: number; people: number; t?: EmailText } | null;
 }) {
   const [device, setDevice] = useState<'desktop' | 'phone'>('desktop');
   const [who, setWho] = useState(people[0]?.email ?? '');
@@ -44,7 +48,13 @@ export function EmailPreview({
   const person = people.find((p) => p.email === who) ?? people[0] ?? { email: 'name@company.com', name: '' };
   const first = person.name.trim().split(/\s+/)[0] || null;
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const mail = useMemo(() => shareEmail({ ...email, email: person.email, first, repName, baseUrl: origin, marks: true }), [email, person.email, first, repName, origin]);
+  const mail = useMemo(
+    () =>
+      room
+        ? roomEmail({ baseUrl: origin, url: email.url, email: person.email, first, repName, dealName: room.dealName, intro: email.intro, note: email.note, resources: room.resources, people: room.people, allowComments: email.allowComments, verify: email.verify, expiresOn: email.expiresOn, marks: true, t: room.t })
+        : shareEmail({ ...email, email: person.email, first, repName, baseUrl: origin, marks: true }),
+    [email, person.email, first, repName, origin, room],
+  );
 
   // The email lives in an iframe (its own styles, like an inbox); rewritten in place so it doesn't flash or lose its spot.
   const frame = useRef<HTMLIFrameElement>(null);

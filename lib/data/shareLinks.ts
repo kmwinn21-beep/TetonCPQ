@@ -15,6 +15,9 @@ export const MAX_LINK_DAYS = 365;
 export const EXPIRY_WARNING_DAYS = 7;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
+export type LinkContent = 'both' | 'room';
+export const linkContent = (v: unknown): LinkContent => (v === 'room' ? 'room' : 'both');
+
 export interface ShareLinkPerson {
   email: string;
   /** Their name, as the rep gave it (for "Hey Dana"). */
@@ -31,6 +34,8 @@ export interface ShareLink {
   dealId: number;
   versionId: number;
   versionNo: number;
+  /** What it shows: the proposal and the deal room, or the deal room only (no proposal yet). */
+  content: LinkContent;
   /** Last day it opens (yyyy-mm-dd, inclusive). */
   expiresOn: string;
   allowComments: boolean;
@@ -95,6 +100,7 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   dealId: Number(x.deal_id),
   versionId: Number(x.version_id),
   versionNo: Number(x.version_no),
+  content: linkContent(x.content),
   expiresOn: String(x.expires_on),
   allowComments: Number(x.allow_comments) === 1,
   allowPdf: Number(x.allow_pdf) === 1,
@@ -125,7 +131,9 @@ export async function getDealShareLink(db: Client, quoteId: number): Promise<Sha
 }
 
 export interface ShareLinkInput {
-  versionId: number;
+  /** The version it shows. Deal room only: optional (any version of the deal; else the deal's draft). */
+  versionId?: number | null;
+  content?: LinkContent;
   emails: unknown;
   allowComments?: boolean;
   allowPdf?: boolean;
@@ -141,9 +149,9 @@ export interface ShareLinkInput {
 /** Creates the deal's link, or changes the live one (who, what it allows, when it expires, the version it shows). */
 export async function saveShareLink(db: Client, quoteId: number, input: ShareLinkInput, userId: number, today = isoDay()): Promise<ShareLink> {
   const dealId = await dealOfQuote(db, quoteId);
-  const v = await db.execute({ sql: 'SELECT v.id, v.status, q.deal_id FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE v.id = ?', args: [Number(input.versionId)] });
-  if (!v.rows.length || Number(v.rows[0].deal_id) !== dealId) throw httpError('That version isn’t part of this deal', 400);
-  if (v.rows[0].status === 'draft') throw httpError('Save a version first: links show saved versions only', 400);
+  const content = linkContent(input.content);
+  const live0 = await getDealShareLink(db, quoteId);
+  const versionId = await linkVersion(db, quoteId, dealId, content, input.versionId, live0?.versionId ?? null);
   const people = normalizePeople(input.emails);
   const emails = people.map((p) => p.email);
   if (!emails.length) throw httpError('Add at least one email', 400);
@@ -152,15 +160,15 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const left = daysLeft(expiresOn, today);
   if (left < 0) throw httpError('The expiry date has passed: pick today or later', 400);
   if (left > MAX_LINK_DAYS) throw httpError(`Links can last up to ${MAX_LINK_DAYS} days`, 400);
-  const live = await getDealShareLink(db, quoteId);
+  const live = live0;
   const opt = (v: unknown, max: number) => (v == null ? null : String(v).replace(/\r\n?/g, '\n').trim().slice(0, max) || null);
-  const args = [Number(input.versionId), expiresOn, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000)];
+  const args = [versionId, content, expiresOn, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000)];
   let id: number;
   if (live) {
     id = live.id;
-    await db.execute({ sql: "UPDATE share_links SET version_id = ?, expires_on = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
+    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
   } else {
-    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, expires_on, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
+    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
     id = Number(r.rows[0].id);
   }
   // People: keep the ones still listed (and when they opened it), add the new ones, drop the rest.
@@ -169,8 +177,33 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
     await db.execute({ sql: 'INSERT OR IGNORE INTO share_link_emails (link_id, email) VALUES (?, ?)', args: [id, p.email] });
     await db.execute({ sql: 'UPDATE share_link_emails SET name = ? WHERE link_id = ? AND email = ?', args: [p.name, id, p.email] });
   }
+  // The proposal is now on the link: any "Request a proposal" waiting is done.
+  if (content === 'both' && live0?.content === 'room') await db.execute({ sql: "UPDATE proposal_requests SET sent_at = datetime('now'), sent_by = ? WHERE deal_id = ? AND sent_at IS NULL", args: [userId, dealId] });
+  // A deal-room-only link needs the deal room on.
+  if (content === 'room') await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
   return (await linkRow(db, 'l.id = ?', [id]))!;
 }
+
+/**
+ * The version a link points at. With the proposal: the saved version given. Deal room only: the version given (any,
+ * drafts too), else the one it already shows, else the deal's draft (or its latest version).
+ */
+async function linkVersion(db: Client, quoteId: number, dealId: number, content: LinkContent, given: unknown, current: number | null): Promise<number> {
+  const id = Number(given);
+  if (id > 0) {
+    const v = await db.execute({ sql: 'SELECT v.id, v.status, q.deal_id FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE v.id = ?', args: [id] });
+    if (!v.rows.length || Number(v.rows[0].deal_id) !== dealId) throw httpError('That version isn’t part of this deal', 400);
+    if (content === 'room' || v.rows[0].status !== 'draft') return id;
+  }
+  if (content === 'both') throw httpError('Save a version first: the proposal shows saved versions only', 400);
+  if (current) return current;
+  const d = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? ORDER BY CASE WHEN status = 'draft' THEN 0 ELSE 1 END, id DESC LIMIT 1", args: [quoteId] });
+  if (!d.rows.length) throw httpError('This deal has no versions yet', 400);
+  return Number(d.rows[0].id);
+}
+
+/** The link's name for emails and pages: the proposal's, or "{deal} deal room". */
+export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'>, dealName: string) => (l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
 
 /** Turns the deal's link off: it stops opening (comments stay with the deal). */
 export async function revokeShareLink(db: Client, quoteId: number): Promise<void> {
@@ -290,7 +323,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -304,24 +337,35 @@ export interface ProspectNotification {
   versionId: number | null;
   /** Agreement requests: what they confirmed or changed. */
   agreement?: AgreementPayload | null;
+  /** Proposal requests: what they asked for. */
+  proposal?: import('./proposalRequestModel').ProposalPayload | null;
 }
 
 /** Unread prospect notifications for a user on one deal (newest first). */
 export async function prospectNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
   const r = await db.execute({
     sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
-                 a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload
+                 a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload
           FROM user_notifications n
           LEFT JOIN proposal_comments c ON n.kind = 'prospect_comment' AND c.id = n.task_id
           LEFT JOIN share_link_emails e ON n.kind = 'prospect_open' AND e.id = n.task_id
           LEFT JOIN agreement_requests a ON n.kind = 'prospect_agreement' AND a.id = n.task_id
-          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
+          LEFT JOIN proposal_requests pr ON n.kind = 'prospect_proposal' AND pr.id = n.task_id
+          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
   return r.rows
-    .filter((x) => (x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.open_email != null))
+    .filter((x) => (x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
+      if (x.kind === 'prospect_proposal') {
+        let proposal: import('./proposalRequestModel').ProposalPayload | null = null;
+        try {
+          proposal = JSON.parse(String(x.pr_payload)) as import('./proposalRequestModel').ProposalPayload;
+        } catch {}
+        const email = String(x.pr_email);
+        return { id: Number(x.id), kind: 'prospect_proposal', who: x.pr_name ? String(x.pr_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: proposal?.note || null, reply: false, versionId: null, proposal };
+      }
       if (x.kind === 'prospect_agreement') {
         let agreement: AgreementPayload | null = null;
         try {

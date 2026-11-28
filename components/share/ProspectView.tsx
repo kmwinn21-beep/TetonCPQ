@@ -19,6 +19,7 @@ import { ResourcesView, SectionsButton, TabSwitch, useResourcesTab } from './Pro
 import { AgreementDialog, AgreementFab, AgreementPhoneFab, useAgreement } from './ProspectAgreement';
 import { PageQuestionBadges, QuestionsButton, QuestionsPanel, useQuestions } from './ProspectQuestions';
 import { ProspectAgreementTab, useAgreementTab } from './ProspectAgreementTab';
+import { ProposalFab, ProposalPhoneFab, ProposalRequestDialog, useProposalRequest } from './ProspectProposalRequest';
 import type { ProspectTabId } from './ProspectResources';
 
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
@@ -45,6 +46,8 @@ interface Props {
   expiresOn: string;
   /** Days left when it's 7 or fewer (0 = today is the last day), else null. */
   expiryWarning: number | null;
+  /** The link shares the deal room only (no proposal yet): the corner button asks for a proposal. */
+  roomOnly?: boolean;
 }
 
 export function ProspectView(p: Props) {
@@ -67,7 +70,8 @@ function Body(p: Props) {
   const contents = useContents();
   const questions = useQuestions(p.token);
   const rt = useResourcesTab(p.token, contents.current, !!p.team);
-  const agreement = useAgreement(p.token, !!p.team);
+  const agreement = useAgreement(p.token, !!p.team || !!p.roomOnly);
+  const proposalAsk = useProposalRequest(p.token, !p.team && !!p.roomOnly);
   const ag = useAgreementTab(p.token);
   // The tabs this person sees: the proposal and deal room (unless their access hides them) and the agreement once sent.
   const allowed = ag.data?.tabs ?? { proposal: true, resources: true };
@@ -185,10 +189,20 @@ function Body(p: Props) {
       {onProposal && <ContentsPanel c={contents} />}
       <QuestionsPanel q={questions} ownerName={p.ownerName} email={p.email} pageTitles={pageTitles} />
       <PageQuestionBadges q={questions} />
-      <AgreementFab a={agreement} />
-      <AgreementPhoneFab a={agreement} />
-      <AgreementDialog a={agreement} />
-      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} allowComments={p.allowComments} agreement={p.team ? null : agreement} />}
+      {p.roomOnly ? (
+        <>
+          <ProposalFab s={proposalAsk} />
+          <ProposalPhoneFab s={proposalAsk} />
+          <ProposalRequestDialog s={proposalAsk} />
+        </>
+      ) : (
+        <>
+          <AgreementFab a={agreement} />
+          <AgreementPhoneFab a={agreement} />
+          <AgreementDialog a={agreement} />
+        </>
+      )}
+      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} />}
       {rt.tab === 'agreement' && ag.ready && <ProspectAgreementTab token={p.token} a={ag} />}
       <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${onProposal ? '' : 'hidden print:block'} ${contents.open && contents.mode === 'push' ? 'pl-[264px] print:pl-0' : ''}`}>
       <div className={`proposal-doc relative max-w-[8.5in] mx-auto pt-4 ${commenting ? 'prospect-commenting' : ''}`}>

@@ -10,8 +10,9 @@
 import { createHash, createHmac } from 'node:crypto';
 import type { Client } from '@libsql/client';
 import { mailer } from '@/lib/email/send';
-import { codeEmail, commentEmail, firstNameOf, shareEmail, type CommentEmailItem } from '@/lib/email/templates';
-import { getDealShareLink, linkByToken, linkState, newCode, type PublicLink, type ShareLink } from './shareLinks';
+import { codeEmail, commentEmail, firstNameOf, roomEmail, shareEmail, type CommentEmailItem } from '@/lib/email/templates';
+import { getDealShareLink, linkByToken, linkState, linkTitle, newCode, type PublicLink, type ShareLink } from './shareLinks';
+import { roomForLink } from './dealRooms';
 import { emailConfig } from '@/lib/email/registry';
 
 export const HOLD_MS = 3 * 60_000;
@@ -23,7 +24,7 @@ const sqlTime = (d: Date) => d.toISOString().replace('T', ' ').slice(0, 19);
 const parseTime = (s: string) => new Date(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`);
 
 export const linkUrl = (baseUrl: string, token: string) => `${baseUrl}/p/${token}`;
-export const proposalNameOf = (l: Pick<ShareLink, 'proposalName'>, dealName: string) => l.proposalName?.trim() || `${dealName} proposal`;
+export const proposalNameOf = (l: Pick<ShareLink, 'proposalName'> & Partial<Pick<ShareLink, 'content'>>, dealName: string) => linkTitle({ proposalName: l.proposalName, content: l.content ?? 'both' }, dealName);
 
 async function userOf(db: Client, id: number | null) {
   if (id == null) return null;
@@ -42,15 +43,35 @@ export async function sendShareEmails(db: Client, quoteId: number, baseUrl: stri
   if (!live) throw httpError('Create the link first', 400);
   const l = (await linkByToken(db, live.token))!;
   if (linkState(l) !== 'ok') throw httpError('This link has expired: change the expiry date first', 400);
-  const cfg = await emailConfig(db, 'share');
-  if (!cfg.enabled) throw httpError('The “Proposal shared” email is turned off in Templates → Emails.', 400);
+  // A deal-room-only link sends "Your deal room is ready"; with the proposal, "Proposal shared".
+  const room = l.content === 'room';
+  const cfg = await emailConfig(db, room ? 'room' : 'share');
+  if (!cfg.enabled) throw httpError(`The “${room ? 'Your deal room is ready' : 'Proposal shared'}” email is turned off in Templates → Emails. Turn it on there, or copy the link and send it yourself.`, 400);
+  const dr = room ? await roomForLink(db, l) : null;
   const rep = (await userOf(db, sender.id)) ?? { name: l.ownerName, email: l.ownerEmail };
   const want = only?.length ? l.people.filter((p) => only.includes(p.email)) : l.people.filter((p) => !p.emailedAt);
   const v = await db.execute({ sql: 'SELECT saved_at FROM quote_versions WHERE id = ?', args: [l.versionId] });
   const preparedOn = v.rows[0]?.saved_at ? String(v.rows[0].saved_at).slice(0, 10) : null;
   const sent: string[] = [];
   for (const p of want) {
-    const e = shareEmail({
+    const e = room
+      ? roomEmail({
+          baseUrl,
+          url: linkUrl(baseUrl, l.token),
+          email: p.email,
+          first: firstNameOf(p.name, p.email),
+          repName: rep.name,
+          dealName: l.dealName,
+          intro: l.intro,
+          note: l.note,
+          resources: dr?.resources.filter((x) => x.kind !== 'floorplan').length ?? 0,
+          people: dr ? new Set([dr.contact?.userId, ...dr.team.map((t) => t.userId)].filter((x) => x != null)).size : 0,
+          allowComments: l.allowComments,
+          verify: l.verifyEmail,
+          expiresOn: l.expiresOn,
+          t: cfg.text,
+        })
+      : shareEmail({
       baseUrl,
       url: linkUrl(baseUrl, l.token),
       email: p.email,

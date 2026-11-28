@@ -159,6 +159,78 @@ export function shareEmail(i: ShareEmailInput) {
   return { subject, html, text };
 }
 
+// ---------------------------------------------------------------- the deal room shared on its own (no proposal yet)
+
+export interface RoomEmailInput {
+  baseUrl: string;
+  url: string;
+  email: string;
+  first: string | null;
+  repName: string;
+  dealName: string;
+  /** The rep's own opening line for this link (else the template's). */
+  intro?: string | null;
+  note?: string | null;
+  resources: number;
+  people: number;
+  allowComments: boolean;
+  verify: boolean;
+  expiresOn: string;
+  marks?: boolean;
+  t?: EmailText;
+}
+export function roomEmail(i: RoomEmailInput) {
+  const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), deal: i.dealName };
+  const lede = i.intro?.trim() ? fillIntro(i.intro, i.first) : i.t?.intro ? fill(i.t.intro, v) : `${hey(i.first)} - here’s everything for ${i.dealName} in one place.`;
+  const note = i.note?.trim();
+  const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const facts = [i.resources ? plural(i.resources, 'resource') : null, i.people ? `${plural(i.people, 'person')} from Teton`.replace('persons', 'people') : null].filter(Boolean).join(' · ');
+  const body =
+    (note ? box(`<div${i.marks ? ' data-part="note"' : ''} style="background:#FBF8F3;border-left:3px solid ${C.coral};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">A note from ${esc(firstWord(i.repName))}</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(note)}</div></div>`) : '') +
+    box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px"><tr>
+      <td style="padding:14px 0 14px 16px;width:52px"><div style="width:52px;height:52px;border-radius:11px;background:#E8664A;background-image:linear-gradient(135deg,#E8664A,#F2A595)"></div></td>
+      <td${i.marks ? ' data-part="name"' : ''} style="padding:14px 16px;font:600 15px/1.35 ${FONT};color:${C.ink}">${esc(i.dealName)} · deal room${facts ? `<div style="font:400 12.5px ${FONT};color:#6B7380;padding-top:3px">${esc(facts)}</div>` : ''}</td></tr></table>`) +
+    box(
+      [['✓', 'Resources, your Teton team and floor plans in one place'], ...(i.allowComments ? [['💬', `Ask questions; ${firstWord(i.repName)} is notified`]] : []), ['📄', 'Ask for a proposal when you’re ready']]
+        .map(([ic, t]) => `<div style="font:400 13.5px/1.5 ${FONT};color:#3A3F47;padding-top:6px"><span style="display:inline-block;width:20px;color:${C.blue}">${ic}</span>${esc(t)}</div>`)
+        .join(''),
+      14,
+    );
+  const after = accessNote([
+    `To open it, enter this email: <b style="color:${C.ink}">${esc(i.email)}</b>.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
+    `The link is open until <b style="color:${C.ink}">${esc(longDay(i.expiresOn))}</b>.`,
+  ]);
+  const subject = i.t?.subject ? fill(i.t.subject, v) : `${i.repName} shared your Teton deal room`;
+  const ctaLabel = i.t?.button ? fill(i.t.button, v) : 'Open the deal room';
+  const heading = i.t?.heading ? fill(i.t.heading, v) : 'Your Teton deal room is ready';
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: lede,
+    eyebrow: 'Deal room',
+    heading,
+    lede,
+    body,
+    cta: { label: ctaLabel, url: i.url },
+    after,
+    sentBy: i.repName,
+    marks: i.marks,
+    footer: i.t?.footer ? fillHtml(i.t.footer, v) : `You’re getting this because ${esc(i.repName)} at Teton shared a deal room with this address.<br>Questions? Reply to this email to reach ${esc(firstWord(i.repName))}.`,
+  });
+  const text = [
+    lede,
+    '',
+    ...(note ? [`A note from ${firstWord(i.repName)}:`, note, ''] : []),
+    `${i.dealName} · deal room${facts ? ` (${facts})` : ''}`,
+    `${ctaLabel}: ${i.url}`,
+    '',
+    `To open it, enter this email: ${i.email}.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
+    `The link is open until ${longDay(i.expiresOn)}.`,
+    '',
+    `Sent by ${i.repName} · Teton`,
+  ].join('\n');
+  return { subject, html, text };
+}
+
 // ---------------------------------------------------------------- the team's replies and comments
 
 export interface CommentEmailItem {
@@ -253,6 +325,61 @@ export function codeEmail(i: { baseUrl: string; first: string | null; code: stri
     footer: i.t?.footer ? fillHtml(i.t.footer, v) : 'You’re getting this because someone entered this email to open a proposal from Teton.',
   });
   return { subject: `Your code to open ${i.proposalName}: ${i.code}`, html, text: `${lede}\n\nYour code: ${i.code}\nIt works for 10 minutes. If you didn’t ask for it, you can ignore this email.` };
+}
+
+// ---------------------------------------------------------------- to the deal's owner: a proposal was requested
+
+export interface ProposalRequestEmailInput {
+  baseUrl: string;
+  url: string;
+  who: string;
+  first: string | null;
+  dealName: string;
+  payload: import('@/lib/data/proposalRequests').ProposalPayload;
+  summary: string;
+}
+export function proposalRequestEmail(i: ProposalRequestEmailInput) {
+  const p = i.payload;
+  const P = { rm: 'Teton Resident Monitoring', ecall: 'Teton Nurse / E-Call' } as const;
+  const PR = { monthly: 'Monthly Subscription', purchase: 'Purchase / Upfront', both: 'Compare both' } as const;
+  const lab = (t: string) => `<div style="font:700 10.5px ${FONT};letter-spacing:1.2px;text-transform:uppercase;color:${C.muted};padding-bottom:2px">${t}</div>`;
+  const beds = (b: Record<string, number>) => (['al', 'mc', 'snf', 'il'] as const).filter((k) => b[k]).map((k) => `${k.toUpperCase()} ${b[k]}`).join(', ');
+  const rows: Array<[string, string]> = [
+    ['Products', `${esc(p.products.map((k) => P[k]).join(', '))}${p.nurseCall ? ` <span style="color:${C.muted}">(current: ${esc(p.nurseCall)})</span>` : ''}`],
+    ...(p.communities.length
+      ? ([['Communities', p.communities.map((c) => `<b style="color:${C.ink}">${esc(c.name)}</b>${c.place ? `, ${esc(c.place)}` : ''}${beds(c.beds) ? ` · ${esc(beds(c.beds))}` : ''}${c.id == null ? ` <span style="color:${C.blue}">new</span>` : c.changed ? ` <span style="color:${C.blue}">changed</span>` : ''} · ${c.files.length ? `${c.files.length} floor plan${c.files.length === 1 ? '' : 's'}` : 'no floor plan'}`).join('<br>')]] as Array<[string, string]>)
+      : []),
+    ...(p.pricing ? ([['Pricing structure', esc(PR[p.pricing])]] as Array<[string, string]>) : []),
+    ...(p.copies.length ? ([['Copy sent to', p.copies.map((c) => esc([c.name, c.title].filter(Boolean).join(', ') + (c.name || c.title ? ' · ' : '') + c.email)).join('<br>')]] as Array<[string, string]>) : []),
+  ];
+  const table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px">${rows
+    .map(([k, v], n) => `<tr><td style="padding:13px 16px;${n ? `border-top:1px solid ${C.line};` : ''}font:400 13.5px/1.6 ${FONT};color:#3A3F47">${lab(k)}${v}</td></tr>`)
+    .join('')}</table>`;
+  const note = p.note ? box(`<div style="background:#F1F7FE;border-left:3px solid ${C.blue};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">Additional notes</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(p.note)}</div></div>`, 14) : '';
+  const lede = `${i.who} asked for a proposal for ${i.dealName} from the deal room: ${i.summary}.`;
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: `${i.who} is ready for a proposal.`,
+    eyebrow: 'Proposal requested',
+    heading: `${i.first ?? i.who} is ready for a proposal`,
+    lede,
+    body: box(table) + note,
+    cta: { label: 'Open the deal', url: i.url },
+    after: accessNote(['Nothing was changed on the deal: enter what you need from the request as usual. Floor plans are on the deal page under the request, to download.']),
+    footer: `You’re getting this because you own this deal in Teton Proposals.<br>Reply to this email to reach ${esc(i.first ?? i.who)} directly.`,
+  });
+  const text = [
+    lede,
+    '',
+    `Products: ${p.products.map((k) => P[k]).join(', ')}${p.nurseCall ? ` (current: ${p.nurseCall})` : ''}`,
+    ...p.communities.map((c) => `Community: ${c.name}${c.place ? `, ${c.place}` : ''}${beds(c.beds) ? ` · ${beds(c.beds)}` : ''} · ${c.files.length} floor plan(s)`),
+    ...(p.pricing ? [`Pricing structure: ${PR[p.pricing]}`] : []),
+    ...p.copies.map((c) => `Copy sent to: ${[c.name, c.title, c.email].filter(Boolean).join(', ')}`),
+    ...(p.note ? ['', `Notes: ${p.note}`] : []),
+    '',
+    `Open the deal: ${i.url}`,
+  ].join('\n');
+  return { subject: `${i.who} requested a proposal: ${i.dealName}`, html, text };
 }
 
 // ---------------------------------------------------------------- to the deal's owner: the agreement was requested

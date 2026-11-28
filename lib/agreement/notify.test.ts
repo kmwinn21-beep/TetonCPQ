@@ -50,7 +50,7 @@ afterAll(() => {
 describe('agreement emails', () => {
   it('start switched off (proposal emails stay on); nothing is sent while off', async () => {
     const s = await emailSettings(db);
-    for (const e of EMAILS) expect([e.key, s[e.key].enabled]).toEqual([e.key, e.group === 'proposal']);
+    for (const e of EMAILS) expect([e.key, s[e.key].enabled]).toEqual([e.key, e.defaultOn]);
     await uploadTetonRound(db, dealId, team, { name: 'MSA.docx', data: draft });
     const doc = (await getAgreement(db, dealId, team)).doc!.id;
     await sendTetonRound(db, dealId, team, doc);

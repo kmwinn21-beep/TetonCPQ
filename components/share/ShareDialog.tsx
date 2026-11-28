@@ -14,8 +14,13 @@ import { EmailPreview, type EmailPart } from './EmailPreview';
 import { ResourcesSection } from '@/components/resources/ResourcesSection';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
 import type { ShareLink } from '@/lib/data/shareLinks';
+import type { EmailText } from '@/lib/email/registry';
 
 const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
+/** Deal room only: the link's own opening line starts blank (the "Your deal room is ready" template's is used). */
+const ROOM_INTRO = '';
+type Content = 'both' | 'room';
+type EmailCfg = { enabled: boolean; text: EmailText };
 const DAY = 86400000;
 const isoDay = (plus = 0) => new Date(Date.now() + plus * DAY).toISOString().slice(0, 10);
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -74,7 +79,11 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
   );
 }
 
-function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: number; versionId: number; versionNo: number; onClose: () => void }) {
+/**
+ * The Share dialog. `versionId` is the saved version being viewed (null on a deal with nothing saved yet: then only
+ * the deal room can be shared, and the proposal can be added once a version is saved).
+ */
+export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void }) {
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [canEdit, setCanEdit] = useState(true);
@@ -103,13 +112,23 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
   const [preparedOn, setPreparedOn] = useState<string | null>(null);
   const [focus, setFocus] = useState<EmailPart | null>(null);
   const [tab, setTab] = useState<'form' | 'preview'>('form');
+  // What's on the link: the proposal and the deal room, or the deal room on its own (no proposal yet).
+  const [content, setContent] = useState<Content>(versionId ? 'both' : 'room');
+  const [emails, setEmails] = useState<{ share: EmailCfg; room: EmailCfg } | null>(null);
+  const [roomFacts, setRoomFacts] = useState({ resources: 0, people: 0 });
+  // Adding the proposal to a deal-room-only link: email everyone ("Your proposal is ready"), or not.
+  const [confirmAdd, setConfirmAdd] = useState(false);
 
   const fill = (l: ShareLink | null, deal = dealName) => {
     setLink(l);
+    setConfirmAdd(false);
     if (!l) {
       setProposalName(`${deal} proposal`.trim());
+      setContent(versionId ? 'both' : 'room');
+      setIntro(versionId ? DEFAULT_INTRO : ROOM_INTRO);
       return;
     }
+    setContent(l.content);
     setPeople(l.people.map((x) => ({ email: x.email, name: x.name ?? '' })));
     setAllowComments(l.allowComments);
     setAllowPdf(l.allowPdf);
@@ -117,15 +136,17 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
     setExpiresOn(l.expiresOn);
     setUseThisVersion(false);
     setProposalName(l.proposalName ?? `${deal} proposal`.trim());
-    setIntro(l.intro ?? DEFAULT_INTRO);
+    setIntro(l.intro ?? (l.content === 'room' ? ROOM_INTRO : DEFAULT_INTRO));
     setNote(l.note ?? '');
     setEmailOpen(l.people.some((x) => !x.emailedAt));
   };
   useEffect(() => {
-    void fetch(`/api/quotes/${quoteId}/share?version=${versionId}`, { cache: 'no-store' })
+    void fetch(`/api/quotes/${quoteId}/share${versionId ? `?version=${versionId}` : ''}`, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { link: ShareLink | null; canEdit?: boolean; dealName?: string; me?: { name: string; email: string }; from?: string; preparedOn?: string | null }) => {
+      .then((j: { link: ShareLink | null; canEdit?: boolean; dealName?: string; me?: { name: string; email: string }; from?: string; preparedOn?: string | null; emails?: { share: EmailCfg; room: EmailCfg }; room?: { resources: number; people: number } }) => {
         setDealName(j.dealName ?? '');
+        if (j.emails) setEmails(j.emails);
+        if (j.room) setRoomFacts(j.room);
         if (j.me) setMe(j.me);
         if (j.from) setFrom(j.from);
         setPreparedOn(j.preparedOn ?? null);
@@ -175,6 +196,16 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
     if (!add) return null;
     return [...people, ...add.filter((p) => !people.some((x) => x.email === p.email))];
   };
+  const stdIntro = content === 'room' ? ROOM_INTRO : DEFAULT_INTRO;
+  /** Switch what's shared; an untouched opening line follows the choice. */
+  const pickContent = (c: Content) => {
+    if (c === content) return;
+    if (intro.trim() === (content === 'room' ? ROOM_INTRO : DEFAULT_INTRO)) setIntro(c === 'room' ? ROOM_INTRO : DEFAULT_INTRO);
+    setContent(c);
+    setConfirmAdd(false);
+  };
+  // The proposal goes on a link that had the deal room only: everyone on it will see it.
+  const addingProposal = !!link && link.content === 'room' && content === 'both';
   const save = async (): Promise<ShareLink | null> => {
     const list = allPeople();
     if (!list) return null;
@@ -190,14 +221,15 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        versionId: !link || useThisVersion ? versionId : link.versionId,
+        content,
+        versionId: content === 'room' ? (link?.versionId ?? versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null })),
         allowComments,
         allowPdf,
         verifyEmail,
         expiresOn,
         proposalName,
-        intro: intro.trim() === DEFAULT_INTRO ? null : intro,
+        intro: intro.trim() === stdIntro.trim() ? null : intro,
         note,
       }),
     });
@@ -210,8 +242,14 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
     fill(j.link);
     return j.link;
   };
-  const send = async (only?: string[]) => {
-    const l = changed ? await save() : link;
+  /** Add the proposal to a deal-room-only link, then (by default) email everyone on it that it's ready. */
+  const addProposal = async (email: boolean) => {
+    const l = await save();
+    if (!l || !email) return;
+    await send(l.people.map((x) => x.email), true);
+  };
+  const send = async (only?: string[], saved = false) => {
+    const l = changed && !saved ? await save() : link;
     if (!l) return;
     setBusy(true);
     setError(null);
@@ -242,12 +280,13 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
   const changed =
     !link ||
     useThisVersion ||
+    link.content !== content ||
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
     link.expiresOn !== expiresOn ||
     (link.proposalName ?? `${dealName} proposal`.trim()) !== proposalName ||
-    (link.intro ?? DEFAULT_INTRO) !== intro ||
+    (link.intro ?? (link.content === 'room' ? ROOM_INTRO : DEFAULT_INTRO)) !== intro ||
     (link.note ?? '') !== note ||
     draft.trim() !== '' ||
     JSON.stringify(link.people.map((x) => [x.email, x.name ?? ''])) !== JSON.stringify(people.map((x) => [x.email, x.name]));
@@ -263,11 +302,15 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
     () => ({ url: url || `${typeof window === 'undefined' ? '' : window.location.origin}/p/…`, proposalName: proposalName.trim() || `${dealName} proposal`.trim(), intro, note, preparedOn, allowComments, allowPdf, verify: verifyEmail, expiresOn }),
     [url, proposalName, dealName, intro, note, preparedOn, allowComments, allowPdf, verifyEmail, expiresOn],
   );
-  const preview = <EmailPreview people={people} repName={me.name} replyTo={me.email} from={from} focus={focus} email={previewEmail} />;
+  const roomPreview = useMemo(() => (content === 'room' ? { dealName, resources: roomFacts.resources, people: roomFacts.people, t: emails?.room.text } : null), [content, dealName, roomFacts, emails]);
+  const preview = <EmailPreview people={people} repName={me.name} replyTo={me.email} from={from} focus={focus} email={previewEmail} room={roomPreview} />;
+  // The email this link sends, and whether an admin turned it off.
+  const mailOff = !!emails && !(content === 'room' ? emails.room.enabled : emails.share.enabled);
+  const mailName = content === 'room' ? 'Your deal room is ready' : 'Proposal shared';
   const focusOn = (part: EmailPart) => ({ onFocus: () => setFocus(part), onBlur: () => setFocus((f) => (f === part ? null : f)) });
 
   return (
-    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label="Share this proposal" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`absolute inset-0 bg-black/45 transition-opacity duration-200 motion-reduce:transition-none ${closing ? 'opacity-0' : 'opacity-100 [animation:fadeIn_.2s_ease-out]'}`} onClick={close} />
       <div
         className={`relative w-full sm:w-[600px] min-[1180px]:w-[1140px] max-h-[92dvh] min-[1180px]:h-[88dvh] flex rounded-t-2xl sm:rounded-2xl bg-white text-teton-ink shadow-[0_24px_60px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-200 motion-reduce:transition-none ${closing ? 'opacity-0 translate-y-3' : 'max-sm:[animation:sheetUp_.25s_ease-out] sm:[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}
@@ -275,9 +318,9 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
         <div className="flex flex-col min-w-0 flex-1 min-[1180px]:flex-none min-[1180px]:w-[600px]">
         <div className="flex items-start gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-teton-off-white">
           <div className="min-w-0">
-            <h2 className="text-[17px] font-bold">Share this proposal</h2>
+            <h2 className="text-[17px] font-bold">{dealName ? `Share with ${dealName}` : content === 'room' ? 'Share the deal room' : 'Share this proposal'}</h2>
             <p className="mt-0.5 text-[12.5px] text-teton-ui-gray">
-              {link ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
+              {content === 'room' ? 'One link for this deal: the deal room now, the proposal when it’s ready' : link && link.content === 'both' ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
             </p>
           </div>
           <button type="button" className="ml-auto w-8 h-8 flex-shrink-0 rounded-lg border border-teton-pale-gray text-teton-ui-gray hover:bg-teton-almost-white text-xs" onClick={close} aria-label="Close">
@@ -302,6 +345,36 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
         ) : null}
         {loaded && (
           <div className={`flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-4 pb-2 ${tab === 'preview' ? 'hidden min-[1180px]:block' : ''}`}>
+            <p className={label}>What you’re sharing</p>
+            <SegGroup className="relative grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[12px] bg-teton-almost-white p-[3px] mb-1.5" thumbClass="bg-white shadow-sm rounded-[10px] ring-1 ring-teton-ink" label="What you’re sharing">
+              {(['both', 'room'] as const).map((c) => {
+                const off = c === 'both' && !versionId;
+                return (
+                  <button
+                    key={c}
+                    type="button"
+                    role="radio"
+                    aria-checked={content === c}
+                    disabled={!canEdit || off}
+                    onClick={() => pickContent(c)}
+                    className={`relative z-[1] min-h-[52px] rounded-[10px] px-3 py-2 text-left transition-colors duration-200 disabled:cursor-not-allowed ${off ? 'opacity-50' : ''}`}
+                  >
+                    <b className="block text-[13px] font-semibold text-teton-ink">{c === 'both' ? '📄 Proposal + deal room' : '🗂 Deal room only'}</b>
+                    <span className="block text-[11.5px] leading-snug text-teton-ui-gray">{c === 'both' ? (off ? 'Save a version first to add the proposal' : `The business case (v${link?.content === 'both' && !useThisVersion ? link.versionNo : versionNo}) and the deal room`) : 'Resources, team, floor plans. No pricing yet.'}</span>
+                  </button>
+                );
+              })}
+            </SegGroup>
+            <Collapse open={content === 'room'}>
+              <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
+                They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, switch to Proposal + deal room: same link, same people.
+              </p>
+            </Collapse>
+            <Collapse open={addingProposal}>
+              <p className="mb-3 rounded-[10px] bg-[#FFF6E5] px-3 py-2 text-[12px] leading-snug text-[#7A4B00]">
+                Adding the proposal shows it to the {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on the link. You’ll be asked whether to email them when you save.
+              </p>
+            </Collapse>
             <p className={label}>Who can open it</p>
             {people.length > 0 && (
               <ul className="mb-2 rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
@@ -374,7 +447,7 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
                 </span>
                 <input type="date" className="h-9 rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] font-medium" value={expiresOn} min={isoDay()} max={isoDay(365)} onChange={(e) => e.target.value && setExpiresOn(e.target.value)} aria-label="Expiry date" disabled={!canEdit} />
               </div>
-              {link && link.versionId !== versionId && (
+              {content === 'both' && link && link.content === 'both' && versionId && link.versionId !== versionId && (
                 <div className={row}>
                   <span>
                     Shows v{link.versionNo}
@@ -389,12 +462,17 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
             <div className="mt-2 rounded-xl border border-teton-off-white">
               <button type="button" className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left" aria-expanded={emailOpen} onClick={() => setEmailOpen((o) => !o)}>
                 <span className="text-[13px] font-semibold">The email they get</span>
-                <span className="text-[11.5px] text-teton-ui-gray truncate">{proposalName}</span>
+                <span className="text-[11.5px] text-teton-ui-gray truncate">{content === 'room' ? `${dealName} deal room` : proposalName}</span>
                 <svg className={`ml-auto w-3.5 h-3.5 text-teton-ui-gray transition-transform duration-300 motion-reduce:transition-none ${emailOpen ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fillRule="evenodd" d="M5.2 7.2a.75.75 0 011.06 0L10 10.94l3.74-3.74a.75.75 0 111.06 1.06l-4.27 4.27a.75.75 0 01-1.06 0L5.2 8.26a.75.75 0 010-1.06z" clipRule="evenodd" /></svg>
               </button>
               <Collapse open={emailOpen}>
                 <div className="px-3.5 pb-3.5 space-y-3 min-w-0">
-                  <label className="block">
+                  {content === 'room' && (
+                    <p className="text-[11.5px] leading-snug text-teton-ui-gray">
+                      Sends “Your deal room is ready” (wording in Templates → Emails). The opening message below replaces the template’s for this link; leave it blank to use the template’s.
+                    </p>
+                  )}
+                  <label className={content === 'room' ? 'hidden' : 'block'}>
                     <span className="mb-1 block text-[12px] font-semibold">Proposal name</span>
                     <input className={`${field} h-9`} value={proposalName} maxLength={120} disabled={!canEdit} {...focusOn('name')} onChange={(e) => setProposalName(e.target.value)} placeholder="ABC Senior Living proposal" />
                     <span className="mt-1 block text-[11px] text-teton-ui-gray">Shown beside the proposal’s picture, and in the subject line.</span>
@@ -402,21 +480,21 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
                   <label className="block">
                     <span className="mb-1 flex items-baseline gap-2 text-[12px] font-semibold">
                       Opening message
-                      {intro !== DEFAULT_INTRO && canEdit && (
-                        <button type="button" className="text-[11px] font-medium text-[#1F5FB5] hover:underline" onClick={() => setIntro(DEFAULT_INTRO)}>
+                      {intro !== stdIntro && canEdit && (
+                        <button type="button" className="text-[11px] font-medium text-[#1F5FB5] hover:underline" onClick={() => setIntro(stdIntro)}>
                           Use the standard one
                         </button>
                       )}
                     </span>
-                    <input className={`${field} h-9`} value={intro} maxLength={300} disabled={!canEdit} {...focusOn('intro')} onChange={(e) => setIntro(e.target.value)} />
+                    <input className={`${field} h-9`} value={intro} maxLength={300} disabled={!canEdit} {...focusOn('intro')} onChange={(e) => setIntro(e.target.value)} placeholder={content === 'room' ? 'The template’s opening line' : undefined} />
                     <span className="mt-1 block text-[11px] leading-snug text-teton-ui-gray whitespace-normal break-words">
                       <code className="rounded bg-teton-almost-white px-1">{'{first name}'}</code> becomes each person’s first name
-                      {people[0] ? <> · e.g. “{(intro.trim() || DEFAULT_INTRO).replace(/\{first name\}/gi, firstOf(people[0]))}”</> : null}
+                      {people[0] && intro.trim() ? <> · e.g. “{intro.trim().replace(/\{first name\}/gi, firstOf(people[0]))}”</> : null}
                     </span>
                   </label>
                   <label className="block">
                     <span className="mb-1 block text-[12px] font-semibold">
-                      Note <span className="font-normal text-teton-ui-gray">(optional, shown above the proposal)</span>
+                      Note <span className="font-normal text-teton-ui-gray">(optional, shown above the {content === 'room' ? 'deal room' : 'proposal'})</span>
                     </span>
                     <textarea className={`${field} py-2 min-h-[72px] resize-y`} value={note} maxLength={2000} disabled={!canEdit} {...focusOn('note')} onChange={(e) => setNote(e.target.value)} placeholder="Great talking today. Here’s the proposal we discussed…" />
                   </label>
@@ -424,7 +502,7 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
               </Collapse>
             </div>
 
-            <ResourcesSection quoteId={quoteId} versionId={versionId} linkUrl={link ? url : null} canEdit={canEdit} />
+            <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
 
             {link && (
               <>
@@ -474,17 +552,43 @@ function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: numb
             )}
             {notice && <span role="status" className="text-[12px] font-medium text-[#256B41] [animation:fadeIn_.2s_ease-out]">✓ {notice}</span>}
             <span className="flex-1" />
-            {canEdit && (!link || changed) && (
-              <button type="button" className={btn} disabled={busy} onClick={() => void save()}>
-                {busy ? 'Saving…' : link ? 'Save changes' : 'Create link'}
-              </button>
+            {mailOff && canEdit && !addingProposal && (
+              <span className="basis-full text-[11.5px] leading-snug text-[#7A4B00]">The “{mailName}” email is off in Templates → Emails: create the link and copy it to them yourself.</span>
             )}
-            {canEdit && (notEmailed > 0 || !link) && (
-              <button type="button" className={dark} disabled={busy || (!people.length && !draft.trim())} onClick={() => void send()}>
-                {busy ? 'Sending…' : `Email the link${notEmailed > 1 ? ` to ${notEmailed}` : ''}`}
-              </button>
+            {canEdit && addingProposal ? (
+              confirmAdd ? (
+                <span className="basis-full flex flex-wrap items-center gap-2 rounded-[10px] bg-white border border-[#E6E8EB] px-3 py-2 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+                  <span className="flex-1 min-w-[200px] text-[12.5px] leading-snug">
+                    Email the {link!.people.length} {link!.people.length === 1 ? 'person' : 'people'} on the link that their proposal is ready?
+                    {mailOff && <span className="block text-[11.5px] text-[#7A4B00]">The “Proposal shared” email is off in Templates → Emails.</span>}
+                  </span>
+                  <button type="button" className={btn} disabled={busy} onClick={() => void addProposal(false)}>
+                    Don’t email
+                  </button>
+                  <button type="button" className={dark} disabled={busy || mailOff} onClick={() => void addProposal(true)}>
+                    {busy ? 'Working…' : 'Add and email them →'}
+                  </button>
+                </span>
+              ) : (
+                <button type="button" className={dark} disabled={busy} onClick={() => setConfirmAdd(true)}>
+                  Add the proposal…
+                </button>
+              )
+            ) : (
+              <>
+                {canEdit && (!link || changed) && (
+                  <button type="button" className={btn} disabled={busy} onClick={() => void save()}>
+                    {busy ? 'Saving…' : link ? 'Save changes' : 'Create link'}
+                  </button>
+                )}
+                {canEdit && !mailOff && (notEmailed > 0 || !link) && (
+                  <button type="button" className={dark} disabled={busy || (!people.length && !draft.trim())} onClick={() => void send()}>
+                    {busy ? 'Sending…' : `Email the link${notEmailed > 1 ? ` to ${notEmailed}` : ''}`}
+                  </button>
+                )}
+              </>
             )}
-            {link && !changed && notEmailed === 0 && (
+            {link && !changed && (notEmailed === 0 || mailOff) && (
               <button type="button" className={dark} onClick={close}>
                 Done
               </button>

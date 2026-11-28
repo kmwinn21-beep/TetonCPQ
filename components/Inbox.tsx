@@ -13,6 +13,7 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import type { DealNotifications } from '@/lib/data/notifications';
 import type { ProspectNotification } from '@/lib/data/shareLinks';
+import { CARE, PRICING, PRODUCTS } from '@/lib/data/proposalRequestModel';
 import type { Task } from '@/lib/data/tasks';
 import { AuthorPill } from '@/components/quote/PlanNotes';
 import { DueChip, PriorityTag, TaskCheck, TASKS_CHANGED, Who } from '@/components/quote/TasksPanel';
@@ -346,7 +347,9 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                 ),
               )}
               {d.prospect.map((n) =>
-                n.kind === 'prospect_agreement' ? (
+                n.kind === 'prospect_proposal' ? (
+                  <ProposalRow key={`pr${n.id}`} n={n} dealName={d.dealName} open={() => go(`/quotes/${d.quoteId}`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />
+                ) : n.kind === 'prospect_agreement' ? (
                   <AgreementRow key={`pr${n.id}`} n={n} dealName={d.dealName} open={() => go(`/quotes/${d.quoteId}`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />
                 ) : (
                 <ProspectRow
@@ -435,6 +438,61 @@ function AgreementRow({ n, dealName, open, read }: { n: ProspectNotification; de
             </button>
             <button type="button" className="rounded-md border border-teton-pale-gray bg-white px-2 py-0.5 text-[11px] font-medium text-teton-dark-gray hover:bg-teton-almost-white" onClick={read}>
               Read
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** A prospect asked for a proposal from the deal room: products, communities, pricing, copies, notes. */
+function ProposalRow({ n, dealName, open, read }: { n: ProspectNotification; dealName: string; open: () => void; read: () => void }) {
+  const p = n.proposal;
+  const lines: Array<[string, React.ReactNode]> = p
+    ? [
+        ['Products', p.products.map((k) => PRODUCTS[k]).join(', ')],
+        ...(p.communities.length
+          ? ([[
+              'Communities',
+              p.communities.map((c, i) => (
+                <span key={i} className="block">
+                  {c.name}: {CARE.filter((k) => c.beds[k]).map((k) => `${k.toUpperCase()} ${c.beds[k]}`).join(', ') || 'no beds'}
+                  {c.id == null ? <span className="text-[#1F5FB5]"> new</span> : c.changed ? <span className="text-[#1F5FB5]"> changed</span> : ''}
+                  {c.files.length ? ` · ${c.files.length} floor plan${c.files.length === 1 ? '' : 's'}` : ''}
+                </span>
+              )),
+            ]] as Array<[string, React.ReactNode]>)
+          : []),
+        ...(p.pricing ? ([['Pricing structure', PRICING[p.pricing]]] as Array<[string, React.ReactNode]>) : []),
+        ...(p.copies.length ? ([['Send a copy to', p.copies.map((c) => [c.name, c.title].filter(Boolean).join(', ') + (c.name || c.title ? ' · ' : '') + c.email).join('; ')]] as Array<[string, React.ReactNode]>) : []),
+      ]
+    : [];
+  const tag = <span className="ml-1 rounded-full bg-[#E4EFFD] px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[.4px] text-[#1F5FB5] align-middle">Prospect</span>;
+  return (
+    <li className="px-4 py-2.5 bg-[#F5F9FF]">
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 w-[22px] h-[22px] flex-shrink-0 rounded-full grid place-items-center text-[11px] bg-[#E4EFFD]" aria-hidden="true">📄</span>
+        <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
+          <b>{n.who}</b>
+          {tag} requested a proposal for <b>{dealName}</b>
+          <span className="block text-[11px] text-teton-ui-gray">{ago(n.createdAt)}</span>
+          {lines.length > 0 && (
+            <div className="mt-2 rounded-lg border border-teton-off-white border-l-[3px] border-l-[#1F5FB5] bg-white px-2.5 py-0.5">
+              {lines.map(([k, v], i) => (
+                <div key={k} className={`py-1.5 text-[12px] text-teton-dark-gray ${i ? 'border-t border-teton-off-white' : ''}`}>
+                  <b className="font-semibold text-teton-ink">{k}</b> · {v}
+                </div>
+              ))}
+            </div>
+          )}
+          {n.body && <p className="mt-1.5 rounded-lg border border-teton-off-white border-l-[3px] border-l-[#1F5FB5] bg-white px-2.5 py-1.5 text-[12.5px] text-teton-dark-gray whitespace-pre-wrap break-words">{n.body}</p>}
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button type="button" className="rounded-md bg-teton-ink px-2 py-0.5 text-[11px] font-semibold text-white hover:opacity-90" onClick={open}>
+              Open the deal ↗
+            </button>
+            <button type="button" className="rounded-md border border-teton-pale-gray bg-white px-2 py-0.5 text-[11px] font-medium text-teton-dark-gray hover:bg-teton-almost-white" onClick={read}>
+              Mark as read
             </button>
           </div>
         </div>

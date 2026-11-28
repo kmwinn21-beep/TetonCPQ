@@ -47,6 +47,7 @@ import { DealNavigator, PageDots } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
+import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
 
@@ -140,6 +141,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   // Edit Inputs or Edit Scope: the draft can change (the server checks what changed against what's allowed).
   const canEdit = access.inputs || access.scope;
   const agreement = useDealAgreement(initial.quoteId);
+  const proposalRequest = useDealProposalRequest(initial.quoteId);
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const lastSaved = useRef(JSON.stringify(initial.draft));
   // The draft revision this tab last saw; the server refuses saves based on an older one.
@@ -421,7 +423,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </button>
             )}
             <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} />
-            <DealLinkButtons quoteId={initial.quoteId} />
+            <DealLinkButtons quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
             {!noteOpen && (
               <>
                 {pending.length > 0 && (
@@ -474,6 +476,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
             <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
           )}
         </header>
+        <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
 
         {/* The inputs and the right panel share the room 1.75 : 1, so both widen when the menus collapse. */}

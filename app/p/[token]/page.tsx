@@ -15,7 +15,7 @@ export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
   const l = await linkByToken(await getDb(), params.token);
-  return { title: l ? `Proposal for ${l.dealName} — Teton` : 'Proposal — Teton', robots: { index: false, follow: false } };
+  return { title: l ? (l.content === 'room' ? `Deal room for ${l.dealName} — Teton` : `Proposal for ${l.dealName} — Teton`) : 'Proposal — Teton', robots: { index: false, follow: false } };
 }
 
 /**
@@ -29,12 +29,14 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const state = linkState(l);
   if (state !== 'ok') return <ProspectClosed reason={state} ownerName={l.ownerName} ownerEmail={l.ownerEmail} expiresOn={l.expiresOn} />;
   const who = await prospectSession(l);
-  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} />;
+  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} />;
 
   const v = await getVersion(db, l.versionId);
-  if (!v || !v.outputs) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
-  let lines = await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
-  if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
+  // Deal room only: no proposal, so the version (often the draft) needs no figures.
+  const roomOnly = l.content === 'room';
+  if (!v || (!v.outputs && !roomOnly)) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
+  let lines = roomOnly ? [] : await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
+  if (!lines.length && !roomOnly) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
   const custom = await getProposalCustomization(db, v.id);
   // The deal's owner and collaborators can look too; their visits aren't the prospect's.
   if (!who.team) {
@@ -43,7 +45,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   }
   const left = daysLeft(l.expiresOn);
   // Their access can hide the proposal (e.g. outside counsel a signatory invited sees the agreement only).
-  const hideProposal = !who.team && !(await prospectAccess(db, l.dealId, who.email)).showProposal;
+  const hideProposal = roomOnly || !v.outputs || (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showProposal);
   return (
     <ProspectView
       token={l.token}
@@ -53,6 +55,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       savedAt={v.savedAt}
       draft={hideProposal ? null : v.inputs}
       outputs={hideProposal ? null : v.outputs}
+      roomOnly={roomOnly}
       lines={hideProposal ? [] : lines}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}

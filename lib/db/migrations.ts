@@ -1173,4 +1173,28 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_agreement_mail ON agreement_mail(deal_id, email, status)`,
     ],
   },
+  {
+    id: 46,
+    name: 'deal room only links, proposal requests',
+    sql: [
+      // What a link shows: 'both' (proposal + deal room) or 'room' (the deal room only, no proposal yet). A room-only
+      // link still points at a version of the deal (the draft when nothing is saved), so floor plans and comments work.
+      `ALTER TABLE share_links ADD COLUMN content TEXT NOT NULL DEFAULT 'both'`,
+      // A prospect asking for a proposal from a room-only link. Never written to the deal: the owner is emailed and
+      // notified, and the deal page shows a banner until the proposal is shared (or marked sent).
+      `CREATE TABLE proposal_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        link_id INTEGER NOT NULL REFERENCES share_links(id),
+        email TEXT NOT NULL,
+        name TEXT,
+        payload TEXT NOT NULL DEFAULT '{}',
+        sent_at TEXT,
+        sent_by INTEGER REFERENCES users(id),
+        snoozed_until TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_proposal_requests ON proposal_requests(deal_id, sent_at)`,
+    ],
+  },
 ];

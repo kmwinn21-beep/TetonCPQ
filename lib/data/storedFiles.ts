@@ -31,11 +31,11 @@ async function row(db: Client, dealId: number, id: number) {
 }
 
 /** Start an upload: to R2 (a signed PUT URL for the browser) or to the database (how many chunks to send). */
-export async function startUpload(db: Client, dealId: number, f: { name?: unknown; mime?: unknown; size?: unknown }, userId: number): Promise<UploadPlan> {
+export async function startUpload(db: Client, dealId: number, f: { name?: unknown; mime?: unknown; size?: unknown }, userId: number | null, types: RegExp = FILE_TYPES): Promise<UploadPlan> {
   const name = String(f.name ?? '').replace(/[\\/\0]/g, '_').trim().slice(0, 160) || 'File';
   const mime = String(f.mime ?? '').toLowerCase() || 'application/octet-stream';
   const size = Number(f.size);
-  if (!FILE_TYPES.test(mime)) throw httpError('Upload a PDF, a slide deck or document, an image, or a video (MP4, MOV, WebM)', 400);
+  if (!types.test(mime)) throw httpError(types === FILE_TYPES ? 'Upload a PDF, a slide deck or document, an image, or a video (MP4, MOV, WebM)' : 'Upload a PDF or an image', 400);
   if (!Number.isFinite(size) || size <= 0) throw httpError('That file is empty', 400);
   if (size > maxFileSize()) throw httpError(`Files can be up to ${maxFileSize() / 1024 / 1024} MB${r2Configured() ? '' : ' (larger videos need Cloudflare R2 set up)'}`, 400);
   if (r2Configured()) {

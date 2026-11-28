@@ -4,7 +4,8 @@ import { idParam, jsonError } from '@/lib/db/server';
 import { requireApiUser } from '@/lib/auth/server';
 import { accessForQuote, need } from '@/lib/data/access';
 import { EMAIL_FROM } from '@/lib/email/send';
-import { dealOfQuote, getRoom } from '@/lib/data/dealRooms';
+import { dealOfQuote, getRoom, listResources } from '@/lib/data/dealRooms';
+import { emailConfig } from '@/lib/email/registry';
 import { getDealShareLink, revokeShareLink, saveShareLink, type ShareLinkInput } from '@/lib/data/shareLinks';
 
 /** The deal's shared link (null: none), for anyone who can open the deal. */
@@ -22,8 +23,15 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const preparedOn = v?.rows[0]?.saved_at ? String(v.rows[0].saved_at).slice(0, 10) : null;
     // The deal room is "active" when the link is on and its Resources tab is turned on.
     const d0 = await dealOfQuote(db, q);
-    const roomEnabled = link ? (await getRoom(db, d0.dealId, d0.ownerId)).enabled : false;
-    return NextResponse.json({ link, roomEnabled, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
+    const settings = await getRoom(db, d0.dealId, d0.ownerId);
+    const roomEnabled = link ? settings.enabled : false;
+    // For the dialog: whether each email is on, its wording (the preview), and what the deal room holds.
+    const [shareCfg, roomCfg] = await Promise.all([emailConfig(db, 'share'), emailConfig(db, 'room')]);
+    const resources = (await listResources(db, d0.dealId)).filter((x) => !x.hidden && x.kind !== 'floorplan').length;
+    const teton = new Set([settings.contactUserId, ...settings.team.map((t) => t.userId)].filter((x) => x != null)).size;
+    // Can the proposal go on the link? Only with a saved version.
+    const saved = await db.execute({ sql: "SELECT COUNT(*) AS n FROM quote_versions WHERE quote_id = ? AND status != 'draft'", args: [q] });
+    return NextResponse.json({ link, roomEnabled, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }
