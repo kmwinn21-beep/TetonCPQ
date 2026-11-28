@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Investment Unit Cards</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#FBF8F3; --ink:#16181D; --body:#3A3F47; --muted:#6E737B; --line:#ECE7DF; --coral:#D9553F; --night:#0F1720; --mint:#7FD8A6; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1000px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 34px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 820px; margin: 0; }
+  .intro b { color: #fff; }
+  .page { background: var(--cream); color: var(--ink); max-width: 8.5in; margin: 14px auto 0; padding: 36px 52px 44px; font-family: Figtree, Inter, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.25); }
+  .eyebrow { font-size: 11px; letter-spacing: 3px; font-weight: 800; color: var(--coral); text-transform: uppercase; margin: 0 0 8px; }
+  .eyebrow.gray { color: var(--muted); font-size: 10px; margin: 22px 0 10px; }
+  h1 { font-size: 34px; font-weight: 500; letter-spacing: -.8px; margin: 0; }
+  .lede { font-size: 14px; color: var(--body); margin: 10px 0 0; }
+  .bar { position: relative; display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; }
+  .vs { display: inline-flex; border-radius: 8px; background: rgba(15,23,32,.88); padding: 2px; font: 11px Inter, sans-serif; color: #fff; position: relative; }
+  .vs button { position: relative; z-index: 1; border: 0; background: none; color: #fff; font: inherit; padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: color .2s; white-space: nowrap; }
+  .vs button[aria-pressed=true] { color: var(--ink); font-weight: 500; }
+  .vs .thumb { position: absolute; top: 2px; bottom: 2px; border-radius: 6px; background: #fff; transition: left .25s ease, width .25s ease; }
+  .new { outline: 2px solid #F5B83D; outline-offset: 3px; }
+  .cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+  .uc { background: var(--night); color: #fff; border-radius: 14px; padding: 16px 16px 18px; }
+  .uc .k { font-size: 11px; letter-spacing: 2px; font-weight: 800; text-transform: uppercase; }
+  .uc .p { display: flex; align-items: baseline; gap: 8px; margin-top: 4px; min-height: 40px; flex-wrap: wrap; }
+  .uc .now { font-size: 30px; font-weight: 500; color: var(--mint); letter-spacing: -.8px; }
+  .uc .was { font-size: 18px; color: #8C939C; text-decoration: line-through; text-decoration-thickness: 1.5px; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .3s ease, opacity .3s ease; }
+  .showdisc .uc .was { max-width: 90px; opacity: 1; }
+  .uc .tag { font-size: 10.5px; font-weight: 700; color: #0F1720; background: var(--mint); border-radius: 99px; padding: 2px 7px; max-width: 0; opacity: 0; overflow: hidden; white-space: nowrap; transition: max-width .3s ease, opacity .3s ease; align-self: center; }
+  .showdisc .uc .tag { max-width: 120px; opacity: 1; }
+  .uc .f { font-size: 12px; font-weight: 600; margin-top: 2px; }
+  .uc .e { font-size: 11px; color: #C9CED6; margin-top: 4px; line-height: 1.45; }
+  .uc .c { font-size: 11px; color: var(--mint); margin-top: 6px; }
+  @media (prefers-reduced-motion: reduce) { .uc .was, .uc .tag, .vs .thumb { transition: none; } }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; }
+  .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 3px 0; }
+  .ctl { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; font-size: 12.5px; color: #C9CCD1; align-items: center; }
+  .ctl button { border: 1px solid #4A4F57; background: #1C1F24; color: #E9EAEC; border-radius: 8px; padding: 5px 10px; font: 500 12.5px Inter, sans-serif; cursor: pointer; }
+  .ctl button.on { background: #fff; color: var(--ink); }
+  @media (max-width: 720px) { .page { padding: 26px 16px 32px; } .cards { grid-template-columns: 1fr; } .bar { flex-direction: column; align-items: flex-start; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · The investment page, unit price cards</h2>
+  <p class="intro">Today the Installation and Additional sensors cards show list prices ($400, $300) even when the deal gives a pilot credit. The table under them already takes the credit off. In this version the cards show <b>what they actually pay</b> by default. A new <b>Prices</b> switch (yellow outline, it works) adds the original price, crossed out, right next to the discounted one.</p>
+  <div class="ctl">Preview the deal as:
+    <button class="on" data-d="all">All communities in the pilot (Heritage)</button>
+    <button data-d="mixed">Some communities in the pilot</button>
+    <button data-d="none">No credits</button>
+    <button data-d="disc">Pilot rate $75 (below $99)</button>
+  </div>
+
+  <div class="page" id="page">
+    <p class="eyebrow">The investment</p>
+    <h1>Post-Pilot Overview</h1>
+    <p class="lede">Cost breakdown of Teton post-pilot</p>
+    <div class="bar">
+      <p class="eyebrow gray">Unit prices</p>
+      <div class="vs new" id="vs" role="group" aria-label="Prices"><span class="thumb"></span><button aria-pressed="true" data-v="actual">Prices: Actual</button><button aria-pressed="false" data-v="disc">Show discount</button></div>
+    </div>
+    <div class="cards">
+      <div class="uc">
+        <div class="k">Recurring costs</div>
+        <div class="p"><span class="now">$99</span></div>
+        <div class="f">per bed · per month</div>
+        <div class="e">Monthly costs for Teton AI Resident Monitoring &amp; Fall Prevention/Detection</div>
+      </div>
+      <div class="uc">
+        <div class="k">Installation</div>
+        <div class="p"><span class="was" id="iWas">$400</span><span class="now" id="iNow">$200</span><span class="tag" id="iTag">50% pilot credit</span></div>
+        <div class="f">per bed · one-time</div>
+        <div class="e">Edge unit and a sensor for each resident, installed in each resident room</div>
+        <div class="c" id="iC">After the 50% pilot credit</div>
+      </div>
+      <div class="uc">
+        <div class="k">Additional sensors</div>
+        <div class="p"><span class="was" id="sWas">$300</span><span class="now" id="sNow">$150</span><span class="tag" id="sTag">50% pilot credit</span></div>
+        <div class="f">per sensor · one-time</div>
+        <div class="e">For rooms that need more sensors than residents (multiple bedrooms, living areas)</div>
+        <div class="c" id="sC">After the 50% pilot credit</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it works</h3>
+    <ul>
+      <li><b>Actual (default):</b> the big number is the price per unit after the pilot credit, taken from the same priced lines as the table below, so the card always agrees with the table ($200 × 421 = $84,200; $150 × 332 = $49,800). A small line under it says which credit was taken off.</li>
+      <li><b>Show discount:</b> the original price appears crossed out next to the discounted one, with a "50% pilot credit" tag. Switching animates.</li>
+      <li><b>Only some communities in the pilot:</b> the credit only applies at pilot sites, so the card shows the price range ("$200–$400") and the line says "50% credit at pilot sites". With the discount shown, the crossed-out list price sits beside the range.</li>
+      <li><b>No credits:</b> the cards show the price, and the switch is hidden because there's nothing to cross out.</li>
+      <li>The installation and sensor credits are separate settings, so each card uses its own percentage.</li>
+      <li>The switch sits with the page's other view switches: shown on hover in the editor, and also in the options panel. It's never printed.</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">Same cards on the pilot page (pilot calculations)</h2>
+  <p class="intro">On <b>The pilot</b> page the cards use the pilot's own numbers: the <b>pilot rate</b> for the pilot months, and installation and additional sensors <b>at the pilot sites</b> after their credits. These match the pilot table and the total pilot cost. Each page has its own Prices switch.</p>
+  <div class="page" id="ppage">
+    <p class="eyebrow">The pilot</p>
+    <h1>A 3-month pilot at 6 communities</h1>
+    <p class="lede">What the pilot costs, per unit</p>
+    <div class="bar">
+      <p class="eyebrow gray">Pilot unit prices</p>
+      <div class="vs new" id="pvs" role="group" aria-label="Prices"><span class="thumb"></span><button aria-pressed="true" data-v="actual">Prices: Actual</button><button aria-pressed="false" data-v="disc">Show discount</button></div>
+    </div>
+    <div class="cards">
+      <div class="uc">
+        <div class="k">Pilot fees</div>
+        <div class="p"><span class="was" id="pfWas"></span><span class="now" id="pfNow">$99</span><span class="tag" id="pfTag"></span></div>
+        <div class="f">per bed · per month · 3 months</div>
+        <div class="e" id="pfE">421 pilot beds: $41,679 / mo, $125,037 over the pilot</div>
+        <div class="c" id="pfC"></div>
+      </div>
+      <div class="uc">
+        <div class="k">Installation</div>
+        <div class="p"><span class="was" id="piWas">$400</span><span class="now" id="piNow">$200</span><span class="tag" id="piTag">50% pilot credit</span></div>
+        <div class="f">per bed · one-time</div>
+        <div class="e" id="piE">421 pilot beds: $84,200</div>
+        <div class="c" id="piC">After the 50% pilot credit</div>
+      </div>
+      <div class="uc">
+        <div class="k">Additional sensors</div>
+        <div class="p"><span class="was" id="psWas">$300</span><span class="now" id="psNow">$150</span><span class="tag" id="psTag">50% pilot credit</span></div>
+        <div class="f">per sensor · one-time</div>
+        <div class="e" id="psE">332 sensors at the pilot sites: $49,800</div>
+        <div class="c" id="psC">After the 50% pilot credit</div>
+      </div>
+    </div>
+  </div>
+  <div class="note">
+    <h3>Pilot page differences</h3>
+    <ul>
+      <li><b>Pilot fees</b> show the pilot rate. When it's below the subscription rate (e.g. a $75 pilot against $99), Show discount crosses out the $99 with a "pilot rate" tag. Heritage pilots at $99, so there's nothing to cross out.</li>
+      <li>Installation and sensors count only the pilot communities, so the price never shows a range here: the credit applies to every bed on this page.</li>
+      <li>A free pilot (100% credits, $0 pilot rate) shows <b>$0</b> on each card, with "Free during the pilot".</li>
+      <li>Under each price, a line gives the quantity and total, so the three cards add up to the pilot total ($259,037).</li>
+    </ul>
+  </div>
+</div>
+<script>
+const D = {
+  all: { i: ['$400', '$200', '50% pilot credit', 'After the 50% pilot credit'], s: ['$300', '$150', '50% pilot credit', 'After the 50% pilot credit'], sw: true,
+    pf: ['', '$99', '', '', '421 pilot beds: $41,679 / mo, $125,037 over the pilot'], pi: ['$400', '$200', '50% pilot credit', 'After the 50% pilot credit', '421 pilot beds: $84,200'], ps: ['$300', '$150', '50% pilot credit', 'After the 50% pilot credit', '332 sensors at the pilot sites: $49,800'], psw: true },
+  mixed: { i: ['$400', '$200–$400', '50% at pilot sites', '50% credit at pilot sites'], s: ['$300', '$150–$300', '50% at pilot sites', '50% credit at pilot sites'], sw: true,
+    pf: ['', '$99', '', '', '220 pilot beds: $21,780 / mo, $65,340 over the pilot'], pi: ['$400', '$200', '50% pilot credit', 'After the 50% pilot credit', '220 pilot beds: $44,000'], ps: ['$300', '$150', '50% pilot credit', 'After the 50% pilot credit', '178 sensors at the pilot sites: $26,700'], psw: true },
+  none: { i: ['', '$400', '', ''], s: ['', '$300', '', ''], sw: false,
+    pf: ['', '$99', '', '', '421 pilot beds: $41,679 / mo, $125,037 over the pilot'], pi: ['', '$400', '', '', '421 pilot beds: $168,400'], ps: ['', '$300', '', '', '332 sensors at the pilot sites: $99,600'], psw: false },
+  disc: { i: ['$400', '$200', '50% pilot credit', 'After the 50% pilot credit'], s: ['$300', '$150', '50% pilot credit', 'After the 50% pilot credit'], sw: true,
+    pf: ['$99', '$75', 'Pilot rate', 'Pilot rate, $99 once in service', '421 pilot beds: $31,575 / mo, $94,725 over the pilot'], pi: ['$400', '$200', '50% pilot credit', 'After the 50% pilot credit', '421 pilot beds: $84,200'], ps: ['$300', '$150', '50% pilot credit', 'After the 50% pilot credit', '332 sensors at the pilot sites: $49,800'], psw: true },
+};
+function wire(pageId, vsId) {
+  const page = document.getElementById(pageId), vs = document.getElementById(vsId), thumb = vs.querySelector('.thumb');
+  const place = () => { const on = vs.querySelector('[aria-pressed=true]'); thumb.style.left = on.offsetLeft + 'px'; thumb.style.width = on.offsetWidth + 'px'; };
+  vs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+    vs.querySelectorAll('button').forEach((o) => o.setAttribute('aria-pressed', String(o === b)));
+    page.classList.toggle('showdisc', b.dataset.v === 'disc'); place();
+  }));
+  window.addEventListener('resize', place); place();
+  return (on) => { vs.style.visibility = on ? 'visible' : 'hidden'; page.classList.toggle('showdisc', on && vs.querySelector('[aria-pressed=true]').dataset.v === 'disc'); };
+}
+const inv = wire('page', 'vs'), pil = wire('ppage', 'pvs');
+const put = (p, v) => { document.getElementById(p + 'Was').textContent = v[0]; document.getElementById(p + 'Now').textContent = v[1]; document.getElementById(p + 'Tag').textContent = v[2]; document.getElementById(p + 'C').textContent = v[3]; if (v[4] != null) document.getElementById(p + 'E').textContent = v[4]; };
+const set = (k) => { const d = D[k]; put('i', d.i); put('s', d.s); put('pf', d.pf); put('pi', d.pi); put('ps', d.ps); inv(d.sw); pil(d.psw); };
+document.querySelectorAll('.ctl button').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.ctl button').forEach((o) => o.classList.toggle('on', o === b)); set(b.dataset.d); }));
+set('all');
+</script>
+</body>
+</html>
