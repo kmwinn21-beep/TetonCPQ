@@ -4,13 +4,13 @@ import { prospectActor } from '@/lib/agreement/server';
 import { acceptTetonRound, addNote, agreementNotes, deleteUnsentRound, getAgreement, invite, removePerson, sendProspectRound } from '@/lib/data/agreementDocs';
 
 /** The agreement for the prospect: sent rounds (and theirs waiting), shared notes, people, and what they can do. */
-export async function GET(_req: Request, { params }: { params: { token: string } }) {
+export async function GET(req: Request, { params }: { params: { token: string } }) {
   try {
     const { db, l, actor, person, who } = await prospectActor(params.token);
     if (actor.level === 'none' && !who.team) return NextResponse.json({ access: false, tabs: { proposal: person.showProposal, resources: person.showResources } });
-    const view = await getAgreement(db, l.dealId, actor);
-    if (!view.rounds.some((r) => r.side === 'teton' && r.sent)) return NextResponse.json({ access: true, ready: false, me: actor, tabs: { proposal: person.showProposal, resources: person.showResources } });
-    return NextResponse.json({ access: true, ready: true, view, notes: await agreementNotes(db, l.dealId, actor), me: actor, team: !!who.team, tabs: { proposal: person.showProposal, resources: person.showResources } }, { headers: { 'cache-control': 'no-store' } });
+    const view = await getAgreement(db, l.dealId, actor, Number(new URL(req.url).searchParams.get('doc')) || null);
+    if (!view.documents.some((d) => d.started)) return NextResponse.json({ access: true, ready: false, me: actor, tabs: { proposal: person.showProposal, resources: person.showResources } });
+    return NextResponse.json({ access: true, ready: true, view, notes: await agreementNotes(db, l.dealId, actor, view.doc?.id ?? null), me: actor, team: !!who.team, tabs: { proposal: person.showProposal, resources: person.showResources } }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }
@@ -22,12 +22,13 @@ export async function POST(req: Request, { params }: { params: { token: string }
     const { db, l, actor, who } = await prospectActor(params.token);
     if (who.team) throw Object.assign(new Error('You’re viewing as the Teton team: open the agreement from the deal to work on it.'), { status: 403 });
     const b = (await req.json()) as Record<string, unknown>;
+    const docId = Number(b.docId) || null;
     switch (b.action) {
       case 'send':
-        await sendProspectRound(db, l.dealId, actor);
+        await sendProspectRound(db, l.dealId, actor, docId);
         break;
       case 'accept':
-        await acceptTetonRound(db, l.dealId, actor);
+        await acceptTetonRound(db, l.dealId, actor, docId);
         break;
       case 'note':
         await addNote(db, l.dealId, actor, b);
@@ -39,12 +40,13 @@ export async function POST(req: Request, { params }: { params: { token: string }
         await removePerson(db, l.dealId, actor, b.email);
         break;
       case 'deleteRound':
-        await deleteUnsentRound(db, l.dealId, actor);
+        await deleteUnsentRound(db, l.dealId, actor, docId);
         break;
       default:
         throw Object.assign(new Error('Unknown action'), { status: 400 });
     }
-    return NextResponse.json({ view: await getAgreement(db, l.dealId, actor), notes: await agreementNotes(db, l.dealId, actor) });
+    const view = await getAgreement(db, l.dealId, actor, docId);
+    return NextResponse.json({ view, notes: await agreementNotes(db, l.dealId, actor, view.doc?.id ?? null) });
   } catch (e) {
     return jsonError(e);
   }

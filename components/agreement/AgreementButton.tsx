@@ -7,10 +7,12 @@
  */
 import { useEffect, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
+import type { DocMeta } from '@/lib/data/agreementDocs';
 import { AgreementWorkspace } from './AgreementWorkspace';
+import { docState, shortName } from './DocSwitcher';
 
 interface Glance {
-  view: { status: string; turn: string; title: string | null; rounds: Array<{ no: number; side: string; sent: boolean; changes: Array<{ decision: string | null }> }> };
+  view: { status: string; turn: string; title: string | null; documents: DocMeta[]; rounds: Array<{ no: number; side: string; sent: boolean; changes: Array<{ decision: string | null }> }> };
   caps: { view: boolean; upload: boolean };
 }
 
@@ -32,20 +34,24 @@ export function AgreementButton({ quoteId, dealName }: { quoteId: number; dealNa
     if (params.get('agreement') === '1') setOpen(true);
   }, [params]);
   if (!g) return null;
-  const last = g.view.rounds[g.view.rounds.length - 1];
-  const toDecide = last && last.side === 'prospect' && last.sent ? last.changes.filter((c) => !c.decision).length : 0;
-  const started = g.view.rounds.length > 0;
-  const tone =
-    g.view.status === 'signed' || g.view.status === 'final'
-      ? 'bg-[#E3F4E8] text-[#1F6B3A]'
-      : g.view.status === 'with_teton'
-        ? 'bg-[#FDE3DD] text-[#B23A26]'
-        : started
-          ? 'bg-[#E8F1FD] text-[#1F5FB5]'
-          : 'bg-[#F1EEE8] text-teton-ui-gray';
-  const status = started ? g.view.turn : 'Not started';
-  // The round detail the panel used to show, now in the tooltip.
-  const detail = started ? `${g.view.title ? `${g.view.title} · ` : ''}Round ${last.no} · ${last.side === 'teton' ? 'Teton' : 'prospect'}${toDecide ? ` · ${toDecide} change${toDecide === 1 ? '' : 's'} to decide` : ''}` : 'No agreement rounds yet';
+  // The most urgent state across the needed documents: Teton's turn > with the prospect > final > signed.
+  const docs = g.view.documents.filter((d) => !d.skipped);
+  const states = docs.map((d) => ({ d, s: docState(d, 'team') }));
+  const started = docs.some((d) => d.started) || g.view.rounds.length > 0;
+  const mine = states.filter((x) => x.s.tone === 'turn');
+  const theirs = states.filter((x) => x.s.tone === 'other');
+  const finals = states.filter((x) => x.s.tone === 'done').length;
+  const signed = g.view.status === 'signed';
+  const tone = signed || (docs.length > 0 && finals === docs.length)
+    ? 'bg-[#E3F4E8] text-[#1F6B3A]'
+    : mine.length
+      ? 'bg-[#FDE3DD] text-[#B23A26]'
+      : started
+        ? 'bg-[#E8F1FD] text-[#1F5FB5]'
+        : 'bg-[#F1EEE8] text-teton-ui-gray';
+  const names = (xs: typeof states) => xs.map((x) => shortName(x.d)).join(' + ');
+  const status = !started ? 'Not started' : signed ? 'Signed' : mine.length ? `Your turn · ${names(mine)}` : theirs.length ? `With the prospect · ${names(theirs)}` : finals === docs.length ? 'Final: ready to sign' : `${finals} of ${docs.length} final`;
+  const detail = started ? states.map((x) => `${x.d.name}: ${x.s.label}`).join(' · ') : 'No agreement rounds yet';
   return (
     <>
       <button type="button" className="btn-secondary whitespace-nowrap inline-flex items-center gap-2" onClick={() => setOpen(true)} title={`Agreement: ${status} · ${detail}`} aria-label={`Agreement: ${status}`}>

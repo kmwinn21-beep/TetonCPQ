@@ -5,7 +5,8 @@ import { createClient, type Client } from '@libsql/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
 import { createDeal } from './quotes';
-import { acceptTetonRound, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, getAgreement, invite, markFinal, markSigned, prospectAccess, removePerson, roundFile, sendProspectRound, sendTetonRound, setPerson, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
+import { unzipSync } from 'fflate';
+import { acceptTetonRound, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
 import { acceptedText, parseDocx } from '@/lib/agreement/docx';
 import { del, h, ins, makeDocx, p, r } from '@/lib/agreement/testDocx';
 
@@ -16,10 +17,13 @@ let quoteId: number;
 let owner: number;
 const full = { view: true, upload: true, review: true, people: true, finish: true };
 let team: Extract<Actor, { kind: 'team' }>;
+const docs: { msa?: number; of?: number } = {};
+const msaId = () => docs.msa!;
 const signer: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'jordan@maple.test', name: 'Jordan Ortiz', level: 'lead', signatory: true };
 
 const draft = makeDocx([h('Master Services Agreement'), p(r('2. Term. The initial term is thirty-six (36) months.')), p(r('11. Governing law. Delaware.'))]);
 const redlines = makeDocx([h('Master Services Agreement'), p(r('2. Term. The initial term is '), del(1, 'Alex Smith', 'thirty-six (36)'), ins(2, 'Alex Smith', 'twenty-four (24)'), r(' months.')), p(r('11. Governing law. Ohio.'))]);
+const orderForm = makeDocx([h('Order Form'), p(r('Subscription: $36,000 per year.'))]);
 const response = makeDocx([h('Master Services Agreement'), p(r('2. Term. The initial term is thirty-six (36) months'), ins(3, 'Kevin Winn', ', with Fees fixed for the Initial Term'), r('.')), p(r('11. Governing law. Delaware.'))]);
 
 beforeAll(async () => {
@@ -52,6 +56,7 @@ describe('permissions', () => {
 describe('an agreement, round by round', () => {
   it('Teton uploads and sends a draft; the prospect sees nothing before it is sent', async () => {
     await uploadTetonRound(db, dealId, team, { name: 'MSA.docx', data: draft });
+    docs.msa = (await getAgreement(db, dealId, team)).documents[0].id;
     expect((await getAgreement(db, dealId, signer)).rounds).toEqual([]);
     await expect(uploadProspectRound(db, dealId, signer, { name: 'x.docx', data: redlines })).rejects.toThrow(/isn’t with you/);
     await sendTetonRound(db, dealId, team);
@@ -101,21 +106,54 @@ describe('an agreement, round by round', () => {
     expect(acceptedText(parseDocx(f.data).paragraphs[1])).toBe('2. Term. The initial term is thirty-six (36) months.');
   });
 
-  it('Teton uploads its response, sends it; the prospect accepts; it is marked final (clean file), then signed', async () => {
+  it('Teton uploads its response, sends it; the prospect accepts; the MSA is marked final (clean file, no version check)', async () => {
     await uploadTetonRound(db, dealId, team, { name: 'MSA - Teton response.docx', data: response });
     await sendTetonRound(db, dealId, team);
     expect((await getAgreement(db, dealId, signer)).rounds[1].changes[0].decision).toBe('rejected'); // now visible
     expect(await finalBlockers(db, dealId)).toEqual(['The prospect hasn’t accepted Teton’s latest round.']);
     await acceptTetonRound(db, dealId, signer);
     expect(await finalBlockers(db, dealId)).toEqual([]);
-    await expect(markFinal(db, dealId, team, {})).rejects.toThrow(/active version/);
-    await markFinal(db, dealId, team, { versionMatches: true });
-    const fin = parseDocx((await finalFile(db, dealId)).data);
+    await markFinal(db, dealId, team, {});
+    const fin = parseDocx((await finalFile(db, dealId, msaId())).data);
     expect(fin.changes).toEqual([]);
     expect(acceptedText(fin.paragraphs[1])).toBe('2. Term. The initial term is thirty-six (36) months, with Fees fixed for the Initial Term.');
+    // Signed waits for the Order Form.
+    await expect(markSigned(db, dealId, team)).rejects.toThrow(/Order Form isn’t final/);
+  });
+
+  it('documents: the Order Form has its own rounds; documents can be added, renamed, removed, skipped', async () => {
+    const v = await getAgreement(db, dealId, team);
+    expect(v.documents.map((d) => [d.name, d.label])).toEqual([['Master Services Agreement', 'Final'], ['Order Form', 'Not sent']]);
+    const of = v.documents[1].id;
+    docs.of = of;
+    await uploadTetonRound(db, dealId, team, { name: 'Order Form.docx', data: orderForm }, null, of);
+    const ofView = await getAgreement(db, dealId, team, of);
+    expect(ofView.rounds.map((r) => r.no)).toEqual([1]);
+    expect(ofView.doc).toMatchObject({ name: 'Order Form', kind: 'order_form' });
+    const baa = await addDocument(db, dealId, team, { name: 'BAA' });
+    await expect(addDocument(db, dealId, team, { name: 'baa' })).rejects.toThrow(/already/);
+    await renameDocument(db, dealId, team, baa, 'Business Associate Agreement');
+    await removeDocument(db, dealId, team, baa);
+    const pa = await addDocument(db, dealId, team, { name: 'Pilot addendum' });
+    await skipDocument(db, dealId, team, pa, true, 'Covered in the Order Form');
+    expect((await getAgreement(db, dealId, signer)).documents.map((d) => d.name)).toEqual(['Master Services Agreement', 'Order Form']);
+    await sendTetonRound(db, dealId, team, of);
+    await expect(removeDocument(db, dealId, team, of)).rejects.toThrow(/not needed/);
+    await acceptTetonRound(db, dealId, signer, of);
+    await expect(markFinal(db, dealId, team, {}, of)).rejects.toThrow(/active version/);
+    await markFinal(db, dealId, team, { versionMatches: true }, of);
+    const zip = unzipSync((await finalsZip(db, dealId)).data);
+    expect(Object.keys(zip).sort()).toEqual(['Master Services Agreement - final.docx', 'Order Form - final.docx']);
     await markSigned(db, dealId, team);
     expect((await db.execute({ sql: 'SELECT status FROM deals WHERE id = ?', args: [dealId] })).rows[0].status).toBe('won');
-    expect((await getAgreement(db, dealId, signer)).turn).toBe('Signed');
+    expect((await getAgreement(db, dealId, signer, of)).turn).toBe('Signed');
+    expect((await getAgreement(db, dealId, team)).signBlockers).toEqual(['The agreement is already signed.']);
+  });
+
+  it('default documents are a setting', async () => {
+    expect((await defaultDocs(db)).map((d) => d.name)).toEqual(['Master Services Agreement', 'Order Form']);
+    await saveDefaultDocs(db, owner, [{ kind: 'order_form', name: 'Order Form' }]);
+    expect((await defaultDocs(db)).map((d) => d.kind)).toEqual(['order_form']);
   });
 
   it('Teton manages people: levels, tabs; signatories stay lead; the signatory removes only people they invited', async () => {

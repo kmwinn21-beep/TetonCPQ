@@ -1,28 +1,41 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
-import { addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removePerson, reopen, saveSettings, sendTetonRound, setPerson } from '@/lib/data/agreementDocs';
+import type { Client } from '@libsql/client';
+import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendTetonRound, setPerson, skipDocument, type Actor } from '@/lib/data/agreementDocs';
+
+const docParam = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
+
+/** One document's view (the one asked for, else the first one needed) with its notes and what stands before final. */
+async function payload(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null) {
+  const view = await getAgreement(db, dealId, actor, docId);
+  const id = view.doc?.id ?? null;
+  const [notes, blockers] = await Promise.all([agreementNotes(db, dealId, actor, id), id ? finalBlockers(db, dealId, id) : Promise.resolve([])]);
+  return { view, notes, blockers, caps: actor.caps };
+}
 
 /** The agreement for Teton: rounds, changes, notes (Teton-only too), people, activity, and what this user can do. */
-export async function GET(_req: Request, { params }: { params: { id: string } }) {
+export async function GET(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, dealId, actor } = await teamActor(params.id);
-    const [view, notes, blockers] = await Promise.all([getAgreement(db, dealId, actor), agreementNotes(db, dealId, actor), finalBlockers(db, dealId)]);
+    const p = await payload(db, dealId, actor, docParam(new URL(req.url).searchParams.get('doc')));
     const shared = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM share_links WHERE deal_id = ? AND revoked_at IS NULL', args: [dealId] })).rows[0].n;
-    return NextResponse.json({ view, notes, blockers, caps: actor.caps, shared: Number(shared) > 0 }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json({ ...p, shared: Number(shared) > 0 }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }
 }
 
-/** Actions: send, decide, decideAll, note, final, reopen, signed, person, removePerson, settings, deleteRound. */
+/** Actions (docId: which document; none = the first needed): send, decide, decideAll, note, final, reopen, deleteRound;
+ * deal-wide: signed, person, removePerson, settings; documents: addDocument, renameDocument, skipDocument, removeDocument. */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, dealId, actor } = await teamActor(params.id);
     const b = (await req.json()) as Record<string, unknown>;
+    let docId = docParam(b.docId);
     switch (b.action) {
       case 'send':
-        await sendTetonRound(db, dealId, actor);
+        await sendTetonRound(db, dealId, actor, docId);
         break;
       case 'decide':
         await decideChange(db, dealId, actor, Number(b.changeId), b.decision ?? null);
@@ -34,10 +47,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await addNote(db, dealId, actor, b);
         break;
       case 'final':
-        await markFinal(db, dealId, actor, { versionMatches: b.versionMatches });
+        await markFinal(db, dealId, actor, { versionMatches: b.versionMatches }, docId);
         break;
       case 'reopen':
-        await reopen(db, dealId, actor);
+        await reopen(db, dealId, actor, docId);
         break;
       case 'signed':
         await markSigned(db, dealId, actor);
@@ -52,13 +65,25 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await saveSettings(db, dealId, actor, (b.settings ?? {}) as Record<string, unknown>);
         break;
       case 'deleteRound':
-        await deleteUnsentRound(db, dealId, actor);
+        await deleteUnsentRound(db, dealId, actor, docId);
+        break;
+      case 'addDocument':
+        docId = await addDocument(db, dealId, actor, { name: b.name, kind: b.kind });
+        break;
+      case 'renameDocument':
+        await renameDocument(db, dealId, actor, Number(b.docId), b.name);
+        break;
+      case 'skipDocument':
+        await skipDocument(db, dealId, actor, Number(b.docId), b.skip === true, b.note);
+        break;
+      case 'removeDocument':
+        await removeDocument(db, dealId, actor, Number(b.docId));
+        docId = null;
         break;
       default:
         throw Object.assign(new Error('Unknown action'), { status: 400 });
     }
-    const [view, notes, blockers] = await Promise.all([getAgreement(db, dealId, actor), agreementNotes(db, dealId, actor), finalBlockers(db, dealId)]);
-    return NextResponse.json({ view, notes, blockers, caps: actor.caps });
+    return NextResponse.json(await payload(db, dealId, actor, docId));
   } catch (e) {
     return jsonError(e);
   }

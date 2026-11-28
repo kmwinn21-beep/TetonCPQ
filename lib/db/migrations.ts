@@ -997,4 +997,73 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE quote_versions ADD COLUMN draft_tab TEXT`,
     ],
   },
+  {
+    id: 41,
+    name: 'agreement documents',
+    sql: [
+      // Several documents per deal's agreement (MSA, Order Form, any other), each with its own rounds, turn and final.
+      // agreement_docs stays the deal-level record: who can invite, and signed (once every needed document is final).
+      `CREATE TABLE agreement_documents (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agreement_id INTEGER NOT NULL REFERENCES agreement_docs(id),
+        kind TEXT NOT NULL DEFAULT 'other',
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        skipped INTEGER NOT NULL DEFAULT 0,
+        skip_note TEXT,
+        status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('draft','with_prospect','with_teton','final')),
+        title TEXT,
+        prospect_accepted_round INTEGER,
+        prospect_accepted_by TEXT,
+        prospect_accepted_at TEXT,
+        final_file_id INTEGER REFERENCES stored_files(id),
+        finalized_by INTEGER REFERENCES users(id),
+        finalized_at TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_agreement_documents ON agreement_documents(agreement_id, position)`,
+      // Existing agreements become the deal's MSA (same id, so rounds, notes and events point at it), with an Order Form beside it.
+      `INSERT INTO agreement_documents (id, agreement_id, kind, name, position, status, title, prospect_accepted_round, prospect_accepted_by, prospect_accepted_at, final_file_id, finalized_by, finalized_at, created_at, updated_at)
+        SELECT id, id, 'msa', 'Master Services Agreement', 0, CASE WHEN status = 'signed' THEN 'final' ELSE status END, title, prospect_accepted_round, prospect_accepted_by, prospect_accepted_at, final_file_id, finalized_by, finalized_at, created_at, updated_at FROM agreement_docs`,
+      `INSERT INTO agreement_documents (agreement_id, kind, name, position) SELECT id, 'order_form', 'Order Form', 1 FROM agreement_docs`,
+      // Rounds are numbered per document: rebuilt with document_id and UNIQUE (document_id, no). Changes and notes
+      // reference agreement_rounds by name. Foreign keys are checked at commit, once the rows are back under that name.
+      `PRAGMA defer_foreign_keys = ON`,
+      `CREATE TABLE agreement_rounds_copy AS SELECT * FROM agreement_rounds`,
+      `DROP TABLE agreement_rounds`,
+      `CREATE TABLE agreement_rounds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agreement_id INTEGER NOT NULL REFERENCES agreement_docs(id),
+        document_id INTEGER REFERENCES agreement_documents(id),
+        no INTEGER NOT NULL,
+        side TEXT NOT NULL CHECK (side IN ('teton','prospect')),
+        file_id INTEGER NOT NULL REFERENCES stored_files(id),
+        file_name TEXT NOT NULL,
+        doc_json TEXT NOT NULL,
+        note TEXT,
+        uploaded_by INTEGER REFERENCES users(id),
+        uploaded_email TEXT,
+        uploaded_name TEXT,
+        sent_at TEXT,
+        sent_by_email TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (document_id, no)
+      )`,
+      `INSERT INTO agreement_rounds (id, agreement_id, document_id, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name, sent_at, sent_by_email, created_at)
+        SELECT id, agreement_id, agreement_id, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name, sent_at, sent_by_email, created_at FROM agreement_rounds_copy`,
+      `DROP TABLE agreement_rounds_copy`,
+      `ALTER TABLE agreement_notes ADD COLUMN document_id INTEGER REFERENCES agreement_documents(id)`,
+      `UPDATE agreement_notes SET document_id = agreement_id`,
+      `ALTER TABLE agreement_events ADD COLUMN document_id INTEGER REFERENCES agreement_documents(id)`,
+      `UPDATE agreement_events SET document_id = agreement_id`,
+      // Settings that aren't prices (the default documents of a new deal's agreement, for now).
+      `CREATE TABLE app_settings (
+        key TEXT PRIMARY KEY,
+        value TEXT NOT NULL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+    ],
+  },
 ];

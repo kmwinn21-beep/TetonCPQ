@@ -4,12 +4,14 @@
  * The Agreement tab on the shared link: rounds, people and files on the left; the round's document and Teton's replies
  * on the right; a line on top saying whose turn it is. What someone can do depends on their level: view (read and
  * download), comment, redline (upload a redlined Word file), lead reviewer (send it to Teton, accept Teton's changes).
- * Signatories are lead reviewers and can invite reviewers when Teton allows it.
+ * Signatories are lead reviewers and can invite reviewers when Teton allows it. Several documents (MSA, Order Form):
+ * a switcher on top; each moves on its own. After Teton responds, a summary lists what it did with their changes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import type { AgreementView, Level, NoteView, RoundView } from '@/lib/data/agreementDocs';
+import { DocSwitcher, docNeedingYou, shortName } from '@/components/agreement/DocSwitcher';
 import { ChangeText, DocView, kindLabel } from '@/components/agreement/DocView';
 
 export interface AgreementTabData {
@@ -22,18 +24,43 @@ export interface AgreementTabData {
   tabs: { proposal: boolean; resources: boolean };
 }
 
-/** The tab's data (loaded once; refreshed after each action). */
+/** The tab's data for one document (loaded once; refreshed after each action). Opens on ?doc=, else the one waiting for them. */
 export function useAgreementTab(token: string) {
   const [data, setData] = useState<AgreementTabData | null>(null);
+  const doc = useRef<number | null>(null);
+  const fetchDoc = useCallback(
+    async (id: number | null) => {
+      const r = await fetch(`/api/share/${token}/agreement-doc${id ? `?doc=${id}` : ''}`, { cache: 'no-store' });
+      if (!r.ok) return null;
+      const j = (await r.json()) as AgreementTabData;
+      doc.current = j.view?.doc?.id ?? id;
+      return j;
+    },
+    [token],
+  );
   const load = useCallback(async () => {
-    const r = await fetch(`/api/share/${token}/agreement-doc`, { cache: 'no-store' });
-    if (!r.ok) return setData({ access: false, tabs: { proposal: true, resources: true } });
-    setData((await r.json()) as AgreementTabData);
-  }, [token]);
+    const j = await fetchDoc(doc.current);
+    setData(j ?? { access: false, tabs: { proposal: true, resources: true } });
+  }, [fetchDoc]);
+  const pick = useCallback(
+    async (id: number) => {
+      const j = await fetchDoc(id);
+      if (j) setData(j);
+    },
+    [fetchDoc],
+  );
   useEffect(() => {
-    void load();
-  }, [load]);
-  return { data, load, ready: !!data?.ready };
+    void (async () => {
+      const fromUrl = Number(new URLSearchParams(window.location.search).get('doc')) || null;
+      let j = await fetchDoc(fromUrl);
+      if (j?.view && !fromUrl) {
+        const want = docNeedingYou(j.view.documents, 'prospect');
+        if (want && want !== j.view.doc?.id) j = (await fetchDoc(want)) ?? j;
+      }
+      setData(j ?? { access: false, tabs: { proposal: true, resources: true } });
+    })();
+  }, [fetchDoc]);
+  return { data, load, pick, ready: !!data?.ready };
 }
 export type AgreementTab = ReturnType<typeof useAgreementTab>;
 
@@ -67,7 +94,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
     setBusy(true);
     setErr(null);
     try {
-      const r = await fetch(`/api/share/${token}/agreement-doc`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const r = await fetch(`/api/share/${token}/agreement-doc`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docId: v.doc?.id ?? null, ...body }) });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Something went wrong');
       await a.load();
@@ -83,7 +110,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
     setBusy(true);
     setErr(null);
     try {
-      const r = await fetch(`/api/share/${token}/agreement-doc/upload?name=${encodeURIComponent(f.name)}`, { method: 'POST', body: f });
+      const r = await fetch(`/api/share/${token}/agreement-doc/upload?name=${encodeURIComponent(f.name)}${v.doc ? `&doc=${v.doc.id}` : ''}`, { method: 'POST', body: f });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Couldn’t upload that file');
       await a.load();
@@ -96,21 +123,38 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
     }
   }
 
-  const status = !live
+  const name = v.doc?.name ?? 'agreement';
+  const short = v.doc ? shortName(v.doc) : 'agreement';
+  const started = v.rounds.some((r) => r.side === 'teton' && r.sent);
+  // What Teton did with their last round (shown once Teton's response to it is out).
+  const answered = last?.side === 'teton' && last.sent ? [...v.rounds].reverse().find((r) => r.side === 'prospect' && r.sent && r.no < last.no) ?? null : null;
+  const tally = answered ? { accepted: answered.changes.filter((c) => c.decision === 'accepted').length, rejected: answered.changes.filter((c) => c.decision === 'rejected').length, edits: last!.changes.length } : null;
+  const status = !started
+    ? { title: `Teton is preparing the ${name}`, body: 'You’ll get an email when it’s ready to review.' }
+    : !live
     ? v.status === 'signed'
       ? { title: 'Signed', body: 'Thank you. The final agreement is below.' }
-      : { title: 'The agreement is final', body: 'Teton is sending it for signature. You can download the final copy.' }
+      : { title: `The ${name} is final`, body: v.documents.length > 1 ? 'Teton sends everything for signature once every document is final. You can download the final copy.' : 'Teton is sending it for signature. You can download the final copy.' }
     : draft
       ? { title: 'Your redlines are ready to send', body: me.level === 'lead' ? 'Send them to Teton, or upload a newer file to replace them.' : 'A lead reviewer sends them to Teton.' }
       : myTurn
-        ? { title: last?.side === 'teton' && last.no > 1 ? 'Your turn: Teton responded to your redlines' : 'Your turn: review Teton’s draft', body: canUpload ? 'Download the Word file, redline it with Track Changes on, and upload it here. Or accept Teton’s changes if they’re all fine.' : 'Download and read it; your reviewers upload redlines.' }
-        : { title: 'With Teton', body: v.prospectAccepted ? 'You accepted Teton’s changes. Teton will prepare the final agreement.' : 'Teton is reviewing your redlines.' };
+        ? {
+            title: answered ? `Your turn: Teton responded to your round ${answered.no}` : `Your turn: review Teton’s ${short}`,
+            body: `${tally ? `${tally.accepted} of your changes accepted, ${tally.rejected} not accepted, ${tally.edits} Teton edit${tally.edits === 1 ? '' : 's'}. ` : ''}${canUpload ? `Download the Word file, redline it with Track Changes on, and upload it here. Or accept the ${short} as it is.` : 'Download and read it; your reviewers upload redlines.'}`,
+          }
+        : { title: `With Teton: they’re reviewing your ${short}`, body: v.prospectAccepted ? `You accepted Teton’s ${short}. Teton will mark it final.` : 'You’ll get an email when Teton responds. You can still read and comment.' };
   const changesOf = (r: RoundView) => r.changes;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[270px_minmax(0,1fr)] min-h-[calc(100vh-60px)] bg-[#F7F4EE]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="min-h-[calc(100vh-60px)] bg-[#F7F4EE]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    {v.documents.length > 1 && (
+      <div className="flex px-4 sm:px-5 pt-3">
+        <DocSwitcher docs={v.documents} current={v.doc?.id ?? null} onPick={(id) => void a.pick(id).then(() => (setRoundId(null), setSel(null), setErr(null)))} side="prospect" />
+      </div>
+    )}
+    <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[270px_minmax(0,1fr)]">
       <aside className="border-b md:border-b-0 md:border-r border-[#E7E2D9] p-3.5 flex flex-col gap-2">
-        <Eb>Rounds</Eb>
+        <Eb>Rounds{v.documents.length > 1 ? ` · ${short}` : ''}</Eb>
         <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible no-scrollbar">
           {[...v.rounds].reverse().map((r) => (
             <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setSel(null))} className={`flex-shrink-0 text-left rounded-xl bg-white border px-3 py-2.5 min-w-[180px] md:min-w-0 ${round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
@@ -136,8 +180,8 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
           </a>
         )}
         {v.final && (
-          <a href={`/api/share/${token}/agreement-doc/file?final=1`} className="rounded-xl bg-white border border-[#CFE8D7] px-3 py-2.5 text-[12.5px] hover:bg-[#F4FBF6]">
-            <b className="block text-[#1F6B3A]">⤓ Final agreement</b>
+          <a href={`/api/share/${token}/agreement-doc/file?final=1${v.doc ? `&doc=${v.doc.id}` : ''}`} className="rounded-xl bg-white border border-[#CFE8D7] px-3 py-2.5 text-[12.5px] hover:bg-[#F4FBF6]">
+            <b className="block text-[#1F6B3A]">⤓ Final {short}</b>
             <small className="text-teton-ui-gray">Clean Word file</small>
           </a>
         )}
@@ -151,8 +195,8 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
         )}
       </aside>
       <main className="p-4 sm:p-6 min-w-0">
-        <p className="text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#E8664A]">Agreement</p>
-        <h2 className="text-[20px] font-semibold">{v.title || 'Agreement'}</h2>
+        <p className="text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#E8664A]">Agreement{v.documents.length > 1 ? ` · ${name}` : ''}</p>
+        <h2 className="text-[20px] font-semibold">{v.title || name}</h2>
         <div className="mt-3 mb-4 flex flex-wrap items-center gap-2.5 rounded-xl bg-white border border-[#E7E2D9] px-3.5 py-3 shadow-[inset_4px_0_0_#E8664A]">
           <div className="flex-1 min-w-[220px] text-[12.5px] text-teton-dark-gray">
             <b className="block text-[13.5px] text-teton-ink">{status.title}</b>
@@ -160,14 +204,16 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
           </div>
           {draft && me.level === 'lead' && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => void act({ action: 'send' })}>Send redlines to Teton →</button>}
           {draft && (me.level === 'redline' || me.level === 'lead') && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm('Remove your uploaded redlines? They haven’t been sent.') && void act({ action: 'deleteRound' })}>Remove</button>}
-          {canAccept && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => window.confirm('Accept Teton’s changes as they are? Teton will then prepare the final agreement.') && void act({ action: 'accept' })}>Accept Teton’s changes</button>}
+          {canAccept && <button type="button" disabled={busy} className="btn-primary text-sm max-sm:w-full" onClick={() => window.confirm(`Accept Teton’s ${short} as it is? Teton will then mark it final.`) && void act({ action: 'accept' })}>Accept Teton’s {short}</button>}
+          {canUpload && !draft && <button type="button" disabled={busy} className="btn-secondary text-sm max-sm:w-full" onClick={() => fileRef.current?.click()}>⤒ Upload a redlined file</button>}
         </div>
         {err && <p role="alert" className="mb-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C]">{err}</p>}
         {d.team && <p className="mb-3 rounded-lg bg-[#EEF5FE] px-3 py-2 text-[12.5px] text-[#1F4F96]">You’re viewing as the Teton team: this is what the prospect sees. Work on the agreement from the deal page.</p>}
         {round && (
           <div className="grid grid-cols-[minmax(0,1fr)] lg:grid-cols-[minmax(0,1fr)_320px] gap-4">
             <DocView paragraphs={round.doc.paragraphs} partOf={round.doc.partOf} changes={changesOf(round)} selected={sel} onSelect={setSel} />
-            <div className="flex flex-col gap-2.5">
+            <div className="flex flex-col gap-2.5 max-lg:order-first">
+              {answered && round.id === last?.id && <TetonDid answered={answered} edits={last.changes.length} notes={notes} />}
               {changesOf(round).map((c, i) => {
                 const cn = notes.filter((n) => n.changeId === c.id);
                 return (
@@ -193,7 +239,45 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
           </div>
         )}
       </main>
+    </div>
       {inviting && <InviteDialog token={token} settings={v.settings} onClose={() => setInviting(false)} onDone={() => (setInviting(false), void a.load())} />}
+    </div>
+  );
+}
+
+/** "What Teton did with your changes": each change in their last round, and Teton's own edits in its response. */
+function TetonDid({ answered, edits, notes }: { answered: RoundView; edits: number; notes: NoteView[] }) {
+  const [open, setOpen] = useState(true);
+  const label = (c: RoundView['changes'][number]) => (c.inserted || c.deleted).replace(/\s+/g, ' ').trim();
+  return (
+    <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((x) => !x)} className="w-full flex items-center text-left min-h-[32px]">
+        <span className="flex-1 text-[10.5px] font-extrabold uppercase tracking-[.8px] text-teton-ui-gray">What Teton did with your changes</span>
+        <span aria-hidden="true" className={`text-teton-ui-gray transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>⌄</span>
+      </button>
+      <Collapse open={open}>
+        <ol className="mt-1 space-y-1.5">
+          {answered.changes.map((c, i) => {
+            const note = [...notes].reverse().find((n) => n.changeId === c.id && n.team);
+            return (
+              <li key={c.id} className="flex items-start gap-2 text-[12.5px]">
+                <span className={`mt-px inline-grid place-items-center w-5 h-5 shrink-0 rounded-full text-[10px] font-extrabold text-white ${c.decision === 'accepted' ? 'bg-[#1F6B3A]' : c.decision === 'rejected' ? 'bg-[#8A919C]' : 'bg-[#C9C2B6]'}`}>{i + 1}</span>
+                <span className="min-w-0 flex-1">
+                  <span className={`block truncate ${c.decision === 'rejected' ? 'line-through text-teton-ui-gray' : ''}`}>{label(c) || kindLabel(c.kind)}</span>
+                  <small className={`font-semibold ${c.decision === 'accepted' ? 'text-[#1F6B3A]' : 'text-teton-ui-gray'}`}>{c.decision === 'accepted' ? 'Accepted' : c.decision === 'rejected' ? `Not accepted${note ? ' · see Teton’s note' : ''}` : 'Not decided'}</small>
+                  {c.decision === 'rejected' && note && <small className="block text-[11.5px] text-[#163F78]">“{note.body}”</small>}
+                </span>
+              </li>
+            );
+          })}
+          {edits > 0 && (
+            <li className="flex items-start gap-2 text-[12.5px]">
+              <span className="mt-px inline-grid place-items-center w-5 h-5 shrink-0 rounded-full bg-[#5B3FA8] text-[10px] font-extrabold text-white">+</span>
+              <span><span className="block">{edits} edit{edits === 1 ? '' : 's'} by Teton in this round</span><small className="font-semibold text-[#5B3FA8]">Teton edit{edits === 1 ? '' : 's'} · marked in the document</small></span>
+            </li>
+          )}
+        </ol>
+      </Collapse>
     </div>
   );
 }

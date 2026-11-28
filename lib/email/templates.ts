@@ -317,3 +317,132 @@ export function agreementEmail(i: AgreementEmailInput) {
   ].join('\n');
   return { subject: `${i.who} requested the agreement: ${i.dealName}`, html, text };
 }
+
+// ---------------------------------------------------------------- to the prospect: agreement documents
+
+/** One document as an agreement email lists it. */
+export interface AgreementEmailDoc {
+  name: string;
+  /** The round the email is about (null: none yet). */
+  round: number | null;
+  /** The line under the name ("Round 1 · ready for your review", "Still with Teton · we’ll email you when it’s ready"). */
+  detail: string;
+  /** The pill: whose turn it is, or final. */
+  pill?: { text: string; tone: 'turn' | 'teton' | 'final' } | null;
+  /** "Teton responded": what happened to their changes. */
+  tally?: { accepted: number; rejected: number; edits: number } | null;
+  /** Their changes Teton didn't accept, with the note Teton shared on each (Teton-only notes never). */
+  notAccepted?: Array<{ text: string; note: string | null }>;
+  /** It's answered in this email (others are listed for the full picture, quieter). */
+  answered?: boolean;
+}
+
+/** "the Master Services Agreement and the Order Form" */
+export const docList = (names: string[]) => (names.length <= 1 ? `the ${names[0] ?? 'agreement'}` : `the ${names.slice(0, -1).join(', the ')} and the ${names[names.length - 1]}`);
+const shortDoc = (n: string) => (/^master services agreement$/i.test(n) ? 'MSA' : n);
+
+export interface AgreementDocsEmailInput {
+  kind: 'sent' | 'responded';
+  baseUrl: string;
+  /** Opens their shared link on the Agreement tab. */
+  url: string;
+  first: string | null;
+  repName: string;
+  dealName: string;
+  docs: AgreementEmailDoc[];
+  /** The opening line, with {first name} (null: the default). */
+  intro?: string | null;
+  /** A note from the rep, shown as a quote above the button. */
+  note?: string | null;
+  /** The subject (null: the default). */
+  subject?: string | null;
+  /** View-only people get "Review" without the two-ways note. */
+  viewer?: boolean;
+  marks?: boolean;
+}
+
+/** The default subject and opening line (the rep can change both before sending). */
+export function agreementDocsDefaults(i: Pick<AgreementDocsEmailInput, 'kind' | 'repName' | 'docs'>): { subject: string; intro: string } {
+  const answered = i.docs.filter((d) => d.answered !== false);
+  const names = answered.map((d) => d.name);
+  const rep = firstWord(i.repName) || 'Teton';
+  if (i.kind === 'sent') {
+    return {
+      subject: `Your agreement with Teton is ready to review: ${answered.map((d) => shortDoc(d.name)).join(' and ')}`,
+      intro: `Hi {first name}, ${rep} sent ${docList(names)} for your review.${names.length > 1 ? ' Each one moves on its own: you can accept one and redline the other.' : ''}`,
+    };
+  }
+  const one = answered.length === 1 ? answered[0] : null;
+  return {
+    subject: `Teton responded to your ${answered.map((d) => shortDoc(d.name)).join(' and ')} changes`,
+    intro: one && one.round ? `Hi {first name}, ${rep} reviewed the ${one.name} you sent (round ${one.round - 1}). Here’s where it stands.` : `Hi {first name}, ${rep} reviewed the changes you sent on ${docList(names)}. Here’s where they stand.`,
+  };
+}
+
+export function agreementDocsEmail(i: AgreementDocsEmailInput) {
+  const d0 = agreementDocsDefaults(i);
+  const lede = (i.intro?.trim() || d0.intro).replace(/\{first name\}/gi, i.first ?? 'there');
+  const subject = i.subject?.trim() || d0.subject;
+  const note = i.note?.trim();
+  const rep = firstWord(i.repName) || 'Teton';
+  const pillHtml = (p: NonNullable<AgreementEmailDoc['pill']>) => {
+    const [bg, fg] = p.tone === 'turn' ? ['#FDE3DD', '#B23A26'] : p.tone === 'final' ? ['#DDF3E5', '#256B41'] : ['#EEF5FE', C.blue];
+    return `<span style="display:inline-block;background:${bg};color:${fg};border-radius:999px;padding:3px 9px;font:600 11.5px ${FONT};white-space:nowrap">${esc(p.text)}</span>`;
+  };
+  const chip = (n: number, t: string, bg: string, fg: string) => `<span style="display:inline-block;background:${bg};color:${fg};border-radius:8px;padding:4px 9px;margin:6px 6px 0 0;font:600 12px ${FONT}">${n} ${esc(t)}</span>`;
+  const rows = i.docs
+    .map((d, k) => {
+      const quiet = d.answered === false;
+      const tally = d.tally ? `<div>${chip(d.tally.accepted, 'accepted', '#DDF3E5', '#256B41')}${chip(d.tally.rejected, 'not accepted', '#F8E1DC', '#9A2E1C')}${chip(d.tally.edits, d.tally.edits === 1 ? 'Teton edit' : 'Teton edits', '#EDE7FA', '#5B3FA8')}</div>` : '';
+      const list = d.notAccepted?.length
+        ? `<div style="margin-top:9px;font:400 13px/1.55 ${FONT};color:#3A3F47">${d.notAccepted
+            .slice(0, 3)
+            .map((x) => `<div style="padding-top:4px">Not accepted: <span style="text-decoration:line-through;color:#9A2E1C">${esc(x.text)}</span>${x.note ? `. <span style="color:${C.body}">${esc(rep)}’s note: “${esc(x.note)}”</span>` : ''}</div>`)
+            .join('')}${d.notAccepted.length > 3 ? `<div style="padding-top:4px;color:${C.muted}">and ${d.notAccepted.length - 3} more</div>` : ''}</div>`
+        : '';
+      return `<tr><td style="padding:13px 16px;${k ? `border-top:1px solid ${C.line};` : ''}font:400 13px/1.5 ${FONT};color:${quiet ? C.muted : '#3A3F47'}">
+        <div style="font:600 14.5px ${FONT};color:${quiet ? '#5A6270' : C.ink}">${esc(d.name)}</div><div>${esc(d.detail)}</div>${tally}${list}</td>
+        <td align="right" style="padding:13px 16px;${k ? `border-top:1px solid ${C.line};` : ''}vertical-align:top">${d.pill ? pillHtml(d.pill) : ''}</td></tr>`;
+    })
+    .join('');
+  const table = box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px">${rows}</table>`);
+  const noteHtml = note ? box(`<div${i.marks ? ' data-part="note"' : ''} style="background:#FBF8F3;border-left:3px solid ${C.coral};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">A note from ${esc(rep)}</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(note)}</div></div>`, 14) : '';
+  const turn = i.docs.find((d) => d.answered !== false && d.pill?.tone === 'turn');
+  const how = i.viewer
+    ? null
+    : i.kind === 'sent'
+      ? `<b style="color:${C.ink}">Two ways to respond.</b> Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.`
+      : turn
+        ? `<b style="color:${C.ink}">Happy with it?</b> Click <b style="color:${C.ink}">Accept Teton’s ${esc(turn.name)}</b> on the Agreement tab. Otherwise download round ${turn.round ?? ''}, make your changes in Word and upload it.`
+        : null;
+  const heading = i.kind === 'sent' ? (i.docs.filter((d) => d.answered !== false).length > 1 ? 'Your agreement documents are ready' : `Your ${shortDoc(i.docs[0]?.name ?? 'agreement')} is ready`) : 'Teton responded to your changes';
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: lede,
+    eyebrow: `Agreement · ${i.dealName}`,
+    heading,
+    lede,
+    body: table + noteHtml,
+    cta: { label: i.viewer ? 'Review the agreement' : i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response', url: i.url },
+    after: how ? accessNote([how]) : '',
+    sentBy: i.repName,
+    marks: i.marks,
+    footer: `You’re getting this because you have access to ${esc(i.dealName)}’s agreement with Teton.<br>Questions? Reply to this email to reach ${esc(rep)}.`,
+  });
+  const text = [
+    lede,
+    '',
+    ...i.docs.flatMap((d) => [
+      `${d.name}: ${d.detail}${d.pill ? ` (${d.pill.text})` : ''}`,
+      ...(d.tally ? [`  ${d.tally.accepted} accepted, ${d.tally.rejected} not accepted, ${d.tally.edits} Teton edit${d.tally.edits === 1 ? '' : 's'}`] : []),
+      ...(d.notAccepted ?? []).slice(0, 3).map((x) => `  Not accepted: ${x.text}${x.note ? ` (${rep}’s note: “${x.note}”)` : ''}`),
+    ]),
+    ...(note ? ['', `A note from ${rep}:`, note] : []),
+    '',
+    `${i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response'}: ${i.url}`,
+    ...(how ? ['', how.replace(/<[^>]+>/g, '')] : []),
+    '',
+    `Sent by ${i.repName} · Teton`,
+  ].join('\n');
+  return { subject, html, text };
+}

@@ -38,6 +38,13 @@ export function docxResponse(f: { name: string; data: Uint8Array }) {
   });
 }
 
+/** A zip as a download. */
+export function zipResponse(f: { name: string; data: Uint8Array }) {
+  return new Response(new Blob([f.data as BlobPart]), {
+    headers: { 'content-type': 'application/zip', 'content-disposition': `attachment; filename*=UTF-8''${encodeURIComponent(f.name)}`, 'cache-control': 'no-store' },
+  });
+}
+
 /** An uploaded Word file sent as the request body (?name=…). */
 export async function uploadedDocx(req: Request): Promise<{ name: string; data: Uint8Array }> {
   const name = new URL(req.url).searchParams.get('name') || 'agreement.docx';

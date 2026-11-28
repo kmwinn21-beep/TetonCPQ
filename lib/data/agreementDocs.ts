@@ -10,10 +10,16 @@
  *
  * Who can do what on Teton's side comes from the roles & permissions matrix (agreement.*); on the prospect's side from
  * each person's level (view, comment, redline, lead). Signatories are always lead reviewers.
+ *
+ * Several documents per deal (V1.1): every deal starts with the admin's default documents (MSA and Order Form). Each
+ * document has its own rounds, whose turn, acceptance and final; people, settings and "signed" are deal-wide, and
+ * signed waits until every needed document is final. A document can be marked "not needed" (e.g. an MSA already on
+ * file): hidden from the prospect and not waited for.
  */
 import type { Client } from '@libsql/client';
 import { reaches, type Grantee } from '@/lib/auth/permissions';
 import { applyDecisions, parseDocx, titleOf, untrackedChanges, type Change, type Decision, type ParsedDoc } from '@/lib/agreement/docx';
+import { zipSync } from 'fflate';
 import { readBytes, saveBytes } from './storedFiles';
 import { getDealDetails } from './dealDetails';
 import type { DealAccess } from './access';
@@ -127,7 +133,31 @@ export interface EventView {
   message: string;
   who: string;
   createdAt: string;
+  /** The document it happened in (null: the whole agreement, e.g. people). */
+  doc: string | null;
 }
+/** One of the deal's documents, as the switcher shows it. */
+export interface DocMeta {
+  id: number;
+  kind: string;
+  name: string;
+  position: number;
+  skipped: boolean;
+  skipNote: string | null;
+  status: Status;
+  /** Its state in a few words (the switcher's pill). */
+  label: string;
+  /** A round has been sent (it can no longer be removed). */
+  started: boolean;
+}
+export interface DefaultDoc {
+  kind: string;
+  name: string;
+}
+export const DEFAULT_DOCS: DefaultDoc[] = [
+  { kind: 'msa', name: 'Master Services Agreement' },
+  { kind: 'order_form', name: 'Order Form' },
+];
 export interface AgreementView {
   id: number | null;
   status: Status;
@@ -141,6 +171,11 @@ export interface AgreementView {
   signedAt: string | null;
   /** Whose turn it is, in words. */
   turn: string;
+  /** The document this view is of, and all of the deal's documents (the prospect doesn't see ones not needed). */
+  doc: DocMeta | null;
+  documents: DocMeta[];
+  /** Mark signed (deal-wide): what stands in its way (empty: it can be signed). */
+  signBlockers: string[];
 }
 
 // ---------------------------------------------------------------- reading
@@ -150,9 +185,88 @@ async function agreementRow(db: Client, dealId: number) {
   return r.rows[0] ?? null;
 }
 
+/** The default documents of a new deal's agreement (an admin setting; MSA and Order Form unless changed). */
+export async function defaultDocs(db: Client): Promise<DefaultDoc[]> {
+  try {
+    const r = await db.execute({ sql: "SELECT value FROM app_settings WHERE key = 'agreement.defaultDocs'", args: [] });
+    const v = r.rows[0] ? (JSON.parse(String(r.rows[0].value)) as unknown) : null;
+    if (Array.isArray(v)) {
+      const list = v.map((x) => ({ kind: line((x as DefaultDoc)?.kind, 30) || 'other', name: line((x as DefaultDoc)?.name, 80) })).filter((x) => x.name);
+      if (list.length) return list.slice(0, 8);
+    }
+  } catch {
+    /* fall through */
+  }
+  return DEFAULT_DOCS;
+}
+
+export async function saveDefaultDocs(db: Client, userId: number, input: unknown): Promise<DefaultDoc[]> {
+  const list = (Array.isArray(input) ? input : [])
+    .map((x) => ({ kind: line((x as DefaultDoc)?.kind, 30).toLowerCase().replace(/[^a-z0-9_]+/g, '_') || 'other', name: line((x as DefaultDoc)?.name, 80) }))
+    .filter((x) => x.name)
+    .slice(0, 8);
+  if (!list.length) throw httpError('Keep at least one document');
+  await db.execute({
+    sql: "INSERT INTO app_settings (key, value, updated_by) VALUES ('agreement.defaultDocs', ?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = datetime('now')",
+    args: [JSON.stringify(list), userId],
+  });
+  return list;
+}
+
+/** The deal's agreement record (created with the default documents the first time). */
 async function ensure(db: Client, dealId: number): Promise<number> {
   await db.execute({ sql: 'INSERT OR IGNORE INTO agreement_docs (deal_id) VALUES (?)', args: [dealId] });
-  return Number((await agreementRow(db, dealId))!.id);
+  const aid = Number((await agreementRow(db, dealId))!.id);
+  const n = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_documents WHERE agreement_id = ?', args: [aid] })).rows[0].n;
+  if (Number(n) === 0) {
+    const defs = await defaultDocs(db);
+    await db.batch(
+      defs.map((d, i) => ({ sql: 'INSERT INTO agreement_documents (agreement_id, kind, name, position) VALUES (?, ?, ?, ?)', args: [aid, d.kind, d.name, i] })),
+      'write',
+    );
+  }
+  return aid;
+}
+
+async function documentRows(db: Client, aid: number) {
+  return (await db.execute({ sql: 'SELECT * FROM agreement_documents WHERE agreement_id = ? ORDER BY position, id', args: [aid] })).rows;
+}
+
+/** One of the deal's documents: the one asked for, else the first one still needed. Prospects never get one not needed. */
+async function docRow(db: Client, dealId: number, docId?: number | null, opts: { prospect?: boolean; create?: boolean } = {}) {
+  const a = await agreementRow(db, dealId);
+  if (!a && !opts.create) return null;
+  const aid = a ? Number(a.id) : await ensure(db, dealId);
+  if (a && opts.create) await ensure(db, dealId);
+  const rows = (await documentRows(db, aid)).filter((d) => !opts.prospect || Number(d.skipped) !== 1);
+  if (docId) {
+    const d = rows.find((x) => Number(x.id) === Number(docId));
+    if (!d) throw httpError('Document not found', 404);
+    return d;
+  }
+  return rows.find((x) => Number(x.skipped) !== 1) ?? rows[0] ?? null;
+}
+
+const statusLabel = (status: Status, skipped: boolean, dealSigned: boolean) =>
+  skipped ? 'Not needed' : dealSigned ? 'Signed' : status === 'final' ? 'Final' : status === 'with_prospect' ? 'With the prospect' : status === 'with_teton' ? 'With Teton' : 'Not sent';
+
+async function docMetas(db: Client, aid: number, dealSigned: boolean): Promise<DocMeta[]> {
+  const rows = await documentRows(db, aid);
+  const sent = await db.execute({ sql: 'SELECT document_id, COUNT(*) AS n FROM agreement_rounds WHERE agreement_id = ? AND sent_at IS NOT NULL GROUP BY document_id', args: [aid] });
+  const started = new Set(sent.rows.filter((r) => Number(r.n) > 0).map((r) => Number(r.document_id)));
+  return rows.map((d) => {
+    const skipped = Number(d.skipped) === 1;
+    const status = dealSigned && !skipped ? 'signed' : (String(d.status) as Status);
+    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)) };
+  });
+}
+
+/** What stands in the way of "signed": every needed document final. */
+function signBlockersOf(docs: DocMeta[], dealSigned: boolean): string[] {
+  if (dealSigned) return ['The agreement is already signed.'];
+  const needed = docs.filter((d) => !d.skipped);
+  if (!needed.length) return ['There’s no document to sign.'];
+  return needed.filter((d) => d.status !== 'final').map((d) => `The ${d.name} isn’t final yet.`);
 }
 
 const turnOf = (status: Status, rounds: RoundView[], accepted: boolean): string => {
@@ -201,19 +315,24 @@ export async function prospectAccess(db: Client, dealId: number, email: string):
   return (await agreementPeople(db, dealId)).find((p) => p.email === e) ?? { email: e, name: null, organization: null, level: 'none', signatory: false, showProposal: true, showResources: true, invitedBy: null, onLink: false };
 }
 
-export async function getAgreement(db: Client, dealId: number, actor: Actor): Promise<AgreementView> {
+export async function getAgreement(db: Client, dealId: number, actor: Actor, docId?: number | null): Promise<AgreementView> {
+  const team = actor.kind === 'team';
+  // Teton opening the agreement sets up the deal's documents; the prospect only sees what Teton has started.
+  const d = await docRow(db, dealId, docId, { prospect: !team, create: team });
   const a = await agreementRow(db, dealId);
   const people = await agreementPeople(db, dealId);
-  const team = actor.kind === 'team';
-  if (!a) return { id: null, status: 'draft', title: null, settings: DEFAULT_SETTINGS, rounds: [], people: team ? people : [], events: [], prospectAccepted: null, final: null, signedAt: null, turn: 'No agreement yet' };
+  if (!a || !d) return { id: null, status: 'draft', title: null, settings: DEFAULT_SETTINGS, rounds: [], people: team ? people : [], events: [], prospectAccepted: null, final: null, signedAt: null, turn: 'No agreement yet', doc: null, documents: [], signBlockers: ['There’s no agreement yet.'] };
   const aid = Number(a.id);
+  const did = Number(d.id);
+  const dealSigned = String(a.status) === 'signed';
+  const documents = (await docMetas(db, aid, dealSigned)).filter((x) => team || !x.skipped);
   const rs = await db.execute({
-    sql: `SELECT r.*, u.name AS uploader FROM agreement_rounds r LEFT JOIN users u ON u.id = r.uploaded_by WHERE r.agreement_id = ? ORDER BY r.no`,
-    args: [aid],
+    sql: `SELECT r.*, u.name AS uploader FROM agreement_rounds r LEFT JOIN users u ON u.id = r.uploaded_by WHERE r.document_id = ? ORDER BY r.no`,
+    args: [did],
   });
   const cs = await db.execute({
-    sql: `SELECT c.*, u.name AS decider FROM agreement_changes c LEFT JOIN users u ON u.id = c.decided_by WHERE c.round_id IN (SELECT id FROM agreement_rounds WHERE agreement_id = ?) ORDER BY c.round_id, c.id`,
-    args: [aid],
+    sql: `SELECT c.*, u.name AS decider FROM agreement_changes c LEFT JOIN users u ON u.id = c.decided_by WHERE c.round_id IN (SELECT id FROM agreement_rounds WHERE document_id = ?) ORDER BY c.round_id, c.id`,
+    args: [did],
   });
   // The prospect sees sent rounds, and their own side's round still waiting to be sent.
   const visible = rs.rows.filter((r) => team || r.sent_at != null || r.side === 'prospect');
@@ -260,36 +379,39 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor): Pr
     const lastTetonSent = Math.max(0, ...rounds.filter((r) => r.side === 'teton' && r.sent).map((r) => r.no));
     for (const r of rounds) if (r.side === 'prospect' && r.no > lastTetonSent) for (const c of r.changes) (c.decision = null), (c.decidedBy = null);
   }
-  const accepted = a.prospect_accepted_round == null ? null : { round: Number(a.prospect_accepted_round), by: String(a.prospect_accepted_by ?? ''), at: String(a.prospect_accepted_at ?? '') };
-  const status = String(a.status) as Status;
+  const accepted = d.prospect_accepted_round == null ? null : { round: Number(d.prospect_accepted_round), by: String(d.prospect_accepted_by ?? ''), at: String(d.prospect_accepted_at ?? '') };
+  const status: Status = dealSigned ? 'signed' : (String(d.status) as Status);
   const lastSent = [...rounds].reverse().find((r) => r.sent);
   return {
     id: aid,
     status,
-    title: a.title == null ? null : String(a.title),
+    title: d.title == null ? null : String(d.title),
     settings: settingsOf(a.settings),
     rounds,
     people: team || (actor.kind === 'prospect' && atLeast(actor.level, 'view')) ? people.filter((p) => team || p.level !== 'none') : [],
     events: team ? await events(db, aid) : [],
     prospectAccepted: accepted,
-    final: a.final_file_id == null ? null : { fileId: Number(a.final_file_id), at: String(a.finalized_at ?? '') },
+    final: d.final_file_id == null ? null : { fileId: Number(d.final_file_id), at: String(d.finalized_at ?? '') },
     signedAt: a.signed_at == null ? null : String(a.signed_at),
-    turn: turnOf(status, rounds, !!accepted && !!lastSent && accepted.round === lastSent.no),
+    turn: Number(d.skipped) === 1 ? 'Not needed for this deal' : turnOf(status, rounds, !!accepted && !!lastSent && accepted.round === lastSent.no),
+    doc: documents.find((x) => x.id === did) ?? null,
+    documents,
+    signBlockers: signBlockersOf(await docMetas(db, aid, dealSigned), dealSigned),
   };
 }
 
 async function events(db: Client, aid: number): Promise<EventView[]> {
-  const r = await db.execute({ sql: 'SELECT e.*, u.name AS uname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id WHERE e.agreement_id = ? ORDER BY e.id DESC LIMIT 30', args: [aid] });
-  return r.rows.map((x) => ({ id: Number(x.id), kind: String(x.kind), message: String(x.message), who: String(x.uname ?? x.actor_name ?? x.actor_email ?? 'Someone'), createdAt: String(x.created_at) }));
+  const r = await db.execute({ sql: 'SELECT e.*, u.name AS uname, d.name AS dname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN agreement_documents d ON d.id = e.document_id WHERE e.agreement_id = ? ORDER BY e.id DESC LIMIT 30', args: [aid] });
+  return r.rows.map((x) => ({ id: Number(x.id), kind: String(x.kind), message: String(x.message), who: String(x.uname ?? x.actor_name ?? x.actor_email ?? 'Someone'), createdAt: String(x.created_at), doc: x.dname == null ? null : String(x.dname) }));
 }
 
 /** Notes the actor can see: everything for Teton, shared ones for the prospect. */
-export async function agreementNotes(db: Client, dealId: number, actor: Actor): Promise<NoteView[]> {
-  const a = await agreementRow(db, dealId);
-  if (!a) return [];
+export async function agreementNotes(db: Client, dealId: number, actor: Actor, docId?: number | null): Promise<NoteView[]> {
+  const d = await docRow(db, dealId, docId, { prospect: actor.kind !== 'team' });
+  if (!d) return [];
   const r = await db.execute({
-    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.agreement_id = ? ${actor.kind === 'team' ? '' : "AND n.visibility = 'shared'"} ORDER BY n.id`,
-    args: [Number(a.id)],
+    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.document_id = ? ${actor.kind === 'team' ? '' : "AND n.visibility = 'shared'"} ORDER BY n.id`,
+    args: [Number(d.id)],
   });
   return r.rows.map((x) => ({
     id: Number(x.id),
@@ -307,10 +429,10 @@ export async function agreementNotes(db: Client, dealId: number, actor: Actor): 
 
 const who = (actor: Actor) => (actor.kind === 'team' ? actor.name : actor.name || actor.email);
 
-async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor) {
+async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor, docId: number | null = null) {
   const r = await db.execute({
-    sql: 'INSERT INTO agreement_events (agreement_id, kind, message, actor_id, actor_email, actor_name) VALUES (?, ?, ?, ?, ?, ?) RETURNING id',
-    args: [aid, kind, message, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
+    sql: 'INSERT INTO agreement_events (agreement_id, document_id, kind, message, actor_id, actor_email, actor_name) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id',
+    args: [aid, docId, kind, message, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
   // What the prospect does reaches the deal's owner (in Notifications).
   if (actor.kind === 'prospect') {
@@ -333,26 +455,32 @@ const isCommercial = (c: Pick<Change, 'deleted' | 'inserted' | 'before'> & { aft
   return MONEY.test(`${text} ${ctx}`) || (TERM.test(`${text} ${ctx}`) && /\d|\bmonths?\b|\byears?\b|\bdays?\b/i.test(text));
 };
 
-async function latestRound(db: Client, aid: number) {
-  return (await db.execute({ sql: 'SELECT * FROM agreement_rounds WHERE agreement_id = ? ORDER BY no DESC LIMIT 1', args: [aid] })).rows[0] ?? null;
+async function latestRound(db: Client, docId: number) {
+  return (await db.execute({ sql: 'SELECT * FROM agreement_rounds WHERE document_id = ? ORDER BY no DESC LIMIT 1', args: [docId] })).rows[0] ?? null;
 }
 
 async function roundBytes(db: Client, dealId: number, fileId: number) {
   return (await readBytes(db, dealId, fileId)).data;
 }
 
+type DocRow = NonNullable<Awaited<ReturnType<typeof docRow>>>;
+const docName = (d: DocRow) => String(d.name);
+const dealSignedOf = async (db: Client, dealId: number) => String((await agreementRow(db, dealId))?.status ?? '') === 'signed';
+
 /** Store a round: the file, what Word says changed, and edits made without Track Changes (vs the previous round). */
-async function addRound(db: Client, dealId: number, aid: number, side: 'teton' | 'prospect', file: { name: string; data: Uint8Array }, actor: Actor, note: string | null) {
+async function addRound(db: Client, dealId: number, d: DocRow, side: 'teton' | 'prospect', file: { name: string; data: Uint8Array }, actor: Actor, note: string | null) {
   if (!/\.docx$/i.test(file.name)) throw httpError('Upload a Word document (.docx).');
   if (file.data.byteLength > MAX_DOCX_BYTES) throw httpError('That file is over 4 MB. Save a smaller copy (e.g. without embedded images) and try again.');
+  const did = Number(d.id);
+  const aid = Number(d.agreement_id);
   const doc = parseDocx(file.data);
-  const prev = await latestRound(db, aid);
+  const prev = await latestRound(db, did);
   // An unsent round of the same side is replaced by the new upload.
   if (prev && prev.sent_at == null) {
     if (String(prev.side) !== side) throw httpError('The other side’s round is waiting to be sent.');
     await removeRound(db, dealId, Number(prev.id));
   }
-  const base = (await latestRound(db, aid)) ?? null;
+  const base = (await latestRound(db, did)) ?? null;
   let untracked: Change[] = [];
   if (base) {
     try {
@@ -364,8 +492,8 @@ async function addRound(db: Client, dealId: number, aid: number, side: 'teton' |
   const fileId = await saveBytes(db, dealId, { name: file.name, mime: DOCX, data: file.data }, actor.kind === 'team' ? actor.id : null);
   const no = (base ? Number(base.no) : 0) + 1;
   const r = await db.execute({
-    sql: `INSERT INTO agreement_rounds (agreement_id, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    args: [aid, no, side, fileId, line(file.name, 200), JSON.stringify({ paragraphs: doc.paragraphs, comments: doc.comments, partOf: Object.fromEntries(doc.changes.flatMap((c) => c.parts.map((k) => [k, c.id]))) }), note, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
+    sql: `INSERT INTO agreement_rounds (agreement_id, document_id, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    args: [aid, did, no, side, fileId, line(file.name, 200), JSON.stringify({ paragraphs: doc.paragraphs, comments: doc.comments, partOf: Object.fromEntries(doc.changes.flatMap((c) => c.parts.map((k) => [k, c.id]))) }), note, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
   const roundId = Number(r.rows[0].id);
   const all = [...doc.changes, ...untracked.map((c, i) => ({ ...c, id: `u${i + 1}` }))];
@@ -375,7 +503,7 @@ async function addRound(db: Client, dealId: number, aid: number, side: 'teton' |
       args: [roundId, c.id, c.kind, line(c.author, 120), c.date, para(c.deleted, 4000), para(c.inserted, 4000), c.paragraph, para(c.before, 200), para(c.after, 200), isCommercial(c) ? 1 : 0],
     });
   }
-  if (no === 1 || !(await agreementRow(db, dealId))?.title) await db.execute({ sql: 'UPDATE agreement_docs SET title = COALESCE(title, ?) WHERE id = ?', args: [titleOf(doc), aid] });
+  await db.execute({ sql: "UPDATE agreement_documents SET title = COALESCE(title, ?), updated_at = datetime('now') WHERE id = ?", args: [titleOf(doc), did] });
   await db.execute({ sql: "UPDATE agreement_docs SET updated_at = datetime('now') WHERE id = ?", args: [aid] });
   return { roundId, no, changes: all.length };
 }
@@ -395,82 +523,90 @@ async function removeRound(db: Client, dealId: number, roundId: number) {
 }
 
 const live = (s: Status) => s !== 'final' && s !== 'signed';
+const needDoc = async (db: Client, dealId: number, docId: number | null | undefined, prospect = false, create = false) => {
+  const d = await docRow(db, dealId, docId, { prospect, create });
+  if (!d) throw httpError('There’s no agreement yet');
+  return d;
+};
+const skippedCheck = (d: DocRow) => {
+  if (Number(d.skipped) === 1) throw httpError(`The ${docName(d)} is marked “not needed”. Mark it needed first.`);
+};
 
 /** Teton uploads a round (its draft, or its response with counters). It waits until someone sends it. */
-export async function uploadTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, file: { name: string; data: Uint8Array }, note?: unknown) {
+export async function uploadTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, file: { name: string; data: Uint8Array }, note?: unknown, docId?: number | null) {
   if (!actor.caps.upload) throw httpError('You don’t have permission to upload agreement rounds', 403);
-  const aid = await ensure(db, dealId);
-  const a = (await agreementRow(db, dealId))!;
-  if (!live(String(a.status) as Status)) throw httpError('The agreement is final. Reopen it to add a round.');
-  if (String(a.status) === 'with_prospect') throw httpError('The prospect has it: wait for their round (or their acceptance) before uploading Teton’s.');
-  const r = await addRound(db, dealId, aid, 'teton', file, actor, line(note, 500) || null);
-  await log(db, dealId, aid, 'teton_upload', `uploaded round ${r.no} (${line(file.name, 80)})`, actor);
+  const d = await needDoc(db, dealId, docId, false, true);
+  skippedCheck(d);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
+  if (!live(String(d.status) as Status)) throw httpError(`The ${docName(d)} is final. Reopen it to add a round.`);
+  if (String(d.status) === 'with_prospect') throw httpError('The prospect has it: wait for their round (or their acceptance) before uploading Teton’s.');
+  const r = await addRound(db, dealId, d, 'teton', file, actor, line(note, 500) || null);
+  await log(db, dealId, Number(d.agreement_id), 'teton_upload', `uploaded ${docName(d)} round ${r.no} (${line(file.name, 80)})`, actor, Number(d.id));
   return r;
 }
 
 /** Teton sends its waiting round to the prospect. */
-export async function sendTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>) {
+export async function sendTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId?: number | null) {
   if (!actor.caps.review) throw httpError('You don’t have permission to send agreement rounds', 403);
-  const a = await agreementRow(db, dealId);
-  if (!a) throw httpError('There’s no agreement yet');
-  const last = await latestRound(db, Number(a.id));
+  const d = await needDoc(db, dealId, docId);
+  const last = await latestRound(db, Number(d.id));
   if (!last || last.side !== 'teton' || last.sent_at != null) throw httpError('Upload Teton’s round first.');
   await db.batch(
     [
       { sql: "UPDATE agreement_rounds SET sent_at = datetime('now') WHERE id = ?", args: [Number(last.id)] },
-      { sql: "UPDATE agreement_docs SET status = 'with_prospect', updated_at = datetime('now') WHERE id = ?", args: [Number(a.id)] },
+      { sql: "UPDATE agreement_documents SET status = 'with_prospect', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
     ],
     'write',
   );
-  await log(db, dealId, Number(a.id), 'teton_send', `sent round ${Number(last.no)} to the prospect`, actor);
+  await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to the prospect`, actor, Number(d.id));
 }
 
 /** Take back a round that hasn't been sent. */
-export async function deleteUnsentRound(db: Client, dealId: number, actor: Actor) {
-  const a = await agreementRow(db, dealId);
-  const last = a ? await latestRound(db, Number(a.id)) : null;
-  if (!a || !last || last.sent_at != null) throw httpError('There’s no round waiting to be sent.');
+export async function deleteUnsentRound(db: Client, dealId: number, actor: Actor, docId?: number | null) {
+  const d = await needDoc(db, dealId, docId, actor.kind !== 'team');
+  const last = await latestRound(db, Number(d.id));
+  if (!last || last.sent_at != null) throw httpError('There’s no round waiting to be sent.');
   if (actor.kind === 'team' ? last.side !== 'teton' || !(actor.caps.upload || actor.caps.review) : last.side !== 'prospect' || !atLeast(actor.level, 'redline')) throw httpError('You can’t remove that round', 403);
   await removeRound(db, dealId, Number(last.id));
-  await log(db, dealId, Number(a.id), 'round_removed', `removed round ${Number(last.no)} before it was sent`, actor);
+  await log(db, dealId, Number(d.agreement_id), 'round_removed', `removed ${docName(d)} round ${Number(last.no)} before it was sent`, actor, Number(d.id));
 }
 
 /** The prospect uploads their redlined Word file (redline or lead). A lead reviewer sends it to Teton. */
-export async function uploadProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, file: { name: string; data: Uint8Array }, note?: unknown) {
+export async function uploadProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, file: { name: string; data: Uint8Array }, note?: unknown, docId?: number | null) {
   if (!atLeast(actor.level, 'redline')) throw httpError('You can read the agreement but not upload redlines. Ask the person who invited you.', 403);
-  const a = await agreementRow(db, dealId);
-  if (!a || String(a.status) !== 'with_prospect') throw httpError('The agreement isn’t with you right now.');
-  const r = await addRound(db, dealId, Number(a.id), 'prospect', file, actor, line(note, 500) || null);
-  await log(db, dealId, Number(a.id), 'prospect_upload', `uploaded redlines (${line(file.name, 80)})`, actor);
+  const d = await needDoc(db, dealId, docId, true);
+  if (String(d.status) !== 'with_prospect') throw httpError(`The ${docName(d)} isn’t with you right now.`);
+  const r = await addRound(db, dealId, d, 'prospect', file, actor, line(note, 500) || null);
+  await log(db, dealId, Number(d.agreement_id), 'prospect_upload', `uploaded redlines to the ${docName(d)} (${line(file.name, 80)})`, actor, Number(d.id));
   return r;
 }
 
-export async function sendProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>) {
+export async function sendProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId?: number | null) {
   if (actor.level !== 'lead') throw httpError('Only a lead reviewer can send redlines to Teton.', 403);
-  const a = await agreementRow(db, dealId);
-  const last = a ? await latestRound(db, Number(a.id)) : null;
-  if (!a || !last || last.side !== 'prospect' || last.sent_at != null) throw httpError('Upload your redlined Word file first.');
+  const d = await needDoc(db, dealId, docId, true);
+  const last = await latestRound(db, Number(d.id));
+  if (!last || last.side !== 'prospect' || last.sent_at != null) throw httpError('Upload your redlined Word file first.');
   await db.batch(
     [
       { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_by_email = ? WHERE id = ?", args: [actor.email, Number(last.id)] },
-      { sql: "UPDATE agreement_docs SET status = 'with_teton', updated_at = datetime('now') WHERE id = ?", args: [Number(a.id)] },
+      { sql: "UPDATE agreement_documents SET status = 'with_teton', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
     ],
     'write',
   );
-  await log(db, dealId, Number(a.id), 'prospect_send', `sent their redlines to Teton (round ${Number(last.no)})`, actor);
+  await log(db, dealId, Number(d.agreement_id), 'prospect_send', `sent their ${docName(d)} redlines to Teton (round ${Number(last.no)})`, actor, Number(d.id));
 }
 
 /** The prospect accepts Teton's latest round as it stands (lead). */
-export async function acceptTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>) {
+export async function acceptTetonRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'prospect' }>, docId?: number | null) {
   if (actor.level !== 'lead') throw httpError('Only a lead reviewer can accept Teton’s changes.', 403);
-  const a = await agreementRow(db, dealId);
-  const last = a ? await latestRound(db, Number(a.id)) : null;
-  if (!a || String(a.status) !== 'with_prospect' || !last || last.side !== 'teton' || last.sent_at == null) throw httpError('There’s no Teton round to accept right now.');
+  const d = await needDoc(db, dealId, docId, true);
+  const last = await latestRound(db, Number(d.id));
+  if (String(d.status) !== 'with_prospect' || !last || last.side !== 'teton' || last.sent_at == null) throw httpError('There’s no Teton round to accept right now.');
   await db.execute({
-    sql: "UPDATE agreement_docs SET status = 'with_teton', prospect_accepted_round = ?, prospect_accepted_by = ?, prospect_accepted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
-    args: [Number(last.no), actor.name || actor.email, Number(a.id)],
+    sql: "UPDATE agreement_documents SET status = 'with_teton', prospect_accepted_round = ?, prospect_accepted_by = ?, prospect_accepted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    args: [Number(last.no), actor.name || actor.email, Number(d.id)],
   });
-  await log(db, dealId, Number(a.id), 'prospect_accept', `accepted Teton’s round ${Number(last.no)}`, actor);
+  await log(db, dealId, Number(d.agreement_id), 'prospect_accept', `accepted Teton’s ${docName(d)} (round ${Number(last.no)})`, actor, Number(d.id));
 }
 
 // ---------------------------------------------------------------- decisions and notes
@@ -481,14 +617,14 @@ export async function decideChange(db: Client, dealId: number, actor: Extract<Ac
   const d = decision === 'accepted' || decision === 'rejected' ? decision : decision === null ? null : undefined;
   if (d === undefined) throw httpError('Bad decision');
   const r = await db.execute({
-    sql: `SELECT c.id, r.side, r.sent_at, r.no, a.status, a.id AS aid FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id JOIN agreement_docs a ON a.id = r.agreement_id WHERE c.id = ? AND a.deal_id = ?`,
+    sql: `SELECT c.id, r.side, r.sent_at, r.no, r.document_id, doc.status, a.status AS deal_status FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id JOIN agreement_documents doc ON doc.id = r.document_id JOIN agreement_docs a ON a.id = r.agreement_id WHERE c.id = ? AND a.deal_id = ?`,
     args: [changeId, dealId],
   });
   const x = r.rows[0];
   if (!x) throw httpError('Change not found', 404);
   if (x.side !== 'prospect') throw httpError('Teton’s own changes are accepted by the prospect.');
-  if (!live(String(x.status) as Status)) throw httpError('The agreement is final.');
-  const later = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE agreement_id = ? AND no > ? AND sent_at IS NOT NULL', args: [Number(x.aid), Number(x.no)] })).rows[0].n;
+  if (!live(String(x.status) as Status) || String(x.deal_status) === 'signed') throw httpError('This document is final.');
+  const later = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND no > ? AND sent_at IS NOT NULL', args: [Number(x.document_id), Number(x.no)] })).rows[0].n;
   if (Number(later) > 0) throw httpError('A later round has been sent: decide changes in the latest round.');
   await db.execute({ sql: "UPDATE agreement_changes SET decision = ?, decided_by = ?, decided_email = NULL, decided_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END WHERE id = ?", args: [d, d ? actor.id : null, d, changeId] });
 }
@@ -501,9 +637,9 @@ export async function decideAll(db: Client, dealId: number, actor: Extract<Actor
 }
 
 /** A note: Teton-only, or shared with the prospect (Teton replies need review; prospect comments need comment). */
-export async function addNote(db: Client, dealId: number, actor: Actor, input: { roundId?: unknown; changeId?: unknown; visibility?: unknown; body?: unknown }) {
-  const a = await agreementRow(db, dealId);
-  if (!a) throw httpError('There’s no agreement yet');
+export async function addNote(db: Client, dealId: number, actor: Actor, input: { roundId?: unknown; changeId?: unknown; visibility?: unknown; body?: unknown; docId?: unknown }) {
+  const d = await needDoc(db, dealId, Number(input.docId) > 0 ? Number(input.docId) : null, actor.kind !== 'team');
+  const did = Number(d.id);
   const body = para(input.body, 2000);
   if (!body) throw httpError('Write something first');
   const visibility = actor.kind === 'prospect' ? 'shared' : input.visibility === 'shared' ? 'shared' : 'internal';
@@ -512,47 +648,66 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
   const changeId = Number(input.changeId) > 0 ? Number(input.changeId) : null;
   let roundId = Number(input.roundId) > 0 ? Number(input.roundId) : null;
   if (changeId) {
-    const c = await db.execute({ sql: 'SELECT c.round_id FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id WHERE c.id = ? AND r.agreement_id = ?', args: [changeId, Number(a.id)] });
+    const c = await db.execute({ sql: 'SELECT c.round_id FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id WHERE c.id = ? AND r.document_id = ?', args: [changeId, did] });
     if (!c.rows.length) throw httpError('Change not found', 404);
     roundId = Number(c.rows[0].round_id);
   } else if (roundId) {
-    const c = await db.execute({ sql: 'SELECT id FROM agreement_rounds WHERE id = ? AND agreement_id = ?', args: [roundId, Number(a.id)] });
+    const c = await db.execute({ sql: 'SELECT id FROM agreement_rounds WHERE id = ? AND document_id = ?', args: [roundId, did] });
     if (!c.rows.length) throw httpError('Round not found', 404);
   }
   await db.execute({
-    sql: 'INSERT INTO agreement_notes (agreement_id, round_id, change_id, visibility, body, author_id, author_email, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
-    args: [Number(a.id), roundId, changeId, visibility, body, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
+    sql: 'INSERT INTO agreement_notes (agreement_id, document_id, round_id, change_id, visibility, body, author_id, author_email, author_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+    args: [Number(d.agreement_id), did, roundId, changeId, visibility, body, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
-  if (actor.kind === 'prospect') await log(db, dealId, Number(a.id), 'prospect_comment', `commented: “${body.slice(0, 120)}”`, actor);
+  if (actor.kind === 'prospect') await log(db, dealId, Number(d.agreement_id), 'prospect_comment', `commented on the ${docName(d)}: “${body.slice(0, 120)}”`, actor, did);
 }
 
 // ---------------------------------------------------------------- files
 
 /** A round's Word file: as uploaded, or (a prospect round, for Teton) with Teton's decisions applied. */
 export async function roundFile(db: Client, dealId: number, actor: Actor, roundId: number, withDecisions = false): Promise<{ name: string; data: Uint8Array }> {
-  const view = await getAgreement(db, dealId, actor);
+  const row = (await db.execute({ sql: 'SELECT r.file_id, r.document_id FROM agreement_rounds r JOIN agreement_docs a ON a.id = r.agreement_id WHERE r.id = ? AND a.deal_id = ?', args: [roundId, dealId] })).rows[0];
+  if (!row) throw httpError('Round not found', 404);
+  const view = await getAgreement(db, dealId, actor, Number(row.document_id));
   const r = view.rounds.find((x) => x.id === roundId);
   if (!r) throw httpError('Round not found', 404);
-  const row = (await db.execute({ sql: 'SELECT file_id FROM agreement_rounds WHERE id = ?', args: [roundId] })).rows[0];
   const data = await roundBytes(db, dealId, Number(row.file_id));
   if (!withDecisions || actor.kind !== 'team' || r.side !== 'prospect') return { name: r.fileName, data };
   const decisions = Object.fromEntries(r.changes.filter((c) => c.decision && c.kind !== 'untracked').map((c) => [c.cid, c.decision!]));
   return { name: r.fileName.replace(/\.docx$/i, '') + ' - Teton response.docx', data: applyDecisions(data, decisions, { counterAs: { author: actor.name ? `${actor.name} (Teton)` : 'Teton' } }) };
 }
 
-export async function finalFile(db: Client, dealId: number): Promise<{ name: string; data: Uint8Array }> {
-  const a = await agreementRow(db, dealId);
-  if (!a?.final_file_id) throw httpError('The agreement isn’t final yet', 404);
-  const f = await readBytes(db, dealId, Number(a.final_file_id));
+export async function finalFile(db: Client, dealId: number, docId?: number | null, prospect = false): Promise<{ name: string; data: Uint8Array }> {
+  const d = await docRow(db, dealId, docId, { prospect });
+  if (!d?.final_file_id) throw httpError('This document isn’t final yet', 404);
+  const f = await readBytes(db, dealId, Number(d.final_file_id));
   return { name: f.name, data: f.data };
+}
+
+/** Every needed document's final file in one zip (for DocuSign). */
+export async function finalsZip(db: Client, dealId: number, prospect = false): Promise<{ name: string; data: Uint8Array }> {
+  const a = await agreementRow(db, dealId);
+  if (!a) throw httpError('There’s no agreement yet', 404);
+  const files: Record<string, Uint8Array> = {};
+  for (const d of await documentRows(db, Number(a.id))) {
+    if (Number(d.skipped) === 1 || d.final_file_id == null) continue;
+    const f = await readBytes(db, dealId, Number(d.final_file_id));
+    let name = f.name;
+    for (let n = 2; files[name]; n++) name = f.name.replace(/\.docx$/i, ` (${n}).docx`);
+    files[name] = f.data;
+  }
+  if (!Object.keys(files).length) throw httpError('No document is final yet', 404);
+  void prospect;
+  return { name: 'Agreement - final documents.zip', data: zipSync(files) };
 }
 
 // ---------------------------------------------------------------- final and signed
 
-/** What stands between the agreement and "final" (empty: it can be marked final). */
-export async function finalBlockers(db: Client, dealId: number): Promise<string[]> {
-  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false } });
-  if (!live(view.status)) return ['The agreement is already final.'];
+/** What stands between a document and "final" (empty: it can be marked final). */
+export async function finalBlockers(db: Client, dealId: number, docId?: number | null): Promise<string[]> {
+  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false } }, docId);
+  if (view.doc?.skipped) return ['This document is marked “not needed”.'];
+  if (!live(view.status)) return [`The ${view.doc?.name ?? 'document'} is already final.`];
   const last = [...view.rounds].reverse().find((r) => r.sent || r.side === 'prospect');
   if (!last || !last.sent) return ['Send the latest round first.'];
   const out: string[] = [];
@@ -568,36 +723,44 @@ export async function finalBlockers(db: Client, dealId: number): Promise<string[
   return out;
 }
 
-export async function markFinal(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, confirm: { versionMatches?: unknown }) {
-  if (!actor.caps.finish) throw httpError('You don’t have permission to mark the agreement final', 403);
-  const blockers = await finalBlockers(db, dealId);
+/** Whether finishing this document asks to confirm the deal's active version matches (the Order Form carries price and term). */
+export const asksVersionMatch = (kind: string) => kind === 'order_form';
+
+export async function markFinal(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, confirm: { versionMatches?: unknown }, docId?: number | null) {
+  if (!actor.caps.finish) throw httpError('You don’t have permission to mark a document final', 403);
+  const d = await needDoc(db, dealId, docId);
+  const blockers = await finalBlockers(db, dealId, Number(d.id));
   if (blockers.length) throw httpError(blockers[0]);
-  if (confirm.versionMatches !== true) throw httpError('Confirm the deal’s active version matches the agreed price, term, pilot and rooms.');
-  const view = await getAgreement(db, dealId, actor);
+  if (asksVersionMatch(String(d.kind)) && confirm.versionMatches !== true) throw httpError('Confirm the deal’s active version matches the agreed price, term, pilot and rooms.');
+  const view = await getAgreement(db, dealId, actor, Number(d.id));
   const last = [...view.rounds].reverse().find((r) => r.sent)!;
   const row = (await db.execute({ sql: 'SELECT file_id FROM agreement_rounds WHERE id = ?', args: [last.id] })).rows[0];
   const bytes = await roundBytes(db, dealId, Number(row.file_id));
   // Teton's round accepted by the prospect: all its changes accepted. A prospect round: Teton's decisions.
   const decisions: Record<string, Decision> = Object.fromEntries(last.changes.filter((c) => c.kind !== 'untracked').map((c) => [c.cid, last.side === 'teton' ? 'accepted' : c.decision!]));
   const clean = applyDecisions(bytes, decisions, { clean: true });
-  const name = `${(view.title || 'Agreement').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)} - final.docx`;
+  const name = `${docName(d).replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 80)} - final.docx`;
   const fileId = await saveBytes(db, dealId, { name, mime: DOCX, data: clean }, actor.id);
-  await db.execute({ sql: "UPDATE agreement_docs SET status = 'final', final_file_id = ?, finalized_by = ?, finalized_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", args: [fileId, actor.id, view.id] });
-  await log(db, dealId, view.id!, 'final', 'marked the agreement final', actor);
+  await db.execute({ sql: "UPDATE agreement_documents SET status = 'final', final_file_id = ?, finalized_by = ?, finalized_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", args: [fileId, actor.id, Number(d.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'final', `marked the ${docName(d)} final`, actor, Number(d.id));
 }
 
-export async function reopen(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>) {
-  if (!actor.caps.finish) throw httpError('You don’t have permission to reopen the agreement', 403);
-  const a = await agreementRow(db, dealId);
-  if (!a || String(a.status) !== 'final') throw httpError('Only a final agreement can be reopened.');
-  await db.execute({ sql: "UPDATE agreement_docs SET status = 'with_teton', final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(a.id)] });
-  await log(db, dealId, Number(a.id), 'reopened', 'reopened the agreement', actor);
+export async function reopen(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId?: number | null) {
+  if (!actor.caps.finish) throw httpError('You don’t have permission to reopen a document', 403);
+  const d = await needDoc(db, dealId, docId);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
+  if (String(d.status) !== 'final') throw httpError('Only a final document can be reopened.');
+  await db.execute({ sql: "UPDATE agreement_documents SET status = 'with_teton', final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'reopened', `reopened the ${docName(d)}`, actor, Number(d.id));
 }
 
+/** Signed (deal-wide): every needed document is final. The deal is won. */
 export async function markSigned(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>) {
   if (!actor.caps.finish) throw httpError('You don’t have permission to mark the agreement signed', 403);
   const a = await agreementRow(db, dealId);
-  if (!a || String(a.status) !== 'final') throw httpError('Mark the agreement final first.');
+  if (!a) throw httpError('There’s no agreement yet.');
+  const blockers = signBlockersOf(await docMetas(db, Number(a.id), String(a.status) === 'signed'), String(a.status) === 'signed');
+  if (blockers.length) throw httpError(blockers[0]);
   await db.batch(
     [
       { sql: "UPDATE agreement_docs SET status = 'signed', signed_by = ?, signed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", args: [actor.id, Number(a.id)] },
@@ -606,6 +769,73 @@ export async function markSigned(db: Client, dealId: number, actor: Extract<Acto
     'write',
   );
   await log(db, dealId, Number(a.id), 'signed', 'marked the agreement signed (deal won)', actor);
+}
+
+// ---------------------------------------------------------------- documents
+
+const KINDS = ['msa', 'order_form', 'baa', 'pilot_addendum', 'sow', 'other'];
+
+/** Teton adds a document to the deal (any name). It has its own rounds; signed waits for it too. */
+export async function addDocument(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, input: { name?: unknown; kind?: unknown }) {
+  if (!actor.caps.upload) throw httpError('You don’t have permission to add documents', 403);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
+  const name = line(input.name, 80);
+  if (!name) throw httpError('Name the document');
+  const aid = await ensure(db, dealId);
+  const rows = await documentRows(db, aid);
+  if (rows.length >= 8) throw httpError('A deal can have up to 8 documents.');
+  if (rows.some((r) => String(r.name).toLowerCase() === name.toLowerCase())) throw httpError('There’s already a document with that name.');
+  const kind = KINDS.includes(String(input.kind)) ? String(input.kind) : 'other';
+  const r = await db.execute({ sql: 'INSERT INTO agreement_documents (agreement_id, kind, name, position) VALUES (?, ?, ?, ?) RETURNING id', args: [aid, kind, name, rows.length ? Math.max(...rows.map((x) => Number(x.position))) + 1 : 0] });
+  const id = Number(r.rows[0].id);
+  await log(db, dealId, aid, 'doc_added', `added the ${name}`, actor, id);
+  return id;
+}
+
+export async function renameDocument(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number, nameIn: unknown) {
+  if (!actor.caps.upload) throw httpError('You don’t have permission to rename documents', 403);
+  const d = await needDoc(db, dealId, docId);
+  const name = line(nameIn, 80);
+  if (!name) throw httpError('Name the document');
+  const others = (await documentRows(db, Number(d.agreement_id))).filter((x) => Number(x.id) !== Number(d.id));
+  if (others.some((r) => String(r.name).toLowerCase() === name.toLowerCase())) throw httpError('There’s already a document with that name.');
+  await db.execute({ sql: "UPDATE agreement_documents SET name = ?, updated_at = datetime('now') WHERE id = ?", args: [name, Number(d.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'doc_renamed', `renamed the ${docName(d)} to ${name}`, actor, Number(d.id));
+}
+
+/** "Not needed for this deal" (e.g. an MSA already signed): hidden from the prospect, not waited for at signing. */
+export async function skipDocument(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number, skip: boolean, noteIn?: unknown) {
+  if (!actor.caps.upload) throw httpError('You don’t have permission to change documents', 403);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
+  const d = await needDoc(db, dealId, docId);
+  if (skip) {
+    const needed = (await documentRows(db, Number(d.agreement_id))).filter((x) => Number(x.skipped) !== 1 && Number(x.id) !== Number(d.id));
+    if (!needed.length) throw httpError('At least one document has to stay needed.');
+  }
+  const note = line(noteIn, 200) || null;
+  await db.execute({ sql: "UPDATE agreement_documents SET skipped = ?, skip_note = ?, updated_at = datetime('now') WHERE id = ?", args: [skip ? 1 : 0, skip ? note : null, Number(d.id)] });
+  await log(db, dealId, Number(d.agreement_id), skip ? 'doc_skipped' : 'doc_needed', skip ? `marked the ${docName(d)} not needed${note ? ` (${note})` : ''}` : `marked the ${docName(d)} needed again`, actor, Number(d.id));
+}
+
+/** Remove a document that hasn't been sent to the prospect yet (its unsent round goes with it). */
+export async function removeDocument(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number) {
+  if (!actor.caps.upload) throw httpError('You don’t have permission to remove documents', 403);
+  const d = await needDoc(db, dealId, docId);
+  const did = Number(d.id);
+  const sent = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND sent_at IS NOT NULL', args: [did] })).rows[0].n;
+  if (Number(sent) > 0) throw httpError('This document has been sent to the prospect. Mark it “not needed” instead.');
+  const rows = await documentRows(db, Number(d.agreement_id));
+  if (rows.length <= 1) throw httpError('The agreement needs at least one document.');
+  for (const r of (await db.execute({ sql: 'SELECT id FROM agreement_rounds WHERE document_id = ?', args: [did] })).rows) await removeRound(db, dealId, Number(r.id));
+  await db.batch(
+    [
+      { sql: 'DELETE FROM agreement_notes WHERE document_id = ?', args: [did] },
+      { sql: 'UPDATE agreement_events SET document_id = NULL WHERE document_id = ?', args: [did] },
+      { sql: 'DELETE FROM agreement_documents WHERE id = ?', args: [did] },
+    ],
+    'write',
+  );
+  await log(db, dealId, Number(d.agreement_id), 'doc_removed', `removed the ${docName(d)}`, actor);
 }
 
 // ---------------------------------------------------------------- people
