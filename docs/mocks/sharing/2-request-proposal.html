@@ -1,0 +1,210 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request a Proposal</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#1E2228; --body:#5A6270; --muted:#8A919C; --line:#E3E6EA; --cream:#F7F4EE; --coral:#D9553F; --green:#2E9A5B; --blue:#1F5FB5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 14px; margin-top: 12px; }
+  @media (max-width: 900px) { .grid3 { grid-template-columns: minmax(0,1fr); } }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .stage { background: var(--cream); border-radius: 14px; height: 210px; position: relative; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .stage .bar { background: #fff; padding: 10px 12px; display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #EFECE6; font-size: 12px; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 9px; padding: 3px; }
+  .tabs span { padding: 4px 9px; border-radius: 7px; font-size: 11.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .fab { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 10px; background: var(--ink); color: #fff; border-radius: 99px; padding: 8px 16px 8px 8px; font: 600 13px Inter; box-shadow: 0 8px 22px rgba(0,0,0,.25); }
+  .fab i { width: 34px; height: 34px; border-radius: 99px; background: #fff; color: var(--ink); display: grid; place-items: center; font-style: normal; font-weight: 800; }
+  .fab .dot { position: absolute; top: 2px; left: 30px; width: 12px; height: 12px; border-radius: 99px; background: #E5484D; border: 2px solid var(--ink); }
+  .fab.done { background: #fff; color: var(--ink); border: 1px solid var(--line); }
+  .fab.done i { background: var(--green); color: #fff; }
+  .cap { font-size: 12px; color: #C9CCD1; margin: 8px 2px 0; line-height: 1.5; }
+  .cap b { color: #fff; }
+  /* form */
+  .scrim { background: rgba(20,24,30,.45); border-radius: 14px; padding: 22px 14px; }
+  .form { max-width: 560px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 20px; box-shadow: 0 20px 50px rgba(0,0,0,.3); overflow: hidden; }
+  .fh { padding: 22px 24px 6px; position: relative; }
+  .fh .x { position: absolute; right: 16px; top: 16px; width: 32px; height: 32px; border-radius: 9px; border: 1px solid var(--line); display: grid; place-items: center; color: var(--body); }
+  .eyeb { font: 800 10.5px Inter; letter-spacing: 2px; text-transform: uppercase; color: var(--coral); margin: 0; }
+  .fh h3 { font-size: 21px; font-weight: 700; margin: 6px 0 6px; }
+  .fh p { font-size: 13.5px; color: var(--body); margin: 0; line-height: 1.5; }
+  .prog { display: flex; align-items: center; gap: 10px; margin-top: 14px; font: 600 12px Inter; color: var(--body); }
+  .prog div { flex: 1; height: 6px; border-radius: 99px; background: #EEF0F2; overflow: hidden; }
+  .prog div i { display: block; height: 100%; width: 40%; background: var(--green); border-radius: 99px; }
+  .fb { padding: 4px 24px 6px; }
+  .r { border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; margin-top: 10px; }
+  .r.ok { border-color: #BFE3CC; background: #F5FBF7; }
+  .r .k { font: 700 10.5px Inter; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); margin: 0; }
+  .r .k i { font-style: normal; color: var(--coral); }
+  .r .v { font-size: 14px; font-weight: 600; margin: 3px 0 0; }
+  .r .s { font-size: 12.5px; color: var(--body); margin: 3px 0 0; line-height: 1.45; }
+  .top { display: flex; gap: 10px; align-items: flex-start; }
+  .top .g { flex: 1; min-width: 0; }
+  .acts { display: flex; gap: 6px; }
+  .acts span { width: 38px; height: 34px; border-radius: 10px; border: 1px solid #D5D9DE; display: grid; place-items: center; font-size: 15px; }
+  .acts span.okb { color: var(--green); } .acts span.ed { color: var(--blue); }
+  .comm { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #F1F2F4; font-size: 13px; }
+  .comm:first-of-type { border-top: 0; }
+  .comm small { display: block; color: var(--muted); font-size: 11.5px; }
+  .beds { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .beds span { background: #F4F5F7; border-radius: 6px; padding: 2px 6px; font-size: 11px; font-weight: 600; color: var(--body); }
+  .add { margin-top: 8px; font: 600 12.5px Inter; color: var(--blue); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .chip { border: 1px solid #D5D9DE; border-radius: 99px; padding: 6px 12px; font-size: 12.5px; font-weight: 600; color: var(--body); min-height: 34px; display: inline-flex; align-items: center; }
+  .chip.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .in { margin-top: 8px; border: 1px solid #D5D9DE; border-radius: 10px; padding: 9px 11px; font-size: 13px; color: var(--muted); }
+  .in.f { color: var(--ink); }
+  .plans { margin-top: 8px; font-size: 12.5px; }
+  .plans div { display: flex; gap: 8px; padding: 5px 0; align-items: center; }
+  .plans b { flex: 1; font-weight: 500; }
+  .pill { border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .p-ok { background: #DDF3E5; color: #256B41; } .p-no { background: #F8D3CC; color: #9A2E1C; }
+  .ff { padding: 14px 24px 20px; border-top: 1px solid #F1F2F4; margin-top: 14px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ff span { flex: 1; font-size: 12px; color: var(--muted); min-width: 180px; }
+  .btn { border: 0; border-radius: 11px; font: 600 14px Inter; padding: 11px 18px; background: var(--ink); color: #fff; }
+  /* rep */
+  .scr { background: var(--cream); color: #14191F; border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .alert { background: #FFF8E6; border: 1px solid #F1D68A; border-radius: 12px; padding: 12px 14px; font-size: 12.5px; color: #5E3E00; line-height: 1.5; }
+  .alert b { color: #3D2800; display: block; font-size: 13.5px; }
+  .alert .bt { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+  .alert .bt span { border-radius: 9px; padding: 7px 12px; font: 600 12.5px Inter; background: #fff; border: 1px solid #E7D7A6; color: #3D2800; }
+  .alert .bt span.p { background: #14191F; color: #fff; border-color: #14191F; }
+  table.sum { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; background: #fff; border-radius: 10px; overflow: hidden; }
+  table.sum td { padding: 8px 10px; border-top: 1px solid #F1EEE7; vertical-align: top; }
+  table.sum td:first-child { color: #6E737B; width: 38%; }
+  .mail { background: #F4F1EC; border-radius: 14px; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: var(--muted); }
+  .mh b { display: block; color: var(--ink); font-size: 13px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px; font-size: 12.5px; color: var(--body); line-height: 1.55; }
+  .mb h4 { margin: 4px 0 6px; font-size: 17px; color: var(--ink); }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: var(--ink); color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · "Request a proposal" on a deal-room-only link</h2>
+  <p class="intro">The round button in the corner of the shared link follows where the deal is. With the deal room shared and no proposal yet, it asks for a <b>proposal</b>; its form gathers what the rep needs to build one (communities and beds, what they're interested in, how they'd buy, timing). Once the proposal is shared, the button becomes <b>Request agreement</b>, exactly as today.</p>
+
+  <h2 class="sec">1 · The button, as the deal moves</h2>
+  <div class="grid3">
+    <div><p class="lab">Deal room only</p>
+      <div class="stage"><div class="bar"><b>● Teton</b><div class="tabs"><span class="on">Deal room</span></div></div><span class="fab"><i>T</i><span class="dot"></span>Request a proposal</span></div>
+      <p class="cap"><b>New.</b> Same corner button as today (grows to show its label; a round button beside the tabs on phones). The red dot shows until someone asks.</p></div>
+    <div><p class="lab">After asking</p>
+      <div class="stage"><div class="bar"><b>● Teton</b><div class="tabs"><span class="on">Deal room</span></div></div><span class="fab done"><i>✓</i>Proposal requested</span></div>
+      <p class="cap">Opens the form to see or update the request ("Dana asked Dec 2 · Kevin is on it"). Anyone on the link sees that it's been asked.</p></div>
+    <div><p class="lab">Proposal shared</p>
+      <div class="stage"><div class="bar"><b>● Teton</b><div class="tabs"><span>Proposal</span><span class="on">Deal room</span></div></div><span class="fab"><i>T</i><span class="dot"></span>Request agreement</span></div>
+      <p class="cap"><b>As today.</b> The proposal request is marked done ("Kevin shared your proposal Dec 9").</p></div>
+  </div>
+
+  <h2 class="sec">2 · The form</h2>
+  <div class="scrim">
+    <div class="form" role="dialog" aria-label="Request a proposal">
+      <div class="fh">
+        <span class="x">✕</span>
+        <p class="eyeb">Next step</p>
+        <h3>Request your proposal</h3>
+        <p>Kevin will put together pricing and a business case for ABC Senior Living. Tell us about your communities so it's right the first time. Only the communities are needed; the rest helps.</p>
+        <div class="prog"><div><i></i></div>2 of 5 answered</div>
+      </div>
+      <div class="fb">
+        <!-- communities -->
+        <div class="r ok">
+          <div class="top"><div class="g"><p class="k">Communities <i>*</i></p><p class="s">From what Kevin has so far. Correct anything, or add the rest.</p></div><div class="acts"><span class="okb">✓</span><span class="ed">✎</span></div></div>
+          <div class="comm"><span><b>Jackson Creek</b><small>Overland Park, KS</small></span><span class="beds"><span>AL 96</span><span>MC 41</span></span></div>
+          <div class="comm"><span><b>Prairie View</b><small>Olathe, KS</small></span><span class="beds"><span>AL 72</span><span>MC 24</span><span>SNF 30</span></span></div>
+          <div class="add">＋ Add a community</div>
+        </div>
+        <!-- interest -->
+        <div class="r ok">
+          <p class="k">What are you looking at?</p>
+          <div class="chips"><span class="chip on">AI Ambient Monitoring</span><span class="chip on">Nurse Call</span><span class="chip">Not sure yet</span></div>
+          <div class="in f">Current nurse call: Inovonics, about 8 years old</div>
+        </div>
+        <!-- buy -->
+        <div class="r">
+          <p class="k">How would you like to pay?</p>
+          <div class="chips"><span class="chip">Subscription (monthly)</span><span class="chip">Buy the equipment</span><span class="chip">Show me both</span></div>
+        </div>
+        <!-- pilot + timing -->
+        <div class="r">
+          <p class="k">Start with a pilot?</p>
+          <div class="chips"><span class="chip">Yes, at one community</span><span class="chip">Yes, at all of them</span><span class="chip">No</span><span class="chip">Not sure</span></div>
+          <p class="k" style="margin-top:12px">When are you hoping to decide?</p>
+          <div class="chips"><span class="chip">This month</span><span class="chip">This quarter</span><span class="chip">Next quarter</span><span class="chip">Later</span></div>
+        </div>
+        <!-- floor plans -->
+        <div class="r">
+          <p class="k">Floor plans</p>
+          <p class="s">They let us count rooms exactly. Optional; you can send them from the deal room any time.</p>
+          <div class="plans"><div><b>Jackson Creek</b><span class="pill p-ok">✓ Uploaded</span></div><div><b>Prairie View</b><span class="pill p-no">Not yet</span><span style="color:var(--blue);font-weight:600;font-size:12px">Upload</span></div></div>
+        </div>
+        <!-- people + note -->
+        <div class="r">
+          <p class="k">Anyone else who should see the proposal?</p>
+          <div class="in">Name, email and title (e.g. your CFO)</div>
+          <p class="k" style="margin-top:12px">Anything else Kevin should know?</p>
+          <div class="in">e.g. budget is set in January; Prairie View is renovating its MC wing</div>
+        </div>
+      </div>
+      <div class="ff"><span>Kevin gets this right away and will be in touch.</span><button class="btn">Request my proposal</button></div>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · Teton's side</h2>
+  <div class="pair">
+    <div class="scr">
+      <p style="margin:0 0 8px;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:#6E737B">Deal page · inputs (like today's "agreement requested" alert)</p>
+      <div class="alert"><b>Dana Lee requested a proposal · Dec 2</b>2 communities (233 beds), AI Ambient Monitoring + Nurse Call (replacing Inovonics), wants to see both ways to pay, deciding this quarter.<div class="bt"><span class="p">Apply to the deal</span><span>See the request</span><span>Dismiss</span></div></div>
+      <table class="sum">
+        <tr><td>Communities</td><td>Jackson Creek: AL 96, MC 41 (matches)<br>Prairie View: AL 72, MC 24, SNF 30 <b style="color:#1F5FB5">new</b></td></tr>
+        <tr><td>Interested in</td><td>AI Ambient Monitoring, Nurse Call</td></tr>
+        <tr><td>Nurse call today</td><td>Inovonics, about 8 years old</td></tr>
+        <tr><td>Pay</td><td>Show me both</td></tr>
+        <tr><td>Pilot · timing</td><td>Not sure · this quarter</td></tr>
+        <tr><td>Also show it to</td><td>Sam Ortiz, CFO · sam@abcsenior.com</td></tr>
+      </table>
+      <p style="font-size:12px;color:#6E737B;margin:8px 2px 0">"Apply to the deal" adds the new communities and beds to the deal's inputs (and turns on Nurse Call); nothing changes without the rep's click. The request is also in Notifications and the deal's activity.</p>
+    </div>
+    <div>
+      <p class="lab">Email to the deal owner</p>
+      <div class="mail"><div class="mh"><b>Dana Lee requested a proposal: ABC Senior Living</b>Teton Proposals · to Kevin Winn</div>
+        <div class="mb"><p style="font:800 9px Inter;letter-spacing:2px;text-transform:uppercase;color:#D9553F;margin:0">Proposal requested</p><h4>Dana is ready for a proposal</h4>Dana Lee asked for a proposal for ABC Senior Living from the deal room: 2 communities (233 beds), AI Ambient Monitoring and Nurse Call, deciding this quarter.<span class="cta">Open the deal</span></div></div>
+      <p class="cap">Same style as today's "requested the agreement" email to the owner.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>The corner button</b> reads "Request a proposal" while the link has no proposal, "Proposal requested" once anyone asks (tap to view or update), and "Request agreement" as soon as the proposal is shared.</li>
+      <li><b>The form</b> starts from what the deal already knows (communities, beds). Only communities are required; each other part is optional and counts toward "x of 5 answered". Floor plans link to the deal room's floor plan card.</li>
+      <li><b>On sending:</b> the deal owner gets an email and a notification; the deal page shows the request with "Apply to the deal" (adds communities and beds to the inputs, turns on products asked for). People listed under "Anyone else" are added to the link once the rep shares the proposal.</li>
+      <li><b>Sharing the proposal</b> (Share dialog → Proposal + deal room) marks the request done, and the button turns into Request agreement.</li>
+      <li>Phones: the form fills the screen; chips wrap; the button sits beside the tabs as today.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Questions:</b> keep all of them (communities, products, current nurse call, how to pay, pilot, timing, floor plans, people, note), or trim to a shorter set?</li>
+      <li><b>"Anyone else" people:</b> add them to the link right away with deal room access, or only once the proposal is shared?</li>
+      <li><b>Apply to the deal:</b> a button the rep clicks (as mocked), or apply the communities and beds automatically when the deal has none yet?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
