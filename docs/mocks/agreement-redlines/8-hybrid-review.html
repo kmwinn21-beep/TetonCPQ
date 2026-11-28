@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redline Review Options</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --ins:#1F6B3A; --insbg:#E3F4E8; --del:#B4442C; --delbg:#FBE6E1; --coral:#E8664A; --blue:#3F8CEA; --amber:#B5762A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.good { color: #8FD3A6; } .lab.bad { color: #F2A595; } .lab.v { color: #C7B3F5; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 12px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.3); position: relative; }
+  .top { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; flex-wrap: wrap; }
+  .tabs { display: flex; gap: 3px; background: #EDE8DF; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--body); display: inline-flex; gap: 6px; align-items: center; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .cnt { background: var(--coral); color: #fff; border-radius: 99px; font-size: 10px; padding: 0 6px; font-weight: 800; }
+  .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+  .pill { border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; white-space: nowrap; }
+  .p-turn { background: #FDE3DD; color: #B23A26; } .p-other { background: #E8F1FD; color: #1F5FB5; } .p-rev { background: #FFF3D6; color: #8A5A00; } .p-done { background: #E3F4E8; color: #1F6B3A; } .p-v { background: #F0EBFB; color: var(--violet); } .p-g { background: #F1EEE8; color: var(--muted); }
+  .bar { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--body); }
+  .bar b { display: block; color: var(--ink); font-size: 13.5px; }
+  .bar .t { flex: 1; min-width: 210px; }
+  .bar.amber { box-shadow: inset 4px 0 0 var(--amber); } .bar.coral { box-shadow: inset 4px 0 0 var(--coral); } .bar.blue { box-shadow: inset 4px 0 0 var(--blue); } .bar.violet { box-shadow: inset 4px 0 0 var(--violet); }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; white-space: nowrap; min-height: 36px; cursor: default; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); } .btn.ghost { background: none; color: var(--body); } .btn.violet { background: var(--violet); color: #fff; }
+  .doc { background: #fff; border-radius: 6px; padding: 16px 20px; font: 13.5px/1.7 'Source Serif 4', Georgia, serif; margin-top: 10px; box-shadow: 0 2px 10px rgba(15,23,32,.07); }
+  .doc p { margin: 0 0 8px; }
+  ins { background: var(--insbg); color: var(--ins); text-decoration: underline 1.5px; text-underline-offset: 2px; }
+  del { background: var(--delbg); color: var(--del); }
+  sup.k { display: inline-grid; place-items: center; width: 16px; height: 16px; border-radius: 99px; background: var(--coral); color: #fff; font: 800 9px Inter; vertical-align: 3px; margin-left: 2px; }
+  .rc { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
+  .rc b { display: block; font-size: 12.5px; } .rc small { color: var(--muted); }
+  .rc .s { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .rail { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  /* dialog */
+  .scrim { position: relative; background: rgba(20,25,31,.42); border-radius: 12px; padding: 22px 14px; }
+  .dlg { max-width: 500px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px 18px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .file { display: flex; gap: 10px; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; margin-top: 12px; font-size: 12.5px; }
+  .file .ic { width: 30px; height: 36px; border-radius: 5px; background: #E8F1FD; color: #1F5FB5; display: grid; place-items: center; font: 800 9px Inter; }
+  .file small { display: block; color: var(--muted); }
+  .opt { display: grid; grid-template-columns: 18px minmax(0,1fr); gap: 10px; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; margin-top: 8px; font-size: 12.5px; color: var(--body); }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt b { display: block; color: var(--ink); font-size: 13.5px; }
+  .rad { width: 18px; height: 18px; border-radius: 99px; border: 2px solid #C9C2B6; margin-top: 1px; }
+  .opt.on .rad { border: 5px solid var(--ink); }
+  .fld { display: block; margin-top: 12px; font: 600 11.5px Inter; color: var(--body); }
+  .fld textarea, .fld select { display: block; width: 100%; margin-top: 4px; border: 1px solid #DCD6CC; border-radius: 9px; padding: 7px 9px; font: 12.5px Inter; background: #fff; }
+  .fld textarea { min-height: 48px; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .tiny { font-size: 11.5px; color: var(--muted); margin-top: 8px; }
+  /* people table */
+  table.pp { width: 100%; border-collapse: collapse; font-size: 12.5px; background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  table.pp th { text-align: left; font: 800 10px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); padding: 9px 10px; }
+  table.pp td { border-top: 1px solid #F1EEE7; padding: 9px 10px; vertical-align: middle; }
+  table.pp td b { display: block; } table.pp td small { color: var(--muted); }
+  .seg { display: inline-flex; background: #F1EEE8; border-radius: 8px; padding: 2px; gap: 2px; }
+  .seg span { padding: 4px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .seg span.on { background: var(--ink); color: #fff; }
+  .seg span.lock { background: #E9E4F7; color: var(--violet); }
+  .scroll { overflow-x: auto; }
+  /* activity */
+  .ws { display: grid; grid-template-columns: minmax(0,1fr) 380px; min-height: 560px; background: var(--cream); color: var(--ink); border-radius: 12px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  @media (max-width: 900px) { .ws { grid-template-columns: minmax(0,1fr); } .ws .bg { display: none; } }
+  .ws .bg { padding: 16px; opacity: .45; filter: saturate(.6); }
+  .panel { background: #fff; border-left: 1px solid var(--line); display: flex; flex-direction: column; animation: drawerIn .25s ease-out; }
+  @keyframes drawerIn { from { transform: translateX(24px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .panel { animation: none; } }
+  .ph { padding: 14px 16px 8px; border-bottom: 1px solid #F1EEE7; }
+  .ph h3 { margin: 0; font-size: 15px; display: flex; align-items: center; } .ph h3 span { margin-left: auto; font-size: 18px; color: var(--muted); }
+  .filters { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+  .who { padding: 10px 16px; border-bottom: 1px solid #F1EEE7; }
+  .who .row { display: grid; grid-template-columns: 30px minmax(0,1fr) auto; gap: 9px; align-items: center; padding: 6px 0; font-size: 12px; }
+  .av { width: 30px; height: 30px; border-radius: 99px; display: grid; place-items: center; font: 700 11px Inter; background: #EEE9FB; color: var(--violet); }
+  .av.t { background: var(--ink); color: #fff; }
+  .who b { display: block; font-size: 12.5px; } .who small { color: var(--muted); display: block; }
+  .feed { padding: 6px 16px 16px; overflow-y: auto; }
+  .day { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 12px 0 4px; }
+  .ev { display: grid; grid-template-columns: 26px minmax(0,1fr); gap: 9px; padding: 7px 0; font-size: 12.5px; line-height: 1.45; border-bottom: 1px solid #F6F3EE; }
+  .ev .i { width: 26px; height: 26px; border-radius: 99px; display: grid; place-items: center; font-size: 12px; }
+  .ev .m small { display: block; color: var(--muted); font-size: 11px; margin-top: 1px; }
+  .chip { display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 0 5px; font-size: 10.5px; font-weight: 600; color: var(--body); margin-left: 3px; }
+  .q { display: block; margin-top: 3px; border-left: 2px solid #D5CFC5; padding-left: 7px; color: var(--body); font-style: italic; }
+  .newtag { background: #EDE7FA; color: var(--violet); border-radius: 5px; font-size: 9.5px; font-weight: 800; padding: 1px 5px; margin-left: 4px; letter-spacing: .3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Uploading redlines: send to Teton, or ask a lead reviewer first</h2>
+  <p class="intro">The rep sets who on the prospect's side can <b>upload</b> and who the <b>lead reviewers</b> are. Anyone who can upload chooses, at the moment they upload, whether it <b>goes straight to Teton</b> or <b>goes to a lead reviewer first</b>. Lead reviewers just send. Teton never sees a file until it's sent. The example deal is ABC Senior Living, with Dana Lee (signatory, lead reviewer) and Alex Smith (outside counsel, can upload).</p>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Rep: who can upload, who leads (People and access)</h2>
+  <div class="scr">
+    <div class="scroll"><table class="pp" style="min-width:640px">
+      <thead><tr><th>Person</th><th>Agreement access</th><th></th></tr></thead>
+      <tbody>
+        <tr><td><b>Dana Lee <span class="pill p-v" style="margin-left:4px">Signatory</span></b><small>COO · dana@abcsenior.com</small></td><td><div class="seg"><span>View</span><span>Comment</span><span>Upload</span><span class="lock">Lead reviewer 🔒</span></div></td><td><small>Signatories are always lead reviewers</small></td></tr>
+        <tr><td><b>Alex Smith</b><small>Outside counsel · alex@smithlee.com</small></td><td><div class="seg"><span>View</span><span>Comment</span><span class="on">Upload</span><span>Lead reviewer</span></div></td><td></td></tr>
+        <tr><td><b>Priya Rao</b><small>VP Operations · priya@abcsenior.com</small></td><td><div class="seg"><span>View</span><span>Comment</span><span>Upload</span><span class="on">Lead reviewer</span></div></td><td></td></tr>
+        <tr><td><b>Sam Ortiz</b><small>CFO · sam@abcsenior.com</small></td><td><div class="seg"><span class="on">View</span><span>Comment</span><span>Upload</span><span>Lead reviewer</span></div></td><td></td></tr>
+      </tbody>
+    </table></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px;font-size:12px">
+      <div class="rc"><b>View</b><small>Reads every document and round.</small></div>
+      <div class="rc"><b>Comment</b><small>Also comments on changes and rounds.</small></div>
+      <div class="rc"><b>Upload</b><small>Also uploads redlined files, and sends them to Teton or to a lead reviewer first.</small></div>
+      <div class="rc"><b>Lead reviewer</b><small>Also reviews what uploaders send them, and accepts Teton's documents.</small></div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · Alex (can upload) picks a file: where should it go?</h2>
+  <div class="scrim">
+    <div class="dlg" role="dialog" aria-label="Upload redlines">
+      <h3>Your redlines to the MSA</h3>
+      <p class="sub">Where should they go?</p>
+      <div class="file"><span class="ic">DOCX</span><span><b>MSA - Smith Lee redlines.docx</b><small>4 tracked changes · 1 comment found</small></span></div>
+      <div class="opt"><span class="rad"></span><span><b>Send to Teton now</b>Teton sees your changes and responds. It's their turn until they do.</span></div>
+      <div class="opt on"><span class="rad"></span><span><b>Ask a lead reviewer to review first</b>They can send it to Teton as is, or send it back to you with a note. Teton doesn't see it until it's sent.</span></div>
+      <label class="fld">Reviewer<select><option>Dana Lee · COO (signatory)</option><option>Priya Rao · VP Operations</option></select></label>
+      <label class="fld">Note for Dana (optional)<textarea>Two changes on term and payment; I'd push on both. Please check before it goes over.</textarea></label>
+      <div class="acts"><button class="btn ghost">Cancel</button><button class="btn violet">Send to Dana for review →</button></div>
+      <p class="tiny">With "Send to Teton now" picked, the note is for Teton and the button reads <b>Send to Teton →</b>.</p>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · What Alex sees next</h2>
+  <div class="pair">
+    <div>
+      <p class="lab good">If Alex sent it to Teton</p>
+      <div class="scr">
+        <div class="top"><div class="tabs"><span class="on"><i class="dot" style="background:var(--blue)"></i>MSA <span class="pill p-other">With Teton</span></span><span><i class="dot" style="background:var(--blue)"></i>Order Form</span></div></div>
+        <div class="bar blue"><div class="t"><b>Sent to Teton</b>Teton is reviewing your 4 changes. You'll see their response here; you can still read and comment.</div></div>
+        <div class="rail">
+          <div class="rc"><b>Round 2 · Your redlines</b><small>Alex Smith · just now</small><div class="s" style="color:#1F5FB5">Sent to Teton</div></div>
+          <div class="rc"><b>Round 1 · Teton</b><small>Kevin Winn · Nov 28</small></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="lab v">If Alex asked Dana to review</p>
+      <div class="scr">
+        <div class="top"><div class="tabs"><span class="on"><i class="dot" style="background:var(--amber)"></i>MSA <span class="pill p-rev">With Dana</span></span><span><i class="dot" style="background:var(--coral)"></i>Order Form</span></div></div>
+        <div class="bar amber"><div class="t"><b>Waiting for Dana Lee to review</b>Sent to Dana just now with your note. Teton doesn't see it yet. You'll see here when Dana sends it on or sends it back.</div><button class="btn line">⤒ Replace file</button><button class="btn ghost">Withdraw</button></div>
+        <div class="rail">
+          <div class="rc"><b>Round 2 · Your redlines</b><small>Alex Smith · just now</small><div class="s" style="color:#8A5A00">With Dana for review</div></div>
+          <div class="rc"><b>Round 1 · Teton</b><small>Kevin Winn · Nov 28</small></div>
+        </div>
+        <p class="tiny">If Dana sends it back: <b>"Dana sent this back: 'Drop the payment change, keep the term.'"</b> with Replace file, Send to Teton, and Ask again.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec">4 · What Dana (lead reviewer) sees</h2>
+  <div class="scr">
+    <div class="top"><div class="tabs"><span>Proposal</span><span>Resources</span><span class="on">Agreement <span class="cnt">1</span></span></div><span style="font-size:12px;color:var(--muted)">"1" = something waiting for her</span></div>
+    <div class="top"><div class="tabs"><span class="on"><i class="dot" style="background:var(--amber)"></i>MSA <span class="pill p-rev">Review requested</span></span><span><i class="dot" style="background:var(--coral)"></i>Order Form <span class="pill p-turn">Your turn</span></span></div></div>
+    <div class="bar violet"><div class="t"><b>Alex Smith asked you to review their redlines before they go to Teton</b>“Two changes on term and payment; I'd push on both. Please check before it goes over.”</div><button class="btn dark">Send to Teton →</button><button class="btn line">Send back to Alex</button></div>
+    <div class="doc">
+      <p>2. Term. The initial term is <del>thirty-six (36)</del> <ins>twenty-four (24)</ins><sup class="k">1</sup> months from the Go-Live Date.</p>
+      <p>3. Fees. Customer will pay within <del>thirty (30)</del> <ins>sixty (60)</ins><sup class="k">2</sup> days of invoice.</p>
+      <p>4. Termination. Either party may terminate for material breach with thirty (30) days notice<ins>, after a fifteen (15) day cure period</ins><sup class="k">3</sup>.</p>
+    </div>
+    <div class="pair" style="margin-top:12px">
+      <div class="rc" style="padding:12px"><b>Send back to Alex</b><small>Opens a note box (“Drop the payment change, keep the term.”). Alex sees it with Replace file. Teton never sees the note or the file.</small></div>
+      <div class="rc" style="padding:12px"><b>Or replace it</b><small>Dana can also upload her own version (⤒ Upload my version). As a lead reviewer she just sends: no review step for her.</small></div>
+    </div>
+  </div>
+
+  <!-- 4b -->
+  <h2 class="sec">4b · When a lead reviewer uploads</h2>
+  <div class="scrim">
+    <div class="dlg" role="dialog" aria-label="Send redlines">
+      <h3>Send your redlines to Teton?</h3>
+      <div class="file"><span class="ic">DOCX</span><span><b>Order Form - ABC.docx</b><small>2 tracked changes found</small></span></div>
+      <label class="fld">Note for Teton (optional)<textarea placeholder="e.g. Only the payment terms need another look."></textarea></label>
+      <div class="acts"><button class="btn ghost">Save as draft</button><button class="btn dark">Send to Teton →</button></div>
+      <p class="tiny">One step. "Save as draft" keeps it on their side (to replace or comment first); Teton doesn't see drafts.</p>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec">5 · Teton's side while it's with Dana (the fix: no early peek)</h2>
+  <div class="pair">
+    <div>
+      <p class="lab bad">Today: Teton sees the unsent file</p>
+      <div class="scr">
+        <div class="bar amber"><div class="t"><b>The prospect hasn't sent this yet</b>Their lead reviewer sends it to Teton.</div></div>
+        <div class="doc"><p>2. Term. The initial term is <del>thirty-six (36)</del> <ins>twenty-four (24)</ins><sup class="k">1</sup> months…</p></div>
+      </div>
+    </div>
+    <div>
+      <p class="lab good">With the fix: nothing shown until it's sent</p>
+      <div class="scr">
+        <div class="top"><div class="tabs"><span class="on"><i class="dot" style="background:var(--blue)"></i>MSA <span class="pill p-other">With the prospect</span></span><span><i class="dot" style="background:var(--blue)"></i>Order Form</span></div></div>
+        <div class="bar blue"><div class="t"><b>With the prospect</b>Round 1 sent Nov 28. Waiting for their redlines or their acceptance.</div></div>
+        <div class="rail"><div class="rc"><b>Round 1 · Teton</b><small>Kevin Winn · Nov 28</small><div class="s" style="color:#1F5FB5">Sent · with the prospect</div></div></div>
+        <p class="tiny">The round list, the document and the change count show only sent rounds. Drafts and review requests stay on the prospect's side; see decision 2 below for whether Teton's activity shows that one exists.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <h2 class="sec">6 · Teton: Activity panel</h2>
+  <p class="intro">An <b>Activity</b> button in the workspace toolbar slides in a panel (the workspace's "Recent" box becomes a link to it). On top, everyone on the prospect's side: their access, when they last opened the shared link and how often. Below, everything that happened, newest first, filterable by side and document. Every line comes from what the app records today.</p>
+  <div class="ws" style="margin-top:12px">
+    <div class="bg">
+      <div class="bar coral"><div class="t"><b>Your turn: 3 of 4 changes open</b>Accept or reject each change…</div></div>
+      <div class="doc" style="height:420px"><p>2. Term. The initial term is <del>thirty-six (36)</del> <ins>twenty-four (24)</ins><sup class="k">1</sup> months…</p></div>
+    </div>
+    <aside class="panel" aria-label="Activity">
+      <div class="ph">
+        <h3>Activity · ABC Senior Living <span>✕</span></h3>
+        <div class="filters">
+          <div class="seg"><span class="on">Everything</span><span>Prospect</span><span>Teton</span></div>
+          <div class="seg"><span class="on">All documents</span><span>MSA</span><span>Order Form</span></div>
+        </div>
+      </div>
+      <div class="who">
+        <div class="day" style="margin-top:0">People</div>
+        <div class="row"><span class="av">DL</span><span><b>Dana Lee</b><small>Lead reviewer · last opened the link 12 min ago · 9 visits</small></span><span class="pill p-v">Lead</span></div>
+        <div class="row"><span class="av">AS</span><span><b>Alex Smith</b><small>Upload · last opened 2 h ago · 4 visits</small></span><span class="pill p-other">Upload</span></div>
+        <div class="row"><span class="av">SO</span><span><b>Sam Ortiz</b><small>View · hasn't opened the link yet</small></span><span class="pill p-g">View</span></div>
+      </div>
+      <div class="feed">
+        <div class="day">Today</div>
+        <div class="ev"><span class="i" style="background:#E8F1FD;color:#1F5FB5">↗</span><span class="m"><b>Dana Lee</b> sent their MSA redlines to Teton (round 2)<span class="chip">MSA</span><small>12 min ago</small></span></div>
+        <div class="ev"><span class="i" style="background:#F0EBFB;color:var(--violet)">💬</span><span class="m"><b>Dana Lee</b> commented on the MSA<span class="chip">MSA</span><span class="q">“Can we add a cure period to termination?”</span><small>14 min ago</small></span></div>
+        <div class="ev"><span class="i" style="background:#E3F4E8;color:#1F6B3A">✓</span><span class="m"><b>Dana Lee</b> accepted Teton's Order Form (round 1)<span class="chip">Order Form</span><small>1 h ago</small></span></div>
+        <div class="ev"><span class="i" style="background:#F1EEE8;color:var(--muted)">+</span><span class="m"><b>Dana Lee</b> invited Alex Smith (Smith &amp; Lee LLP) as Upload<small>3 h ago</small></span></div>
+        <div class="day">Nov 28</div>
+        <div class="ev"><span class="i" style="background:var(--ink);color:#fff">↗</span><span class="m"><b>Kevin Winn</b> sent Order Form round 1 to Dana Lee, Priya Rao<span class="chip">Order Form</span><small>4:12 PM</small></span></div>
+        <div class="ev"><span class="i" style="background:var(--ink);color:#fff">↗</span><span class="m"><b>Kevin Winn</b> sent MSA round 1 to Dana Lee<span class="chip">MSA</span><small>3:40 PM</small></span></div>
+        <div class="ev"><span class="i" style="background:#F1EEE8;color:var(--muted)">⤒</span><span class="m"><b>Kevin Winn</b> uploaded MSA round 1 (KW_Test_Agreement.docx)<span class="chip">MSA</span><small>3:38 PM</small></span></div>
+        <div class="ev"><span class="i" style="background:#F1EEE8;color:var(--muted)">⚙</span><span class="m"><b>Kevin Winn</b> gave Priya Rao (VP Operations) Lead reviewer access<small>3:35 PM</small></span></div>
+        <div class="ev"><span class="i" style="background:#F1EEE8;color:var(--muted)">📄</span><span class="m"><b>Kevin Winn</b> added the Pilot Addendum, then marked it not needed (“Covered in the Order Form”)<small>3:30 PM</small></span></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="note">
+    <h3>What the Activity panel can show (recorded today)</h3>
+    <ul>
+      <li><b>Every agreement action,</b> by either side: uploads, sends (with who it went to), the prospect accepting a round, comments (with the text), invites and access changes, documents added / renamed / not needed / removed, rounds removed before sending, marked final, reopened, signed.</li>
+      <li><b>Shared link visits per person:</b> first opened, last opened, number of visits (the same figures the Share dialog uses).</li>
+      <li><b>New with this build:</b> "asked Dana Lee to review", "sent it back to Alex", "withdrew their upload". Those events are recorded on the prospect's side; decision 2 is whether Teton's feed shows them.</li>
+      <li><b>Not recorded today,</b> so not shown: opening the Agreement tab, downloading a round's Word file, time spent reading a document. They could be added the way the deal room tracks opens and downloads (decision 3).</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>How it works</h3>
+    <ul>
+      <li>Access gets four plain steps: View · Comment · <b>Upload</b> (today's "Redline") · Lead reviewer. Signatories are always lead reviewers; the rep can make anyone else one.</li>
+      <li>Uploaders pick at upload time: <b>Send to Teton now</b> or <b>Ask a lead reviewer first</b> (choose which one if there are several). The note goes to whoever it's sent to.</li>
+      <li>While it's with the reviewer, the uploader can replace or withdraw it. The reviewer can send it on, send it back with a note, or upload their own version. Lead reviewers' own uploads go straight to Teton (or save as a draft).</li>
+      <li>Only one file per document can be in progress on the prospect's side at a time (as now): a new upload replaces the draft or the one under review.</li>
+      <li>Teton sees a round only once it's sent: rounds, changes, counts and downloads all skip drafts and review requests.</li>
+      <li>Phone: the upload choice is a full-screen sheet with the two options stacked; the Activity panel fills the screen.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Default choice in the upload pop-up</b> for uploaders: "Send to Teton now" or "Ask a lead reviewer first"? I'd pre-pick <b>Ask a lead reviewer first</b> for uploaders (safer for the client) and make it one click to switch.</li>
+      <li><b>Should Teton know a review is happening</b> on their side? Option A: Teton's activity shows "Redlines to the MSA are being reviewed on the prospect's side" (no file, no changes, no names). Option B: Teton sees nothing until it's sent. I'd go with A: it tells the rep the deal is moving, without showing anything the client hasn't approved.</li>
+      <li><b>Track Agreement tab opens and round downloads</b> (like the deal room), so the panel can say "Dana opened the MSA" / "downloaded round 3"? It's a small addition; say the word and I'll include it.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
