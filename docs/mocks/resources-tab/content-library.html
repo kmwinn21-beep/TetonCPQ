@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Content Library</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --red:#B23A26; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 20px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .cap { color: #A9AEB6; font-size: 12.5px; line-height: 1.55; margin: 8px 0 0; max-width: 900px; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); min-width: 0; }
+  .scrim { background: rgba(20,25,31,.45); border-radius: 14px; padding: 22px 14px; }
+  .dlg { max-width: 520px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; line-height: 1.5; }
+  .eb { font: 800 10.5px Inter, sans-serif; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .field { border: 1px solid #D5D9DE; border-radius: 10px; padding: 9px 11px; font-size: 13px; background: #fff; color: var(--ink); }
+  .field.ph { color: #9AA0A8; }
+  .row2 { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; }
+  @media (max-width: 520px) { .row2 { grid-template-columns: minmax(0,1fr); } }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11.5px; font-weight: 600; background: #F1EEE8; color: var(--body); white-space: nowrap; }
+  .chip.on { background: var(--ink); color: #fff; }
+  .chip.won { background: #E3F4E8; color: var(--green); } .chip.lost { background: #FBE3DE; color: var(--red); } .chip.open { background: #EEF5FE; color: var(--blue); } .chip.nd { background: #F1EEE8; color: var(--muted); }
+  .seg { display: flex; background: #F1EEE8; border-radius: 10px; padding: 3px; gap: 2px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter, sans-serif; padding: 9px 13px; min-height: 38px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid #D5D9DE; color: var(--ink); }
+  .info { margin-top: 12px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .warn { margin-top: 12px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+  .thumb { height: 74px; border-radius: 9px; display: grid; place-items: center; font-size: 22px; margin-bottom: 9px; }
+  .t-pdf { background: linear-gradient(135deg,#FBE3DE,#F7C7BC); } .t-vid { background: linear-gradient(135deg,#1C232C,#3A4656); color: #fff; } .t-link { background: linear-gradient(135deg,#E6EEFB,#C9DBF5); } .t-deck { background: linear-gradient(135deg,#FFF0D6,#F6D79A); }
+  .card b { display: block; font-size: 13.5px; line-height: 1.3; }
+  .meta { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .bar { display: flex; height: 7px; border-radius: 99px; overflow: hidden; background: #EEE9E0; margin-top: 9px; }
+  .bar i { display: block; } .bw { background: #2E9A5B; } .bl { background: #D9553F; } .bo { background: #8DB4EA; }
+  .bl2 { display: flex; justify-content: space-between; gap: 6px; font-size: 11px; color: var(--muted); margin-top: 5px; flex-wrap: wrap; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .top h3 { margin: 0; font-size: 18px; flex: 1; min-width: 160px; }
+  .search { flex: 1; min-width: 200px; }
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 12px; align-items: center; }
+  .filters .lbl { font-size: 11px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; margin-right: 2px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 10.5px; text-transform: uppercase; letter-spacing: .7px; color: var(--muted); font-weight: 700; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  .tbl { overflow-x: auto; }
+  .drawer { background: #fff; border-radius: 14px; box-shadow: -12px 0 30px rgba(0,0,0,.12); padding: 16px; color: var(--ink); min-width: 0; }
+  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 8px; margin-top: 12px; }
+  @media (max-width: 520px) { .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  .kpi { background: var(--cream); border-radius: 10px; padding: 9px 10px; }
+  .kpi small { display: block; font-size: 10.5px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .5px; }
+  .kpi b { font-size: 18px; }
+  .ed { background: #fff; border-radius: 14px; color: var(--ink); overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .edtop { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-bottom: 1px solid #EFECE6; font-size: 13px; font-weight: 600; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .lib-row { display: flex; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid #F1EEE7; }
+  .lib-row:first-child { border-top: 0; }
+  .lib-row .ic { width: 38px; height: 38px; border-radius: 9px; flex: none; display: grid; place-items: center; }
+  .lib-row .tx { flex: 1; min-width: 0; font-size: 12.5px; }
+  .lib-row .tx b { display: block; font-size: 13px; }
+  .check { width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid #C5CAD1; flex: none; display: grid; place-items: center; font-size: 12px; }
+  .check.on { background: var(--ink); border-color: var(--ink); color: #fff; }
+  .drop { border: 1.5px dashed #C5CAD1; border-radius: 12px; padding: 18px; text-align: center; font-size: 12.5px; color: var(--muted); background: #FBFAF7; }
+  .drop b { color: var(--ink); display: block; font-size: 13.5px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 5px 0; } .note b { color: #fff; }
+  .side { display: grid; grid-template-columns: 170px minmax(0,1fr); gap: 0; background: #fff; border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); color: var(--ink); }
+  .nav { background: #14191F; color: #C9CCD1; padding: 14px 10px; font-size: 13px; }
+  .nav div { padding: 7px 9px; border-radius: 8px; margin-bottom: 2px; }
+  .nav div.on { background: #2B323B; color: #fff; font-weight: 600; }
+  .nav small { display: block; font-size: 10px; letter-spacing: 1.4px; text-transform: uppercase; color: #6E737B; margin: 10px 9px 4px; }
+  .main { padding: 16px; background: var(--cream); min-width: 0; }
+  @media (max-width: 700px) { .side { grid-template-columns: minmax(0,1fr); } .nav { display: none; } }
+  .phone { width: 360px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; padding: 14px 12px; border: 6px solid #111; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Mock · Content Library</h1>
+  <p class="intro">One shared library of deal room content: decks, case studies, videos, links. Reps <b>reuse</b> content instead of uploading the same PDF to every deal, can <b>save</b> what they add to a deal room into the library, and upload straight to it. Each item shows <b>which deal rooms use it</b> and how those deals turned out (<b>won, lost, open</b>), so over time we can see what's in the deals we win.</p>
+  <p class="cap">What this builds on, which exists today: deals already have a status (<b>won</b> when the agreement is marked signed, <b>won / lost / no decision</b> when a deal is archived), and deal room cards already record when a prospect opens them and for how long.</p>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Adding content to a deal room: "Save to the library?"</h2>
+  <div class="pair">
+    <div>
+      <div class="scrim">
+        <div class="dlg">
+          <h3>Add to Case studies</h3>
+          <p class="sub">ABC Senior Living · deal room</p>
+          <div class="eb">File</div>
+          <div class="card" style="display:flex;gap:10px;align-items:center;padding:10px"><div class="thumb t-pdf" style="width:44px;height:44px;margin:0;font-size:16px">PDF</div><div style="min-width:0;font-size:12.5px"><b>Brookdale case study.pdf</b><span class="meta">2.4 MB · uploaded</span></div></div>
+          <div class="eb">Card title</div>
+          <div class="field">Case study: Brookdale cut night falls 41%</div>
+          <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Add to deal room</span></div>
+        </div>
+      </div>
+      <p class="cap">The deal room editor's Add form today, unchanged. The question comes after <b>Add to deal room</b>.</p>
+    </div>
+    <div>
+      <div class="scrim">
+        <div class="dlg">
+          <p style="margin:0;font:800 10.5px Inter;letter-spacing:1.6px;text-transform:uppercase;color:#1F5FB5">✓ Added to ABC Senior Living</p>
+          <h3 style="margin-top:6px">Save it to the Content Library too?</h3>
+          <p class="sub">Then anyone on the team can add it to their deal rooms, and we can see how deals that used it turned out.</p>
+          <div class="eb">Library title</div>
+          <div class="field">Case study: Brookdale cut night falls 41%</div>
+          <div class="row2" style="margin-top:2px">
+            <div><div class="eb">Category</div><div class="field">Case studies ▾</div></div>
+            <div><div class="eb">Product</div><div class="field">Resident Monitoring ▾</div></div>
+          </div>
+          <div class="eb">Tags <span style="text-transform:none;letter-spacing:0;font-weight:500">(optional)</span></div>
+          <div class="chips"><span class="chip on">memory care ✕</span><span class="chip on">falls ✕</span><span class="chip">＋ add</span></div>
+          <div class="info">Looks new. <b>Similar in the library:</b> none found by file or title.</div>
+          <div class="acts"><span class="btn ghost">Just this deal room</span><span class="btn dark">Save to library</span></div>
+          <p class="sub" style="margin-top:8px;text-align:right;font-size:11.5px">☐ Don't ask me again (change in Profile)</p>
+        </div>
+      </div>
+      <p class="cap">Title, category and tags start from the card. If the same file or a very similar title is already in the library, it says so and offers <b>Link to the library copy</b> instead, so there are no duplicates. Floor plans and one-pagers aren't offered: they're specific to one deal.</p>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · The Content Library page</h2>
+  <div class="side">
+    <div class="nav">
+      <small>Sales</small><div>Deals</div><div>Price book</div><div>Templates</div><div class="on">Content library</div>
+      <small>You</small><div>Notifications</div><div>Open tasks</div>
+    </div>
+    <div class="main">
+      <div class="top">
+        <h3>Content library <span style="font-size:12.5px;color:var(--muted);font-weight:500">· 38 items</span></h3>
+        <span class="btn line">⤒ Upload</span><span class="btn dark">＋ Add link or video</span>
+      </div>
+      <div class="field ph search" style="margin-bottom:10px">Search titles, tags, file names…</div>
+      <div class="filters">
+        <span class="lbl">Type</span><span class="chip on">All</span><span class="chip">Decks &amp; docs</span><span class="chip">Case studies</span><span class="chip">Videos</span><span class="chip">Links</span>
+      </div>
+      <div class="filters">
+        <span class="lbl">Sort</span><span class="chip on">Most used in won deals</span><span class="chip">Most used</span><span class="chip">Newest</span><span class="chip">Not used yet</span>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="thumb t-pdf">📄</div>
+          <b>Case study: Brookdale cut night falls 41%</b>
+          <div class="meta">Case study · PDF · Kevin Winn</div>
+          <div class="bar"><i class="bw" style="width:50%"></i><i class="bl" style="width:12%"></i><i class="bo" style="width:38%"></i></div>
+          <div class="bl2"><span>In 8 deal rooms</span><span><b style="color:var(--green)">4 won</b> · 1 lost · 3 open</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb t-vid">▶</div>
+          <b>How Teton works (3 min)</b>
+          <div class="meta">Video · Priya Rao</div>
+          <div class="bar"><i class="bw" style="width:30%"></i><i class="bl" style="width:25%"></i><i class="bo" style="width:45%"></i></div>
+          <div class="bl2"><span>In 20 deal rooms</span><span><b style="color:var(--green)">6 won</b> · 5 lost · 9 open</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb t-deck">🗂</div>
+          <b>Teton overview deck 2026</b>
+          <div class="meta">Deck · PPTX · Marketing</div>
+          <div class="bar"><i class="bw" style="width:22%"></i><i class="bl" style="width:33%"></i><i class="bo" style="width:45%"></i></div>
+          <div class="bl2"><span>In 27 deal rooms</span><span><b style="color:var(--green)">6 won</b> · 9 lost · 12 open</span></div>
+        </div>
+        <div class="card">
+          <div class="thumb t-link">🔗</div>
+          <b>McKnight's: AI monitoring in memory care</b>
+          <div class="meta">Link · Sam Ortiz</div>
+          <div class="bar"></div>
+          <div class="bl2"><span>Not in any deal room yet</span><span></span></div>
+        </div>
+      </div>
+      <p class="sub" style="margin-top:10px">The bar: green won · coral lost · blue still open. "No decision" and duplicates are left out of won/lost.</p>
+    </div>
+  </div>
+  <p class="cap">A new <b>Content library</b> page under Sales. Every card shows how many deal rooms use the item and how those deals stand. List view (a table with the same columns) is one click away for people who prefer rows.</p>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · One item: where it's used, and how those deals went</h2>
+  <div class="pair">
+    <div class="drawer">
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        <div class="thumb t-pdf" style="width:56px;height:56px;margin:0;flex:none">📄</div>
+        <div style="min-width:0;flex:1"><b style="font-size:15px">Case study: Brookdale cut night falls 41%</b><div class="meta">Case study · PDF · 2.4 MB · added by Kevin Winn, Nov 3</div>
+          <div class="chips" style="margin-top:6px"><span class="chip">Resident Monitoring</span><span class="chip">memory care</span><span class="chip">falls</span></div></div>
+        <span style="font-size:14px;color:var(--muted)">✕</span>
+      </div>
+      <div class="kpis">
+        <div class="kpi"><small>Deal rooms</small><b>8</b></div>
+        <div class="kpi"><small>Won</small><b style="color:var(--green)">4</b></div>
+        <div class="kpi"><small>Lost</small><b style="color:var(--red)">1</b></div>
+        <div class="kpi"><small>Win rate</small><b>80%</b><small style="text-transform:none;letter-spacing:0">of 5 decided</small></div>
+      </div>
+      <div class="seg" style="margin-top:14px"><span class="on">Deal rooms (8)</span><span>Preview</span><span>Details</span></div>
+      <div class="tbl" style="margin-top:10px">
+        <table>
+          <thead><tr><th>Deal</th><th>Outcome</th><th>Prospect opened</th></tr></thead>
+          <tbody>
+            <tr><td><b>Maple Grove Senior Living</b><div class="meta">Kevin Winn · added Nov 4</div></td><td><span class="chip won">Won · Nov 22</span></td><td>Yes · 3 people · 6 min</td></tr>
+            <tr><td><b>Forest Hills</b><div class="meta">Priya Rao · added Oct 12</div></td><td><span class="chip won">Won · Nov 2</span></td><td>Yes · 1 person · 2 min</td></tr>
+            <tr><td><b>Lakeside Communities</b><div class="meta">Kevin Winn · added Oct 1</div></td><td><span class="chip lost">Lost · Oct 30</span></td><td style="color:var(--muted)">Never opened</td></tr>
+            <tr><td><b>ABC Senior Living</b><div class="meta">Kevin Winn · added today</div></td><td><span class="chip open">Open</span></td><td style="color:var(--muted)">Not yet</td></tr>
+            <tr><td><b>Riverbend</b><div class="meta">Sam Ortiz · removed Oct 20</div></td><td><span class="chip nd">No decision</span></td><td>Yes · 1 person · 40 s</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="acts" style="justify-content:space-between"><span class="btn line">⋯ Replace file · Archive</span><span class="btn dark">＋ Add to a deal room</span></div>
+    </div>
+    <div>
+      <div class="scr">
+        <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Counting only what prospects actually saw</p>
+        <div class="seg"><span>Added to the deal room</span><span class="on">Opened by the prospect</span></div>
+        <div class="kpis">
+          <div class="kpi"><small>Deal rooms</small><b>6</b></div>
+          <div class="kpi"><small>Won</small><b style="color:var(--green)">3</b></div>
+          <div class="kpi"><small>Lost</small><b style="color:var(--red)">0</b></div>
+          <div class="kpi"><small>Win rate</small><b>100%</b><small style="text-transform:none;letter-spacing:0">of 3 decided</small></div>
+        </div>
+        <p class="sub" style="margin-top:10px">"Added" counts every deal room it was in. "Opened" counts only deals where someone on the prospect's side opened it, which is the fairer signal (Lakeside never looked at it).</p>
+      </div>
+      <p class="cap">The drawer lists every deal room that has (or had) the item, with the deal's outcome and whether the prospect opened it, using the tracking that's already in place. Clicking a deal opens it. A removed card still counts toward that deal, marked "removed".</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec">4 · Uploading straight to the library</h2>
+  <div class="pair">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Upload to the library</h3>
+        <p class="sub">Several files at once is fine; each becomes its own item.</p>
+        <div class="drop" style="margin-top:12px"><b>⤒ Drop files here, or browse</b>PDF, deck, document, image or video · or paste a link</div>
+        <div class="lib-row" style="margin-top:8px"><div class="ic t-deck">🗂</div><div class="tx"><b>Teton overview deck 2026.pptx</b><span class="meta">18 MB · uploading 64%</span></div><span style="color:var(--muted)">✕</span></div>
+        <div class="row2">
+          <div><div class="eb">Category</div><div class="field">Decks &amp; documents ▾</div></div>
+          <div><div class="eb">Product</div><div class="field">Both ▾</div></div>
+        </div>
+        <div class="eb">Tags</div>
+        <div class="chips"><span class="chip on">overview ✕</span><span class="chip">＋ add</span></div>
+        <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Add to library</span></div>
+      </div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Replacing a file later</p>
+      <p class="sub" style="margin-top:0">"Replace file" on an item asks:</p>
+      <div class="seg" style="margin-top:8px"><span class="on">Update it everywhere</span><span>Only new deal rooms</span></div>
+      <p class="sub">The 3 open deal rooms using it would show the new file. Won and lost deals keep the version they had, so the history stays true.</p>
+      <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Replace</span></div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec">5 · Adding from the library in the deal room editor</h2>
+  <div class="pair">
+    <div class="ed">
+      <div class="edtop"><span>Add to Case studies</span><span style="flex:1"></span><span class="tabs"><span>Upload</span><span>Link</span><span class="on">From library</span></span></div>
+      <div style="padding:12px 14px">
+        <div class="field ph" style="margin-bottom:8px">Search the library…</div>
+        <div class="filters" style="margin-bottom:6px"><span class="chip on">Case studies</span><span class="chip">Memory care</span><span class="chip">Used in won deals</span></div>
+        <div class="lib-row"><span class="check on">✓</span><div class="ic t-pdf">📄</div><div class="tx"><b>Brookdale cut night falls 41%</b><span class="meta">In 8 deal rooms · <span style="color:var(--green);font-weight:600">4 won</span> · 1 lost</span></div></div>
+        <div class="lib-row"><span class="check"></span><div class="ic t-pdf">📄</div><div class="tx"><b>Sunrise: 30 days to go-live</b><span class="meta">In 5 deal rooms · <span style="color:var(--green);font-weight:600">2 won</span> · 2 lost</span></div></div>
+        <div class="lib-row"><span class="check"></span><div class="ic t-vid" style="color:#fff">▶</div><div class="tx"><b>Night shift walk-through</b><span class="meta">In 11 deal rooms · <span style="color:var(--green);font-weight:600">3 won</span> · 4 lost</span></div></div>
+        <div class="lib-row"><span class="check"></span><div class="ic t-link">🔗</div><div class="tx"><b>McKnight's: AI monitoring in memory care</b><span class="meta">Not in any deal room yet</span></div></div>
+        <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Add 1 to the deal room</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="phone">
+        <p style="margin:0 0 8px;font-weight:700;font-size:15px">Content library</p>
+        <div class="field ph" style="margin-bottom:8px">Search…</div>
+        <div style="display:flex;gap:6px;overflow:hidden;margin-bottom:10px"><span class="chip on">All</span><span class="chip">Case studies</span><span class="chip">Videos</span></div>
+        <div class="card" style="margin-bottom:8px"><b>Brookdale cut night falls 41%</b><div class="meta">Case study · PDF</div><div class="bar"><i class="bw" style="width:50%"></i><i class="bl" style="width:12%"></i><i class="bo" style="width:38%"></i></div><div class="bl2"><span>8 deal rooms</span><span><b style="color:var(--green)">4 won</b> · 1 lost</span></div></div>
+        <div class="card"><b>How Teton works (3 min)</b><div class="meta">Video</div><div class="bar"><i class="bw" style="width:30%"></i><i class="bl" style="width:25%"></i><i class="bo" style="width:45%"></i></div><div class="bl2"><span>20 deal rooms</span><span><b style="color:var(--green)">6 won</b> · 5 lost</span></div></div>
+      </div>
+      <p class="cap" style="text-align:center">Phones: one card per row, filters scroll sideways.</p>
+    </div>
+  </div>
+  <p class="cap">A third tab in the Add form. Results default to the section's category, sorted by use in won deals, so the proven pieces sit on top. Several can be picked at once. Each card added this way stays linked to its library item.</p>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>Library items</b> live in their own table (title, file or link, category, product, tags, who added it). A deal room card added from the library, or saved to it, keeps a link to its item, so we always know which deal rooms use what.</li>
+      <li><b>Outcome</b> comes from the deal's status that exists today: <b>won</b> (agreement marked signed, or archived as won), <b>lost</b> (archived as lost), <b>open</b> (everything else). "No decision" and "duplicate" stay out of won/lost. Win rate = won ÷ (won + lost).</li>
+      <li><b>"Opened by the prospect"</b> uses the deal room's existing view tracking, so we can tell content that was merely added from content they actually looked at.</li>
+      <li><b>Save to library</b> is asked after adding a file, video or link to a deal room (not floor plans or one-pagers). It checks for duplicates by file and title first.</li>
+      <li><b>Getting started:</b> a one-time pass can offer to pull existing deal room cards into the library (grouped where the same file was uploaded to several deals), so the stats start with real history instead of zero.</li>
+      <li>Later, a <b>Content</b> report could compare items across won vs lost deals. This mock stops at per-item numbers.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Who can add to and edit the library:</b> everyone (anyone can save, owners and admins edit), or admins / marketing only, with reps' "Save to library" going in as a suggestion an admin approves?</li>
+      <li><b>Replacing a file:</b> update it in open deal rooms (as shown), or never touch deal rooms that already have it?</li>
+      <li><b>The headline numbers:</b> count every deal room the item was <b>added</b> to, or only those where the prospect <b>opened</b> it? (The drawer can show both; the question is the default on the cards.)</li>
+      <li><b>Backfill</b> existing deal room content into the library at launch, or start empty?</li>
+      <li><b>The prompt:</b> ask every time, with a "don't ask again" option, or only for files over a certain size / certain types?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
