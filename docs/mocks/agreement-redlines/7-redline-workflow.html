@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redline Workflow</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Source+Serif+4:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --ins:#1F6B3A; --insbg:#E3F4E8; --del:#B4442C; --delbg:#FBE6E1; --coral:#E8664A; --blue:#3F8CEA; --amber:#B5762A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 32px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 880px; margin: 0; }
+  .intro b { color: #fff; }
+  /* The loop */
+  .flow { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+  @media (max-width: 980px) { .flow { grid-template-columns: repeat(2, minmax(0,1fr)); } }
+  @media (max-width: 520px) { .flow { grid-template-columns: minmax(0,1fr); } }
+  .st { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 12px; font-size: 12.5px; line-height: 1.5; color: #D3D6DA; position: relative; }
+  .st .who { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; }
+  .st .who.t { color: #8FB8F2; } .st .who.p { color: #C7B3F5; }
+  .st b { color: #fff; display: block; margin: 3px 0 4px; font-size: 13px; }
+  .st .k { display: inline-block; margin-top: 6px; border-radius: 99px; padding: 2px 8px; font-size: 10.5px; font-weight: 700; }
+  .k.turn { background: #FDE3DD; color: #B23A26; } .k.other { background: #E8F1FD; color: #1F5FB5; } .k.done { background: #E3F4E8; color: #1F6B3A; } .k.draft { background: #FFF3D6; color: #8A5A00; }
+  .st.hot { border-color: #E8664A; box-shadow: 0 0 0 2px rgba(232,102,74,.35); }
+  .loop { font-size: 12px; color: #A9AEB6; margin-top: 8px; }
+  /* Screens */
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; } .lab.n { color: #A9AEB6; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 12px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .tabs { display: flex; gap: 4px; background: #EDE8DF; border-radius: 10px; padding: 3px; width: max-content; max-width: 100%; margin-bottom: 10px; }
+  .tabs span { padding: 5px 10px; border-radius: 7px; font-size: 12px; font-weight: 600; color: var(--body); display: inline-flex; gap: 6px; align-items: center; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+  .bar { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 11px 13px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; font-size: 12.5px; color: var(--body); }
+  .bar b { display: block; color: var(--ink); font-size: 13.5px; }
+  .bar .t { flex: 1; min-width: 200px; }
+  .bar.amber { box-shadow: inset 4px 0 0 var(--amber); } .bar.coral { box-shadow: inset 4px 0 0 var(--coral); } .bar.blue { box-shadow: inset 4px 0 0 var(--blue); } .bar.green { box-shadow: inset 4px 0 0 #1F6B3A; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; cursor: default; white-space: nowrap; min-height: 36px; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); } .btn.ghost { background: none; color: var(--body); }
+  .up { margin-top: 10px; border: 1.5px dashed #CFC8BC; border-radius: 12px; padding: 12px; background: #fff; font-size: 12.5px; }
+  .up .f { display: flex; gap: 8px; align-items: center; font-weight: 600; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; margin-top: 9px; font-size: 12.5px; }
+  .chk input { margin-top: 2px; accent-color: #14191F; }
+  .chk small { display: block; color: var(--muted); }
+  .rail { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .rc { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12px; }
+  .rc b { display: block; font-size: 12.5px; } .rc small { color: var(--muted); }
+  .rc .s { font-size: 11px; font-weight: 600; margin-top: 2px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+  .note code { background: #2A2D33; padding: 1px 5px; border-radius: 4px; color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Exchanging redlines: the whole loop</h2>
+  <p class="intro">Each document goes back and forth in <b>rounds</b>. A round is one side's Word file. It only counts once it's <b>sent</b> to the other side. That second step is what tripped you up: as the prospect you uploaded redlines to the MSA, but nobody clicked <b>Send redlines to Teton</b>, so on your side the round shows "The prospect hasn't sent this yet". Below is the loop, then what would make it clearer.</p>
+
+  <div class="flow">
+    <div class="st"><span class="who t">Teton</span><b>1 · Upload the draft</b>Round 1 (.docx). Only Teton sees it until it's sent.<br><span class="k draft">Not sent</span></div>
+    <div class="st"><span class="who t">Teton</span><b>2 · Send it</b>Pick who gets it, add a note. The document is now with the prospect.<br><span class="k other">With the prospect</span></div>
+    <div class="st"><span class="who p">Prospect</span><b>3 · Review</b>Accept it as is, or download the Word file, make changes with Track Changes on, and upload it.<br><span class="k turn">Their turn</span></div>
+    <div class="st hot"><span class="who p">Prospect</span><b>4 · Send it to Teton</b>The upload waits as a draft until a lead reviewer sends it. <i>This is where yours is sitting.</i><br><span class="k draft">Uploaded, not sent</span></div>
+    <div class="st"><span class="who t">Teton</span><b>5 · Respond</b>Accept / reject each change, note why, download the response with decisions applied, add counters in Word, upload it as the next round and send it.<br><span class="k turn">Your turn</span></div>
+    <div class="st"><span class="who p">Prospect</span><b>6 · Accept → final</b>When they accept Teton's latest round, Teton marks it final. Once every document is final: Mark signed.<br><span class="k done">Final</span></div>
+  </div>
+  <p class="loop">Steps 3 to 5 repeat until the prospect accepts (step 6), or Teton accepts every change in their round and marks it final.</p>
+
+  <h2 class="sec">Why a separate "send": who can do what</h2>
+  <div class="note" style="margin-top:0">
+    <ul>
+      <li><b>Lead reviewers</b> (signatories, and anyone given "Lead reviewer") can upload, send to Teton, and accept Teton's round.</li>
+      <li><b>Redline</b> reviewers (e.g. outside counsel) can upload, but a lead reviewer sends it. That lets the client review counsel's markup before Teton sees it.</li>
+      <li><b>Comment</b> and <b>View</b> people read and comment only.</li>
+      <li>Today a lead reviewer also has to upload and then send as two steps, even though nobody else needs to check their file. That's the extra click you hit.</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">Fix A · Lead reviewers send as they upload (prospect side)</h2>
+  <div class="pair">
+    <div>
+      <p class="lab bad">Today: two steps</p>
+      <div class="scr">
+        <div class="tabs"><span class="on"><i class="dot" style="background:var(--coral)"></i>MSA</span><span><i class="dot" style="background:var(--coral)"></i>Order Form</span></div>
+        <div class="bar coral"><div class="t"><b>Your redlines are ready to send</b>Send them to Teton, or upload a newer file to replace them.</div><button class="btn dark">Send redlines to Teton →</button><button class="btn ghost">Remove</button></div>
+        <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Easy to miss: the upload looks done, and the file is visible to Teton, but nothing has been sent.</p>
+      </div>
+    </div>
+    <div>
+      <p class="lab good">With the fix: one step for leads</p>
+      <div class="scr">
+        <div class="tabs"><span class="on"><i class="dot" style="background:var(--coral)"></i>MSA</span><span><i class="dot" style="background:var(--coral)"></i>Order Form</span></div>
+        <div class="up">
+          <div class="f">⤒ KW_Test_Agreement_ProspectRedlines.docx <span style="font-weight:400;color:var(--muted)">· 2 tracked changes found</span></div>
+          <label class="chk"><input type="checkbox" checked><span>Send to Teton now<small>Teton sees your changes right away. Untick to keep it as a draft (to replace it or add comments first).</small></span></label>
+          <label style="display:block;margin-top:9px;font:600 11.5px Inter;color:var(--body)">Note for Teton (optional)<textarea style="width:100%;margin-top:4px;border:1px solid #DCD6CC;border-radius:8px;padding:6px 8px;font:12.5px Inter;min-height:44px" placeholder="e.g. Our counsel's comments are in the Word file."></textarea></label>
+          <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:8px"><button class="btn ghost">Cancel</button><button class="btn dark">Upload and send →</button></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Redline reviewers see "Upload for review" instead; their lead gets the Send button, as today.</p>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">Fix B · Say plainly what Teton is waiting for (Teton side)</h2>
+  <div class="pair">
+    <div>
+      <p class="lab bad">Today</p>
+      <div class="scr">
+        <div class="bar amber"><div class="t"><b>The prospect hasn't sent this yet</b>Their lead reviewer sends it to Teton.</div></div>
+        <div class="rail"><div class="rc"><b>Round 2 · Prospect</b><small>Kevin · 17 h ago</small><div class="s" style="color:#8A5A00">Not sent yet</div></div></div>
+      </div>
+    </div>
+    <div>
+      <p class="lab good">With the fix</p>
+      <div class="scr">
+        <div class="bar amber"><div class="t"><b>Draft from the prospect: not sent to you yet</b>Kevin Winn uploaded these redlines 17 h ago. You can read them now; accepting and rejecting opens once a lead reviewer (Kevin Winn) sends them.</div></div>
+        <div class="rail">
+          <div class="rc"><b>Round 2 · Prospect draft</b><small>Uploaded by Kevin Winn · 17 h ago</small><div class="s" style="color:#8A5A00">Waiting for them to send</div></div>
+          <div class="rc"><b>Round 1 · Teton</b><small>Kevin Winn · 17 h ago</small><div class="s" style="color:#1F6B3A">Sent · with the prospect</div></div>
+        </div>
+        <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">The switcher pill stays "With the prospect" (blue) until they send. The deal header button says "With the prospect · MSA (draft uploaded)".</p>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">Fix C · Step 5 on Teton's side, start to finish</h2>
+  <div class="scr" style="margin-top:12px">
+    <div class="bar coral"><div class="t"><b>Your turn: 1 of 2 changes open</b>Accept or reject each change. Then download Teton's response (your decisions applied), add any counters in Word, and upload it as round 3.</div><button class="btn line">Accept all</button><button class="btn line">⤓ Teton response .docx</button></div>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px;margin-top:10px;font-size:12.5px">
+      <div class="rc"><b>① Decide</b><small>Accept / Reject on each change (or click its number in the document). Add a note; "Prospect sees" notes go to them with your response.</small></div>
+      <div class="rc"><b>② Download the response</b><small>Their file with your decisions applied; open changes stay tracked.</small></div>
+      <div class="rc"><b>③ Counter in Word</b><small>Optional: add your own wording with Track Changes on.</small></div>
+      <div class="rc"><b>④ Upload as round 3 and send</b><small>The send dialog confirms who gets it. The document goes back to them: their turn.</small></div>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Shortcut: if you accept every change and want no counters, skip ②–④ and Mark final.</p>
+  </div>
+
+  <div class="note">
+    <h3>To finish your test today (no changes needed)</h3>
+    <ol>
+      <li>Open the shared link as the prospect (Agreement tab → MSA).</li>
+      <li>Click <code>Send redlines to Teton →</code> in the bar at the top.</li>
+      <li>Back in the deal, the MSA turns "Your turn" and the Accept / Reject buttons appear on each change.</li>
+    </ol>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Fix A:</b> lead reviewers upload and send in one step, with "Send to Teton now" ticked by default? (Redline reviewers keep the two-step review by their lead.)</li>
+      <li><b>Fix B:</b> the clearer wording on Teton's side, naming who uploaded it and who can send it?</li>
+      <li>Should Teton be able to <b>pull in an unsent prospect draft</b> ("Treat as sent", for when the prospect emails you a file and you upload it for them)? I'd add it as a small link under the banner, logged in activity, since you'll sometimes get redlines by email.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
