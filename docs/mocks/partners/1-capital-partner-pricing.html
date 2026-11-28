@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Capital Partner Pricing</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 920px; margin: 0; }
+  .intro b { color: #fff; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  /* parties */
+  .parties { display: grid; grid-template-columns: 1fr auto 1fr auto 1fr; gap: 10px; align-items: center; margin-top: 12px; }
+  @media (max-width: 760px) { .parties { grid-template-columns: minmax(0,1fr); } .arrow { transform: rotate(90deg); justify-self: center; } }
+  .party { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 14px; padding: 14px; font-size: 13px; color: #D3D6DA; line-height: 1.5; }
+  .party b { color: #fff; font-size: 15px; display: block; } .party .r { font: 800 10px Inter; letter-spacing: 1.2px; text-transform: uppercase; color: #F2A595; }
+  .party.t .r { color: #8FD3A6; } .party.c .r { color: #C7B3F5; }
+  .party ul { margin: 6px 0 0; padding-left: 16px; } .arrow { color: #A9AEB6; font-size: 20px; text-align: center; }
+  /* tables */
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .scroll { overflow-x: auto; }
+  table.pt { width: 100%; border-collapse: collapse; font-size: 12.5px; min-width: 640px; }
+  table.pt th { text-align: right; font: 700 10px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); padding: 9px 12px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  table.pt th:first-child, table.pt td:first-child { text-align: left; }
+  table.pt td { padding: 8px 12px; border-top: 1px solid #F1EEE7; text-align: right; font-variant-numeric: tabular-nums; }
+  table.pt tr.grp td { background: #FBFAF7; font: 700 11px Inter; letter-spacing: .4px; color: var(--body); text-align: left; }
+  table.pt td small { display: block; color: var(--muted); font-size: 11px; }
+  .eq { color: var(--muted); } .dn { color: var(--green); font-weight: 600; } .new { color: var(--violet); font-weight: 600; }
+  .tag { display: inline-block; border-radius: 5px; padding: 1px 6px; font-size: 10px; font-weight: 700; margin-left: 4px; vertical-align: 1px; }
+  .t-only { background: #EDE7FA; color: var(--violet); } .t-std { background: #F1EEE8; color: var(--muted); }
+  .seg { display: inline-flex; background: #F1EEE8; border-radius: 9px; padding: 3px; gap: 2px; flex-wrap: wrap; }
+  .seg span { padding: 6px 11px; border-radius: 7px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: var(--ink); color: #fff; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .top h3 { margin: 0; font-size: 18px; }
+  .pill { border-radius: 99px; padding: 2px 9px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .p-v { background: #EDE7FA; color: var(--violet); } .p-g { background: #E3F4E8; color: var(--green); } .p-a { background: #FFF3D6; color: #8A5A00; } .p-b { background: #E8F1FD; color: var(--blue); }
+  .meter { height: 10px; border-radius: 99px; background: #EDE8DF; position: relative; overflow: hidden; margin-top: 8px; }
+  .meter i { position: absolute; inset: 0 auto 0 0; background: var(--violet); border-radius: 99px; }
+  .meter b { position: absolute; top: -2px; bottom: -2px; width: 2px; background: var(--ink); }
+  .ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); margin-top: 4px; }
+  .kv { display: grid; grid-template-columns: auto minmax(0,1fr); gap: 4px 12px; font-size: 12.5px; }
+  .kv dt { color: var(--muted); } .kv dd { margin: 0; }
+  .fld { display: block; font: 600 11.5px Inter; color: var(--body); margin-top: 10px; }
+  .in { margin-top: 4px; background: #fff; border: 1px solid #DCD6CC; border-radius: 9px; padding: 8px 10px; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+  .banner { background: #F4F0FC; border: 1px solid #D9CEF5; border-radius: 12px; padding: 11px 13px; font-size: 12.5px; color: #3B2873; line-height: 1.5; }
+  .banner b { color: #2A1B5C; }
+  .lines .ln { display: grid; grid-template-columns: minmax(0,1fr) auto auto; gap: 12px; padding: 9px 12px; border-top: 1px solid #F1EEE7; font-size: 12.5px; align-items: center; }
+  .lines .ln:first-child { border-top: 0; }
+  .lines s { color: var(--muted); font-size: 11.5px; }
+  .doc { background: #fff; color: var(--ink); border-radius: 10px; padding: 18px; box-shadow: 0 2px 10px rgba(0,0,0,.08); font-size: 12.5px; }
+  .doc .eb { font: 800 9.5px Inter; letter-spacing: 2px; text-transform: uppercase; color: var(--coral); }
+  .doc h4 { margin: 4px 0 10px; font-size: 18px; font-weight: 600; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; background: #F4F0FC; color: var(--violet); border-radius: 99px; padding: 4px 10px; font-size: 11.5px; font-weight: 700; }
+  .rc { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 9px 11px; font-size: 12.5px; }
+  .rc b { display: block; } .rc small { color: var(--muted); }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Capital partners and their preferred pricing</h2>
+  <p class="intro">Some buildings belong to a <b>capital partner</b> (Ventas) and are run by an <b>operator</b>. The operator decides to use Teton and is who we sell to; the capital partner pays, under a <b>preferred price list</b> that sits above the standard price book, with volume tiers counted across the partner's whole portfolio. Proposal: partners become records in the system with their own price lists, and a deal gets a <b>Capital partner</b> field that switches its pricing, billing and agreement to the partner's terms.</p>
+
+  <div class="parties">
+    <div class="party"><span class="r">Operator</span><b>ABC Senior Living</b>The customer we sell to.<ul><li>Decides; uses Teton every day</li><li>Signs the Order Form</li><li>The deal, proposal and business case are for them</li></ul></div>
+    <div class="arrow">⇄</div>
+    <div class="party t"><span class="r">Teton</span><b>The deal</b>One deal per operator opportunity, as today, tagged with the capital partner.<ul><li>Priced from the partner's price list</li><li>Counts toward the partner's volume tiers</li></ul></div>
+    <div class="arrow">⇄</div>
+    <div class="party c"><span class="r">Capital partner</span><b>Ventas</b>Owns the buildings; pays.<ul><li>Preferred price list with volume tiers</li><li>Master agreement already signed with Teton</li><li>Billed (bill-to on the Order Form)</li></ul></div>
+  </div>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Price book: a price list per partner</h2>
+  <div class="scr">
+    <div class="top"><h3>Price book</h3><div class="seg"><span>Standard (US)</span><span class="on">Ventas · preferred</span><span>Welltower · preferred</span><span>+ Partner</span></div><span style="flex:1"></span><span class="pill p-g">Effective Nov 1, 2026 · review Nov 2027</span></div>
+    <div class="card"><div class="scroll"><table class="pt">
+      <thead><tr><th>Item</th><th>Unit</th><th>Standard</th><th>Tier 1<br>≤ 25,000 units</th><th>Tier 2<br>25,001–50,000</th><th>Tier 3<br>&gt; 50,000</th></tr></thead>
+      <tbody>
+        <tr class="grp"><td colspan="6">AI Ambient Monitoring · equipment purchase (4-year term)</td></tr>
+        <tr><td>Base package (edge unit + 1 sensor)</td><td>per edge unit</td><td>$4,570</td><td class="eq">$4,570</td><td class="dn">$4,355</td><td class="dn">$4,145</td></tr>
+        <tr><td>Additional sensor, installed</td><td>per sensor</td><td>$450</td><td class="eq">$450</td><td class="eq">$450</td><td class="eq">$450</td></tr>
+        <tr><td>Software and services, 4 years upfront</td><td>per edge unit</td><td>$480</td><td class="eq">$480</td><td class="dn">$455</td><td class="dn">$430</td></tr>
+        <tr class="grp"><td colspan="6">AI Ambient Monitoring · subscription (3-year minimum)</td></tr>
+        <tr><td>Monthly fee, all-in</td><td>per bed / month</td><td>$99</td><td class="eq">$99</td><td class="dn">$94.05</td><td class="dn">$89.10</td></tr>
+        <tr><td>Installation, one-time</td><td>per bed</td><td>$400</td><td class="eq">$400</td><td class="eq">$400</td><td class="eq">$400</td></tr>
+        <tr><td>Additional sensor, installed</td><td>per sensor</td><td>$300</td><td class="eq">$300</td><td class="eq">$300</td><td class="eq">$300</td></tr>
+        <tr class="grp"><td colspan="6">Nurse Call (no volume tiers)</td></tr>
+        <tr><td>Teton Bluetooth, standalone<small>upfront · software / mo · subscription / mo</small></td><td>per bed</td><td>$195 · $5 · $10</td><td colspan="3" style="text-align:center" class="eq">$195 · $5 · $10</td></tr>
+        <tr><td>Teton Bluetooth, with AI Ambient Monitoring</td><td>per bed</td><td>$165 · $5 · $10</td><td colspan="3" style="text-align:center" class="eq">$165 · $5 · $10</td></tr>
+        <tr><td>Inovonics EchoStream <span class="tag t-only">Partner only</span><small>standalone or with AI Ambient Monitoring</small></td><td>per bed</td><td class="eq">—</td><td colspan="3" style="text-align:center" class="new">$480 · $5 · $15</td></tr>
+        <tr><td>Inovonics takeover, with AI Ambient Monitoring <span class="tag t-only">Partner only</span></td><td>per bed</td><td class="eq">—</td><td colspan="3" style="text-align:center" class="new">$280 · $5 · $12</td></tr>
+        <tr><td>Wearable / wall button; pendant; pull cord</td><td>each</td><td>$100</td><td colspan="3" style="text-align:center" class="eq">$100 · $160 · $150</td></tr>
+      </tbody>
+    </table></div></div>
+    <p style="font-size:12px;color:var(--muted);margin:10px 2px 0">Grey: same as standard. Green: below standard. Violet: items only this partner's deals can use. Items left out of a partner's list fall back to the standard price (Standard column).</p>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · The partner's page</h2>
+  <div class="pair">
+    <div class="scr">
+      <div class="top"><h3>Ventas</h3><span class="pill p-v">Capital partner</span><span class="pill p-g">Preferred pricing</span></div>
+      <dl class="kv">
+        <dt>Price list</dt><dd>Ventas Preferred Vendor Pricing · Nov 2026 <a style="color:var(--blue)">(PDF)</a></dd>
+        <dt>Effective</dt><dd>Nov 1, 2026 → review Nov 1, 2027</dd>
+        <dt>Master agreement</dt><dd>Signed Oct 14, 2026 · on file (operators' MSA not needed)</dd>
+        <dt>Bill to</dt><dd>Ventas, Inc. · ap@ventas.example · 353 N. Clark St, Chicago</dd>
+        <dt>Extra discounts</dt><dd>Not allowed: partner prices are final (pilot credits allowed)</dd>
+        <dt>Operators</dt><dd>ABC Senior Living, Brookdale (4 communities), Atria (2)</dd>
+      </dl>
+    </div>
+    <div class="scr">
+      <p style="margin:0;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Volume tier progress · edge units</p>
+      <p style="margin:6px 0 0;font-size:22px;font-weight:700">24,950 <span style="font-size:13px;font-weight:500;color:var(--muted)">counted toward tiers</span></p>
+      <div class="meter"><i style="width:49.9%"></i><b style="left:50%"></b></div>
+      <div class="ticks"><span>0</span><span>Tier 2 at 25,000</span><span>Tier 3 at 50,000</span></div>
+      <div class="rc" style="margin-top:10px"><b>How it's counted</b><small>Edge units on won Ventas deals (21,350), plus a starting balance for installs before Teton Proposals (3,600, set by RevOps). Tiers apply to new installs once reached, not retroactively.</small></div>
+      <div class="lines card" style="margin-top:10px">
+        <div class="ln"><span><b style="font-size:12.5px">ABC Senior Living · Jackson Creek</b><br><small style="color:var(--muted)">137 units · proposal</small></span><span class="pill p-b">Open</span><span></span></div>
+        <div class="ln"><span><b style="font-size:12.5px">Brookdale · 4 communities</b><br><small style="color:var(--muted)">612 units · won Nov 20</small></span><span class="pill p-g">Counted</span><span></span></div>
+        <div class="ln"><span><b style="font-size:12.5px">Starting balance</b><br><small style="color:var(--muted)">3,600 units · set by Kevin, Nov 1</small></span><span class="pill p-a">Manual</span><span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · The deal: pick the capital partner</h2>
+  <div class="pair">
+    <div class="scr">
+      <p style="margin:0;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Deal details</p>
+      <label class="fld">Customer (operator)<div class="in">ABC Senior Living</div></label>
+      <label class="fld">Capital partner<div class="in"><span class="chip">Ventas</span><span style="color:var(--muted);font-size:12px">preferred pricing · billed to Ventas</span><span style="flex:1"></span>▾</div></label>
+      <label class="fld">Legal entity name<div class="in">ABC Senior Living, LLC</div></label>
+      <p style="font-size:12px;color:var(--muted);margin:8px 2px 0">Leave Capital partner empty for operators who pay themselves (standard pricing, as today).</p>
+    </div>
+    <div class="scr">
+      <div class="banner"><b>Ventas preferred pricing · tier 1.</b> 24,950 of 25,000 edge units counted. This deal's 137 units cross into tier 2: <b>50 at tier 1, 87 at tier 2</b> (tiers apply to installs once reached). Prices are fixed on each saved version.</div>
+      <div class="card lines" style="margin-top:10px">
+        <div class="ln"><span>Resident Monitoring · 50 beds<br><small style="color:var(--muted)">tier 1</small></span><span>$99.00</span><span><b>$4,950 / mo</b></span></div>
+        <div class="ln"><span>Resident Monitoring · 87 beds<br><small style="color:var(--muted)">tier 2</small></span><span><s>$99.00</s> $94.05</span><span><b>$8,182 / mo</b></span></div>
+        <div class="ln"><span>Installation · 137 beds</span><span>$400</span><span><b>$54,800</b></span></div>
+        <div class="ln"><span>Inovonics takeover · 137 beds <span class="tag t-only">Ventas</span></span><span>$280 · $12/mo</span><span><b>$38,360 + $1,644 / mo</b></span></div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 2px 0">Discount fields are locked ("Ventas prices are final"); pilot credits still work. Guardrails compare against the partner price, not standard.</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec">4 · What the operator sees, and the agreement</h2>
+  <div class="pair">
+    <div class="doc">
+      <p class="eb">The investment</p><h4>Post-Pilot Overview</h4>
+      <span class="chip">◆ Ventas Preferred Vendor Pricing</span>
+      <p style="color:var(--body);line-height:1.6;margin:10px 0 0">As a Ventas community, ABC Senior Living gets Teton's preferred pricing. Fees are billed to Ventas under its agreement with Teton.</p>
+      <p style="font-size:12px;color:var(--muted);margin:8px 0 0">Editable wording, removable like other figures. The pricing tables show the partner prices; "billed to Ventas" can be shown or hidden per proposal.</p>
+    </div>
+    <div class="scr">
+      <p style="margin:0;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Agreement on a Ventas deal</p>
+      <div class="rc" style="margin-top:8px"><b>Master Services Agreement <span class="pill p-a" style="margin-left:4px">Not needed</span></b><small>“Ventas master agreement on file (Oct 14, 2026)”: set automatically from the partner.</small></div>
+      <div class="rc" style="margin-top:6px"><b>Order Form <span class="pill p-b" style="margin-left:4px">Teton drafts</span></b><small>Under the Ventas master agreement. Signed by the operator; bill-to Ventas. The partner's default documents can replace the usual MSA + Order Form pair.</small></div>
+      <div class="rc" style="margin-top:6px"><b>People</b><small>Operator signatory (lead reviewer) as today; Ventas contacts can be added (e.g. View, or Lead reviewer if they approve).</small></div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>Partners</b> (Price book → Partners, admins): name, type, the signed price sheet (PDF), effective and review dates, bill-to, master agreement date, whether extra discounts are allowed, default agreement documents.</li>
+      <li><b>Partner price list:</b> for each item, a price per volume tier (or one price), plus <b>partner-only items</b> (Inovonics) that only that partner's deals can pick. Anything not listed uses the standard price. A list can be duplicated to start the next year's.</li>
+      <li><b>Tiers</b> count a unit you choose (edge units for Ventas) across the partner's won deals, plus a manual starting balance. They apply to new installs once reached: a deal that crosses a boundary is split across tiers.</li>
+      <li><b>On a deal:</b> choosing a capital partner switches pricing to the partner's list at the current tier, shows a banner with the tier and what's left, and locks discounts if the partner says so. Each saved version keeps its prices, tier and partner; if the partner reaches a new tier later, the deal shows "Ventas reached tier 2: update prices?" rather than changing silently.</li>
+      <li><b>Proposal / business case:</b> a "Ventas Preferred Vendor Pricing" badge and a short line, editable and removable. Partner prices appear like any other price.</li>
+      <li><b>Agreement:</b> the MSA is marked "not needed" from the partner's master agreement date, the Order Form carries the partner as bill-to, and Ventas contacts can join the agreement.</li>
+      <li><b>Reporting:</b> the partner page shows its operators, deals, and tier progress.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>What counts toward tiers:</b> units on <b>won</b> deals (the system knows this), or only once <b>installed</b> (we don't track installs today; RevOps would mark them, or adjust the starting balance)?</li>
+      <li><b>A deal that crosses a tier boundary:</b> split it (50 units at tier 1, 87 at tier 2, as the sheet's "applies to new installs" suggests), or price the whole deal at the tier it starts in?</li>
+      <li><b>Discounts on partner deals:</b> locked (partner prices are final, pilot credits still allowed), or allowed with approval like today?</li>
+      <li><b>Partner-only nurse call items</b> (Inovonics EchoStream, takeover, pendant, pull cord): add them as partner-only items, or add them to the standard price book too?</li>
+      <li><b>Who signs:</b> the operator signs the Order Form with Ventas as bill-to (my assumption), or does Ventas sign too?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
