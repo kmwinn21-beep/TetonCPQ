@@ -1635,7 +1635,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
       return (
         <>
           {items.length > 0 && (
-            <Collapse open={commCards !== 'off'}>
+            <Collapse open={commCards !== 'off'} className={commCards === 'off' ? 'bc-print-closed' : ''}>
               <div className={`bc-sitetot bc-sitetot-comm ${commCards === 'expanded' ? 'bc-sitetot-x' : ''}`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
                 {items.map((it) => (
                   <div key={it.k} className={`bc-sitetot-c bc-sitetot-${it.k}`}>
@@ -1644,7 +1644,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <b className="bc-sitetot-v">{count(it.v)}</b>
                       <span className="bc-sitetot-k">{it.label}</span>
                     </div>
-                    <Collapse open={commCards === 'expanded'}>
+                    <Collapse open={commCards === 'expanded'} className={commCards === 'expanded' ? '' : 'bc-print-closed'}>
                       <ul className="bc-sitetot-by">
                         {comm.rows.map((r) => (
                           <li key={r.id}><span>{r.name}</span><b>{it.by(r) ? count(it.by(r) as number) : '–'}</b></li>

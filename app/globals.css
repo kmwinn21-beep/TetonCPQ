@@ -1408,3 +1408,5 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 @media (prefers-reduced-motion: reduce) { .bc-unit-was, .bc-unit-tag { animation: none; } }
 /* One pager rows: the credit note beside the row name, with a space between them. */
 .bc-op-tbl td small.bc-op-note { display: inline; margin: 0 0 0 .45em; font-weight: 400; color: var(--bc-muted); }
+/* A closed fold (animated collapse) takes no room on paper: print engines don't shrink a 0fr grid row. */
+@media print { .bc-print-closed { display: none !important; } }
