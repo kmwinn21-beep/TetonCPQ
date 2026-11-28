@@ -1,7 +1,8 @@
 'use client';
 
 /**
- * Results for one quote: the KPI cards, charts, benefit breakdown, case
+ * Results for one quote, in two tabs: Summary (the numbers to tell the prospect) and Check the math (the pricing
+ * check, four cases, investment detail, community model detail and the monthly cash flow). Formerly: KPI cards, charts, benefit breakdown, case
  * comparison, opex vs capex, per-community detail and the monthly table.
  *
  * For a saved version, every number shown is the one stored when it was saved.
@@ -16,7 +17,7 @@ import { derived, input } from '@/lib/model/trace';
 import { year1Figures } from '@/lib/quote/year1';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { runModel, runVendorView, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
 import { priceBook, SKU, type Product } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
@@ -30,7 +31,10 @@ import { ImplementationGantt } from '@/components/implementation/ImplementationG
 import { pilotPlan } from '@/lib/quote/pilotGoLives';
 import { isDefaultPlan } from '@/lib/quote/implementationPlan';
 import { VersionCompare, type CompareTarget } from './VersionCompare';
-import { PricingCheck } from './PricingCheck';
+import { PricingCheck, downloadPricingCheck } from './PricingCheck';
+import { Fold, ResultsSummary, type Headline } from './ResultsSummary';
+import { Collapse } from '@/components/form/fields';
+import { SegGroup } from '@/components/form/SegGroup';
 import { buildPricingCheck } from '@/lib/quote/pricingCheck';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { oneTimeTable } from '@/lib/quote/oneTimeTable';
@@ -64,6 +68,13 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   const router = useRouter();
   const book = useMemo(() => priceBook(products), [products]);
   const [open, setOpen] = useState<Trace | null>(null);
+  // Summary first, always; Compare versions opens from the header (or straight away when a comparison is picked).
+  const [tab, setTab] = useState<'summary' | 'math'>('summary');
+  const [compareOpen, setCompareOpen] = useState(false);
+  useEffect(() => {
+    // A comparison picked from the list (or a shared link with one) opens the panel.
+    if (new URLSearchParams(window.location.search).has('compare')) setCompareOpen(true);
+  }, []);
 
   const model = useMemo(() => {
     const inputs = toModelInputs(draft);
@@ -141,24 +152,31 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
     [draft, inputs, out, capex, capexLive, stored, book, priceLines],
   );
 
-  const capexCards: Array<{ id: string; label: string; value: string; caption: string; negative?: boolean }> = ccf
-    ? [
-        { id: 'capex.kpi.investment', label: 'Total Investment — Year 1', value: usd(ccf.investment12), caption: `One-time equipment, paid at install · software & services ${usd(ccf.running12)}${ccf.pilot12 ? ` and pilot fees ${usd(ccf.pilot12)}` : ''} in year 1 counted in the net benefit` },
-        { id: 'capex.kpi.net', label: 'Net Benefit — Year 1', value: usd(ccf.net12), caption: `${caseName} case · net of equipment${ccf.pilot12 ? ', software & services and pilot fees' : ' and software & services'}`, negative: ccf.net12 < 0 },
-        { id: 'capex.kpi.gross', label: 'Gross Return per $1 Invested (Year 1)', value: multiple(ccf.grossReturn12), caption: `Stabilized return per $1 invested: ${multiple(capexAnnualCost > 0 ? sel.totals.annualRoi / capexAnnualCost : 0, 1)} (gross ÷ cost of ownership per year)` },
-        { id: 'capex.kpi.payback', label: 'Discounted Payback', value: ccf.discountedPaybackMonth ? `Month ${ccf.discountedPaybackMonth}` : `Beyond month ${k.horizonMonths}`, caption: ccf.pilot12 ? 'Pilot fees during the pilot, equipment paid at install, then software & services monthly' : 'Equipment paid at install, then software & services monthly' },
-        { id: 'capex.kpi.runRate', label: 'Stabilized Annual Net Benefit', value: usd(sel.totals.annualRoi - capexAnnualCost), caption: `Gross − annual cost of Teton (${capex.ownershipMonths / 12}-year cost of ownership ÷ ${capex.ownershipMonths / 12})`, negative: sel.totals.annualRoi - capexAnnualCost < 0 },
-      ]
-    : [];
-  const cards: Array<{ id: string; label: string; value: string; caption: string; negative?: boolean }> = [
-    { id: 'kpi.totalInvestment12', label: 'Total Investment — Year 1', value: usd(k.totalInvestment12), caption: `Install ${usd(sum(cf.install.slice(0, w)))} · Fees ${usd(sum(cf.recurringFees.slice(0, w)))}${inputs.schedule.includeReimbursement ? ` · Reimb. ${usd(sum(cf.reimbursement.slice(0, w)))}` : ''}` },
-    { id: 'kpi.netBenefit12', label: 'Net Benefit — Year 1', value: usd(k.netBenefit12), caption: `${caseName} case · net of all Teton costs`, negative: k.netBenefit12 < 0 },
-    { id: 'kpi.grossReturnPerDollar12', label: 'Gross Return per $1 Invested (Year 1)', value: multiple(k.grossReturnPerDollar12), caption: `Stabilized return per $1 invested: ${multiple(sel.totals.annualRoi - k.runRateAnnualNetBenefit > 0 ? sel.totals.annualRoi / (sel.totals.annualRoi - k.runRateAnnualNetBenefit) : 0, 1)} (gross ÷ the yearly subscription once every community is live)` },
-    { id: 'kpi.discountedPaybackMonth', label: 'Discounted Payback', value: k.discountedPaybackMonth ? `Month ${k.discountedPaybackMonth}` : `Beyond month ${k.horizonMonths}`, caption: `Undiscounted: ${k.undiscountedPaybackMonth ? `month ${k.undiscountedPaybackMonth}` : 'not within horizon'} · first billing month ${k.firstBillingMonth ?? '—'}` },
-    { id: 'kpi.runRateAnnualNetBenefit', label: 'Stabilized Annual Net Benefit', value: usd(k.runRateAnnualNetBenefit), caption: `Month ${k.horizonMonths} net × 12 — every community live and ramped`, negative: k.runRateAnnualNetBenefit < 0 },
-    { id: ccf ? 'capex.kpi.perUnit' : 'kpi.netBenefitPerOccupiedUnitMonth', label: 'Net Benefit per Unit per Month', value: `${usd(y1.perOccupiedUnitMonth)} / occupied unit`, caption: `${usd(y1.perUnitMonth)} per unit across ${count(inputs.cfo.portfolioUnits)} total units` },
+
+  // Summary tab: the four headline numbers, each with a line on how to say it, and the secondary returns under them.
+  const nComm = inputs.communities.length;
+  const payback = ccf ? ccf.discountedPaybackMonth : k.discountedPaybackMonth;
+  const stabilized = ccf ? sel.totals.annualRoi - capexAnnualCost : k.runRateAnnualNetBenefit;
+  const stabilizedReturn = ccf
+    ? capexAnnualCost > 0 ? sel.totals.annualRoi / capexAnnualCost : 0
+    : sel.totals.annualRoi - k.runRateAnnualNetBenefit > 0 ? sel.totals.annualRoi / (sel.totals.annualRoi - k.runRateAnnualNetBenefit) : 0;
+  const headlines: Headline[] = [
+    {
+      id: ccf ? 'capex.kpi.investment' : 'kpi.totalInvestment12',
+      label: 'Year 1 investment',
+      value: usd(ccf ? ccf.investment12 : k.totalInvestment12),
+      say: ccf ? `Equipment, paid at install (software & services, ${usd(ccf.running12)} in year 1, is counted in the net benefit)` : `${usd(sum(cf.install.slice(0, w)))} one-time${priceLines.some((l) => l.billing === 'one_time' && l.unitNet < 0) ? ' after pilot credits' : ''} + ${usd(sum(cf.recurringFees.slice(0, w)))} in monthly fees`,
+    },
+    { id: ccf ? 'capex.kpi.net' : 'kpi.netBenefit12', label: 'Year 1 net benefit', value: usd(ccf ? ccf.net12 : k.netBenefit12), say: 'What they keep after paying Teton in the first 12 months', negative: (ccf ? ccf.net12 : k.netBenefit12) < 0 },
+    { id: ccf ? 'capex.kpi.payback' : 'kpi.discountedPaybackMonth', label: 'Discounted payback', value: payback ? `Month ${payback}` : `Beyond month ${k.horizonMonths}`, say: payback ? `Pays for itself in month ${payback} after the contract starts` : `Doesn’t pay back within ${k.horizonMonths} months` },
+    { id: ccf ? 'capex.kpi.runRate' : 'kpi.runRateAnnualNetBenefit', label: 'Stabilized annual net benefit', value: usd(stabilized), say: nComm === 1 ? 'Every year once the community is live and ramped' : `Every year once all ${nComm} communities are live and ramped`, negative: stabilized < 0 },
   ];
-  if (ccf) cards.splice(0, 5, ...capexCards);
+  const secondary = [
+    { label: 'Gross return per $1 (Year 1)', value: multiple(ccf ? ccf.grossReturn12 : k.grossReturnPerDollar12) },
+    { label: 'Stabilized return per $1', value: multiple(stabilizedReturn, 1) },
+    { label: 'Net benefit per occupied unit', value: `${usd(y1.perOccupiedUnitMonth)} / mo` },
+    { label: `Net benefit per unit (all ${count(inputs.cfo.portfolioUnits)})`, value: `${usd(y1.perUnitMonth)} / mo` },
+  ];
 
   const breakdown: Array<[string, string, string]> = [
     ['annual.residentsRealigned', 'Residents realigned', count(sel.totals.residentsRealigned)],
@@ -184,33 +202,37 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
 
   return (
     <div className="max-w-6xl mx-auto space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0">
-          <Link href={`/quotes/${quoteId}`} className="text-xs text-teton-ui-gray hover:underline">← Inputs</Link>
-          <h1 className="text-2xl font-semibold mt-1">{draft.customerName}</h1>
-          <p className="text-sm text-teton-ui-gray mt-1">
-            {stored ? (
-              <>Version {stored.versionNo} · saved {dateLabel(stored.savedAt)}{stored.savedBy ? ` by ${stored.savedBy}` : ''}{stored.note ? ` · “${stored.note}”` : ''} · frozen</>
+      <header className="space-y-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <Link href={`/quotes/${quoteId}`} className="text-xs text-teton-ui-gray hover:underline">← Inputs</Link>
+            <h1 className="text-2xl font-semibold mt-1">{draft.customerName}</h1>
+            <p className="text-sm text-teton-ui-gray mt-0.5">
+              {stored ? (
+                <>Version {stored.versionNo} · saved {dateLabel(stored.savedAt)}{stored.savedBy ? ` by ${stored.savedBy}` : ''}{stored.note ? ` · “${stored.note}”` : ''} · frozen</>
+              ) : (
+                <>Current draft (v{draftVersionNo}, not saved as a version)</>
+              )}
+              {guardrails.rung ? ` · ladder rung ${guardrails.rung}` : ''}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="btn-secondary" aria-expanded={compareOpen} aria-controls="compare-panel" onClick={() => setCompareOpen((o) => !o)}>Compare versions</button>
+            <button type="button" className="btn-secondary" onClick={() => downloadPricingCheck(pcheck, draft.customerName, stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`)}>Download workbook</button>
+            {versionId ? (
+              <Link href={`/proposal/${versionId}`} className="btn-primary">View proposal (v{stored?.versionNo})</Link>
+            ) : versions.length ? (
+              <Link href={`/proposal/${versions[0].id}`} className="btn-primary" title="Proposals are made from saved versions">View proposal (v{versions[0].versionNo})</Link>
             ) : (
-              <>Current draft (v{draftVersionNo}, not saved as a version)</>
+              <span className="text-xs text-teton-ui-gray max-w-[12rem]">Save a version to create a proposal.</span>
             )}
-            {' · '}{caseName} case · {guardrails.rung ? `ladder rung ${guardrails.rung}` : 'below the ladder'}
-            {guardrails.findings.length > 0 && ` · ${guardrails.findings.length} pricing ${guardrails.findings.length === 1 ? 'note' : 'notes'}`}
-          </p>
+          </div>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          {versionId ? (
-            <Link href={`/proposal/${versionId}`} className="btn-primary">Proposal</Link>
-          ) : versions.length ? (
-            <Link href={`/proposal/${versions[0].id}`} className="btn-secondary" title="Proposals are made from saved versions">Proposal (v{versions[0].versionNo})</Link>
-          ) : (
-            <span className="text-xs text-teton-ui-gray max-w-[12rem]">Save a version to create a proposal.</span>
-          )}
-          <div>
-          <label htmlFor="version" className="label">Showing</label>
+        <div className="flex flex-wrap items-center gap-2 text-[12.5px]">
+          <label htmlFor="version" className="sr-only">Showing</label>
           <select
             id="version"
-            className="input-field w-64"
+            className="input-field w-auto max-w-[16rem] py-1.5 text-sm"
             value={stored ? String(versions.find((v) => v.versionNo === stored.versionNo)?.id ?? '') : 'draft'}
             onChange={(e) => router.push(e.target.value === 'draft' ? `/quotes/${quoteId}/results` : `/quotes/${quoteId}/results?v=${e.target.value}`)}
           >
@@ -221,8 +243,38 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
               </option>
             ))}
           </select>
-          </div>
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#ECE8DF] bg-white px-2.5 text-[#3A3F47]">Case <b className="text-teton-ink font-semibold">{caseName}</b></span>
+          <span className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#ECE8DF] bg-white px-2.5 text-[#3A3F47]">Proposal shows <b className="text-teton-ink font-semibold">{draft.presentation === 'both' ? 'Both' : draft.presentation === 'capex' ? 'Equipment purchase' : 'Subscription'}</b></span>
+          {(() => {
+            const failed = pcheck.checks.filter((c) => !c.ok && !c.warn).length;
+            const differs = pcheck.inputs.filter((r) => r.differs).length;
+            return (
+              <>
+                <span className={`inline-flex h-8 items-center rounded-lg px-2.5 font-semibold ${failed ? 'bg-teton-red/30 text-[#9B1C1C]' : 'bg-[#E8F4EC] text-[#2E7D52]'}`}>{failed ? `${failed} ${failed === 1 ? 'check fails' : 'checks fail'}` : '✓ Checks pass'}</span>
+                {differs > 0 && <span className="inline-flex h-8 items-center rounded-lg bg-teton-pale-yellow px-2.5 font-semibold text-[#8A5A00]">{differs} {differs === 1 ? 'price differs' : 'prices differ'} from the price book</span>}
+                {guardrails.findings.length > 0 && <span className="inline-flex h-8 items-center rounded-lg bg-[#F1EEE8] px-2.5 text-teton-ui-gray">{guardrails.findings.length} pricing {guardrails.findings.length === 1 ? 'note' : 'notes'}</span>}
+              </>
+            );
+          })()}
         </div>
+        <Collapse open={compareOpen} id="compare-panel">
+          <div className="pt-1">
+      <VersionCompare
+        currentLabel={stored ? `v${stored.versionNo}` : 'current draft'}
+        current={{ inputs: draft, outputs: { ...out, capex } }}
+        compare={compare}
+        options={versions.filter((v) => v.id !== versionId)}
+        onPick={(id) => router.push(`/quotes/${quoteId}/results?${versionId ? `v=${versionId}&` : ''}compare=${id}`)}
+      />
+          </div>
+        </Collapse>
+        <SegGroup label="View" className="inline-flex rounded-[10px] bg-[#ECEAE5] p-[3px]" thumbClass="bg-white shadow-sm">
+          {(['summary', 'math'] as const).map((t) => (
+            <button key={t} type="button" role="radio" aria-checked={tab === t} onClick={() => setTab(t)} className={`relative px-3.5 py-1.5 rounded-lg text-[13.5px] whitespace-nowrap transition-colors duration-200 ${tab === t ? 'text-teton-ink font-semibold' : 'text-[#3A3F47]'}`}>
+              {t === 'summary' ? 'Summary' : 'Check the math'}
+            </button>
+          ))}
+        </SegGroup>
       </header>
 
       {drift && (
@@ -232,48 +284,24 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
       )}
 
-      <PricingCheck check={pcheck} oneTime={oneTime} dealName={draft.customerName} showing={stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`} />
-
-      <section aria-labelledby="kpis">
-        <h2 id="kpis" className="text-base font-semibold mb-3">
-          Year 1 Financial Summary
-          {ccf && <span className="ml-2 badge-gray align-middle font-normal">Equipment purchase (capex)</span>}
-        </h2>
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {cards.map((c) => (
-            <button key={c.id} type="button" onClick={() => show(c.id)} className="card text-left hover:border-teton-pale-gray hover:shadow-md transition-shadow focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent">
-              <p className="text-xs font-medium text-teton-dark-gray">{c.label}</p>
-              <p className={`text-2xl font-semibold tabular-nums mt-1 ${c.negative ? 'inline-block bg-teton-red/30 rounded px-1' : ''}`}>{c.value}</p>
-              <p className="text-xs text-teton-ui-gray mt-1">{c.caption}</p>
-              <p className="text-xs text-teton-dark-gray mt-3 underline underline-offset-2">How is this calculated?</p>
-            </button>
-          ))}
-        </div>
-      </section>
-
-      <VersionCompare
-        currentLabel={stored ? `v${stored.versionNo}` : 'current draft'}
-        current={{ inputs: draft, outputs: { ...out, capex } }}
-        compare={compare}
-        options={versions.filter((v) => v.id !== versionId)}
-        onPick={(id) => router.push(`/quotes/${quoteId}/results?${versionId ? `v=${versionId}&` : ''}compare=${id}`)}
-      />
-
-      <section className="grid gap-6 lg:grid-cols-2">
-        <div className="card">
-          <h2 className="text-base font-semibold mb-1">Benefit vs cost by month</h2>
-          <p className="text-sm text-teton-ui-gray mb-3">Months 1–{k.horizonMonths} from {dateLabel(start)}.</p>
-          <MonthlyBenefitCostChart data={points} />
-        </div>
-        <div className="card">
-          <h2 className="text-base font-semibold mb-1">Cumulative discounted net benefit</h2>
-          <CumulativeChart data={points} paybackMonth={ccf ? ccf.discountedPaybackMonth : k.discountedPaybackMonth} />
-        </div>
-      </section>
-
-      <section className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-        <div className="card">
-          <h2 className="text-base font-semibold mb-1">Benefit breakdown — {caseName}, annual</h2>
+      {tab === 'summary' ? (
+        <div key="summary" className="drawer-in">
+          <ResultsSummary
+            draft={draft}
+            lines={priceLines}
+            inPilot={cf.communities.map((c) => c.inPilot)}
+            pilotMonths={inputs.schedule.pilotLengthMonths}
+            capex={capex}
+            opexTotal={opex4.total}
+            headlines={headlines}
+            secondary={secondary}
+            communities={inputs.communities.map((c, i) => ({ name: c.name, goLive: monthLabel(start, cf.communities[i].goLiveMonth), annualBenefit: sel.communities[i].annualRoi }))}
+            caseName={caseName}
+            show={show}
+            folds={
+              <>
+                <Fold id="fold-value" title="Where the value comes from" sub={`${caseName} case · annual, every community live`}>
+<div>
           <p className="text-sm text-teton-ui-gray mb-3">Steady state, every community live. Click a line for its formula.</p>
           <table className="w-full text-sm">
             <tbody>
@@ -288,8 +316,49 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
             </tbody>
           </table>
         </div>
-        <div className="card overflow-x-auto">
-          <h2 className="text-base font-semibold mb-1">All four cases</h2>
+                </Fold>
+                <Fold id="fold-charts" title="Charts" sub="Benefit vs cost by month · cumulative discounted net benefit">
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div>
+          <h2 className="text-base font-semibold mb-1">Benefit vs cost by month</h2>
+          <p className="text-sm text-teton-ui-gray mb-3">Months 1–{k.horizonMonths} from {dateLabel(start)}.</p>
+          <MonthlyBenefitCostChart data={points} />
+        </div>
+        <div>
+          <h2 className="text-base font-semibold mb-1">Cumulative discounted net benefit</h2>
+          <CumulativeChart data={points} paybackMonth={ccf ? ccf.discountedPaybackMonth : k.discountedPaybackMonth} />
+        </div>
+      </div>
+                </Fold>
+                {pilots.length > 0 && (
+                  <Fold id="fold-impl" title="Implementation" sub={`${pilots.reduce((n, g) => n + g.names.length, 0)} pilot ${pilots.reduce((n, g) => n + g.names.length, 0) === 1 ? 'community' : 'communities'} · ${pilots[0].schedule.weeksToGoLive} weeks to go-live`}>
+<div>
+          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
+            <div>
+              <p className="text-sm text-teton-ui-gray">
+                Pilot sites · {pilots.reduce((n, g) => n + g.names.length, 0)} {pilots.reduce((n, g) => n + g.names.length, 0) === 1 ? 'community' : 'communities'} · {pilots.length}{' '}
+                go-live {pilots.length === 1 ? 'date' : 'dates'} · {pilots[0].schedule.weeksToGoLive} weeks from contract start to go-live
+              </p>
+            </div>
+            <span className="badge-gray">{isDefaultPlan(draft.implementationPlan) ? 'Standard stage lengths' : 'Custom stage lengths'}</span>
+          </div>
+          <div className="overflow-x-auto">
+            <div className="min-w-[720px]">
+              <ImplementationGantt groups={pilots} today={today} />
+            </div>
+          </div>
+        </div>
+                  </Fold>
+                )}
+              </>
+            }
+          />
+        </div>
+      ) : (
+        <div key="math" className="space-y-4 drawer-in">
+      <PricingCheck defaultOpen check={pcheck} oneTime={oneTime} dealName={draft.customerName} showing={stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`} />
+          <Fold id="fold-cases" title="All four cases" sub="Every case side by side">
+<div className="overflow-x-auto">
           <p className="text-sm text-teton-ui-gray mb-3">Every unit at post-pilot price plus full install, as in the workbook’s breakeven table.</p>
           <table className="w-full text-sm min-w-[520px]">
             <thead>
@@ -316,11 +385,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
             </tbody>
           </table>
         </div>
-      </section>
-
-      <section className="card">
+          </Fold>
+          <Fold id="fold-invest" title="Subscription or equipment purchase, line by line" sub={`Proposal shows: ${draft.presentation === 'both' ? 'both' : draft.presentation === 'capex' ? 'equipment purchase' : 'subscription'}`}>
+      <div>
         <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
-          <h2 className="text-base font-semibold">Investment: subscription or equipment purchase</h2>
           <span className="badge-gray">Proposal shows: {draft.presentation === 'both' ? 'both' : draft.presentation === 'capex' ? 'equipment purchase (capex)' : 'subscription (opex)'}</span>
         </div>
         <div className="grid gap-6 md:grid-cols-2">
@@ -376,30 +444,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         <p className="text-xs text-teton-ui-gray mt-3">
           About {Math.round(capex.equipmentShare * 100)}% of the equipment-purchase cost is equipment (capital). Over {capex.ownershipMonths / 12} years, the equipment purchase costs {usd(Math.abs(opex4.total - capex.ownershipTotal))} {capex.ownershipTotal <= opex4.total ? 'less' : 'more'} than the subscription. The ROI figures use the subscription pricing.
         </p>
-      </section>
-
-      {pilots.length > 0 && (
-        <section className="card" aria-labelledby="impl-h">
-          <div className="flex flex-wrap items-start justify-between gap-3 mb-3">
-            <div>
-              <h2 id="impl-h" className="text-base font-semibold">Implementation</h2>
-              <p className="text-sm text-teton-ui-gray">
-                Pilot sites · {pilots.reduce((n, g) => n + g.names.length, 0)} {pilots.reduce((n, g) => n + g.names.length, 0) === 1 ? 'community' : 'communities'} · {pilots.length}{' '}
-                go-live {pilots.length === 1 ? 'date' : 'dates'} · {pilots[0].schedule.weeksToGoLive} weeks from contract start to go-live
-              </p>
-            </div>
-            <span className="badge-gray">{isDefaultPlan(draft.implementationPlan) ? 'Standard stage lengths' : 'Custom stage lengths'}</span>
-          </div>
-          <div className="overflow-x-auto">
-            <div className="min-w-[720px]">
-              <ImplementationGantt groups={pilots} today={today} />
-            </div>
-          </div>
-        </section>
-      )}
-
-      <section className="card overflow-x-auto">
-        <h2 className="text-base font-semibold mb-3">By community</h2>
+      </div>
+          </Fold>
+          <Fold id="fold-comm" title="Community model detail" sub="Occupied units, ROI start, fees and benefit in the first months">
+      <div className="overflow-x-auto">
         <table className="w-full text-sm min-w-[860px]">
           <thead className="text-xs text-teton-dark-gray text-left">
             <tr>
@@ -433,10 +481,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
             })}
           </tbody>
         </table>
-      </section>
-
-      <section className="card">
-        <h2 className="text-base font-semibold mb-1">Monthly cash flow</h2>
+      </div>
+          </Fold>
+          <Fold id="fold-cash" title="Monthly cash flow" sub={`Months 1–${k.horizonMonths}`}>
+      <div>
         <p className="text-sm text-teton-ui-gray mb-3">The table behind the charts. Scroll sideways for later months.</p>
         <div className="overflow-x-auto">
           <table className="text-xs tabular-nums border-separate border-spacing-0">
@@ -482,8 +530,8 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
             </tbody>
           </table>
         </div>
-      </section>
-
+      </div>
+          </Fold>
       <details className="card">
         <summary className="cursor-pointer text-base font-semibold">Teton internal — deal margin <span className="badge-yellow ml-2 align-middle">never shown to the customer</span></summary>
         <div className="grid gap-4 sm:grid-cols-3 mt-4 text-sm">
@@ -503,8 +551,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
         <p className="text-xs text-teton-ui-gray mt-3">Cost-to-serve figures are the workbook’s placeholders ($300 hardware, $50 install labor, $50 CAC per bed; $10/billed bed/month to run) until finance supplies actuals. Always the current calculation.</p>
       </details>
+        </div>
+      )}
 
-      <TraceDrawer trace={open} onClose={() => setOpen(null)} />
+<TraceDrawer trace={open} onClose={() => setOpen(null)} />
     </div>
   );
 }

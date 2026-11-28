@@ -6,7 +6,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 
-export function ScrollRow({ children, className = '', label }: { children: React.ReactNode; className?: string; label?: string }) {
+export function ScrollRow({ children, className = '', label, always = false, fade = 'almost', gap = 'gap-2', size = 'md' }: { children: React.ReactNode; className?: string; label?: string; /** Scroll (with ‹ ›) at every width, not only on phones. */ always?: boolean; /** The background the ends fade into. */ fade?: 'almost' | 'white'; gap?: string; size?: 'md' | 'sm' }) {
   const ref = useRef<HTMLDivElement>(null);
   const [edge, setEdge] = useState({ left: false, right: false });
   useEffect(() => {
@@ -30,13 +30,13 @@ export function ScrollRow({ children, className = '', label }: { children: React
   };
   const chevron = (dir: -1 | 1, on: boolean) => (
     <div
-      className={`sm:hidden pointer-events-none absolute inset-y-0 ${dir < 0 ? 'left-0 bg-gradient-to-r pr-6' : 'right-0 bg-gradient-to-l pl-6'} from-teton-almost-white from-55% to-teton-almost-white/0 flex items-center transition-opacity duration-200 motion-reduce:transition-none ${on ? 'opacity-100' : 'opacity-0'}`}
+      className={`${always ? '' : 'sm:hidden '}pointer-events-none absolute inset-y-0 ${dir < 0 ? `left-0 bg-gradient-to-r ${size === 'sm' ? 'pr-4' : 'pr-6'}` : `right-0 bg-gradient-to-l ${size === 'sm' ? 'pl-4' : 'pl-6'}`} ${fade === 'white' ? 'from-white to-white/0' : 'from-teton-almost-white to-teton-almost-white/0'} from-55% flex items-center transition-opacity duration-200 motion-reduce:transition-none ${on ? 'opacity-100' : 'opacity-0'}`}
       aria-hidden={!on}
     >
       <button
         type="button"
         tabIndex={on ? 0 : -1}
-        className={`w-8 h-8 rounded-full bg-white border border-teton-pale-gray shadow-sm flex items-center justify-center text-teton-dark-gray ${on ? 'pointer-events-auto' : ''}`}
+        className={`${size === 'sm' ? 'w-6 h-6' : 'w-8 h-8'} rounded-full bg-white border border-teton-pale-gray shadow-sm flex items-center justify-center text-teton-dark-gray ${on ? 'pointer-events-auto' : ''}`}
         onClick={() => go(dir)}
         aria-label={dir < 0 ? 'Show earlier buttons' : 'Show more buttons'}
       >
@@ -48,7 +48,7 @@ export function ScrollRow({ children, className = '', label }: { children: React
   );
   return (
     <div className={`relative min-w-0 ${className}`} role="group" aria-label={label}>
-      <div ref={ref} className="flex items-start gap-2 max-sm:overflow-x-auto no-scrollbar max-sm:[&>*]:flex-none max-sm:[&>*]:whitespace-nowrap">
+      <div ref={ref} className={`flex items-start ${gap} no-scrollbar ${always ? 'overflow-x-auto [&>*]:flex-none [&>*]:whitespace-nowrap' : 'max-sm:overflow-x-auto max-sm:[&>*]:flex-none max-sm:[&>*]:whitespace-nowrap'}`}>
         {children}
       </div>
       {chevron(-1, edge.left)}

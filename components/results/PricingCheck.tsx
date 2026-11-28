@@ -107,8 +107,22 @@ function OneTimeCharges({ t }: { t: OneTimeTable }) {
   );
 }
 
-export function PricingCheck({ check, oneTime, dealName, showing }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string }) {
-  const [open, setOpen] = useState(false);
+/** Downloads the pricing check as a workbook with live formulas. */
+export function downloadPricingCheck(check: Check, dealName: string, showing: string) {
+  const bytes = pricingCheckXlsx(check, { deal: dealName, showing });
+  const blob = new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${(dealName || 'deal').replace(/[^\w\- ]+/g, '').trim() || 'deal'} - pricing check.xlsx`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = false }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string; defaultOpen?: boolean }) {
+  const [open, setOpen] = useState(defaultOpen);
   const [product, setProduct] = useState<ProductView>('all');
   const [community, setCommunity] = useState('');
   const [view, setView] = useState<'formulas' | 'inputs'>('formulas');
@@ -143,18 +157,7 @@ export function PricingCheck({ check, oneTime, dealName, showing }: { check: Che
       /* clipboard blocked: nothing to do */
     }
   };
-  const download = () => {
-    const bytes = pricingCheckXlsx(check, { deal: dealName, showing });
-    const blob = new Blob([bytes as BlobPart], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${(dealName || 'deal').replace(/[^\w\- ]+/g, '').trim() || 'deal'} - pricing check.xlsx`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
+  const download = () => downloadPricingCheck(check, dealName, showing);
 
   return (
     <section className="card" aria-labelledby="pcheck-h">

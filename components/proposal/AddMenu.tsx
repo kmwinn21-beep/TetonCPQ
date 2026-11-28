@@ -7,6 +7,7 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
+import { ScrollRow } from '@/components/form/ScrollRow';
 import { useProposalText } from './EditableText';
 import { useInspector } from './inspectorContext';
 import { useAddables, type Addable } from './ProposalSections';
@@ -161,13 +162,13 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
               <svg className="w-3.5 h-3.5 text-teton-light-gray" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="M14 14l4 4" strokeLinecap="round" /></svg>
               <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages, sections, rows…" className="flex-1 min-w-0 outline-none bg-transparent placeholder:text-teton-light-gray" aria-label="Search what can be added" />
             </label>
-            <div className="mt-2.5 flex gap-1 overflow-x-auto pb-0.5" role="group" aria-label="Show">
+            <ScrollRow className="mt-2.5" label="Show" always fade="white" gap="gap-1" size="sm">
               {[['all', 'All', items.length] as const, ...GROUPS.filter((g) => counts[g.key] > 0).map((g) => [g.key, g.chip, counts[g.key]] as const)].map(([k, label, n]) => (
                 <button key={k} type="button" aria-pressed={chip === k} onClick={() => setChip(k)} className={`flex-shrink-0 rounded-full border px-2 py-[3px] text-[11px] font-semibold whitespace-nowrap transition-colors duration-200 ${chip === k ? 'bg-teton-ink border-teton-ink text-white' : 'border-teton-pale-gray text-teton-dark-gray hover:bg-teton-almost-white'}`}>
                   {label} {n}
                 </button>
               ))}
-            </div>
+            </ScrollRow>
           </div>
           <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
             {items.length === 0 && <p className="py-8 text-center text-[13px] text-teton-ui-gray">Everything is in: nothing to add.</p>}
