@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
 import { createDeal } from './quotes';
 import { unzipSync } from 'fflate';
-import { acceptTetonRound, askReview, returnProspectRound, trackDownload, trackView, agreementActivity, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, sendRecipients, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
+import { startOver, acceptTetonRound, askReview, returnProspectRound, trackDownload, trackView, agreementActivity, addDocument, addNote, agreementNotes, agreementNotifications, decideChange, finalBlockers, finalFile, finalsZip, getAgreement, invite, markFinal, markSigned, prospectAccess, removeDocument, removePerson, renameDocument, roundFile, sendRecipients, saveDefaultDocs, defaultDocs, sendProspectRound, sendTetonRound, setPerson, skipDocument, teamCaps, uploadProspectRound, uploadTetonRound, type Actor } from './agreementDocs';
 import { acceptedText, parseDocx } from '@/lib/agreement/docx';
 import { del, h, ins, makeDocx, p, r } from '@/lib/agreement/testDocx';
 
@@ -226,5 +226,45 @@ describe('tracking and activity', () => {
     // Looks don't crowd Recent, and don't notify the owner.
     expect((await getAgreement(db, d3, team)).events.some((e) => /^opened|^downloaded/.test(e.message))).toBe(false);
     expect((await agreementNotifications(db, owner, q3)).some((n) => /opened|downloaded|draft/.test(n.message))).toBe(false);
+  });
+});
+
+describe('starting over', () => {
+  it('keeps the negotiation as a read-only previous version and starts again at round 1; one document or all', async () => {
+    const { dealId: d4, quoteId: q4 } = await createDeal(db, 'Aspen Court', { userId: owner });
+    await db.execute({ sql: 'UPDATE deals SET details = ? WHERE id = ?', args: [JSON.stringify({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [{ first: 'Ana', last: 'Ruiz', title: 'COO', email: 'ana@aspen.test' }], closeDate: '' }), d4] });
+    const v4 = Number((await db.execute({ sql: 'SELECT id FROM quote_versions WHERE quote_id = ?', args: [q4] })).rows[0].id);
+    await db.execute({ sql: "INSERT INTO share_links (deal_id, version_id, token, expires_on, created_by) VALUES (?, ?, 'tok4', '2099-01-01', ?)", args: [d4, v4, owner] });
+    const ana: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'ana@aspen.test', name: 'Ana Ruiz', level: 'lead', signatory: true };
+    await uploadTetonRound(db, d4, team, { name: 'v1.docx', data: draft });
+    const doc = (await getAgreement(db, d4, team)).doc!.id;
+    await expect(startOver(db, d4, team, { docId: doc, reason: 'New template' })).rejects.toThrow(/hasn’t been sent/);
+    await sendTetonRound(db, d4, team, doc);
+    await uploadProspectRound(db, d4, ana, { name: 'r2.docx', data: redlines }, null, doc, { mode: 'send' });
+    const r2 = (await getAgreement(db, d4, team, doc)).rounds[1];
+    await expect(startOver(db, d4, { ...team, caps: { ...team.caps, finish: false } }, { docId: doc, reason: 'x' })).rejects.toThrow(/deal owner or RevOps/);
+    await expect(startOver(db, d4, team, { docId: doc, reason: '' })).rejects.toThrow(/Say why/);
+    await startOver(db, d4, team, { docId: doc, reason: 'They want their own template' });
+    let v = await getAgreement(db, d4, team, doc);
+    expect(v).toMatchObject({ version: 2, readOnly: false, status: 'draft', rounds: [] });
+    expect(v.versions).toMatchObject([{ version: 1, rounds: 2, reason: 'They want their own template', prospectSees: true }]);
+    expect(v.restart?.reason).toBe('They want their own template');
+    // The old version opens read-only, and can't be decided on.
+    const old = await getAgreement(db, d4, ana, doc, 1);
+    expect(old).toMatchObject({ readOnly: true, version: 1 });
+    expect(old.rounds.map((r) => r.no)).toEqual([1, 2]);
+    await expect(decideChange(db, d4, team, r2.changes[0].id, 'accepted')).rejects.toThrow(/previous version/);
+    expect((await roundFile(db, d4, ana, r2.id)).name).toBe('r2.docx');
+    // Round 1 again.
+    await uploadTetonRound(db, d4, team, { name: 'v2.docx', data: draft }, null, doc);
+    await sendTetonRound(db, d4, team, doc);
+    v = await getAgreement(db, d4, ana, doc);
+    expect(v.rounds.map((r) => [r.no, r.fileName])).toEqual([[1, 'v2.docx']]);
+    expect((await getAgreement(db, d4, team)).events.find((e) => e.kind === 'restarted')?.message).toMatch(/started the .+ over: “They want their own template”. Rounds 1–2 kept as version 1\./);
+    // All documents at once; Teton-only history stays hidden from the prospect.
+    await expect(startOver(db, d4, team, { all: true, reason: 'Switching to one combined agreement', prospectSees: false })).resolves.toEqual([expect.any(String)]);
+    expect((await getAgreement(db, d4, ana, doc)).versions.map((x) => x.version)).toEqual([1]);
+    expect((await getAgreement(db, d4, team, doc)).versions.map((x) => x.version)).toEqual([1, 2]);
+    await expect(getAgreement(db, d4, ana, doc, 2)).rejects.toThrow(/Version not found/);
   });
 });

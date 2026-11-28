@@ -2,15 +2,15 @@ import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
 import type { Client } from '@libsql/client';
-import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setPerson, skipDocument, type Actor } from '@/lib/data/agreementDocs';
+import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
 
 const docParam = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
 
 /** One document's view (the one asked for, else the first one needed) with its notes and what stands before final. */
-async function payload(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null) {
-  const view = await getAgreement(db, dealId, actor, docId);
+async function payload(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null, version: number | null = null) {
+  const view = await getAgreement(db, dealId, actor, docId, version);
   const id = view.doc?.id ?? null;
-  const [notes, blockers] = await Promise.all([agreementNotes(db, dealId, actor, id), id ? finalBlockers(db, dealId, id) : Promise.resolve([])]);
+  const [notes, blockers] = await Promise.all([agreementNotes(db, dealId, actor, id, view.version), id && !view.readOnly ? finalBlockers(db, dealId, id) : Promise.resolve([])]);
   return { view, notes, blockers, caps: actor.caps };
 }
 
@@ -21,7 +21,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const q = new URL(req.url).searchParams;
     // Who a send would go to (the confirmation before sending).
     if (q.get('recipients')) return NextResponse.json(await sendRecipients(db, dealId, docParam(q.get('doc'))), { headers: { 'cache-control': 'no-store' } });
-    const p = await payload(db, dealId, actor, docParam(q.get('doc')));
+    const p = await payload(db, dealId, actor, docParam(q.get('doc')), docParam(q.get('version')));
     const shared = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM share_links WHERE deal_id = ? AND revoked_at IS NULL', args: [dealId] })).rows[0].n;
     return NextResponse.json({ ...p, shared: Number(shared) > 0 }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
@@ -78,6 +78,10 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         break;
       case 'skipDocument':
         await skipDocument(db, dealId, actor, Number(b.docId), b.skip === true, b.note);
+        break;
+      case 'startOver':
+        await startOver(db, dealId, actor, { docId: b.docId, all: b.all, reason: b.reason, prospectSees: b.prospectSees });
+        if (b.all === true) docId = null;
         break;
       case 'removeDocument':
         await removeDocument(db, dealId, actor, Number(b.docId));

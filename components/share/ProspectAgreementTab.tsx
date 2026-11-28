@@ -28,23 +28,27 @@ export interface AgreementTabData {
 export function useAgreementTab(token: string) {
   const [data, setData] = useState<AgreementTabData | null>(null);
   const doc = useRef<number | null>(null);
+  const ver = useRef<number | null>(null);
   const fetchDoc = useCallback(
-    async (id: number | null) => {
-      const r = await fetch(`/api/share/${token}/agreement-doc${id ? `?doc=${id}` : ''}`, { cache: 'no-store' });
+    async (id: number | null, version: number | null = null) => {
+      const q = new URLSearchParams({ ...(id ? { doc: String(id) } : {}), ...(version ? { version: String(version) } : {}) });
+      const r = await fetch(`/api/share/${token}/agreement-doc${q.size ? `?${q}` : ''}`, { cache: 'no-store' });
       if (!r.ok) return null;
       const j = (await r.json()) as AgreementTabData;
       doc.current = j.view?.doc?.id ?? id;
+      ver.current = j.view?.readOnly ? j.view.version : null;
       return j;
     },
     [token],
   );
   const load = useCallback(async () => {
-    const j = await fetchDoc(doc.current);
+    const j = await fetchDoc(doc.current, ver.current);
     setData(j ?? { access: false, tabs: { proposal: true, resources: true } });
   }, [fetchDoc]);
+  /** Open a document (its current version, or a previous one, read-only). */
   const pick = useCallback(
-    async (id: number) => {
-      const j = await fetchDoc(id);
+    async (id: number, version: number | null = null) => {
+      const j = await fetchDoc(id, version);
       if (j) setData(j);
     },
     [fetchDoc],
@@ -86,8 +90,8 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   const [backNote, setBackNote] = useState('');
   const round = v.rounds.find((r) => r.id === roundId) ?? v.rounds[v.rounds.length - 1];
   const last = v.rounds[v.rounds.length - 1];
-  const live = v.status !== 'final' && v.status !== 'signed';
-  const myTurn = v.status === 'with_prospect';
+  const live = v.status !== 'final' && v.status !== 'signed' && !v.readOnly;
+  const myTurn = v.status === 'with_prospect' && !v.readOnly;
   const draft = last && last.side === 'prospect' && !last.sent ? last : null;
   const canAccept = !d.team && me.level === 'lead' && myTurn && !draft && last?.side === 'teton' && last.sent;
   const canUpload = !d.team && myTurn && (me.level === 'redline' || me.level === 'lead');
@@ -137,8 +141,13 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   // What Teton did with their last round (shown once Teton's response to it is out).
   const answered = last?.side === 'teton' && last.sent ? [...v.rounds].reverse().find((r) => r.side === 'prospect' && r.sent && r.no < last.no) ?? null : null;
   const tally = answered ? { accepted: answered.changes.filter((c) => c.decision === 'accepted').length, rejected: answered.changes.filter((c) => c.decision === 'rejected').length, edits: last!.changes.length } : null;
-  const status = !started
-    ? { title: `Teton is preparing the ${name}`, body: 'You’ll get an email when it’s ready to review.' }
+  const oldMeta = v.readOnly ? v.versions.find((x) => x.version === v.version) : undefined;
+  const status = oldMeta
+    ? { title: `Previous version ${v.version} of the ${name} · read-only`, body: `Teton started it over ${ago(oldMeta.retiredAt)}: “${oldMeta.reason}”` }
+    : !started
+    ? v.restart
+      ? { title: `Teton started the ${name} over`, body: `“${v.restart.reason}” Teton will send the new draft here. The earlier negotiation is under Previous versions.` }
+      : { title: `Teton is preparing the ${name}`, body: 'You’ll get an email when it’s ready to review.' }
     : !live
     ? v.status === 'signed'
       ? { title: 'Signed', body: 'Thank you. The final agreement is below.' }
@@ -168,7 +177,8 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
     )}
     <div className="grid grid-cols-[minmax(0,1fr)] md:grid-cols-[270px_minmax(0,1fr)]">
       <aside className="border-b md:border-b-0 md:border-r border-[#E7E2D9] p-3.5 flex flex-col gap-2">
-        <Eb>Rounds{v.documents.length > 1 ? ` · ${short}` : ''}</Eb>
+        {v.readOnly && v.doc && <button type="button" onClick={() => void a.pick(v.doc!.id).then(() => (setRoundId(null), setSel(null)))} className="rounded-xl border border-[#CFE0F7] bg-[#EEF5FE] px-3 py-2 text-left text-[12.5px] font-semibold text-[#1F5FB5]">← Back to the current {short}</button>}
+        <Eb>Rounds{v.documents.length > 1 ? ` · ${short}` : ''}{v.versions.length ? ` · version ${v.version}` : ''}</Eb>
         <div className="flex md:flex-col gap-2 overflow-x-auto md:overflow-visible no-scrollbar">
           {[...v.rounds].reverse().map((r) => (
             <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setSel(null))} className={`flex-shrink-0 text-left rounded-xl bg-white border px-3 py-2.5 min-w-[180px] md:min-w-0 ${round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
@@ -178,6 +188,17 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
             </button>
           ))}
         </div>
+        {v.versions.length > 0 && v.doc && (
+          <>
+            <Eb>Previous versions</Eb>
+            {[...v.versions].reverse().map((x) => (
+              <button key={x.version} type="button" onClick={() => void a.pick(v.doc!.id, x.version).then(() => (setRoundId(null), setSel(null)))} className={`text-left rounded-xl border border-dashed px-3 py-2 ${v.readOnly && v.version === x.version ? 'border-teton-ink bg-white' : 'border-[#D5CFC5] bg-[#FBFAF7] hover:bg-white'}`}>
+                <b className="block text-[12.5px]">Version {x.version} · {x.rounds} round{x.rounds === 1 ? '' : 's'}</b>
+                <small className="block text-[11.5px] text-teton-ui-gray truncate" title={x.reason}>{ago(x.retiredAt)} · “{x.reason}”</small>
+              </button>
+            ))}
+          </>
+        )}
         <Eb>People</Eb>
         <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
           <div className="flex items-start gap-2">
@@ -210,7 +231,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
       </aside>
       <main className="p-4 sm:p-6 min-w-0">
         <p className="text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#E8664A]">Agreement{v.documents.length > 1 ? ` · ${name}` : ''}</p>
-        <h2 className="text-[20px] font-semibold">{v.title || name}</h2>
+        <h2 className="text-[20px] font-semibold">{(started && v.title) || name}</h2>
         <div className="mt-3 mb-4 flex flex-wrap items-center gap-2.5 rounded-xl bg-white border border-[#E7E2D9] px-3.5 py-3 shadow-[inset_4px_0_0_#E8664A]">
           <div className="flex-1 min-w-[220px] text-[12.5px] text-teton-dark-gray">
             <b className="block text-[13.5px] text-teton-ink">{status.title}</b>

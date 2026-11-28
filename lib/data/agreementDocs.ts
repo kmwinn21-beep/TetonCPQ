@@ -158,6 +158,8 @@ export interface DocMeta {
   label: string;
   /** A round has been sent (it can no longer be removed). */
   started: boolean;
+  /** The current version (1 until it's started over). */
+  version: number;
   /** The prospect's side only: an upload not sent to Teton yet: a draft, waiting on a lead reviewer (for the viewer: "mine"), or sent back. */
   pending: 'draft' | 'review' | 'mine' | 'returned' | null;
 }
@@ -187,6 +189,25 @@ export interface AgreementView {
   documents: DocMeta[];
   /** Mark signed (deal-wide): what stands in its way (empty: it can be signed). */
   signBlockers: string[];
+  /** The version shown (the current one unless a previous one was asked for) and whether it's a read-only previous version. */
+  version: number;
+  readOnly: boolean;
+  /** This document's previous versions (the prospect sees only those shared with them). */
+  versions: VersionMeta[];
+  /** The latest time this document was started over (the banner on a fresh start). */
+  restart: { reason: string; at: string; by: string; version: number } | null;
+}
+
+/** A document's retired negotiation. */
+export interface VersionMeta {
+  version: number;
+  reason: string;
+  status: Status;
+  rounds: number;
+  final: boolean;
+  retiredAt: string;
+  retiredBy: string;
+  prospectSees: boolean;
 }
 
 // ---------------------------------------------------------------- reading
@@ -264,7 +285,7 @@ const statusLabel = (status: Status, skipped: boolean, dealSigned: boolean) =>
 async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: string): Promise<DocMeta[]> {
   const rows = await documentRows(db, aid);
   const drafts = viewer
-    ? (await db.execute({ sql: "SELECT document_id, review_by, returned_note FROM agreement_rounds WHERE agreement_id = ? AND side = 'prospect' AND sent_at IS NULL", args: [aid] })).rows
+    ? (await db.execute({ sql: "SELECT r.document_id, r.review_by, r.returned_note FROM agreement_rounds r WHERE r.agreement_id = ? AND r.side = 'prospect' AND r.sent_at IS NULL AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id)", args: [aid] })).rows
     : [];
   const pendingOf = (id: number): DocMeta['pending'] => {
     const r = drafts.find((x) => Number(x.document_id) === id);
@@ -272,12 +293,12 @@ async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: s
     if (r.review_by != null) return String(r.review_by) === viewer ? 'mine' : 'review';
     return r.returned_note != null ? 'returned' : 'draft';
   };
-  const sent = await db.execute({ sql: 'SELECT document_id, COUNT(*) AS n FROM agreement_rounds WHERE agreement_id = ? AND sent_at IS NOT NULL GROUP BY document_id', args: [aid] });
+  const sent = await db.execute({ sql: 'SELECT r.document_id, COUNT(*) AS n FROM agreement_rounds r WHERE r.agreement_id = ? AND r.sent_at IS NOT NULL AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id) GROUP BY r.document_id', args: [aid] });
   const started = new Set(sent.rows.filter((r) => Number(r.n) > 0).map((r) => Number(r.document_id)));
   return rows.map((d) => {
     const skipped = Number(d.skipped) === 1;
     const status = dealSigned && !skipped ? 'signed' : (String(d.status) as Status);
-    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)), pending: pendingOf(Number(d.id)) };
+    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)), pending: pendingOf(Number(d.id)), version: Number(d.version ?? 1) };
   });
 }
 
@@ -337,24 +358,30 @@ export async function prospectAccess(db: Client, dealId: number, email: string):
   return (await agreementPeople(db, dealId)).find((p) => p.email === e) ?? { email: e, name: null, organization: null, title: null, level: 'none', signatory: false, showProposal: true, showResources: true, invitedBy: null, onLink: false };
 }
 
-export async function getAgreement(db: Client, dealId: number, actor: Actor, docId?: number | null): Promise<AgreementView> {
+export async function getAgreement(db: Client, dealId: number, actor: Actor, docId?: number | null, versionIn?: number | null): Promise<AgreementView> {
   const team = actor.kind === 'team';
   // Teton opening the agreement sets up the deal's documents; the prospect only sees what Teton has started.
   const d = await docRow(db, dealId, docId, { prospect: !team, create: team });
   const a = await agreementRow(db, dealId);
   const people = await agreementPeople(db, dealId);
-  if (!a || !d) return { id: null, status: 'draft', title: null, settings: DEFAULT_SETTINGS, rounds: [], people: team ? people : [], events: [], prospectAccepted: null, final: null, signedAt: null, turn: 'No agreement yet', doc: null, documents: [], signBlockers: ['There’s no agreement yet.'] };
+  if (!a || !d) return { id: null, status: 'draft', title: null, settings: DEFAULT_SETTINGS, rounds: [], people: team ? people : [], events: [], prospectAccepted: null, final: null, signedAt: null, turn: 'No agreement yet', doc: null, documents: [], signBlockers: ['There’s no agreement yet.'], version: 1, readOnly: false, versions: [], restart: null };
   const aid = Number(a.id);
   const did = Number(d.id);
   const dealSigned = String(a.status) === 'signed';
   const documents = (await docMetas(db, aid, dealSigned, actor.kind === 'prospect' ? actor.email : undefined)).filter((x) => team || !x.skipped);
+  // Previous versions (the prospect sees the ones shared with them); a previous one can be opened, read-only.
+  const versions = (await versionMetas(db, did)).filter((x) => team || x.prospectSees);
+  const current = Number(d.version ?? 1);
+  const old = versionIn && versionIn !== current ? versions.find((x) => x.version === Number(versionIn)) : undefined;
+  if (versionIn && versionIn !== current && !old) throw httpError('Version not found', 404);
+  const ver = old ? old.version : current;
   const rs = await db.execute({
-    sql: `SELECT r.*, u.name AS uploader FROM agreement_rounds r LEFT JOIN users u ON u.id = r.uploaded_by WHERE r.document_id = ? ORDER BY r.no`,
-    args: [did],
+    sql: `SELECT r.*, u.name AS uploader FROM agreement_rounds r LEFT JOIN users u ON u.id = r.uploaded_by WHERE r.document_id = ? AND r.version = ? ORDER BY r.no`,
+    args: [did, ver],
   });
   const cs = await db.execute({
-    sql: `SELECT c.*, u.name AS decider FROM agreement_changes c LEFT JOIN users u ON u.id = c.decided_by WHERE c.round_id IN (SELECT id FROM agreement_rounds WHERE document_id = ?) ORDER BY c.round_id, c.id`,
-    args: [did],
+    sql: `SELECT c.*, u.name AS decider FROM agreement_changes c LEFT JOIN users u ON u.id = c.decided_by WHERE c.round_id IN (SELECT id FROM agreement_rounds WHERE document_id = ? AND version = ?) ORDER BY c.round_id, c.id`,
+    args: [did, ver],
   });
   // Teton sees its own rounds and what the prospect has sent (never their drafts or reviews); the prospect sees sent
   // rounds and their own side's round still waiting to be sent.
@@ -411,8 +438,9 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
     const lastTetonSent = Math.max(0, ...rounds.filter((r) => r.side === 'teton' && r.sent).map((r) => r.no));
     for (const r of rounds) if (r.side === 'prospect' && r.no > lastTetonSent) for (const c of r.changes) (c.decision = null), (c.decidedBy = null);
   }
-  const accepted = d.prospect_accepted_round == null ? null : { round: Number(d.prospect_accepted_round), by: String(d.prospect_accepted_by ?? ''), at: String(d.prospect_accepted_at ?? '') };
-  const status: Status = dealSigned ? 'signed' : (String(d.status) as Status);
+  const accepted = old || d.prospect_accepted_round == null ? null : { round: Number(d.prospect_accepted_round), by: String(d.prospect_accepted_by ?? ''), at: String(d.prospect_accepted_at ?? '') };
+  const status: Status = old ? old.status : dealSigned ? 'signed' : (String(d.status) as Status);
+  const restart = versions.length ? (() => { const v = versions[versions.length - 1]; return { reason: v.reason, at: v.retiredAt, by: v.retiredBy, version: v.version }; })() : null;
   const lastSent = [...rounds].reverse().find((r) => r.sent);
   return {
     id: aid,
@@ -423,13 +451,22 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
     people: team || (actor.kind === 'prospect' && atLeast(actor.level, 'view')) ? people.filter((p) => team || p.level !== 'none') : [],
     events: team ? await events(db, aid) : [],
     prospectAccepted: accepted,
-    final: d.final_file_id == null ? null : { fileId: Number(d.final_file_id), at: String(d.finalized_at ?? '') },
+    final: old ? null : d.final_file_id == null ? null : { fileId: Number(d.final_file_id), at: String(d.finalized_at ?? '') },
     signedAt: a.signed_at == null ? null : String(a.signed_at),
-    turn: Number(d.skipped) === 1 ? 'Not needed for this deal' : turnOf(status, rounds, !!accepted && !!lastSent && accepted.round === lastSent.no),
+    turn: old ? `Previous version ${old.version} (read-only)` : Number(d.skipped) === 1 ? 'Not needed for this deal' : turnOf(status, rounds, !!accepted && !!lastSent && accepted.round === lastSent.no),
     doc: documents.find((x) => x.id === did) ?? null,
     documents,
     signBlockers: signBlockersOf(await docMetas(db, aid, dealSigned), dealSigned),
+    version: ver,
+    readOnly: !!old,
+    versions,
+    restart,
   };
+}
+
+async function versionMetas(db: Client, docId: number): Promise<VersionMeta[]> {
+  const r = await db.execute({ sql: 'SELECT v.*, u.name AS uname FROM agreement_versions v LEFT JOIN users u ON u.id = v.retired_by WHERE v.document_id = ? ORDER BY v.version', args: [docId] });
+  return r.rows.map((x) => ({ version: Number(x.version), reason: String(x.reason), status: String(x.status) as Status, rounds: Number(x.rounds), final: x.final_file_id != null, retiredAt: String(x.retired_at), retiredBy: String(x.uname ?? 'Teton'), prospectSees: Number(x.prospect_sees) === 1 }));
 }
 
 /** Kinds that only record looking (the Activity panel shows them; Recent and notifications don't). */
@@ -497,12 +534,13 @@ export async function agreementActivity(db: Client, dealId: number): Promise<{ p
 }
 
 /** Notes the actor can see: everything for Teton, shared ones for the prospect. */
-export async function agreementNotes(db: Client, dealId: number, actor: Actor, docId?: number | null): Promise<NoteView[]> {
+export async function agreementNotes(db: Client, dealId: number, actor: Actor, docId?: number | null, versionIn?: number | null): Promise<NoteView[]> {
   const d = await docRow(db, dealId, docId, { prospect: actor.kind !== 'team' });
   if (!d) return [];
+  const ver = versionIn ?? Number(d.version ?? 1);
   const r = await db.execute({
-    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.document_id = ? ${actor.kind === 'team' ? "AND NOT EXISTS (SELECT 1 FROM agreement_rounds r WHERE r.id = n.round_id AND r.side = 'prospect' AND r.sent_at IS NULL)" : "AND n.visibility = 'shared'"} ORDER BY n.id`,
-    args: [Number(d.id)],
+    sql: `SELECT n.*, u.name AS uname FROM agreement_notes n LEFT JOIN users u ON u.id = n.author_id WHERE n.document_id = ? AND (n.round_id IS NULL OR n.round_id IN (SELECT id FROM agreement_rounds WHERE document_id = n.document_id AND version = ?)) ${actor.kind === 'team' ? "AND NOT EXISTS (SELECT 1 FROM agreement_rounds r WHERE r.id = n.round_id AND r.side = 'prospect' AND r.sent_at IS NULL)" : "AND n.visibility = 'shared'"} ORDER BY n.id`,
+    args: [Number(d.id), ver],
   });
   return r.rows.map((x) => ({
     id: Number(x.id),
@@ -565,7 +603,7 @@ async function withCells(db: Client, dealId: number, r: Record<string, unknown>,
 }
 
 async function latestRound(db: Client, docId: number) {
-  return (await db.execute({ sql: 'SELECT * FROM agreement_rounds WHERE document_id = ? ORDER BY no DESC LIMIT 1', args: [docId] })).rows[0] ?? null;
+  return (await db.execute({ sql: 'SELECT r.* FROM agreement_rounds r WHERE r.document_id = ? AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id) ORDER BY r.no DESC LIMIT 1', args: [docId] })).rows[0] ?? null;
 }
 
 async function roundBytes(db: Client, dealId: number, fileId: number) {
@@ -601,8 +639,8 @@ async function addRound(db: Client, dealId: number, d: DocRow, side: 'teton' | '
   const fileId = await saveBytes(db, dealId, { name: file.name, mime: DOCX, data: file.data }, actor.kind === 'team' ? actor.id : null);
   const no = (base ? Number(base.no) : 0) + 1;
   const r = await db.execute({
-    sql: `INSERT INTO agreement_rounds (agreement_id, document_id, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
-    args: [aid, did, no, side, fileId, line(file.name, 200), JSON.stringify({ paragraphs: doc.paragraphs, comments: doc.comments, partOf: Object.fromEntries(doc.changes.flatMap((c) => c.parts.map((k) => [k, c.id]))) }), note, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
+    sql: `INSERT INTO agreement_rounds (agreement_id, document_id, version, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    args: [aid, did, Number(d.version ?? 1), no, side, fileId, line(file.name, 200), JSON.stringify({ paragraphs: doc.paragraphs, comments: doc.comments, partOf: Object.fromEntries(doc.changes.flatMap((c) => c.parts.map((k) => [k, c.id]))) }), note, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null],
   });
   const roundId = Number(r.rows[0].id);
   const all = [...doc.changes, ...untracked.map((c, i) => ({ ...c, id: `u${i + 1}` }))];
@@ -660,7 +698,7 @@ export async function sendRecipients(db: Client, dealId: number, docId?: number 
   const d = await docRow(db, dealId, docId);
   let last: string[] | null = null;
   if (d) {
-    const r = (await db.execute({ sql: "SELECT sent_to FROM agreement_rounds WHERE document_id = ? AND side = 'teton' AND sent_to IS NOT NULL ORDER BY no DESC LIMIT 1", args: [Number(d.id)] })).rows[0];
+    const r = (await db.execute({ sql: "SELECT sent_to FROM agreement_rounds WHERE document_id = ? AND side = 'teton' AND sent_to IS NOT NULL ORDER BY id DESC LIMIT 1", args: [Number(d.id)] })).rows[0];
     try {
       last = r ? (JSON.parse(String(r.sent_to)) as string[]) : null;
     } catch {
@@ -850,15 +888,16 @@ export async function decideChange(db: Client, dealId: number, actor: Extract<Ac
   const d = decision === 'accepted' || decision === 'rejected' ? decision : decision === null ? null : undefined;
   if (d === undefined) throw httpError('Bad decision');
   const r = await db.execute({
-    sql: `SELECT c.id, r.side, r.sent_at, r.no, r.document_id, doc.status, a.status AS deal_status FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id JOIN agreement_documents doc ON doc.id = r.document_id JOIN agreement_docs a ON a.id = r.agreement_id WHERE c.id = ? AND a.deal_id = ?`,
+    sql: `SELECT c.id, r.side, r.sent_at, r.no, r.document_id, r.version, doc.version AS cur_version, doc.status, a.status AS deal_status FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id JOIN agreement_documents doc ON doc.id = r.document_id JOIN agreement_docs a ON a.id = r.agreement_id WHERE c.id = ? AND a.deal_id = ?`,
     args: [changeId, dealId],
   });
   const x = r.rows[0];
   if (!x) throw httpError('Change not found', 404);
   if (x.side !== 'prospect') throw httpError('Teton’s own changes are accepted by the prospect.');
   if (x.sent_at == null) throw httpError('Change not found', 404);
+  if (Number(x.version) !== Number(x.cur_version)) throw httpError('That’s a previous version: it’s read-only.');
   if (!live(String(x.status) as Status) || String(x.deal_status) === 'signed') throw httpError('This document is final.');
-  const later = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND no > ? AND sent_at IS NOT NULL', args: [Number(x.document_id), Number(x.no)] })).rows[0].n;
+  const later = (await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND version = ? AND no > ? AND sent_at IS NOT NULL', args: [Number(x.document_id), Number(x.version), Number(x.no)] })).rows[0].n;
   if (Number(later) > 0) throw httpError('A later round has been sent: decide changes in the latest round.');
   await db.execute({ sql: "UPDATE agreement_changes SET decision = ?, decided_by = ?, decided_email = NULL, decided_at = CASE WHEN ? IS NULL THEN NULL ELSE datetime('now') END WHERE id = ?", args: [d, d ? actor.id : null, d, changeId] });
 }
@@ -881,7 +920,7 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
   if (actor.kind === 'prospect' && !atLeast(actor.level, 'comment')) throw httpError('You can read the agreement but not comment on it.', 403);
   const changeId = Number(input.changeId) > 0 ? Number(input.changeId) : null;
   let roundId = Number(input.roundId) > 0 ? Number(input.roundId) : null;
-  const hidden = actor.kind === 'team' ? " AND NOT (r.side = 'prospect' AND r.sent_at IS NULL)" : '';
+  const hidden = (actor.kind === 'team' ? " AND NOT (r.side = 'prospect' AND r.sent_at IS NULL)" : '') + " AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id)";
   if (changeId) {
     const c = await db.execute({ sql: `SELECT c.round_id FROM agreement_changes c JOIN agreement_rounds r ON r.id = c.round_id WHERE c.id = ? AND r.document_id = ?${hidden}`, args: [changeId, did] });
     if (!c.rows.length) throw httpError('Change not found', 404);
@@ -905,9 +944,9 @@ export async function addNote(db: Client, dealId: number, actor: Actor, input: {
 
 /** A round's Word file: as uploaded, or (a prospect round, for Teton) with Teton's decisions applied. */
 export async function roundFile(db: Client, dealId: number, actor: Actor, roundId: number, withDecisions = false): Promise<{ name: string; data: Uint8Array }> {
-  const row = (await db.execute({ sql: 'SELECT r.file_id, r.document_id FROM agreement_rounds r JOIN agreement_docs a ON a.id = r.agreement_id WHERE r.id = ? AND a.deal_id = ?', args: [roundId, dealId] })).rows[0];
+  const row = (await db.execute({ sql: 'SELECT r.file_id, r.document_id, r.version FROM agreement_rounds r JOIN agreement_docs a ON a.id = r.agreement_id WHERE r.id = ? AND a.deal_id = ?', args: [roundId, dealId] })).rows[0];
   if (!row) throw httpError('Round not found', 404);
-  const view = await getAgreement(db, dealId, actor, Number(row.document_id));
+  const view = await getAgreement(db, dealId, actor, Number(row.document_id), Number(row.version));
   const r = view.rounds.find((x) => x.id === roundId);
   if (!r) throw httpError('Round not found', 404);
   const data = await roundBytes(db, dealId, Number(row.file_id));
@@ -1010,6 +1049,56 @@ export async function markSigned(db: Client, dealId: number, actor: Extract<Acto
   await log(db, dealId, Number(a.id), 'signed', 'marked the agreement signed (deal won)', actor);
 }
 
+// ---------------------------------------------------------------- starting over
+
+/**
+ * Start documents over (one, or every document still needed): each one's negotiation so far is kept as a numbered
+ * previous version (read-only; shared with the prospect unless `prospectSees` is false), anything unsent is dropped,
+ * and the document starts again at round 1 with Teton's draft. Deal owner and RevOps (finish permission). Not once
+ * the agreement is signed.
+ */
+export async function startOver(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, input: { docId?: unknown; all?: unknown; reason?: unknown; prospectSees?: unknown }) {
+  if (!actor.caps.finish) throw httpError('Only the deal owner or RevOps can start the agreement over', 403);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed: it can’t be started over.');
+  const reason = line(input.reason, 300);
+  if (!reason) throw httpError('Say why you’re starting over (the prospect sees it).');
+  const a = await agreementRow(db, dealId);
+  if (!a) throw httpError('There’s no agreement yet.');
+  const aid = Number(a.id);
+  const all = input.all === true;
+  const docs = all ? (await documentRows(db, aid)).filter((d) => Number(d.skipped) !== 1) : [await needDoc(db, dealId, Number(input.docId) || null)];
+  const restarted: string[] = [];
+  for (const d of docs) {
+    const did = Number(d.id);
+    const ver = Number(d.version ?? 1);
+    // Nothing sent yet: nothing to start over (its unsent draft is left alone).
+    const n = Number((await db.execute({ sql: 'SELECT COUNT(*) AS n FROM agreement_rounds WHERE document_id = ? AND version = ? AND sent_at IS NOT NULL', args: [did, ver] })).rows[0].n);
+    if (!n) {
+      if (!all) throw httpError(`The ${docName(d)} hasn’t been sent yet: there’s nothing to start over. Replace its draft instead.`);
+      continue;
+    }
+    // Unsent work goes: Teton's round waiting to be sent, the prospect's draft or review.
+    for (const r of (await db.execute({ sql: 'SELECT id FROM agreement_rounds WHERE document_id = ? AND version = ? AND sent_at IS NULL', args: [did, ver] })).rows) await removeRound(db, dealId, Number(r.id));
+    await db.batch(
+      [
+        {
+          sql: 'INSERT INTO agreement_versions (document_id, version, reason, status, title, rounds, final_file_id, prospect_sees, retired_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
+          args: [did, ver, reason, String(d.status), d.title == null ? null : String(d.title), n, d.final_file_id == null ? null : Number(d.final_file_id), input.prospectSees === false ? 0 : 1, actor.id],
+        },
+        {
+          sql: "UPDATE agreement_documents SET version = ?, status = 'draft', title = NULL, final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, prospect_accepted_by = NULL, prospect_accepted_at = NULL, updated_at = datetime('now') WHERE id = ?",
+          args: [ver + 1, did],
+        },
+      ],
+      'write',
+    );
+    await log(db, dealId, aid, 'restarted', `started the ${docName(d)} over: “${reason}”. Rounds 1–${n} kept as version ${ver}.`, actor, did);
+    restarted.push(docName(d));
+  }
+  if (!restarted.length) throw httpError('Nothing has been sent yet: there’s nothing to start over.');
+  return restarted;
+}
+
 // ---------------------------------------------------------------- documents
 
 const KINDS = ['msa', 'order_form', 'baa', 'pilot_addendum', 'sow', 'other'];
@@ -1069,6 +1158,7 @@ export async function removeDocument(db: Client, dealId: number, actor: Extract<
   await db.batch(
     [
       { sql: 'DELETE FROM agreement_notes WHERE document_id = ?', args: [did] },
+      { sql: 'DELETE FROM agreement_versions WHERE document_id = ?', args: [did] },
       { sql: 'UPDATE agreement_events SET document_id = NULL WHERE document_id = ?', args: [did] },
       { sql: 'DELETE FROM agreement_documents WHERE id = ?', args: [did] },
     ],

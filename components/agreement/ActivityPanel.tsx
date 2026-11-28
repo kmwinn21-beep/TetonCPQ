@@ -46,6 +46,7 @@ const ICON: Record<string, [string, string]> = {
   final: ['✓', 'bg-[#E3F4E8] text-[#1F6B3A]'],
   signed: ['✍', 'bg-[#E3F4E8] text-[#1F6B3A]'],
   reopened: ['↺', 'bg-[#FFF3D6] text-[#8A5A00]'],
+  restarted: ['↻', 'bg-[#FFF3D6] text-[#8A5A00]'],
   prospect_comment: ['💬', 'bg-[#F0EBFB] text-[#5B3FA8]'],
   prospect_view: ['👁', 'bg-[#F4F1EC] text-teton-ui-gray'],
   prospect_download: ['⤓', 'bg-[#F4F1EC] text-teton-ui-gray'],

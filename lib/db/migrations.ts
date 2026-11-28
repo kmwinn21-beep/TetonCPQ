@@ -1092,4 +1092,58 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `DELETE FROM user_notifications WHERE kind = 'agreement_event' AND task_id IN (SELECT id FROM agreement_events WHERE kind = 'prospect_upload')`,
     ],
   },
+  {
+    id: 44,
+    name: 'agreement versions',
+    sql: [
+      // Starting a document over keeps its negotiation so far as a numbered previous version (read-only); the
+      // document starts again at round 1. Rounds are numbered per document and version.
+      `PRAGMA defer_foreign_keys = ON`,
+      `CREATE TABLE agreement_rounds_copy AS SELECT * FROM agreement_rounds`,
+      `DROP TABLE agreement_rounds`,
+      `CREATE TABLE agreement_rounds (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        agreement_id INTEGER NOT NULL REFERENCES agreement_docs(id),
+        document_id INTEGER REFERENCES agreement_documents(id),
+        version INTEGER NOT NULL DEFAULT 1,
+        no INTEGER NOT NULL,
+        side TEXT NOT NULL CHECK (side IN ('teton','prospect')),
+        file_id INTEGER NOT NULL REFERENCES stored_files(id),
+        file_name TEXT NOT NULL,
+        doc_json TEXT NOT NULL,
+        note TEXT,
+        uploaded_by INTEGER REFERENCES users(id),
+        uploaded_email TEXT,
+        uploaded_name TEXT,
+        sent_at TEXT,
+        sent_by_email TEXT,
+        sent_to TEXT,
+        review_by TEXT,
+        review_note TEXT,
+        returned_by TEXT,
+        returned_note TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (document_id, version, no)
+      )`,
+      `INSERT INTO agreement_rounds (id, agreement_id, document_id, version, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name, sent_at, sent_by_email, sent_to, review_by, review_note, returned_by, returned_note, created_at)
+        SELECT id, agreement_id, document_id, 1, no, side, file_id, file_name, doc_json, note, uploaded_by, uploaded_email, uploaded_name, sent_at, sent_by_email, sent_to, review_by, review_note, returned_by, returned_note, created_at FROM agreement_rounds_copy`,
+      `DROP TABLE agreement_rounds_copy`,
+      `ALTER TABLE agreement_documents ADD COLUMN version INTEGER NOT NULL DEFAULT 1`,
+      // One row per retired version: why, who, and how it stood.
+      `CREATE TABLE agreement_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        document_id INTEGER NOT NULL REFERENCES agreement_documents(id),
+        version INTEGER NOT NULL,
+        reason TEXT NOT NULL,
+        status TEXT NOT NULL,
+        title TEXT,
+        rounds INTEGER NOT NULL DEFAULT 0,
+        final_file_id INTEGER REFERENCES stored_files(id),
+        prospect_sees INTEGER NOT NULL DEFAULT 1,
+        retired_by INTEGER REFERENCES users(id),
+        retired_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (document_id, version)
+      )`,
+    ],
+  },
 ];

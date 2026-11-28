@@ -50,18 +50,35 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const [activity, setActivity] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<number | null>(null);
+  // A previous version being looked at (read-only); null: the current one.
+  const verRef = useRef<number | null>(null);
+  const [startingOver, setStartingOver] = useState<'doc' | 'all' | null>(null);
 
   const load = useCallback(
-    async (doc: number | null = docRef.current) => {
-      const r = await fetch(`/api/quotes/${quoteId}/agreement-doc${doc ? `?doc=${doc}` : ''}`, { cache: 'no-store' });
+    async (doc: number | null = docRef.current, version: number | null = verRef.current) => {
+      const q = new URLSearchParams({ ...(doc ? { doc: String(doc) } : {}), ...(version ? { version: String(version) } : {}) });
+      const r = await fetch(`/api/quotes/${quoteId}/agreement-doc${q.size ? `?${q}` : ''}`, { cache: 'no-store' });
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Couldn’t load the agreement');
       docRef.current = (j as State).view.doc?.id ?? null;
+      verRef.current = (j as State).view.readOnly ? (j as State).view.version : null;
       setSt(j as State);
       return j as State;
     },
     [quoteId],
   );
+  /** Open a previous version of this document (read-only), or null for the current one. */
+  const openVersion = async (version: number | null) => {
+    setErr(null);
+    try {
+      const j = await load(docRef.current, version);
+      setRoundId(j.view.rounds[j.view.rounds.length - 1]?.id ?? null);
+      setMode('round');
+      setSel(null);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : String(e));
+    }
+  };
   // Opens on the document that needs Teton (its turn first, then the one furthest from final).
   useEffect(() => {
     load(null)
@@ -73,10 +90,10 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
   }, [load]);
   const pickDoc = async (id: number) => {
-    if (id === docRef.current) return;
+    if (id === docRef.current && !verRef.current) return;
     setErr(null);
     try {
-      const j = await load(id);
+      const j = await load(id, null);
       setRoundId(j.view.rounds[j.view.rounds.length - 1]?.id ?? null);
       setMode((m) => (m === 'people' ? m : 'round'));
       setSel(null);
@@ -100,6 +117,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
     setErr(null);
     try {
       const r = await fetch(`/api/quotes/${quoteId}/agreement-doc`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ docId: docRef.current, ...body }) });
+      verRef.current = null;
       const j = await r.json();
       if (!r.ok) throw new Error(j.error ?? 'Something went wrong');
       const next = (j as State).view.doc?.id ?? null;
@@ -139,7 +157,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const caps = st?.caps;
   const round = v?.rounds.find((r) => r.id === roundId) ?? v?.rounds[v.rounds.length - 1] ?? null;
   const last = v?.rounds[v.rounds.length - 1] ?? null;
-  const live = v ? v.status !== 'final' && v.status !== 'signed' : false;
+  const live = v ? v.status !== 'final' && v.status !== 'signed' && !v.readOnly : false;
   const skipped = !!v?.doc?.skipped;
   const canUpload = !!caps?.upload && live && !skipped && v?.status !== 'with_prospect';
   const needed = v?.documents.filter((d) => !d.skipped) ?? [];
@@ -168,7 +186,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
           {caps?.upload && v.status !== 'signed' && (
             <button type="button" disabled={busy} onClick={() => setAdding(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">＋ Add document</button>
           )}
-          {caps?.upload && v.doc && v.status !== 'signed' && <DocMenu doc={v.doc} count={v.documents.length} neededCount={needed.length} act={act} busy={busy} />}
+          {(caps?.upload || caps?.finish) && v.doc && v.status !== 'signed' && !v.readOnly && <DocMenu doc={v.doc} count={v.documents.length} neededCount={needed.length} act={act} busy={busy} canUpload={!!caps?.upload} canStartOver={!!caps?.finish} onStartOver={() => setStartingOver('doc')} />}
           <button type="button" onClick={() => setActivity(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">◷ Activity</button>
           {caps?.review && (
             <button type="button" onClick={() => setEmailing(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]" title="Preview the emails the prospect will get, edit them, and send a test">✉ Test email</button>
@@ -176,6 +194,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
         </div>
       )}
       {adding && v && <AddDocument onClose={() => setAdding(false)} act={act} upload={upload} busy={busy} />}
+      {startingOver && v && <StartOverDialog scope={startingOver} doc={v.doc} docs={v.documents.filter((d) => !d.skipped)} act={act} upload={upload} onClose={() => setStartingOver(null)} />}
       {activity && <ActivityPanel quoteId={quoteId} dealName={dealName} onClose={() => setActivity(false)} />}
       {emailing && v && <TestEmail quoteId={quoteId} docs={v.documents} current={v.doc?.id ?? null} onClose={() => setEmailing(false)} />}
       {err && <p role="alert" className="mx-4 sm:mx-5 mt-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C] [animation:fadeIn_.2s_ease-out]">{err}</p>}
@@ -185,7 +204,10 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
         <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)] md:grid-cols-[270px_minmax(0,1fr)] overflow-hidden">
           {/* Rail */}
           <aside className="overflow-y-auto border-b md:border-b-0 md:border-r border-[#E7E2D9] p-3.5 flex flex-col gap-2 max-md:max-h-[40vh]">
-            <Eb>Rounds · {docLabel}</Eb>
+            {v.readOnly && (
+              <button type="button" onClick={() => void openVersion(null)} className="rounded-xl border border-[#CFE0F7] bg-[#EEF5FE] px-3 py-2 text-left text-[12.5px] font-semibold text-[#1F5FB5] hover:bg-[#E3EEFD]">← Back to the current {docLabel}</button>
+            )}
+            <Eb>Rounds · {docLabel}{v.versions.length ? ` · version ${v.version}` : ''}</Eb>
             {v.rounds.length === 0 && <p className="text-[12.5px] text-teton-ui-gray px-1">{skipped ? 'Not needed for this deal.' : <>No rounds yet. {caps?.upload ? 'Upload Teton’s draft (.docx) to start.' : 'RevOps uploads Teton’s draft to start.'}</>}</p>}
             {[...v.rounds].reverse().map((r) => (
               <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setMode('round'), setSel(null))} className={`text-left rounded-xl bg-white border px-3 py-2.5 transition-colors ${mode === 'round' && round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
@@ -202,6 +224,18 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
                 <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="rounded-xl border-[1.5px] border-dashed border-[#CFC8BC] py-2.5 text-[12.5px] font-semibold text-teton-dark-gray hover:bg-white disabled:opacity-50">
                   ⤒ {v.rounds.length ? (waiting?.side === 'teton' ? 'Replace Teton’s round' : 'Upload Teton’s response') : 'Upload Teton’s draft'} (.docx)
                 </button>
+              </>
+            )}
+            {v.versions.length > 0 && (
+              <>
+                <Eb>Previous versions</Eb>
+                {[...v.versions].reverse().map((x) => (
+                  <button key={x.version} type="button" onClick={() => void openVersion(x.version)} className={`text-left rounded-xl border border-dashed px-3 py-2 transition-colors ${v.readOnly && v.version === x.version ? 'border-teton-ink bg-white' : 'border-[#D5CFC5] bg-[#FBFAF7] hover:bg-white'}`}>
+                    <b className="block text-[12.5px]">Version {x.version} · {x.rounds} round{x.rounds === 1 ? '' : 's'}{x.final ? ' · was final' : ''}</b>
+                    <small className="block text-[11.5px] text-teton-ui-gray truncate" title={x.reason}>Retired {ago(x.retiredAt)} · “{x.reason}”</small>
+                    {!x.prospectSees && <small className="block text-[11px] font-semibold text-[#8A5A00]">🔒 Teton only</small>}
+                  </button>
+                ))}
               </>
             )}
             {v.rounds.length > 1 && (
@@ -236,11 +270,11 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
               <Skipped doc={v.doc!} can={!!caps?.upload && v.status !== 'signed'} act={act} busy={busy} />
             ) : !round ? (
               <>
-                <Empty name={v.doc?.name ?? 'agreement'} canUpload={canUpload} onUpload={() => fileRef.current?.click()} />
-                {v.documents.length > 1 && <SignBox st={st!} quoteId={quoteId} act={act} busy={busy} pick={(id) => void pickDoc(id)} />}
+                <Empty name={v.doc?.name ?? 'agreement'} canUpload={canUpload} onUpload={() => fileRef.current?.click()} restart={v.restart} />
+                {v.documents.length > 1 && <SignBox st={st!} quoteId={quoteId} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />}
               </>
             ) : (
-              <RoundPanel quoteId={quoteId} dealName={dealName} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} />
+              <RoundPanel quoteId={quoteId} dealName={dealName} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />
             )}
           </main>
         </div>
@@ -252,26 +286,29 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
 
 const Eb = ({ children }: { children: React.ReactNode }) => <p className="mt-1.5 px-1 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">{children}</p>;
 
-function Empty({ name, canUpload, onUpload }: { name: string; canUpload: boolean; onUpload: () => void }) {
+function Empty({ name, canUpload, onUpload, restart }: { name: string; canUpload: boolean; onUpload: () => void; restart?: AgreementView['restart'] }) {
   return (
     <div className="max-w-md mx-auto mt-10 text-center">
-      <p className="text-[16px] font-semibold">Start the {name}</p>
+      {restart && <p className="mb-4 rounded-xl border border-[#F2D9A6] bg-[#FFF8EA] px-3 py-2.5 text-left text-[12.5px] text-[#5E3E00]"><b className="block">Started over {ago(restart.at)} by {restart.by}</b>“{restart.reason}”. Version {restart.version} is kept under Previous versions.</p>}
+      <p className="text-[16px] font-semibold">{restart ? `Upload the new ${name}` : `Start the ${name}`}</p>
       <p className="mt-1 text-[13px] text-teton-ui-gray">Upload Teton’s draft as a Word file (.docx). The prospect sees it once it’s sent, on the Agreement tab of the shared proposal link.</p>
       {canUpload && <button type="button" onClick={onUpload} className="btn-primary mt-4">⤒ Upload Teton’s draft</button>}
     </div>
   );
 }
 
-function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy, pick }: { quoteId: number; dealName: string; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
+function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy, pick, onStartOver }: { onStartOver: () => void; quoteId: number; dealName: string; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
   const { view: v, caps, notes, blockers } = st;
   const isLast = last?.id === round.id;
-  const live = v.status !== 'final' && v.status !== 'signed';
+  const live = v.status !== 'final' && v.status !== 'signed' && !v.readOnly;
   const reviewable = round.side === 'prospect' && isLast && live && round.sent;
   const open = round.changes.filter((c) => !c.decision).length;
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
   const roundNotes = notes.filter((n) => n.roundId === round.id && n.changeId == null);
-  const status = !live && isLast
+  const status = v.readOnly
+    ? { tone: 'blue', title: `${round.side === 'teton' ? 'Teton’s' : 'The prospect’s'} round ${round.no} · previous version ${v.version}`, body: 'Read-only: kept for reference after this document was started over.' }
+    : !live && isLast
     ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file is below. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
     : !round.sent
     ? { tone: 'amber', title: round.side === 'teton' ? 'Not sent yet' : 'The prospect hasn’t sent this yet', body: round.side === 'teton' ? (caps.review ? 'Check it, then send it to the prospect.' : 'Someone who can send rounds (usually the deal owner) sends it.') : 'Their lead reviewer sends it to Teton.' }
@@ -283,6 +320,12 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
   const tone = { amber: 'shadow-[inset_4px_0_0_#B5762A]', coral: 'shadow-[inset_4px_0_0_#E8664A]', blue: 'shadow-[inset_4px_0_0_#3F8CEA]', green: 'shadow-[inset_4px_0_0_#1F6B3A]' }[status.tone];
   return (
     <div className="max-w-[1180px] mx-auto">
+      {v.readOnly && (
+        <div className="mb-4 rounded-xl border border-[#D5CFC5] bg-[#FBFAF7] px-3.5 py-3 text-[12.5px] text-teton-dark-gray">
+          <b className="block text-[13.5px] text-teton-ink">Previous version {v.version} · read-only</b>
+          Retired {ago(v.versions.find((x) => x.version === v.version)?.retiredAt ?? '')} by {v.versions.find((x) => x.version === v.version)?.retiredBy}: “{v.versions.find((x) => x.version === v.version)?.reason}”
+        </div>
+      )}
       <p className="text-[11px] font-extrabold uppercase tracking-[1.6px] text-[#E8664A]">Round {round.no} · {round.side === 'teton' ? 'Teton' : 'Prospect'} · {round.fileName}</p>
       <h2 className="text-[20px] font-semibold mt-0.5">{v.title || v.doc?.name || 'Agreement'}</h2>
       <div className={`mt-3 mb-4 flex flex-wrap items-center gap-2.5 rounded-xl bg-white border border-[#E7E2D9] px-3.5 py-3 ${tone}`}>
@@ -315,13 +358,13 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
           renderCard={(id) => {
             const i = round.changes.findIndex((x) => x.id === id);
             const c = round.changes[i];
-            return c ? <ChangeCard bare n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} /> : null;
+            return c ? <ChangeCard bare n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} /> : null;
           }}
         />
         <div data-rail className="flex flex-col gap-2.5 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
-            <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} />
+            <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} />
           ))}
           {round.doc.comments.length > 0 && (
             <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
@@ -334,13 +377,13 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
               ))}
             </div>
           )}
-          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view} act={act} busy={busy} label="Notes on this round" />
+          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
         </div>
       </div>
-      {isLast && (live ? caps.finish : true) && (
+      {isLast && !v.readOnly && (live ? caps.finish : true) && (
         <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />
       )}
-      {isLast && <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} />}
+      {isLast && !v.readOnly && <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />}
     </div>
   );
 }
@@ -457,12 +500,12 @@ function FinishBox({ st, quoteId, confirm, setConfirm, act, busy }: { st: State;
 }
 
 /** Deal-wide: each needed document's state, Mark signed (waits for all of them), and every final in one zip. */
-function SignBox({ st, quoteId, act, busy, pick }: { st: State; quoteId: number; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
+function SignBox({ st, quoteId, act, busy, pick, onStartOver }: { st: State; quoteId: number; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void; onStartOver?: () => void }) {
   const { view: v, caps } = st;
   const needed = v.documents.filter((d) => !d.skipped);
   const anyFinal = needed.some((d) => d.status === 'final' || d.status === 'signed');
   const signed = v.signBlockers.length === 1 && /already signed/.test(v.signBlockers[0]);
-  if (needed.length < 2 && !signed && !(caps.finish && v.status === 'final')) return null;
+  if (needed.length < 2 && !signed && !caps.finish) return null;
   return (
     <div className={`mt-4 rounded-xl border px-4 py-3.5 ${signed ? 'bg-[#F4FBF6] border-[#CFE8D7]' : 'bg-white border-[#E7E2D9]'}`}>
       <p className="text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">The whole agreement</p>
@@ -484,6 +527,7 @@ function SignBox({ st, quoteId, act, busy, pick }: { st: State; quoteId: number;
           <button type="button" disabled={busy || v.signBlockers.length > 0} className="btn-primary text-sm disabled:opacity-40" onClick={() => window.confirm('Mark the agreement signed? The deal is marked won.') && void act({ action: 'signed' })}>Mark signed (deal → Won)</button>
         )}
         {anyFinal && needed.length > 1 && <a className="btn-secondary text-sm" href={`/api/quotes/${quoteId}/agreement-doc/file?zip=1`}>⤓ All finals (.zip)</a>}
+        {!signed && caps.finish && onStartOver && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={onStartOver}>↻ Start the agreement over…</button>}
         {signed && <span className="text-[12.5px] font-semibold text-[#1F6B3A]">✓ Signed · {ago(v.signedAt ?? '')}</span>}
       </div>
       {!signed && caps.finish && v.signBlockers.length > 0 && <p className="mt-1.5 text-[11.5px] text-teton-ui-gray">{v.signBlockers[0]}</p>}
@@ -502,7 +546,7 @@ function Skipped({ doc, can, act, busy }: { doc: DocMeta; can: boolean; act: (b:
 }
 
 /** "⋯ Document": rename, not needed for this deal (with a note), remove (only before its first round is sent). */
-function DocMenu({ doc, count, neededCount, act, busy }: { doc: DocMeta; count: number; neededCount: number; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
+function DocMenu({ doc, count, neededCount, act, busy, canUpload, canStartOver, onStartOver }: { doc: DocMeta; count: number; neededCount: number; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; canUpload: boolean; canStartOver: boolean; onStartOver: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -516,19 +560,94 @@ function DocMenu({ doc, count, neededCount, act, busy }: { doc: DocMeta; count: 
     <div ref={ref} className="relative">
       <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((x) => !x)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">⋯ Document</button>
       <div role="menu" className={`absolute right-0 top-full mt-1 z-10 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-[#E7E2D9] bg-white p-1 shadow-lg text-[12.5px] origin-top-right transition-all duration-200 motion-reduce:transition-none ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
-        <button role="menuitem" type="button" disabled={busy} className={item} onClick={() => { setOpen(false); const n = window.prompt('Name shown to everyone', doc.name); if (n && n.trim() && n.trim() !== doc.name) void act({ action: 'renameDocument', docId: doc.id, name: n }); }}>✎ Rename…</button>
+        {canStartOver && (
+          <button role="menuitem" type="button" disabled={busy || !doc.started} className={item} onClick={() => { setOpen(false); onStartOver(); }}>
+            ↻ Start over…
+            <small className="block text-[11px] text-teton-ui-gray">{doc.started ? 'Keep this negotiation as a previous version and begin again at round 1.' : 'Once it’s been sent: there’s nothing to start over yet.'}</small>
+          </button>
+        )}
+        <button role="menuitem" type="button" disabled={busy || !canUpload} className={item} onClick={() => { setOpen(false); const n = window.prompt('Name shown to everyone', doc.name); if (n && n.trim() && n.trim() !== doc.name) void act({ action: 'renameDocument', docId: doc.id, name: n }); }}>✎ Rename…</button>
         {doc.skipped ? (
-          <button role="menuitem" type="button" disabled={busy} className={item} onClick={() => { setOpen(false); void act({ action: 'skipDocument', docId: doc.id, skip: false }); }}>↺ Needed for this deal</button>
+          <button role="menuitem" type="button" disabled={busy || !canUpload} className={item} onClick={() => { setOpen(false); void act({ action: 'skipDocument', docId: doc.id, skip: false }); }}>↺ Needed for this deal</button>
         ) : (
-          <button role="menuitem" type="button" disabled={busy || neededCount <= 1} className={item} onClick={() => { setOpen(false); const note = window.prompt(`Mark the ${doc.name} not needed? Add a note (optional), e.g. “MSA signed 3/2025, on file”.`, ''); if (note !== null) void act({ action: 'skipDocument', docId: doc.id, skip: true, note }); }}>
+          <button role="menuitem" type="button" disabled={busy || neededCount <= 1 || !canUpload} className={item} onClick={() => { setOpen(false); const note = window.prompt(`Mark the ${doc.name} not needed? Add a note (optional), e.g. “MSA signed 3/2025, on file”.`, ''); if (note !== null) void act({ action: 'skipDocument', docId: doc.id, skip: true, note }); }}>
             ⊘ Not needed for this deal
             <small className="block text-[11px] text-teton-ui-gray">Hidden from the prospect; doesn’t block signing.</small>
           </button>
         )}
-        <button role="menuitem" type="button" disabled={busy || doc.started || count <= 1} className={`${item} text-[#B4442C]`} onClick={() => { setOpen(false); if (window.confirm(`Remove the ${doc.name}? Any unsent round goes with it.`)) void act({ action: 'removeDocument', docId: doc.id }); }}>
+        <button role="menuitem" type="button" disabled={busy || doc.started || count <= 1 || !canUpload} className={`${item} text-[#B4442C]`} onClick={() => { setOpen(false); if (window.confirm(`Remove the ${doc.name}? Any unsent round goes with it.`)) void act({ action: 'removeDocument', docId: doc.id }); }}>
           🗑 Remove document
           <small className="block text-[11px] text-teton-ui-gray">{doc.started ? 'It’s been sent: mark it not needed instead.' : 'Only before its first round is sent.'}</small>
         </button>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Start over: one document, or every document still needed. Each one's negotiation so far is kept as a previous
+ * version (read-only; shown to the prospect unless unticked); anything unsent is dropped; it starts again at round 1
+ * with Teton's draft (upload it now for a single document, or later). Deal owner and RevOps.
+ */
+function StartOverDialog({ scope: initial, doc, docs, act, upload, onClose }: { scope: 'doc' | 'all'; doc: DocMeta | null; docs: DocMeta[]; act: (b: Record<string, unknown>) => Promise<boolean>; upload: (f: File, doc?: number | null) => Promise<void>; onClose: () => void }) {
+  const [scope, setScope] = useState<'doc' | 'all'>(doc?.started ? initial : 'all');
+  const [reason, setReason] = useState('');
+  const [prospectSees, setProspectSees] = useState(true);
+  const [file, setFile] = useState<File | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [leaving, setLeaving] = useState(false);
+  const close = () => {
+    setLeaving(true);
+    setTimeout(onClose, 180);
+  };
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && !busy && (e.stopPropagation(), close());
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busy]);
+  const started = docs.filter((d) => d.started);
+  const name = doc ? doc.name : 'document';
+  const go = async () => {
+    setBusy(true);
+    const ok = await act({ action: 'startOver', ...(scope === 'all' ? { all: true } : { docId: doc?.id }), reason, prospectSees });
+    if (ok && file && scope === 'doc') await upload(file, doc?.id ?? null);
+    setBusy(false);
+    if (ok) close();
+  };
+  return (
+    <div className="fixed inset-0 z-[90] grid place-items-center bg-black/30 p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}>
+      <div role="dialog" aria-modal="true" aria-label="Start over" className={`w-full max-w-lg max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-xl ${leaving ? 'drawer-out' : 'drawer-in'}`}>
+        <p className="text-[17px] font-semibold">{scope === 'all' ? 'Start the agreement over' : `Start the ${name} over`}</p>
+        <p className="mt-1 text-[12.5px] text-teton-ui-gray">The negotiation so far is kept as a previous version (read-only), and {scope === 'all' ? 'each document' : 'it'} starts again at round 1 with Teton’s new draft. People and access stay as they are.</p>
+        {started.length > 1 && doc?.started && (
+          <SegGroup thumbClass="bg-teton-ink" className="mt-3 flex rounded-lg bg-[#F1EEE8] p-0.5 gap-0.5" label="What to start over">
+            {([['doc', `Just the ${shortName(doc)}`], ['all', `All ${started.length} documents`]] as const).map(([k, l]) => (
+              <button key={k} type="button" role="radio" aria-checked={scope === k} onClick={() => setScope(k)} className={`flex-1 min-h-[36px] px-2.5 rounded-md text-[12.5px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${scope === k ? 'text-white' : 'text-teton-ui-gray'}`}>{l}</button>
+            ))}
+          </SegGroup>
+        )}
+        {scope === 'all' && <p className="mt-2 text-[12px] text-teton-dark-gray">Starts over: {started.map((d) => d.name).join(', ') || 'nothing has been sent yet'}.</p>}
+        <label className="mt-3 block text-[11.5px] font-semibold text-teton-dark-gray">Why are you starting over? <span className="text-[#B4442C]">*</span>
+          <input value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="e.g. ABC wants to use their own MSA template" className="input-field mt-1 font-normal text-[13px]" autoFocus />
+          <small className="block mt-0.5 font-normal text-[11px] text-teton-ui-gray">Recorded in activity{prospectSees ? ', and the prospect sees it' : ''}.</small>
+        </label>
+        <Collapse open={scope === 'doc'}>
+          <label className="mt-3 flex items-center gap-2 rounded-xl border-[1.5px] border-dashed border-[#CFC8BC] px-3 py-2.5 text-[12.5px] cursor-pointer hover:bg-[#FBFAF7]">
+            <input type="file" accept=".docx" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+            <span className="font-semibold">⤒ {file ? file.name : `Upload the new ${name} (.docx)`}</span>
+            {!file && <span className="text-teton-ui-gray">optional now</span>}
+          </label>
+        </Collapse>
+        <label className="mt-3 flex items-start gap-2 text-[12.5px] cursor-pointer">
+          <input type="checkbox" checked={prospectSees} onChange={(e) => setProspectSees(e.target.checked)} className="mt-0.5 accent-[#14191F]" />
+          <span>Let the prospect see the previous version<small className="block text-[11.5px] text-teton-ui-gray">Read-only, under Previous versions on their Agreement tab. Untick to keep it Teton-only.</small></span>
+        </label>
+        <p className="mt-3 rounded-lg bg-[#FFF3D6] px-3 py-2 text-[12px] text-[#5E3E00]">Anything unsent is dropped: Teton’s round waiting to be sent, and any draft or review on the prospect’s side. A final file stays with the previous version.</p>
+        <div className="mt-4 flex justify-end gap-2">
+          <button type="button" className="btn-ghost" disabled={busy} onClick={close}>Cancel</button>
+          <button type="button" disabled={busy || !reason.trim() || (scope === 'all' ? !started.length : !doc?.started)} onClick={() => void go()} className="inline-flex items-center rounded-lg bg-[#B4442C] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#9C3A25] disabled:opacity-40">{busy ? 'Starting over…' : '↻ Start over'}</button>
+        </div>
       </div>
     </div>
   );
