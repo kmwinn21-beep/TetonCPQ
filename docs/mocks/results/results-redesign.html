@@ -1,0 +1,471 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results Redesign Mock</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#16181D; --body:#3A3F47; --muted:#6B7380; --line:#ECE8DF; --line2:#F1EEE7; --bg:#F7F6F3; --card:#fff; --night:#1E1F22;
+    --green:#1F6B3A; --green-bg:#E3F4E8; --red:#B23A26; --red-bg:#FDE3DD; --blue:#1F5FB5; --blue-bg:#E8F1FD; --amber:#8A5A00; --amber-bg:#FFF3C9; --lav:#F3F0FD; --mint:#EEF8F1; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: Inter, system-ui, sans-serif; color: var(--ink); background: #2A2D33; font-size: 14px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 860px; margin: 0 0 14px; }
+  .intro b { color: #fff; }
+  .frame { background: var(--bg); border-radius: 12px; overflow: hidden; box-shadow: 0 6px 24px rgba(0,0,0,.3); }
+  .btn { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border-radius: 8px; border: 1px solid #DCD8D0; background: #fff; font: 500 14px Inter, sans-serif; color: var(--ink); white-space: nowrap; cursor: pointer; transition: background .2s; }
+  .btn:hover { background: #FAF9F6; }
+  .btn.pri { background: var(--night); color: #fff; border-color: var(--night); }
+  .btn.sm { height: 32px; padding: 0 11px; font-size: 13px; }
+  .btn svg { width: 16px; height: 16px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 600; white-space: nowrap; }
+  .p-gray { background: #F1EEE8; color: var(--muted); } .p-red { background: var(--red-bg); color: var(--red); } .p-blue { background: var(--blue-bg); color: var(--blue); } .p-green { background: var(--green-bg); color: var(--green); } .p-amber { background: var(--amber-bg); color: var(--amber); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .new { outline: 2px solid #F5B83D; outline-offset: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 14px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; }
+  .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 3px 0; }
+
+  /* ---------- Part 1: deal header ---------- */
+  .hdr { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px; padding: 22px 24px 18px; border-bottom: 1px solid var(--line); background: var(--bg); }
+  .hdr .back { font-size: 12px; color: var(--muted); }
+  .hdr h1 { margin: 4px 0 2px; font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
+  .hdr .sub { font-size: 14px; color: var(--muted); }
+  .acts { display: flex; gap: 8px; align-items: center; overflow-x: auto; max-width: 100%; padding: 4px; }
+  .agbtn .pill { margin-left: 2px; }
+  .railmini { display: grid; grid-template-columns: 1fr 360px; gap: 20px; padding: 18px 24px 24px; }
+  .formph { display: grid; gap: 12px; align-content: start; }
+  .formph div { height: 62px; border-radius: 12px; background: #FCFBF8; border: 1px solid var(--line); }
+  .rail { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .rail .row { display: flex; align-items: center; gap: 8px; padding: 13px 16px; border-top: 1px solid var(--line2); font-weight: 600; font-size: 15px; }
+  .rail .row:first-child { border-top: 0; }
+  .rail .row .sp { flex: 1; }
+  .rail .row.gone { background: repeating-linear-gradient(135deg, #FFF6F4, #FFF6F4 6px, #fff 6px, #fff 12px); color: #B9B2A8; text-decoration: line-through; font-weight: 500; }
+  .states { display: flex; flex-wrap: wrap; gap: 10px; padding: 0 24px 22px; }
+  .states .lbl { font-size: 12px; color: var(--muted); width: 100%; }
+  .phonehdr { width: 390px; max-width: 100%; margin: 14px auto 0; background: var(--bg); border-radius: 22px; border: 8px solid #111; padding: 16px 14px; }
+  .phonehdr h1 { font-size: 20px; margin: 2px 0; }
+  .phonehdr .acts { padding: 4px 0; }
+
+  /* ---------- Part 2: results ---------- */
+  .res { padding: 22px 24px 30px; }
+  .rtop { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 14px; }
+  .rtop h1 { margin: 4px 0 6px; font-size: 24px; font-weight: 600; letter-spacing: -.3px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-size: 12.5px; color: var(--body); }
+  .chip b { color: var(--ink); font-weight: 600; }
+  .ractions { display: flex; flex-wrap: wrap; gap: 8px; }
+  .seg { position: relative; display: inline-flex; background: #ECEAE5; border-radius: 10px; padding: 3px; margin-top: 18px; }
+  .seg button { position: relative; z-index: 1; border: 0; background: none; font: 500 13.5px Inter, sans-serif; color: var(--body); padding: 7px 14px; border-radius: 8px; cursor: pointer; transition: color .2s; white-space: nowrap; }
+  .seg button[aria-selected=true] { color: var(--ink); font-weight: 600; }
+  .seg .thumb { position: absolute; top: 3px; bottom: 3px; border-radius: 8px; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: left .25s ease, width .25s ease; }
+  .tab { display: none; margin-top: 16px; }
+  .tab.on { display: block; animation: fade .25s ease; }
+  @keyframes fade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+  @media (prefers-reduced-motion: reduce) { .tab.on { animation: none; } .seg .thumb { transition: none; } }
+
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; }
+  .ch { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; padding: 14px 18px 0; }
+  .ch h3 { margin: 0; font-size: 15px; font-weight: 600; }
+  .ch small { color: var(--muted); font-size: 12.5px; }
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; margin-top: 14px; }
+  .grid3 { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 14px; margin-top: 14px; }
+
+  /* Headline */
+  .hero { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .kpi { padding: 16px 18px; border-left: 1px solid var(--line2); position: relative; }
+  .kpi:first-child { border-left: 0; }
+  .kpi .k { font-size: 12px; color: var(--muted); font-weight: 500; }
+  .kpi .v { font-size: 26px; font-weight: 650; letter-spacing: -.5px; margin-top: 3px; font-variant-numeric: tabular-nums; }
+  .kpi .say { font-size: 12.5px; color: var(--body); margin-top: 4px; line-height: 1.45; }
+  .kpi2 { display: flex; flex-wrap: wrap; gap: 0; border-top: 1px solid var(--line2); }
+  .kpi2 > div { flex: 1 1 180px; padding: 10px 18px; border-left: 1px solid var(--line2); font-size: 12.5px; color: var(--muted); }
+  .kpi2 > div:first-child { border-left: 0; }
+  .kpi2 b { display: block; color: var(--ink); font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .fx { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 5px; font: italic 600 11px Georgia, serif; color: #8A9098; background: #F3F1EC; margin-left: 6px; vertical-align: 2px; cursor: pointer; opacity: .0; transition: opacity .15s; }
+  .kpi:hover .fx, tr:hover .fx, .lrow:hover .fx, .fx:focus { opacity: 1; }
+  @media (hover: none) { .fx { opacity: 1; } }
+
+  /* Price blocks */
+  .lrow { display: flex; justify-content: space-between; gap: 12px; padding: 9px 18px; border-top: 1px solid var(--line2); font-size: 13.5px; align-items: baseline; }
+  .lrow span:first-child { color: var(--body); }
+  .lrow small { display: block; color: var(--muted); font-size: 11.5px; }
+  .lrow .n { font-variant-numeric: tabular-nums; font-weight: 600; text-align: right; white-space: nowrap; }
+  .lrow .cr { color: #2F8F5B; font-weight: 500; }
+  .lrow.tot { border-top: 2px solid var(--ink); font-weight: 600; }
+  .lrow.tot span:first-child { color: var(--ink); }
+  .pad { padding-bottom: 6px; }
+  .scope { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 12px 6px 14px; }
+  .scope div { padding: 0 12px; border-left: 1px solid var(--line2); }
+  .scope div:first-child { border-left: 0; }
+  .scope b { display: block; font-size: 20px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .scope span { font-size: 12px; color: var(--muted); }
+  .scope small { display: block; font-size: 11px; color: #8A9098; margin-top: 1px; }
+
+  table.t { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.t th { text-align: right; font-size: 11px; font-weight: 600; color: var(--muted); padding: 10px 12px 8px; white-space: nowrap; border-bottom: 1px solid var(--line); letter-spacing: .2px; }
+  table.t th:first-child, table.t td:first-child { text-align: left; padding-left: 18px; }
+  table.t th:last-child, table.t td:last-child { padding-right: 18px; }
+  table.t td { padding: 9px 12px; border-top: 1px solid var(--line2); text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.t td:first-child { font-weight: 500; }
+  table.t tr.tot td { border-top: 2px solid var(--ink); font-weight: 650; }
+  table.t td.neg { color: #2F8F5B; }
+  .tscroll { overflow-x: auto; }
+
+  details.fold { margin-top: 14px; }
+  details.fold > summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 8px; padding: 14px 18px; font-weight: 600; font-size: 15px; }
+  details.fold > summary::-webkit-details-marker { display: none; }
+  details.fold > summary .chev { transition: transform .3s; color: var(--muted); }
+  details.fold[open] > summary .chev { transform: rotate(90deg); }
+  details.fold > summary small { font-weight: 400; color: var(--muted); font-size: 12.5px; margin-left: auto; }
+  .chart { height: 150px; margin: 0 18px 16px; border-radius: 10px; background: linear-gradient(180deg, #FBFAF7, #fff); position: relative; overflow: hidden; border: 1px dashed var(--line); }
+  .chart svg { width: 100%; height: 100%; }
+
+  /* Check math */
+  .checkbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+  .checkbar .sp { flex: 1; }
+  .chk { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .chk th { text-align: left; font-size: 11px; color: var(--muted); font-weight: 600; padding: 10px 12px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  .chk td { padding: 10px 12px; border-top: 1px solid var(--line2); vertical-align: top; }
+  .chk td.r, .chk th.r { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .chk td:first-child, .chk th:first-child { padding-left: 18px; }
+  .chk td:last-child, .chk th:last-child { padding-right: 18px; }
+  .chk .formula { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; color: var(--body); }
+  .chk .grp td { background: #FAF9F6; font-size: 11px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); font-weight: 700; padding-top: 8px; padding-bottom: 6px; }
+  .ok { color: var(--green); font-weight: 700; } .flag { color: var(--amber); font-weight: 700; }
+  .filter { display: inline-flex; gap: 4px; }
+  .filter button { border: 1px solid var(--line); background: #fff; border-radius: 99px; padding: 4px 10px; font: 500 12px Inter, sans-serif; color: var(--body); cursor: pointer; }
+  .filter button.on { background: var(--night); color: #fff; border-color: var(--night); }
+
+  /* Drawer (formula) */
+  .drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 420px; max-width: 100%; background: #fff; box-shadow: -10px 0 30px rgba(0,0,0,.18); transform: translateX(105%); transition: transform .3s ease; z-index: 50; padding: 20px 22px; overflow-y: auto; }
+  .drawer.open { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .drawer { transition: none; } }
+  .drawer h4 { margin: 0 0 4px; font-size: 16px; }
+  .drawer .big { font-size: 28px; font-weight: 650; margin: 6px 0 12px; }
+  .drawer .f { font-family: ui-monospace, Menlo, monospace; font-size: 12.5px; background: #F7F6F3; border-radius: 8px; padding: 10px 12px; line-height: 1.6; }
+  .drawer ul { padding-left: 18px; font-size: 13px; color: var(--body); line-height: 1.7; }
+  .x { position: absolute; top: 14px; right: 14px; }
+
+  @media (max-width: 900px) {
+    .hero { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .kpi:nth-child(3) { border-left: 0; }
+    .kpi:nth-child(n+3) { border-top: 1px solid var(--line2); }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .scope { grid-template-columns: repeat(3, minmax(0, 1fr)); row-gap: 12px; }
+    .scope div:nth-child(4) { border-left: 0; }
+    .railmini { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 560px) {
+    .res, .hdr { padding-left: 14px; padding-right: 14px; }
+    .hero { grid-template-columns: 1fr; }
+    .kpi { border-left: 0 !important; border-top: 1px solid var(--line2); }
+    .kpi:first-child { border-top: 0; }
+    .scope { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .scope div:nth-child(odd) { border-left: 0; } .scope div:nth-child(4) { border-left: 1px solid var(--line2); }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <!-- ================= PART 1 ================= -->
+  <h2 class="sec">Part 1 · Agreement button in the deal header</h2>
+  <p class="intro">The Agreement row leaves the right panel. An <b>Agreement</b> button now sits to the right of <b>View proposal</b> (yellow outline), with the same status pill the panel showed. Clicking it opens the agreement workspace, exactly like the panel's Open button did.</p>
+  <div class="frame">
+    <div class="hdr">
+      <div>
+        <div class="back">← Deals</div>
+        <h1>Heritage Communities</h1>
+        <div class="sub">Draft v14 · All changes saved</div>
+      </div>
+      <div class="acts">
+        <button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z"/></svg>Comments</button>
+        <button class="btn">View results</button>
+        <button class="btn">View proposal</button>
+        <button class="btn agbtn new" id="agBtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Agreement <span class="pill p-red"><span class="dot"></span>Your turn</span></button>
+        <button class="btn">Copy proposal link</button>
+        <button class="btn pri">Save version</button>
+        <button class="btn" aria-label="More">⋮</button>
+      </div>
+    </div>
+    <div class="states">
+      <span class="lbl">The pill follows the agreement's status (click to preview):</span>
+      <button class="btn sm" data-ag="gray">Not started</button>
+      <button class="btn sm" data-ag="red">Your turn · 3 changes to decide</button>
+      <button class="btn sm" data-ag="blue">With prospect</button>
+      <button class="btn sm" data-ag="green">Signed</button>
+    </div>
+    <div class="railmini">
+      <div class="formph"><div></div><div></div><div></div><div></div></div>
+      <div class="rail">
+        <div class="row" style="flex-direction:column;align-items:flex-start;font-weight:400;font-size:12px;color:var(--muted)">LIVE PREVIEW · TARGET CASE<b style="font-size:24px;color:var(--ink);margin-top:2px">$634,148</b></div>
+        <div class="row">Collaborators <span class="sp"></span><span class="pill p-gray">3</span></div>
+        <div class="row">Deal Details <span class="sp"></span><span class="pill p-amber">All Details Needed</span></div>
+        <div class="row gone">Agreement <span class="pill p-gray">Not started</span><span class="sp"></span>Open</div>
+        <div class="row">Floor Plans <span class="sp"></span><span class="pill p-green">6 of 6</span></div>
+        <div class="row">Tasks <span class="sp"></span><span class="pill p-gray">2 open</span></div>
+        <div class="row">Live preview <span class="sp"></span><span style="font-weight:400;font-size:13px;color:var(--muted)">Target case</span></div>
+        <div class="row">Version History <span class="sp"></span><span class="pill p-gray">14 versions</span></div>
+      </div>
+    </div>
+  </div>
+  <div class="phonehdr">
+    <div class="back" style="font-size:12px;color:var(--muted)">← Deals</div>
+    <h1>Heritage Communities</h1>
+    <div style="font-size:13px;color:var(--muted)">Draft v14 · All changes saved</div>
+    <div class="acts">
+      <button class="btn sm">Comments</button><button class="btn sm">Results</button><button class="btn sm">Proposal</button>
+      <button class="btn sm new">Agreement <span class="pill p-red"><span class="dot"></span></span></button><button class="btn sm pri">Save</button>
+    </div>
+    <div style="font-size:11px;color:var(--muted);margin-top:6px">Phones: the buttons scroll sideways as they do today. The pill shrinks to a coloured dot.</div>
+  </div>
+  <div class="note">
+    <h3>Notes</h3>
+    <ul>
+      <li>The button only shows to people who can see the agreement (same roles & permissions as the panel today).</li>
+      <li>Since the agreement doesn't depend on the right panel any more, it's reachable from anywhere on the deal page, including when the Communities editor takes over the panel.</li>
+      <li>The round detail the panel showed ("Round 2 · prospect · 3 changes to decide") moves into the button's tooltip and the workspace header.</li>
+    </ul>
+  </div>
+
+  <!-- ================= PART 2 ================= -->
+  <h2 class="sec">Part 2 · Results page, redesigned</h2>
+  <p class="intro">Today's page stacks about ten sections at equal weight. The redesign splits it into two jobs. <b>Summary</b> has the numbers you say to the prospect, in the order you'd say them. <b>Check the math</b> holds every line with its formula and the deal's values, so you can tick it off against the pricing workbook. Every number in Summary has a small <i>ƒ</i> (shown on hover) that opens its formula, so you can check anything without switching tabs. Numbers are illustrative, shaped like the Heritage deal.</p>
+
+  <div class="frame">
+    <div class="res">
+      <div class="rtop">
+        <div>
+          <div style="font-size:12px;color:var(--muted)">← Inputs</div>
+          <h1>Heritage Communities</h1>
+          <div class="chips">
+            <span class="chip">Showing <b>Current draft (v14)</b> ▾</span>
+            <span class="chip">Case <b>Target</b> ▾</span>
+            <span class="chip">Proposal shows <b>Subscription</b></span>
+            <span class="pill p-green" style="height:28px;padding:0 10px;border-radius:8px">✓ Checks pass</span>
+            <span class="pill p-amber" style="height:28px;padding:0 10px;border-radius:8px">1 price differs from the price book</span>
+          </div>
+        </div>
+        <div class="ractions">
+          <button class="btn">Compare versions</button>
+          <button class="btn">Download workbook</button>
+          <button class="btn pri">View proposal (v14)</button>
+        </div>
+      </div>
+
+      <div class="seg" role="tablist" id="tabs">
+        <span class="thumb"></span>
+        <button role="tab" aria-selected="true" data-t="sum">Summary</button>
+        <button role="tab" aria-selected="false" data-t="math">Check the math</button>
+      </div>
+
+      <!-- ---------- SUMMARY ---------- -->
+      <div class="tab on" id="t-sum">
+        <div class="card">
+          <div class="hero">
+            <div class="kpi"><div class="k">Year 1 investment <span class="fx" data-f="inv">ƒ</span></div><div class="v">$634,148</div><div class="say">$134,000 one-time after pilot credits + $500,148 in monthly fees</div></div>
+            <div class="kpi"><div class="k">Year 1 net benefit <span class="fx" data-f="net">ƒ</span></div><div class="v">$1,214,520</div><div class="say">What they keep after paying Teton, first 12 months</div></div>
+            <div class="kpi"><div class="k">Discounted payback <span class="fx" data-f="pay">ƒ</span></div><div class="v">Month 5</div><div class="say">Pays for itself in the 5th month after contract</div></div>
+            <div class="kpi"><div class="k">Run-rate annual net benefit <span class="fx" data-f="run">ƒ</span></div><div class="v">$2,903,400</div><div class="say">Every year once all six communities are live</div></div>
+          </div>
+          <div class="kpi2">
+            <div>Gross return per $1 (Year 1)<b>2.9×</b></div>
+            <div>Stabilized return per $1<b>6.8×</b></div>
+            <div>Net benefit per occupied unit<b>$612 / mo</b></div>
+            <div>All-in cost per bed<b>$118 / mo</b></div>
+          </div>
+        </div>
+
+        <div class="grid3">
+          <div class="card pad">
+            <div class="ch"><h3>The pilot</h3><small>3 months · 6 communities · 421 beds</small></div>
+            <div style="height:8px"></div>
+            <div class="lrow"><span>Installation<small>421 beds × $400, less 50% pilot credit</small></span><span class="n">$84,200 <span class="fx" data-f="ins">ƒ</span></span></div>
+            <div class="lrow"><span>Additional sensors<small>332 × $300, less 50% pilot credit</small></span><span class="n">$49,800 <span class="fx" data-f="sen">ƒ</span></span></div>
+            <div class="lrow"><span>Pilot fees<small>421 beds × $99 × 3 months</small></span><span class="n">$125,037</span></div>
+            <div class="lrow tot"><span>Total pilot cost</span><span class="n">$259,037</span></div>
+          </div>
+          <div class="card pad">
+            <div class="ch"><h3>After the pilot</h3><small>36-month term</small></div>
+            <div style="height:8px"></div>
+            <div class="lrow"><span>Subscription<small>421 beds × $99</small></span><span class="n">$41,679 / mo</span></div>
+            <div class="lrow"><span>E-Call<small>not in this deal</small></span><span class="n" style="color:var(--muted)">–</span></div>
+            <div class="lrow tot"><span>Monthly once in service</span><span class="n">$41,679 / mo</span></div>
+            <div class="lrow"><span>Credits repaid if they don't convert<small>clawback</small></span><span class="n cr">$134,000</span></div>
+          </div>
+          <div class="card pad">
+            <div class="ch"><h3>Or buy it</h3><small>4-year cost of ownership</small></div>
+            <div style="height:8px"></div>
+            <div class="lrow"><span>Equipment, one-time<small>413 base packages + 332 sensors</small></span><span class="n">$1,987,710</span></div>
+            <div class="lrow"><span>Software & services<small>421 beds × $10 / mo</small></span><span class="n">$4,210 / mo</span></div>
+            <div class="lrow tot"><span>4-year cost of ownership</span><span class="n">$2,189,790</span></div>
+            <div class="lrow"><span>vs subscription over 4 years</span><span class="n" style="color:var(--red)">+$120,410</span></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="ch"><h3>Scope</h3><small>From the floor plans</small></div>
+          <div class="scope">
+            <div><b>421</b><span>Residents / beds</span><small>265 AL · 156 MC</small></div>
+            <div><b>413</b><span>Rooms</span><small>8 shared</small></div>
+            <div><b>753</b><span>Sensors</span><small>421 incl. · 332 addl.</small></div>
+            <div><b>413</b><span>Edge units</span><small>one per room</small></div>
+            <div><b>3%</b><span>Allowance</span><small>for site conditions</small></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="ch"><h3>By community</h3><small>One-time after credits · monthly once in service · annual benefit (target case)</small></div>
+          <div class="tscroll" style="margin-top:8px">
+            <table class="t" style="min-width:760px">
+              <thead><tr><th>Community</th><th>Beds</th><th>Go-live</th><th>Installation</th><th>Addl. sensors</th><th>One-time due</th><th>Monthly</th><th>Annual benefit</th></tr></thead>
+              <tbody>
+                <tr><td>Blue Springs <span class="pill p-green">pilot</span></td><td>75</td><td>Mar 2027</td><td>$15,000</td><td>$8,550</td><td>$23,550</td><td>$7,425</td><td>$522,300</td></tr>
+                <tr><td>Lenexa <span class="pill p-green">pilot</span></td><td>73</td><td>Mar 2027</td><td>$14,600</td><td>$7,800</td><td>$22,400</td><td>$7,227</td><td>$508,100</td></tr>
+                <tr><td>Olathe <span class="pill p-green">pilot</span></td><td>76</td><td>Mar 2027</td><td>$15,200</td><td>$10,350</td><td>$25,550</td><td>$7,524</td><td>$529,000</td></tr>
+                <tr><td>Raymore <span class="pill p-green">pilot</span></td><td>75</td><td>Mar 2027</td><td>$15,000</td><td>$8,250</td><td>$23,250</td><td>$7,425</td><td>$522,300</td></tr>
+                <tr><td>Staley Hills <span class="pill p-green">pilot</span></td><td>61</td><td>Mar 2027</td><td>$12,200</td><td>$7,350</td><td>$19,550</td><td>$6,039</td><td>$410,900</td></tr>
+                <tr><td>Tiffany Springs <span class="pill p-green">pilot</span></td><td>61</td><td>Mar 2027</td><td>$12,200</td><td>$7,500</td><td>$19,700</td><td>$6,039</td><td>$410,800</td></tr>
+                <tr class="tot"><td>Total</td><td>421</td><td></td><td>$84,200</td><td>$49,800</td><td>$134,000</td><td>$41,679</td><td>$2,903,400</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="fold card">
+          <summary><span class="chev">›</span> Where the value comes from <small>Target case · annual, every community live</small></summary>
+          <div style="padding:0 0 8px">
+            <div class="lrow"><span>Care revenue recapture</span><span class="n">$1,402,000 <span class="fx" data-f="x">ƒ</span></span></div>
+            <div class="lrow"><span>Falls → hospitalization avoided</span><span class="n">$811,500</span></div>
+            <div class="lrow"><span>Falls → discharge (length of stay)</span><span class="n">$603,200</span></div>
+            <div class="lrow"><span>Staffing alignment</span><span class="n">$412,000</span></div>
+            <div class="lrow"><span>Move-in impact</span><span class="n">$174,848</span></div>
+            <div class="lrow tot"><span>Gross annual benefit</span><span class="n">$3,403,548</span></div>
+          </div>
+        </details>
+        <details class="fold card">
+          <summary><span class="chev">›</span> Charts <small>Benefit vs cost by month · cumulative discounted net benefit</small></summary>
+          <div class="grid2" style="margin:0;padding:0 0 4px">
+            <div class="chart"><svg viewBox="0 0 300 150" preserveAspectRatio="none"><polyline fill="none" stroke="#58B985" stroke-width="2" points="0,140 30,130 60,110 90,90 120,70 150,55 180,48 210,44 240,42 270,40 300,40"/><polyline fill="none" stroke="#D9553F" stroke-width="2" points="0,100 30,120 60,122 90,122 120,122 150,122 180,122 210,122 240,122 270,122 300,122"/></svg></div>
+            <div class="chart"><svg viewBox="0 0 300 150" preserveAspectRatio="none"><line x1="0" x2="300" y1="100" y2="100" stroke="#ECE8DF"/><polyline fill="none" stroke="#1F5FB5" stroke-width="2" points="0,120 30,128 60,118 90,104 120,92 150,78 180,64 210,50 240,36 270,24 300,12"/></svg></div>
+          </div>
+        </details>
+        <details class="fold card">
+          <summary><span class="chev">›</span> Implementation <small>6 communities · 1 go-live date · 18 weeks to go-live</small></summary>
+          <div style="padding:0 18px 16px;color:var(--muted);font-size:13px">The existing Gantt chart, unchanged, folded by default.</div>
+        </details>
+      </div>
+
+      <!-- ---------- CHECK THE MATH ---------- -->
+      <div class="tab" id="t-math">
+        <div class="checkbar">
+          <span class="pill p-green" style="font-size:12px">✓ 14 lines tie out</span>
+          <span class="pill p-amber" style="font-size:12px">1 differs from the price book</span>
+          <span class="sp"></span>
+          <div class="filter"><button class="on">All</button><button>Flagged</button><button>Pricing</button><button>Returns</button></div>
+          <button class="btn sm">Copy table</button>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="tscroll">
+            <table class="chk" style="min-width:820px">
+              <thead><tr><th>Line</th><th>Formula, with this deal's values</th><th class="r">Result</th><th class="r">Price book</th><th></th></tr></thead>
+              <tbody>
+                <tr class="grp"><td colspan="5">Pricing</td></tr>
+                <tr><td>Subscription per bed</td><td class="formula">$99 × 421 beds</td><td class="r">$41,679 / mo</td><td class="r">$99</td><td class="ok">✓</td></tr>
+                <tr><td>Pilot rate per bed</td><td class="formula">$99 × 421 beds × 3 mo</td><td class="r">$125,037</td><td class="r">$75 standard</td><td class="flag" title="Deal rate differs from the price book">!</td></tr>
+                <tr><td>Installation</td><td class="formula">421 beds × $400 − 50% pilot credit on 421</td><td class="r">$84,200</td><td class="r">$400</td><td class="ok">✓</td></tr>
+                <tr><td>Additional sensors</td><td class="formula">(753 sensors − 421 incl.) × $300 − 50% credit on 332</td><td class="r">$49,800</td><td class="r">$300</td><td class="ok">✓</td></tr>
+                <tr><td>Sensor allowance</td><td class="formula">⌈730 × 3%⌉ = 22, in the 753</td><td class="r">22</td><td class="r">–</td><td class="ok">✓</td></tr>
+                <tr class="grp"><td colspan="5">Returns (target case)</td></tr>
+                <tr><td>Year 1 investment</td><td class="formula">$134,000 one-time + Σ fees months 1–12 ($500,148)</td><td class="r">$634,148</td><td class="r">–</td><td class="ok">✓</td></tr>
+                <tr><td>Year 1 net benefit</td><td class="formula">Σ gross months 1–12 ($1,848,668) − $634,148</td><td class="r">$1,214,520</td><td class="r">–</td><td class="ok">✓</td></tr>
+                <tr><td>Discounted payback</td><td class="formula">first month cumulative discounted net ≥ 0</td><td class="r">Month 5</td><td class="r">–</td><td class="ok">✓</td></tr>
+                <tr><td>Run-rate annual net benefit</td><td class="formula">$3,403,548 gross − $500,148 annual fees</td><td class="r">$2,903,400</td><td class="r">–</td><td class="ok">✓</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <details class="fold card" open>
+          <summary><span class="chev">›</span> One-time charges by community <small>Matches the team's scoping table</small></summary>
+          <div class="tscroll">
+            <table class="t" style="min-width:820px">
+              <thead><tr><th>Community</th><th>Beds</th><th>Install</th><th>Credit (50%)</th><th>Install due</th><th>Addl. sensors</th><th>Amount</th><th>Credit (50%)</th><th>Sensors due</th><th>Total</th></tr></thead>
+              <tbody>
+                <tr><td>Blue Springs</td><td>75</td><td>$30,000</td><td class="neg">($15,000)</td><td>$15,000</td><td>57</td><td>$17,100</td><td class="neg">($8,550)</td><td>$8,550</td><td>$23,550</td></tr>
+                <tr><td>Lenexa</td><td>73</td><td>$29,200</td><td class="neg">($14,600)</td><td>$14,600</td><td>52</td><td>$15,600</td><td class="neg">($7,800)</td><td>$7,800</td><td>$22,400</td></tr>
+                <tr><td>Olathe</td><td>76</td><td>$30,400</td><td class="neg">($15,200)</td><td>$15,200</td><td>69</td><td>$20,700</td><td class="neg">($10,350)</td><td>$10,350</td><td>$25,550</td></tr>
+                <tr class="tot"><td>Total (6)</td><td>421</td><td>$168,400</td><td class="neg">($84,200)</td><td>$84,200</td><td>332</td><td>$99,600</td><td class="neg">($49,800)</td><td>$49,800</td><td>$134,000</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </details>
+        <details class="fold card">
+          <summary><span class="chev">›</span> All four cases <small>Conservative · Target · Optimistic · Breakeven</small></summary>
+          <div style="padding:0 18px 16px;color:var(--muted);font-size:13px">Today's four-cases table, unchanged.</div>
+        </details>
+        <details class="fold card">
+          <summary><span class="chev">›</span> Monthly cash flow <small>Months 1–48</small></summary>
+          <div style="padding:0 18px 16px;color:var(--muted);font-size:13px">Today's monthly cash flow table, unchanged.</div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>What changes, and what goes where</h3>
+    <ol>
+      <li><b>Headline first:</b> the four numbers every conversation needs (Year 1 investment, net benefit, payback, run-rate), each with a one-line way to say it. The secondary returns sit in a thin strip underneath instead of six equal cards.</li>
+      <li><b>What they pay, in three blocks:</b> the pilot (with credits shown in the math line), after the pilot, and the purchase option, which only shows when the proposal offers it. Each block ends in its total.</li>
+      <li><b>Scope</b> in one row: residents, rooms, sensors (incl. / addl.), Edge units, allowance. E-Call devices are added when the deal has E-Call.</li>
+      <li><b>By community:</b> one table that merges today's "By community" and the one-time charges, plus the annual benefit.</li>
+      <li><b>Folded by default:</b> where the value comes from, charts and implementation. They're still one click away, and each fold animates.</li>
+      <li><b>Check the math tab:</b> today's Pricing check becomes a single list. Each line shows its formula with this deal's values, the result, the price-book price and a ✓ or a flag, with filters for Flagged, Pricing and Returns. The scoping-team table, four cases and monthly cash flow live here.</li>
+      <li><b>Compare versions</b> moves to a button in the header, opening the existing comparison in a drawer instead of a full section.</li>
+      <li><b>The header</b> carries the version picker, the case, what the proposal shows and the check status, so you know what you're looking at before reading a number.</li>
+    </ol>
+  </div>
+</div>
+
+<div class="drawer" id="drawer" role="dialog" aria-label="Formula">
+  <button class="btn sm x" id="dClose">Close</button>
+  <div style="font-size:12px;color:var(--muted)">How is this calculated?</div>
+  <h4 id="dT">Year 1 investment</h4>
+  <div class="big" id="dV">$634,148</div>
+  <div class="f" id="dF">one-time after credits ($134,000)<br>+ fees in months 1–12 ($500,148)<br>= $634,148</div>
+  <ul><li>Installation: 421 beds × $400 − 50% pilot credit</li><li>Additional sensors: 332 × $300 − 50% credit</li><li>Fees: 3 pilot months at $99, then 9 months at $99</li></ul>
+  <div style="font-size:12px;color:var(--muted)">This is today's formula drawer, opened from the ƒ beside any number.</div>
+</div>
+
+<script>
+// Agreement pill states
+const ag = { gray: ['p-gray', 'Not started', false], red: ['p-red', 'Your turn', true], blue: ['p-blue', 'With prospect', true], green: ['p-green', 'Signed', true] };
+document.querySelectorAll('[data-ag]').forEach((b) => b.addEventListener('click', () => {
+  const [cls, txt, dot] = ag[b.dataset.ag];
+  document.querySelector('#agBtn .pill').className = 'pill ' + cls;
+  document.querySelector('#agBtn .pill').innerHTML = (dot ? '<span class="dot"></span>' : '') + txt;
+}));
+// Tabs with a sliding pill
+const tabs = document.getElementById('tabs'), thumb = tabs.querySelector('.thumb');
+const place = () => { const on = tabs.querySelector('[aria-selected=true]'); thumb.style.left = on.offsetLeft + 'px'; thumb.style.width = on.offsetWidth + 'px'; };
+tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () => {
+  tabs.querySelectorAll('button').forEach((o) => o.setAttribute('aria-selected', String(o === b)));
+  document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('on', t.id === 't-' + b.dataset.t));
+  place();
+}));
+window.addEventListener('resize', place); place();
+// Formula drawer
+const F = { inv: ['Year 1 investment', '$634,148'], net: ['Year 1 net benefit', '$1,214,520'], pay: ['Discounted payback', 'Month 5'], run: ['Run-rate annual net benefit', '$2,903,400'], ins: ['Installation (pilot)', '$84,200'], sen: ['Additional sensors (pilot)', '$49,800'], x: ['Care revenue recapture', '$1,402,000'] };
+document.querySelectorAll('.fx').forEach((f) => f.addEventListener('click', () => {
+  const [t, v] = F[f.dataset.f] || ['Formula', ''];
+  document.getElementById('dT').textContent = t; document.getElementById('dV').textContent = v;
+  document.getElementById('drawer').classList.add('open');
+}));
+document.getElementById('dClose').addEventListener('click', () => document.getElementById('drawer').classList.remove('open'));
+</script>
+</body>
+</html>
