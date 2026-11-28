@@ -77,6 +77,8 @@ export interface Resource {
   icon: CardIconChoice | null;
   blocks: Block[];
   updatedAt: string;
+  /** The content library item it came from or was saved to (Teton's side only). */
+  libraryItemId?: number | null;
 }
 
 export const DEFAULT_TAB = 'Resources';

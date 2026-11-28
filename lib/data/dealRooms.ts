@@ -130,6 +130,7 @@ const toResource = (r: Row): Resource => {
     icon: iconChoice(meta.icon),
     blocks: normalizeBlocks(json(r.blocks, [])),
     updatedAt: String(r.updated_at),
+    libraryItemId: r.library_item_id == null ? null : Number(r.library_item_id),
   };
 };
 
@@ -250,7 +251,11 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
       id,
     ],
   });
-  if (cur.file && fileId !== cur.file.id) await deleteFile(db, d.dealId, cur.file.id).catch(() => {});
+  if (cur.file && fileId !== cur.file.id) {
+    await deleteFile(db, d.dealId, cur.file.id).catch(() => {});
+    // A different file is different content: the card no longer counts toward its library item.
+    if (cur.libraryItemId) await db.execute({ sql: 'UPDATE deal_resources SET library_item_id = NULL WHERE id = ?', args: [id] });
+  }
   return (await listResources(db, d.dealId)).find((x) => x.id === id)!;
 }
 
@@ -357,7 +362,8 @@ export async function roomForLink(db: Client, l: PublicLink): Promise<ProspectRo
   const profiles = await listProfiles(db, [...new Set([room.contactUserId, ...room.team.map((t) => t.userId)].filter((n): n is number => n != null))]);
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden);
+  // (Which library item a card came from is Teton's business.)
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),

@@ -15,6 +15,7 @@ export interface ShellUser {
 export const NAV = [
   { href: '/deals', label: 'Deals', icon: 'M3 7h18M3 12h18M3 17h12' },
   { href: '/catalog', label: 'Price book', icon: 'M7 7h.01M7 3h5l9 9-7 7-9-9V3z' },
+  { href: '/library', label: 'Content library', icon: 'M4 5a2 2 0 012-2h3v18H6a2 2 0 01-2-2V5zm5-2h3v18H9M14 4.5l3-1 4 16.5-3 1L14 4.5z' },
   { href: '/templates', label: 'Templates', icon: 'M4 5a1 1 0 011-1h5a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h5a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zm10-3a1 1 0 011-1h4a1 1 0 011 1v6a1 1 0 01-1 1h-4a1 1 0 01-1-1v-6z' },
 ];
 export const ADMIN_NAV = [

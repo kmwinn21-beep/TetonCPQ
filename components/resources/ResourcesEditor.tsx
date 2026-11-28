@@ -14,7 +14,10 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { isOnePager } from '@/lib/proposal/onePager';
-import { uploadResourceFile } from '@/lib/resources/upload';
+import { uploadResourceFile, uploadTo } from '@/lib/resources/upload';
+import { LibraryPicker, SaveToLibraryDialog } from '@/components/library/DealRoomLibrary';
+import { api as libApi, type LibraryData } from '@/components/library/LibraryParts';
+import { libraryKind } from '@/lib/data/libraryModel';
 import { DEFAULT_HEADING, type Block, type Resource, type RoomSettings, type Section } from '@/lib/resources/model';
 import type { Activity, FloorPlanInfo } from '@/lib/data/dealRooms';
 import type { Profile } from '@/lib/data/profiles';
@@ -94,6 +97,11 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
   const phone = usePhone();
   const [headOpen, setHeadOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
+  // The content library: the picker (opened from a section's Add menu, or the header), and "Save it to the library too?".
+  const [lib, setLib] = useState<LibraryData | null>(null);
+  const [picker, setPicker] = useState<{ sectionId: string | null } | null>(null);
+  const [askSave, setAskSave] = useState<Resource | null>(null);
+  const fileRef = useRef<HTMLInputElement | null>(null);
   // The shared link, opening on this tab.
   const copyLink = async () => {
     if (!linkUrl) return;
@@ -110,7 +118,9 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
   useEffect(() => {
     void api<Data>(`${base}?version=${versionId}`).then(setD, (e: Error) => setError(e.message));
     void api<{ activity: Activity }>(`${base}/activity?days=90`).then((j) => setActivity(j.activity), () => {});
+    void libApi<LibraryData>('/api/library').then(setLib, () => {});
   }, [base, versionId]);
+  const reload = useCallback(() => api<Data>(`${base}?version=${versionId}`).then(setD), [base, versionId]);
   const close = useCallback(() => {
     setClosing(true);
     setTimeout(onClose, 200);
@@ -162,6 +172,8 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
       setSel(j.resource.id);
       setSheet(true);
       setMode(j.resource.kind === 'file' || j.resource.kind === 'link' ? 'settings' : 'page');
+      // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
+      if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) setAskSave(j.resource);
       return j.resource;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t add it');
@@ -207,7 +219,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
         )}
         {linkUrl ? (
           <a href={`${linkUrl}?tab=resources`} target="_blank" rel="noopener noreferrer" className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-white/10" title="Opens the shared link (sign in with one of its emails)">
-            👁 Preview<span className="hidden sm:inline"> as prospect</span>
+            👁 Preview<span className="hidden sm:inline xl:hidden 2xl:inline"> as prospect</span>
           </a>
         ) : (
           <span className="hidden sm:inline text-[12px] text-[#A9ADB4]">Create the link to preview</span>
@@ -215,6 +227,11 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
         <button type="button" onClick={() => setShowActivity(true)} className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold hover:bg-white/10">
           Activity
         </button>
+        {d?.canEdit && (
+          <button type="button" onClick={() => setPicker({ sectionId: null })} className="h-9 px-3 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold hover:bg-white/10 whitespace-nowrap" title="Add from the content library" aria-label="Add from the content library">
+            📚 Library
+          </button>
+        )}
     </>
   );
   return createPortal(
@@ -235,8 +252,8 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
           <span className={`text-[12px] whitespace-nowrap ${state === 'error' ? 'text-[#F2A091]' : 'text-[#A9ADB4]'}`} role="status">
             {state === 'saving' ? 'Saving…' : state === 'error' ? 'Not saved' : d ? <><span className="md:hidden">Saved</span><span className="hidden md:inline">All changes saved</span></> : ''}
           </span>
-          <div className="hidden md:flex items-center gap-3">{extras}</div>
-          <button type="button" aria-expanded={headOpen} aria-label={headOpen ? 'Fewer options' : 'More options'} onClick={() => setHeadOpen((o) => !o)} className="md:hidden w-9 h-9 flex-shrink-0 rounded-[10px] border border-[#4A4E56] grid place-items-center hover:bg-white/10">
+          <div className="hidden xl:flex items-center gap-2 2xl:gap-3 [&>*]:whitespace-nowrap [&>*]:flex-shrink-0">{extras}</div>
+          <button type="button" aria-expanded={headOpen} aria-label={headOpen ? 'Fewer options' : 'More options'} onClick={() => setHeadOpen((o) => !o)} className="xl:hidden w-9 h-9 flex-shrink-0 rounded-[10px] border border-[#4A4E56] grid place-items-center hover:bg-white/10">
             <svg viewBox="0 0 24 24" className={`w-4 h-4 transition-transform duration-300 motion-reduce:transition-none ${headOpen ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
               <path d="M6 9l6 6 6-6" />
             </svg>
@@ -245,10 +262,10 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
             Done
           </button>
         </div>
-        <Collapse open={headOpen} className="md:hidden">
-          <div className="grid grid-cols-2 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
+        <Collapse open={headOpen} className="xl:hidden">
+          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
           {d && (
-            <label className="flex items-center gap-2 pb-1.5 text-[12px] text-[#A9ADB4]">
+            <label className="md:hidden flex items-center gap-2 pb-1.5 text-[12px] text-[#A9ADB4]">
               Tab name
               <input className="h-9 flex-1 min-w-0 rounded-lg border border-[#3A3D44] bg-[#22252B] px-2.5 text-[14px] font-semibold text-white outline-none focus:border-[#3F8CEA]" value={d.settings.tabName} maxLength={30} disabled={!d.canEdit} onChange={(e) => setSettings({ tabName: e.target.value })} />
             </label>
@@ -267,7 +284,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-          <CardList d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} />
+          <CardList d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} />
           {phone ? (
             <SwipeSheet open={sheet} onClose={() => setSheet(false)} eyebrow={sel === 'team' || !r ? 'Start here' : d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label} title={sel === 'team' || !r ? 'Your Team' : r.title}>
             <div className="max-w-[920px] mx-auto">
@@ -290,7 +307,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
                     </SegGroup>
                   </div>
                   {mode === 'settings' ? (
-                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} />
+                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
                   ) : (
                     <div className="mt-4 rounded-[18px] border border-[#E8E4DC] bg-white px-4 sm:px-6 pt-5 pb-6">
                       <ResourceView
@@ -337,7 +354,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
                     </SegGroup>
                   </div>
                   {mode === 'settings' ? (
-                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} />
+                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
                   ) : (
                     <div className="mt-4 rounded-[18px] border border-[#E8E4DC] bg-white px-4 sm:px-6 pt-5 pb-6">
                       <ResourceView
@@ -377,6 +394,36 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
           }}
         />
       )}
+      {d && (
+        <>
+          <LibraryPicker
+            open={!!picker}
+            quoteId={quoteId}
+            customer={d.customer}
+            sections={d.settings.sections}
+            sectionId={picker?.sectionId ?? null}
+            inRoom={new Set(d.resources.flatMap((x) => (x.libraryItemId ? [x.libraryItemId] : [])))}
+            onClose={() => setPicker(null)}
+            onAdded={(resources, added) => {
+              setD((x) => (x ? { ...x, resources } : x));
+              setPicker(null);
+              if (added[0]) (setSel(added[0]), setSheet(true));
+            }}
+            onUploadHere={() => (setPicker(null), fileRef.current?.click())}
+          />
+          <SaveToLibraryDialog
+            open={!!askSave}
+            quoteId={quoteId}
+            customer={d.customer}
+            resource={askSave}
+            sections={d.settings.sections}
+            data={lib}
+            onClose={() => setAskSave(null)}
+            onSaved={(resources) => (setD((x) => (x ? { ...x, resources } : x)), void libApi<LibraryData>('/api/library').then(setLib, () => {}))}
+            onPromptOff={() => setLib((x) => (x ? { ...x, promptOn: false } : x))}
+          />
+        </>
+      )}
     </div>,
     document.body,
   );
@@ -385,6 +432,8 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
 // ---------------------------------------------------------------- the list on the left
 
 function CardList({
+  openLibrary,
+  fileRef,
   d,
   sel,
   setSel,
@@ -405,6 +454,8 @@ function CardList({
   setResource: (id: number, p: Partial<Resource>) => void;
   removeResource: (r: Resource) => Promise<void>;
   addResource: (b: Record<string, unknown>) => Promise<Resource | null>;
+  openLibrary: (sectionId: string | null) => void;
+  fileRef: React.MutableRefObject<HTMLInputElement | null>;
   upload: (f: File) => Promise<number | null>;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
@@ -528,7 +579,10 @@ function CardList({
                       {m.node}
                     </span>
                     <span className="min-w-0">
-                      <b className="block text-[12.5px] leading-snug break-words">{x.title}</b>
+                      <b className="block text-[12.5px] leading-snug break-words">
+                        {x.title}
+                        {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
+                      </b>
                       <small className="block text-[11px] text-[#6B7380]">{x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {st && <small className={`block mt-1 text-[10.5px] ${st.hot ? 'font-semibold text-[#256B41]' : 'text-[#5A6270]'}`}>{st.text}</small>}
                     </span>
@@ -566,21 +620,20 @@ function CardList({
           </div>
         );
       })}
-      {edit && <AddMenu d={d} addResource={addResource} setSettings={setSettings} upload={upload} />}
+      {edit && <AddMenu d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
     </aside>
   );
 }
 
 // ---------------------------------------------------------------- + Add to Resources
 
-function AddMenu({ d, addResource, setSettings, upload }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null> }) {
+function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null> }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'section'>(null);
   const [plans, setPlans] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
-  const fileRef = useRef<HTMLInputElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   // The menu opens in the list, above the button: bring all of it into view.
   useEffect(() => {
@@ -592,6 +645,7 @@ function AddMenu({ d, addResource, setSettings, upload }: { d: Data; addResource
     [form],
   );
   const items: Array<[string, string, string, string, () => void]> = [
+    ['📚', '#F0EBFB', 'From the library', 'Decks, case studies, videos and links the team has saved, with how the deals that used them went.', () => (reset(), openLibrary(null))],
     ['⤒', '#E7E2FB', 'Upload a file', `PDF, deck, document, image, or a video (MP4, MOV) up to ${d.r2 ? '500' : '60'} MB.`, () => fileRef.current?.click()],
     ['▤', '#E7E2FB', 'Embed a deck', 'A Canva, Google Slides or Pitch link (or Canva’s embed code); it shows right on the page.', () => setForm('deck')],
     ['▶', '#1C2430', 'Embed a video', 'A YouTube, Vimeo, Loom or Wistia link; it plays right on the page.', () => setForm('embed')],
@@ -901,7 +955,30 @@ function TeamEditor({ d, setSettings }: { d: Data; setSettings: (p: Partial<Room
 
 // ---------------------------------------------------------------- a card's settings
 
-function ItemSettings({ d, r, activity, setResource, remove, upload }: { d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null> }) {
+function ItemSettings({ d, r, activity, setResource, remove, upload, reload, canLibrary }: { d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
+  // A card from the library: replacing its file asks whether that's just here (it leaves the library) or in the library.
+  const [pending, setPending] = useState<File | null>(null);
+  const [libErr, setLibErr] = useState<string | null>(null);
+  const replaceHere = async (f: File) => {
+    setPending(null);
+    setBusy(true);
+    const id = await upload(f);
+    setBusy(false);
+    if (id) setResource(r.id, { fileId: id });
+  };
+  const replaceInLibrary = async (f: File) => {
+    setPending(null);
+    setBusy(true);
+    setLibErr(null);
+    try {
+      const up = await uploadTo<{ id: number }>('/api/library/upload', f);
+      await libApi(`/api/library/${r.libraryItemId}/replace`, 'POST', { fileId: up.id, mode: 'everywhere' });
+      await reload();
+    } catch (e) {
+      setLibErr((e as Error).message);
+    }
+    setBusy(false);
+  };
   const [busy, setBusy] = useState(false);
   const edit = d.canEdit;
   const sec = 'mt-3.5 rounded-[15px] border border-[#E8E4DC] bg-white px-[18px] py-4';
@@ -974,15 +1051,34 @@ function ItemSettings({ d, r, activity, setResource, remove, upload }: { d: Data
                   const f = e.target.files?.[0];
                   e.target.value = '';
                   if (!f) return;
-                  setBusy(true);
-                  const id = await upload(f);
-                  setBusy(false);
-                  if (id) setResource(r.id, { fileId: id });
+                  if (r.libraryItemId && canLibrary) return setPending(f);
+                  await replaceHere(f);
                 }}
               />
             </label>
           )}
         </div>
+        <Collapse open={!!pending}>
+          {pending && (
+            <div className="mt-2 rounded-xl border border-[#E1D8F5] bg-[#FAF7FF] px-3 py-2.5 text-[12.5px]">
+              <b className="block">This card comes from the content library.</b>
+              <span className="block text-teton-ui-gray leading-snug">Replace <b className="text-teton-ink">{r.file?.name}</b> with <b className="text-teton-ink">{pending.name}</b>:</span>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <button type="button" className="min-h-[36px] px-3 rounded-[9px] border border-[#D5D9DE] bg-white font-semibold" onClick={() => void replaceHere(pending)} title="This card no longer counts toward the library item">
+                  Just this deal room
+                </button>
+                <button type="button" className="min-h-[36px] px-3 rounded-[9px] bg-teton-ink text-white font-semibold" onClick={() => void replaceInLibrary(pending)}>
+                  Replace it in the library
+                </button>
+                <button type="button" className="min-h-[36px] px-2 text-teton-ui-gray" onClick={() => setPending(null)}>
+                  Cancel
+                </button>
+              </div>
+              <span className="mt-1.5 block text-[11.5px] text-teton-ui-gray leading-snug">“Just this deal room” unlinks the card (it’s different content now). “In the library” updates every open deal room that uses it.</span>
+            </div>
+          )}
+        </Collapse>
+        {libErr && <p role="alert" className="mt-1 text-[12px] text-[#B4442C]">{libErr}</p>}
         {(r.file || r.kind === 'floorplan') && (
           <div className={`${row} mt-3`}>
             <span>Let them download it{r.kind === 'floorplan' ? ' (PDF with badges)' : ''}</span>

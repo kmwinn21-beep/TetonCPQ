@@ -1197,4 +1197,66 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_proposal_requests ON proposal_requests(deal_id, sent_at)`,
     ],
   },
+  {
+    id: 47,
+    name: 'content library',
+    sql: [
+      // Categories (tabs in the library, a filter when adding to a deal room), in order.
+      `CREATE TABLE library_categories (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `INSERT INTO library_categories (name, position) VALUES ('Decks & documents', 1), ('Case studies', 2), ('Videos', 3), ('Links', 4)`,
+      // The library's own files (not tied to a deal): in R2 when it's set up, else in chunks. Adding an item to a deal
+      // room copies it into that deal's files (sharing the R2 object).
+      `CREATE TABLE library_files (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        mime TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        r2_key TEXT,
+        chunks INTEGER NOT NULL DEFAULT 0,
+        complete INTEGER NOT NULL DEFAULT 0,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE library_file_chunks (
+        file_id INTEGER NOT NULL REFERENCES library_files(id),
+        idx INTEGER NOT NULL,
+        data BLOB NOT NULL,
+        PRIMARY KEY (file_id, idx)
+      )`,
+      // An item: a file, video, embed or link, with its category, product and tags.
+      `CREATE TABLE library_items (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL,
+        category_id INTEGER REFERENCES library_categories(id),
+        product TEXT,
+        tags TEXT NOT NULL DEFAULT '[]',
+        url TEXT,
+        file_id INTEGER REFERENCES library_files(id),
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        archived_at TEXT
+      )`,
+      // Earlier files of an item (kept when it's replaced).
+      `CREATE TABLE library_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        item_id INTEGER NOT NULL REFERENCES library_items(id),
+        file_id INTEGER NOT NULL REFERENCES library_files(id),
+        mode TEXT NOT NULL,
+        replaced_by INTEGER REFERENCES users(id),
+        replaced_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // Which library item a deal room card came from (kept after the card is removed, for the item's history).
+      `ALTER TABLE deal_resources ADD COLUMN library_item_id INTEGER`,
+      `CREATE INDEX idx_deal_resources_library ON deal_resources(library_item_id)`,
+      // "Save to the library?" after adding to a deal room: on unless they ticked "don't ask again".
+      `ALTER TABLE users ADD COLUMN library_prompt INTEGER NOT NULL DEFAULT 1`,
+    ],
+  },
 ];

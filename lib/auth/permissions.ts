@@ -16,10 +16,11 @@ export type Reach = 'all' | 'collab' | 'own' | 'off';
 export type Flag = 'on' | 'off';
 export type Value = Reach | Flag;
 
-export type GroupId = 'deals' | 'prospects' | 'templates' | 'pricebook' | 'approvals' | 'agreements' | 'users';
+export type GroupId = 'deals' | 'prospects' | 'library' | 'templates' | 'pricebook' | 'approvals' | 'agreements' | 'users';
 export const GROUPS: Array<{ id: GroupId; title: string; soon?: string }> = [
   { id: 'deals', title: 'Deals' },
   { id: 'prospects', title: 'Prospects & deal room' },
+  { id: 'library', title: 'Content library' },
   { id: 'templates', title: 'Templates' },
   { id: 'pricebook', title: 'Price book' },
   { id: 'approvals', title: 'Approvals', soon: 'Arrives with the approval workflow' },
@@ -75,6 +76,13 @@ export const CAPABILITIES: Capability[] = [
   { key: 'deal.comment', group: 'prospects', label: 'Comment, notes and tasks', sub: 'Proposal comments, floor plan notes, tasks', kind: 'reach', defaults: every('all'), shipped: true, fixed: true },
   { key: 'notes.moderate', group: 'prospects', label: 'Delete other people’s comments, notes and tasks', kind: 'flag', defaults: every('off'), shipped: true },
   // Templates
+  // Content library
+  { key: 'library.view', group: 'library', label: 'See the library', sub: 'Browse, search, add items to deal rooms they can edit', kind: 'flag', defaults: every('on'), shipped: true, fixed: true },
+  { key: 'library.add', group: 'library', label: 'Add to the library', sub: 'Upload, add links and videos, “Save to library” from a deal room', kind: 'flag', defaults: every('on'), shipped: true },
+  { key: 'library.edit', group: 'library', label: 'Edit and replace library items', sub: 'Title, tags, category, product, file (“update everywhere” included)', kind: 'flag', defaults: every('on'), shipped: true },
+  { key: 'library.archive', group: 'library', label: 'Archive library items', sub: 'Hidden from the library; deal rooms that use them keep their cards', kind: 'flag', defaults: every('on'), shipped: true },
+  { key: 'library.categories', group: 'library', label: 'Edit categories', sub: 'Add, rename, reorder, delete', kind: 'flag', defaults: every('on'), shipped: true },
+
   { key: 'templates.create', group: 'templates', label: 'Create templates', sub: 'From a business case, or by duplicating one', kind: 'flag', defaults: every('on'), shipped: true },
   { key: 'templates.share', group: 'templates', label: 'Share templates with everyone', kind: 'flag', defaults: every('on'), shipped: true },
   { key: 'templates.manage', group: 'templates', label: 'Edit or delete anyone’s templates', kind: 'flag', defaults: every('off'), shipped: true },
