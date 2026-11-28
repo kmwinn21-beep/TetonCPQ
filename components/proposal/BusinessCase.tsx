@@ -2104,6 +2104,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     execPilot = { name: pilotName, beds: sum(pilotSites.map((x) => { const b = beds(x.dc); return b.il + b.al + b.mc + b.snf; })), total: pilotTotal, months, install: pilotOneTime, monthly: pilotMonthlyTotal };
     const pvars = { ...vars, pilot: pilotName, months: String(months), term: String(term) };
     pilotCommunityTable = (id: string, name: string, heading?: React.ReactNode) => (
+          <div className="relative group/view">
+          {editable && sideSwitch(id, 'beside', heading ? 'absolute right-2 top-2' : 'absolute right-0 -top-8')}
           <div className={`bc-card bc-tbl bc-hrs bc-pilot-tbl bc-pilot-comm ${heading ? 'bc-tbl-headed' : ''}`}>
             {heading && <div className="bc-tbl-head">{heading}</div>}
             <RTable>
@@ -2114,7 +2116,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   <th>MC beds</th>
                   <th>SNF beds</th>
                   <th>Pilot / month</th>
-                  <th className="bc-hl">Pilot cost</th>
+                  <th className={`bc-hl ${sideOf(id, 'beside') ? 'bc-cs-th' : ''}`}>Pilot cost</th>
                 </tr>
               </thead>
               <RTbody id={id} name={name}>
@@ -2134,11 +2136,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <td>{count(b.mc)}</td>
                       <td>{count(b.snf)}</td>
                       <td>{usd(sum(fees.map((l) => l.qty * l.unitNet)))}</td>
-                      <td className="bc-hl bc-big">
-                        {usd(cost)}
-                        {/* The community's one-time charges (after credits), as on the investment page's community table. */}
-                        <small><V k={`bc.pilot.once.${dc.id}`} label={`One-time cost · ${d.perCommunity[i].name}`}><T k="bc.pilot.once" d="({amount} one-time)" v={{ amount: usd(once) }} /></V></small>
-                      </td>
+                      {/* The community's one-time charges (after credits): beside the pilot cost (default) or under it. */}
+                      <td className="bc-hl bc-big">{costCell({ main: usd(cost), sub: `(${usd(once)} one-time)`, side: { v: usd(once), l: 'incl. one-time' } }, sideOf(id, 'beside'), `bc.cs.${id}.${dc.id}`, `One-time cost · ${d.perCommunity[i].name}`)}</td>
                     </tr>
                   );
                 })}
@@ -2148,13 +2147,11 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   <td>{count(sum(pilotSites.map((x) => beds(x.dc).mc)))}</td>
                   <td>{count(sum(pilotSites.map((x) => beds(x.dc).snf)))}</td>
                   <td>{usd(pilotMonthlyTotal)}</td>
-                  <td className="bc-hl bc-big">
-                    {usd(pilotTotal)}
-                    <small><V k="bc.pilot.once.total" label="One-time cost · pilot total"><T k="bc.pilot.once" d="({amount} one-time)" v={{ amount: usd(pilotOneTime) }} /></V></small>
-                  </td>
+                  <td className="bc-hl bc-big">{costCell({ main: usd(pilotTotal), sub: `(${usd(pilotOneTime)} one-time)`, side: { v: usd(pilotOneTime), l: 'incl. one-time' } }, sideOf(id, 'beside'), `bc.cs.${id}.total`, 'One-time cost · pilot total')}</td>
                 </tr>
               </RTbody>
             </RTable>
+          </div>
           </div>
     );
     /** The pilot's scope and costs card (also on the Executive Summary, with its label inside and no view switches). */
@@ -2444,14 +2441,54 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     />
   ) : null;
 
+  /** A cost cell's second figure: under the main one (as before), or beside it like the scope page's sensors. */
+  type CostCell = { main: string; sub: string; side?: { v: string; l: string } };
+  const sideOf = (sid: string, def: 'below' | 'beside') => (layout.bcCostSide?.[sid] ?? def) === 'beside';
+  const sideSwitch = (sid: string, def: 'below' | 'beside', position = 'absolute right-0 -top-1') => (
+    <ViewSwitch
+      field="bcCostSide"
+      position={position}
+      label="Second figure"
+      options={[['below', 'Below'], ['beside', 'Beside']] as const}
+      value={sideOf(sid, def) ? 'beside' : 'below'}
+      onChange={(v) =>
+        setLayout((l) => {
+          const m = { ...(l.bcCostSide ?? {}) };
+          if (v === def) delete m[sid];
+          else m[sid] = v;
+          return { ...l, bcCostSide: Object.keys(m).length ? m : undefined };
+        })
+      }
+    />
+  );
+  const labelKey = (l: string) => `bc.cs.l.${l.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}`;
+  /** The cost cell's contents: main + (beside: the second figure with its label, removable; below: the small line). */
+  const costCell = (c: CostCell, beside: boolean, vk: string, vlabel: string) =>
+    beside && c.side ? (
+      <span className="bc-cs">
+        <span className="bc-cs-m">{c.main}</span>
+        <V k={vk} label={vlabel}>
+          <span className="bc-cs-s"><b>{c.side.v}</b><i><T k={labelKey(c.side.l)} d={c.side.l} /></i></span>
+        </V>
+      </span>
+    ) : (
+      <>
+        {c.main}
+        <small>{c.sub}</small>
+      </>
+    );
+
   /** Every community: beds by care type, and its total cost (a main figure with a smaller one under it). */
   // Columns: sensors where any community has Resident Monitoring, pendants / pull-cords where any has E-Call ("–" where a community has none).
-  const communityTable = (cell: (i: number) => { main: string; sub: string }, total: { main: string; sub: string }, opts?: { id?: string; name?: string; heading?: React.ReactNode }) => {
+  const communityTable = (cell: (i: number) => CostCell, total: CostCell, opts?: { id?: string; name?: string; heading?: React.ReactNode; side?: 'below' | 'beside'; noSwitch?: boolean }) => {
+    const sid = opts?.id ?? 'comm';
+    const beside = sideOf(sid, opts?.side ?? 'below') && !!total.side;
     // Common area sensors get their own column, only when some community has them.
     const caBy = draft.communities.map((c) => (hasMon ? caSensorScope(c).total : 0));
     const hasCa = caBy.some((n) => n > 0);
     return (
-    <>
+    <div className="relative group/view">
+      {editable && !opts?.noSwitch && total.side && sideSwitch(sid, opts?.side ?? 'below')}
       {!opts?.heading && <p className="bc-eyebrow bc-gray"><T k="bc.scope.where" d={draft.communities.length === 1 ? 'The community' : 'By community'} /></p>}
       <div className={`bc-card bc-tbl bc-hrs bc-pilot-tbl ${hasMon && hasEc ? 'bc-site-8' : ''} ${opts?.heading ? 'bc-tbl-headed' : ''}`}>
         {opts?.heading && <div className="bc-tbl-head">{opts.heading}</div>}
@@ -2465,7 +2502,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               {hasMon && <th>{hasCa ? 'Room sensors' : 'Sensors'}</th>}
               {hasCa && <th>Common area</th>}
               {hasEc && <th>{DEV.Many}</th>}
-              <th className="bc-hl">Total cost</th>
+              <th className={`bc-hl ${beside ? 'bc-cs-th' : ''}`}>Total cost</th>
             </tr>
           </thead>
           <RTbody id={opts?.id ?? 'comm'} name={opts?.name ?? 'By community'}>
@@ -2484,10 +2521,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   {hasMon && <td>{monitors(dc) ? count(sensorsOf(dc)) : '–'}</td>}
                   {hasCa && <td>{caBy[i] ? count(caBy[i]) : '–'}</td>}
                   {hasEc && <td>{pendBy[i].total ? count(pendBy[i].total) : '–'}</td>}
-                  <td className="bc-hl bc-big">
-                    {c.main}
-                    <small>{c.sub}</small>
-                  </td>
+                  <td className="bc-hl bc-big">{costCell(c, beside, `bc.cs.${sid}.${dc.id}`, `${c.side?.l ?? 'Second figure'} · ${d.perCommunity[i].name}`)}</td>
                 </tr>
               );
             })}
@@ -2500,16 +2534,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 {hasMon && <td>{count(sum(draft.communities.filter((c) => monitors(c)).map(sensorsOf)))}</td>}
                 {hasCa && <td>{count(sum(caBy))}</td>}
                 {hasEc && <td>{count(devTotal)}</td>}
-                <td className="bc-hl bc-big">
-                  {total.main}
-                  <small>{total.sub}</small>
-                </td>
+                <td className="bc-hl bc-big">{costCell(total, beside, `bc.cs.${sid}.total`, `${total.side?.l ?? 'Second figure'} · total`)}</td>
               </tr>
             )}
           </RTbody>
         </RTable>
       </div>
-    </>
+    </div>
     );
   };
   {
@@ -3055,8 +3086,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             </B>
             <B id="communities" label="Communities" onAdd={addCommunity?.(false)} addLabel="Add a community">
               {communityTable(
-                (i) => ({ main: usd(capex.communities[i]?.equipment ?? 0), sub: capex.softwareBilling === 'upfront' ? `(+ ${usd(capex.communities[i]?.softwareUpfront ?? 0)} software)` : `(${usd(capex.communities[i]?.softwareMonthly ?? 0)} / mo)` }),
-                { main: usd(capex.equipment), sub: capex.softwareBilling === 'upfront' ? `(+ ${usd(capex.softwareUpfront ?? 0)} software)` : `(${usd(capex.softwareMonthly)} / mo)` },
+                (i) =>
+                  capex.softwareBilling === 'upfront'
+                    ? { main: usd(capex.communities[i]?.equipment ?? 0), sub: `(+ ${usd(capex.communities[i]?.softwareUpfront ?? 0)} software)`, side: { v: usd(capex.communities[i]?.softwareUpfront ?? 0), l: 'software, upfront' } }
+                    : { main: usd(capex.communities[i]?.equipment ?? 0), sub: `(${usd(capex.communities[i]?.softwareMonthly ?? 0)} / mo)`, side: { v: `${usd(capex.communities[i]?.softwareMonthly ?? 0)} / mo`, l: 'software' } },
+                capex.softwareBilling === 'upfront'
+                  ? { main: usd(capex.equipment), sub: `(+ ${usd(capex.softwareUpfront ?? 0)} software)`, side: { v: usd(capex.softwareUpfront ?? 0), l: 'software, upfront' } }
+                  : { main: usd(capex.equipment), sub: `(${usd(capex.softwareMonthly)} / mo)`, side: { v: `${usd(capex.softwareMonthly)} / mo`, l: 'software' } },
+                { id: 'commcx' },
               )}
             </B>
             {ecDashBlock()}
@@ -3264,8 +3301,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             </B>
             <B id="communities" label="Communities" onAdd={addCommunity?.(false)} addLabel="Add a community">
               {communityTable(
-                (i) => ({ main: `${usd(d.perCommunity[i].monthly)} / mo`, sub: `(${usd(d.perCommunity[i].oneTime)} one-time)` }),
-                { main: `${usd(d.serviceMonthly)} / mo`, sub: `(${usd(d.oneTime)} one-time)` },
+                (i) => ({ main: `${usd(d.perCommunity[i].monthly)} / mo`, sub: `(${usd(d.perCommunity[i].oneTime)} one-time)`, side: { v: usd(d.perCommunity[i].oneTime), l: 'one-time' } }),
+                { main: `${usd(d.serviceMonthly)} / mo`, sub: `(${usd(d.oneTime)} one-time)`, side: { v: usd(d.oneTime), l: 'one-time' } },
+                { side: 'beside' },
               )}
             </B>
             {ecDashBlock()}
@@ -4483,21 +4521,26 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
         const eq = capex.communities[i]?.equipment ?? 0;
         const sw = capex.communities[i]?.softwareMonthly ?? 0;
         const up = capex.communities[i]?.softwareUpfront ?? 0;
-        if (capex.softwareBilling === 'upfront') return perBedOn ? { main: `${usd(eq / bedsAt(i))} / bed`, sub: `(+ ${money(up / bedsAt(i))} / bed software)` } : { main: usd(eq), sub: `(+ ${usd(up)} software)` };
-        return perBedOn ? { main: `${usd(eq / bedsAt(i))} / bed`, sub: `(${money(sw / bedsAt(i))} / bed / mo)` } : { main: usd(eq), sub: `(${usd(sw)} / mo)` };
+        if (capex.softwareBilling === 'upfront') return perBedOn ? { main: `${usd(eq / bedsAt(i))} / bed`, sub: `(+ ${money(up / bedsAt(i))} / bed software)`, side: { v: `${money(up / bedsAt(i))} / bed`, l: 'software, upfront' } } : { main: usd(eq), sub: `(+ ${usd(up)} software)`, side: { v: usd(up), l: 'software, upfront' } };
+        return perBedOn ? { main: `${usd(eq / bedsAt(i))} / bed`, sub: `(${money(sw / bedsAt(i))} / bed / mo)`, side: { v: `${money(sw / bedsAt(i))} / bed / mo`, l: 'software' } } : { main: usd(eq), sub: `(${usd(sw)} / mo)`, side: { v: `${usd(sw)} / mo`, l: 'software' } };
       }
       const tot = sum(lines.filter((l) => l.communityPosition === i).map(lineTotal));
       const perBed = d.perCommunity[i].monthly / bedsAt(i);
-      return perBedOn ? { main: `${money(perBed)} / bed / mo`, sub: `(${usd(tot)} over the term)` } : { main: usd(tot), sub: `${money(perBed)} per bed / mo` };
+      return perBedOn ? { main: `${money(perBed)} / bed / mo`, sub: `(${usd(tot)} over the term)`, side: { v: usd(tot), l: 'over the term' } } : { main: usd(tot), sub: `${money(perBed)} per bed / mo`, side: { v: `${money(perBed)} / bed / mo`, l: 'per bed' } };
     };
     const allBedsN = Math.max(1, sum(inputs.communities.map((c) => c.units)));
+    const up0 = capex.softwareUpfront ?? 0;
     const execCommTotal = capexShown
       ? perBedOn
-        ? { main: `${usd(capex.equipment / allBedsN)} / bed`, sub: capex.softwareBilling === 'upfront' ? `(+ ${money((capex.softwareUpfront ?? 0) / allBedsN)} / bed software)` : `(${money(capex.softwareMonthly / allBedsN)} / bed / mo)` }
-        : { main: usd(capex.equipment), sub: capex.softwareBilling === 'upfront' ? `(+ ${usd(capex.softwareUpfront ?? 0)} software)` : `(${usd(capex.softwareMonthly)} / mo)` }
+        ? capex.softwareBilling === 'upfront'
+          ? { main: `${usd(capex.equipment / allBedsN)} / bed`, sub: `(+ ${money(up0 / allBedsN)} / bed software)`, side: { v: `${money(up0 / allBedsN)} / bed`, l: 'software, upfront' } }
+          : { main: `${usd(capex.equipment / allBedsN)} / bed`, sub: `(${money(capex.softwareMonthly / allBedsN)} / bed / mo)`, side: { v: `${money(capex.softwareMonthly / allBedsN)} / bed / mo`, l: 'software' } }
+        : capex.softwareBilling === 'upfront'
+          ? { main: usd(capex.equipment), sub: `(+ ${usd(up0)} software)`, side: { v: usd(up0), l: 'software, upfront' } }
+          : { main: usd(capex.equipment), sub: `(${usd(capex.softwareMonthly)} / mo)`, side: { v: `${usd(capex.softwareMonthly)} / mo`, l: 'software' } }
       : perBedOn
-        ? { main: `${money(d.serviceMonthly / allBedsN)} / bed / mo`, sub: `(${usd(d.termTotal)} over the term)` }
-        : { main: usd(d.termTotal), sub: `${money(d.serviceMonthly / allBedsN)} per bed / mo` };
+        ? { main: `${money(d.serviceMonthly / allBedsN)} / bed / mo`, sub: `(${usd(d.termTotal)} over the term)`, side: { v: usd(d.termTotal), l: 'over the term' } }
+        : { main: usd(d.termTotal), sub: `${money(d.serviceMonthly / allBedsN)} per bed / mo`, side: { v: `${money(d.serviceMonthly / allBedsN)} / bed / mo`, l: 'per bed' } };
     // Post-pilot unit costs (the investment card's other view): the same unit prices as the investment page's cards.
     const execUnits = layout.bcExecInv === 'units';
     const unit = (() => {
@@ -4695,6 +4738,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               wide={!wide.has('bycomm')}
               onWide={editable ? toggleWide('bycomm') : undefined}
               view={
+                <>
                 <ViewSwitch
                   field="bcExecComm"
                   position="relative mx-0.5"
@@ -4704,9 +4748,11 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   value={layout.bcExecComm === 'perBed' ? 'perBed' : 'total'}
                   onChange={(v) => setLayout((l) => ({ ...l, bcExecComm: v === 'perBed' ? 'perBed' : undefined }))}
                 />
+                {sideSwitch('excomm', 'below', 'relative mx-0.5')}
+                </>
               }
             >
-              {communityTable(execCommCell, execCommTotal, { id: 'excomm', name: 'Executive summary · by community', heading: head('bc.exec.comm', draft.communities.length === 1 ? 'The community' : 'By community', 'scope') })}
+              {communityTable(execCommCell, execCommTotal, { id: 'excomm', name: 'Executive summary · by community', heading: head('bc.exec.comm', draft.communities.length === 1 ? 'The community' : 'By community', 'scope'), noSwitch: true })}
             </B>
             <B
               id="investment"

@@ -137,6 +137,8 @@ export interface ProposalLayout {
   bcOpexCards?: 'overview';
   /** Business case unit price cards: the original price crossed out beside the discounted one (investment / pilot page). */
   bcUnitDisc?: true;
+  /** Business case community tables: the second cost figure below the main one or beside it, by table id (unset = the table's default). */
+  bcCostSide?: Record<string, 'below' | 'beside'>;
   bcPilotUnitDisc?: true;
   /** Business case scope page, scope cards removed: the rooms table at full row height instead of compact. */
   bcSiteRows?: 'full';
@@ -303,6 +305,13 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcExecUnitsFor: raw.bcExecUnitsFor === 'rm' || raw.bcExecUnitsFor === 'ecall' || raw.bcExecUnitsFor === 'all' ? raw.bcExecUnitsFor : undefined,
     bcOpexCards: raw.bcOpexCards === 'overview' ? 'overview' : undefined,
     bcUnitDisc: raw.bcUnitDisc === true ? true : undefined,
+    bcCostSide: (() => {
+      const v = raw.bcCostSide;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const out: Record<string, 'below' | 'beside'> = {};
+      for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 40)) if (/^[a-z0-9-]{1,40}$/i.test(k) && (x === 'below' || x === 'beside')) out[k] = x;
+      return Object.keys(out).length ? out : undefined;
+    })(),
     bcPilotUnitDisc: raw.bcPilotUnitDisc === true ? true : undefined,
     bcSiteRows: raw.bcSiteRows === 'full' ? 'full' : undefined,
     bcCompact: (() => {
