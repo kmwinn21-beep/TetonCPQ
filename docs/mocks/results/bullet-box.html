@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bulleted Text Box</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root { --cream:#FBF8F3; --ink:#16181D; --body:#3A3F47; --muted:#6E737B; --line:#ECE7DF; --coral:#D9553F; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 30px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 860px; margin: 0; }
+  .intro b { color: #fff; }
+  .stage { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; margin-top: 14px; align-items: start; }
+  .page { background: var(--cream); color: var(--ink); padding: 34px 48px 44px; font-family: Figtree, Inter, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.25); min-height: 560px; }
+  .eyebrow { font-size: 11px; letter-spacing: 3px; font-weight: 800; color: var(--coral); text-transform: uppercase; margin: 0 0 8px; }
+  h1 { font-size: 32px; font-weight: 500; letter-spacing: -.8px; margin: 0 0 6px; }
+  .eb { font-size: 10px; letter-spacing: 3px; font-weight: 800; color: var(--muted); text-transform: uppercase; margin: 22px 0 9px; display: inline-block; }
+  [contenteditable] { outline: none; border-radius: 3px; }
+  [contenteditable]:hover, [contenteditable]:focus { background: #FFF6CF; }
+  [contenteditable]:empty::before { content: attr(data-ph); color: #B9B2A8; }
+  .box-wrap { position: relative; }
+  .box-wrap.sel .box { outline: 2px solid #3F8CEA; outline-offset: 4px; }
+  .box { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px 22px 12px; display: grid; grid-template-columns: 1fr; gap: 0 28px; transition: grid-template-columns .3s ease; }
+  .box.two { grid-template-columns: 1fr 1fr; }
+  .col { min-width: 0; }
+  .col + .col { border-left: 1px solid #F1EEE7; padding-left: 28px; animation: fadein .3s ease; }
+  @keyframes fadein { from { opacity: 0; } to { opacity: 1; } }
+  .ch { font-size: 13.5px; font-weight: 700; color: var(--ink); margin: 2px 0 8px; display: none; }
+  .two .ch { display: block; }
+  ul.items { list-style: none; margin: 0; padding: 0; }
+  ul.items li { position: relative; display: flex; gap: 8px; align-items: baseline; padding: 3px 26px 3px 0; font-size: 13px; line-height: 1.55; color: var(--body); animation: fadein .25s ease; }
+  ul.items li::before { content: '•'; color: var(--ink); }
+  ul.items li .t { flex: 1; min-width: 0; }
+  .rm { position: absolute; right: 0; top: 4px; width: 18px; height: 18px; border-radius: 50%; border: 0; background: #16181D; color: #fff; font-size: 11px; line-height: 18px; cursor: pointer; opacity: 0; transition: opacity .15s; }
+  ul.items li:hover .rm, ul.items li:focus-within .rm { opacity: 1; }
+  .add { border: 0; background: none; color: var(--body); font: 500 12.5px Figtree, Inter, sans-serif; padding: 6px 0 2px; cursor: pointer; }
+  .add:hover { color: var(--ink); text-decoration: underline; }
+  .vs { position: absolute; right: 0; top: -30px; display: inline-flex; border-radius: 8px; background: rgba(15,23,32,.88); padding: 2px; font: 11px Inter, sans-serif; color: #fff; }
+  .vs button { position: relative; z-index: 1; border: 0; background: none; color: #fff; font: inherit; padding: 4px 9px; border-radius: 6px; cursor: pointer; transition: color .2s; }
+  .vs button[aria-pressed=true] { color: var(--ink); font-weight: 500; }
+  .vs .thumb { position: absolute; top: 2px; bottom: 2px; border-radius: 6px; background: #fff; transition: left .25s ease, width .25s ease; }
+  .new { outline: 2px solid #F5B83D; outline-offset: 3px; }
+  .ghost { margin-top: 18px; border: 1.5px dashed #D9D3C8; border-radius: 14px; padding: 18px; text-align: center; color: #9A9389; font-size: 13px; }
+
+  .panel { background: #fff; color: var(--ink); border-radius: 14px; padding: 14px 16px; font-family: Inter, sans-serif; box-shadow: 0 4px 18px rgba(0,0,0,.25); font-size: 13px; }
+  .panel .oh { font-size: 11.5px; color: #1F5FB5; } .panel h4 { margin: 2px 0 10px; font-size: 16px; }
+  .panel .ot { font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: #6E737B; font-weight: 600; margin: 14px 0 6px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 0; }
+  .seg { display: inline-flex; background: #F1EFEA; border-radius: 8px; padding: 2px; }
+  .seg button { border: 0; background: none; font: 500 12px Inter, sans-serif; padding: 5px 10px; border-radius: 6px; cursor: pointer; color: #3A3F47; transition: background .2s; }
+  .seg button[aria-pressed=true] { background: #16181D; color: #fff; }
+  .secs { list-style: none; margin: 0; padding: 0; border: 1px solid #ECE7DF; border-radius: 10px; }
+  .secs li { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-top: 1px solid #F1EEE7; }
+  .secs li:first-child { border-top: 0; } .secs .dr { color: #B9B2A8; } .secs .sp { flex: 1; }
+  .tg { width: 28px; height: 16px; border-radius: 99px; background: #3F8CEA; position: relative; } .tg::after { content: ''; position: absolute; right: 2px; top: 2px; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .nw { font-size: 10px; font-weight: 700; color: #8A5A00; background: #FFF3C9; border-radius: 99px; padding: 1px 6px; }
+  .addmenu { margin-top: 14px; }
+  .addmenu .item { display: flex; align-items: center; gap: 10px; border: 1px solid #ECE7DF; border-radius: 10px; padding: 9px 10px; margin-top: 6px; }
+  .addmenu .ic { width: 28px; height: 28px; border-radius: 8px; background: #EEF4FD; color: #1F5FB5; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; }
+  .addmenu .tx { flex: 1; } .addmenu small { display: block; color: #6E737B; font-size: 11.5px; }
+  .addmenu .b { background: #16181D; color: #fff; border-radius: 7px; padding: 4px 9px; font-size: 12px; font-weight: 600; }
+
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 18px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 3px 0; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  @media (max-width: 640px) { .page { padding: 24px 16px 32px; } .box.two { grid-template-columns: 1fr; } .col + .col { border-left: 0; padding-left: 0; border-top: 1px solid #F1EEE7; padding-top: 10px; margin-top: 8px; } .vs { position: static; margin-bottom: 8px; } }
+  @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Bulleted text box, on any page</h2>
+  <p class="intro">You can add a <b>bulleted list box</b> to any page from the Add panel (right). It looks like the Next steps box: a heading above it, bullets, and <b>+ Item</b> to add a line. A <b>Columns: 1 | 2</b> switch (yellow outline) splits it into two lists side by side, each with its own editable title. Everything in this mock works: click any text to edit, press Enter in a bullet for a new one, hover a bullet for ×, and switch the columns.</p>
+
+  <div class="stage">
+    <div class="page">
+      <p class="eyebrow">Terms</p>
+      <h1>Key Terms and Next Steps</h1>
+      <div class="box-wrap sel" id="bw">
+        <span class="eb" contenteditable data-ph="Box heading">What’s included</span>
+        <div class="vs new" id="vs"><span class="thumb"></span><button aria-pressed="true" data-c="1">Columns: 1</button><button aria-pressed="false" data-c="2">2</button></div>
+        <div class="box" id="box">
+          <div class="col">
+            <div class="ch" contenteditable data-ph="Column title">During the pilot</div>
+            <ul class="items"></ul>
+            <button class="add">+ Item</button>
+          </div>
+        </div>
+      </div>
+      <div class="ghost">Other sections on the page…</div>
+    </div>
+
+    <div>
+      <div class="panel">
+        <div class="oh">Page 10 · Terms › Bulleted list</div>
+        <h4>Bulleted list</h4>
+        <div class="ot">Display</div>
+        <div class="row">Columns <span class="seg" id="seg"><button aria-pressed="true" data-c="1">1 column</button><button aria-pressed="false" data-c="2">2 columns</button></span></div>
+        <div class="ot">Sections on this page</div>
+        <ul class="secs">
+          <li><span class="dr">⠿</span>Terms and notes<span class="sp"></span><span class="tg"></span></li>
+          <li><span class="dr">⠿</span>Next steps<span class="sp"></span><span class="tg"></span></li>
+          <li><span class="dr">⠿</span>What’s included <span class="nw">list</span><span class="sp"></span><span class="tg"></span></li>
+        </ul>
+        <p style="font-size:11.5px;color:#6E737B;margin:8px 0 0">Moves, removes and resets like any section. The list's name in this panel follows its heading.</p>
+      </div>
+      <div class="panel addmenu">
+        <div style="font-weight:600">Add to this proposal</div>
+        <div class="ot">Text</div>
+        <div class="item"><span class="ic">•</span><span class="tx">Bulleted list<small>Adds to the page you're on</small></span><span class="b">+ Add</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it works</h3>
+    <ul>
+      <li><b>Adding:</b> open the Add panel and choose <b>Bulleted list</b> under Text. It goes at the bottom of the page you're on, starting as one column with a heading and three example bullets. You can add more than one per page.</li>
+      <li><b>Editing:</b> click any text to type. Enter starts a new bullet below, Backspace on an empty bullet removes it, and × on hover removes a bullet. <b>+ Item</b> adds a line at the end and puts the cursor in it.</li>
+      <li><b>Two columns:</b> each column gets its own title and its own list. Switching back to one column keeps the second column's bullets hidden but saved, so switching to two again brings them back.</li>
+      <li><b>On paper and for the prospect:</b> the + Item buttons, × and the switch never print. Empty bullets and an empty column title are left out.</li>
+      <li><b>Phones:</b> two columns stack, the second under the first.</li>
+      <li>It's an ordinary section: drag it in the page's section list, switch it off, reset it, or comment on it.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li>Should the heading above the box (like "NEXT STEPS") be optional, with a way to remove it? I recommend yes.</li>
+      <li>Should the bullets support numbering (1, 2, 3) as an option, for step-by-step lists? I'd leave it out for now.</li>
+      <li>Should the box also be available on the Standard proposal format, or only the business case?</li>
+    </ol>
+  </div>
+</div>
+<script>
+const box = document.getElementById('box');
+const mkItem = (txt = '') => {
+  const li = document.createElement('li');
+  li.innerHTML = '<span class="t" contenteditable data-ph="List item"></span><button class="rm" aria-label="Remove item">×</button>';
+  li.querySelector('.t').textContent = txt;
+  li.querySelector('.rm').onclick = () => li.remove();
+  li.querySelector('.t').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); const n = mkItem(); li.after(n); n.querySelector('.t').focus(); }
+    if (e.key === 'Backspace' && !e.target.textContent) { e.preventDefault(); const prev = li.previousElementSibling; li.remove(); prev && prev.querySelector('.t').focus(); }
+  });
+  return li;
+};
+const wireCol = (col, items) => {
+  const ul = col.querySelector('ul');
+  items.forEach((t) => ul.appendChild(mkItem(t)));
+  col.querySelector('.add').onclick = () => { const n = mkItem(); ul.appendChild(n); n.querySelector('.t').focus(); };
+};
+wireCol(box.querySelector('.col'), ['Sensors and an Edge unit installed in every resident room', 'Staff app and alerts from day one', 'Weekly check-ins with your Teton team']);
+let second = null;
+const setCols = (c) => {
+  document.querySelectorAll('#vs button, #seg button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.c === String(c))));
+  place();
+  if (c === 2) {
+    if (!second) {
+      second = document.createElement('div'); second.className = 'col';
+      second.innerHTML = '<div class="ch" contenteditable data-ph="Column title">After the pilot</div><ul class="items"></ul><button class="add">+ Item</button>';
+      wireCol(second, ['Service term begins at each community', 'Quarterly business reviews']);
+    }
+    box.appendChild(second); box.classList.add('two');
+  } else { box.classList.remove('two'); second && second.remove(); }
+};
+const vs = document.getElementById('vs'), thumb = vs.querySelector('.thumb');
+const place = () => { const on = vs.querySelector('[aria-pressed=true]'); thumb.style.left = on.offsetLeft + 'px'; thumb.style.width = on.offsetWidth + 'px'; };
+document.querySelectorAll('#vs button, #seg button').forEach((b) => b.addEventListener('click', () => setCols(+b.dataset.c)));
+window.addEventListener('resize', place); document.fonts && document.fonts.ready.then(place); place();
+</script>
+</body>
+</html>
