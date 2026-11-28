@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Share Deal Room Only</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .dlg { max-width: 560px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .scrim { background: rgba(20,25,31,.42); border-radius: 14px; padding: 22px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .eb { font: 800 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: minmax(0,1fr); } }
+  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; font-size: 12px; color: var(--body); }
+  .opt b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt .ic { font-size: 16px; display: block; margin-bottom: 4px; }
+  .opt.dis { opacity: .55; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #F1EEE7; font-size: 12.5px; flex-wrap: wrap; }
+  .row:first-child { border-top: 0; }
+  .row b { flex: 1; min-width: 160px; }
+  .tg { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+  .tg.on { background: #E3F4E8; color: var(--green); } .tg.off { background: #F1EEE8; color: var(--muted); text-decoration: line-through; }
+  .warn { margin-top: 10px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .info { margin-top: 10px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; min-height: 36px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  /* email */
+  .mail { background: #F4F1EC; border-radius: 14px; overflow: hidden; color: #1E2228; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: #8A919C; }
+  .mh b { display: block; color: #1E2228; font-size: 13px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px; }
+  .logo { font: 700 14px Inter; } .e { font: 800 9px Inter; letter-spacing: 2px; text-transform: uppercase; color: #D9553F; margin: 12px 0 4px; }
+  .h { font: 600 17px/1.25 Inter; margin: 0; } .p { font: 400 12.5px/1.55 Inter; color: #4A5260; margin: 7px 0 0; }
+  .room { display: flex; gap: 10px; align-items: center; border: 1px solid #ECEEF1; border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 12px; }
+  .room i { width: 44px; height: 44px; border-radius: 9px; background: linear-gradient(135deg,#E8664A,#F2A595); flex: none; }
+  .room b { display: block; font-size: 13px; }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: #1E2228; color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .after { margin-top: 12px; background: #F6F7F9; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: #4A5260; }
+  /* prospect */
+  .pv { background: #fff; border-radius: 12px; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .pvtop { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #EFECE6; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; padding: 14px; background: var(--cream); }
+  .c { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12px; min-height: 90px; }
+  .c b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h2 class="sec">Mock · Sharing the deal room without the proposal</h2>
+  <p class="intro">Today a shared link always carries a proposal version, the email reads "Kevin shared a proposal with you", and the only way to hold the proposal back is to untick <b>Proposal</b> person by person. Early in a deal (before there's a proposal, or before it's ready) the rep often wants to open the deal room on its own: the case studies, the team, floor plan requests. This adds a <b>"What you're sharing"</b> choice to the Share dialog.</p>
+
+  <h2 class="sec">1 · Share dialog: what you're sharing</h2>
+  <div class="scrim">
+    <div class="dlg">
+      <h3>Share with ABC Senior Living</h3>
+      <p class="sub">One link for this deal. Choose what's on it; you can add the proposal later.</p>
+      <p class="eb">What you're sharing</p>
+      <div class="opts">
+        <div class="opt"><span class="ic">📄＋🗂</span><b>Proposal + deal room</b>The business case and the deal room tabs.</div>
+        <div class="opt on"><span class="ic">🗂</span><b>Deal room only</b>Resources, team, floor plans. No pricing yet.</div>
+        <div class="opt"><span class="ic">📄</span><b>Proposal only</b>Just the business case.</div>
+      </div>
+      <div class="info">No proposal is needed for this: the deal doesn't have a saved version yet, and that's fine.</div>
+      <p class="eb">People</p>
+      <div class="row"><b>Dana Lee <span style="font-weight:400;color:var(--muted)">· dana@abcsenior.com</span></b><span class="tg on">Deal room</span><span class="tg off">Proposal</span></div>
+      <div class="row"><b>Sam Ortiz <span style="font-weight:400;color:var(--muted)">· sam@abcsenior.com</span></b><span class="tg on">Deal room</span><span class="tg off">Proposal</span></div>
+      <p style="font-size:11.5px;color:var(--muted);margin:6px 0 0">Per-person switches stay (e.g. hide the deal room from one person) but start from the choice above.</p>
+      <div class="acts"><button class="btn ghost">Cancel</button><button class="btn dark">Share the deal room →</button></div>
+    </div>
+  </div>
+
+  <h2 class="sec">2 · The email they get</h2>
+  <div class="pair">
+    <div>
+      <p class="lab bad">Today (proposal held back person by person)</p>
+      <div class="mail"><div class="mh"><b>Kevin Winn shared a proposal with you: ABC Senior Living proposal</b>Kevin Winn (Teton) · to Dana Lee</div>
+        <div class="mb"><div class="logo">● Teton</div><p class="e">Proposal</p><p class="h">Kevin Winn shared a proposal with you</p><p class="p">Hey Dana - here is your proposal from Teton!</p><span class="cta">Open the proposal</span></div></div>
+      <p style="font-size:12px;color:#A9AEB6;margin:8px 2px 0">…and then the link opens on a deal room, with no proposal in sight.</p>
+    </div>
+    <div>
+      <p class="lab good">With the fix: "Deal room shared"</p>
+      <div class="mail"><div class="mh"><b>Kevin Winn shared your Teton deal room</b>Kevin Winn (Teton) · to Dana Lee</div>
+        <div class="mb"><div class="logo">● Teton</div><p class="e">Deal room</p><p class="h">Your Teton deal room is ready</p><p class="p">Hey Dana - here's everything for ABC Senior Living in one place: how Teton works, the team you'll work with, and where to send floor plans.</p>
+          <div class="room"><i></i><span><b>ABC Senior Living · deal room</b>6 resources · 3 people from Teton</span></div>
+          <span class="cta">Open the deal room</span><div class="after">To open it, enter this email: <b>dana@abcsenior.com</b>. We'll email you a code to confirm it's you.</div></div></div>
+      <p style="font-size:12px;color:#A9AEB6;margin:8px 2px 0">A new template in Templates → Emails ("Deal room shared"), editable like the others.</p>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · What they see, and adding the proposal later</h2>
+  <div class="pair">
+    <div class="pv">
+      <div class="pvtop"><b style="font-size:14px">● Teton</b><div class="tabs"><span class="on">Deal room</span></div><span style="flex:1"></span><span style="font-size:12px;color:#6B7380">dana@abcsenior.com</span></div>
+      <div class="cards">
+        <div class="c"><b>How Teton works</b>Video · 3 min</div>
+        <div class="c"><b>Your Teton team</b>Kevin, Priya, Sam</div>
+        <div class="c"><b>Send your floor plans</b>Upload here</div>
+        <div class="c"><b>Case study: Brookdale</b>PDF</div>
+      </div>
+      <p style="font-size:12px;color:var(--muted);margin:0;padding:10px 14px">Sign-in page and tab read "deal room", not "proposal". No Proposal tab, no Comments on the proposal.</p>
+    </div>
+    <div class="scr">
+      <p style="margin:0;font:800 10.5px Inter;letter-spacing:1px;text-transform:uppercase;color:var(--muted)">Later, in the Share dialog</p>
+      <div class="opts" style="margin-top:8px">
+        <div class="opt on"><b>Proposal + deal room</b>Version 3 · saved today</div>
+        <div class="opt"><b>Deal room only</b></div>
+        <div class="opt"><b>Proposal only</b></div>
+      </div>
+      <div class="warn">Adding the proposal shows it to the 2 people on the link. Email them? <b>Send "Your proposal is ready"</b> (the Proposal shared email) or <b>Don't email</b>: they'll see a Proposal tab next time.</div>
+      <div class="acts"><button class="btn line">Don't email</button><button class="btn dark">Add and email them →</button></div>
+      <p style="font-size:12px;color:var(--muted);margin:8px 2px 0">Going back to "Deal room only" hides the Proposal tab again (comments are kept).</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>"What you're sharing"</b> in the Share dialog: Proposal + deal room (default when both exist), Deal room only, or Proposal only. It sets everyone's Proposal / Deal room switches; per-person switches still override.</li>
+      <li><b>Deal room only works with no proposal at all:</b> the link no longer requires a saved version. "Proposal + deal room" and "Proposal only" need one, as today.</li>
+      <li><b>The email</b> follows the choice: a new "Deal room shared" email (editable in Templates → Emails); the proposal emails as today. The sign-in code email and sign-in page say "deal room" when there's no proposal.</li>
+      <li><b>The prospect</b> lands on the deal room; tabs they don't have aren't shown. The agreement tab appears as today once it's sent.</li>
+      <li><b>Adding the proposal later</b> switches it on for the link and offers to email everyone; switching back hides it again.</li>
+      <li>Deals list and the deal header show "Deal room shared" instead of "Shared" so the rep can tell.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li>Keep the <b>Proposal only</b> option (no deal room), or just two choices: Proposal + deal room / Deal room only? Today "proposal only" is the same as turning the deal room tab off.</li>
+      <li>When adding the proposal later, <b>email by default</b> ("Your proposal is ready") or not?</li>
+      <li>Should the "Deal room shared" email's switch start <b>on</b> (it's sent by the rep on purpose, like Proposal shared), or off like the agreement emails?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
