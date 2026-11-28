@@ -98,7 +98,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   const capexTraces: Record<string, Trace> = ccf
     ? {
         ...capexYear1Traces(ccf, `Gross benefit, months 1–12 (${caseName} case)`),
-        'capex.kpi.runRate': derived('capex.kpi.runRate', 'Run-Rate Annual Net Benefit', sel.totals.annualRoi - capexAnnualCost, 'usd', 'Annual gross benefit − annual cost of Teton', [
+        'capex.kpi.runRate': derived('capex.kpi.runRate', 'Stabilized Annual Net Benefit', sel.totals.annualRoi - capexAnnualCost, 'usd', 'Annual gross benefit − annual cost of Teton', [
           input('capex.rr.gross', `Annual gross benefit (${caseName} case)`, sel.totals.annualRoi, 'usd'),
           derived('capex.rr.cost', 'Annual cost of Teton', capexAnnualCost, 'usd', `${capex.ownershipMonths / 12}-year cost of ownership ÷ ${capex.ownershipMonths / 12}`, [input('capex.rr.own', capex.pilotFees ? 'Cost of ownership (equipment + software + renewals + pilot fees)' : 'Cost of ownership (equipment + software + renewals)', capex.ownershipTotal, 'usd')]),
         ]),
@@ -147,7 +147,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         { id: 'capex.kpi.net', label: 'Net Benefit — Year 1', value: usd(ccf.net12), caption: `${caseName} case · net of equipment${ccf.pilot12 ? ', software & services and pilot fees' : ' and software & services'}`, negative: ccf.net12 < 0 },
         { id: 'capex.kpi.gross', label: 'Gross Return per $1 Invested (Year 1)', value: multiple(ccf.grossReturn12), caption: `Stabilized return per $1 invested: ${multiple(capexAnnualCost > 0 ? sel.totals.annualRoi / capexAnnualCost : 0, 1)} (gross ÷ cost of ownership per year)` },
         { id: 'capex.kpi.payback', label: 'Discounted Payback', value: ccf.discountedPaybackMonth ? `Month ${ccf.discountedPaybackMonth}` : `Beyond month ${k.horizonMonths}`, caption: ccf.pilot12 ? 'Pilot fees during the pilot, equipment paid at install, then software & services monthly' : 'Equipment paid at install, then software & services monthly' },
-        { id: 'capex.kpi.runRate', label: 'Run-Rate Annual Net Benefit', value: usd(sel.totals.annualRoi - capexAnnualCost), caption: `Gross − annual cost of Teton (${capex.ownershipMonths / 12}-year cost of ownership ÷ ${capex.ownershipMonths / 12})`, negative: sel.totals.annualRoi - capexAnnualCost < 0 },
+        { id: 'capex.kpi.runRate', label: 'Stabilized Annual Net Benefit', value: usd(sel.totals.annualRoi - capexAnnualCost), caption: `Gross − annual cost of Teton (${capex.ownershipMonths / 12}-year cost of ownership ÷ ${capex.ownershipMonths / 12})`, negative: sel.totals.annualRoi - capexAnnualCost < 0 },
       ]
     : [];
   const cards: Array<{ id: string; label: string; value: string; caption: string; negative?: boolean }> = [
@@ -155,7 +155,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
     { id: 'kpi.netBenefit12', label: 'Net Benefit — Year 1', value: usd(k.netBenefit12), caption: `${caseName} case · net of all Teton costs`, negative: k.netBenefit12 < 0 },
     { id: 'kpi.grossReturnPerDollar12', label: 'Gross Return per $1 Invested (Year 1)', value: multiple(k.grossReturnPerDollar12), caption: `Stabilized return per $1 invested: ${multiple(sel.totals.annualRoi - k.runRateAnnualNetBenefit > 0 ? sel.totals.annualRoi / (sel.totals.annualRoi - k.runRateAnnualNetBenefit) : 0, 1)} (gross ÷ the yearly subscription once every community is live)` },
     { id: 'kpi.discountedPaybackMonth', label: 'Discounted Payback', value: k.discountedPaybackMonth ? `Month ${k.discountedPaybackMonth}` : `Beyond month ${k.horizonMonths}`, caption: `Undiscounted: ${k.undiscountedPaybackMonth ? `month ${k.undiscountedPaybackMonth}` : 'not within horizon'} · first billing month ${k.firstBillingMonth ?? '—'}` },
-    { id: 'kpi.runRateAnnualNetBenefit', label: 'Run-Rate Annual Net Benefit', value: usd(k.runRateAnnualNetBenefit), caption: `Month ${k.horizonMonths} net × 12 — every community live and ramped`, negative: k.runRateAnnualNetBenefit < 0 },
+    { id: 'kpi.runRateAnnualNetBenefit', label: 'Stabilized Annual Net Benefit', value: usd(k.runRateAnnualNetBenefit), caption: `Month ${k.horizonMonths} net × 12 — every community live and ramped`, negative: k.runRateAnnualNetBenefit < 0 },
     { id: ccf ? 'capex.kpi.perUnit' : 'kpi.netBenefitPerOccupiedUnitMonth', label: 'Net Benefit per Unit per Month', value: `${usd(y1.perOccupiedUnitMonth)} / occupied unit`, caption: `${usd(y1.perUnitMonth)} per unit across ${count(inputs.cfo.portfolioUnits)} total units` },
   ];
   if (ccf) cards.splice(0, 5, ...capexCards);

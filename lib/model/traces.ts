@@ -217,7 +217,7 @@ export function buildTraces(inputs: ModelInputs, annual: AnnualCaseResult, cf: C
     a('cf.finalGross', `Gross benefit — month ${H}`, cf.grossBenefit[H - 1], 'usd_per_month'),
     a('cf.finalCost', `Total cost — month ${H}`, cf.totalCost[H - 1], 'usd_per_month'),
   ]);
-  traces['kpi.runRateAnnualNetBenefit'] = derived('kpi.runRateAnnualNetBenefit', 'Run-Rate Annual Net Benefit', kpis.runRateAnnualNetBenefit, 'usd', 'Final month’s net benefit × 12', [finalNet], '12 Mo Cash Flow!N12');
+  traces['kpi.runRateAnnualNetBenefit'] = derived('kpi.runRateAnnualNetBenefit', 'Stabilized Annual Net Benefit', kpis.runRateAnnualNetBenefit, 'usd', 'Final month’s net benefit × 12', [finalNet], '12 Mo Cash Flow!N12');
   const occTotal = derived('cf.occupiedTotal', 'Occupied units (all communities)', kpis.totalOccupiedUnits, 'count', 'Sum of ROUND(Units × Occupancy) per community', inputs.communities.map((_, i) => occTrace(i)));
   traces['kpi.netBenefitPerOccupiedUnitMonth'] = derived('kpi.netBenefitPerOccupiedUnitMonth', 'Net Benefit per Unit per Month (occupied)', kpis.netBenefitPerOccupiedUnitMonth, 'usd_per_month', 'Final month’s net benefit ÷ Occupied units', [finalNet, occTotal], '12 Mo Cash Flow!S12');
   traces['kpi.netBenefitPerUnitMonth'] = derived('kpi.netBenefitPerUnitMonth', 'Net Benefit per Unit per Month (all units)', kpis.netBenefitPerUnitMonth, 'usd_per_month', 'Final month’s net benefit ÷ Total portfolio units', [finalNet, a('in.portfolioUnits', 'Total portfolio units', inputs.cfo.portfolioUnits, 'count', 'Assumptions!C41')], '12 Mo Cash Flow!S13');

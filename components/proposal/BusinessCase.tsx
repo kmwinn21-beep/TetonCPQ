@@ -3521,7 +3521,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               <tr>
                 <td className="bc-m"><T k="bc.y1.runRate" d="Stabilized Net Benefit" /></td>
                 <td>{capexShown ? <T k="bc.y1.runRateNote.capex" d="The yearly value once every community is live and fully ramped, after the annual cost of Teton (four-year cost of ownership ÷ 4)." /> : <T k="card.runRate.note" d="The yearly value once every community is live and fully ramped, after subscription fees." />}</td>
-                <td className="bc-hl bc-big bc-r"><V k="card.runRate.value" label="Run-Rate Annual Net Benefit figure">{usd(stabilizedNet)}</V></td>
+                <td className="bc-hl bc-big bc-r"><V k="card.runRate.value" label="Stabilized Annual Net Benefit figure">{usd(stabilizedNet)}</V></td>
               </tr>
               <tr>
                 <td className="bc-m"><T k="bc.y1.perUnit" d="REVPOR Impact" /></td>
@@ -3557,12 +3557,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
         <B id="table" label="Year 1 table">
         {y1Table(true)}
         </B>
-        <B id="callout" label="Run-rate callout">
+        <B id="callout" label="Stabilized benefit callout">
         {y1.investment > 0 && (
           <div className="bc-callout">
-            <b><CallOut k="card.runRate.value"><V k="card.runRate.value" label="Run-Rate Annual Net Benefit figure">{usd(stabilizedNet)}</V></CallOut></b>
+            <b><CallOut k="card.runRate.value"><V k="card.runRate.value" label="Stabilized Annual Net Benefit figure">{usd(stabilizedNet)}</V></CallOut></b>
             <div>
-              <span className="bc-chip"><T k="bc.y1.chip" d="Every year at run rate" /></span>
+              <span className="bc-chip"><T k="bc.y1.chip" d="Every year once fully ramped" /></span>
               <p><T k="bc.y1.callout" d="Once {site} is fully ramped, the program returns this much a year after Teton’s fees: about {ratio} times the first year’s total investment." v={{ ...vars, ratio: (stabilizedNet / y1.investment).toFixed(1) }} /></p>
             </div>
           </div>

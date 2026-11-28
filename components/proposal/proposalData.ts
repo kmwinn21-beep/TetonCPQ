@@ -177,13 +177,13 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
       fig: cx ? 'bc.capex.payback.value' : undefined,
     },
     cx
-      ? { key: 'card.runRate', label: 'Run-Rate Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after the annual cost of Teton (four-year cost of ownership ÷ 4).', fig: 'bc.capex.runRate.value', noteKey: 'card.runRate.note.capex' }
-      : { key: 'card.runRate', label: 'Run-Rate Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after subscription fees.' },
+      ? { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after the annual cost of Teton (four-year cost of ownership ÷ 4).', fig: 'bc.capex.runRate.value', noteKey: 'card.runRate.note.capex' }
+      : { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after subscription fees.' },
     {
       key: 'card.perUnit',
       label: 'Net Benefit per Unit per Month',
       value: usd(perUnit.perOccupiedUnitMonth),
-      note: 'Per occupied apartment at run rate ({perUnit} per unit across all {units}).',
+      note: 'Per occupied apartment once fully ramped ({perUnit} per unit across all {units}).',
       v: { perUnit: usd(perUnit.perUnitMonth), units: `${count(inputs.cfo.portfolioUnits)} units` },
       fig: cx ? 'bc.capex.perUnit.value' : undefined,
     },

@@ -23,7 +23,7 @@ export interface Kpis {
   discountedPaybackMonth: number | null;
   undiscountedPaybackMonth: number | null;
   firstBillingMonth: number | null;
-  /** Run-Rate Annual Net Benefit: final month's net × 12. */
+  /** Stabilized Annual Net Benefit: final month's net × 12. */
   runRateAnnualNetBenefit: number;
   /** Net Benefit per Unit per Month — per occupied unit. */
   netBenefitPerOccupiedUnitMonth: number;

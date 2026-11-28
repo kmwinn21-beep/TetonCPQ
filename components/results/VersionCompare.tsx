@@ -47,7 +47,7 @@ export function VersionCompare({ currentLabel, current, compare, options, onPick
         ['Net Benefit — Year 1', usd(a.net), usd(b.net), b.net - a.net],
         ['Gross Return per $1 Invested (Year 1)', multiple(a.gross), multiple(b.gross), null],
         ['Discounted Payback', payback(a.payback, a.horizon), payback(b.payback, b.horizon), null],
-        ['Run-Rate Annual Net Benefit', usd(a.runRate), usd(b.runRate), b.runRate - a.runRate],
+        ['Stabilized Annual Net Benefit', usd(a.runRate), usd(b.runRate), b.runRate - a.runRate],
         ...(compare
           ? (() => {
               const ca = capexFor(compare.outputs, compare.inputs).equipment;

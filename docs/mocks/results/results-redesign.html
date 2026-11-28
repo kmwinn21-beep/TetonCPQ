@@ -264,22 +264,7 @@
 
       <!-- ---------- SUMMARY ---------- -->
       <div class="tab on" id="t-sum">
-        <div class="card">
-          <div class="hero">
-            <div class="kpi"><div class="k">Year 1 investment <span class="fx" data-f="inv">ƒ</span></div><div class="v">$634,148</div><div class="say">$134,000 one-time after pilot credits + $500,148 in monthly fees</div></div>
-            <div class="kpi"><div class="k">Year 1 net benefit <span class="fx" data-f="net">ƒ</span></div><div class="v">$1,214,520</div><div class="say">What they keep after paying Teton, first 12 months</div></div>
-            <div class="kpi"><div class="k">Discounted payback <span class="fx" data-f="pay">ƒ</span></div><div class="v">Month 5</div><div class="say">Pays for itself in the 5th month after contract</div></div>
-            <div class="kpi"><div class="k">Run-rate annual net benefit <span class="fx" data-f="run">ƒ</span></div><div class="v">$2,903,400</div><div class="say">Every year once all six communities are live</div></div>
-          </div>
-          <div class="kpi2">
-            <div>Gross return per $1 (Year 1)<b>2.9×</b></div>
-            <div>Stabilized return per $1<b>6.8×</b></div>
-            <div>Net benefit per occupied unit<b>$612 / mo</b></div>
-            <div>All-in cost per bed<b>$118 / mo</b></div>
-          </div>
-        </div>
-
-        <div class="grid3">
+        <div class="grid3" style="margin-top:0">
           <div class="card pad">
             <div class="ch"><h3>The pilot</h3><small>3 months · 6 communities · 421 beds</small></div>
             <div style="height:8px"></div>
@@ -303,6 +288,21 @@
             <div class="lrow"><span>Software & services<small>421 beds × $10 / mo</small></span><span class="n">$4,210 / mo</span></div>
             <div class="lrow tot"><span>4-year cost of ownership</span><span class="n">$2,189,790</span></div>
             <div class="lrow"><span>vs subscription over 4 years</span><span class="n" style="color:var(--red)">+$120,410</span></div>
+          </div>
+        </div>
+
+        <div class="card" style="margin-top:14px">
+          <div class="hero">
+            <div class="kpi"><div class="k">Year 1 investment <span class="fx" data-f="inv">ƒ</span></div><div class="v">$634,148</div><div class="say">$134,000 one-time after pilot credits + $500,148 in monthly fees</div></div>
+            <div class="kpi"><div class="k">Year 1 net benefit <span class="fx" data-f="net">ƒ</span></div><div class="v">$1,214,520</div><div class="say">What they keep after paying Teton, first 12 months</div></div>
+            <div class="kpi"><div class="k">Discounted payback <span class="fx" data-f="pay">ƒ</span></div><div class="v">Month 5</div><div class="say">Pays for itself in the 5th month after contract</div></div>
+            <div class="kpi"><div class="k">Stabilized annual net benefit <span class="fx" data-f="run">ƒ</span></div><div class="v">$2,903,400</div><div class="say">Every year once all six communities are live</div></div>
+          </div>
+          <div class="kpi2">
+            <div>Gross return per $1 (Year 1)<b>2.9×</b></div>
+            <div>Stabilized return per $1<b>6.8×</b></div>
+            <div>Net benefit per occupied unit<b>$612 / mo</b></div>
+            <div>All-in cost per bed<b>$118 / mo</b></div>
           </div>
         </div>
 
@@ -384,7 +384,7 @@
                 <tr><td>Year 1 investment</td><td class="formula">$134,000 one-time + Σ fees months 1–12 ($500,148)</td><td class="r">$634,148</td><td class="r">–</td><td class="ok">✓</td></tr>
                 <tr><td>Year 1 net benefit</td><td class="formula">Σ gross months 1–12 ($1,848,668) − $634,148</td><td class="r">$1,214,520</td><td class="r">–</td><td class="ok">✓</td></tr>
                 <tr><td>Discounted payback</td><td class="formula">first month cumulative discounted net ≥ 0</td><td class="r">Month 5</td><td class="r">–</td><td class="ok">✓</td></tr>
-                <tr><td>Run-rate annual net benefit</td><td class="formula">$3,403,548 gross − $500,148 annual fees</td><td class="r">$2,903,400</td><td class="r">–</td><td class="ok">✓</td></tr>
+                <tr><td>Stabilized annual net benefit</td><td class="formula">$3,403,548 gross − $500,148 annual fees</td><td class="r">$2,903,400</td><td class="r">–</td><td class="ok">✓</td></tr>
               </tbody>
             </table>
           </div>
@@ -419,8 +419,8 @@
   <div class="note">
     <h3>What changes, and what goes where</h3>
     <ol>
-      <li><b>Headline first:</b> the four numbers every conversation needs (Year 1 investment, net benefit, payback, run-rate), each with a one-line way to say it. The secondary returns sit in a thin strip underneath instead of six equal cards.</li>
-      <li><b>What they pay, in three blocks:</b> the pilot (with credits shown in the math line), after the pilot, and the purchase option, which only shows when the proposal offers it. Each block ends in its total.</li>
+      <li><b>Headline numbers, under the pricing blocks:</b> the four numbers every conversation needs (Year 1 investment, net benefit, payback, stabilized annual net benefit), each with a one-line way to say it. The secondary returns sit in a thin strip underneath instead of six equal cards.</li>
+      <li><b>What they pay, in three blocks:</b> the pilot (with credits shown in the math line), after the pilot, and the purchase option, always shown for comparison. Each block ends in its total.</li>
       <li><b>Scope</b> in one row: residents, rooms, sensors (incl. / addl.), Edge units, allowance. E-Call devices are added when the deal has E-Call.</li>
       <li><b>By community:</b> one table that merges today's "By community" and the one-time charges, plus the annual benefit.</li>
       <li><b>Folded by default:</b> where the value comes from, charts and implementation. They're still one click away, and each fold animates.</li>
@@ -459,7 +459,7 @@ tabs.querySelectorAll('button').forEach((b) => b.addEventListener('click', () =>
 }));
 window.addEventListener('resize', place); place();
 // Formula drawer
-const F = { inv: ['Year 1 investment', '$634,148'], net: ['Year 1 net benefit', '$1,214,520'], pay: ['Discounted payback', 'Month 5'], run: ['Run-rate annual net benefit', '$2,903,400'], ins: ['Installation (pilot)', '$84,200'], sen: ['Additional sensors (pilot)', '$49,800'], x: ['Care revenue recapture', '$1,402,000'] };
+const F = { inv: ['Year 1 investment', '$634,148'], net: ['Year 1 net benefit', '$1,214,520'], pay: ['Discounted payback', 'Month 5'], run: ['Stabilized annual net benefit', '$2,903,400'], ins: ['Installation (pilot)', '$84,200'], sen: ['Additional sensors (pilot)', '$49,800'], x: ['Care revenue recapture', '$1,402,000'] };
 document.querySelectorAll('.fx').forEach((f) => f.addEventListener('click', () => {
   const [t, v] = F[f.dataset.f] || ['Formula', ''];
   document.getElementById('dT').textContent = t; document.getElementById('dV').textContent = v;

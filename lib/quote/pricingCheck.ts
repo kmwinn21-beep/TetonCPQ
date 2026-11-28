@@ -462,7 +462,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const res: CheckRow[] = [
     { key: 'r.inv', label: `Total investment, months 1–${w}`, community: null, formula: ['fees + install', ...(inputs.schedule.includeReimbursement ? [' + reimbursement'] : []), ' = ', { v: money(fees12) }, ' + ', { v: money(inst12) }, ...(inputs.schedule.includeReimbursement ? [' + ', { v: money(reimb12) }] : [])], result: out.kpis.totalInvestment12, unit: 'usd', alsoOn: card },
     { key: 'r.net', label: `Net benefit, months 1–${w}`, community: null, formula: ['gross benefit − investment = ', { v: money(gross12) }, ' − ', { v: money(out.kpis.totalInvestment12) }], result: out.kpis.netBenefit12, unit: 'usd', alsoOn: card },
-    { key: 'r.rr', label: 'Run-rate annual net benefit', community: null, formula: [`month ${H} net × 12 = `, { v: money(cf.netBenefit[H - 1] ?? 0) }, ' × ', { v: '12' }], result: out.kpis.runRateAnnualNetBenefit, unit: 'usd', alsoOn: card },
+    { key: 'r.rr', label: 'Stabilized annual net benefit', community: null, formula: [`month ${H} net × 12 = `, { v: money(cf.netBenefit[H - 1] ?? 0) }, ' × ', { v: '12' }], result: out.kpis.runRateAnnualNetBenefit, unit: 'usd', alsoOn: card },
   ];
   groups.push({ key: 'results', title: 'On this page', note: `Subscription pricing · ${out.roiCase} case`, rows: res });
 
