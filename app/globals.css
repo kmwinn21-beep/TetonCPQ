@@ -739,10 +739,14 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-unit-e { display: block; font-size: 10.5px; line-height: 1.4; color: #AEB5BE; margin-top: 5px; }
 @media (max-width: 640px) { .bc-unit-cards { grid-template-columns: 1fr; } }
 /* With the unit price cards the investment page runs taller: tighten it. */
-[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark { padding: 10px 14px 11px; }
-[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark > b { font-size: 25px; margin-top: 4px; }
-[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-e { font-size: 10px; margin-top: 3px; line-height: 1.35; }
-[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-f { margin-top: 3px; }
+[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark,
+[data-bc-page="pilot"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark { padding: 10px 14px 11px; }
+[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark > b,
+[data-bc-page="pilot"]:has(.bc-unit-cards) .bc-unit-cards .bc-dark > b { font-size: 25px; margin-top: 4px; }
+[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-e,
+[data-bc-page="pilot"]:has(.bc-unit-cards) .bc-unit-e { font-size: 10px; margin-top: 3px; line-height: 1.35; }
+[data-bc-page="scope"]:has(.bc-unit-cards) .bc-unit-f,
+[data-bc-page="pilot"]:has(.bc-unit-cards) .bc-unit-f { margin-top: 3px; }
 [data-bc-page="scope"]:has(.bc-unit-cards) .bc-inv { margin-top: 10px; }
 [data-bc-page="scope"]:has(.bc-unit-cards) .bc-inv td { padding-top: 5px; padding-bottom: 5px; }
 [data-bc-page="scope"]:has(.bc-unit-cards) .bc-inv tr.bc-inv-scope td { padding-top: 7px; padding-bottom: 7px; }
