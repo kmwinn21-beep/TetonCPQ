@@ -124,7 +124,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
       <div className="relative max-sm:w-full sm:ml-auto min-w-0">
         <div className="flex items-center gap-1 max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 sm:flex-wrap sm:justify-end" aria-label="Deal details status">
           {signedOn && (
-            <a href="#signed-agreement" className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-teton-pale-green px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#256B41] hover:underline" title="The signed agreement">
+            <a href="#signed-agreement" onClick={(e) => { const el = Array.from(document.querySelectorAll<HTMLElement>('[data-signed-agreement]')).find((x) => x.offsetParent !== null); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } }} className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-teton-pale-green px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#256B41] hover:underline" title="The signed agreement">
               ✍ Signed {new Date(`${signedOn.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
             </a>
           )}

@@ -533,6 +533,12 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
           </nav>
 
           <div className="relative space-y-4 min-w-0">
+            {/* Narrower screens (the right panel sits below the inputs): the signed agreement comes first. */}
+            {signing.data?.request?.status === 'completed' && (
+              <div className="xl:hidden">
+                <SignedAgreementCard sg={signing} quoteId={initial.quoteId} where="top" />
+              </div>
+            )}
             {/* Phones: Expand all on the left, and ☰ (jump to a section or panel card) on the right. */}
             <div className="flex items-center justify-end -mb-1">
               {/* Phones open one section at a time (as a sheet), so there's no Expand all there. */}
@@ -583,7 +589,11 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
             {/* The Communities editor panel renders here on wide screens, in place of the results. */}
             <div ref={setRailEl} className={railActive && railBeside ? '' : 'hidden'} />
             <div className={railActive && railBeside ? 'hidden' : 'space-y-4 rail-back'}>
-              <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
+              {signing.data?.request?.status === 'completed' && (
+                <div className="hidden xl:block">
+                  <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
+                </div>
+              )}
               {/* One card: the headline numbers, then a row per panel (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
               <div className="border-b border-[#F1EEE7]">

@@ -660,12 +660,13 @@ export function SigningCard({ sg, onOpen }: { sg: SigningHook; onOpen: () => voi
 }
 
 /** Right panel, first card, once signed: the signed copies. */
-export function SignedAgreementCard({ sg, quoteId }: { sg: SigningHook; quoteId: number }) {
+/** where: 'top' above the deal inputs (narrower screens, where the right panel sits below them), 'rail' in the right panel (wide screens). */
+export function SignedAgreementCard({ sg, quoteId, where = 'rail' }: { sg: SigningHook; quoteId: number; where?: 'top' | 'rail' }) {
   const r = sg.data?.request;
   if (!r || r.status !== 'completed') return null;
   const by = (side: 'prospect' | 'teton') => r.signers.filter((x) => x.side === side).map((x) => x.name).join(', ');
   return (
-    <div id="signed-agreement" className="scroll-mt-24 rounded-[14px] border border-[#CFE8D7] bg-[#F4FBF6] px-4 py-3.5 shadow-sm [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none]">
+    <div data-signed-agreement id={where === 'rail' ? 'signed-agreement' : 'signed-agreement-top'} className="scroll-mt-24 rounded-[14px] border border-[#CFE8D7] bg-[#F4FBF6] px-4 py-3.5 shadow-sm [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none]">
       <p className="text-[13.5px] font-semibold text-[#1F6B3A]">✓ Signed agreement · {day(r.completedAt)}</p>
       <div className="mt-1.5"><SignedFiles quoteId={quoteId} r={r} /></div>
       <p className="mt-1.5 text-[11.5px] text-teton-ui-gray">Signed by {by('prospect')} (the prospect) and {by('teton')} (Teton)</p>
