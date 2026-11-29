@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Signature with SignuDoc</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .dlg { max-width: 560px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .scrim { background: rgba(20,25,31,.42); border-radius: 14px; padding: 22px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .eb { font: 800 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: minmax(0,1fr); } }
+  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; font-size: 12px; color: var(--body); }
+  .opt b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt .ic { font-size: 16px; display: block; margin-bottom: 4px; }
+  .opt.dis { opacity: .55; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #F1EEE7; font-size: 12.5px; flex-wrap: wrap; }
+  .row:first-child { border-top: 0; }
+  .row b { flex: 1; min-width: 160px; }
+  .tg { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+  .tg.on { background: #E3F4E8; color: var(--green); } .tg.off { background: #F1EEE8; color: var(--muted); text-decoration: line-through; }
+  .warn { margin-top: 10px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .info { margin-top: 10px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; min-height: 36px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  /* email */
+  .mail { background: #F4F1EC; border-radius: 14px; overflow: hidden; color: #1E2228; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: #8A919C; }
+  .mh b { display: block; color: #1E2228; font-size: 13px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px; }
+  .logo { font: 700 14px Inter; } .e { font: 800 9px Inter; letter-spacing: 2px; text-transform: uppercase; color: #D9553F; margin: 12px 0 4px; }
+  .h { font: 600 17px/1.25 Inter; margin: 0; } .p { font: 400 12.5px/1.55 Inter; color: #4A5260; margin: 7px 0 0; }
+  .room { display: flex; gap: 10px; align-items: center; border: 1px solid #ECEEF1; border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 12px; }
+  .room i { width: 44px; height: 44px; border-radius: 9px; background: linear-gradient(135deg,#E8664A,#F2A595); flex: none; }
+  .room b { display: block; font-size: 13px; }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: #1E2228; color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .after { margin-top: 12px; background: #F6F7F9; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: #4A5260; }
+  /* prospect */
+  .pv { background: #fff; border-radius: 12px; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .pvtop { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #EFECE6; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; padding: 14px; background: var(--cream); }
+  .c { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12px; min-height: 90px; }
+  .c b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+<style>
+ .ws { background:#fff; color:var(--ink); border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ .wsh { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid #EFECE6; flex-wrap:wrap; font-size:13px; }
+ .wsh b { font-size:14px; flex:1; min-width:160px; }
+ .doc { display:flex; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid #F1EEE7; font-size:12.5px; flex-wrap:wrap; }
+ .doc b { flex:1; min-width:150px; font-size:13px; }
+ .ok { background:#E3F4E8; color:var(--green); } .wait { background:#FFF3D6; color:#7A4B00; } .now { background:#EEF5FE; color:var(--blue); }
+ .step { display:flex; gap:10px; align-items:flex-start; padding:8px 0; font-size:12.5px; }
+ .dot { width:22px; height:22px; border-radius:50%; flex:none; display:grid; place-items:center; font-size:11px; font-weight:700; }
+ .dot.d { background:#2E9A5B; color:#fff; } .dot.n { background:#F5B53F; color:#fff; } .dot.t { background:#E3E6EA; color:#5A6270; }
+ .frame { border:2px dashed #C9DBF5; border-radius:10px; background:#F7FAFE; padding:12px; font-size:12px; color:#1F4F96; }
+ .sigline { border-bottom:1.5px solid #1C2430; height:30px; width:180px; font-family:'Brush Script MT',cursive; font-size:22px; color:#1F3B73; }
+ .arch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+ @media (max-width:900px) { .arch { grid-template-columns:minmax(0,1fr); } }
+ .box { background:#1C1F24; border:1px solid #3A3E45; border-radius:12px; padding:14px; font-size:13px; line-height:1.55; color:#D3D6DA; }
+ .box h4 { margin:0 0 6px; color:#fff; font-size:14px; }
+ .box .tag { display:inline-block; border-radius:99px; padding:2px 8px; font-size:10.5px; font-weight:800; margin-left:6px; }
+ .rec { background:#1F6B3A; color:#E3F4E8; } .alt { background:#3A3E45; color:#C9CCD1; }
+ .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; font-size:12px; }
+ .flow span { background:#2B323B; border-radius:8px; padding:5px 9px; color:#fff; } .flow i { color:#8A919C; font-style:normal; }
+ table.st { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--cream); color:var(--ink); border-radius:12px; overflow:hidden; }
+ table.st th, table.st td { padding:9px 10px; border-bottom:1px solid #E7E2D9; text-align:left; vertical-align:top; }
+ table.st th { font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); background:#EFEAE1; }
+ .tblw { overflow-x:auto; border-radius:12px; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ code { background:rgba(127,127,127,.18); border-radius:4px; padding:0 4px; font-size:.92em; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="font-size:20px;margin:0 0 6px;color:#fff">Mock · E-signature in the agreement flow, with SignuDoc</h1>
+  <p class="intro"><b>SignuDoc</b> is an MIT-licensed, self-hosted e-signature app (Next.js, raw SQL on Postgres, Vercel Blob, Resend, Better Auth). It has an API (<code>/api/v1/envelopes</code>), signed webhooks (<code>envelope.completed</code>, <code>signer.signed</code>…), embedded signing in an iframe, PAdES-sealed PDFs, a hash-chained audit trail and an audit certificate. Today our agreement flow ends at <b>Mark final</b> → <b>Mark signed</b> by hand; this is where signing would plug in.</p>
+
+  <h2 class="sec">1 · Teton side: all documents final → "Send for signature"</h2>
+  <div class="pair">
+    <div class="ws">
+      <div class="wsh"><b>Agreement · Triple Crown Senior Living</b><span class="tg on">All documents final</span></div>
+      <div class="doc"><b>Order Form</b><span class="tg on">✓ Final</span><span class="muted" style="color:#6E737B">PDF ready</span></div>
+      <div class="doc"><b>Master Services Agreement</b><span class="tg on">✓ Final</span><span class="muted" style="color:#6E737B">PDF ready</span></div>
+      <div style="padding:12px 14px;border-top:1px solid #F1EEE7;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span style="flex:1;min-width:180px;font-size:12.5px;color:#3A3F47">Next: signatures. Signed copies and the certificate come back here, and the deal is marked won.</span>
+        <span class="btn line">Mark signed by hand</span><span class="btn dark">✍ Send for signature</span>
+      </div>
+    </div>
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Send for signature</h3>
+        <p class="sub">2 documents · signed in one envelope</p>
+        <div class="eb">Who signs, in order</div>
+        <div class="row"><span class="dot d" style="width:20px;height:20px">1</span><b>Dana Lee · VP Operations<br><small style="font-weight:400;color:#6E737B">dana@triplecrown.com · signatory from Deal details</small></b><span class="tg on">Prospect</span></div>
+        <div class="row"><span class="dot t" style="width:20px;height:20px">2</span><b>Kevin Winn · Teton<br><small style="font-weight:400;color:#6E737B">countersigns after Dana</small></b><span class="tg off" style="text-decoration:none">Teton</span></div>
+        <div class="eb">Where they sign</div>
+        <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="opt on"><b>In the deal room</b>Agreement tab, no extra email (embedded signing)</div>
+          <div class="opt"><b>By email</b>SignuDoc emails each signer a link</div>
+        </div>
+        <div class="eb">Signature fields</div>
+        <div class="info">A Teton signature page is added to the end of each document (name, title, date, signature for both sides), so fields are always in the same place, whatever the redlines did to page breaks.</div>
+        <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Send to Dana →</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">2 · Prospect side: signing inside the Agreement tab</h2>
+  <div class="pair">
+    <div class="pv">
+      <div class="pvtop"><b style="font-size:14px">● Teton</b><span class="tabs"><span>Proposal</span><span>Resources</span><span class="on">Agreement</span></span></div>
+      <div style="padding:14px;background:var(--cream)">
+        <p style="margin:0 0 8px;font-size:13px;color:#14191F"><b>Ready for your signature</b> · Order Form, Master Services Agreement</p>
+        <div class="frame">
+          <b>SignuDoc signing (iframe)</b><br>Consent to sign electronically → review both PDFs → sign.
+          <div style="margin-top:10px;background:#fff;border-radius:8px;padding:12px;color:#14191F">
+            <div style="font-size:11px;color:#6E737B">Signature · Triple Crown Senior Living</div>
+            <div class="sigline">Dana Lee</div>
+            <div style="font-size:11px;color:#6E737B;margin-top:4px">Dana Lee · VP Operations · Dec 3, 2026</div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">How it's wired</p>
+      <ol style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--body)">
+        <li>We create the envelope with <code>"delivery": "embedded"</code> (no SignuDoc emails).</li>
+        <li>When Dana opens the Agreement tab, our server asks SignuDoc for an <code>embed-link</code> for her (valid 15 min to open, 4 h to finish) and shows it in an iframe. Our origin is on SignuDoc's allowlist.</li>
+        <li>The iframe tells our page <code>signudoc:signed</code>; the tab switches to "Signed, waiting for Teton".</li>
+        <li>Kevin gets a "Ready for your countersignature" notification and signs the same way inside Teton.</li>
+      </ol>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · Back in Teton: status, activity, and done</h2>
+  <div class="pair">
+    <div class="ws">
+      <div class="wsh"><b>Signatures</b><span class="tg wait" style="border-radius:99px;padding:3px 9px;font-size:11px;font-weight:700">Waiting on Teton</span></div>
+      <div style="padding:6px 14px 12px">
+        <div class="step"><span class="dot d">✓</span><span>Sent to Dana Lee · Dec 2, 4:10 PM</span></div>
+        <div class="step"><span class="dot d">✓</span><span>Dana opened it · Dec 3, 9:02 AM</span></div>
+        <div class="step"><span class="dot d">✓</span><span>Dana signed · Dec 3, 9:14 AM</span></div>
+        <div class="step"><span class="dot n">2</span><span><b>Kevin Winn to countersign</b> · <a style="color:#1F5FB5;font-weight:600">Sign now</a></span></div>
+        <div class="step"><span class="dot t">✓</span><span class="muted" style="color:#6E737B">Completed: signed PDFs and certificate saved here, deal marked won</span></div>
+      </div>
+    </div>
+    <div class="ws">
+      <div class="wsh"><b>Completed</b><span class="tg on">✓ Signed Dec 3</span></div>
+      <div class="doc"><b>Order Form (signed).pdf</b><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div class="doc"><b>Master Services Agreement (signed).pdf</b><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div class="doc"><b>Audit certificate.pdf</b><span class="muted" style="color:#6E737B">who, when, IP, document hashes</span><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div style="padding:10px 14px;border-top:1px solid #F1EEE7;font-size:12px;color:#256B41;background:#F5FBF7">Deal marked <b>won</b> (the Content library counts it), the prospect's Agreement tab shows the signed copies, and the "Fully signed" email goes out.</div>
+    </div>
+  </div>
+  <p class="intro" style="margin-top:10px;font-size:13px">Every status above comes from SignuDoc's webhooks (<code>signer.viewed</code>, <code>signer.signed</code>, <code>envelope.completed</code>, <code>declined</code>, <code>expired</code>) posted to a new Teton endpoint, checked with its signing secret, and recorded in the agreement's Activity panel. On <code>envelope.completed</code> we download <code>/files/signed</code> and <code>/files/certificate</code> into our own storage (R2), so Teton keeps the record even if SignuDoc is ever retired.</p>
+
+  <h2 class="sec">4 · Two ways to set it up</h2>
+  <div class="arch">
+    <div class="box">
+      <h4>A · Run SignuDoc next to Teton <span class="tag rec">Recommended</span></h4>
+      <div class="flow"><span>Teton (Turso, R2)</span><i>→ API + webhooks →</i><span>SignuDoc (its own Vercel project)</span></div>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>Deploy it as its own Vercel project (e.g. <code>sign.teton.ai</code>), unchanged, so its update workflow keeps working.</li>
+        <li>It keeps <b>its own Postgres</b> (Neon free plan). That database only holds envelopes, signers and audit rows; Teton's data stays in Turso.</li>
+        <li>Teton talks to it with one API key (<code>sdk_…</code>, kept in Vercel env vars like your Turso token) and one webhook secret.</li>
+        <li>Reps never log in to SignuDoc for normal deals; an admin uses it for settings.</li>
+        <li>Work on our side: a "Send for signature" dialog, the embedded tab, a webhook endpoint, saving the signed files. Roughly the size of the agreement-request feature.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>B · Build signing into Teton itself <span class="tag alt">Bigger</span></h4>
+      <div class="flow"><span>Teton (Turso, R2) with signing pages</span></div>
+      <ul style="margin:6px 0 0;padding-left:18px">
+        <li>MIT lets us borrow SignuDoc's approach and code (field placement, consent text, audit hash chain, PAdES sealing with <code>pdf-lib</code> + <code>@signpdf</code>), rewritten onto our stack.</li>
+        <li>One app, one login, one database, R2 for files; nothing extra to host.</li>
+        <li>But we'd own the legally sensitive parts (consent records, audit trail, sealing, certificate) and their upkeep, with no upstream fixes.</li>
+        <li>Several times the work of A.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="sec">5 · Your stack instead of theirs</h2>
+  <div class="tblw">
+    <table class="st">
+      <thead><tr><th>Piece</th><th>SignuDoc expects</th><th>Teton uses</th><th>What to do</th></tr></thead>
+      <tbody>
+        <tr><td><b>Hosting</b></td><td>Vercel</td><td>Vercel</td><td>Same. Their docs say a business needs a Vercel Pro plan (Hobby is personal use only).</td></tr>
+        <tr><td><b>Email</b></td><td>Resend</td><td>Resend</td><td>Same provider: reuse your Resend account with its own sending address (e.g. <code>notifications@sign.teton.ai</code>), or turn its emails off with embedded signing.</td></tr>
+        <tr><td><b>Database</b></td><td>Postgres only (Neon, Supabase, any 15+), raw SQL through <code>pg</code>, Postgres migrations</td><td>Turso (libsql / SQLite)</td><td><b>Keep Postgres for SignuDoc</b> (option A). Moving it to Turso means rewriting its whole data layer, migrations and auth storage, and losing upstream updates. Turso can't host a Postgres database, so "one vendor" only happens with option B.</td></tr>
+        <tr><td><b>File storage</b></td><td>Vercel Blob (private) or local disk</td><td>Cloudflare R2</td><td>Two choices: <b>use Vercel Blob for SignuDoc</b> (simplest; we copy finished PDFs into R2 anyway), or <b>fork it and add an R2 driver</b>. R2 speaks the S3 API, and Teton already signs R2 URLs (<code>lib/storage/r2.ts</code>), so a third driver beside "blob" and "local" is a modest change. It makes upstream updates harder to merge.</td></tr>
+        <tr><td><b>Auth</b></td><td>Better Auth (own logins; OIDC SSO optional)</td><td>Teton's own logins</td><td>Not needed day to day: Teton uses an API key. Admins keep a SignuDoc login.</td></tr>
+        <tr><td><b>Seal certificate</b></td><td>Self-signed by default (PDF readers show "validity unknown")</td><td>n/a</td><td>For a trusted seal in Acrobat, buy a document-signing certificate and set <code>SEAL_P12_BASE64</code> / <code>SEAL_P12_PASSWORD</code>; add <code>SEAL_TIMESTAMP_URL</code> for long-term validity.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="note">
+    <h3>Things to know before choosing</h3>
+    <ul>
+      <li><b>PDF only.</b> SignuDoc signs PDFs (20 MB, no encrypted files). Our agreement rounds are Word files, so the final step needs a PDF: simplest is the rep uploading "Final PDF" when marking a document final; converting .docx automatically needs a conversion service (LibreOffice doesn't run on Vercel functions).</li>
+      <li><b>Signature placement.</b> The API places fields by page and position. Because redlines move page breaks, appending a standard Teton signature page (made with <code>pdf-lib</code>) keeps fields in a known place. SignuDoc templates help only for documents that never change.</li>
+      <li><b>Legal footing.</b> Its docs say it's designed for ESIGN, UETA and eIDAS simple e-signatures (not legal advice), not for qualified signatures without a paid provider, and not built for HIPAA. Commercial agreements are the intended use; worth a quick check with your counsel.</li>
+      <li><b>Missed webhooks</b> are retried when SignuDoc next gets traffic or by its daily retry job (once a day on Vercel Hobby; Pro allows it to run more often). We'd also poll an envelope's status when someone opens the agreement, so nothing waits on a missed webhook.</li>
+      <li><b>Maturity.</b> Version 0.9.x; the advanced (eIDAS provider) signing is untested against live services by their own account. Simple signatures are the core, well-trodden path.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Option A (SignuDoc beside Teton) or B (built into Teton)?</b> I'd start with A.</li>
+      <li><b>Storage for SignuDoc:</b> Vercel Blob (no fork; finished files copied into R2), or fork and add an R2 driver?</li>
+      <li><b>Where prospects sign:</b> embedded in the Agreement tab (shown), by email, or offer both?</li>
+      <li><b>Teton countersignature:</b> always the deal owner, a fixed signer (e.g. an executive), or chosen per deal?</li>
+      <li><b>Final PDFs:</b> rep uploads a PDF when marking final, or pay for automatic Word → PDF conversion?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
