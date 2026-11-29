@@ -10,6 +10,7 @@ import { LineupContext } from './LineupContext';
 import Link from 'next/link';
 import { AgreementButton } from '@/components/agreement/AgreementButton';
 import { SignedAgreementCard, SigningAlert, SigningCard, useSigning } from '@/components/agreement/Signing';
+import { FinalPdfsBanner } from '@/components/agreement/FinalPdfs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -43,7 +44,7 @@ import { revealInvalidSections, SectionsProvider, useSections } from '@/componen
 import { Collapse, ReadOnlyContext, SectionGroup } from '@/components/form/fields';
 import { usePersistedOpen } from '@/components/Sidebar';
 import { canAutoFocus } from '@/lib/client/focus';
-import { DealLinkButtons } from './DealLinkButtons';
+import { DealRoomTile } from './DealLinkButtons';
 import { DealNavigator, PageDots } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
@@ -367,6 +368,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   const router = useRouter();
   // E-signature: the header pill, the violet banner and the right-panel cards share one state.
   const signing = useSigning(initial.quoteId);
+  // Bumped when the final PDFs banner marks a document final, so the header's Agreement pill re-reads.
+  const [agreementRefresh, setAgreementRefresh] = useState(0);
   const openAgreement = () => router.replace(`/quotes/${initial.quoteId}?agreement=1`, { scroll: false });
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
@@ -426,8 +429,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                 <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
               </button>
             )}
-            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} />
-            <DealLinkButtons quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
             {!noteOpen && (
               <>
                 {pending.length > 0 && (
@@ -483,6 +484,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
         <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
+        <FinalPdfsBanner sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} place="deal" onChanged={() => setAgreementRefresh((n) => n + 1)} />
 
         {/* The inputs and the right panel share the room 1.75 : 1, so both widen when the menus collapse. */}
         <div
@@ -532,14 +534,21 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
 
           <div className="relative space-y-4 min-w-0">
             {/* Phones: Expand all on the left, and ☰ (jump to a section or panel card) on the right. */}
-            <div className="flex items-center justify-between sm:justify-end -mb-1">
-              <button type="button" className="btn-ghost max-sm:-ml-2" onClick={() => sections.setAll(!sections.allOpen)} aria-label={sections.allOpen ? 'Collapse all sections' : 'Expand all sections'}>
+            <div className="flex items-center justify-end -mb-1">
+              {/* Phones open one section at a time (as a sheet), so there's no Expand all there. */}
+              <button type="button" className="btn-ghost max-sm:hidden" onClick={() => sections.setAll(!sections.allOpen)} aria-label={sections.allOpen ? 'Collapse all sections' : 'Expand all sections'}>
                 {sections.allOpen ? 'Collapse all' : 'Expand all'}
               </button>
               <SectionsMenu
                 inputs={NAV}
                 assumptions={ASSUMPTIONS_NAV}
                 onInput={(id, inGroup) => {
+                  // Phones: the section opens as a sheet, so there's nothing to scroll to.
+                  if (window.matchMedia('(max-width: 639px)').matches) {
+                    if (inGroup) sections.setOpen('assumptions', true);
+                    sections.openOnly(id);
+                    return;
+                  }
                   sections.setOpen(id, true);
                   if (inGroup) sections.setOpen('assumptions', true);
                   // Wait for the Assumptions group to expand when it was closed.
@@ -582,7 +591,14 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </div>
               <CollaboratorsPanel />
               <SigningCard sg={signing} onOpen={openAgreement} />
-              <DealDetailsPanel signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
+              <DealDetailsPanel
+                tiles={
+                  <>
+                    <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
+                    <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
+                  </>
+                }
+                signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
               <FloorPlansPanel />
               <TasksPanel quoteId={initial.quoteId} />
               <NotificationsPanel />

@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Final PDFs Banner</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; --amber:#8A5A00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .note { color: #C9CCD1; font-size: 13px; line-height: 1.55; max-width: 900px; margin: 10px 0 0; }
+  .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.good { color: #8FD3A6; } .lab.bad { color: #F2A595; }
+
+  /* The workspace */
+  .ws { background: var(--cream); color: var(--ink); border-radius: 14px; overflow: hidden; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .top { background: var(--ink); color: #fff; padding: 12px 18px; display: flex; align-items: center; gap: 10px; }
+  .top b { font-size: 14.5px; display: block; } .top small { color: #9AA3AE; font-size: 12px; }
+  .top .sp { flex: 1; }
+  .top .done { background: #fff; color: var(--ink); border-radius: 8px; font: 700 12.5px Inter; padding: 7px 13px; }
+  .bar { display: flex; align-items: center; gap: 8px; padding: 9px 18px; background: #FBF9F5; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 3px; background: #EFEBE3; border-radius: 10px; padding: 3px; }
+  .tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); }
+  .tab.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.06); }
+  .dot { width: 7px; height: 7px; border-radius: 99px; background: var(--green); }
+  .fin { font-size: 10.5px; font-weight: 700; color: var(--green); background: #E3F4E8; border-radius: 99px; padding: 1px 6px; }
+  .bar .sp { flex: 1; }
+  .ghostbtn { border: 1px solid var(--line); background: #fff; border-radius: 8px; font: 600 12px Inter; padding: 7px 10px; color: var(--ink); }
+
+  /* The banner */
+  .ban { margin: 14px 18px 0; border-radius: 14px; border: 1px solid #DCD3F3; background: #F6F3FD; padding: 13px 14px; }
+  .ban.ready { border-color: #CFE8D7; background: #F4FBF6; }
+  .ban .hd { display: flex; align-items: flex-start; gap: 10px; flex-wrap: wrap; }
+  .ban .ic { width: 34px; height: 34px; border-radius: 99px; background: #EEE9FB; color: var(--violet); display: grid; place-items: center; font-size: 15px; flex-shrink: 0; }
+  .ban.ready .ic { background: #E3F4E8; color: var(--green); }
+  .ban .tx { flex: 1; min-width: 220px; }
+  .ban .tx b { display: block; font-size: 13.5px; color: #3E2A7A; }
+  .ban.ready .tx b { color: var(--green); }
+  .ban .tx span { font-size: 12px; color: var(--body); }
+  .ban .count { font-size: 11.5px; font-weight: 700; color: var(--violet); background: #fff; border-radius: 99px; padding: 3px 9px; white-space: nowrap; }
+  .slots { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 8px; margin-top: 11px; }
+  .slot { border-radius: 11px; padding: 9px 10px; display: flex; align-items: center; gap: 9px; min-height: 58px; font-size: 12px; }
+  .slot.empty { border: 1.5px dashed #B9A9E8; background: #fff; }
+  .slot.over { border: 1.5px dashed var(--violet); background: #EEE9FB; }
+  .slot.got { border: 1px solid #CFE8D7; background: #fff; }
+  .slot.up { border: 1px solid #DCD3F3; background: #fff; }
+  .slot .pdf { width: 30px; height: 30px; border-radius: 7px; background: #FDECEA; color: #B23A26; font: 800 9px Inter; display: grid; place-items: center; flex-shrink: 0; }
+  .slot.empty .pdf, .slot.over .pdf { background: #F1EEFB; color: var(--violet); font-size: 14px; }
+  .slot .mid { flex: 1; min-width: 0; }
+  .slot .mid b { display: block; font-size: 12.5px; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .mid small { display: block; color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .slot .mid small.ok { color: var(--green); }
+  .prog { height: 4px; border-radius: 99px; background: #EEE9FB; margin-top: 5px; overflow: hidden; }
+  .prog i { display: block; height: 100%; width: 62%; background: var(--violet); border-radius: 99px; }
+  .sbtn { border: 0; border-radius: 8px; font: 700 12px Inter; padding: 8px 11px; min-height: 36px; white-space: nowrap; }
+  .sbtn.v { background: var(--violet); color: #fff; }
+  .sbtn.l { background: none; color: var(--body); }
+  .sbtn.g { background: var(--violet); color: #fff; padding: 9px 14px; }
+  .foot { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; font-size: 11.5px; color: var(--muted); }
+  .foot .sp { flex: 1; }
+  .send { background: var(--violet); color: #fff; border: 0; border-radius: 9px; font: 700 12.5px Inter; padding: 9px 14px; min-height: 38px; }
+  .send.dis { opacity: .4; }
+
+  /* The page under it (faded) */
+  .body { display: grid; grid-template-columns: 210px minmax(0,1fr) 260px; gap: 14px; padding: 14px 18px 18px; opacity: .55; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 12px; color: var(--body); }
+  .card b { color: var(--ink); display: block; font-size: 12.5px; }
+  .doc { background: #fff; border-radius: 12px; min-height: 150px; padding: 18px 22px; font: 12.5px Georgia, serif; color: #333; }
+  .doc h4 { text-align: center; letter-spacing: 1.5px; font: 600 12px Inter; margin: 0 0 10px; }
+  .eb { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 0 0 6px; }
+  .col { display: flex; flex-direction: column; gap: 8px; }
+  @media (max-width: 860px) { .body { grid-template-columns: minmax(0,1fr); } .body .hide-m { display: none; } }
+
+  /* Phone */
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; }
+  .phone .top { padding: 10px 12px; } .phone .bar { padding: 8px 12px; }
+  .phone .ban { margin: 10px 10px 12px; }
+  .phone .slots { grid-template-columns: minmax(0,1fr); }
+
+  .decide { margin-top: 12px; background: #33363D; border-radius: 12px; padding: 14px 16px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .decide ol { margin: 6px 0 0; padding-left: 20px; } .decide li { margin: 4px 0; }
+  .decide b { color: #fff; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Final PDFs in one place</h1>
+  <p class="intro">Today each document's final PDF is added from that document's own page, so with two documents you click into the MSA, upload, switch to the Order Form, upload. Here, <b>once every needed document is final</b>, a banner sits at the top of the agreement workspace (under the document tabs, the same on every document's page) with <b>one slot per document</b>. Drop or pick each PDF there, then <b>Send for signature</b> right from the banner.</p>
+
+  <h2 class="sec">1 · Both documents final, no PDFs yet</h2>
+  <div class="ws">
+    <div class="top"><div><b>Agreement · Master Services Agreement</b><small>Dial Senior Living · All documents final</small></div><span class="sp"></span><span class="done">Done</span></div>
+    <div class="bar">
+      <span class="tabs"><span class="tab on"><i class="dot"></i>MSA <span class="fin">✓ Final</span></span><span class="tab"><i class="dot"></i>Order Form <span class="fin">✓ Final</span></span></span>
+      <span class="sp"></span><span class="ghostbtn">◷ Activity</span><span class="ghostbtn">✉ Test email</span>
+    </div>
+    <div class="ban">
+      <div class="hd">
+        <span class="ic">⤒</span>
+        <div class="tx"><b>Both documents are final: add their PDFs to send for signature</b><span>Export each from its clean Word file (File → Save as PDF) so it matches word for word. Teton adds the signature page.</span></div>
+        <span class="count">0 of 2 PDFs</span>
+      </div>
+      <div class="slots">
+        <div class="slot empty"><span class="pdf">⤒</span><div class="mid"><b>Master Services Agreement</b><small>Drop the PDF here, or pick it</small></div><button class="sbtn v">Add PDF</button></div>
+        <div class="slot empty"><span class="pdf">⤒</span><div class="mid"><b>Order Form</b><small>Drop the PDF here, or pick it</small></div><button class="sbtn v">Add PDF</button></div>
+      </div>
+      <div class="foot"><span>PDF only · up to 20 MB each · or drop both at once: Teton matches them by file name and asks if unsure</span><span class="sp"></span><button class="send dis">✍ Send for signature…</button></div>
+    </div>
+    <div class="body">
+      <div class="col hide-m"><p class="eb">Rounds · MSA</p><div class="card"><b>Round 1 · Teton</b>Kevin Winn · Nov 29</div><p class="eb">People</p><div class="card"><b>1 with agreement access</b>Ashley Winn</div></div>
+      <div class="doc"><h4>MASTER SERVICES AGREEMENT</h4>2. Term. The initial term is thirty-six (36) months…</div>
+      <div class="col hide-m"><div class="card" style="background:#F4FBF6;border-color:#CFE8D7"><b style="color:var(--green)">✓ MSA is final</b>Final .docx · Reopen</div><div class="card"><b>The whole agreement</b>MSA ✓ Final · Order Form ✓ Final</div></div>
+    </div>
+  </div>
+  <p class="note">The banner shows on <b>every</b> document's page (it's about the whole agreement), so it doesn't matter which tab you're on. The per-document box on the right keeps the Final .docx and Reopen, and just says "PDF added ✓" or "PDF: add it in the banner above".</p>
+
+  <h2 class="sec">2 · Adding them: one done, one uploading, drag over a slot</h2>
+  <div class="ws">
+    <div class="top"><div><b>Agreement · Order Form</b><small>Dial Senior Living · All documents final</small></div><span class="sp"></span><span class="done">Done</span></div>
+    <div class="bar"><span class="tabs"><span class="tab"><i class="dot"></i>MSA <span class="fin">✓ Final</span></span><span class="tab on"><i class="dot"></i>Order Form <span class="fin">✓ Final</span></span></span><span class="sp"></span></div>
+    <div class="ban">
+      <div class="hd"><span class="ic">⤒</span><div class="tx"><b>Both documents are final: add their PDFs to send for signature</b><span>One to go.</span></div><span class="count">1 of 2 PDFs</span></div>
+      <div class="slots">
+        <div class="slot got"><span class="pdf">PDF</span><div class="mid"><b>Master Services Agreement</b><small class="ok">✓ MSA - Dial - final.pdf · 14 pages · 412 KB</small></div><button class="sbtn l">View</button><button class="sbtn l">Replace</button></div>
+        <div class="slot up"><span class="pdf">PDF</span><div class="mid"><b>Order Form</b><small>Order Form - Dial.pdf · uploading 62%</small><div class="prog"><i></i></div></div><button class="sbtn l">Cancel</button></div>
+      </div>
+      <div class="foot"><span>Replacing a PDF is fine until it's sent for signature.</span><span class="sp"></span><button class="send dis">✍ Send for signature…</button></div>
+    </div>
+  </div>
+  <div class="two" style="margin-top:12px">
+    <div>
+      <p class="lab">Dragging a file over a slot</p>
+      <div class="ws" style="padding:12px">
+        <div class="slot over"><span class="pdf">⤒</span><div class="mid"><b>Order Form</b><small style="color:var(--violet)">Drop to add it as the Order Form PDF</small></div></div>
+      </div>
+    </div>
+    <div>
+      <p class="lab bad">Wrong file</p>
+      <div class="ws" style="padding:12px">
+        <div class="slot empty" style="border-color:#E8A08F;background:#FDF5F3"><span class="pdf" style="background:#FDE3DD;color:#B23A26">!</span><div class="mid"><b>Order Form</b><small style="color:#B23A26">“Order Form.docx” isn’t a PDF. Save it as PDF first.</small></div><button class="sbtn v">Try again</button></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · Every PDF added: the banner turns into "Ready for signatures"</h2>
+  <div class="ws">
+    <div class="top"><div><b>Agreement · Master Services Agreement</b><small>Dial Senior Living · All documents final</small></div><span class="sp"></span><span class="done">Done</span></div>
+    <div class="bar"><span class="tabs"><span class="tab on"><i class="dot"></i>MSA <span class="fin">✓ Final</span></span><span class="tab"><i class="dot"></i>Order Form <span class="fin">✓ Final</span></span></span><span class="sp"></span></div>
+    <div class="ban ready">
+      <div class="hd"><span class="ic">✓</span><div class="tx"><b>Ready for signatures</b><span>Both final PDFs are in. Send them together, in one signing session.</span></div><button class="sbtn g">✍ Send for signature…</button></div>
+      <div class="slots">
+        <div class="slot got"><span class="pdf">PDF</span><div class="mid"><b>Master Services Agreement</b><small class="ok">✓ MSA - Dial - final.pdf · 14 pages</small></div><button class="sbtn l">Replace</button></div>
+        <div class="slot got"><span class="pdf">PDF</span><div class="mid"><b>Order Form</b><small class="ok">✓ Order Form - Dial.pdf · 3 pages</small></div><button class="sbtn l">Replace</button></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">After sending, the banner becomes the signing status line (<b>Out for signature · 0 of 2 signed</b> · Remind · Open), the same one as the Signatures box, and the PDFs lock. If you don't have "Send for signature", the button reads "Someone with Send for signature sends it" and you can still add the PDFs.</p>
+
+  <h2 class="sec">4 · Phone</h2>
+  <div class="phone">
+    <div class="top"><div><b style="font-size:13.5px">Agreement · MSA</b><small>All documents final</small></div><span class="sp"></span><span class="done">Done</span></div>
+    <div class="bar"><span class="tabs"><span class="tab on"><i class="dot"></i>MSA</span><span class="tab"><i class="dot"></i>Order Form</span></span></div>
+    <div class="ban">
+      <div class="hd"><span class="ic">⤒</span><div class="tx" style="min-width:0"><b>Add the final PDFs</b><span>Both documents are final.</span></div><span class="count">1 of 2</span></div>
+      <div class="slots">
+        <div class="slot got"><span class="pdf">PDF</span><div class="mid"><b>Master Services Agreement</b><small class="ok">✓ MSA - Dial - final.pdf</small></div><button class="sbtn l">Replace</button></div>
+        <div class="slot empty"><span class="pdf">⤒</span><div class="mid"><b>Order Form</b><small>Tap to pick the PDF</small></div><button class="sbtn v">Add</button></div>
+      </div>
+      <div class="foot"><button class="send dis" style="width:100%">✍ Send for signature…</button></div>
+    </div>
+  </div>
+
+  <h2 class="sec">To decide</h2>
+  <div class="decide">
+    <ol>
+      <li><b>When does the banner appear?</b> (a) only once <b>every</b> needed document is final (as mocked), or (b) as soon as <b>any</b> document is final, with the not-yet-final ones shown greyed (“Order Form · not final yet”) so PDFs can go in as each one finishes.</li>
+      <li><b>Drop both at once?</b> One drop zone that takes several PDFs and matches them to documents by file name (asking when it can't tell), on top of the per-document slots. Or keep it to one slot per document.</li>
+      <li><b>The per-document box on the right:</b> keep its own "Add the final PDF" too (two ways to do the same thing), or show only the PDF's status there and point to the banner (as mocked).</li>
+      <li><b>Deal page too?</b> The same "Add the final PDFs" slots in the deal page's Agreement banner, so it can be done without opening the workspace. Or keep it in the workspace only.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

@@ -7,7 +7,7 @@
  * preview). Anyone on the deal adds, assigns and completes; the creator or an admin edits and deletes.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { Person } from '@/lib/data/planNotes';
 import type { Priority, Task } from '@/lib/data/tasks';
@@ -196,7 +196,7 @@ export function TasksPanel({ quoteId }: { quoteId: number }) {
           </button>
         )}
       </div>
-      <Collapse open={open} id="tasks-body">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="tasks-body" title="Tasks" headerExtra={canWork && !form ? <button type="button" className="btn-secondary py-1.5 px-2.5 text-xs whitespace-nowrap" onClick={startNew}>+ Task</button> : null}>
         <div className="pt-3">
           <Collapse open={!!form}>
             {form && (
@@ -287,7 +287,7 @@ export function TasksPanel({ quoteId }: { quoteId: number }) {
             })}
           </ul>
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }

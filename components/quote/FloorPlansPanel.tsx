@@ -7,7 +7,7 @@
  */
 import { useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { normalizeRoomTypes } from '@/lib/quote/roomTypes';
 import { count } from '@/lib/format';
@@ -43,7 +43,7 @@ export function FloorPlansPanel() {
           {withPlan} of {communities.length} {communities.length === 1 ? 'community' : 'communities'}
         </span>
       </button>
-      <Collapse open={open} id="floor-plans-panel">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="floor-plans-panel" title="Floor Plans">
         <ul className="pt-2 divide-y divide-teton-off-white">
           {communities.map((c, i) => (
             <CommunityRow key={c.id} id={c.id} name={c.name || `Community ${i + 1}`} place={[c.city, c.market].filter(Boolean).join(', ')} plans={fp.plans.filter((p) => p.communityId === c.id)} tagged={tagged} canUpload={canUpload} />
@@ -54,7 +54,7 @@ export function FloorPlansPanel() {
             {count(totalTagged)} room{totalTagged === 1 ? '' : 's'} tagged across {fp.plans.length} plan{fp.plans.length === 1 ? '' : 's'}
           </p>
         )}
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }

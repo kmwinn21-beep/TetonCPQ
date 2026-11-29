@@ -8,6 +8,7 @@
  * a switcher on top; each moves on its own. After Teton responds, a summary lists what it did with their changes.
  */
 import { ProspectSigning } from './ProspectSigning';
+import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
@@ -274,7 +275,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
                 return c ? <ChangeCard bare c={c} n={k + 1} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canComment={canComment} act={act} busy={busy} /> : null;
               }}
             />
-            <div data-rail className="flex flex-col gap-2.5 max-lg:order-first lg:sticky lg:top-[72px] lg:self-start lg:max-h-[calc(100vh-90px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
+            <ScrollPanel label="Changes and comments" className="max-lg:order-first lg:sticky lg:top-[72px] lg:self-start" innerClassName="flex flex-col gap-2.5 lg:max-h-[calc(100vh-90px)] lg:overflow-y-auto lg:overscroll-contain">
               {answered && round.id === last?.id && <TetonDid answered={answered} edits={last.changes.length} notes={notes} />}
               {changesOf(round).map((c, k) => (
                 <ChangeCard key={c.id} c={c} n={k + 1} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canComment={canComment} act={act} busy={busy} />
@@ -284,7 +285,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
                 {notes.filter((n) => n.roundId === round.id && n.changeId == null).map((n) => <NoteBubble key={n.id} n={n} />)}
                 {canComment ? <Composer onSend={(body) => act({ action: 'note', roundId: round.id, body })} busy={busy} /> : <p className="text-[12px] text-teton-ui-gray">No comments.</p>}
               </div>
-            </div>
+            </ScrollPanel>
           </div>
         )}
       </main>

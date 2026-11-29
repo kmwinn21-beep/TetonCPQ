@@ -24,16 +24,24 @@ export const ADMIN_NAV = [
 ];
 
 /** Collapsed (icons only) or open, remembered per browser; collapsed by default. */
-export function usePersistedOpen(key: string, fallback = false) {
+/**
+ * Open/closed, remembered in the browser. phoneClosed: on phones (under 640px) it starts closed and isn't remembered
+ * there (the deal page's panels open as sheets on phones, so one remembered open would pop up on every visit).
+ */
+export function usePersistedOpen(key: string, fallback = false, opts: { phoneClosed?: boolean } = {}) {
   const [open, setOpen] = useState(fallback);
+  const phone = () => !!opts.phoneClosed && window.matchMedia('(max-width: 639px)').matches;
   useEffect(() => {
+    if (phone()) return setOpen(false);
     try {
       const v = localStorage.getItem(key);
-      if (v != null) setOpen(v === '1');
+      setOpen(v != null ? v === '1' : fallback);
     } catch {}
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key]);
   const set = (v: boolean) => {
     setOpen(v);
+    if (phone()) return;
     try {
       localStorage.setItem(key, v ? '1' : '0');
     } catch {}

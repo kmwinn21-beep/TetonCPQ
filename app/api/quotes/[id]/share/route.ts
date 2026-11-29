@@ -34,7 +34,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // The version the deal room reads floor plans from: the link's, else the latest saved one, else the draft.
     const rv = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? ORDER BY CASE WHEN status = 'draft' THEN 1 ELSE 0 END, id DESC LIMIT 1", args: [q] });
     const roomVersionId = link?.versionId ?? (rv.rows.length ? Number(rv.rows[0].id) : null);
-    return NextResponse.json({ link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
+    // When someone on the prospect's side last opened the link (for the deal page's Deal Room tile).
+    const seen = link ? await db.execute({ sql: 'SELECT MAX(COALESCE(last_seen_at, last_opened_at)) AS at FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.token = ?', args: [link.token] }) : null;
+    const lastOpened = seen?.rows[0]?.at == null ? null : String(seen.rows[0].at);
+    return NextResponse.json({ lastOpened, link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

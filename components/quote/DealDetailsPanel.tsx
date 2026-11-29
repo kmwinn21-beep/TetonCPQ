@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Right panel: Deal Details. The operator's legal entity, geography, HubSpot deal link (required), signatories and
+ * Right panel: Deal Details. (Titled "Deal": it also holds the Deal Room and Agreement tiles.) The operator's legal entity, geography, HubSpot deal link (required), signatories and
  * projected close date — one set for the deal. Empty: a form. Saved: a card with Edit (the whole form) and any
  * value editable in place (Enter or clicking away saves, Esc cancels). Read-only without Edit Inputs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { defaultCloseDate, EMAIL, GEOGRAPHIES, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
@@ -63,7 +63,7 @@ function StatusPills({ d, days }: { d: DealDetails; days: number | null }) {
 }
 const label = 'block text-[10px] font-semibold uppercase tracking-wider text-teton-ui-gray mt-2.5 mb-1';
 
-export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null }) {
+export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null, tiles }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null; /** Deal Room and Agreement: always shown, under the title. */ tiles?: React.ReactNode }) {
   const acc = useAccess();
   const canEdit = acc.inputs;
   const [open, setOpen] = useState(false);
@@ -99,13 +99,13 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
   const d = details;
   const days = d ? daysTo(d.closeDate) : null;
   return (
-    <section className="card" aria-label="Deal details" id={panelElId('deal-details')}>
+    <section className="card" aria-label="Deal" id={panelElId('deal-details')}>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
       <button type="button" className="flex flex-1 sm:flex-none min-w-0 items-center gap-2 text-left" aria-expanded={open} aria-controls="deal-details" onClick={() => setOpen((o) => !o)}>
         <svg className={`w-4 h-4 flex-shrink-0 text-teton-ui-gray transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
           <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
         </svg>
-        <h2 className="text-sm font-semibold whitespace-nowrap">Deal Details</h2>
+        <h2 className="text-sm font-semibold whitespace-nowrap">Deal</h2>
         {prospectUpdated && (
           <span className="inline-flex items-center gap-1 rounded-full bg-[#FDE3DD] px-2 py-0.5 text-[10.5px] font-bold text-[#B23A26] whitespace-nowrap drawer-in" title="The prospect changed these details when they asked for the agreement">
             <span className="w-[7px] h-[7px] rounded-full bg-[#E5484D] animate-[agPulse_1.6s_ease-out_infinite] motion-reduce:animate-none" aria-hidden="true" />
@@ -133,7 +133,9 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
         <span className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white" aria-hidden="true" />
       </div>
       </div>
-      <Collapse open={open} id="deal-details">
+      {/* Deal Room first, then Agreement, one under the other: shown whether the card is open or not. */}
+      {tiles && <div className="mt-2.5 grid grid-cols-1 gap-2">{tiles}</div>}
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="deal-details" title="Deal">
         <div className="pt-2">
           {!d && !canEdit ? (
             <p className="text-sm text-teton-ui-gray">No deal details yet.</p>
@@ -211,7 +213,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
             </>
           )}
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }

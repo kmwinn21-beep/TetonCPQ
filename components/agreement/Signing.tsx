@@ -15,6 +15,7 @@ import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
 import { uploadTo } from '@/lib/resources/upload';
+import { dismissBtn, useDismiss } from '@/components/quote/useDismiss';
 import type { RequestView, SignerView, SigningView } from '@/lib/data/esign';
 
 export interface Defaults {
@@ -578,18 +579,24 @@ export function SigningAlert({ sg, quoteId, dealName, onOpen }: { sg: SigningHoo
   const [sending, setSending] = useState(false);
   const s = sg.data;
   const r = s?.request;
+  // The green "signed" line can be closed.
+  const done = useDismiss(r?.status === 'completed' ? `esign-signed:${r.id}` : null);
   if (!s || !r || s.mode === 'off') return null;
   const completedAgo = r.completedAt ? Date.now() - Date.parse(`${r.completedAt.replace(' ', 'T')}Z`) : Infinity;
   if (r.status === 'voided' || (r.status === 'completed' && completedAgo > 5 * 86400000)) return null;
   const myTurn = r.status === 'sent' && r.prospectDone && r.countersigner?.id === s.me;
   const waiting = r.signers.filter((x) => x.side === 'prospect' && x.status !== 'signed');
   const signedP = r.signers.filter((x) => x.side === 'prospect' && x.status === 'signed');
+  if (r.status === 'completed' && done.hidden) return null;
   if (r.status === 'completed')
     return (
-      <div className="mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#CFE8D7] bg-[#F4FBF6] px-4 py-2.5 text-[13px] [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none]">
+      <div className={`mb-4 flex flex-wrap items-center gap-2 rounded-xl border border-[#CFE8D7] bg-[#F4FBF6] px-4 py-2 text-[13px] ${done.leaving ? 'drawer-out' : 'drawer-in'}`}>
         <span className="font-semibold text-[#1F6B3A]">✓ Agreement signed {day(r.completedAt)} · deal won</span>
         <span className="flex-1" />
         <a href={`/api/quotes/${quoteId}/signature?file=signed`} target="_blank" rel="noreferrer" className="min-h-[36px] inline-flex items-center rounded-lg px-2 font-semibold text-[#1F6B3A] hover:bg-[#E3F4E8]">View signed copy</a>
+        <button type="button" aria-label="Dismiss" title="Dismiss" className={dismissBtn} onClick={done.dismiss}>
+          ✕
+        </button>
       </div>
     );
   const bad = r.status === 'declined' || r.status === 'expired';
@@ -635,7 +642,7 @@ export function SigningAlert({ sg, quoteId, dealName, onOpen }: { sg: SigningHoo
   );
 }
 
-/** Right panel, above Deal Details, while signing is underway: the timeline. */
+/** Right panel, above the Deal card, while signing is underway: the timeline. */
 export function SigningCard({ sg, onOpen }: { sg: SigningHook; onOpen: () => void }) {
   const s = sg.data;
   const r = s?.request;

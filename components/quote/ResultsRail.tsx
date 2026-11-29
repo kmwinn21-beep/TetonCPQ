@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { usePersistedOpen } from '@/components/Sidebar';
 import Link from 'next/link';
 import type { ModelInputs, ModelResult } from '@/lib/model';
@@ -42,7 +42,7 @@ function Rows({ title, tag, rows }: { title: string; tag?: string; rows: Array<[
  */
 export function KpiPreview({ result, error, draft, inputs, book }: { result: ModelResult | null; error: string | null; draft?: QuoteDraft; inputs?: ModelInputs | null; book?: PriceBook }) {
   // Collapsible; open by default, and remembered on this browser.
-  const [open, setOpen] = usePersistedOpen('teton.livePreview.open', false);
+  const [open, setOpen] = usePersistedOpen('teton.livePreview.open', false, { phoneClosed: true });
   usePanelOpener('live-preview', setOpen);
   if (error) return <div className="card text-sm"><p className="font-medium">Can’t calculate yet</p><p className="text-teton-ui-gray mt-1">{error}</p></div>;
   if (!result || !draft || !inputs || !book) return null;
@@ -61,7 +61,7 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
         <h2 className="text-sm font-semibold">Live preview</h2>
         <span className="ml-auto text-xs text-teton-ui-gray">{result.roiCase.charAt(0).toUpperCase() + result.roiCase.slice(1)} case</span>
       </button>
-      <Collapse open={open} id="live-preview">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="live-preview" title="Live preview">
       <div className="pt-3 divide-y divide-teton-off-white [&>*]:pb-3 [&>*:last-child]:pb-0">
         <Rows title="Scope" rows={[['Residents/Beds', count(t.scope.residents)], ['Edge units', count(t.scope.edgeUnits)], ['Sensors', count(t.scope.sensors)], ['Additional sensors', count(t.scope.additionalSensors)], ...(t.scope.pendants ? [[draft.commercial.ecall === 'inovonics' ? 'Pull-cords' : 'Pendants', count(t.scope.pendants)] as [string, string]] : [])]} />
         {t.capex && (
@@ -111,7 +111,7 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
           />
         )}
       </div>
-      </Collapse>
+      </SheetOrCollapse>
     </div>
   );
 }
@@ -393,7 +393,7 @@ export function VersionsPanel({ versions, quoteId, activeId, busy = false, onMak
         </span>
         {unsaved && unsaved.changes.length > 0 && <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF1CC] text-[#8A5A00] whitespace-nowrap drawer-in">{unsaved.changes.length} unsaved</span>}
       </button>
-      <Collapse open={open} id="version-history">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="version-history" title="Version History">
         <div className="pt-3">
           {unsaved && unsaved.changes.length > 0 && versions.length > 0 && (
             <ul className="mb-2">
@@ -421,7 +421,7 @@ export function VersionsPanel({ versions, quoteId, activeId, busy = false, onMak
             </ul>
           )}
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </div>
   );
 }

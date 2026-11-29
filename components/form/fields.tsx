@@ -4,7 +4,7 @@
  * Form fields bound to the QuoteDraft form via react-hook-form's context.
  * Rates are stored as fractions and shown as percents (PercentField).
  */
-import { createContext, useContext, useEffect, useId, useState } from 'react';
+import { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import { Controller, useFormContext, type FieldPath, type RegisterOptions } from 'react-hook-form';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { NumInput } from './NumInput';
@@ -159,6 +159,93 @@ export const ReadOnlyContext = createContext(false);
 /** Something to show at the end of every section's title row (e.g. the deal page's comment button), when provided. */
 export const SectionExtraContext = createContext<((id: string, title: string) => React.ReactNode) | null>(null);
 
+/** Phones (under 640px): sections open as sheets from the bottom instead of expanding in place. */
+export function useIsPhone() {
+  const [phone, setPhone] = useState(false);
+  useEffect(() => {
+    const m = window.matchMedia('(max-width: 639px)');
+    const f = () => setPhone(m.matches);
+    f();
+    m.addEventListener('change', f);
+    return () => m.removeEventListener('change', f);
+  }, []);
+  return phone;
+}
+
+const SHEET_MS = 300;
+
+/**
+ * Contents that expand in place on wider screens (Collapse) and slide up as a sheet on phones: from just under the
+ * app header to the bottom, with the title, an optional subtitle and header extras, and Done; tap outside, Done or
+ * Esc closes it. The contents stay mounted either way. Sits under other sheets (z-45; Edit community is z-50).
+ */
+export function SheetOrCollapse({ open, onClose, id, title, subtitle, headerExtra, children }: { open: boolean; onClose: () => void; id?: string; title: React.ReactNode; subtitle?: React.ReactNode; headerExtra?: React.ReactNode; children: React.ReactNode | ((sheet: boolean) => React.ReactNode) }) {
+  const phone = useIsPhone();
+  const [shown, setShown] = useState(false);
+  const [up, setUp] = useState(false);
+  const sheetOpen = phone && open;
+  useEffect(() => {
+    if (sheetOpen) {
+      setShown(true);
+      let b = 0;
+      const a = requestAnimationFrame(() => (b = requestAnimationFrame(() => setUp(true))));
+      return () => (cancelAnimationFrame(a), cancelAnimationFrame(b));
+    }
+    setUp(false);
+    const t = setTimeout(() => setShown(false), SHEET_MS);
+    return () => clearTimeout(t);
+  }, [sheetOpen]);
+  const close = useRef(onClose);
+  close.current = onClose;
+  useEffect(() => {
+    if (!sheetOpen) return;
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !(e.target as HTMLElement)?.closest?.('[role=dialog] [role=dialog]') && close.current();
+    window.addEventListener('keydown', esc);
+    return () => {
+      document.body.style.overflow = prev;
+      window.removeEventListener('keydown', esc);
+    };
+  }, [sheetOpen]);
+  const sheet = phone && shown;
+  const body = typeof children === 'function' ? children(sheet) : children;
+  return (
+    <>
+      {sheet && <div onClick={onClose} className={`fixed inset-0 z-[44] bg-teton-ink/40 transition-opacity duration-300 motion-reduce:transition-none ${up ? 'opacity-100' : 'opacity-0'}`} aria-hidden="true" />}
+      <div
+        {...(sheet ? { role: 'dialog', 'aria-modal': true, 'aria-label': typeof title === 'string' ? title : undefined } : {})}
+        className={
+          sheet
+            ? `fixed inset-x-0 bottom-0 top-[var(--mobile-header-h,56px)] z-[45] flex flex-col rounded-t-2xl bg-white text-left shadow-2xl transition-transform duration-300 ease-out motion-reduce:transition-none ${up ? 'translate-y-0' : 'translate-y-full'}`
+            : phone
+              ? 'hidden'
+              : ''
+        }
+      >
+        {sheet && (
+          <>
+            <div className="sheet-handle flex-none" aria-hidden="true" />
+            <div className="flex-none flex items-center gap-3 px-4 pb-2 pt-1 border-b border-teton-off-white">
+              <div className="flex-1 min-w-0">
+                <div className="text-[11.5px] font-bold uppercase tracking-[.14em] text-[#3F4753] truncate">{title}</div>
+                {subtitle && <div className="text-[12px] text-[#6B7380] line-clamp-2">{subtitle}</div>}
+              </div>
+              {headerExtra}
+              <button type="button" className="btn-primary py-1.5" onClick={onClose}>Done</button>
+            </div>
+          </>
+        )}
+        <div className={sheet ? 'flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-[max(1.5rem,env(safe-area-inset-bottom))]' : ''}>
+          <Collapse open={phone || open} id={id}>
+            {body}
+          </Collapse>
+        </div>
+      </div>
+    </>
+  );
+}
+
 export function Section({
   id,
   title,
@@ -180,23 +267,28 @@ export function Section({
   /** The section handles view-only mode itself (e.g. rows that open read-only details). */
   interactive?: boolean;
 }) {
-  const { isOpen, setOpen } = useSections();
+  const { isOpen, setOpen, openOnly } = useSections();
   const readOnly = useContext(ReadOnlyContext);
   const extra = useContext(SectionExtraContext);
   const open = isOpen(id);
   const bodyId = `${id}-body`;
+  // Phones: the contents slide up in a sheet (they stay mounted in the page either way, so fields keep validating).
+  const phone = useIsPhone();
+  const toggle = () => (open ? setOpen(id, false) : phone ? openOnly(id) : setOpen(id, true));
+  // In the page, a phone's section always looks closed (its contents are in the sheet).
+  const inlineOpen = open && !phone;
   return (
     <section id={id} data-title={title} className="scroll-mt-4 rounded-[14px] border border-[#ECE8DF] bg-white overflow-hidden">
-      <div className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 min-h-[56px] bg-[#FBFAF7] transition-colors duration-300 ${open ? 'border-b border-[#ECE8DF]' : ''}`}>
+      <div className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 min-h-[56px] bg-[#FBFAF7] transition-colors duration-300 ${inlineOpen ? 'border-b border-[#ECE8DF]' : ''}`}>
         <button
           type="button"
           className="flex items-start gap-3 text-left flex-1 min-w-0 sm:min-w-[14rem] group"
           aria-expanded={open}
           aria-controls={bodyId}
-          onClick={() => setOpen(id, !open)}
+          onClick={toggle}
         >
           <svg
-            className={`w-3.5 h-3.5 mt-px flex-shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}
+            className={`w-3.5 h-3.5 mt-px flex-shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${inlineOpen ? 'rotate-90' : ''}`}
             viewBox="0 0 20 20"
             fill="currentColor"
             aria-hidden="true"
@@ -205,7 +297,7 @@ export function Section({
           </svg>
           <span className="min-w-0">
             <span className="block text-[11.5px] font-bold uppercase tracking-[.14em] text-[#3F4753] group-hover:text-teton-ink break-words">{title}</span>
-            {open
+            {inlineOpen
               ? description && <span className="block text-[12.5px] text-[#6B7380] mt-1">{description}</span>
               : summary && <span className="max-sm:hidden block text-[12.5px] text-[#6B7380] mt-1 line-clamp-2">{summary}</span>}
           </span>
@@ -217,7 +309,7 @@ export function Section({
               <div
                 onClick={() => {
                   // Actions in the header (e.g. "Add community") act on the contents, so show them.
-                  if (!open) setOpen(id, true);
+                  if (!open) (phone ? openOnly(id) : setOpen(id, true));
                 }}
               >
                 {aside}
@@ -227,16 +319,19 @@ export function Section({
           </div>
         )}
       </div>
-      <Collapse open={open} id={bodyId}>
-        {readOnly && !interactive ? (
-          <fieldset disabled className="px-4 sm:px-5 py-4 min-w-0">{children}</fieldset>
-        ) : (
-          <div className="px-4 sm:px-5 py-4">
-            {reset && <div className="-mt-3 mb-3 pl-7">{reset}</div>}
-            {children}
-          </div>
-        )}
-      </Collapse>
+      <SheetOrCollapse open={open} onClose={() => setOpen(id, false)} id={bodyId} title={title} subtitle={description} headerExtra={extra?.(id, title)}>
+        {(sheet) =>
+          readOnly && !interactive ? (
+            <fieldset disabled className={`${sheet ? '-mx-4' : ''} px-4 sm:px-5 py-4 min-w-0`}>{children}</fieldset>
+          ) : (
+            <div className={`${sheet ? '-mx-4' : ''} px-4 sm:px-5 py-4`}>
+              {sheet && aside && !readOnly && <div className="mb-3 flex justify-end">{aside}</div>}
+              {reset && <div className="-mt-3 mb-3 pl-7">{reset}</div>}
+              {children}
+            </div>
+          )
+        }
+      </SheetOrCollapse>
     </section>
   );
 }

@@ -11,6 +11,8 @@ interface SectionsState {
   isOpen: (id: string) => boolean;
   setOpen: (id: string, open: boolean) => void;
   setAll: (open: boolean) => void;
+  /** Open one section and close the others (groups like Assumptions stay as they are): phones show one at a time. */
+  openOnly: (id: string) => void;
   /** True when every section is open (for the Expand/Collapse all toggle). */
   allOpen: boolean;
 }
@@ -22,8 +24,18 @@ export function SectionsProvider({ children, defaultOpen = false }: { children: 
   const isOpen = useCallback((id: string) => state.overrides[id] ?? state.base, [state]);
   const setOpen = useCallback((id: string, open: boolean) => setState((s) => ({ ...s, overrides: { ...s.overrides, [id]: open } })), []);
   const setAll = useCallback((open: boolean) => setState({ base: open, overrides: {} }), []);
+  const openOnly = useCallback(
+    (id: string) =>
+      setState((s) => {
+        const overrides: Record<string, boolean> = {};
+        for (const [k, v] of Object.entries(s.overrides)) if (v && document.getElementById(k)?.hasAttribute('data-group')) overrides[k] = true;
+        overrides[id] = true;
+        return { base: false, overrides };
+      }),
+    [],
+  );
   const allOpen = state.base && Object.values(state.overrides).every(Boolean);
-  const value = useMemo(() => ({ isOpen, setOpen, setAll, allOpen }), [isOpen, setOpen, setAll, allOpen]);
+  const value = useMemo(() => ({ isOpen, setOpen, setAll, openOnly, allOpen }), [isOpen, setOpen, setAll, openOnly, allOpen]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
 
@@ -33,6 +45,7 @@ export function useSections(): SectionsState {
       isOpen: () => true,
       setOpen: () => {},
       setAll: () => {},
+      openOnly: () => {},
       allOpen: true,
     }
   );
@@ -48,6 +61,11 @@ export function revealInvalidSections(setOpen: (id: string, open: boolean) => vo
   // Sections inside a collapsed group (e.g. Assumptions) need the group opened too.
   const groups = new Set(invalid.map((el) => el.closest<HTMLElement>('[data-group]')?.dataset.group).filter((x): x is string => !!x));
   groups.forEach((g) => setOpen(g, true));
+  // Phones open sections as sheets: show the first one with a problem (closing it reveals the page again).
+  if (window.matchMedia('(max-width: 639px)').matches) {
+    if (ids[0]) setOpen(ids[0], true);
+    return;
+  }
   ids.forEach((id) => setOpen(id, true));
   // Wait for a group's open animation before scrolling, so the target is where it'll end up.
   if (ids[0]) setTimeout(() => document.getElementById(ids[0])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), groups.size ? 320 : 16);

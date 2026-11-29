@@ -8,7 +8,7 @@
  * them all.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import type { UnreadItem } from '@/lib/data/planNotes';
 import type { MentionItem } from '@/lib/data/proposalComments';
 import { useFloorPlans } from './FloorPlans';
@@ -120,7 +120,7 @@ export function NotificationsPanel() {
           <svg className={`ml-auto w-3.5 h-3.5 text-teton-ui-gray transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" /></svg>
         </button>
       </div>
-      <Collapse open={open}>
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} title="Notifications">
         <div className="border-t border-teton-off-white">
           <ul className="max-h-[22rem] overflow-y-auto divide-y divide-teton-off-white">
             {taskItems.map((n) => (
@@ -210,7 +210,7 @@ export function NotificationsPanel() {
             </button>
           </div>
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }

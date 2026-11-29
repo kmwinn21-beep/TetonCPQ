@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Card</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#FAF8F4; --green:#256B41; --violet:#5B3FA8; --blue:#1F5FB5; --coral:#B23A26; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro, .note { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 920px; margin: 0; }
+  .note { font-size: 13px; margin-top: 10px; } .intro b, .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+
+  .page { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .back { font-size: 12px; color: var(--muted); }
+  .title { font-size: 24px; font-weight: 700; margin: 4px 0 2px; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .b { display: inline-flex; align-items: center; gap: 7px; border: 1px solid #DCD6CC; background: #fff; border-radius: 10px; padding: 8px 13px; font: 600 13px Inter; color: var(--ink); white-space: nowrap; }
+  .b.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .b.moved { outline: 2px dashed #E8664A; outline-offset: 2px; }
+  .pill { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; }
+  .p-grey { background: #F1EEE8; color: var(--muted); }
+  .p-coral { background: #FDE3DD; color: var(--coral); }
+  .p-violet { background: #EEE9FB; color: var(--violet); }
+  .p-green { background: #E3F4E8; color: var(--green); }
+  .p-blue { background: #E8F1FD; color: var(--blue); }
+  .dot { width: 6px; height: 6px; border-radius: 99px; background: currentColor; }
+
+  .grid { display: grid; grid-template-columns: minmax(0,1.75fr) minmax(300px,1fr); gap: 20px; margin-top: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0,1fr); } }
+  .inputs { display: flex; flex-direction: column; gap: 10px; opacity: .5; }
+  .sect { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; font-size: 12px; color: var(--muted); }
+  .sect b { display: block; font-size: 11.5px; letter-spacing: 1.4px; color: var(--ink); text-transform: uppercase; margin-bottom: 3px; }
+
+  .rail { color: var(--ink); background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+  .row { padding: 13px 16px; border-bottom: 1px solid #F1EEE7; }
+  .row:last-child { border-bottom: 0; }
+  .faded { opacity: .45; }
+  .hero b { font-size: 22px; } .hero small { color: var(--muted); font-size: 12px; }
+  .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hd h3 { margin: 0; font-size: 14px; }
+  .chev { color: var(--muted); font-size: 13px; width: 14px; display: inline-block; }
+  .pills { margin-left: auto; display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .sp { display: inline-flex; align-items: center; gap: 3px; border-radius: 99px; padding: 2px 7px; font-size: 10.5px; font-weight: 600; background: #E3F4E8; color: var(--green); white-space: nowrap; }
+  .sp.todo { background: #fff; border: 1px dashed #E0B04A; color: #8A5A00; }
+  .acts { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 8px; margin-top: 11px; }
+  .act { border: 1px solid #E7E2D9; border-radius: 11px; padding: 9px 10px; background: #FBFAF7; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .act .top { display: flex; align-items: center; gap: 7px; font: 700 13px Inter; color: var(--ink); }
+  .act .top svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .act .st { font-size: 11px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .act .mini { display: flex; gap: 6px; flex-wrap: wrap; }
+  .act .mini span { font: 600 11px Inter; color: var(--blue); }
+  .act.room { border-color: #DCE7F7; background: #F6F9FE; }
+  .act.agr { border-color: #E7E2D9; }
+  .act.agr.turn { border-color: #F3C9BF; background: #FDF6F4; }
+  .act.agr.sign { border-color: #DCD3F3; background: #F8F6FE; }
+  .act.agr.done { border-color: #CFE8D7; background: #F4FBF6; }
+  .details { margin-top: 12px; padding-top: 10px; border-top: 1px solid #F1EEE7; display: grid; grid-template-columns: 1.4fr .8fr .9fr; gap: 10px 14px; font-size: 12.5px; }
+  .details .eb { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); display: block; margin-bottom: 2px; }
+  .details .full { grid-column: 1 / -1; }
+  .sig { display: flex; align-items: center; gap: 8px; }
+  .av { width: 26px; height: 26px; border-radius: 99px; background: #EEE9FB; color: var(--violet); display: grid; place-items: center; font: 700 10.5px Inter; }
+
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; padding: 14px 12px; }
+  .phone .acts { grid-template-columns: minmax(0,1fr); }
+  .decide { margin-top: 12px; background: #33363D; border-radius: 12px; padding: 14px 16px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .decide ol { margin: 6px 0 0; padding-left: 20px; } .decide li { margin: 4px 0; } .decide b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Deal card: Deal Room and Agreement in the right panel</h1>
+  <p class="intro"><b>Deal Details</b> becomes <b>Deal</b>. Under its title it gets two buttons, <b>Deal Room</b> first, then <b>Agreement</b>, each showing where it stands. The legal entity, geography, HubSpot link and signatories still open below, as now. The header keeps the proposal and version actions only.</p>
+
+  <h2 class="sec">1 · The header: before and after</h2>
+  <p class="lab bad">Today</p>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">Triple Crown SL</div>
+    <div class="sub">Draft v3 · All changes saved</div>
+    <div class="btns">
+      <span class="b">💬 Comments</span><span class="b">View results</span><span class="b">View proposal</span>
+      <span class="b moved">📄 Agreement <span class="pill p-coral"><i class="dot"></i>Your turn · Order Form</span></span>
+      <span class="b moved">Share</span><span class="b moved">Copy Deal Room Link</span><span class="b moved">Deal Room <span class="pill p-grey">Team only</span></span>
+      <span class="b">View changes (9)</span><span class="b dark">Save version</span>
+    </div>
+  </div>
+  <p class="note">Dashed: the buttons that move into the Deal card.</p>
+  <p class="lab good" style="margin-top:16px">With the Deal card</p>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">Triple Crown SL</div>
+    <div class="sub">Draft v3 · All changes saved</div>
+    <div class="btns"><span class="b">💬 Comments</span><span class="b">View results</span><span class="b">View proposal</span><span class="b">View changes (9)</span><span class="b dark">Save version</span></div>
+  </div>
+
+  <h2 class="sec">2 · The right panel: the Deal card (collapsed)</h2>
+  <div class="page">
+    <div class="grid">
+      <div class="inputs">
+        <div class="sect"><b>Products &amp; pricing</b>$95/bed · pilot $75 for 3 mo · E-Call Bluetooth $10</div>
+        <div class="sect"><b>Communities</b>14 communities · 1,103 beds</div>
+        <div class="sect"><b>Implementation</b>18 weeks from contract start to go-live</div>
+        <div class="sect"><b>Terms / notes</b>3 terms · 3 next steps</div>
+      </div>
+      <div class="rail">
+        <div class="row hero faded"><small>LIVE PREVIEW · TARGET CASE</small><br><b>$4,725,026</b> <small>contract value · 36 months</small></div>
+        <div class="row faded"><div class="hd"><span class="chev">›</span><h3>Collaborators</h3></div></div>
+        <div class="row">
+          <div class="hd">
+            <span class="chev">›</span><h3>Deal</h3>
+            <span class="pills"><span class="sp">✓ Entity</span><span class="sp">✓ Geo</span><span class="sp">✓ Signor(s)</span><span class="sp todo">📅 Close Date</span></span>
+          </div>
+          <div class="acts">
+            <div class="act room">
+              <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10.5 12 4l9 6.5V20a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Deal Room</div>
+              <span class="st"><span class="pill p-grey">Team only</span> · 8 items</span>
+              <span class="mini"><span>Share…</span><span>Copy link</span></span>
+            </div>
+            <div class="act agr turn">
+              <div class="top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M8 13h8M8 17h5"/></svg>Agreement</div>
+              <span class="st"><span class="pill p-coral"><i class="dot"></i>Your turn · Order Form</span></span>
+              <span class="mini"><span>MSA final · Order Form round 2</span></span>
+            </div>
+          </div>
+        </div>
+        <div class="row faded"><div class="hd"><span class="chev">›</span><h3>Floor Plans</h3></div></div>
+        <div class="row faded"><div class="hd"><span class="chev">›</span><h3>Tasks</h3></div></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">The two buttons show even while the card is collapsed: they're what you reach for most. Each is a whole tile: tap it to open the deal room editor or the agreement workspace. The small links under Deal Room (<b>Share…</b>, <b>Copy link</b>) do what the header buttons did.</p>
+
+  <h2 class="sec">3 · Expanded: the details stay below the buttons</h2>
+  <div class="two">
+    <div class="rail">
+      <div class="row">
+        <div class="hd"><span class="chev">⌄</span><h3>Deal</h3><span class="pills"><span class="sp">✓ Entity</span><span class="sp">✓ Geo</span><span class="sp">✓ Signor(s)</span><span class="sp">✓ Close Date</span></span></div>
+        <div class="acts">
+          <div class="act room"><div class="top">🏠 Deal Room</div><span class="st"><span class="pill p-blue">Shared · 2 people</span> · opened yesterday</span><span class="mini"><span>Share…</span><span>Copy link</span></span></div>
+          <div class="act agr"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-blue"><i class="dot"></i>With the prospect · MSA</span></span><span class="mini"><span>Round 3 sent Dec 1</span></span></div>
+        </div>
+        <div class="details">
+          <div><span class="eb">Legal entity</span>Triple Crown Senior Living, LLC</div>
+          <div><span class="eb">Geography</span>Kentucky</div>
+          <div><span class="eb">HubSpot</span><span style="color:var(--blue);font-weight:600">🔗 Open Deal</span></div>
+          <div class="full"><span class="eb">Signatories</span><span class="sig"><span class="av">DL</span><span><b>Dana Lee</b> · VP Operations · dana@triplecrown.com</span></span></div>
+          <div class="full"><span class="eb">Close date</span>Dec 31, 2026 · in 32 days</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="lab">The Agreement tile as the deal moves</p>
+      <div class="rail" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <div class="act agr"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-grey">Not started</span></span></div>
+        <div class="act agr turn"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-coral"><i class="dot"></i>Your turn · Order Form</span></span></div>
+        <div class="act agr"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-blue"><i class="dot"></i>With the prospect · MSA</span></span></div>
+        <div class="act agr sign"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-violet"><i class="dot"></i>Out for signature · 1 of 2</span></span></div>
+        <div class="act agr done"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-green"><i class="dot"></i>Signed Dec 3</span> · deal won</span></div>
+      </div>
+      <p class="lab" style="margin-top:14px">The Deal Room tile</p>
+      <div class="rail" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <div class="act room"><div class="top">🏠 Deal Room</div><span class="st"><span class="pill p-grey">Not shared</span> · build it before anyone sees it</span><span class="mini"><span>Share…</span></span></div>
+        <div class="act room"><div class="top">🏠 Deal Room</div><span class="st"><span class="pill p-blue">Shared · 2 people</span> · opened yesterday</span><span class="mini"><span>Share…</span><span>Copy link</span></span></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">4 · Phone</h2>
+  <div class="phone">
+    <div class="row" style="background:#fff;border:1px solid var(--line);border-radius:14px">
+      <div class="hd"><span class="chev">›</span><h3>Deal</h3><span class="pills"><span class="sp">✓ Entity</span><span class="sp todo">📅 Close</span></span></div>
+      <div class="acts">
+        <div class="act room"><div class="top">🏠 Deal Room</div><span class="st"><span class="pill p-grey">Team only</span> · 8 items</span><span class="mini"><span>Share…</span><span>Copy link</span></span></div>
+        <div class="act agr turn"><div class="top">📄 Agreement</div><span class="st"><span class="pill p-coral"><i class="dot"></i>Your turn · Order Form</span></span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="text-align:center;margin:10px auto 0">On phones the tiles stack, full width, with comfortable tap targets.</p>
+
+  <h2 class="sec">To decide</h2>
+  <div class="decide">
+    <ol>
+      <li><b>Share and Copy link:</b> move into the Deal Room tile as small links (as mocked), or keep them in the header and move only the Deal Room and Agreement buttons.</li>
+      <li><b>Where the card sits:</b> where Deal Details is now (under Collaborators, as mocked), or first in the panel, just under the live preview, so it's the first thing you see. Once signed, the green "Signed agreement" card stays above it.</li>
+      <li><b>Tile detail line:</b> keep the small second line (item count and last opened for the deal room, round and date for the agreement), or keep just the status pill.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
