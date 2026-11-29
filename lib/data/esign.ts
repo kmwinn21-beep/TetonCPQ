@@ -304,8 +304,11 @@ async function emailSigners(db: Client, dealId: number, requestId: number, baseU
 
 // ---------------------------------------------------------------- signing
 
-/** Opens signing for a prospect signer (by email) or Teton's countersigner (by user id): the frame's address. */
-export async function signingLink(db: Client, dealId: number, who: { email?: string; userId?: number }, baseUrl: string): Promise<string> {
+/**
+ * Opens signing for a prospect signer (by email) or Teton's countersigner (by user id): the frame's address.
+ * frameOrigin: the origin of the page showing the frame (SignuDoc only opens it there); defaults to baseUrl's.
+ */
+export async function signingLink(db: Client, dealId: number, who: { email?: string; userId?: number }, baseUrl: string, frameOrigin: string = new URL(baseUrl).origin): Promise<string> {
   const r = await requestRow(db, dealId);
   if (!r || String(r.status) !== 'sent') throw httpError('There’s nothing to sign right now.', 404);
   await syncRequest(db, Number(r.id), baseUrl).catch(() => {});
@@ -317,7 +320,7 @@ export async function signingLink(db: Client, dealId: number, who: { email?: str
   if (me.status === 'signed') throw httpError('You’ve already signed.', 409);
   if (me.side === 'teton' && signers.some((s) => s.side === 'prospect' && s.status !== 'signed')) throw httpError('Teton countersigns after the prospect’s signers.', 409);
   if (esignMode() === 'test') return `${baseUrl}/esign/test?k=${testKey(Number(r.id), Number(me.id))}`;
-  return signudoc.embedLink(String(r.envelope_id), String(me.external_id));
+  return signudoc.embedLink(String(r.envelope_id), String(me.external_id), frameOrigin);
 }
 
 // ---------------------------------------------------------------- where it stands

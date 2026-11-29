@@ -98,6 +98,16 @@ export function mailer(channel: 'main' | 'esign' = 'main'): Mailer {
 }
 
 /** The app's address for links in emails: APP_URL, else the request's own host. */
+/** The origin of the page that made this request (the browser's Origin header, else the host it was sent to). */
+export function pageOriginOf(req: Request): string {
+  const o = req.headers.get('origin');
+  if (o && /^https?:\/\/[^/]+$/.test(o)) return o;
+  const h = req.headers;
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  if (host) return `${h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}`;
+  return new URL(req.url).origin;
+}
+
 export function baseUrlOf(req: Request): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
   const h = req.headers;

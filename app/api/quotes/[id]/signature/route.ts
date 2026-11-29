@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
-import { baseUrlOf } from '@/lib/email/send';
+import { baseUrlOf, pageOriginOf } from '@/lib/email/send';
 import { cancelRequest, remindSigners, requestFile, sendForSignature, signingDefaults, signingLink, signingView, syncRequest } from '@/lib/data/esign';
 
 const pdf = (f: { name: string; data: Uint8Array }, download: boolean) =>
@@ -46,7 +46,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await cancelRequest(db, dealId, actor, b.reason);
         break;
       case 'countersign':
-        return NextResponse.json({ url: await signingLink(db, dealId, { userId: actor.id }, base) });
+        return NextResponse.json({ url: await signingLink(db, dealId, { userId: actor.id }, base, pageOriginOf(req)) });
       default:
         throw Object.assign(new Error('Unknown action'), { status: 400 });
     }

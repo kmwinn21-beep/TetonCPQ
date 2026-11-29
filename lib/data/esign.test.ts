@@ -11,7 +11,7 @@ import { saveBytes, readBytes } from './storedFiles';
 import { acceptTetonRound, getAgreement, markFinal, reopen, sendTetonRound, setFinalPdf, skipDocument, uploadTetonRound, type Actor } from './agreementDocs';
 import { cancelRequest, countersigners, runSigningJob, sendForSignature, signingDefaults, signingLink, signingView, testAct, testKey } from './esign';
 import { buildPackage } from '@/lib/esign/package';
-import { envelopeStatus, readEnvelope, verifyWebhook, webhookEnvelopeId } from '@/lib/esign/client';
+import { envelopeStatus, readEnvelope, signudoc, verifyWebhook, webhookEnvelopeId } from '@/lib/esign/client';
 import { makeDocx, h, p, r } from '@/lib/agreement/testDocx';
 
 vi.mock('@/lib/email/send', async (orig) => {
@@ -84,6 +84,24 @@ describe('SignuDoc client', () => {
     const e = readEnvelope({ envelope: { status: 'in_progress', signers: [{ id: 's1', email: 'A@x', status: 'signed', signedAt: '2026-01-01' }, { id: 's2', email: 'b@x', viewedAt: 'x' }] } });
     expect(e.signers.map((s) => s.status)).toEqual(['signed', 'viewed']);
     expect(e.signers[0].email).toBe('a@x');
+  });
+});
+
+describe('signing frame link', () => {
+  it('asks SignuDoc for a link for the exact origin of the page that shows the frame', async () => {
+    const calls: Array<{ url: string; init: RequestInit }> = [];
+    const real = globalThis.fetch;
+    process.env.SIGNUDOC_URL = 'https://sign.test/';
+    globalThis.fetch = (async (url: string, init: RequestInit) => (calls.push({ url, init }), new Response(JSON.stringify({ object: 'embed_link', url: 'https://sign.test/embed/sign/x?origin=https%3A%2F%2Fproposals.test' }), { status: 200 }))) as typeof fetch;
+    try {
+      expect(await signudoc.embedLink('env1', 'sig1', 'https://proposals.test')).toContain('/embed/sign/');
+    } finally {
+      globalThis.fetch = real;
+      process.env.SIGNUDOC_URL = 'test';
+    }
+    expect(calls[0].url).toBe('https://sign.test/api/v1/envelopes/env1/signers/sig1/embed-link');
+    expect(JSON.parse(String(calls[0].init.body))).toEqual({ origin: 'https://proposals.test' });
+    expect((calls[0].init.headers as Record<string, string>)['content-type']).toBe('application/json');
   });
 });
 
