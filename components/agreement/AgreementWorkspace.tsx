@@ -315,7 +315,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
   const status = v.readOnly
     ? { tone: 'blue', title: `${round.side === 'teton' ? 'Teton’s' : 'The prospect’s'} round ${round.no} · previous version ${v.version}`, body: 'Read-only: kept for reference after this document was started over.' }
     : !live && isLast
-    ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file is below. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
+    ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file and signing are in the right panel. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
     : !round.sent
     ? { tone: 'amber', title: round.side === 'teton' ? 'Not sent yet' : 'The prospect hasn’t sent this yet', body: round.side === 'teton' ? (caps.review ? 'Check it, then send it to the prospect.' : 'Someone who can send rounds (usually the deal owner) sends it.') : 'Their lead reviewer sends it to Teton.' }
     : reviewable
@@ -323,6 +323,15 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
       : round.side === 'teton'
         ? { tone: 'blue', title: v.prospectAccepted?.round === round.no ? 'The prospect accepted this round' : isLast ? 'With the prospect' : 'Teton’s round', body: v.prospectAccepted?.round === round.no ? v.doc?.kind === 'order_form' ? 'Mark the Order Form final when the deal’s active version matches.' : `Mark the ${v.doc ? shortName(v.doc) : 'agreement'} final.` : isLast ? 'Waiting for their redlines or their acceptance.' : '' }
         : { tone: 'blue', title: `Round ${round.no} · the prospect’s redlines`, body: 'A later round answers it.' };
+  // Final (or signed): the final file, signing and the whole agreement go to the top of the right panel, within easy reach.
+  const done = isLast && !live && !v.readOnly;
+  const finish = isLast && !v.readOnly && (
+    <div className={done ? 'flex flex-col gap-2.5 [&>*]:!mt-0' : ''}>
+      {(live ? caps.finish : true) && <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />}
+      <SigningBox quoteId={quoteId} dealName={dealName} onSigned={reload} />
+      <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />
+    </div>
+  );
   const tone = { amber: 'shadow-[inset_4px_0_0_#B5762A]', coral: 'shadow-[inset_4px_0_0_#E8664A]', blue: 'shadow-[inset_4px_0_0_#3F8CEA]', green: 'shadow-[inset_4px_0_0_#1F6B3A]' }[status.tone];
   return (
     <div className="max-w-[1180px] mx-auto">
@@ -368,6 +377,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           }}
         />
         <div data-rail className="flex flex-col gap-2.5 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
+          {done && finish}
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
             <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} />
@@ -386,11 +396,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
         </div>
       </div>
-      {isLast && !v.readOnly && (live ? caps.finish : true) && (
-        <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />
-      )}
-      {isLast && !v.readOnly && <SigningBox quoteId={quoteId} dealName={dealName} onSigned={reload} />}
-      {isLast && !v.readOnly && <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />}
+      {!done && finish}
     </div>
   );
 }

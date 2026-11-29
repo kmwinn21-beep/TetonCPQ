@@ -132,7 +132,7 @@ export function FinalPdfRow({ quoteId, docId, docName, canEdit, act }: { quoteId
           <span aria-hidden="true" className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-[#FDECEA] text-[10px] font-extrabold text-[#B23A26]">PDF</span>
           <span className="min-w-0 flex-1">
             <b className="block truncate text-[12.5px] font-semibold">{pdf.name}</b>
-            <small className="block text-[11.5px] text-teton-ui-gray">Final PDF · {size(pdf.size)} · Teton adds a signature page when it’s sent</small>
+            <small className="block text-[11.5px] text-teton-ui-gray">Final PDF · {size(pdf.size)}</small>
           </span>
           {canEdit && !locked && (
             <>
@@ -140,6 +140,7 @@ export function FinalPdfRow({ quoteId, docId, docName, canEdit, act }: { quoteId
               <button type="button" disabled={busy} onClick={() => window.confirm(`Remove the final PDF of the ${docName}?`) && void act({ action: 'finalPdf', docId, fileId: null }).then((ok) => { if (ok) void sg.load(); })} className="min-h-[36px] rounded-lg px-2.5 text-[12px] font-semibold text-[#B23A26] hover:bg-[#FDF0EE]">Remove</button>
             </>
           )}
+          <small className="w-full text-[11px] text-teton-ui-gray">Teton adds a signature page when it’s sent for signature.</small>
         </div>
       ) : canEdit ? (
         <button
