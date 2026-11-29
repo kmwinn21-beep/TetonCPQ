@@ -17,7 +17,7 @@ interface Glance {
   caps: { view: boolean; upload: boolean };
 }
 
-export function AgreementButton({ quoteId, dealName, signing, onClosed }: { quoteId: number; dealName: string; signing?: Signing | null; onClosed?: () => void }) {
+export function AgreementButton({ quoteId, dealName, signing, onClosed, refresh = 0 }: { quoteId: number; dealName: string; signing?: Signing | null; onClosed?: () => void; refresh?: number }) {
   const [g, setG] = useState<Glance | null | false>(null);
   const [open, setOpen] = useState(false);
   const params = useSearchParams();
@@ -30,7 +30,7 @@ export function AgreementButton({ quoteId, dealName, signing, onClosed }: { quot
   useEffect(() => {
     void load();
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [quoteId]);
+  }, [quoteId, refresh]);
   useEffect(() => {
     if (params.get('agreement') === '1' || params.get('sign') === '1') setOpen(true);
   }, [params]);

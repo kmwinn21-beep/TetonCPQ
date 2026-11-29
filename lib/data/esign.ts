@@ -67,7 +67,9 @@ export interface RequestView {
 }
 export interface SigningView {
   mode: EsignMode;
-  docs: Array<{ id: number; name: string; final: boolean; pdf: { id: number; name: string; size: number } | null }>;
+  docs: Array<{ id: number; name: string; kind: string; final: boolean; pdf: { id: number; name: string; size: number } | null }>;
+  /** The agreement is marked signed (electronically or by hand). */
+  signed: boolean;
   /** Every needed document is final with its PDF. */
   ready: boolean;
   blockers: string[];
@@ -128,7 +130,7 @@ async function toRequest(db: Client, x: Row): Promise<RequestView> {
 async function neededDocs(db: Client, dealId: number) {
   return (
     await db.execute({
-      sql: `SELECT d.id, d.name, d.status, d.final_pdf_id, f.name AS pdf_name, f.size AS pdf_size FROM agreement_documents d JOIN agreement_docs a ON a.id = d.agreement_id
+      sql: `SELECT d.id, d.name, d.kind, d.status, d.final_pdf_id, a.status AS agreement_status, f.name AS pdf_name, f.size AS pdf_size FROM agreement_documents d JOIN agreement_docs a ON a.id = d.agreement_id
             LEFT JOIN stored_files f ON f.id = d.final_pdf_id WHERE a.deal_id = ? AND d.skipped = 0 ORDER BY d.position, d.id`,
       args: [dealId],
     })
@@ -140,6 +142,7 @@ export async function signingView(db: Client, dealId: number): Promise<SigningVi
   const docs = rows.map((d) => ({
     id: Number(d.id),
     name: String(d.name),
+    kind: String(d.kind ?? 'other'),
     final: String(d.status) === 'final' || String(d.status) === 'signed',
     pdf: d.final_pdf_id == null ? null : { id: Number(d.final_pdf_id), name: String(d.pdf_name ?? 'final.pdf'), size: Number(d.pdf_size ?? 0) },
   }));
@@ -149,7 +152,8 @@ export async function signingView(db: Client, dealId: number): Promise<SigningVi
     ...docs.filter((d) => d.final && !d.pdf).map((d) => `Add the final PDF of the ${d.name}.`),
   ];
   const r = await requestRow(db, dealId);
-  return { mode: esignMode(), docs, ready: !blockers.length, blockers, request: r ? await toRequest(db, r) : null, emailOn: (await emailConfig(db, 'ag_sign_ready')).enabled };
+  const signed = rows.length > 0 ? String(rows[0].agreement_status) === 'signed' : String((await db.execute({ sql: 'SELECT status FROM agreement_docs WHERE deal_id = ?', args: [dealId] })).rows[0]?.status ?? '') === 'signed';
+  return { mode: esignMode(), docs, signed, ready: !blockers.length, blockers, request: r ? await toRequest(db, r) : null, emailOn: (await emailConfig(db, 'ag_sign_ready')).enabled };
 }
 
 /** Who can countersign for Teton: active users whose role has "Countersign for Teton". */
@@ -499,6 +503,13 @@ export async function testAct(db: Client, key: string, action: 'view' | 'sign' |
     reason: fresh.reason == null ? null : String(fresh.reason),
     signers,
   }, baseUrl);
+}
+
+/** A needed document's final PDF (to view it). */
+export async function finalPdfFile(db: Client, dealId: number, docId: number) {
+  const d = (await neededDocs(db, dealId)).find((x) => Number(x.id) === docId);
+  if (!d || d.final_pdf_id == null) throw httpError('Not found', 404);
+  return readBytes(db, dealId, Number(d.final_pdf_id));
 }
 
 /** For the deal page: a file of a request (the signed package, the certificate, or the package being signed). */

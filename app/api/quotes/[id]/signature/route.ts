@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
 import { baseUrlOf, pageOriginOf } from '@/lib/email/send';
-import { cancelRequest, remindSigners, requestFile, sendForSignature, signingDefaults, signingLink, signingView, syncRequest } from '@/lib/data/esign';
+import { cancelRequest, finalPdfFile, remindSigners, requestFile, sendForSignature, signingDefaults, signingLink, signingView, syncRequest } from '@/lib/data/esign';
 
 const pdf = (f: { name: string; data: Uint8Array }, download: boolean) =>
   new Response(new Blob([f.data as BlobPart]), {
@@ -16,6 +16,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const q = new URL(req.url).searchParams;
     const file = q.get('file');
     if (file === 'signed' || file === 'certificate' || file === 'package') return pdf(await requestFile(db, dealId, file), q.get('download') === '1');
+    if (Number(q.get('pdf')) > 0) return pdf(await finalPdfFile(db, dealId, Number(q.get('pdf'))), q.get('download') === '1');
     let view = await signingView(db, dealId);
     // A look re-checks an open request (in case an update from SignuDoc was missed).
     if (view.request?.status === 'sent') {

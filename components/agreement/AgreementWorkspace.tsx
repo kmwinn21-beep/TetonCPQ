@@ -17,6 +17,8 @@ import { TestEmail } from './TestEmail';
 import { SendDialog } from './SendDialog';
 import { ActivityPanel } from './ActivityPanel';
 import { FinalPdfRow, SigningBox, SigningCtx, useSigning } from './Signing';
+import { FinalPdfsBanner } from './FinalPdfs';
+import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 
@@ -267,6 +269,10 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
           </aside>
           {/* Main */}
           <main className="overflow-y-auto p-4 sm:p-6">
+            {/* The final PDFs for every document, in one place (once any document is final). */}
+            <div className="max-w-[1180px] mx-auto">
+              <FinalPdfsBanner sg={signing} quoteId={quoteId} dealName={dealName} place="workspace" onChanged={() => void load()} />
+            </div>
             {mode === 'people' ? (
               <People st={st!} act={act} busy={busy} />
             ) : mode === 'compare' ? (
@@ -376,7 +382,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
             return c ? <ChangeCard bare n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected onSelect={() => undefined} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} /> : null;
           }}
         />
-        <div data-rail className="flex flex-col gap-2.5 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
+        <ScrollPanel label="Changes and notes" className="lg:sticky lg:top-0 lg:self-start" innerClassName="flex flex-col gap-2.5 lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain">
           {done && finish}
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
@@ -395,7 +401,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           )}
           <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
           {!done && finish}
-        </div>
+        </ScrollPanel>
       </div>
     </div>
   );

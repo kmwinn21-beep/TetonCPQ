@@ -10,6 +10,7 @@ import { LineupContext } from './LineupContext';
 import Link from 'next/link';
 import { AgreementButton } from '@/components/agreement/AgreementButton';
 import { SignedAgreementCard, SigningAlert, SigningCard, useSigning } from '@/components/agreement/Signing';
+import { FinalPdfsBanner } from '@/components/agreement/FinalPdfs';
 import { useRouter } from 'next/navigation';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -367,6 +368,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   const router = useRouter();
   // E-signature: the header pill, the violet banner and the right-panel cards share one state.
   const signing = useSigning(initial.quoteId);
+  // Bumped when the final PDFs banner marks a document final, so the header's Agreement pill re-reads.
+  const [agreementRefresh, setAgreementRefresh] = useState(0);
   const openAgreement = () => router.replace(`/quotes/${initial.quoteId}?agreement=1`, { scroll: false });
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
@@ -426,7 +429,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                 <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
               </button>
             )}
-            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} />
+            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
             <DealLinkButtons quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
             {!noteOpen && (
               <>
@@ -483,6 +486,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
         <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
+        <FinalPdfsBanner sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} place="deal" onChanged={() => setAgreementRefresh((n) => n + 1)} />
 
         {/* The inputs and the right panel share the room 1.75 : 1, so both widen when the menus collapse. */}
         <div
