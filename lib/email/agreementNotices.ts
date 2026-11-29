@@ -8,7 +8,7 @@ import { fill, type EmailText } from './registry';
 
 const { layout, box, accessNote, esc, para, FONT, C } = emailKit;
 
-export type NoticeKind = 'ag_access' | 'ag_review' | 'ag_returned' | 'ag_sent_to_teton' | 'ag_replied' | 'ag_final' | 'ag_signed' | 'ag_restart';
+export type NoticeKind = 'ag_access' | 'ag_review' | 'ag_returned' | 'ag_sent_to_teton' | 'ag_replied' | 'ag_final' | 'ag_signed' | 'ag_restart' | 'ag_sign_ready';
 
 export interface NoticeDoc {
   name: string;

@@ -5,7 +5,7 @@ import { baseUrlOf } from '@/lib/email/send';
 import { notifyAccess, notifyFinal, notifyRestart, notifySigned, notifyTetonSend, queueTetonReply } from '@/lib/agreement/notify';
 import { prospectAccess } from '@/lib/data/agreementDocs';
 import type { Client } from '@libsql/client';
-import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
+import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setFinalPdf, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
 
 const docParam = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
 
@@ -65,6 +65,9 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         break;
       case 'reopen':
         await reopen(db, dealId, actor, docId);
+        break;
+      case 'finalPdf':
+        await setFinalPdf(db, dealId, actor, Number(b.docId), Number(b.fileId) > 0 ? Number(b.fileId) : null);
         break;
       case 'signed':
         await markSigned(db, dealId, actor);

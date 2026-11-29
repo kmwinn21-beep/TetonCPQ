@@ -382,6 +382,25 @@ export function proposalRequestEmail(i: ProposalRequestEmailInput) {
   return { subject: `${i.who} requested a proposal: ${i.dealName}`, html, text };
 }
 
+// ---------------------------------------------------------------- to Teton's countersigner: your turn
+
+export function countersignEmail(i: { baseUrl: string; url: string; first: string | null; dealName: string; signers: string[]; documents: string[] }) {
+  const who = i.signers.join(' and ');
+  const lede = `${who} signed the ${i.dealName} agreement (${i.documents.join(', ')}). It’s your turn to countersign for Teton.`;
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: lede,
+    eyebrow: 'Countersign',
+    heading: `Your turn to countersign · ${i.dealName}`,
+    lede,
+    body: '',
+    cta: { label: 'Countersign now', url: i.url },
+    after: accessNote(['You sign inside Teton, on the deal’s agreement. Once you have, everyone gets the signed copies and the deal is marked won.']),
+    footer: 'You’re getting this because you were picked as Teton’s signer on this deal in Teton Proposals.',
+  });
+  return { subject: `Countersign: ${i.dealName} agreement`, html, text: `${lede}\n\nCountersign now: ${i.url}` };
+}
+
 // ---------------------------------------------------------------- to the deal's owner: the agreement was requested
 
 export interface AgreementEmailInput {

@@ -1268,4 +1268,50 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE share_links ADD COLUMN expiry_days INTEGER`,
     ],
   },
+  {
+    id: 49,
+    name: 'e-signature',
+    sql: [
+      // The PDF a final document is signed as (the rep exports it from the clean Word file and uploads it).
+      `ALTER TABLE agreement_documents ADD COLUMN final_pdf_id INTEGER REFERENCES stored_files(id)`,
+      // One request to sign the deal's final documents (SignuDoc envelope): the prospect's signers in any order, then
+      // Teton's countersigner. Teton keeps its own copies of the signed package and the audit certificate.
+      `CREATE TABLE signature_requests (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        envelope_id TEXT,
+        status TEXT NOT NULL DEFAULT 'sent',
+        countersigner_id INTEGER REFERENCES users(id),
+        documents TEXT NOT NULL DEFAULT '[]',
+        note TEXT,
+        expires_on TEXT NOT NULL,
+        reminder_days INTEGER NOT NULL DEFAULT 3,
+        last_reminder_at TEXT,
+        reason TEXT,
+        package_file_id INTEGER REFERENCES stored_files(id),
+        signed_file_id INTEGER REFERENCES stored_files(id),
+        certificate_file_id INTEGER REFERENCES stored_files(id),
+        synced_at TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        completed_at TEXT
+      )`,
+      `CREATE INDEX idx_signature_requests ON signature_requests(deal_id, status)`,
+      `CREATE TABLE signature_signers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        request_id INTEGER NOT NULL REFERENCES signature_requests(id),
+        side TEXT NOT NULL,
+        ref TEXT NOT NULL,
+        external_id TEXT,
+        email TEXT NOT NULL,
+        name TEXT NOT NULL,
+        title TEXT,
+        user_id INTEGER REFERENCES users(id),
+        status TEXT NOT NULL DEFAULT 'waiting',
+        viewed_at TEXT,
+        signed_at TEXT
+      )`,
+      `CREATE INDEX idx_signature_signers ON signature_signers(request_id)`,
+    ],
+  },
 ];

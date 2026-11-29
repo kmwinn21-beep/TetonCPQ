@@ -17,7 +17,7 @@ let dealId: number;
 let owner: number;
 const sent: OutgoingEmail[] = [];
 const canceled: string[] = [];
-const full = { view: true, upload: true, review: true, people: true, finish: true };
+const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true };
 let team: Extract<Actor, { kind: 'team' }>;
 const dana: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'dana@abc.test', name: 'Dana Lee', level: 'lead', signatory: true };
 const alex: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'alex@law.test', name: 'Alex Smith', level: 'redline', signatory: false };
