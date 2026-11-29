@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signed Deal Lock</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#FAF8F4; --green:#1F6B3A; --violet:#5B3FA8; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro, .note { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 920px; margin: 0; }
+  .note { font-size: 13px; margin-top: 10px; } .intro b, .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+
+  .page { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .back { font-size: 12px; color: var(--muted); }
+  .title { font-size: 24px; font-weight: 700; margin: 4px 0 2px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .b { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #DCD6CC; background: #fff; border-radius: 10px; padding: 8px 13px; font: 600 13px Inter; color: var(--ink); white-space: nowrap; }
+  .b.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .b.off { opacity: .45; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .p-green { background: #E3F4E8; color: var(--green); }
+  .p-grey { background: #F1EEE8; color: var(--muted); }
+  .p-amber { background: #FFF1DC; color: var(--amber); }
+  .banner { margin-top: 14px; border-radius: 12px; border: 1px solid #CFE8D7; background: #F4FBF6; padding: 11px 14px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-size: 13px; }
+  .banner .ic { width: 32px; height: 32px; border-radius: 99px; background: #E3F4E8; color: var(--green); display: grid; place-items: center; flex-shrink: 0; }
+  .banner .tx { flex: 1; min-width: 220px; } .banner .tx b { color: var(--green); display: block; } .banner .tx span { color: var(--body); font-size: 12.5px; }
+  .link { color: var(--blue); font-weight: 600; font-size: 12.5px; }
+
+  .grid { display: grid; grid-template-columns: minmax(0,1.75fr) minmax(300px,1fr); gap: 20px; margin-top: 16px; }
+  @media (max-width: 900px) { .grid { grid-template-columns: minmax(0,1fr); } }
+  .col { display: flex; flex-direction: column; gap: 10px; }
+  .sect { background: #fff; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  .sh { background: #FBFAF7; padding: 12px 14px; display: flex; align-items: center; gap: 10px; }
+  .sh b { font-size: 11.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #3F4753; flex: 1; }
+  .sh small { display: block; letter-spacing: 0; text-transform: none; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .lock { font-size: 13px; color: var(--muted); }
+  .sb { padding: 12px 14px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .ro { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .fld .l { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .fld .v { margin-top: 3px; border: 1px solid #ECE8DF; background: #F7F5F0; border-radius: 8px; padding: 7px 9px; color: #4E5562; }
+  .strip { display: flex; align-items: center; gap: 8px; background: #F4F2EC; border-radius: 9px; padding: 7px 10px; font-size: 12px; color: var(--body); margin-bottom: 10px; }
+
+  .rail { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .rr { padding: 12px 14px; border-bottom: 1px solid #F1EEE7; font-size: 12.5px; }
+  .rr:last-child { border-bottom: 0; }
+  .rr h4 { margin: 0; font-size: 13.5px; display: flex; align-items: center; gap: 6px; }
+  .signed { background: #F4FBF6; border: 1px solid #CFE8D7; border-radius: 14px; padding: 12px 14px; font-size: 12.5px; color: var(--green); }
+  .ver { border: 1px solid #CFE8D7; background: #F4FBF6; border-radius: 10px; padding: 9px 10px; margin-top: 8px; }
+  .ver.muted { border-color: #E7E2D9; background: #FBFAF7; }
+
+  table.t { width: 100%; border-collapse: collapse; background: var(--cream); color: var(--ink); border-radius: 14px; overflow: hidden; font-size: 13px; }
+  .t th, .t td { text-align: left; padding: 9px 12px; border-bottom: 1px solid #ECE8DF; vertical-align: top; }
+  .t th { background: #F1EEE8; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .t td:first-child { font-weight: 600; width: 26%; }
+  @media (max-width: 560px) { .t th:nth-child(3), .t td:nth-child(3) { display: none; } .t th, .t td { padding: 8px; } }
+  .y { color: var(--coral); font-weight: 700; white-space: nowrap; } .n { color: var(--green); font-weight: 700; white-space: nowrap; } .m { color: var(--amber); font-weight: 700; white-space: nowrap; }
+
+  .dlg { max-width: 520px; background: #fff; color: var(--ink); border-radius: 16px; padding: 18px; box-shadow: 0 18px 44px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg p { font-size: 13px; color: var(--body); line-height: 1.5; }
+  .dlg textarea { width: 100%; border: 1px solid #DCD6CC; border-radius: 9px; padding: 9px; font: 13px Inter; min-height: 70px; }
+  .opt { border: 1px solid #E7E2D9; border-radius: 11px; padding: 9px 11px; font-size: 12.5px; margin-top: 8px; }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt b { display: block; font-size: 13px; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
+
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; }
+  .ph-top { background: #1E1F21; color: #fff; padding: 12px 14px; font-weight: 600; font-size: 14px; }
+  .sheet { background: #fff; border-radius: 16px 16px 0 0; margin-top: 10px; min-height: 380px; }
+  .handle { width: 40px; height: 4px; border-radius: 99px; background: #C9D3D8; margin: 8px auto 4px; }
+  .shh { display: flex; align-items: center; gap: 8px; padding: 4px 14px 10px; border-bottom: 1px solid #EEE; }
+  .shh b { flex: 1; font-size: 11.5px; letter-spacing: 1.4px; text-transform: uppercase; color: #3F4753; }
+
+  .plan { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .plan ol, .plan ul { margin: 6px 0 0; padding-left: 20px; } .plan li { margin: 4px 0; } .plan b { color: #fff; }
+  .plan h4 { margin: 12px 0 2px; color: #fff; font-size: 13.5px; } .plan h4:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Locking a deal once it's fully signed</h1>
+  <p class="intro">Once the agreement is signed (electronically, or marked signed by hand), the deal's <b>numbers freeze</b>: the inputs, the versions and the proposal match what was signed and can't drift. <b>The work around the deal stays open</b>: comments, tasks, collaborators, the deal room, floor plans and notes for implementation. Changing the numbers later is a deliberate <b>Amend</b> step, with a reason, by people allowed to.</p>
+
+  <h2 class="sec">1 · The deal page, signed and locked</h2>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">ABC Senior Living <span class="pill p-green">✓ Won · signed Nov 29</span></div>
+    <div class="sub">v86 · the signed version</div>
+    <div class="btns">
+      <span class="b">💬 Comments</span><span class="b">View results</span><span class="b">View proposal</span>
+      <span class="b off" title="Locked: the deal is signed">🔒 Save version</span>
+      <span class="b">⋮</span>
+    </div>
+    <div class="banner">
+      <span class="ic">🔒</span>
+      <div class="tx"><b>Signed Nov 29 · the deal's inputs are locked</b><span>They match the signed agreement (v86). Comments, tasks, the deal room and floor plan notes stay open.</span></div>
+      <span class="link">What's locked?</span>
+      <span class="b">Amend deal…</span>
+    </div>
+    <div class="grid">
+      <div class="col">
+        <div class="signed">✓ <b>Signed agreement · Nov 29</b> · Signed agreement.pdf · Audit certificate.pdf</div>
+        <div class="sect"><div class="sh"><b>Products &amp; pricing<small>$99/bed · pilot $0 for 3 mo · E-Call Bluetooth $10</small></b><span class="lock">🔒</span><span class="b" style="padding:5px 8px">💬</span></div></div>
+        <div class="sect">
+          <div class="sh"><b>Communities<small>2 communities · 253 beds · 2 pilot</small></b><span class="lock">🔒</span><span class="b" style="padding:5px 8px">💬</span></div>
+          <div class="sb">
+            <div class="strip">🔒 Locked · signed Nov 29. Beds, room types and go-live dates are what was signed. Floor plans and notes can still be added.</div>
+            <div class="ro">
+              <div class="fld"><div class="l">Community</div><div class="v">Jackson Creek</div></div>
+              <div class="fld"><div class="l">Beds</div><div class="v">137 · AL 112 · MC 25</div></div>
+              <div class="fld"><div class="l">Go-live</div><div class="v">Jan 2027 (pilot)</div></div>
+              <div class="fld"><div class="l">Floor plan</div><div class="v" style="background:#fff;color:var(--blue);font-weight:600">＋ Floor plan · 2 notes</div></div>
+            </div>
+          </div>
+        </div>
+        <div class="sect"><div class="sh"><b>Implementation<small>18 weeks · start by Sep 28, 2026</small></b><span class="lock">🔒</span><span class="b" style="padding:5px 8px">💬</span></div></div>
+        <div class="sect"><div class="sh"><b>Terms / notes<small>2 terms · 3 next steps</small></b><span class="lock">🔒</span><span class="b" style="padding:5px 8px">💬</span></div></div>
+      </div>
+      <div class="rail">
+        <div class="rr"><h4>Live preview <span class="pill p-grey">signed numbers</span></h4>$984,060 contract value · 39 months</div>
+        <div class="rr"><h4>Collaborators</h4>KW · CL · MV · PP <span class="link">+ Collaborator(s)</span></div>
+        <div class="rr"><h4>Deal</h4>Entity 🔒 · Signatories 🔒 · HubSpot ✎ · Geo ✎ · Close date 🔒 Nov 29<br><span style="color:var(--muted)">Deal Room (open) · Agreement ✓ Signed</span></div>
+        <div class="rr"><h4>Floor Plans</h4>2 of 2 communities · uploads and notes open</div>
+        <div class="rr"><h4>Tasks</h4>1 open · 1 overdue · + Task</div>
+        <div class="rr"><h4>Version History</h4>
+          <div class="ver"><b>v86 · Signed</b> <span class="pill p-green">SIGNED · ACTIVE</span><br><span style="color:var(--muted)">Nov 29 · the version on the signed agreement</span></div>
+          <div class="ver muted">v85 · Pilot + options · <span style="color:var(--muted)">Results · Proposal</span></div>
+          <div style="color:var(--muted);margin-top:6px">No Make Active, Delete or Discard while signed.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Locked sections still open (to read them), with a grey "Locked" strip and greyed fields, the same read-only look collaborators without edit rights see today. The 🔒 on each section header says so at a glance.</p>
+
+  <h2 class="sec">2 · What locks and what stays open</h2>
+  <div style="overflow-x:auto;border-radius:14px">
+  <table class="t">
+    <tr><th>Area</th><th>After signing</th><th>Why</th></tr>
+    <tr><td>Products &amp; pricing, Implementation, Resource allocation, Terms / notes, Assumptions</td><td class="y">Locked</td><td>They are the deal that was signed; changes would make the proposal and the numbers disagree with the contract.</td></tr>
+    <tr><td>Communities: beds, room types, go-live, pilot</td><td class="y">Locked</td><td>They drive price.</td></tr>
+    <tr><td>Communities: floor plans, floor plan notes, tag notes</td><td class="n">Open</td><td>Implementation needs them after the deal is won.</td></tr>
+    <tr><td>Scope Mode room tags and counts</td><td class="m">Locked (view only)</td><td>Counts feed the price; notes on the plan stay open.</td></tr>
+    <tr><td>Save version, Make active, Delete, Discard changes</td><td class="y">Locked</td><td>The signed version stays the active one.</td></tr>
+    <tr><td>Proposal page: what-if, pricing edits, page layout</td><td class="y">Locked</td><td>The proposal shows the signed version; viewing and PDF download stay.</td></tr>
+    <tr><td>Deal details: legal entity, signatories, close date</td><td class="y">Locked</td><td>They're on the contract; close date is set to the signing date.</td></tr>
+    <tr><td>Deal details: HubSpot link, geography</td><td class="n">Open</td><td>Housekeeping, not part of the contract.</td></tr>
+    <tr><td>Agreement workspace</td><td class="y">Read-only</td><td>Already so once signed.</td></tr>
+    <tr><td>Comments, tasks, notifications, collaborators</td><td class="n">Open</td><td>The team keeps working on the account.</td></tr>
+    <tr><td>Deal room (content, sharing, copy link)</td><td class="n">Open</td><td>It becomes the onboarding room.</td></tr>
+    <tr><td>Duplicate deal</td><td class="n">Open</td><td>To start an expansion or renewal deal from this one.</td></tr>
+  </table>
+  </div>
+
+  <h2 class="sec">3 · Amending a signed deal</h2>
+  <div class="two">
+    <div class="dlg">
+      <h3>Amend this signed deal?</h3>
+      <p>The inputs unlock so you can change the deal. The signed agreement and v86 stay as they are; your changes become a new version.</p>
+      <div class="opt on"><b>Amendment (needs a new signature)</b>Opens an "Amendment" document in the agreement workspace; the deal locks again once it's signed.</div>
+      <div class="opt"><b>Correction (no new signature)</b>For a mistake that doesn't change what was agreed (a typo, a community name). Logged; locks again when you save.</div>
+      <p style="margin:12px 0 4px"><b>Why?</b> (shown in the deal's activity)</p>
+      <textarea>Adding a third community (Oak Hill) at the same rate.</textarea>
+      <div class="acts"><span class="b">Cancel</span><span class="b dark">Unlock and amend</span></div>
+    </div>
+    <div>
+      <p class="lab">While amending</p>
+      <div class="page" style="padding:14px">
+        <div class="banner" style="margin-top:0;border-color:#F0D9A8;background:#FFF8E8">
+          <span class="ic" style="background:#FFF1DC;color:var(--amber)">✎</span>
+          <div class="tx"><b style="color:var(--amber)">Amending the signed deal · by Kevin, Dec 4</b><span>“Adding a third community (Oak Hill)”. The signed agreement still covers v86 until the amendment is signed.</span></div>
+          <span class="b">Cancel amendment</span>
+        </div>
+        <p class="note" style="color:var(--body)">Version History marks the new versions “Amendment”. Cancelling goes back to v86 and locks again.</p>
+      </div>
+      <p class="lab" style="margin-top:14px">Who can amend</p>
+      <div class="page" style="padding:12px;font-size:13px">A new permission, <b>Amend signed deals</b> (Roles &amp; permissions): Deal Desk and admins on by default, reps off.</div>
+    </div>
+  </div>
+
+  <h2 class="sec">4 · Phone</h2>
+  <div class="phone">
+    <div class="ph-top">Proposal Generator</div>
+    <div style="padding:12px">
+      <div class="banner" style="margin-top:0"><span class="ic">🔒</span><div class="tx"><b>Signed Nov 29 · inputs locked</b><span>Comments, tasks and the deal room stay open.</span></div></div>
+    </div>
+    <div class="sheet">
+      <div class="handle"></div>
+      <div class="shh"><b>Communities</b><span class="lock">🔒</span><span class="b dark" style="padding:5px 10px">Done</span></div>
+      <div style="padding:12px 14px;font-size:12.5px">
+        <div class="strip">🔒 Locked · signed Nov 29. Floor plans and notes can still be added.</div>
+        <div class="fld"><div class="l">Jackson Creek</div><div class="v">137 beds · AL 112 · MC 25 · go-live Jan 2027</div></div>
+        <div class="fld" style="margin-top:8px"><div class="l">Floor plan</div><div class="v" style="background:#fff;color:var(--blue);font-weight:600">＋ Floor plan · 2 notes</div></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">The plan</h2>
+  <div class="plan">
+    <h4>1 · When it locks</h4>
+    <ul>
+      <li>The moment the agreement is signed: e-signature completes, or someone uses “Mark signed (deal → Won)”.</li>
+      <li>The version active at that moment becomes <b>the signed version</b> (stored on the agreement; tagged “Signed” in Version History).</li>
+      <li>Unsaved changes in the draft at that moment: the draft resets to the signed version, and the dropped changes are listed in the deal's activity (so nothing is silently lost).</li>
+    </ul>
+    <h4>2 · How it's enforced</h4>
+    <ul>
+      <li>Server: the same check that blocks archived deals today (<b>access.inputs</b>) also blocks a signed, unamended deal: saving the draft, versions, what-if, scope counts and deal-detail contract fields are refused with “This deal is signed: amend it to change it”.</li>
+      <li>Page: the existing read-only mode (greyed fields, no Save version) plus the 🔒 marks, the green banner and the “Locked” strip in each section.</li>
+      <li>Open areas (comments, tasks, collaborators, deal room, floor plan uploads and notes, HubSpot link, geography) keep their own permissions.</li>
+    </ul>
+    <h4>3 · Amending</h4>
+    <ul>
+      <li>New permission <b>Amend signed deals</b>. “Amend deal…” asks for a reason and the kind: amendment (needs a new signature) or correction (no new signature).</li>
+      <li>Amendment: unlocks the inputs, opens an “Amendment” document in the agreement workspace, and locks again when it's signed (its signed version becomes the new signed version).</li>
+      <li>Correction: unlocks until the next Save version, then locks again on that version; logged with the reason.</li>
+      <li>Cancel amendment: back to the signed version, locked.</li>
+    </ul>
+    <h4>4 · Elsewhere</h4>
+    <ul>
+      <li>Proposal page: “Signed” badge; what-if and editing off; PDF download stays.</li>
+      <li>Deals list: Won, with a 🔒.</li>
+      <li>Reopening the agreement (if ever needed) goes through Amend, not around it.</li>
+    </ul>
+    <h4>5 · Build order</h4>
+    <ol>
+      <li>Data: signed version id on the agreement; lock state (signed / amending / correcting) with who, when and why; migration fills it for deals already signed.</li>
+      <li>Server checks on every input-changing route; the proposal page's what-if.</li>
+      <li>Deal page: banner, 🔒 marks, section strips, Version History tag, Save version off.</li>
+      <li>Amend dialog, permission, amendment document hook, correction relock.</li>
+      <li>Tests (a signed deal refuses each kind of edit; amend/cancel/relock), browser check desktop and phone.</li>
+    </ol>
+  </div>
+
+  <h2 class="sec">To decide</h2>
+  <div class="plan">
+    <ol>
+      <li><b>Unsaved changes at signing:</b> reset to the signed version and log what was dropped (as planned), or keep them as a parked draft that can't be saved until amended.</li>
+      <li><b>Corrections:</b> allow the no-signature “correction” path, or make every change an amendment.</li>
+      <li><b>Who can amend:</b> Deal Desk and admins (as planned), or also the deal owner.</li>
+      <li><b>Scope Mode:</b> lock room tags and counts (as planned), or leave Scope Mode fully open since implementation often refines rooms after signing (the price wouldn't change unless amended).</li>
+      <li><b>Deal room:</b> stays fully open (as planned), or lock the proposal on the shared link to the signed version only.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
