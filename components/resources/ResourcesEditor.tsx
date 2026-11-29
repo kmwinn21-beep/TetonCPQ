@@ -100,7 +100,9 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
   // The content library: the picker (opened from a section's Add menu, or the header), and "Save it to the library too?".
   const [lib, setLib] = useState<LibraryData | null>(null);
   const [picker, setPicker] = useState<{ sectionId: string | null } | null>(null);
+  // The card to save, and whether it was just added (the prompt) or picked from its ⋯ menu.
   const [askSave, setAskSave] = useState<Resource | null>(null);
+  const [askFromMenu, setAskFromMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
   // The shared link, opening on this tab.
   const copyLink = async () => {
@@ -173,7 +175,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
       setSheet(true);
       setMode(j.resource.kind === 'file' || j.resource.kind === 'link' ? 'settings' : 'page');
       // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
-      if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) setAskSave(j.resource);
+      if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
       return j.resource;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t add it');
@@ -284,7 +286,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
       ) : (
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-          <CardList d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} />
+          <CardList d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
           {phone ? (
             <SwipeSheet open={sheet} onClose={() => setSheet(false)} eyebrow={sel === 'team' || !r ? 'Start here' : d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label} title={sel === 'team' || !r ? 'Your Team' : r.title}>
             <div className="max-w-[920px] mx-auto">
@@ -418,6 +420,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
             resource={askSave}
             sections={d.settings.sections}
             data={lib}
+            fromMenu={askFromMenu}
             onClose={() => setAskSave(null)}
             onSaved={(resources) => (setD((x) => (x ? { ...x, resources } : x)), void libApi<LibraryData>('/api/library').then(setLib, () => {}))}
             onPromptOff={() => setLib((x) => (x ? { ...x, promptOn: false } : x))}
@@ -432,6 +435,7 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
 // ---------------------------------------------------------------- the list on the left
 
 function CardList({
+  saveToLibrary,
   openLibrary,
   fileRef,
   d,
@@ -456,6 +460,8 @@ function CardList({
   addResource: (b: Record<string, unknown>) => Promise<Resource | null>;
   openLibrary: (sectionId: string | null) => void;
   fileRef: React.MutableRefObject<HTMLInputElement | null>;
+  /** "+ Add to library" in a card's ⋯ menu (null: they can't add to the library). */
+  saveToLibrary: ((r: Resource) => void) | null;
   upload: (f: File) => Promise<number | null>;
 }) {
   const [drag, setDrag] = useState<number | null>(null);
@@ -597,6 +603,17 @@ function CardList({
                           <button type="button" className="block w-full px-3 py-1.5 text-left text-[12.5px] hover:bg-teton-almost-white" onClick={() => (setMenu(null), setResource(x.id, { hidden: !x.hidden }))}>
                             {x.hidden ? 'Show to the prospect' : 'Hide from the prospect'}
                           </button>
+                          {/* Files, videos and links can go to the content library (floor plans and one pagers belong to the deal). */}
+                          {libraryKind(x.kind) &&
+                            (x.libraryItemId ? (
+                              <a href="/library" target="_blank" rel="noreferrer" className="block w-full px-3 py-1.5 text-left text-[12.5px] text-[#5B3FA8] hover:bg-teton-almost-white" onClick={() => setMenu(null)}>
+                                📚 In the library ↗
+                              </a>
+                            ) : saveToLibrary ? (
+                              <button type="button" className="block w-full px-3 py-1.5 text-left text-[12.5px] font-semibold text-[#5B3FA8] hover:bg-teton-almost-white" onClick={() => (setMenu(null), saveToLibrary(x))}>
+                                ＋ Add to library
+                              </button>
+                            ) : null)}
                           <span className="block px-3 pt-1.5 pb-0.5 text-[10px] font-bold uppercase tracking-[1px] text-[#8A919C]">Move to</span>
                           {d.settings.sections
                             .filter((y) => y.id !== x.sectionId)

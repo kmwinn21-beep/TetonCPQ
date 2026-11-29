@@ -224,7 +224,7 @@ export function LibraryPicker({
 
 type Meta = { title: string; categoryId: number | null; product: LibraryProduct | null; tags: string[] };
 
-export function SaveToLibraryDialog({ open, quoteId, customer, resource, sections, data, onClose, onSaved, onPromptOff }: { open: boolean; quoteId: number; customer: string; resource: Resource | null; sections: Section[]; data: LibraryData | null; onClose: () => void; onSaved: (resources: Resource[]) => void; onPromptOff: () => void }) {
+export function SaveToLibraryDialog({ open, quoteId, customer, resource, sections, data, fromMenu = false, onClose, onSaved, onPromptOff }: { open: boolean; quoteId: number; customer: string; resource: Resource | null; sections: Section[]; data: LibraryData | null; /** Picked from the card's ⋯ menu (not the prompt after adding it). */ fromMenu?: boolean; onClose: () => void; onSaved: (resources: Resource[]) => void; onPromptOff: () => void }) {
   const [v, setV] = useState<Meta>({ title: '', categoryId: null, product: null, tags: [] });
   const [dup, setDup] = useState<LibraryItem | null | undefined>(undefined);
   const [never, setNever] = useState(false);
@@ -264,8 +264,8 @@ export function SaveToLibraryDialog({ open, quoteId, customer, resource, section
   return (
     <Modal open={open} onClose={finish} label="Save it to the Content Library too?">
       <div className="px-5 pt-5 pb-1" data-res-modal>
-        <p className="text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#1F5FB5]">✓ Added to {customer}</p>
-        <h2 className="mt-1.5 text-[18px] font-bold leading-snug">{dup ? 'This is already in the library' : 'Save it to the Content Library too?'}</h2>
+        <p className="text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#1F5FB5]">{fromMenu ? `From ${customer}’s deal room` : `✓ Added to ${customer}`}</p>
+        <h2 className="mt-1.5 text-[18px] font-bold leading-snug">{dup ? 'This is already in the library' : fromMenu ? `Add “${resource?.title ?? ''}” to the Content Library` : 'Save it to the Content Library too?'}</h2>
         <p className="mt-1 text-[12.5px] leading-snug text-teton-ui-gray">
           {dup ? (
             <>
@@ -295,13 +295,15 @@ export function SaveToLibraryDialog({ open, quoteId, customer, resource, section
         {err && <p role="alert" className="mt-2 text-[12.5px] text-[#B4442C]">{err}</p>}
       </div>
       <div className="flex flex-wrap items-center gap-2 px-5 py-3.5 border-t border-[#F0EDE7] pb-[max(14px,env(safe-area-inset-bottom))]">
-        <label className="flex items-center gap-2 min-h-[40px] text-[12.5px] text-teton-ui-gray cursor-pointer">
-          <input type="checkbox" className="w-4 h-4 accent-[#1C2430]" checked={never} onChange={(e) => setNever(e.target.checked)} />
-          Don’t ask me again
-        </label>
+        {!fromMenu && (
+          <label className="flex items-center gap-2 min-h-[40px] text-[12.5px] text-teton-ui-gray cursor-pointer">
+            <input type="checkbox" className="w-4 h-4 accent-[#1C2430]" checked={never} onChange={(e) => setNever(e.target.checked)} />
+            Don’t ask me again
+          </label>
+        )}
         <span className="flex-1" />
         <button type="button" className={btn} onClick={finish}>
-          Just this deal room
+          {fromMenu ? 'Cancel' : 'Just this deal room'}
         </button>
         {dup ? (
           <button type="button" className={dark} disabled={busy} onClick={() => void post({ action: 'link', itemId: dup.id })}>
@@ -309,7 +311,7 @@ export function SaveToLibraryDialog({ open, quoteId, customer, resource, section
           </button>
         ) : (
           <button type="button" className={dark} disabled={busy || dup === undefined || !v.title.trim()} onClick={() => void post({ action: 'save', ...v })}>
-            {busy ? 'Saving…' : 'Save to library'}
+            {busy ? 'Saving…' : fromMenu ? 'Add to library' : 'Save to library'}
           </button>
         )}
       </div>
