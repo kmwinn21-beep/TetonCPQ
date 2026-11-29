@@ -133,8 +133,8 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
         <span className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white" aria-hidden="true" />
       </div>
       </div>
-      {/* Deal Room first, then Agreement: shown whether the card is open or not. One column on phones. */}
-      {tiles && <div className="mt-2.5 grid grid-cols-1 sm:grid-cols-[repeat(auto-fit,minmax(150px,1fr))] gap-2">{tiles}</div>}
+      {/* Deal Room first, then Agreement, one under the other: shown whether the card is open or not. */}
+      {tiles && <div className="mt-2.5 grid grid-cols-1 gap-2">{tiles}</div>}
       <Collapse open={open} id="deal-details">
         <div className="pt-2">
           {!d && !canEdit ? (

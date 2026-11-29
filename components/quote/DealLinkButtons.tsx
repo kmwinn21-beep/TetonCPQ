@@ -38,23 +38,56 @@ export const TILE_TONES = {
 } as const;
 export type TileTone = keyof typeof TILE_TONES;
 
-/** One tile: the whole card opens it; the links underneath are their own buttons. */
-export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen, title, links }: { icon: React.ReactNode; label: string; pill: string; tone: TileTone; dot?: boolean; detail?: string; onOpen?: () => void; title?: string; links?: React.ReactNode }) {
+/**
+ * One tile: the whole card opens it; the links are their own buttons. headRight: the pill and the links sit on the
+ * title row, aligned right (they wrap under the title when the tile is too narrow), with the detail line below.
+ */
+export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen, title, links, headRight = false }: { icon: React.ReactNode; label: string; pill: string; tone: TileTone; dot?: boolean; detail?: string; onOpen?: () => void; title?: string; links?: React.ReactNode; headRight?: boolean }) {
   const t = TILE_TONES[tone];
+  const pillEl = (
+    <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-bold transition-colors duration-200 ${t.pill}`}>
+      {dot && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+      <span className="truncate">{pill}</span>
+    </span>
+  );
+  const open = (children: React.ReactNode, cls: string) => (
+    <button type="button" onClick={onOpen} disabled={!onOpen} title={title} aria-label={`${label}: ${pill}${detail ? ` · ${detail}` : ''}`} className={`${cls} text-left disabled:cursor-default after:absolute after:inset-0 after:content-['']`}>
+      {children}
+    </button>
+  );
+  const name = (
+    <span className="flex items-center gap-1.5 text-[13px] font-bold text-teton-ink">
+      {icon}
+      {label}
+    </span>
+  );
   return (
     <div className={`relative min-w-0 rounded-[11px] border px-2.5 py-2 transition-colors duration-200 motion-reduce:transition-none ${t.box}`}>
-      <button type="button" onClick={onOpen} disabled={!onOpen} title={title} aria-label={`${label}: ${pill}${detail ? ` · ${detail}` : ''}`} className="block w-full min-h-[44px] text-left disabled:cursor-default after:absolute after:inset-0 after:content-['']">
-        <span className="flex items-center gap-1.5 text-[13px] font-bold text-teton-ink">
-          {icon}
-          {label}
-        </span>
-        <span className={`mt-1 inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-bold transition-colors duration-200 ${t.pill}`}>
-          {dot && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
-          <span className="truncate">{pill}</span>
-        </span>
-        {detail && <span className="mt-0.5 block truncate text-[11px] text-teton-ui-gray" title={detail}>{detail}</span>}
-      </button>
-      {links && <span className="relative z-10 mt-1 flex flex-wrap gap-x-3 gap-y-1">{links}</span>}
+      {headRight ? (
+        <>
+          <div className="flex min-h-[32px] items-center gap-1.5">
+            {open(name, 'shrink-0')}
+            {/* One row, aligned right; on a very narrow panel the links drop under the pill (never cut off). */}
+            <span className="relative z-10 ml-auto flex min-w-0 flex-wrap items-center justify-end gap-x-1.5 gap-y-0.5 [&>button]:shrink-0 [&>button]:whitespace-nowrap [&>button]:text-[11px]">
+              <span className="flex shrink-0 whitespace-nowrap">{pillEl}</span>
+              {links}
+            </span>
+          </div>
+          {detail && <span className="mt-0.5 block truncate text-[11px] text-teton-ui-gray" title={detail}>{detail}</span>}
+        </>
+      ) : (
+        <>
+          {open(
+            <>
+              {name}
+              <span className="mt-1 flex">{pillEl}</span>
+              {detail && <span className="mt-0.5 block truncate text-[11px] text-teton-ui-gray" title={detail}>{detail}</span>}
+            </>,
+            'block w-full min-h-[44px]',
+          )}
+          {links && <span className="relative z-10 mt-1 flex flex-wrap gap-x-3 gap-y-1">{links}</span>}
+        </>
+      )}
     </div>
   );
 }
@@ -113,6 +146,7 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
   return (
     <>
       <DealTile
+        headRight
         icon={<HouseIcon />}
         label="Deal Room"
         pill={pill}
