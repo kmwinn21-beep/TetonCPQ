@@ -1,0 +1,287 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Signing Workflow</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .dlg { max-width: 560px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .scrim { background: rgba(20,25,31,.42); border-radius: 14px; padding: 22px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .eb { font: 800 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: minmax(0,1fr); } }
+  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; font-size: 12px; color: var(--body); }
+  .opt b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt .ic { font-size: 16px; display: block; margin-bottom: 4px; }
+  .opt.dis { opacity: .55; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #F1EEE7; font-size: 12.5px; flex-wrap: wrap; }
+  .row:first-child { border-top: 0; }
+  .row b { flex: 1; min-width: 160px; }
+  .tg { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+  .tg.on { background: #E3F4E8; color: var(--green); } .tg.off { background: #F1EEE8; color: var(--muted); text-decoration: line-through; }
+  .warn { margin-top: 10px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .info { margin-top: 10px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; min-height: 36px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  /* email */
+  .mail { background: #F4F1EC; border-radius: 14px; overflow: hidden; color: #1E2228; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: #8A919C; }
+  .mh b { display: block; color: #1E2228; font-size: 13px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px; }
+  .logo { font: 700 14px Inter; } .e { font: 800 9px Inter; letter-spacing: 2px; text-transform: uppercase; color: #D9553F; margin: 12px 0 4px; }
+  .h { font: 600 17px/1.25 Inter; margin: 0; } .p { font: 400 12.5px/1.55 Inter; color: #4A5260; margin: 7px 0 0; }
+  .room { display: flex; gap: 10px; align-items: center; border: 1px solid #ECEEF1; border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 12px; }
+  .room i { width: 44px; height: 44px; border-radius: 9px; background: linear-gradient(135deg,#E8664A,#F2A595); flex: none; }
+  .room b { display: block; font-size: 13px; }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: #1E2228; color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .after { margin-top: 12px; background: #F6F7F9; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: #4A5260; }
+  /* prospect */
+  .pv { background: #fff; border-radius: 12px; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .pvtop { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #EFECE6; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; padding: 14px; background: var(--cream); }
+  .c { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12px; min-height: 90px; }
+  .c b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+<style>
+ .ws { background:#fff; color:var(--ink); border-radius:12px; overflow:hidden; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ .wsh { display:flex; gap:8px; align-items:center; padding:10px 14px; border-bottom:1px solid #EFECE6; flex-wrap:wrap; font-size:13px; }
+ .wsh b { font-size:14px; flex:1; min-width:160px; }
+ .doc { display:flex; gap:10px; align-items:center; padding:10px 14px; border-top:1px solid #F1EEE7; font-size:12.5px; flex-wrap:wrap; }
+ .doc b { flex:1; min-width:150px; font-size:13px; }
+ .ok { background:#E3F4E8; color:var(--green); } .wait { background:#FFF3D6; color:#7A4B00; } .now { background:#EEF5FE; color:var(--blue); }
+ .step { display:flex; gap:10px; align-items:flex-start; padding:8px 0; font-size:12.5px; }
+ .dot { width:22px; height:22px; border-radius:50%; flex:none; display:grid; place-items:center; font-size:11px; font-weight:700; }
+ .dot.d { background:#2E9A5B; color:#fff; } .dot.n { background:#F5B53F; color:#fff; } .dot.t { background:#E3E6EA; color:#5A6270; }
+ .frame { border:2px dashed #C9DBF5; border-radius:10px; background:#F7FAFE; padding:12px; font-size:12px; color:#1F4F96; }
+ .sigline { border-bottom:1.5px solid #1C2430; height:30px; width:180px; font-family:'Brush Script MT',cursive; font-size:22px; color:#1F3B73; }
+ .arch { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:16px; }
+ @media (max-width:900px) { .arch { grid-template-columns:minmax(0,1fr); } }
+ .box { background:#1C1F24; border:1px solid #3A3E45; border-radius:12px; padding:14px; font-size:13px; line-height:1.55; color:#D3D6DA; }
+ .box h4 { margin:0 0 6px; color:#fff; font-size:14px; }
+ .box .tag { display:inline-block; border-radius:99px; padding:2px 8px; font-size:10.5px; font-weight:800; margin-left:6px; }
+ .rec { background:#1F6B3A; color:#E3F4E8; } .alt { background:#3A3E45; color:#C9CCD1; }
+ .flow { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin:8px 0; font-size:12px; }
+ .flow span { background:#2B323B; border-radius:8px; padding:5px 9px; color:#fff; } .flow i { color:#8A919C; font-style:normal; }
+ table.st { width:100%; border-collapse:collapse; font-size:12.5px; background:var(--cream); color:var(--ink); border-radius:12px; overflow:hidden; }
+ table.st th, table.st td { padding:9px 10px; border-bottom:1px solid #E7E2D9; text-align:left; vertical-align:top; }
+ table.st th { font-size:10.5px; text-transform:uppercase; letter-spacing:.6px; color:var(--muted); background:#EFEAE1; }
+ .tblw { overflow-x:auto; border-radius:12px; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ code { background:rgba(127,127,127,.18); border-radius:4px; padding:0 4px; font-size:.92em; }
+</style>
+<style>
+ .num { display:inline-grid; place-items:center; width:22px; height:22px; border-radius:50%; background:#E8664A; color:#fff; font:800 11px Inter; margin-right:6px; vertical-align:2px; }
+ .page { background:#fff; color:#14191F; border:1px solid #E7E2D9; border-radius:8px; padding:16px; font-size:11px; box-shadow:0 2px 10px rgba(0,0,0,.12); max-width:360px; margin:0 auto; }
+ .page h5 { margin:0 0 4px; font-size:12px; } .page .sub2 { color:#6E737B; font-size:10.5px; margin-bottom:10px; }
+ .sigrow { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:8px; }
+ .sigcell { border:1px dashed #C9DBF5; background:#F7FAFE; border-radius:6px; padding:8px; }
+ .sigcell b { display:block; font-size:10.5px; color:#1F4F96; } .sigcell span { display:block; color:#6E737B; font-size:10px; margin-top:2px; }
+ .mail { background:#F4F1EC; border-radius:12px; overflow:hidden; color:#1E2228; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ .mh { background:#fff; padding:10px 14px; border-bottom:1px solid #EFECE6; font-size:11.5px; color:#8A919C; } .mh b { display:block; color:#1E2228; font-size:13px; }
+ .mb { margin:14px; background:#fff; border:1px solid #ECE7DF; border-radius:12px; padding:16px; font-size:12.5px; line-height:1.5; }
+ .mb .e2 { font:800 9px Inter; letter-spacing:2px; text-transform:uppercase; color:#D9553F; margin:0 0 4px; } .mb h6 { margin:0; font-size:16px; }
+ .cta2 { display:inline-block; background:#1E2228; color:#fff; border-radius:9px; padding:8px 16px; font:600 12.5px Inter; margin-top:10px; }
+ .exc { display:grid; grid-template-columns:repeat(auto-fill,minmax(250px,1fr)); gap:12px; }
+ .exc .scr p { margin:0; font-size:12.5px; line-height:1.5; color:var(--body); } .exc .scr b.t { display:block; font-size:13.5px; margin-bottom:4px; color:var(--ink); }
+ .upl { border:1.5px dashed #C5CAD1; border-radius:10px; padding:12px; text-align:center; font-size:12px; color:#6E737B; background:#FBFAF7; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="font-size:20px;margin:0 0 6px;color:#fff">Mock · Signing workflow with SignuDoc, from "redlines done" to "signed"</h1>
+  <p class="intro">Built on your decisions: SignuDoc runs as its own app beside Teton (its own Postgres, Vercel Blob); prospects sign <b>in the deal room and by email</b>; the Teton countersigner is <b>chosen per deal</b>; the rep <b>uploads the final PDF</b>; a <b>standard Teton signature page</b> is added to each document; SignuDoc's own seal for now (no paid certificate).</p>
+
+  <!-- 1 -->
+  <h2 class="sec"><span class="num">1</span>Redlines done: mark each document final, with its PDF</h2>
+  <div class="pair">
+    <div class="ws">
+      <div class="wsh"><b>Master Services Agreement · round 4</b><span class="tg on">Both sides accepted every change</span></div>
+      <div style="padding:12px 14px;font-size:12.5px;color:#3A3F47">Nothing left to negotiate. The clean Word file is ready.</div>
+      <div style="padding:0 14px 14px;display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end"><span class="btn line">⤓ Clean Word file</span><span class="btn dark">✓ Mark final…</span></div>
+    </div>
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Mark the MSA final</h3>
+        <p class="sub">Upload the PDF that will be signed. Export it from the clean Word file (File → Save as PDF) so it matches word for word.</p>
+        <div class="upl" style="margin-top:12px"><b style="display:block;color:#14191F;font-size:13px">⤒ Drop the final PDF here</b>PDF only · up to 20 MB · not password-protected</div>
+        <div class="doc" style="border:1px solid #E7E2D9;border-radius:10px;margin-top:8px"><b>MSA - Triple Crown - final.pdf</b><span style="color:#6E737B">14 pages · 412 KB</span><span class="btn line" style="min-height:30px;padding:5px 10px">Preview</span></div>
+        <div class="info">Teton adds a signature page as page 15 when it's sent for signature. Don't add your own signature lines.</div>
+        <div class="acts"><span class="btn ghost">Cancel</span><span class="btn dark">Mark final</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec"><span class="num">2</span>Every document final: "Ready for signatures"</h2>
+  <div class="ws">
+    <div class="wsh"><b>Agreement · Triple Crown Senior Living</b><span class="tg on">All documents final</span></div>
+    <div class="doc"><b>Order Form</b><span class="tg on">✓ Final</span><span style="color:#6E737B">PDF · 3 pages</span></div>
+    <div class="doc"><b>Master Services Agreement</b><span class="tg on">✓ Final</span><span style="color:#6E737B">PDF · 14 pages</span></div>
+    <div class="doc" style="background:#F5FBF7"><b style="color:#256B41">Ready for signatures</b><span class="btn line">Mark signed by hand</span><span class="btn dark">✍ Send for signature…</span></div>
+  </div>
+  <p class="intro" style="font-size:13px;margin-top:8px">"Mark signed by hand" stays for wet-ink or outside signatures (the rep uploads the signed copy).</p>
+
+  <!-- 3 -->
+  <h2 class="sec"><span class="num">3</span>Send for signature: who, in what order, and the signature page</h2>
+  <div class="pair">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Send for signature</h3>
+        <p class="sub">Order Form + Master Services Agreement · one signing session</p>
+        <div class="eb">1 · Signs for Triple Crown</div>
+        <div class="row"><b>Dana Lee · VP Operations<br><small style="font-weight:400;color:#6E737B">dana@triplecrown.com · from Deal details</small></b><span class="btn line" style="min-height:30px;padding:5px 10px">Change</span></div>
+        <div class="eb">2 · Countersigns for Teton</div>
+        <div class="row"><b>Kevin Winn · Account Executive ▾<br><small style="font-weight:400;color:#6E737B">deal owner (default) · pick anyone at Teton</small></b></div>
+        <div class="eb">Copy when signed</div>
+        <div class="chips" style="display:flex;gap:6px;flex-wrap:wrap"><span class="tg on" style="background:#F1EEE8;color:#3A3F47">Sam Ortiz (CFO) ✕</span><span class="tg on" style="background:#F1EEE8;color:#3A3F47">＋ add</span></div>
+        <div class="eb">Signing</div>
+        <div class="info" style="margin-top:0">Dana signs in the deal room's Agreement tab. She also gets a "Ready to sign" email whose button opens that tab, ready to sign. She's added to the link if she isn't on it.</div>
+        <div class="row" style="border-top:0"><b>Expires after</b><span style="font-size:12.5px">30 days ▾</span></div>
+        <div class="row"><b>Reminder if not signed</b><span style="font-size:12.5px">every 3 days ▾</span></div>
+        <div class="eb">Note (optional, in the email)</div>
+        <div style="border:1px solid #D5D9DE;border-radius:10px;padding:9px 11px;font-size:12.5px;color:#9AA0A8">Here's the final agreement, matching what we agreed on Friday…</div>
+        <div class="acts"><span class="btn line">Preview signature page</span><span class="btn dark">Send to Dana →</span></div>
+      </div>
+    </div>
+    <div>
+      <p class="lab good">The added signature page (last page of each document)</p>
+      <div class="page">
+        <h5>Signatures · Master Services Agreement</h5>
+        <div class="sub2">Between Triple Crown Senior Living, LLC and Teton.ai, Inc. · Signed electronically</div>
+        <div class="sigrow">
+          <div class="sigcell"><b>Triple Crown Senior Living, LLC</b><span>Signature</span><span>Name: Dana Lee</span><span>Title: VP Operations</span><span>Date</span></div>
+          <div class="sigcell"><b>Teton.ai, Inc.</b><span>Signature</span><span>Name: Kevin Winn</span><span>Title: Account Executive</span><span>Date</span></div>
+        </div>
+        <div class="sub2" style="margin:10px 0 0">Names, titles and the legal entity come from Deal details. The dashed boxes are where SignuDoc places each person's fields.</div>
+      </div>
+      <p class="cap" style="color:#A9AEB6;font-size:12.5px;margin-top:8px">Same page on every document, always the last page, so the fields never land in the wrong place, whatever the redlines did to page breaks.</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <h2 class="sec"><span class="num">4</span>Dana: the email, and signing in the deal room</h2>
+  <div class="pair">
+    <div class="mail">
+      <div class="mh"><b>Your agreement with Teton is ready to sign</b>Kevin Winn (Teton) · to Dana Lee</div>
+      <div class="mb">
+        <p class="e2">Ready to sign</p>
+        <h6>Your Teton agreement is ready to sign</h6>
+        <p>Hi Dana, here are the final Order Form and Master Services Agreement, matching what we agreed. It takes about two minutes.</p>
+        <span class="cta2">Review and sign</span>
+        <p style="color:#8A919C;font-size:11.5px;margin-top:10px">Opens the Agreement tab of your deal room. Kevin countersigns after you.</p>
+      </div>
+    </div>
+    <div class="pv">
+      <div class="pvtop"><b style="font-size:14px">● Teton</b><span class="tabs"><span>Proposal</span><span>Resources</span><span class="on">Agreement</span></span></div>
+      <div style="padding:14px;background:var(--cream)">
+        <div class="frame">
+          <b>Signing (SignuDoc, inside the tab)</b>
+          <div style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap;font-size:11.5px"><span class="tg on">① Agree to sign electronically</span><span class="tg on">② Review 2 documents</span><span class="tg" style="background:#EEF5FE;color:#1F5FB5">③ Sign</span></div>
+          <div style="margin-top:10px;background:#fff;border-radius:8px;padding:12px;color:#14191F">
+            <div style="font-size:11px;color:#6E737B">Signature page · MSA</div>
+            <div class="sigline">Dana Lee</div>
+            <div style="font-size:11px;color:#6E737B;margin-top:4px">Dana Lee · VP Operations · Dec 3, 2026</div>
+          </div>
+        </div>
+        <p style="margin:10px 0 0;font-size:12.5px;color:#256B41"><b>✓ Signed.</b> Waiting for Kevin Winn at Teton to countersign; you'll get the signed copies by email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <h2 class="sec"><span class="num">5</span>Teton: notified, then countersigns in Teton</h2>
+  <div class="pair">
+    <div class="ws">
+      <div class="wsh"><b>Signatures</b><span class="tg wait" style="border-radius:99px;padding:3px 9px;font-size:11px;font-weight:700">Your turn</span></div>
+      <div style="padding:6px 14px 12px">
+        <div class="step"><span class="dot d">✓</span><span>Sent to Dana Lee · Dec 2, 4:10 PM · reminders every 3 days</span></div>
+        <div class="step"><span class="dot d">✓</span><span>Dana opened it · Dec 3, 9:02 AM</span></div>
+        <div class="step"><span class="dot d">✓</span><span>Dana signed · Dec 3, 9:14 AM</span></div>
+        <div class="step"><span class="dot n">2</span><span><b>Kevin Winn to countersign</b></span></div>
+      </div>
+      <div style="padding:0 14px 14px;display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap"><span class="btn line">⋯ Remind · Change signer · Cancel</span><span class="btn dark">✍ Countersign now</span></div>
+    </div>
+    <div class="scr">
+      <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">How Kevin hears about it</p>
+      <ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--body)">
+        <li><b>Notifications panel:</b> "Dana Lee signed the Triple Crown agreement · your turn to countersign".</li>
+        <li><b>Email</b> to Kevin with a Countersign button that opens the deal's Agreement tab.</li>
+        <li><b>Agreement banner</b> on the deal page (like the agreement-request one) until he signs.</li>
+      </ul>
+      <p style="margin:8px 0 0;font-size:12.5px;color:var(--body)">He signs the same way, inside Teton (SignuDoc embedded), with no SignuDoc login.</p>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <h2 class="sec"><span class="num">6</span>Fully signed</h2>
+  <div class="pair">
+    <div class="ws">
+      <div class="wsh"><b>Agreement · Triple Crown Senior Living</b><span class="tg on">✓ Signed Dec 3</span></div>
+      <div class="doc"><b>Order Form (signed).pdf</b><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div class="doc"><b>Master Services Agreement (signed).pdf</b><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div class="doc"><b>Audit certificate.pdf</b><span style="color:#6E737B">who signed, when, from where, document fingerprints</span><span class="btn line" style="min-height:30px;padding:5px 10px">⤓</span></div>
+      <div style="padding:10px 14px;border-top:1px solid #F1EEE7;font-size:12px;color:#256B41;background:#F5FBF7">Saved in Teton's own storage (R2) · deal marked <b>won</b> · Content library outcomes updated</div>
+    </div>
+    <div class="mail">
+      <div class="mh"><b>Signed: your agreement with Teton</b>Teton Agreements · to Dana Lee, Sam Ortiz, Kevin Winn</div>
+      <div class="mb">
+        <p class="e2">Fully signed</p>
+        <h6>Everyone has signed</h6>
+        <p>The Order Form and Master Services Agreement are signed by Dana Lee (Triple Crown) and Kevin Winn (Teton). The signed copies and the audit certificate are attached and in your deal room.</p>
+        <span class="cta2">Open the agreement</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7 -->
+  <h2 class="sec"><span class="num">7</span>When things don't go to plan</h2>
+  <div class="exc">
+    <div class="scr"><b class="t">Dana declines</b><p>She gives a reason ("Section 7 still says 60 days"). Teton gets a coral alert with the reason; the rep fixes the document (back to a redline round or a new final PDF) and sends again.</p></div>
+    <div class="scr"><b class="t">Wrong signer</b><p>"Change signer" cancels the unsigned request and sends a new one to the right person (or updates the signatory in Deal details). If someone has already signed, Teton warns that a new request means they sign again (SignuDoc's docs don't describe swapping a signer mid-way).</p></div>
+    <div class="scr"><b class="t">A document changes after sending</b><p>"Cancel" withdraws the request (Dana's link stops working, with a note why); upload the new final PDF and send again.</p></div>
+    <div class="scr"><b class="t">Nobody signs</b><p>Reminders go out on the chosen schedule. After the expiry date the request lapses; the agreement shows "Expired · Send again".</p></div>
+    <div class="scr"><b class="t">Signed outside the system</b><p>"Mark signed by hand" with an upload of the signed copy, as today (cancels any open request).</p></div>
+    <div class="scr"><b class="t">SignuDoc is down or a webhook is missed</b><p>Teton re-checks the request's status whenever the agreement is opened, and the deal room shows "Signing is temporarily unavailable" rather than a broken frame.</p></div>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li><b>Mark final</b> now takes the final PDF (stored with the document); <b>Send for signature</b> needs every document final with a PDF.</li>
+      <li>Teton builds each PDF plus its signature page, creates one SignuDoc request (prospect signer, then the Teton countersigner, copies), with SignuDoc's own emails off; <b>Teton sends the "Ready to sign" emails</b> (new templates in Templates → Emails, off until you turn them on, like the other agreement emails).</li>
+      <li>Signing happens inside the deal room and inside Teton: Teton asks SignuDoc for a short-lived signing frame for the person opening the tab.</li>
+      <li>SignuDoc's updates (opened, signed, declined, expired, completed) come back to Teton, show in the agreement's Activity panel and notifications, and on completion the signed PDFs and certificate are copied into R2, the agreement is marked signed and the deal won.</li>
+      <li>New permission rows: "Send for signature" and "Countersign for Teton" in the Agreements group.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>More than one prospect signer?</b> (e.g. CEO and CFO both sign, in order or either order). Shown here with one.</li>
+      <li><b>Default expiry and reminders:</b> 30 days and every 3 days, as shown?</li>
+      <li><b>Who may countersign:</b> anyone at Teton, or only people given "Countersign for Teton" in Permissions?</li>
+      <li><b>Copies:</b> by default, everyone with agreement access on the prospect's side, or only the people the rep adds?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
