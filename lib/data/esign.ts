@@ -297,15 +297,18 @@ async function emailSigners(db: Client, dealId: number, requestId: number, baseU
       vars: { documents: docs.join(', '), 'document list': listOf(docs.map((d) => `the ${d}`)) },
       quote: r.note ? { label: `A note from ${firstOf(String(r.rep ?? 'Teton')) ?? 'Teton'}`, body: String(r.note) } : reminder ? { label: 'Reminder', body: `This request is open until ${String(r.expires_on)}.` } : null,
     });
-    await mailer().send({ fromName: `${String(r.rep ?? 'Teton')} (Teton)`, to: String(s.email), replyTo: r.rep_email == null ? null : String(r.rep_email), ...e, subject: reminder ? `Reminder: ${e.subject}` : e.subject });
+    await mailer('esign').send({ fromName: `${String(r.rep ?? 'Teton')} (Teton)`, to: String(s.email), replyTo: r.rep_email == null ? null : String(r.rep_email), ...e, subject: reminder ? `Reminder: ${e.subject}` : e.subject });
   }
   return to.length;
 }
 
 // ---------------------------------------------------------------- signing
 
-/** Opens signing for a prospect signer (by email) or Teton's countersigner (by user id): the frame's address. */
-export async function signingLink(db: Client, dealId: number, who: { email?: string; userId?: number }, baseUrl: string): Promise<string> {
+/**
+ * Opens signing for a prospect signer (by email) or Teton's countersigner (by user id): the frame's address.
+ * frameOrigin: the origin of the page showing the frame (SignuDoc only opens it there); defaults to baseUrl's.
+ */
+export async function signingLink(db: Client, dealId: number, who: { email?: string; userId?: number }, baseUrl: string, frameOrigin: string = new URL(baseUrl).origin): Promise<string> {
   const r = await requestRow(db, dealId);
   if (!r || String(r.status) !== 'sent') throw httpError('There’s nothing to sign right now.', 404);
   await syncRequest(db, Number(r.id), baseUrl).catch(() => {});
@@ -317,7 +320,7 @@ export async function signingLink(db: Client, dealId: number, who: { email?: str
   if (me.status === 'signed') throw httpError('You’ve already signed.', 409);
   if (me.side === 'teton' && signers.some((s) => s.side === 'prospect' && s.status !== 'signed')) throw httpError('Teton countersigns after the prospect’s signers.', 409);
   if (esignMode() === 'test') return `${baseUrl}/esign/test?k=${testKey(Number(r.id), Number(me.id))}`;
-  return signudoc.embedLink(String(r.envelope_id), String(me.external_id));
+  return signudoc.embedLink(String(r.envelope_id), String(me.external_id), frameOrigin);
 }
 
 // ---------------------------------------------------------------- where it stands
@@ -381,7 +384,7 @@ async function tellCountersigner(db: Client, r: Row, signers: Row[], baseUrl: st
   const c = await linkCtx(db, dealId);
   const docs = json<Array<{ name: string }>>(r.documents, []).map((d) => d.name);
   const e = countersignEmail({ baseUrl, url: `${baseUrl}/quotes/${q ? Number(q.id) : ''}?sign=1`, first: firstOf(String(t.name)), dealName: c.dealName, signers: signers.filter((s) => s.side === 'prospect').map((s) => String(s.name)), documents: docs });
-  await mailer().send({ fromName: 'Teton Agreements', to: String(t.email), replyTo: null, ...e }).catch((err) => console.error('[esign] countersign email', err));
+  await mailer('esign').send({ fromName: 'Teton Agreements', to: String(t.email), replyTo: null, ...e }).catch((err) => console.error('[esign] countersign email', err));
 }
 
 /** Everyone signed: Teton's own copies of the signed package and the certificate, the agreement signed, the deal won. */

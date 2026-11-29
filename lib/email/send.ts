@@ -2,6 +2,10 @@
  * Sending email: Resend (RESEND_API_KEY) from tetonproposals@useparlay.app, or, with no key (local and tests), an
  * outbox: each email is logged and appended to a file, so it can be read back. Emails can be scheduled (Resend holds
  * them until then) and a scheduled one canceled; that is how replies are batched.
+ *
+ * E-signature emails ("Ready to sign", reminders, "your turn to countersign") can go through a separate Resend account:
+ * ESIGN_RESEND_API_KEY, sent from ESIGN_EMAIL_FROM (an address on a domain verified in that account; defaults to
+ * EMAIL_FROM). Without ESIGN_RESEND_API_KEY they use the main account like every other email.
  */
 import { appendFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -30,15 +34,15 @@ export interface Mailer {
 }
 
 const clean = (s: string) => s.replace(/["<>\r\n]/g, '').trim();
-const fromHeader = (name: string) => `${clean(name) || 'Teton'} <${EMAIL_FROM}>`;
+const fromHeader = (name: string, from = EMAIL_FROM) => `${clean(name) || 'Teton'} <${from}>`;
 
-const resend = (key: string): Mailer => ({
+const resend = (key: string, from = EMAIL_FROM): Mailer => ({
   async send(e) {
     const r = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
       body: JSON.stringify({
-        from: fromHeader(e.fromName),
+        from: fromHeader(e.fromName, from),
         to: [e.to],
         ...(e.replyTo ? { reply_to: e.replyTo } : {}),
         subject: e.subject,
@@ -84,13 +88,26 @@ const outbox: Mailer = {
 let override: Mailer | null = null;
 /** Tests swap in their own. */
 export const setMailer = (m: Mailer | null) => void (override = m);
-export function mailer(): Mailer {
+/** 'esign': the e-signature emails (their own Resend account when ESIGN_RESEND_API_KEY is set). */
+export function mailer(channel: 'main' | 'esign' = 'main'): Mailer {
   if (override) return override;
+  const esignKey = process.env.ESIGN_RESEND_API_KEY;
+  if (channel === 'esign' && esignKey) return resend(esignKey, process.env.ESIGN_EMAIL_FROM || EMAIL_FROM);
   const key = process.env.RESEND_API_KEY;
   return key ? resend(key) : outbox;
 }
 
 /** The app's address for links in emails: APP_URL, else the request's own host. */
+/** The origin of the page that made this request (the browser's Origin header, else the host it was sent to). */
+export function pageOriginOf(req: Request): string {
+  const o = req.headers.get('origin');
+  if (o && /^https?:\/\/[^/]+$/.test(o)) return o;
+  const h = req.headers;
+  const host = h.get('x-forwarded-host') ?? h.get('host');
+  if (host) return `${h.get('x-forwarded-proto') ?? (host.startsWith('localhost') ? 'http' : 'https')}://${host}`;
+  return new URL(req.url).origin;
+}
+
 export function baseUrlOf(req: Request): string {
   if (process.env.APP_URL) return process.env.APP_URL.replace(/\/$/, '');
   const h = req.headers;

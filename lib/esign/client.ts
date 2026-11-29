@@ -102,8 +102,9 @@ export const signudoc = {
   async state(id: string): Promise<EnvelopeState> {
     return readEnvelope((await (await call(`/envelopes/${encodeURIComponent(id)}`)).json()) as Record<string, unknown>);
   },
-  async embedLink(id: string, signerId: string): Promise<string> {
-    const j = (await (await call(`/envelopes/${encodeURIComponent(id)}/signers/${encodeURIComponent(signerId)}/embed-link`, { method: 'POST' })).json()) as Record<string, unknown>;
+  /** origin: the exact origin of the page that shows the frame (one of the sites allowed in SignuDoc's Embedded signing settings). */
+  async embedLink(id: string, signerId: string, origin: string): Promise<string> {
+    const j = (await (await call(`/envelopes/${encodeURIComponent(id)}/signers/${encodeURIComponent(signerId)}/embed-link`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ origin }) })).json()) as Record<string, unknown>;
     const url = str(pick(j, 'url', 'embedUrl', 'link'));
     if (!url) throw httpError('Signing service: no signing link came back');
     return url;

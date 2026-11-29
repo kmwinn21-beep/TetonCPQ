@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { prospectActor } from '@/lib/agreement/server';
-import { baseUrlOf } from '@/lib/email/send';
+import { baseUrlOf, pageOriginOf } from '@/lib/email/send';
 import { requestFile, signingLink, signingView, syncRequest } from '@/lib/data/esign';
 
 /** For the prospect: is something out for signature, who has signed, and is it this person's turn. ?file=signed for the copy. */
@@ -49,7 +49,7 @@ export async function POST(req: Request, { params }: { params: { token: string }
   try {
     const { db, l, actor, who } = await prospectActor(params.token);
     if (who.team) throw Object.assign(new Error('You’re viewing as the Teton team.'), { status: 403 });
-    return NextResponse.json({ url: await signingLink(db, l.dealId, { email: actor.email }, baseUrlOf(req)) });
+    return NextResponse.json({ url: await signingLink(db, l.dealId, { email: actor.email }, baseUrlOf(req), pageOriginOf(req)) });
   } catch (e) {
     return jsonError(e);
   }

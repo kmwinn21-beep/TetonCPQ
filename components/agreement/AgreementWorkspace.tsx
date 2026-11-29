@@ -323,10 +323,10 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
       : round.side === 'teton'
         ? { tone: 'blue', title: v.prospectAccepted?.round === round.no ? 'The prospect accepted this round' : isLast ? 'With the prospect' : 'Teton’s round', body: v.prospectAccepted?.round === round.no ? v.doc?.kind === 'order_form' ? 'Mark the Order Form final when the deal’s active version matches.' : `Mark the ${v.doc ? shortName(v.doc) : 'agreement'} final.` : isLast ? 'Waiting for their redlines or their acceptance.' : '' }
         : { tone: 'blue', title: `Round ${round.no} · the prospect’s redlines`, body: 'A later round answers it.' };
-  // Final (or signed): the final file, signing and the whole agreement go to the top of the right panel, within easy reach.
+  // Mark final and the whole agreement sit in the right panel: under the notes while negotiating, at the top once final.
   const done = isLast && !live && !v.readOnly;
   const finish = isLast && !v.readOnly && (
-    <div className={done ? 'flex flex-col gap-2.5 [&>*]:!mt-0' : ''}>
+    <div className="flex flex-col gap-2.5 [&>*]:!mt-0">
       {(live ? caps.finish : true) && <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />}
       <SigningBox quoteId={quoteId} dealName={dealName} onSigned={reload} />
       <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />
@@ -394,9 +394,9 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
             </div>
           )}
           <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
+          {!done && finish}
         </div>
       </div>
-      {!done && finish}
     </div>
   );
 }
