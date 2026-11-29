@@ -7,6 +7,7 @@
  * Signatories are lead reviewers and can invite reviewers when Teton allows it. Several documents (MSA, Order Form):
  * a switcher on top; each moves on its own. After Teton responds, a summary lists what it did with their changes.
  */
+import { ProspectSigning } from './ProspectSigning';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
@@ -170,6 +171,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
 
   return (
     <div className="min-h-[calc(100vh-60px)] bg-[#F7F4EE]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <ProspectSigning token={token} />
     {v.documents.length > 1 && (
       <div className="flex px-4 sm:px-5 pt-3">
         <DocSwitcher docs={v.documents} current={v.doc?.id ?? null} onPick={(id) => void a.pick(id).then(() => (setRoundId(null), setSel(null), setErr(null)))} side="prospect" />
