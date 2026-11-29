@@ -6,7 +6,7 @@
  * value editable in place (Enter or clicking away saves, Esc cancels). Read-only without Edit Inputs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { defaultCloseDate, EMAIL, GEOGRAPHIES, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
@@ -135,7 +135,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
       </div>
       {/* Deal Room first, then Agreement, one under the other: shown whether the card is open or not. */}
       {tiles && <div className="mt-2.5 grid grid-cols-1 gap-2">{tiles}</div>}
-      <Collapse open={open} id="deal-details">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="deal-details" title="Deal">
         <div className="pt-2">
           {!d && !canEdit ? (
             <p className="text-sm text-teton-ui-gray">No deal details yet.</p>
@@ -213,7 +213,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
             </>
           )}
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }

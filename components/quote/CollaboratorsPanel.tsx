@@ -7,7 +7,7 @@
  * sees who's on it.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Collapse } from '@/components/form/fields';
+import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { usePersistedOpen } from '@/components/Sidebar';
 import type { Collaborator, DealAccess, Perms } from '@/lib/data/access';
 import { useFloorPlans } from './FloorPlans';
@@ -38,7 +38,7 @@ function Tick({ on, onChange, label, children }: { on: boolean; onChange: (v: bo
 export function CollaboratorsPanel() {
   const fp = useFloorPlans();
   const quoteId = fp?.quoteId;
-  const [open, setOpen] = usePersistedOpen('teton.collaborators.open', true);
+  const [open, setOpen] = usePersistedOpen('teton.collaborators.open', true, { phoneClosed: true });
   usePanelOpener('collaborators', setOpen);
   const [data, setData] = useState<{ access: DealAccess; collaborators: Collaborator[]; candidates: Array<{ id: number; name: string; email: string }> } | null>(null);
   const [adding, setAdding] = useState(false);
@@ -106,7 +106,7 @@ export function CollaboratorsPanel() {
           </button>
         )}
       </div>
-      <Collapse open={open} id="collaborators-body">
+      <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="collaborators-body" title="Collaborators" headerExtra={access.canManage && !adding ? <button type="button" className="btn-secondary py-1.5 px-2.5 text-xs whitespace-nowrap" onClick={() => setAdding(true)}>+ Add</button> : null}>
         <div className="pt-1">
           <Collapse open={adding}>
             <div className="mt-2 rounded-xl border border-[#C9D9F5] bg-[#F7FAFF] p-3 text-sm">
@@ -188,7 +188,7 @@ export function CollaboratorsPanel() {
           <p className="mt-2 text-[11px] text-teton-ui-gray">Everyone else can view this deal and add floor plan notes and comments. Admins can edit everything.</p>
           {error && <p className="mt-2 rounded bg-teton-red/25 px-2 py-1 text-[11px] text-[#9A2E1C]">{error}</p>}
         </div>
-      </Collapse>
+      </SheetOrCollapse>
     </section>
   );
 }
