@@ -9,6 +9,7 @@
 import { LineupContext } from './LineupContext';
 import Link from 'next/link';
 import { AgreementButton } from '@/components/agreement/AgreementButton';
+import { SignedAgreementCard, SigningAlert, SigningCard, useSigning } from '@/components/agreement/Signing';
 import { useRouter } from 'next/navigation';
 import { useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { FormProvider, useForm, useWatch } from 'react-hook-form';
@@ -364,6 +365,9 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
 
   // Flush any unsaved edits before leaving, so results show exactly what's on screen.
   const router = useRouter();
+  // E-signature: the header pill, the violet banner and the right-panel cards share one state.
+  const signing = useSigning(initial.quoteId);
+  const openAgreement = () => router.replace(`/quotes/${initial.quoteId}?agreement=1`, { scroll: false });
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
     if (snapshot !== lastSaved.current && !conflicted.current) {
@@ -422,7 +426,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                 <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
               </button>
             )}
-            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} />
+            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} />
             <DealLinkButtons quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
             {!noteOpen && (
               <>
@@ -478,6 +482,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
         </header>
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
+        <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
 
         {/* The inputs and the right panel share the room 1.75 : 1, so both widen when the menus collapse. */}
         <div
@@ -569,13 +574,15 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
             {/* The Communities editor panel renders here on wide screens, in place of the results. */}
             <div ref={setRailEl} className={railActive && railBeside ? '' : 'hidden'} />
             <div className={railActive && railBeside ? 'hidden' : 'space-y-4 rail-back'}>
+              <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
               {/* One card: the headline numbers, then a row per panel (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
               <div className="border-b border-[#F1EEE7]">
                 <RailHero result={computed.result} draft={deferred} inputs={computed.inputs} book={book} unsaved={access.versions && active.inputs ? pending.length : 0} onSave={() => void saveVersion()} saving={savingVersion} draftNo={draftNo} />
               </div>
               <CollaboratorsPanel />
-              <DealDetailsPanel quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
+              <SigningCard sg={signing} onOpen={openAgreement} />
+              <DealDetailsPanel signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
               <FloorPlansPanel />
               <TasksPanel quoteId={initial.quoteId} />
               <NotificationsPanel />

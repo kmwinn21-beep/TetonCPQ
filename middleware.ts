@@ -8,7 +8,8 @@ import { SESSION_COOKIE, verifySession } from '@/lib/auth/session';
 
 // The web app manifest is fetched by the phone without a session.
 // Proposal links shared with prospects (/p/…) check their own access (email, and code if set).
-const PUBLIC = ['/login', '/setup', '/api/auth/login', '/api/auth/setup', '/manifest.webmanifest', '/p', '/api/share'];
+// SignuDoc's updates and the daily job check their own signature or secret; the test signing stand-in checks its key.
+const PUBLIC = ['/login', '/setup', '/api/auth/login', '/api/auth/setup', '/manifest.webmanifest', '/p', '/api/share', '/api/esign/webhook', '/api/esign/cron', '/api/esign/test', '/esign/test'];
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

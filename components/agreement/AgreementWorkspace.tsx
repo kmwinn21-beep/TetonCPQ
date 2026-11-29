@@ -16,6 +16,7 @@ import { DocSwitcher, docNeedingYou, docState, shortName } from './DocSwitcher';
 import { TestEmail } from './TestEmail';
 import { SendDialog } from './SendDialog';
 import { ActivityPanel } from './ActivityPanel';
+import { FinalPdfRow, SigningBox, SigningCtx, useSigning } from './Signing';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 
@@ -53,6 +54,8 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   // A previous version being looked at (read-only); null: the current one.
   const verRef = useRef<number | null>(null);
   const [startingOver, setStartingOver] = useState<'doc' | 'all' | null>(null);
+  // E-signature: where signing stands (final PDFs, the request), shared with the boxes below.
+  const signing = useSigning(quoteId);
 
   const load = useCallback(
     async (doc: number | null = docRef.current, version: number | null = verRef.current) => {
@@ -127,6 +130,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
         setMode((m) => (m === 'people' ? m : 'round'));
       }
       setSt((s) => ({ ...(s as State), ...(j as State) }));
+      void signing.load();
       return true;
     } catch (e) {
       setErr(e instanceof Error ? e.message : String(e));
@@ -166,6 +170,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const waiting = last && !last.sent ? last : null;
 
   return createPortal(
+    <SigningCtx.Provider value={signing}>
     <div className={`fixed inset-0 z-[85] flex flex-col bg-[#F7F4EE] ${leaving ? 'drawer-out' : 'drawer-in'}`} role="dialog" aria-modal="true" aria-label="Agreement">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-4 sm:px-5 py-3 bg-[#14191F] text-white">
         <div className="min-w-0 flex-1">
@@ -274,12 +279,13 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
                 {v.documents.length > 1 && <SignBox st={st!} quoteId={quoteId} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />}
               </>
             ) : (
-              <RoundPanel quoteId={quoteId} dealName={dealName} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />
+              <RoundPanel reload={() => void load()} quoteId={quoteId} dealName={dealName} st={st!} round={round} last={last} sel={sel} setSel={setSel} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />
             )}
           </main>
         </div>
       )}
-    </div>,
+    </div>
+    </SigningCtx.Provider>,
     document.body,
   );
 }
@@ -297,7 +303,7 @@ function Empty({ name, canUpload, onUpload, restart }: { name: string; canUpload
   );
 }
 
-function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy, pick, onStartOver }: { onStartOver: () => void; quoteId: number; dealName: string; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
+function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, act, busy, pick, onStartOver }: { reload: () => void; onStartOver: () => void; quoteId: number; dealName: string; st: State; round: RoundView; last: RoundView | null; sel: number | null; setSel: (n: number | null) => void; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; pick: (id: number) => void }) {
   const { view: v, caps, notes, blockers } = st;
   const isLast = last?.id === round.id;
   const live = v.status !== 'final' && v.status !== 'signed' && !v.readOnly;
@@ -309,7 +315,7 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
   const status = v.readOnly
     ? { tone: 'blue', title: `${round.side === 'teton' ? 'Teton’s' : 'The prospect’s'} round ${round.no} · previous version ${v.version}`, body: 'Read-only: kept for reference after this document was started over.' }
     : !live && isLast
-    ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file is below. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
+    ? { tone: 'green', title: v.status === 'signed' ? 'Signed' : 'Final', body: v.status === 'signed' ? 'The agreement is signed and the deal is won.' : `The clean Word file and signing are in the right panel. The prospect’s ${v.doc?.name ?? 'agreement'} is read-only.` }
     : !round.sent
     ? { tone: 'amber', title: round.side === 'teton' ? 'Not sent yet' : 'The prospect hasn’t sent this yet', body: round.side === 'teton' ? (caps.review ? 'Check it, then send it to the prospect.' : 'Someone who can send rounds (usually the deal owner) sends it.') : 'Their lead reviewer sends it to Teton.' }
     : reviewable
@@ -317,6 +323,15 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
       : round.side === 'teton'
         ? { tone: 'blue', title: v.prospectAccepted?.round === round.no ? 'The prospect accepted this round' : isLast ? 'With the prospect' : 'Teton’s round', body: v.prospectAccepted?.round === round.no ? v.doc?.kind === 'order_form' ? 'Mark the Order Form final when the deal’s active version matches.' : `Mark the ${v.doc ? shortName(v.doc) : 'agreement'} final.` : isLast ? 'Waiting for their redlines or their acceptance.' : '' }
         : { tone: 'blue', title: `Round ${round.no} · the prospect’s redlines`, body: 'A later round answers it.' };
+  // Final (or signed): the final file, signing and the whole agreement go to the top of the right panel, within easy reach.
+  const done = isLast && !live && !v.readOnly;
+  const finish = isLast && !v.readOnly && (
+    <div className={done ? 'flex flex-col gap-2.5 [&>*]:!mt-0' : ''}>
+      {(live ? caps.finish : true) && <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />}
+      <SigningBox quoteId={quoteId} dealName={dealName} onSigned={reload} />
+      <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />
+    </div>
+  );
   const tone = { amber: 'shadow-[inset_4px_0_0_#B5762A]', coral: 'shadow-[inset_4px_0_0_#E8664A]', blue: 'shadow-[inset_4px_0_0_#3F8CEA]', green: 'shadow-[inset_4px_0_0_#1F6B3A]' }[status.tone];
   return (
     <div className="max-w-[1180px] mx-auto">
@@ -362,6 +377,7 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
           }}
         />
         <div data-rail className="flex flex-col gap-2.5 lg:sticky lg:top-0 lg:self-start lg:max-h-[calc(100vh-150px)] lg:overflow-y-auto lg:overscroll-contain lg:pr-1 lg:-mr-1">
+          {done && finish}
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
             <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} />
@@ -380,10 +396,7 @@ function RoundPanel({ quoteId, dealName, st, round, last, sel, setSel, act, busy
           <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
         </div>
       </div>
-      {isLast && !v.readOnly && (live ? caps.finish : true) && (
-        <FinishBox st={st} quoteId={quoteId} confirm={confirm} setConfirm={setConfirm} act={act} busy={busy} />
-      )}
-      {isLast && !v.readOnly && <SignBox st={st} quoteId={quoteId} act={act} busy={busy} pick={pick} onStartOver={onStartOver} />}
+      {!done && finish}
     </div>
   );
 }
@@ -476,8 +489,9 @@ function FinishBox({ st, quoteId, confirm, setConfirm, act, busy }: { st: State;
   if (v.status === 'signed') return <Box tone="green" title={`Signed · ${ago(v.signedAt ?? '')}`} body="The deal is marked won."><a className="btn-secondary text-sm" href={finalHref}>⤓ Final .docx</a></Box>;
   if (v.status === 'final')
     return (
-      <Box tone="green" title={`${v.doc?.name ?? 'Agreement'} is final`} body="The clean Word file is ready for DocuSign. This document is read-only for the prospect.">
+      <Box tone="green" title={`${v.doc?.name ?? 'Agreement'} is final`} body="The clean Word file is ready. This document is read-only for the prospect.">
         <a className="btn-secondary text-sm" href={finalHref}>⤓ Final .docx</a>
+        {v.doc && <FinalPdfRow quoteId={quoteId} docId={v.doc.id} docName={name} canEdit={caps.finish || caps.sign} act={act} />}
         {caps.finish && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm(`Reopen the ${name}? Its final file is set aside.`) && void act({ action: 'reopen' })}>Reopen</button>}
       </Box>
     );

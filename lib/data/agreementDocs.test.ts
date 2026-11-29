@@ -15,7 +15,7 @@ let dir: string;
 let dealId: number;
 let quoteId: number;
 let owner: number;
-const full = { view: true, upload: true, review: true, people: true, finish: true };
+const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true };
 let team: Extract<Actor, { kind: 'team' }>;
 const docs: { msa?: number; of?: number } = {};
 const msaId = () => docs.msa!;
@@ -46,8 +46,8 @@ describe('permissions', () => {
   it('come from the matrix: owner reviews; a collaborating rep only views; RevOps uploads and finishes', () => {
     const owned = { isOwner: true, isCollaborator: false, archived: null };
     const collab = { isOwner: false, isCollaborator: true, archived: null };
-    expect(teamCaps({ role: 'rep' }, owned)).toEqual({ view: true, upload: false, review: true, people: true, finish: true });
-    expect(teamCaps({ role: 'rep' }, collab)).toEqual({ view: true, upload: false, review: false, people: false, finish: false });
+    expect(teamCaps({ role: 'rep' }, owned)).toEqual({ view: true, upload: false, review: true, people: true, finish: true, sign: true });
+    expect(teamCaps({ role: 'rep' }, collab)).toEqual({ view: true, upload: false, review: false, people: false, finish: false, sign: false });
     expect(teamCaps({ role: 'deal_desk' }, { isOwner: false, isCollaborator: false, archived: null })).toMatchObject({ view: true, upload: true, review: false, finish: true });
     expect(teamCaps({ role: 'admin' }, { ...owned, isOwner: false })).toEqual(full);
   });

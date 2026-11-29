@@ -19,6 +19,13 @@ export async function teamActor(quoteParam: string) {
   return { db, dealId: a.dealId, quoteId, actor, access: a };
 }
 
+/** Who may add a document's final PDF: people who mark final or send for signature. */
+export async function finalPdfActor(quoteParam: string) {
+  const t = await teamActor(quoteParam);
+  if (!t.actor.caps.finish && !t.actor.caps.sign) throw forbidden('You don’t have permission to add the final PDF');
+  return t;
+}
+
 /** The Teton team looking at the link read the agreement only. */
 export async function prospectActor(token: string) {
   const { db, l, who } = await prospectFor(token);

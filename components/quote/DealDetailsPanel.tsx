@@ -63,7 +63,7 @@ function StatusPills({ d, days }: { d: DealDetails; days: number | null }) {
 }
 const label = 'block text-[10px] font-semibold uppercase tracking-wider text-teton-ui-gray mt-2.5 mb-1';
 
-export function DealDetailsPanel({ quoteId, prospectUpdated = false }: { quoteId: number; prospectUpdated?: boolean }) {
+export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null }) {
   const acc = useAccess();
   const canEdit = acc.inputs;
   const [open, setOpen] = useState(false);
@@ -123,6 +123,11 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false }: { quoteId
       {/* Desktop: right of the title, dropping under it (right-aligned) when the panel is too narrow for one row. */}
       <div className="relative max-sm:w-full sm:ml-auto min-w-0">
         <div className="flex items-center gap-1 max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 sm:flex-wrap sm:justify-end" aria-label="Deal details status">
+          {signedOn && (
+            <a href="#signed-agreement" className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-teton-pale-green px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#256B41] hover:underline" title="The signed agreement">
+              ✍ Signed {new Date(`${signedOn.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+            </a>
+          )}
           {d ? <StatusPills d={d} days={days} /> : <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF1DC] text-[#8A5A00] whitespace-nowrap">All Details Needed</span>}
         </div>
         <span className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white" aria-hidden="true" />

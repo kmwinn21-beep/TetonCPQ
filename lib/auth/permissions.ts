@@ -101,6 +101,8 @@ export const CAPABILITIES: Capability[] = [
   { key: 'agreement.review', group: 'agreements', label: 'Accept / reject changes, reply, send rounds', kind: 'reach', defaults: { rep: 'own', deal_desk: 'off', vp_sales: 'off', ceo: 'off' }, shipped: true },
   { key: 'agreement.people', group: 'agreements', label: 'Manage prospect reviewers and what they see', kind: 'reach', defaults: { rep: 'own', deal_desk: 'off', vp_sales: 'off', ceo: 'off' }, shipped: true },
   { key: 'agreement.finish', group: 'agreements', label: 'Mark final and signed', kind: 'reach', defaults: { rep: 'own', deal_desk: 'all', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'agreement.sign', group: 'agreements', label: 'Send for signature', sub: 'Send the final documents to the prospect to sign (SignuDoc)', kind: 'reach', defaults: { rep: 'own', deal_desk: 'all', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'agreement.countersign', group: 'agreements', label: 'Countersign for Teton', sub: 'Can be picked as Teton’s signer', kind: 'flag', defaults: { rep: 'on', deal_desk: 'off', vp_sales: 'on', ceo: 'on' }, shipped: true },
   // Users & settings (Admin only, by design)
   { key: 'users.manage', group: 'users', label: 'Add users, change roles, deactivate', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'permissions.manage', group: 'users', label: 'Edit roles & permissions', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },

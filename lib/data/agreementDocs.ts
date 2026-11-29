@@ -65,12 +65,14 @@ export interface TeamCaps {
   people: boolean;
   /** Mark final and signed. */
   finish: boolean;
+  /** Send the final documents for e-signature (remind, cancel). */
+  sign: boolean;
 }
 export function teamCaps(u: Grantee, a: Pick<DealAccess, 'isOwner' | 'isCollaborator' | 'archived'>): TeamCaps {
   const on = (key: string) => reaches(u, key, { isOwner: a.isOwner, collaboratorSwitch: a.isCollaborator });
   const view = on('agreement.view');
   const live = !a.archived;
-  return { view, upload: live && on('agreement.upload'), review: live && on('agreement.review'), people: live && on('agreement.people'), finish: live && on('agreement.finish') };
+  return { view, upload: live && on('agreement.upload'), review: live && on('agreement.review'), people: live && on('agreement.people'), finish: live && on('agreement.finish'), sign: live && on('agreement.sign') };
 }
 
 export type Actor = { kind: 'team'; id: number; name: string; caps: TeamCaps } | { kind: 'prospect'; email: string; name: string | null; level: Level; signatory: boolean };
@@ -559,7 +561,7 @@ export async function agreementNotes(db: Client, dealId: number, actor: Actor, d
 const who = (actor: Actor) => (actor.kind === 'team' ? actor.name : actor.name || actor.email);
 
 /** Record what happened. `prospectOnly`: the prospect's side sees it, Teton doesn't (drafts and reviews). */
-async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor, docId: number | null = null, opts: { prospectOnly?: boolean } = {}) {
+async function log(db: Client, dealId: number, aid: number, kind: string, message: string, actor: Actor, docId: number | null = null, opts: { prospectOnly?: boolean } = {}): Promise<number> {
   const r = await db.execute({
     sql: 'INSERT INTO agreement_events (agreement_id, document_id, kind, message, actor_id, actor_email, actor_name, prospect_only) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
     args: [aid, docId, kind, message, actor.kind === 'team' ? actor.id : null, actor.kind === 'prospect' ? actor.email : null, actor.kind === 'prospect' ? actor.name : null, opts.prospectOnly ? 1 : 0],
@@ -571,6 +573,41 @@ async function log(db: Client, dealId: number, aid: number, kind: string, messag
       args: [Number(r.rows[0].id), dealId],
     });
   }
+  return Number(r.rows[0].id);
+}
+
+/** Record something on the deal's agreement from outside this module (e-signature); returns the event's id. */
+export async function agreementLog(db: Client, dealId: number, kind: string, message: string, actor: Actor): Promise<number | null> {
+  const a = await agreementRow(db, dealId);
+  return a ? log(db, dealId, Number(a.id), kind, message, actor) : null;
+}
+
+/** The PDF a final document is signed as (uploaded by the rep). */
+export async function setFinalPdf(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number, fileId: number | null) {
+  if (!actor.caps.finish && !actor.caps.sign) throw httpError('You don’t have permission to change the final PDF', 403);
+  const d = await needDoc(db, dealId, docId);
+  if (String(d.status) !== 'final') throw httpError('Mark the document final first.');
+  if (fileId != null) {
+    const f = await db.execute({ sql: 'SELECT mime FROM stored_files WHERE id = ? AND deal_id = ? AND complete = 1', args: [fileId, dealId] });
+    if (!f.rows.length) throw httpError('Upload the PDF first.');
+    if (String(f.rows[0].mime) !== 'application/pdf') throw httpError('The final file has to be a PDF.');
+  }
+  await db.execute({ sql: "UPDATE agreement_documents SET final_pdf_id = ?, updated_at = datetime('now') WHERE id = ?", args: [fileId, Number(d.id)] });
+  await log(db, dealId, Number(d.agreement_id), 'final_pdf', fileId ? `added the final PDF of the ${docName(d)}` : `removed the final PDF of the ${docName(d)}`, actor, Number(d.id));
+}
+
+/** Signed electronically by everyone (e-signature completed): the agreement is signed and the deal won. */
+export async function markSignedElectronically(db: Client, dealId: number, userId: number | null, message: string) {
+  const a = await agreementRow(db, dealId);
+  if (!a || String(a.status) === 'signed') return;
+  await db.batch(
+    [
+      { sql: "UPDATE agreement_docs SET status = 'signed', signed_by = ?, signed_at = datetime('now'), updated_at = datetime('now') WHERE id = ?", args: [userId, Number(a.id)] },
+      { sql: "UPDATE deals SET status = 'won', updated_at = datetime('now') WHERE id = ?", args: [dealId] },
+    ],
+    'write',
+  );
+  await db.execute({ sql: 'INSERT INTO agreement_events (agreement_id, kind, message, actor_id, actor_name) VALUES (?, ?, ?, ?, ?)', args: [Number(a.id), 'signed', message, userId, userId ? null : 'Teton Agreements'] });
 }
 
 // ---------------------------------------------------------------- rounds
@@ -984,7 +1021,7 @@ export async function finalsZip(db: Client, dealId: number, prospect = false): P
 
 /** What stands between a document and "final" (empty: it can be marked final). */
 export async function finalBlockers(db: Client, dealId: number, docId?: number | null): Promise<string[]> {
-  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false } }, docId);
+  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } }, docId);
   if (view.doc?.skipped) return ['This document is marked “not needed”.'];
   if (!live(view.status)) return [`The ${view.doc?.name ?? 'document'} is already final.`];
   const last = [...view.rounds].reverse().find((r) => r.sent || r.side === 'prospect');
@@ -1029,7 +1066,7 @@ export async function reopen(db: Client, dealId: number, actor: Extract<Actor, {
   const d = await needDoc(db, dealId, docId);
   if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
   if (String(d.status) !== 'final') throw httpError('Only a final document can be reopened.');
-  await db.execute({ sql: "UPDATE agreement_documents SET status = 'with_teton', final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] });
+  await db.execute({ sql: "UPDATE agreement_documents SET status = 'with_teton', final_file_id = NULL, final_pdf_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] });
   await log(db, dealId, Number(d.agreement_id), 'reopened', `reopened the ${docName(d)}`, actor, Number(d.id));
 }
 

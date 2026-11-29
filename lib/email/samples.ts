@@ -59,7 +59,7 @@ export function renderSample(key: string, t: EmailText, baseUrl: string, repName
         dealName: deal,
         t,
         vars: { document: kind === 'ag_final' ? 'Order Form' : 'Master Services Agreement', documents: 'MSA', 'document list': 'the Master Services Agreement', uploader: 'Alex Smith', lead: 'Priya Rao', sender: 'Priya Rao', round: '2', 'added by': repName, access: 'Upload' },
-        quote: kind === 'ag_review' ? { label: 'A note from Alex', body: 'Two changes on term and payment. Please check before it goes over.' } : kind === 'ag_returned' ? { label: 'A note from Priya', body: 'Drop the payment change, keep the term.' } : kind === 'ag_restart' ? { label: 'Why', body: 'ABC wants to use their own MSA template' } : null,
+        quote: kind === 'ag_sign_ready' ? { label: 'A note from Kevin', body: 'Here’s the final agreement, matching what we agreed on Friday.' } : kind === 'ag_review' ? { label: 'A note from Alex', body: 'Two changes on term and payment. Please check before it goes over.' } : kind === 'ag_returned' ? { label: 'A note from Priya', body: 'Drop the payment change, keep the term.' } : kind === 'ag_restart' ? { label: 'Why', body: 'ABC wants to use their own MSA template' } : null,
         docs: kind === 'ag_final' || kind === 'ag_signed' ? docs : undefined,
         replies: kind === 'ag_replied' ? [{ label: 'MSA · round 2 · a change', body: 'We can do 24 months on a pilot, but the main term stays 36.', author: repName }] : undefined,
         access: kind === 'ag_access' ? { label: 'What you can do: Upload', body: 'Read the documents, comment, and upload redlined Word files (send them to Teton, or to a lead reviewer first).', verify: true } : undefined,
