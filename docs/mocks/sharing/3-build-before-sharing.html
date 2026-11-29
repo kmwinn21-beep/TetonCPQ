@@ -1,0 +1,203 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Build Before Sharing</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#E7E2D9; --cream:#F7F4EE; --coral:#E8664A; --blue:#1F5FB5; --green:#1F6B3A; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 60px; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 36px 0 10px; font-weight: 600; }
+  .intro { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 900px; margin: 0; }
+  .intro b { color: #fff; }
+  .pair { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 12px; align-items: start; }
+  @media (max-width: 900px) { .pair { grid-template-columns: minmax(0,1fr); } }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 0 0 8px; color: #A9AEB6; }
+  .lab.bad { color: #F2A595; } .lab.good { color: #8FD3A6; }
+  .scr { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .dlg { max-width: 560px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 18px 44px rgba(0,0,0,.28); padding: 18px; }
+  .scrim { background: rgba(20,25,31,.42); border-radius: 14px; padding: 22px 14px; }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg .sub { margin: 4px 0 0; color: var(--muted); font-size: 12.5px; }
+  .eb { font: 800 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; }
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; }
+  @media (max-width: 560px) { .opts { grid-template-columns: minmax(0,1fr); } }
+  .opt { border: 1px solid var(--line); border-radius: 12px; padding: 10px 11px; font-size: 12px; color: var(--body); }
+  .opt b { display: block; font-size: 13px; color: var(--ink); margin-bottom: 2px; }
+  .opt.on { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+  .opt .ic { font-size: 16px; display: block; margin-bottom: 4px; }
+  .opt.dis { opacity: .55; }
+  .row { display: flex; gap: 8px; align-items: center; padding: 8px 0; border-top: 1px solid #F1EEE7; font-size: 12.5px; flex-wrap: wrap; }
+  .row:first-child { border-top: 0; }
+  .row b { flex: 1; min-width: 160px; }
+  .tg { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 3px 9px; font-size: 11px; font-weight: 700; }
+  .tg.on { background: #E3F4E8; color: var(--green); } .tg.off { background: #F1EEE8; color: var(--muted); text-decoration: line-through; }
+  .warn { margin-top: 10px; background: #FFF3D6; color: #5E3E00; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .info { margin-top: 10px; background: #EEF5FE; color: #1F4F96; border-radius: 10px; padding: 9px 11px; font-size: 12px; line-height: 1.5; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .btn { border: 0; border-radius: 9px; font: 600 12.5px Inter; padding: 8px 13px; min-height: 36px; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; } .btn.ghost { background: none; color: var(--body); } .btn.line { background: #fff; border: 1px solid var(--line); color: var(--ink); }
+  /* email */
+  .mail { background: #F4F1EC; border-radius: 14px; overflow: hidden; color: #1E2228; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .mh { background: #fff; padding: 10px 14px; border-bottom: 1px solid #EFECE6; font-size: 11.5px; color: #8A919C; }
+  .mh b { display: block; color: #1E2228; font-size: 13px; }
+  .mb { margin: 14px; background: #fff; border: 1px solid #ECE7DF; border-radius: 12px; padding: 18px; }
+  .logo { font: 700 14px Inter; } .e { font: 800 9px Inter; letter-spacing: 2px; text-transform: uppercase; color: #D9553F; margin: 12px 0 4px; }
+  .h { font: 600 17px/1.25 Inter; margin: 0; } .p { font: 400 12.5px/1.55 Inter; color: #4A5260; margin: 7px 0 0; }
+  .room { display: flex; gap: 10px; align-items: center; border: 1px solid #ECEEF1; border-radius: 10px; padding: 10px; margin-top: 12px; font-size: 12px; }
+  .room i { width: 44px; height: 44px; border-radius: 9px; background: linear-gradient(135deg,#E8664A,#F2A595); flex: none; }
+  .room b { display: block; font-size: 13px; }
+  .cta { display: block; width: max-content; margin: 14px auto 0; background: #1E2228; color: #fff; border-radius: 9px; padding: 9px 18px; font: 600 12.5px Inter; }
+  .after { margin-top: 12px; background: #F6F7F9; border-radius: 9px; padding: 8px 10px; font-size: 11.5px; color: #4A5260; }
+  /* prospect */
+  .pv { background: #fff; border-radius: 12px; overflow: hidden; color: var(--ink); box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .pvtop { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid #EFECE6; flex-wrap: wrap; }
+  .tabs { display: inline-flex; gap: 2px; background: #F1EEE8; border-radius: 10px; padding: 3px; }
+  .tabs span { padding: 5px 11px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: #6B7380; }
+  .tabs span.on { background: #fff; color: var(--ink); }
+  .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px,1fr)); gap: 10px; padding: 14px; background: var(--cream); }
+  .c { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 12px; font-size: 12px; min-height: 90px; }
+  .c b { display: block; font-size: 13px; margin-bottom: 3px; }
+  .note { background: #1C1F24; border: 1px solid #3A3E45; border-radius: 12px; padding: 14px 18px; color: #D3D6DA; font-size: 13.5px; line-height: 1.6; margin-top: 16px; }
+  .note h3 { margin: 0 0 6px; color: #fff; font-size: 14px; } .note ul, .note ol { margin: 0; padding-left: 18px; } .note li { margin: 4px 0; }
+</style>
+<style>
+ .hdr { background:#fff; border-radius:12px; padding:12px 14px; color:var(--ink); display:flex; flex-wrap:wrap; gap:8px; align-items:center; box-shadow:0 4px 18px rgba(0,0,0,.3); }
+ .hdr h4 { margin:0; font-size:17px; flex:1; min-width:160px; }
+ .hdr small { display:block; font-size:11.5px; color:var(--muted); font-weight:500; }
+ .pill { display:inline-flex; align-items:center; gap:5px; border-radius:99px; padding:2px 8px; font-size:10.5px; font-weight:700; background:#F1EEE8; color:var(--muted); margin-left:4px; }
+ .pill.blue { background:#EEF5FE; color:var(--blue); }
+ .roomcard { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:6px; }
+ .roomcard b { font-size:13px; } .roomcard span.m { font-size:11.5px; color:var(--muted); flex:1; min-width:140px; }
+ .empty { border:1.5px dashed #D5D9DE; border-radius:10px; padding:10px 12px; font-size:12px; color:var(--muted); background:#FBFAF7; }
+ .ed { background:#16181D; color:#fff; border-radius:12px 12px 0 0; padding:10px 14px; display:flex; gap:8px; align-items:center; flex-wrap:wrap; font-size:12.5px; }
+ .ed b { font-size:14px; } .ed .sp { flex:1; }
+ .eb2 { border:1px solid #4A4E56; border-radius:9px; padding:6px 10px; font-weight:600; white-space:nowrap; }
+ .edbody { background:#FBF8F3; color:var(--ink); border-radius:0 0 12px 12px; padding:14px; font-size:12.5px; }
+ .strip { background:#FFF6E5; color:#7A4B00; border-radius:10px; padding:8px 11px; font-size:12px; line-height:1.5; display:flex; gap:8px; flex-wrap:wrap; align-items:center; }
+ .teamban { background:#EEF5FE; color:#1F4F96; font-size:12px; text-align:center; padding:6px 10px; border-bottom:1px solid #D6E6FB; }
+ .muted { color:var(--muted); }
+ .field { border:1px solid #D5D9DE; border-radius:10px; padding:9px 11px; font-size:13px; background:#fff; }
+ .field.ph { color:#9AA0A8; }
+ .tg.ne { background:#F1EEE8; color:var(--muted); }
+ .btn.dis { opacity:.45; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 style="font-size:20px;margin:0 0 6px;color:#fff">Mock · Build the deal room before sharing it</h1>
+  <p class="intro">Today the deal room can already be built before anyone is invited, but the editor is at the bottom of the Share dialog, the deal page's <b>Deal Room</b> button only appears once a link exists, and a link needs at least one email (so you can't preview the room as the prospect would see it without adding someone). This mock fixes all three. <b>Nothing is ever emailed until you press "Email the link".</b></p>
+
+  <!-- 1 -->
+  <h2 class="sec">1 · Deal page: "Deal Room" from the start</h2>
+  <div class="pair">
+    <div>
+      <p class="lab bad">Today (no link yet)</p>
+      <div class="hdr">
+        <h4>Triple Crown Senior Living<small>Draft v17 · All changes saved</small></h4>
+        <span class="btn line">View proposal</span><span class="btn line">Share</span><span class="btn dark">Save version</span>
+      </div>
+      <p class="cap" style="color:#A9AEB6;font-size:12.5px;margin-top:8px">No Deal Room button until the deal has a shared link.</p>
+    </div>
+    <div>
+      <p class="lab good">With the change</p>
+      <div class="hdr">
+        <h4>Triple Crown Senior Living<small>Draft v17 · All changes saved</small></h4>
+        <span class="btn line">View proposal</span><span class="btn line">Deal Room <span class="pill">Not shared</span></span><span class="btn line">Share</span><span class="btn dark">Save version</span>
+      </div>
+      <p class="cap" style="color:#A9AEB6;font-size:12.5px;margin-top:8px"><b style="color:#fff">Deal Room</b> is always there for people who can edit the deal room, and opens the editor straight away. Its pill says where things stand: <b style="color:#fff">Not shared</b> · <b style="color:#fff">Team only</b> (a link with nobody on it) · nothing once people are on the link.</p>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <h2 class="sec">2 · Share dialog: the deal room up top, and a link with nobody on it</h2>
+  <div class="pair">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Share with Triple Crown Senior Living</h3>
+        <p class="sub">One link for this deal · only the people you list can open it</p>
+        <div class="eb">What you're sharing</div>
+        <div class="opts" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+          <div class="opt on"><b>📄 Proposal + deal room</b>The business case (v15) and the deal room</div>
+          <div class="opt"><b>🗂 Deal room only</b>Resources, team, floor plans</div>
+        </div>
+        <div class="eb">Deal room</div>
+        <div class="roomcard">
+          <b>Resources tab</b><span class="m">Your Team · 3 documents · 1 video · 2 floor plans</span>
+          <span class="btn dark" style="min-height:32px;padding:6px 11px">Edit deal room →</span>
+        </div>
+        <div class="eb">Who can open it</div>
+        <div class="empty">Nobody yet. Add emails now, or create the link first and add people when the deal room is ready.</div>
+        <div class="field ph" style="margin-top:6px">name@company.com, or Dana Lee &lt;dana@company.com&gt;</div>
+        <div class="info">Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.</div>
+        <div class="acts"><span class="btn dark">Create link (team only)</span><span class="btn dark dis">Email the link</span></div>
+        <p class="sub" style="text-align:right;font-size:11.5px">Email the link: add someone first.</p>
+      </div>
+    </div>
+    <div>
+      <div class="scr">
+        <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">What changes in the dialog</p>
+        <ul style="margin:0;padding-left:18px;font-size:12.5px;line-height:1.6;color:var(--body)">
+          <li>The <b>Deal room</b> card moves up, right under "What you're sharing" (today it's below the email section).</li>
+          <li><b>Who can open it</b> can be empty. The button reads <b>Create link (team only)</b>; it never emails anyone.</li>
+          <li><b>Email the link</b> stays disabled until someone is on the list.</li>
+          <li>The link's settings (comments, PDF, code, expiry) and the email wording can all be set now and are kept.</li>
+        </ul>
+      </div>
+      <div class="scr" style="margin-top:12px">
+        <p style="margin:0 0 6px;font-weight:700;font-size:13.5px">Later: adding people</p>
+        <div class="row" style="border-top:0"><b>Dana Lee · dana@triplecrown.com</b><span class="tg ne">Not emailed</span></div>
+        <div class="row"><b>Sam Ortiz · sam@triplecrown.com</b><span class="tg ne">Not emailed</span></div>
+        <div class="acts"><span class="btn line">Save changes</span><span class="btn dark">Email the link to 2</span></div>
+        <p class="sub" style="font-size:11.5px">Same link as before; they get the "Proposal shared" (or "Your deal room is ready") email.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <h2 class="sec">3 · Deal room editor and previewing it before anyone's invited</h2>
+  <div class="pair">
+    <div>
+      <div class="ed"><b>Resources</b><span class="muted" style="color:#A9ADB4">Triple Crown · not shared yet</span><span class="sp"></span><span class="eb2">Copy link</span><span class="eb2">👁 Preview</span><span class="eb2">📚 Library</span><span class="eb2" style="background:#fff;color:#14191F;border-color:#fff">Done</span></div>
+      <div class="edbody">
+        <div class="strip">🔒 <span style="flex:1;min-width:180px"><b>Only your team can see this so far.</b> Nobody on the prospect's side is on the link.</span><span class="btn line" style="min-height:30px;padding:5px 10px">Add people…</span></div>
+        <p class="muted" style="margin:10px 0 0">…the editor as today (Your Team, sections, cards).</p>
+      </div>
+      <p class="cap" style="color:#A9AEB6;font-size:12.5px;margin-top:8px">Opened from the deal page before there's a link, <b style="color:#fff">Preview</b> and <b style="color:#fff">Copy link</b> read "Create a team-only link to preview" and make one in one click. <b style="color:#fff">Add people…</b> opens the Share dialog.</p>
+    </div>
+    <div>
+      <div class="pv">
+        <div class="teamban">You're viewing as the Teton team: this is what the prospect will see. No one outside Teton can open this link yet.</div>
+        <div class="pvtop"><b style="font-size:14px">● Teton</b><span class="tabs"><span class="on">Proposal</span><span>Resources</span></span></div>
+        <div class="cards">
+          <div class="c"><b>Your Teton team</b>Kevin, Priya</div>
+          <div class="c"><b>How Teton works</b>Video · 3 min</div>
+          <div class="c"><b>Brookdale case study</b>PDF</div>
+        </div>
+      </div>
+      <p class="cap" style="color:#A9AEB6;font-size:12.5px;margin-top:8px">The preview opens with your own email (the team can always open a deal's link). The blue line says nobody else can get in yet.</p>
+    </div>
+  </div>
+
+  <div class="note">
+    <h3>How it would work</h3>
+    <ul>
+      <li>A link can be saved with <b>no people</b>; then only the deal's owner and collaborators can open it (as today, their visits aren't counted as the prospect's).</li>
+      <li>Creating or saving a link never sends email; only <b>Email the link</b> does, and it needs at least one person.</li>
+      <li>The deal page always shows <b>Deal Room</b> (for people who can edit it), with a Not shared / Team only pill.</li>
+      <li>The Share dialog's deal room card moves up under "What you're sharing".</li>
+      <li>From the editor, Preview / Copy link make a team-only link if there isn't one, and a strip offers <b>Add people…</b>.</li>
+    </ul>
+  </div>
+  <div class="note">
+    <h3>Decisions for you</h3>
+    <ol>
+      <li><b>Expiry:</b> start the 30 days when the link is created (as today), or when it's first emailed to someone? (Building the room for two weeks would otherwise eat half the link's life.)</li>
+      <li><b>Deal Room pill:</b> keep "Not shared / Team only", or no pill at all?</li>
+      <li><b>Preview from the editor before a link exists:</b> create the team-only link automatically on click (as shown), or ask first?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
