@@ -29,7 +29,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const state = linkState(l);
   if (state !== 'ok') return <ProspectClosed reason={state} ownerName={l.ownerName} ownerEmail={l.ownerEmail} expiresOn={l.expiresOn} />;
   const who = await prospectSession(l);
-  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} />;
+  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} teamOnly={!l.people.length} />;
 
   const v = await getVersion(db, l.versionId);
   // Deal room only: no proposal, so the version (often the draft) needs no figures.
@@ -43,7 +43,8 @@ export default async function SharedProposalPage({ params }: { params: { token: 
     await recordOpen(db, l, who.email);
     await markSeen(db, l, who.email).catch(() => {});
   }
-  const left = daysLeft(l.expiresOn);
+  // Not emailed to anyone yet: it isn't counting down.
+  const left = l.expiryDays != null ? Infinity : daysLeft(l.expiresOn);
   // Their access can hide the proposal (e.g. outside counsel a signatory invited sees the agreement only).
   const hideProposal = roomOnly || !v.outputs || (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showProposal);
   return (
@@ -56,6 +57,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       draft={hideProposal ? null : v.inputs}
       outputs={hideProposal ? null : v.outputs}
       roomOnly={roomOnly}
+      teamOnly={!!who.team && !l.people.length}
       lines={hideProposal ? [] : lines}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}

@@ -11,7 +11,7 @@ import { createHash, createHmac } from 'node:crypto';
 import type { Client } from '@libsql/client';
 import { mailer } from '@/lib/email/send';
 import { codeEmail, commentEmail, firstNameOf, roomEmail, shareEmail, type CommentEmailItem } from '@/lib/email/templates';
-import { getDealShareLink, linkByToken, linkState, linkTitle, newCode, type PublicLink, type ShareLink } from './shareLinks';
+import { getDealShareLink, linkByToken, linkState, linkTitle, newCode, startExpiry, type PublicLink, type ShareLink } from './shareLinks';
 import { roomForLink } from './dealRooms';
 import { emailConfig } from '@/lib/email/registry';
 
@@ -41,8 +41,9 @@ async function userOf(db: Client, id: number | null) {
 export async function sendShareEmails(db: Client, quoteId: number, baseUrl: string, sender: { id: number }, only?: string[]): Promise<string[]> {
   const live = await getDealShareLink(db, quoteId);
   if (!live) throw httpError('Create the link first', 400);
-  const l = (await linkByToken(db, live.token))!;
+  let l = (await linkByToken(db, live.token))!;
   if (linkState(l) !== 'ok') throw httpError('This link has expired: change the expiry date first', 400);
+  if (!l.people.length) throw httpError('Add someone to the link first', 400);
   // A deal-room-only link sends "Your deal room is ready"; with the proposal, "Proposal shared".
   const room = l.content === 'room';
   const cfg = await emailConfig(db, room ? 'room' : 'share');
@@ -50,6 +51,11 @@ export async function sendShareEmails(db: Client, quoteId: number, baseUrl: stri
   const dr = room ? await roomForLink(db, l) : null;
   const rep = (await userOf(db, sender.id)) ?? { name: l.ownerName, email: l.ownerEmail };
   const want = only?.length ? l.people.filter((p) => only.includes(p.email)) : l.people.filter((p) => !p.emailedAt);
+  // The first email starts the link's countdown (until then it was team-only or not yet sent).
+  if (want.length && l.expiryDays != null) {
+    await startExpiry(db, l.id);
+    l = (await linkByToken(db, live.token))!;
+  }
   const v = await db.execute({ sql: 'SELECT saved_at FROM quote_versions WHERE id = ?', args: [l.versionId] });
   const preparedOn = v.rows[0]?.saved_at ? String(v.rows[0].saved_at).slice(0, 10) : null;
   const sent: string[] = [];

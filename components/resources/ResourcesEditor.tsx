@@ -82,7 +82,57 @@ async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   return j;
 }
 
-export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWithActivity = false }: { quoteId: number; versionId: number; linkUrl: string | null; onClose: () => void; startWithActivity?: boolean }) {
+export function ResourcesEditor({
+  quoteId,
+  versionId,
+  linkUrl: linkUrlIn,
+  onClose,
+  onAddPeople,
+  startWithActivity = false,
+}: {
+  quoteId: number;
+  versionId: number;
+  linkUrl: string | null;
+  onClose: () => void;
+  /** "Add people…" (open the Share dialog); without it the strip's button just closes the editor (back to the Share dialog). */
+  onAddPeople?: () => void;
+  startWithActivity?: boolean;
+}) {
+  // The shared link (made team-only on demand: Preview and Copy link work before anyone is invited), and who's on it.
+  const [linkUrl, setLinkUrl] = useState<string | null>(linkUrlIn);
+  const [people, setPeople] = useState<number | null>(null);
+  useEffect(() => {
+    void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { link?: { token: string; people: unknown[] } | null } | null) => {
+        if (!j) return;
+        setPeople(j.link ? j.link.people.length : 0);
+        if (j.link) setLinkUrl(`${window.location.origin}/p/${j.link.token}`);
+      });
+  }, [quoteId]);
+  const ensureLink = async (): Promise<string | null> => {
+    if (linkUrl) return linkUrl;
+    try {
+      const r = await fetch(`/api/quotes/${quoteId}/share/team`, { method: 'POST' });
+      const j = (await r.json()) as { link?: { token: string }; error?: string };
+      if (!r.ok || !j.link) throw new Error(j.error ?? 'Couldn’t make the link');
+      const u = `${window.location.origin}/p/${j.link.token}`;
+      setLinkUrl(u);
+      setPeople((n) => n ?? 0);
+      return u;
+    } catch (e) {
+      setError((e as Error).message);
+      return null;
+    }
+  };
+  const preview = async () => {
+    // Open the tab now (popup blockers), then point it at the link once it exists.
+    const w = linkUrl ? null : window.open('about:blank', '_blank');
+    const u = await ensureLink();
+    if (!u) return w?.close();
+    if (w) w.location.href = `${u}?tab=resources`;
+    else window.open(`${u}?tab=resources`, '_blank', 'noopener');
+  };
   const base = `/api/quotes/${quoteId}/resources`;
   const [d, setD] = useState<Data | null>(null);
   const [sel, setSel] = useState<Sel>('team');
@@ -106,8 +156,9 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
   const fileRef = useRef<HTMLInputElement | null>(null);
   // The shared link, opening on this tab.
   const copyLink = async () => {
-    if (!linkUrl) return;
-    const url = `${linkUrl}?tab=resources`;
+    const base = await ensureLink();
+    if (!base) return;
+    const url = `${base}?tab=resources`;
     try {
       await navigator.clipboard.writeText(url);
     } catch {
@@ -209,8 +260,8 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
   const extras = (
     <>
         {d && <NoveltyToggle on={d.settings.novelty} disabled={!d.canEdit} onChange={(v) => setSettings({ novelty: v })} />}
-        {linkUrl && (
-          <button type="button" onClick={() => void copyLink()} title="Copy the shared link (it opens on this tab)" className={`h-9 px-3.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 motion-reduce:transition-none ${copied ? 'border-[#2E9E5B] bg-[#2E9E5B] text-white' : 'border-[#4A4E56] hover:bg-white/10'}`}>
+        {(
+          <button type="button" onClick={() => void copyLink()} title={linkUrl ? 'Copy the shared link (it opens on this tab)' : 'Makes a team-only link (nobody else can open it) and copies it'} className={`h-9 px-3.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 motion-reduce:transition-none ${copied ? 'border-[#2E9E5B] bg-[#2E9E5B] text-white' : 'border-[#4A4E56] hover:bg-white/10'}`}>
             {copied ? '✓ Copied' : (
               <>
                 <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.6" /><path d="M10.5 5.5V3.6c0-.6-.5-1.1-1.1-1.1H3.6c-.6 0-1.1.5-1.1 1.1v5.8c0 .6.5 1.1 1.1 1.1h1.9" /></svg>
@@ -219,13 +270,9 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
             )}
           </button>
         )}
-        {linkUrl ? (
-          <a href={`${linkUrl}?tab=resources`} target="_blank" rel="noopener noreferrer" className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-white/10" title="Opens the shared link (sign in with one of its emails)">
-            👁 Preview<span className="hidden sm:inline xl:hidden 2xl:inline"> as prospect</span>
-          </a>
-        ) : (
-          <span className="hidden sm:inline text-[12px] text-[#A9ADB4]">Create the link to preview</span>
-        )}
+        <button type="button" onClick={() => void preview()} className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-white/10" title={linkUrl ? 'Opens the shared link (sign in with your email)' : 'Makes a team-only link (nobody else can open it) and opens it'}>
+          👁 Preview<span className="hidden sm:inline xl:hidden 2xl:inline"> as prospect</span>
+        </button>
         <button type="button" onClick={() => setShowActivity(true)} className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold hover:bg-white/10">
           Activity
         </button>
@@ -274,6 +321,16 @@ export function ResourcesEditor({ quoteId, versionId, linkUrl, onClose, startWit
           )}
         </Collapse>
       </div>
+      {people === 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 bg-[#FFF6E5] px-4 md:px-5 py-2 text-[12.5px] text-[#7A4B00]" role="status">
+          <span className="flex-1 min-w-[200px]">
+            🔒 <b>Only your team can see this so far.</b> Nobody on the prospect’s side is on the link{linkUrl ? '' : ' yet'}. Preview opens it as they’ll see it.
+          </span>
+          <button type="button" className="min-h-[32px] px-3 rounded-[9px] border border-[#E8C98A] bg-white text-[12.5px] font-semibold text-teton-ink hover:bg-[#FFFBF2]" onClick={() => (onAddPeople ? (close(), setTimeout(onAddPeople, 210)) : close())}>
+            Add people…
+          </button>
+        </p>
+      )}
       {error && (
         <p role="alert" className="flex items-center gap-3 bg-[#FDF0EE] px-5 py-2 text-[12.5px] text-[#B4442C]">
           {error}

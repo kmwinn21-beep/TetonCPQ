@@ -31,7 +31,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const teton = new Set([settings.contactUserId, ...settings.team.map((t) => t.userId)].filter((x) => x != null)).size;
     // Can the proposal go on the link? Only with a saved version.
     const saved = await db.execute({ sql: "SELECT COUNT(*) AS n FROM quote_versions WHERE quote_id = ? AND status != 'draft'", args: [q] });
-    return NextResponse.json({ link, roomEnabled, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
+    // The version the deal room reads floor plans from: the link's, else the latest saved one, else the draft.
+    const rv = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? ORDER BY CASE WHEN status = 'draft' THEN 1 ELSE 0 END, id DESC LIMIT 1", args: [q] });
+    const roomVersionId = link?.versionId ?? (rv.rows.length ? Number(rv.rows[0].id) : null);
+    return NextResponse.json({ link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

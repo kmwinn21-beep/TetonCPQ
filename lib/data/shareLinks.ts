@@ -36,8 +36,10 @@ export interface ShareLink {
   versionNo: number;
   /** What it shows: the proposal and the deal room, or the deal room only (no proposal yet). */
   content: LinkContent;
-  /** Last day it opens (yyyy-mm-dd, inclusive). */
+  /** Last day it opens (yyyy-mm-dd, inclusive). Before the first email it isn't counting down (see expiryDays). */
   expiresOn: string;
+  /** Not emailed to anyone yet: how many days it will last from the first email. Null once it's counting down. */
+  expiryDays: number | null;
   allowComments: boolean;
   allowPdf: boolean;
   /** Signing in also needs a 6-digit code emailed to them. */
@@ -101,6 +103,7 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   versionId: Number(x.version_id),
   versionNo: Number(x.version_no),
   content: linkContent(x.content),
+  expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
   expiresOn: String(x.expires_on),
   allowComments: Number(x.allow_comments) === 1,
   allowPdf: Number(x.allow_pdf) === 1,
@@ -137,8 +140,10 @@ export interface ShareLinkInput {
   emails: unknown;
   allowComments?: boolean;
   allowPdf?: boolean;
-  /** yyyy-mm-dd; default 30 days from today. */
+  /** yyyy-mm-dd; default 30 days from today. Before the first email this sets how long it lasts from that email. */
   expiresOn?: string | null;
+  /** Before the first email: how many days it lasts from the first email (instead of expiresOn). */
+  expiryDays?: number | null;
   /** Signing in also needs a 6-digit code emailed to them. */
   verifyEmail?: boolean;
   proposalName?: string | null;
@@ -153,26 +158,38 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const live0 = await getDealShareLink(db, quoteId);
   const versionId = await linkVersion(db, quoteId, dealId, content, input.versionId, live0?.versionId ?? null);
   const people = normalizePeople(input.emails);
+  // Nobody yet is fine: then only the deal's team can open it (to build and preview the deal room).
   const emails = people.map((p) => p.email);
-  if (!emails.length) throw httpError('Add at least one email', 400);
-  const expiresOn = input.expiresOn ? String(input.expiresOn).slice(0, 10) : isoDay(new Date(`${today}T00:00:00Z`), DEFAULT_LINK_DAYS);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) throw httpError('Pick an expiry date', 400);
-  const left = daysLeft(expiresOn, today);
-  if (left < 0) throw httpError('The expiry date has passed: pick today or later', 400);
-  if (left > MAX_LINK_DAYS) throw httpError(`Links can last up to ${MAX_LINK_DAYS} days`, 400);
   const live = live0;
+  // The countdown starts at the first email: until then the link keeps a length in days.
+  const pending = !live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt));
+  let expiresOn: string;
+  let expiryDays: number | null = null;
+  if (pending && input.expiryDays != null) {
+    expiryDays = Math.round(Number(input.expiryDays));
+    if (!(expiryDays >= 1)) throw httpError('A link has to last at least a day', 400);
+    if (expiryDays > MAX_LINK_DAYS) throw httpError(`Links can last up to ${MAX_LINK_DAYS} days`, 400);
+    expiresOn = isoDay(new Date(`${today}T00:00:00Z`), expiryDays);
+  } else {
+    expiresOn = input.expiresOn ? String(input.expiresOn).slice(0, 10) : isoDay(new Date(`${today}T00:00:00Z`), DEFAULT_LINK_DAYS);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiresOn) || Number.isNaN(Date.parse(expiresOn))) throw httpError('Pick an expiry date', 400);
+    const left = daysLeft(expiresOn, today);
+    if (left < 0) throw httpError('The expiry date has passed: pick today or later', 400);
+    if (left > MAX_LINK_DAYS) throw httpError(`Links can last up to ${MAX_LINK_DAYS} days`, 400);
+    if (pending) expiryDays = Math.max(1, left);
+  }
   const opt = (v: unknown, max: number) => (v == null ? null : String(v).replace(/\r\n?/g, '\n').trim().slice(0, max) || null);
-  const args = [versionId, content, expiresOn, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000)];
+  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000)];
   let id: number;
   if (live) {
     id = live.id;
-    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
+    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
   } else {
-    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
+    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
     id = Number(r.rows[0].id);
   }
   // People: keep the ones still listed (and when they opened it), add the new ones, drop the rest.
-  await db.execute({ sql: `DELETE FROM share_link_emails WHERE link_id = ? AND email NOT IN (${emails.map(() => '?').join(',')})`, args: [id, ...emails] });
+  await db.execute(emails.length ? { sql: `DELETE FROM share_link_emails WHERE link_id = ? AND email NOT IN (${emails.map(() => '?').join(',')})`, args: [id, ...emails] } : { sql: 'DELETE FROM share_link_emails WHERE link_id = ?', args: [id] });
   for (const p of people) {
     await db.execute({ sql: 'INSERT OR IGNORE INTO share_link_emails (link_id, email) VALUES (?, ?)', args: [id, p.email] });
     await db.execute({ sql: 'UPDATE share_link_emails SET name = ? WHERE link_id = ? AND email = ?', args: [p.name, id, p.email] });
@@ -204,6 +221,22 @@ async function linkVersion(db: Client, quoteId: number, dealId: number, content:
 
 /** The link's name for emails and pages: the proposal's, or "{deal} deal room". */
 export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'>, dealName: string) => (l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
+
+/** The first email: the link starts counting down from today. */
+export async function startExpiry(db: Client, linkId: number, today = isoDay()): Promise<void> {
+  await db.execute({ sql: 'UPDATE share_links SET expires_on = date(?, \'+\' || expiry_days || \' days\'), expiry_days = NULL WHERE id = ? AND expiry_days IS NOT NULL', args: [today, linkId] });
+}
+
+/**
+ * The deal's link, made team-only (nobody on it) if there isn't one: for previewing and copying the deal room before
+ * anyone is invited. With a saved version it carries the proposal too; otherwise the deal room only.
+ */
+export async function ensureTeamLink(db: Client, quoteId: number, userId: number): Promise<ShareLink> {
+  const live = await getDealShareLink(db, quoteId);
+  if (live) return live;
+  const v = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? AND status != 'draft' ORDER BY (SELECT active_version_id FROM quotes WHERE id = ?) = id DESC, id DESC LIMIT 1", args: [quoteId, quoteId] });
+  return saveShareLink(db, quoteId, v.rows.length ? { content: 'both', versionId: Number(v.rows[0].id), emails: [], expiryDays: DEFAULT_LINK_DAYS } : { content: 'room', emails: [], expiryDays: DEFAULT_LINK_DAYS }, userId);
+}
 
 /** Turns the deal's link off: it stops opening (comments stay with the deal). */
 export async function revokeShareLink(db: Client, quoteId: number): Promise<void> {
@@ -249,7 +282,8 @@ export async function linkByToken(db: Client, token: string): Promise<PublicLink
 }
 
 export type LinkState = 'ok' | 'revoked' | 'expired';
-export const linkState = (l: Pick<PublicLink, 'revoked' | 'expiresOn'>, today = isoDay()): LinkState => (l.revoked ? 'revoked' : daysLeft(l.expiresOn, today) < 0 ? 'expired' : 'ok');
+/** Turned off, expired, or open. A link nobody has been emailed yet isn't counting down, so it doesn't expire. */
+export const linkState = (l: Pick<PublicLink, 'revoked' | 'expiresOn'> & { expiryDays?: number | null }, today = isoDay()): LinkState => (l.revoked ? 'revoked' : l.expiryDays == null && daysLeft(l.expiresOn, today) < 0 ? 'expired' : 'ok');
 
 /** May this email open the link (before any emailed code)? Emails ignore case and spaces. */
 export function checkAccess(l: PublicLink, email: string, today = isoDay()): 'ok' | 'revoked' | 'expired' | 'email' {

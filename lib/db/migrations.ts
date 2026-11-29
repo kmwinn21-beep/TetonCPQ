@@ -1259,4 +1259,13 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE users ADD COLUMN library_prompt INTEGER NOT NULL DEFAULT 1`,
     ],
   },
+  {
+    id: 48,
+    name: 'link expiry starts at first email',
+    sql: [
+      // A link nobody has been emailed yet keeps its length here (days) and doesn't count down; the first email sets
+      // expires_on from that day. NULL: counting down (expires_on is the last day).
+      `ALTER TABLE share_links ADD COLUMN expiry_days INTEGER`,
+    ],
+  },
 ];

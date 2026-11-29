@@ -151,3 +151,31 @@ describe('requesting a proposal', () => {
     expect(sent[sent.length - 1].subject).toMatch(/shared a proposal with you/);
   });
 });
+
+describe('building before sharing', () => {
+  it('makes a team-only link with nobody on it, whose expiry waits for the first email', async () => {
+    const { ensureTeamLink, getDealShareLink, linkState: state } = await import('./shareLinks');
+    const d = await createDeal(db, 'Team Only Living', { userId: kw });
+    await db.execute({ sql: 'UPDATE deals SET owner_id = ? WHERE id = ?', args: [kw, d.dealId] });
+    const l = await ensureTeamLink(db, d.quoteId, kw);
+    expect(l).toMatchObject({ content: 'room', people: [], expiryDays: 30 });
+    expect((await ensureTeamLink(db, d.quoteId, kw)).token).toBe(l.token);
+    // Not counting down: still open long after the day it was made.
+    const pub = (await linkByToken(db, l.token))!;
+    expect(state(pub, '2099-01-01')).toBe('ok');
+    // No one to email yet.
+    await expect(sendShareEmails(db, d.quoteId, 'https://x.test', { id: kw })).rejects.toThrow(/Add someone/);
+    // Change the length while it waits, then add someone and email them: the countdown starts that day.
+    await saveShareLink(db, d.quoteId, { content: 'room', emails: [], expiryDays: 14 }, kw);
+    expect((await getDealShareLink(db, d.quoteId))!.expiryDays).toBe(14);
+    await saveShareLink(db, d.quoteId, { content: 'room', emails: ['pat@teamonly.com'], expiryDays: 14 }, kw);
+    await sendShareEmails(db, d.quoteId, 'https://x.test', { id: kw });
+    const after = (await getDealShareLink(db, d.quoteId))!;
+    expect(after.expiryDays).toBeNull();
+    const want = new Date(Date.now() + 14 * 86400000).toISOString().slice(0, 10);
+    expect(after.expiresOn).toBe(want);
+    // From now on it's a date, as before.
+    await saveShareLink(db, d.quoteId, { content: 'room', emails: ['pat@teamonly.com'], expiryDays: 60, expiresOn: want }, kw);
+    expect((await getDealShareLink(db, d.quoteId))!).toMatchObject({ expiryDays: null, expiresOn: want });
+  });
+});

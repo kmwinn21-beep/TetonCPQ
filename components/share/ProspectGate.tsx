@@ -24,7 +24,7 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ProspectGate({ token, dealName, ownerName, needsCode, room = false }: { token: string; dealName: string; ownerName: string; ownerEmail?: string; /** The link verifies emails: a 6-digit code is emailed to them. */ needsCode: boolean; /** Deal room only (no proposal yet). */ room?: boolean }) {
+export function ProspectGate({ token, dealName, ownerName, needsCode, room = false, teamOnly = false }: { token: string; dealName: string; ownerName: string; ownerEmail?: string; /** The link verifies emails: a 6-digit code is emailed to them. */ needsCode: boolean; /** Deal room only (no proposal yet). */ room?: boolean; /** Nobody outside the team is on the link yet. */ teamOnly?: boolean }) {
   const what = room ? 'deal room' : 'proposal';
   const router = useRouter();
   const [email, setEmail] = useState('');
@@ -74,7 +74,7 @@ export function ProspectGate({ token, dealName, ownerName, needsCode, room = fal
           </>
         ) : (
           <>
-            {ownerName} shared {room ? 'this deal room' : 'this proposal'} with you. Enter your email to open it{needsCode ? '; we’ll email you a code to confirm it’s you' : ''}.
+            {teamOnly ? `Only the Teton team can open this ${what} so far. Enter your Teton email to preview it` : `${ownerName} shared ${room ? 'this deal room' : 'this proposal'} with you. Enter your email to open it`}{needsCode ? '; we’ll email you a code to confirm it’s you' : ''}.
           </>
         )}
       </p>

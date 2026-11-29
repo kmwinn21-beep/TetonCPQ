@@ -44,7 +44,6 @@ describe('share links', () => {
   });
 
   it('creates one link per deal, 30 days by default, and changes it in place', async () => {
-    await expect(saveShareLink(db, quoteId, { versionId: v1, emails: [] }, users.kw.id, TODAY)).rejects.toThrow(/at least one email/);
     const a = await saveShareLink(db, quoteId, { versionId: v1, emails: ['dana@fh.com'] }, users.kw.id, TODAY);
     expect(a).toMatchObject({ versionNo: 1, expiresOn: '2026-12-24', allowComments: true, allowPdf: true, verifyEmail: false });
     expect(a.token.length).toBeGreaterThan(10);
@@ -61,7 +60,13 @@ describe('share links', () => {
     const l = (await linkByToken(db, (await getDealShareLink(db, quoteId))!.token))!;
     expect(checkAccess(l, ' DANA@fh.com ', TODAY)).toBe('ok');
     expect(checkAccess(l, 'someone@fh.com', TODAY)).toBe('email');
-    expect(checkAccess(l, 'dana@fh.com', '2026-12-01')).toBe('expired');
+    // Never emailed: it isn't counting down yet, so it doesn't expire.
+    expect(l.expiryDays).not.toBeNull();
+    expect(checkAccess(l, 'dana@fh.com', '2026-12-01')).toBe('ok');
+    // Once emailed, its last day applies.
+    await db.execute({ sql: 'UPDATE share_links SET expiry_days = NULL WHERE id = ?', args: [l.id] });
+    const sent = (await linkByToken(db, l.token))!;
+    expect(checkAccess(sent, 'dana@fh.com', '2026-12-01')).toBe('expired');
     expect(daysLeft(l.expiresOn, TODAY)).toBe(6);
     const v = await saveShareLink(db, quoteId, { versionId: v2, emails: ['Dana Lee <dana@fh.com>', { email: 'cfo@fh.com', name: 'Chris Fox' }], expiresOn: '2026-11-30', verifyEmail: true, proposalName: 'Forest Hills proposal', intro: 'Hi {first name}!', note: ' Have a look ' }, users.kw.id, TODAY);
     expect(v).toMatchObject({ verifyEmail: true, proposalName: 'Forest Hills proposal', intro: 'Hi {first name}!', note: 'Have a look' });

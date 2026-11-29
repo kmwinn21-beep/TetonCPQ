@@ -48,6 +48,8 @@ interface Props {
   expiryWarning: number | null;
   /** The link shares the deal room only (no proposal yet): the corner button asks for a proposal. */
   roomOnly?: boolean;
+  /** Nobody outside the team is on the link yet. */
+  teamOnly?: boolean;
 }
 
 export function ProspectView(p: Props) {
@@ -160,8 +162,8 @@ function Body(p: Props) {
         </div>
         {p.team && (
           <p className="border-t border-[#D6E6FB] bg-[#EEF5FE] px-3 sm:px-4 py-1 sm:py-1.5 text-center text-[11.5px] sm:text-[12.5px] leading-snug text-[#1F4F96]">
-            <span className="sm:hidden">Viewing as the Teton team · not counted in Activity</span>
-            <span className="hidden sm:inline">You’re viewing as the Teton team: this is what the prospect sees. Your visit isn’t counted in Activity, and comments and answers are off here.</span>
+            <span className="sm:hidden">{p.teamOnly ? 'Team only · nobody outside Teton can open this yet' : 'Viewing as the Teton team · not counted in Activity'}</span>
+            <span className="hidden sm:inline">{p.teamOnly ? 'You’re viewing as the Teton team: this is what the prospect will see. No one outside Teton can open this link yet.' : 'You’re viewing as the Teton team: this is what the prospect sees. Your visit isn’t counted in Activity, and comments and answers are off here.'}</span>
           </p>
         )}
         {/* Phones: the Proposal / Resources switch, with the menu beside it: the proposal's contents, or the Resources sections. */}

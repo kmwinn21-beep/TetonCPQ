@@ -2,7 +2,7 @@
 import { getDb } from '@/lib/db/client';
 import { requireApiUser } from '@/lib/auth/server';
 import { accessForQuote, need } from '@/lib/data/access';
-import { linkByToken } from '@/lib/data/shareLinks';
+import { linkByToken, linkState } from '@/lib/data/shareLinks';
 import { prospectSession } from '@/lib/auth/prospect';
 import { dealOfQuote } from '@/lib/data/dealRooms';
 
@@ -23,6 +23,6 @@ export async function prospectFor(token: string) {
   const db = await getDb();
   const l = await linkByToken(db, token);
   const who = l ? await prospectSession(l) : null;
-  if (!l || !who || l.revoked || l.expiresOn < new Date().toISOString().slice(0, 10)) throw Object.assign(new Error('Open the link and enter your email first'), { status: 401 });
+  if (!l || !who || linkState(l) !== 'ok') throw Object.assign(new Error('Open the link and enter your email first'), { status: 401 });
   return { db, l, who };
 }

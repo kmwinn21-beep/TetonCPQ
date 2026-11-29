@@ -99,6 +99,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
   const [allowPdf, setAllowPdf] = useState(true);
   const [verifyEmail, setVerifyEmail] = useState(false);
   const [expiresOn, setExpiresOn] = useState(isoDay(30));
+  // Until it's first emailed, a link doesn't count down: it lasts this many days from the first email.
+  const [expiryDays, setExpiryDays] = useState(30);
   const [useThisVersion, setUseThisVersion] = useState(false);
   const [proposalName, setProposalName] = useState('');
   const [intro, setIntro] = useState(DEFAULT_INTRO);
@@ -136,6 +138,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
     setAllowPdf(l.allowPdf);
     setVerifyEmail(l.verifyEmail);
     setExpiresOn(l.expiresOn);
+    if (l.expiryDays != null) setExpiryDays(l.expiryDays);
     setUseThisVersion(false);
     setProposalName(l.proposalName ?? `${deal} proposal`.trim());
     setIntro(l.intro ?? (l.content === 'room' ? ROOM_INTRO : DEFAULT_INTRO));
@@ -213,10 +216,6 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
     if (!list) return null;
     setDraft('');
     setPeople(list);
-    if (!list.length) {
-      setError('Add at least one email');
-      return null;
-    }
     setBusy(true);
     setError(null);
     const r = await fetch(`/api/quotes/${quoteId}/share`, {
@@ -229,7 +228,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
         allowComments,
         allowPdf,
         verifyEmail,
-        expiresOn,
+        ...(pending ? { expiryDays } : { expiresOn }),
         proposalName,
         intro: intro.trim() === stdIntro.trim() ? null : intro,
         note,
@@ -271,9 +270,13 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
     fill(null);
     setPeople([]);
     setExpiresOn(isoDay(30));
+    setExpiryDays(30);
     setVerifyEmail(false);
   };
   const url = link ? `${typeof window === 'undefined' ? '' : window.location.origin}/p/${link.token}` : '';
+  // Not emailed to anyone yet (no link, or a team-only one): the expiry waits for the first email.
+  const pending = !link || (link.expiryDays != null && !link.people.some((x) => x.emailedAt));
+  const teamOnly = !people.length && !draft.trim();
   const copy = async () => {
     await navigator.clipboard?.writeText(url).catch(() => {});
     setCopied(true);
@@ -286,7 +289,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
-    link.expiresOn !== expiresOn ||
+    (pending ? link.expiryDays !== expiryDays : link.expiresOn !== expiresOn) ||
     (link.proposalName ?? `${dealName} proposal`.trim()) !== proposalName ||
     (link.intro ?? (link.content === 'room' ? ROOM_INTRO : DEFAULT_INTRO)) !== intro ||
     (link.note ?? '') !== note ||
@@ -377,6 +380,10 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 Adding the proposal shows it to the {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on the link. You’ll be asked whether to email them when you save.
               </p>
             </Collapse>
+            <p className={label}>Deal room</p>
+            <div className="-mt-1 mb-3">
+              <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
+            </div>
             <p className={label}>Who can open it</p>
             {people.length > 0 && (
               <ul className="mb-2 rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
@@ -421,7 +428,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 onBlur={() => draft && addDraft()}
               />
             )}
-            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">They enter their email to open it; it has to be one of these. First names go in the email’s opening line.</p>
+            {!people.length && <p className="mb-1.5 rounded-[10px] border border-dashed border-[#D5D9DE] bg-[#FBFAF7] px-3 py-2 text-[12px] text-teton-ui-gray">Nobody yet. Add emails now, or create the link first and add people when the deal room is ready.</p>}
+            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">{people.length ? 'They enter their email to open it; it has to be one of these. First names go in the email’s opening line.' : 'Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.'}</p>
 
             <div className="mt-3">
               <div className={row}>
@@ -442,13 +450,26 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 <span>Allow PDF download</span>
                 <Toggle on={allowPdf} onChange={setAllowPdf} label="Allow PDF download" />
               </div>
-              <div className={row}>
-                <span>
-                  Link expires
-                  <small className="block text-[11.5px] text-teton-ui-gray">{daysLeft < 0 ? 'That date has passed' : daysLeft === 0 ? 'Last day: today' : `${longDay(expiresOn)} · in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}</small>
-                </span>
-                <input type="date" className="h-9 rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] font-medium" value={expiresOn} min={isoDay()} max={isoDay(365)} onChange={(e) => e.target.value && setExpiresOn(e.target.value)} aria-label="Expiry date" disabled={!canEdit} />
-              </div>
+              {pending ? (
+                <div className={row}>
+                  <span>
+                    Link lasts
+                    <small className="block text-[11.5px] text-teton-ui-gray">Starts when you first email it{expiryDays > 0 ? ` (sent today, it would close ${longDay(isoDay(expiryDays))})` : ''}</small>
+                  </span>
+                  <label className="flex items-center gap-1.5 text-[13px]">
+                    <input type="number" min={1} max={365} className="h-9 w-[72px] rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] font-medium" value={expiryDays} onChange={(e) => setExpiryDays(Math.max(1, Math.min(365, Math.round(Number(e.target.value) || 1))))} aria-label="Days the link lasts after the first email" disabled={!canEdit} />
+                    days
+                  </label>
+                </div>
+              ) : (
+                <div className={row}>
+                  <span>
+                    Link expires
+                    <small className="block text-[11.5px] text-teton-ui-gray">{daysLeft < 0 ? 'That date has passed' : daysLeft === 0 ? 'Last day: today' : `${longDay(expiresOn)} · in ${daysLeft} day${daysLeft === 1 ? '' : 's'}`}</small>
+                  </span>
+                  <input type="date" className="h-9 rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] font-medium" value={expiresOn} min={isoDay()} max={isoDay(365)} onChange={(e) => e.target.value && setExpiresOn(e.target.value)} aria-label="Expiry date" disabled={!canEdit} />
+                </div>
+              )}
               {content === 'both' && link && link.content === 'both' && versionId && link.versionId !== versionId && (
                 <div className={row}>
                   <span>
@@ -503,8 +524,6 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 </div>
               </Collapse>
             </div>
-
-            <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
 
             {link && (
               <>
@@ -580,7 +599,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
               <>
                 {canEdit && (!link || changed) && (
                   <button type="button" className={btn} disabled={busy} onClick={() => void save()}>
-                    {busy ? 'Saving…' : link ? 'Save changes' : 'Create link'}
+                    {busy ? 'Saving…' : link ? 'Save changes' : teamOnly ? 'Create link (team only)' : 'Create link'}
                   </button>
                 )}
                 {canEdit && !mailOff && (notEmailed > 0 || !link) && (
