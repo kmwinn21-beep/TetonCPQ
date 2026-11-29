@@ -6,6 +6,7 @@
  * how long they've been waiting. Review request opens everything they sent, with the floor plans to download.
  * Nothing in the request is written to the deal. Once done, a short green line (with Undo) stays for a few days.
  */
+import { dismissBtn, useDismiss } from './useDismiss';
 import { useCallback, useEffect, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { CARE, PRICING, PRODUCTS, type DealProposalRequest, type ProposalPayload } from '@/lib/data/proposalRequestModel';
@@ -63,6 +64,8 @@ export function requestChips(p: ProposalPayload) {
 export function ProposalAlert({ pr, act, canEdit, quoteId }: { pr: DealProposalRequest | null; act: (a: 'sent' | 'undo' | 'snooze') => Promise<boolean>; canEdit: boolean; quoteId: number }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The green "marked sent" line can be closed (for this send).
+  const done = useDismiss(pr?.lastSent?.sentAt ? `proposal-sent:${pr.lastSent.sentAt}` : null);
   if (!pr) return null;
   const run = async (a: 'sent' | 'undo' | 'snooze') => {
     setBusy(true);
@@ -75,9 +78,9 @@ export function ProposalAlert({ pr, act, canEdit, quoteId }: { pr: DealProposalR
   if (!o || snoozed) {
     const s = pr.lastSent;
     const recent = s?.sentAt && Date.now() - Date.parse(`${s.sentAt.replace(' ', 'T')}Z`) < 3 * 86_400_000;
-    if (o || !s || !recent) return null;
+    if (o || !s || !recent || done.hidden) return null;
     return (
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#BFE3CC] bg-[#F5FBF7] px-4 py-2.5 text-[13px] text-[#256B41] drawer-in" role="status">
+      <div className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#BFE3CC] bg-[#F5FBF7] px-4 py-2 text-[13px] text-[#256B41] ${done.leaving ? 'drawer-out' : 'drawer-in'}`} role="status">
         <span>
           ✓ Proposal sent for {s.who}’s request
           {s.sentAt ? ` · ${when(s.sentAt)}` : ''}
@@ -88,6 +91,9 @@ export function ProposalAlert({ pr, act, canEdit, quoteId }: { pr: DealProposalR
             Undo
           </button>
         )}
+        <button type="button" aria-label="Dismiss" title="Dismiss" className={`${canEdit ? '' : 'ml-auto '}${dismissBtn}`} onClick={done.dismiss}>
+          ✕
+        </button>
       </div>
     );
   }

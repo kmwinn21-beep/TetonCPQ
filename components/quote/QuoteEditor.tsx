@@ -44,7 +44,7 @@ import { revealInvalidSections, SectionsProvider, useSections } from '@/componen
 import { Collapse, ReadOnlyContext, SectionGroup } from '@/components/form/fields';
 import { usePersistedOpen } from '@/components/Sidebar';
 import { canAutoFocus } from '@/lib/client/focus';
-import { DealLinkButtons } from './DealLinkButtons';
+import { DealRoomTile } from './DealLinkButtons';
 import { DealNavigator, PageDots } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
@@ -429,8 +429,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                 <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
               </button>
             )}
-            <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
-            <DealLinkButtons quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
             {!noteOpen && (
               <>
                 {pending.length > 0 && (
@@ -586,7 +584,14 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </div>
               <CollaboratorsPanel />
               <SigningCard sg={signing} onOpen={openAgreement} />
-              <DealDetailsPanel signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
+              <DealDetailsPanel
+                tiles={
+                  <>
+                    <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
+                    <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
+                  </>
+                }
+                signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
               <FloorPlansPanel />
               <TasksPanel quoteId={initial.quoteId} />
               <NotificationsPanel />

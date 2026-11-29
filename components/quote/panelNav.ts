@@ -6,7 +6,7 @@ import { useEffect } from 'react';
 export const OPEN_PANEL = 'teton:open-panel';
 export const PANELS = [
   ['collaborators', 'Collaborators'],
-  ['deal-details', 'Deal Details'],
+  ['deal-details', 'Deal'],
   ['tasks', 'Tasks'],
   ['floor-plans', 'Floor Plans'],
   ['notifications', 'Notifications'],

@@ -6,6 +6,7 @@
  * opens what the prospect confirmed or changed, their note, and what's left before sending. Once marked sent, a
  * short green line (with Undo) stays for a few days.
  */
+import { dismissBtn, useDismiss } from './useDismiss';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import type { AgreementPayload, DealAgreement } from '@/lib/data/agreements';
@@ -63,6 +64,8 @@ export function partChips(p: AgreementPayload, short = false) {
 export function AgreementAlert({ ag, act, canEdit }: { ag: DealAgreement | null; act: (a: 'sent' | 'undo' | 'snooze') => Promise<boolean>; canEdit: boolean }) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
+  // The green "marked sent" line can be closed (for this send).
+  const done = useDismiss(ag?.lastSent?.sentAt ? `agreement-sent:${ag.lastSent.sentAt}` : null);
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const f = () => {
@@ -84,9 +87,9 @@ export function AgreementAlert({ ag, act, canEdit }: { ag: DealAgreement | null;
   if (!o || snoozed) {
     const s = ag.lastSent;
     const recent = s?.sentAt && Date.now() - Date.parse(`${s.sentAt.replace(' ', 'T')}Z`) < 3 * 86_400_000;
-    if (o || !s || !recent) return null;
+    if (o || !s || !recent || done.hidden) return null;
     return (
-      <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#BFE3CC] bg-[#F5FBF7] px-4 py-2.5 text-[13px] text-[#256B41] drawer-in" role="status">
+      <div className={`mb-4 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl border border-[#BFE3CC] bg-[#F5FBF7] px-4 py-2 text-[13px] text-[#256B41] ${done.leaving ? 'drawer-out' : 'drawer-in'}`} role="status">
         <span>
           ✓ Agreement marked sent to {s.who}
           {s.sentAt ? ` · ${when(s.sentAt)}` : ''}
@@ -97,6 +100,9 @@ export function AgreementAlert({ ag, act, canEdit }: { ag: DealAgreement | null;
             Undo
           </button>
         )}
+        <button type="button" aria-label="Dismiss" title="Dismiss" className={`${canEdit ? '' : 'ml-auto '}${dismissBtn}`} onClick={done.dismiss}>
+          ✕
+        </button>
       </div>
     );
   }
