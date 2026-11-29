@@ -81,6 +81,7 @@ export function ImplementationSection({ inputs, result }: SectionProps) {
                   ? {
                       text: lateText,
                       onGoToCommunities: () => {
+                        if (window.matchMedia('(max-width: 639px)').matches) return sections.openOnly('communities');
                         sections.setOpen('communities', true);
                         setTimeout(() => document.getElementById('communities')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
                       },

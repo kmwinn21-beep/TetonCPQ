@@ -534,14 +534,21 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
 
           <div className="relative space-y-4 min-w-0">
             {/* Phones: Expand all on the left, and ☰ (jump to a section or panel card) on the right. */}
-            <div className="flex items-center justify-between sm:justify-end -mb-1">
-              <button type="button" className="btn-ghost max-sm:-ml-2" onClick={() => sections.setAll(!sections.allOpen)} aria-label={sections.allOpen ? 'Collapse all sections' : 'Expand all sections'}>
+            <div className="flex items-center justify-end -mb-1">
+              {/* Phones open one section at a time (as a sheet), so there's no Expand all there. */}
+              <button type="button" className="btn-ghost max-sm:hidden" onClick={() => sections.setAll(!sections.allOpen)} aria-label={sections.allOpen ? 'Collapse all sections' : 'Expand all sections'}>
                 {sections.allOpen ? 'Collapse all' : 'Expand all'}
               </button>
               <SectionsMenu
                 inputs={NAV}
                 assumptions={ASSUMPTIONS_NAV}
                 onInput={(id, inGroup) => {
+                  // Phones: the section opens as a sheet, so there's nothing to scroll to.
+                  if (window.matchMedia('(max-width: 639px)').matches) {
+                    if (inGroup) sections.setOpen('assumptions', true);
+                    sections.openOnly(id);
+                    return;
+                  }
                   sections.setOpen(id, true);
                   if (inGroup) sections.setOpen('assumptions', true);
                   // Wait for the Assumptions group to expand when it was closed.
