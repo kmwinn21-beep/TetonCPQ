@@ -1,0 +1,410 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Stages Workflow</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --green:#1F6B3A; --violet:#5B3FA8; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --track:#E2DDD3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 26px 16px 70px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 44px 0 10px; font-weight: 600; }
+  h3.sub { font-size: 13px; color: #fff; margin: 22px 0 8px; }
+  .intro, .note { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 980px; margin: 0; }
+  .note { font-size: 13px; margin-top: 10px; } .intro b, .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 920px) { .two { grid-template-columns: minmax(0,1fr); } }
+
+  .page { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px 20px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .back { font-size: 12px; color: var(--muted); }
+  .title { font-size: 24px; font-weight: 700; margin: 2px 0 1px; }
+  .subt { font-size: 12.5px; color: var(--muted); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .b { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #DCD6CC; background: #fff; border-radius: 10px; padding: 8px 13px; font: 600 13px Inter; color: var(--ink); white-space: nowrap; }
+  .b.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .b.green { background: #1F6B3A; color: #fff; border-color: #1F6B3A; }
+  .b.sm { padding: 5px 10px; font-size: 12px; border-radius: 8px; }
+  .b.ghost { background: none; border-color: transparent; color: var(--body); }
+  .b.dis { opacity: .45; }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-green { background: #E3F4E8; color: var(--green); } .c-coral { background: #FDE3DD; color: var(--coral); } .c-grey { background: #EFEBE3; color: var(--muted); } .c-violet { background: #EEE9FB; color: var(--violet); } .c-dark { background: var(--ink); color: #fff; }
+
+  /* Stepper */
+  .sp { position: relative; height: 74px; margin: 14px 46px 2px; }
+  .sp .track, .sp .fill { position: absolute; top: 31px; height: 4px; border-radius: 99px; left: 0; }
+  .sp .track { right: 0; background: var(--track); }
+  .sp .fill { background: #1F6B3A; }
+  .sp .fill.striped { background: repeating-linear-gradient(90deg, #1F6B3A 0 8px, #9FCBAE 8px 14px); }
+  .sp .m { position: absolute; top: 20px; transform: translateX(-50%); text-align: center; width: 130px; }
+  .sp .m i { display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto; border-radius: 99px; background: #fff; border: 2px solid #D3CDC2; font: 800 11px Inter; font-style: normal; color: var(--muted); }
+  .sp .m.done i { background: #1F6B3A; border-color: #1F6B3A; color: #fff; }
+  .sp .m.now i { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 0 0 4px rgba(20,25,31,.13); }
+  .sp .m b { display: block; font-size: 12px; margin-top: 4px; white-space: nowrap; }
+  .sp .m.todo b { color: var(--muted); font-weight: 600; }
+  .sp .m small { display: block; font-size: 10.5px; color: var(--muted); white-space: nowrap; }
+  .sp .s { position: absolute; top: 0; transform: translateX(-50%); text-align: center; }
+  .sp .s .lbl { display: inline-block; font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 99px; white-space: nowrap; background: #E3F4E8; color: var(--green); }
+  .sp .s.now .lbl { background: var(--ink); color: #fff; }
+  .sp .s.pend .lbl { background: #FFF1DC; color: var(--amber); }
+  .sp .s .pip { width: 12px; height: 12px; border-radius: 99px; margin: 7px auto 0; background: #1F6B3A; border: 2px solid #fff; box-shadow: 0 0 0 1px #1F6B3A; }
+  .sp .s.now .pip { background: var(--ink); box-shadow: 0 0 0 1px var(--ink), 0 0 0 4px rgba(20,25,31,.12); }
+  .sp .s.pend .pip { background: #E0B04A; box-shadow: 0 0 0 1px #E0B04A; }
+  @media (max-width: 640px) { .sp { display: none; } }
+
+  .status { margin-top: 8px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: 12.5px; color: var(--body); background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 8px 12px; }
+  .status .k { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .status .grow { flex: 1; min-width: 120px; }
+
+  /* Agreement sub-steps */
+  .ss { display: flex; gap: 0; margin-top: 10px; overflow-x: auto; scrollbar-width: none; background: #fff; border: 1px solid var(--line); border-radius: 11px; padding: 10px 6px; }
+  .ss .x { flex: 1 0 104px; text-align: center; position: relative; font-size: 11px; color: var(--muted); padding: 0 4px; }
+  .ss .x::before { content: ''; position: absolute; top: 8px; left: -50%; width: 100%; height: 2px; background: var(--track); }
+  .ss .x:first-child::before { display: none; }
+  .ss .x.d::before, .ss .x.n::before { background: #1F6B3A; }
+  .ss .x i { position: relative; z-index: 1; display: block; width: 18px; height: 18px; margin: 0 auto 4px; border-radius: 99px; background: #fff; border: 2px solid #D3CDC2; font: 800 9px/14px Inter; font-style: normal; color: #fff; }
+  .ss .x.d i { background: #1F6B3A; border-color: #1F6B3A; }
+  .ss .x.n i { background: var(--ink); border-color: var(--ink); box-shadow: 0 0 0 3px rgba(20,25,31,.12); }
+  .ss .x.d, .ss .x.n { color: var(--ink); } .ss .x.n { font-weight: 700; }
+
+  /* Body bits */
+  .sect { background: #FBFAF7; border: 1px solid var(--line); border-radius: 13px; padding: 12px 14px; margin-top: 12px; }
+  .sect .hd { display: flex; align-items: center; gap: 8px; }
+  .sect .hd b { font-size: 11.5px; letter-spacing: 1.5px; text-transform: uppercase; color: #3F4753; flex: 1; }
+  .rt { display: grid; grid-template-columns: 1.3fr 70px 70px 70px; gap: 6px 10px; font-size: 12.5px; margin-top: 10px; }
+  .rt .h { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .rt .v { background: #fff; border: 1px solid #ECE8DF; border-radius: 7px; padding: 5px 8px; }
+  .cert-banner { display: flex; align-items: center; gap: 10px; border: 1px solid #CFE8D7; background: #F4FBF6; border-radius: 11px; padding: 9px 12px; font-size: 12.5px; color: var(--green); margin-top: 10px; }
+  .seal { width: 34px; height: 34px; border-radius: 99px; background: #1F6B3A; color: #fff; display: grid; place-items: center; font-size: 15px; flex-shrink: 0; box-shadow: 0 0 0 3px #CFE8D7; }
+  .warn { display: flex; gap: 8px; align-items: center; background: #FFF8E8; border: 1px solid #F0D9A8; color: #5E3E00; border-radius: 10px; padding: 8px 11px; font-size: 12px; margin-top: 10px; }
+
+  /* Floor plan viewer + page */
+  .viewer { background: #1E1F21; border-radius: 14px; overflow: hidden; color: #fff; }
+  .vbar { display: flex; align-items: center; gap: 8px; padding: 10px 12px; font-size: 13px; }
+  .vbar .t { flex: 1; font-weight: 600; } .vbar .b { background: #2D2F33; border-color: #3A3D42; color: #fff; }
+  .plan { position: relative; margin: 0 12px 12px; background: #fff; border-radius: 8px; height: 300px; overflow: hidden; }
+  .plan .room { position: absolute; border: 2px solid #9AA1AA; background: #F6F7F8; }
+  .plan .tag { position: absolute; font: 700 10px Inter; color: #fff; padding: 2px 5px; border-radius: 4px; }
+  .stamp { position: absolute; right: 12px; bottom: 12px; display: flex; align-items: center; gap: 9px; background: rgba(255,255,255,.96); border: 2px solid #1F6B3A; border-radius: 10px; padding: 7px 11px 7px 8px; color: var(--green); font-size: 11.5px; line-height: 1.35; box-shadow: 0 4px 14px rgba(0,0,0,.12); }
+  .stamp .seal { width: 30px; height: 30px; font-size: 13px; }
+  .stamp b { display: block; font-size: 12px; color: var(--ink); }
+  .pdfpage { background: #fff; color: var(--ink); border-radius: 6px; padding: 14px; box-shadow: 0 4px 18px rgba(0,0,0,.3); position: relative; }
+  .pdfpage .ph { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); border-bottom: 1px solid #EEE; padding-bottom: 6px; }
+
+  /* Dialogs */
+  .scrim { background: rgba(20,25,31,.45); border-radius: 14px; padding: 26px 14px; }
+  .dlg { max-width: 520px; margin: 0 auto; background: #fff; color: var(--ink); border-radius: 16px; padding: 18px; box-shadow: 0 18px 44px rgba(0,0,0,.3); }
+  .dlg h3 { margin: 0; font-size: 17px; } .dlg p { font-size: 13px; color: var(--body); line-height: 1.5; margin: 6px 0; }
+  .dlg .sum { border: 1px solid var(--line); border-radius: 11px; margin-top: 10px; font-size: 12.5px; }
+  .dlg .sum div { display: flex; justify-content: space-between; padding: 7px 11px; border-top: 1px solid #F1EEE7; } .dlg .sum div:first-child { border-top: 0; }
+  .dlg .chk { display: flex; gap: 8px; align-items: flex-start; font-size: 12.5px; margin-top: 8px; }
+  .dlg .chk span.box { width: 16px; height: 16px; border-radius: 4px; border: 2px solid #1F6B3A; background: #1F6B3A; color: #fff; font-size: 10px; display: grid; place-items: center; flex-shrink: 0; margin-top: 1px; }
+  .dlg .fld { margin-top: 10px; } .dlg .fld .l { font: 700 10.5px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .dlg .fld .v { margin-top: 4px; border: 1px solid #DCD6CC; border-radius: 9px; padding: 8px 10px; font-size: 13px; }
+  .dlg .drop { margin-top: 10px; border: 1.5px dashed #B9A9E8; border-radius: 11px; padding: 12px; font-size: 12.5px; color: var(--violet); text-align: center; background: #FAF8FE; }
+  .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; }
+  .ph-top { background: #1E1F21; color: #fff; padding: 12px 14px; font-weight: 600; font-size: 14px; }
+  .segs { display: flex; gap: 3px; margin-top: 8px; } .segs i { flex: 1; height: 6px; border-radius: 99px; background: var(--track); position: relative; overflow: hidden; } .segs i.d { background: #1F6B3A; } .segs i.n { background: var(--ink); } .segs i .p { position: absolute; inset: 0 auto 0 0; background: #1F6B3A; }
+
+  table.t { width: 100%; border-collapse: collapse; background: var(--cream); color: var(--ink); font-size: 12.5px; }
+  .t th, .t td { text-align: left; padding: 9px 11px; border-bottom: 1px solid #ECE8DF; vertical-align: top; }
+  .t th { background: #F1EEE8; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .t td:first-child { font-weight: 700; white-space: nowrap; }
+  .t .sub td:first-child { font-weight: 500; padding-left: 26px; color: var(--body); }
+  .tw { overflow-x: auto; border-radius: 14px; }
+  .plan-box { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .plan-box ol, .plan-box ul { margin: 6px 0 0; padding-left: 20px; } .plan-box li { margin: 4px 0; } .plan-box b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Deal stages: the dot stepper, sub-steps and triggers</h1>
+  <p class="intro">Five stages (<b>Quote → Scoping → Proposal → Agreement → Closed Won</b>) as dots, with <b>sub-dots</b> on the line between them for the steps inside a stage. The line fills partway as sub-steps happen. Everything moves on its own from what happens in the app; where work happens outside the app there's a <b>manual button</b> for that one step, never a free-form stage picker.</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">1 · On the deal page: the stepper above the buttons</h2>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">Triple Crown Senior Living</div>
+    <div class="subt">Draft v3 · All changes saved</div>
+    <div id="s-hero"></div>
+    <div class="btns"><span class="b">💬 Comments</span><span class="b">View results</span><span class="b">View proposal</span><span class="b">View changes (2)</span><span class="b dark">Save version</span><span class="b">⋮</span></div>
+    <div class="status"><span class="k">Agreement</span><span class="chip c-coral">Your turn</span><span class="grow">Prospect returned round 2 redlines on the Order Form (Dec 3) · MSA final</span><span class="b sm dark">Open agreement</span></div>
+  </div>
+  <p class="note">The stepper sits between the deal name and the buttons; the status line (one sentence about the current sub-step, one action) sits under the buttons. On phones the stepper becomes a compact card (section 6).</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">2 · Quote → Scoping, including a shared estimate</h2>
+  <div class="lab">a · Quote: the deal is created</div>
+  <div class="page"><div id="s-q1"></div><div class="status"><span class="k">Quote</span><span class="grow">No floor plans or room counts yet · add communities, upload floor plans, or share an estimate</span></div></div>
+
+  <div class="lab">b · Shared before any floor plans or room counts: half-step “Shared Estimate / Deal Room”</div>
+  <div class="page"><div id="s-q2"></div><div class="status"><span class="k">Quote</span><span class="chip c-amber">Estimate</span><span class="grow">Shared Nov 25 with Dana Lee (deal room + proposal) · no floor plans or room counts yet</span><span class="b sm">Upload floor plans</span></div></div>
+  <p class="note">The line fills halfway to Scoping, with a sub-dot in the middle of the Quote stage. It stays in Quote until a floor plan is uploaded (or room types and bed counts are entered, see gaps).</p>
+
+  <div class="lab">c · Scoping: a floor plan was uploaded</div>
+  <div class="page"><div id="s-q3"></div><div class="status"><span class="k">Scoping</span><span class="grow">1 of 2 communities has room types and bed counts · Jackson Creek needs its plan tagged</span><span class="b sm">Open Scope Mode</span></div></div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">3 · Marking scoping complete</h2>
+  <p class="intro" style="font-size:13.5px">Only when <b>every community has room types and bed counts</b>, whether they came from Scope Mode (tagged on the floor plan) or were typed in by hand. Available from the floor plan window and from the Room types section. Done by RevOps (new permission “Approve scope”).</p>
+
+  <h3 class="sub">Where the button lives</h3>
+  <div class="two">
+    <div>
+      <div class="lab">In the floor plan window (Scope Mode)</div>
+      <div class="viewer">
+        <div class="vbar"><span class="t">Jackson Creek · Floor 1 of 2</span><span class="b sm">Room types</span><span class="b sm">Notes</span><span class="b sm green">✓ Mark scoping complete</span><span class="b sm">✕</span></div>
+        <div class="plan">
+          <div class="room" style="left:20px;top:20px;width:120px;height:80px"></div><div class="tag" style="left:30px;top:30px;background:#5B3FA8">AL · 1</div>
+          <div class="room" style="left:150px;top:20px;width:120px;height:80px"></div><div class="tag" style="left:160px;top:30px;background:#5B3FA8">AL · 2</div>
+          <div class="room" style="left:280px;top:20px;width:120px;height:80px"></div><div class="tag" style="left:290px;top:30px;background:#1F5FB5">MC · 1</div>
+          <div class="room" style="left:20px;top:150px;width:180px;height:110px"></div><div class="tag" style="left:30px;top:160px;background:#8A5A00">Common · 3</div>
+          <div class="room" style="left:210px;top:150px;width:190px;height:110px"></div><div class="tag" style="left:220px;top:160px;background:#5B3FA8">AL · 1</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="lab">In the Room types section (manual entry)</div>
+      <div class="page">
+        <div class="sect" style="margin-top:0">
+          <div class="hd"><b>Room types · Jackson Creek</b><span class="b sm green">✓ Mark scoping complete</span></div>
+          <div class="rt">
+            <span class="h">Room type</span><span class="h">Rooms</span><span class="h">Beds</span><span class="h">Care</span>
+            <span class="v">Studio</span><span class="v">48</span><span class="v">48</span><span class="v">AL</span>
+            <span class="v">1 bed / 1 bath</span><span class="v">40</span><span class="v">40</span><span class="v">AL</span>
+            <span class="v">Memory care suite</span><span class="v">25</span><span class="v">25</span><span class="v">MC</span>
+          </div>
+        </div>
+        <div class="lab">When something's missing, the button explains why</div>
+        <div class="warn">⚠ <span><b>Can't mark scoping complete yet:</b> Oak Hill has no room types or bed counts. Tag its floor plan in Scope Mode or enter them here.</span></div>
+      </div>
+    </div>
+  </div>
+
+  <h3 class="sub">The confirmation</h3>
+  <div class="scrim">
+    <div class="dlg">
+      <h3>Mark scoping complete?</h3>
+      <p>This approves the room types and bed counts below as the deal's scope. Your name and today's date go on every floor plan page and on the room types.</p>
+      <div class="sum">
+        <div><span><b>Jackson Creek</b> · Scope Mode (2 floor plans)</span><span>137 beds · AL 112 · MC 25</span></div>
+        <div><span><b>Oak Hill</b> · entered by hand</span><span>116 beds · AL 116</span></div>
+        <div><span><b>Total</b></span><span><b>253 beds · 2 communities</b></span></div>
+      </div>
+      <div class="chk"><span class="box">✓</span><span>I've checked the room types and bed counts against the floor plans (or the prospect's room list).</span></div>
+      <div class="chk"><span class="box">✓</span><span>Pricing in the deal uses these counts. Changing them later reopens scoping and needs approval again.</span></div>
+      <div class="fld"><div class="l">Note (optional, kept with the approval)</div><div class="v">Common areas counted from floor 1 only per Dana.</div></div>
+      <div class="acts"><span class="b ghost">Cancel</span><span class="b green">✓ Approve scope</span></div>
+    </div>
+  </div>
+
+  <h3 class="sub">The certification, everywhere the scope shows</h3>
+  <div class="two">
+    <div>
+      <div class="lab">On every floor plan page (viewer)</div>
+      <div class="viewer">
+        <div class="vbar"><span class="t">Jackson Creek · Floor 1 of 2</span><span class="chip c-green">✓ Scoped</span><span class="b sm">Download</span><span class="b sm">✕</span></div>
+        <div class="plan">
+          <div class="room" style="left:20px;top:20px;width:120px;height:80px"></div><div class="tag" style="left:30px;top:30px;background:#5B3FA8">AL · 1</div>
+          <div class="room" style="left:150px;top:20px;width:120px;height:80px"></div><div class="tag" style="left:160px;top:30px;background:#5B3FA8">AL · 2</div>
+          <div class="room" style="left:20px;top:150px;width:180px;height:110px"></div><div class="tag" style="left:30px;top:160px;background:#8A5A00">Common · 3</div>
+          <div class="stamp"><span class="seal">✓</span><span><b>Scoped and approved by Priya Rao</b>on Dec 2, 2026</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="lab">On every page of the downloaded floor plan PDF</div>
+      <div class="pdfpage">
+        <div class="ph"><span>Triple Crown SL · Jackson Creek · Floor 2 of 2</span><span>Teton</span></div>
+        <div class="plan" style="margin:10px 0 0;height:262px;border:1px solid #EEE">
+          <div class="room" style="left:20px;top:20px;width:150px;height:90px"></div><div class="tag" style="left:30px;top:30px;background:#1F5FB5">MC · 1</div>
+          <div class="room" style="left:180px;top:20px;width:150px;height:90px"></div><div class="tag" style="left:190px;top:30px;background:#1F5FB5">MC · 1</div>
+          <div class="stamp"><span class="seal">✓</span><span><b>Scoped and approved by Priya Rao</b>on Dec 2, 2026</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="lab">When the scope came from manual entry: a banner on the Room types section</div>
+  <div class="page">
+    <div class="sect" style="margin-top:0">
+      <div class="hd"><b>Room types · Oak Hill</b><span class="b sm">Reopen scoping</span></div>
+      <div class="cert-banner"><span class="seal">✓</span><span><b>Scoped and approved by Priya Rao on Dec 2, 2026</b><br><span style="color:var(--body)">From room types and bed counts entered by hand (no floor plan tagged).</span></span></div>
+      <div class="rt" style="opacity:.75"><span class="h">Room type</span><span class="h">Rooms</span><span class="h">Beds</span><span class="h">Care</span><span class="v">Studio</span><span class="v">60</span><span class="v">60</span><span class="v">AL</span><span class="v">1 bed</span><span class="v">56</span><span class="v">56</span><span class="v">AL</span></div>
+    </div>
+  </div>
+
+  <h3 class="sub">After scoping is approved: the 75% sub-dot</h3>
+  <div class="page"><div id="s-sc"></div>
+    <div class="status"><span class="k">Scoping</span><span class="chip c-amber">Pending · Finalize &amp; Share Proposal</span><span class="grow">Scope approved by Priya Rao Dec 2 · update the proposal and share it</span><span class="b sm dark">Share proposal</span><span class="b sm">Mark proposal sent…</span></div>
+  </div>
+  <p class="note"><b>Mark proposal sent…</b> is for proposals sent outside the app (asks for the date and who it went to; logged). If an agreement is drafted and sent before a proposal is shared here, the deal skips Proposal and goes straight to Agreement (Proposal shows as skipped).</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">4 · Proposal</h2>
+  <div class="page"><div id="s-p1"></div>
+    <div class="status"><span class="k">Proposal</span><span class="grow">v2 shared Dec 3 with Dana Lee, Sam Ortiz · opened 4× · 1 comment</span><span class="chip c-blue">v3 draft · not sent</span><span class="b sm">Send v3</span></div>
+  </div>
+  <p class="note">Starts once scoping is approved <b>and</b> the proposal or deal room is shared (or marked sent). Moves to Agreement when the prospect requests an agreement, or Teton sends one (in the app or marked sent outside it).</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">5 · Agreement: sub-steps and status lines</h2>
+  <p class="intro" style="font-size:13.5px">While in Agreement, a second row of sub-steps shows under the stepper; the main line fills through the Agreement stage as they're done. Redline rounds repeat inside “Redlines” (round 1, 2, 3…) until Teton marks the documents final.</p>
+
+  <div class="lab">The sub-steps (here: round 2, prospect returned redlines)</div>
+  <div class="page">
+    <div id="s-a1"></div>
+    <div class="ss">
+      <div class="x d"><i>✓</i>Requested</div>
+      <div class="x d"><i>✓</i>Drafting</div>
+      <div class="x d"><i>✓</i>Sent to prospect</div>
+      <div class="x n"><i></i>Redlines · round 2</div>
+      <div class="x"><i></i>Final</div>
+      <div class="x"><i></i>Drafting execution copy</div>
+      <div class="x"><i></i>Awaiting their signature</div>
+      <div class="x"><i></i>Awaiting countersignature</div>
+    </div>
+  </div>
+
+  <div class="lab">The status line at each sub-step</div>
+  <div class="page">
+    <div class="status"><span class="k">Requested</span><span class="grow">Dana requested an agreement Nov 18 (entity and signatory confirmed)</span><span class="b sm">Review request</span></div>
+    <div class="status"><span class="k">Drafting</span><span class="grow">RevOps is drafting the MSA and Order Form · upload the first draft to start tracking</span><span class="b sm">Upload draft</span></div>
+    <div class="status"><span class="k">Sent</span><span class="grow">Round 1 sent Nov 20 to Dana Lee · waiting for their redlines</span><span class="chip c-blue">With the prospect</span></div>
+    <div class="status"><span class="k">Redlines</span><span class="chip c-coral">Your turn</span><span class="grow">Round 2 redlines back Dec 3 · 6 changes on the Order Form · MSA final</span><span class="b sm dark">Review</span></div>
+    <div class="status"><span class="k">Redlines</span><span class="chip c-blue">With the prospect</span><span class="grow">Teton's round 3 sent Dec 5 (outside the app, logged by Kevin)</span><span class="b sm">Log their redlines…</span></div>
+    <div class="status"><span class="k">Final</span><span class="chip c-green">All documents final</span><span class="grow">Teton marked the MSA and Order Form final Dec 8</span><span class="b sm dark">Add final PDFs</span></div>
+    <div class="status"><span class="k">Execution copy</span><span class="grow">Drafting the execution copy · 1 of 2 final PDFs added</span><span class="b sm">Send for signature</span></div>
+    <div class="status"><span class="k">Signature</span><span class="chip c-violet">Out for signature</span><span class="grow">Waiting for Dana Lee and Sam Ortiz · Dana signed Dec 10 · expires Jan 9</span><span class="b sm">Remind</span></div>
+    <div class="status"><span class="k">Countersign</span><span class="chip c-violet">Teton's turn</span><span class="grow">Awaiting countersignature from Kevin Winn · prospect signed Dec 11</span><span class="b sm dark">Countersign now</span></div>
+  </div>
+
+  <h3 class="sub">Redlines traded outside the app (manual tracking)</h3>
+  <p class="note">Best practice: upload every draft and every redlined copy, even when emails go back and forth outside the app, so the history and comparisons stay in one place. Three small actions cover it, each logged with who and when.</p>
+  <div class="two" style="margin-top:12px">
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Mark sent to the prospect</h3>
+        <p>For a round you emailed yourself. The round's file must be uploaded first.</p>
+        <div class="sum"><div><span><b>Round 3</b> · Teton · Order Form v3.docx</span><span>uploaded Dec 5</span></div></div>
+        <div class="fld"><div class="l">Sent on</div><div class="v">Dec 5, 2026</div></div>
+        <div class="fld"><div class="l">Sent to</div><div class="v">Dana Lee (dana@triplecrown.com)</div></div>
+        <div class="acts"><span class="b ghost">Cancel</span><span class="b dark">Mark sent</span></div>
+      </div>
+    </div>
+    <div class="scrim">
+      <div class="dlg">
+        <h3>Log the prospect's redlines</h3>
+        <p>They sent their redlines outside the app. Upload their file so you can review and compare it here.</p>
+        <div class="fld"><div class="l">Received on</div><div class="v">Dec 8, 2026</div></div>
+        <div class="fld"><div class="l">From</div><div class="v">Dana Lee</div></div>
+        <div class="drop">⤒ Drop their redlined Word file (round 4)</div>
+        <div class="acts"><span class="b ghost">Cancel</span><span class="b dark">Log round 4</span></div>
+      </div>
+    </div>
+  </div>
+  <p class="note">The loop: <b>upload Teton's round → Mark sent</b> (or send in the app) → <b>Log their redlines</b> (upload; compare and decide as usual) → upload Teton's response → Mark sent … until Teton marks the documents <b>final</b>. Rounds the prospect uploads on the shared link need none of this.</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">6 · Closed Won, and the phone</h2>
+  <div class="two">
+    <div class="page"><div id="s-w"></div><div class="status"><span class="k">Closed Won</span><span class="grow">Signed Dec 11 · countersigned by Kevin Winn · 36 days</span><span class="b sm">Signed agreement</span></div></div>
+    <div class="phone">
+      <div class="ph-top">Proposal Generator</div>
+      <div style="padding:12px 14px 16px">
+        <div style="font-size:12px;color:var(--muted)">← Deals</div>
+        <div style="font-size:21px;font-weight:700">Triple Crown SL</div>
+        <div style="font-size:12px;color:var(--muted)">Draft v3 · All changes saved</div>
+        <div style="margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+          <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:14.5px">Scoping</b><span style="font-size:11.5px;color:var(--muted)">stage 2 of 5</span><span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+          <div class="segs"><i class="d"></i><i><span class="p" style="width:75%"></span></i><i></i><i></i><i></i></div>
+          <div style="margin-top:8px"><span class="chip c-amber">Pending · Finalize &amp; Share Proposal</span></div>
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px"><span class="b sm">💬</span><span class="b sm">Results</span><span class="b sm">Proposal</span><span class="b sm dark">Save</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">7 · All the triggers</h2>
+  <div class="tw">
+  <table class="t">
+    <tr><th>Stage / sub-step</th><th>Happens when (automatic)</th><th>Manual button (work outside the app)</th></tr>
+    <tr><td>1 · Quote</td><td>The deal is created</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Shared Estimate / Deal Room (50%)</td><td>The proposal or deal room is shared while no community has a floor plan or room counts</td><td>—</td></tr>
+    <tr><td>2 · Scoping</td><td>A floor plan is uploaded (by the rep, RevOps, or the prospect on the link)</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Scope approved · Pending, Finalize &amp; Share (75%)</td><td>RevOps marks scoping complete (only when every community has room types and bed counts)</td><td>“Mark scoping complete” (with confirmation)</td></tr>
+    <tr><td>3 · Proposal</td><td>Scope approved <b>and</b> the proposal or deal room is shared</td><td>“Mark proposal sent…”</td></tr>
+    <tr><td>4 · Agreement</td><td>The prospect requests an agreement, or Teton sends round 1 in the app. Also skips Proposal if this happens first</td><td>“Mark sent to the prospect” on round 1</td></tr>
+    <tr class="sub"><td>◦ Requested</td><td>Request from the shared link</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Drafting</td><td>Teton's first draft uploaded (not sent yet)</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Sent to prospect</td><td>Round sent in the app</td><td>“Mark sent to the prospect”</td></tr>
+    <tr class="sub"><td>◦ Redlines (round n)</td><td>The prospect sends redlines on the link</td><td>“Log the prospect's redlines” (upload)</td></tr>
+    <tr class="sub"><td>◦ Final</td><td>Teton marks every needed document final</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Drafting execution copy</td><td>All final, final PDFs being added</td><td>—</td></tr>
+    <tr class="sub"><td>◦ Awaiting their signature</td><td>Sent for signature (e-signature)</td><td>“Mark sent for signature” (signed outside, e.g. DocuSign)</td></tr>
+    <tr class="sub"><td>◦ Awaiting countersignature</td><td>Every prospect signer has signed</td><td>—</td></tr>
+    <tr><td>5 · Closed Won</td><td>Teton countersigns (e-signature completes)</td><td>“Mark signed” with the signed copy uploaded</td></tr>
+    <tr><td>Closed Lost</td><td>Archived with a reason (any stage)</td><td>Archive</td></tr>
+  </table>
+  </div>
+
+  <h2 class="sec">Gaps I filled (check these)</h2>
+  <div class="plan-box">
+    <ol>
+      <li><b>Room counts without a floor plan:</b> entering room types and bed counts by hand also starts Scoping (an estimate is part of scoping), so a deal with typed-in counts isn't stuck in Quote. The 50% “Shared Estimate” dot is only for sharing with nothing entered at all.</li>
+      <li><b>Scope changes after approval:</b> editing room types or bed counts on an approved community reopens scoping (warning first); the stamp comes off until it's approved again. Adding a new community does the same.</li>
+      <li><b>Who approves scope:</b> new permission “Approve scope” (RevOps and admins by default); the rep sees the button disabled with “RevOps approves scope”.</li>
+      <li><b>Prospect requests an agreement while still scoping:</b> the deal moves to Agreement (Proposal skipped), but the status line keeps a reminder that scope isn't approved.</li>
+      <li><b>Signed outside the app:</b> “Mark sent for signature” and “Mark signed” (with the signed copy) cover DocuSign or wet ink; both are logged.</li>
+      <li><b>Never backwards automatically:</b> stages only move forward. Starting the agreement over keeps the stage at Agreement (sub-steps reset to Drafting).</li>
+      <li><b>Every manual step is logged</b> (who, when, and the note) in the deal's activity, so the timeline is auditable.</li>
+    </ol>
+  </div>
+
+  <h2 class="sec">To decide</h2>
+  <div class="plan-box">
+    <ol>
+      <li>Gap 1: do typed-in room counts start Scoping, or only a floor plan upload?</li>
+      <li>Gap 3: who can approve scope (RevOps/admins only, or the deal owner too)?</li>
+      <li>Should the stamp also appear on the proposal's Scope page and the shared deal room's floor plans (prospect-facing), or Teton-only?</li>
+      <li>Agreement sub-steps: show the second row always while in Agreement (as mocked), or only when you click the Agreement dot?</li>
+    </ol>
+  </div>
+</div>
+
+<script>
+// Draws a stepper: 5 stages at fixed positions; fill to a percentage; sub-dots on the line.
+const STAGES = ['Quote', 'Scoping', 'Proposal', 'Agreement', 'Closed Won'];
+const POS = [0, 25, 50, 75, 100];
+function stepper(id, o) {
+  const el = document.getElementById(id);
+  let h = `<div class="sp"><div class="track"></div><div class="fill ${o.striped ? 'striped' : ''}" style="width:${o.fill}%"></div>`;
+  STAGES.forEach((n, i) => {
+    const st = o.won || i < o.cur ? 'done' : i === o.cur ? 'now' : 'todo';
+    const d = (o.dates || [])[i] || '';
+    const skip = (o.skip || []).includes(i);
+    h += `<div class="m ${skip ? 'done' : st}" style="left:${POS[i]}%">` +
+      `<i style="${skip ? 'background:#fff;border:2px dashed #9FCBAE;color:#1F6B3A' : ''}">${skip ? '–' : st === 'done' ? '✓' : i + 1}</i>` +
+      `<b>${n}</b><small>${skip ? 'skipped' : d}</small></div>`;
+  });
+  (o.subs || []).forEach((s) => {
+    h += `<div class="s ${s.state || ''}" style="left:${s.at}%"><span class="lbl">${s.label}</span><div class="pip"></div></div>`;
+  });
+  el.innerHTML = h + '</div>';
+}
+stepper('s-hero', { cur: 3, fill: 75 + 25 * 0.42, dates: ['Oct 30', 'Nov 10', 'Nov 14', '19 days'], subs: [{ at: 75 + 25 * 0.42, label: 'Redlines · round 2', state: 'now' }] });
+stepper('s-q1', { cur: 0, fill: 0, dates: ['since Nov 25'] });
+stepper('s-q2', { cur: 0, fill: 12.5, dates: ['Nov 20'], subs: [{ at: 12.5, label: 'Shared Estimate / Deal Room', state: 'now' }] });
+stepper('s-q3', { cur: 1, fill: 25, dates: ['Nov 20', '2 days'], subs: [{ at: 12.5, label: 'Shared Estimate / Deal Room' }] });
+stepper('s-sc', { cur: 1, fill: 25 + 25 * 0.75, dates: ['Nov 20', 'Nov 26'], subs: [{ at: 25 + 25 * 0.75, label: 'Pending · Finalize & Share Proposal', state: 'pend' }] });
+stepper('s-p1', { cur: 2, fill: 50, dates: ['Nov 20', 'Dec 2', '3 days'], subs: [{ at: 25 + 25 * 0.75, label: 'Scope approved Dec 2' }] });
+stepper('s-a1', { cur: 3, fill: 75 + 25 * 0.42, dates: ['Oct 30', 'Nov 10', 'Nov 14', '19 days'], subs: [{ at: 75 + 25 * 0.42, label: 'Redlines · round 2', state: 'now' }] });
+stepper('s-w', { won: true, cur: 4, fill: 100, dates: ['Oct 30', 'Nov 10', 'Nov 14', 'Nov 18', 'Dec 11'] });
+</script>
+</body>
+</html>
