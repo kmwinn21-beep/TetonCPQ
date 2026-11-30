@@ -21,19 +21,10 @@ import { DuplicateDealDialog } from '@/components/quote/DuplicateDeal';
 import { ArchivedToast } from '@/components/quote/ArchivedToast';
 import { REASON_LABELS, REASON_TONE, reasonLabel } from '@/components/quote/archiveReasons';
 import type { DealPulse } from '@/lib/data/dealPulse';
+import { tint, initials } from './tint';
 import { ActivityPanel, LastActivityCell, SharedCell, StageCell, ago, useDealPulse } from './DealActivity';
 
 type Group = 'mine' | 'shared' | 'others';
-const TINTS = ['bg-[#EEEBFB] text-[#6E5BD0]', 'bg-[#E4F4EC] text-[#2F8F5B]', 'bg-[#E6F1FC] text-[#2F78C8]', 'bg-[#F7EEDC] text-[#A7741E]', 'bg-[#FDECE8] text-[#D0563D]', 'bg-[#E0F3F2] text-[#23847E]', 'bg-[#FCE7F0] text-[#B8457A]'];
-const tint = (s: string) => TINTS[[...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7) % TINTS.length];
-const initials = (s: string | null | undefined) =>
-  (s ?? '?')
-    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((w) => w[0]!.toUpperCase())
-    .join('') || '?';
 const when = (iso: string) => {
   const d = iso.slice(0, 10);
   const today = new Date().toISOString().slice(0, 10);

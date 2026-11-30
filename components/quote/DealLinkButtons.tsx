@@ -129,6 +129,15 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
     window.addEventListener(OPEN_SHARE, on);
     return () => window.removeEventListener(OPEN_SHARE, on);
   }, [canShare]);
+  // Arriving from the Deals page's Resend / Extend (?share=1): open the Share dialog once.
+  useEffect(() => {
+    if (!canShare || typeof window === 'undefined') return;
+    const u = new URL(window.location.href);
+    if (u.searchParams.get('share') !== '1') return;
+    setSharing(true);
+    u.searchParams.delete('share');
+    window.history.replaceState(null, '', u.pathname + (u.search ? u.search : '') + u.hash);
+  }, [canShare]);
   const [roomVersion, setRoomVersion] = useState<number | null>(null);
   const load = useCallback(() => {
     void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
