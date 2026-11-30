@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Active rooms panel</title>
+<style>
+:root{--ink:#15181d;--muted:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--soft:#FBFAF7;--green:#2f9e62;--amber:#93620a}
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:#F7F5F0}
+.wrap{display:grid;grid-template-columns:330px 330px minmax(0,1fr);gap:24px;padding:24px;width:1240px}
+.cap{font-size:10px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:var(--mut2);margin:0 0 8px}.cap b{color:#e0452b}
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;height:42px;padding:0 12px 0 10px;background:var(--soft);border-bottom:1px solid var(--line)}
+.seg{display:flex;background:#EFEDE8;border-radius:9px;padding:3px}
+.seg span{padding:4px 10px;font-size:12px;font-weight:600;color:var(--muted);border-radius:7px}.seg .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ph small{font-size:11px;color:var(--mut2)}
+.sum{padding:10px 14px 4px;font-size:12px;color:var(--muted)}.sum b{color:var(--ink)}
+.filters{display:flex;gap:5px;flex-wrap:wrap;padding:6px 14px 10px;border-bottom:1px solid var(--line2)}
+.f{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:3px 9px;color:#4a5058}.f.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.card{margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:11px 12px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.nm{font-weight:700;font-size:13.5px}
+.stk{display:inline-flex}.b{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:8.5px;letter-spacing:-.3px;font-weight:700;box-shadow:0 0 0 2px #fff}.b+.b{margin-left:-5px}
+.p{background:#E9F0FC;color:#2F78C8}.rm{background:#EFEAFC;color:#6E5BD0}.ag{background:#FDF1DC;color:#93620A}.sg{background:#E3F4EA;color:#23774A}
+.status{display:flex;align-items:center;gap:6px;font-size:11px;font-weight:600;margin-top:2px}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(47,158,98,.18)}
+.dot.g{background:#C3C7CC;box-shadow:none}.dot.a{background:#E2A13B;box-shadow:none}
+.live{color:#23774A}.idle{color:var(--mut2)}.warn{color:var(--amber)}
+.ppl{display:flex;align-items:center;gap:8px;margin-top:9px}
+.faces{display:flex}.face{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:700;box-shadow:0 0 0 2px #fff}.face+.face{margin-left:-6px}
+.fo{background:#DFF1E7;color:#23774A}.fn{background:#F1F2F4;color:#8A919C;border:1px dashed #C9CDD2;box-shadow:none;width:22px;height:22px}
+.ppl small{font-size:11.5px;color:var(--muted)}
+.meta{display:grid;grid-template-columns:1fr 1fr;gap:2px 10px;margin-top:9px;padding-top:9px;border-top:1px solid var(--line2)}
+.meta span{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:700}
+.meta b{font-size:12px;font-weight:600}
+.meta b.warn{color:#B4442C}
+.acts{display:flex;gap:6px;margin-top:10px}
+.btn{flex:1;text-align:center;font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:5px 0}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hov{outline:2px solid #2f9e62;outline-offset:2px}
+.notes{background:#fff;border-radius:12px;padding:14px 18px;align-self:start}
+.notes h2{font-size:14px;margin:0 0 6px}.notes li{margin:5px 0}
+.empty{padding:14px;font-size:12.5px;color:var(--muted)}
+</style></head><body>
+<div class="wrap">
+
+<div>
+<p class="cap"><b>New</b> · Active rooms: every shared room</p>
+<aside class="panel">
+<div class="ph"><div class="seg"><span>Activity</span><span class="on">Active rooms <b style="color:#2f9e62">4</b></span></div><small>shared now</small></div>
+<div class="sum"><b>4 rooms shared</b> · 1 viewing now · 1 not opened yet</div>
+<div class="filters"><span class="f on">All</span><span class="f">Opened</span><span class="f">Not opened</span><span class="f">Expiring soon</span><span class="f">Mine only</span></div>
+
+<div class="card">
+<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="stk"><span class="b p">P15</span><span class="b rm">DR</span></span></div>
+<div class="status live"><span class="dot"></span>Viewing now · J. Rivera on The investment</div>
+<div class="ppl"><span class="faces"><span class="face fo">JR</span><span class="face fo">AL</span><span class="face fn">CF</span></span><small>3 people · 2 opened</small></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19 · by KW</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
+<div class="acts"><span class="btn dark">Open deal</span><span class="btn">Preview room</span><span class="btn">Copy link</span></div>
+</div>
+
+<div class="card">
+<div class="top"><span class="nm">Stage Management</span><span class="stk"><span class="b rm">DR</span></span></div>
+<div class="status idle"><span class="dot g"></span>Last visit 2 h ago · M. Patel</div>
+<div class="ppl"><span class="faces"><span class="face fo">MP</span></span><small>1 person · opened</small></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 28 · deal room only</b><b>Dec 28</b><span>Visits</span><span>Last visit</span><b>3 this week</b><b>2 h ago</b></div>
+<div class="acts"><span class="btn dark">Open deal</span><span class="btn">Preview room</span><span class="btn">Copy link</span></div>
+</div>
+
+<div class="card">
+<div class="top"><span class="nm">Heritage Communities</span><span class="stk"><span class="b p">P2</span></span></div>
+<div class="status warn"><span class="dot a"></span>Not opened yet · sent 3 days ago</div>
+<div class="ppl"><span class="faces"><span class="face fn">SR</span><span class="face fn">DW</span></span><small>2 people · none opened</small></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 27 · by KW</b><b>Dec 27</b><span>Visits</span><span>Last visit</span><b>—</b><b>—</b></div>
+<div class="acts"><span class="btn dark">Open deal</span><span class="btn">Resend</span><span class="btn">Copy link</span></div>
+</div>
+
+<div class="card">
+<div class="top"><span class="nm">Autumn Glen Management</span><span class="stk"><span class="b p">P5</span><span class="b ag">AG</span></span></div>
+<div class="status idle"><span class="dot g"></span>Last visit Nov 22 · S. Kim</div>
+<div class="ppl"><span class="faces"><span class="face fo">SK</span><span class="face fn">DW</span></span><small>2 people · 1 opened</small></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 08 · by MV</b><b class="warn">in 2 days</b><span>Visits</span><span>Last visit</span><b>0 this week</b><b>Nov 22</b></div>
+<div class="acts"><span class="btn dark">Open deal</span><span class="btn">Extend</span><span class="btn">Copy link</span></div>
+</div>
+</aside>
+</div>
+
+<div>
+<p class="cap">Hover on a card</p>
+<aside class="panel">
+<div class="ph"><div class="seg"><span>Activity</span><span class="on">Active rooms <b style="color:#2f9e62">4</b></span></div><small>shared now</small></div>
+<div class="card hov">
+<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="stk" style="gap:4px"><span class="b p" style="width:auto;padding:0 8px;border-radius:99px">Proposal v15</span><span class="b rm" style="width:auto;padding:0 8px;border-radius:99px;margin-left:4px">Deal room</span></span></div>
+<div class="status live"><span class="dot"></span>Viewing now · J. Rivera on The investment</div>
+<div class="ppl"><span class="faces"><span class="face fo">JR</span><span class="face fo">AL</span><span class="face fn">CF</span></span><small>Jane Rivera, Ana Lopez · CFO (not opened)</small></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19 · by KW</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
+<div class="acts"><span class="btn dark">Open deal</span><span class="btn">Preview room</span><span class="btn">Copy link</span></div>
+</div>
+<p class="cap" style="padding:8px 14px 0">Nothing shared</p>
+<div class="empty">No deal rooms are shared right now. Share a proposal or deal room from a deal and it shows here.</div>
+</aside>
+</div>
+
+<div class="notes"><h2>Active rooms: shared rooms, not activity</h2>
+<ul>
+<li><b>One card per shared room:</b> every deal with a live share link (not revoked or expired), whether or not anyone has opened it. The Activity tab stays as it is for the event feed.</li>
+<li><b>Order:</b> viewing now first, then most recent visit, then not opened yet. Expired and revoked links drop off.</li>
+<li><b>Each card shows:</b>
+  <ul>
+  <li>the deal and what's shared, as the same overlapping badges as the table: proposal version, deal room, agreement, signatures. They open into pills on hover.</li>
+  <li>a status line: viewing now (green), last visit (grey), or not opened yet (amber, with when it was sent).</li>
+  <li>who it's shared with, as faces. Solid faces have opened it; dashed ones haven't. Hover lists the names.</li>
+  <li>when it was shared and by whom, when it expires (red when it's within 3 days), visits this week, and the last visit.</li>
+  </ul></li>
+<li><b>Actions:</b> Open deal, Copy link, and a third button that fits the card's state: Preview room, Resend (not opened), or Extend (expiring soon). Resend and Extend open the deal's Share dialog with that step ready.</li>
+<li><b>Header:</b> how many rooms are shared, how many people are viewing now, and how many rooms haven't been opened. Filters: All, Opened, Not opened, Expiring soon, Mine only.</li>
+<li>The tab's green number is the count of rooms with someone viewing now.</li>
+</ul></div>
+</div>
+</body></html>
