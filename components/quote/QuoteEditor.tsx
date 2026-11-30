@@ -27,7 +27,7 @@ import { TermsSection } from './TermsSection';
 import { ResourcesSection } from './ResourcesSection';
 import { RailSlotContext, type RailSlot } from './RailSlot';
 import { FloorPlansProvider } from './FloorPlans';
-import { KpiPreview, RailHero, VersionsPanel } from './ResultsRail';
+import { KpiPreview, VersionsPanel } from './ResultsRail';
 import { carryScope, describeScope, scopeChanges } from '@/lib/quote/scopeWork';
 import { NotificationsPanel } from './NotificationsPanel';
 import { InputCommentsButton, InputCommentsProvider } from './InputComments';
@@ -422,20 +422,47 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
           ref={headerRef}
           className="sticky -top-4 lg:-top-6 z-30 flex flex-wrap items-end justify-between gap-x-4 gap-y-3 mb-4 -mx-4 px-4 -mt-4 pt-4 lg:-mx-6 lg:px-6 lg:-mt-6 lg:pt-6 pb-3 bg-teton-almost-white/95 backdrop-blur border-b border-teton-off-white"
         >
-          <div className="min-w-0 basis-full sm:basis-0 flex-1">
-            <Link href="/deals" className="text-xs text-teton-ui-gray hover:underline">← Deals</Link>
+          {/* The deal name and the buttons share one row (centred on each other); phones put the buttons under the status line. */}
+          <div className="min-w-0 basis-full grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center gap-x-4">
+            <Link href="/deals" className="text-xs text-teton-ui-gray hover:underline sm:col-span-2 justify-self-start">← Deals</Link>
+            {/* Phones: the buttons scroll sideways (with ‹ › when there are more) instead of widening the page. */}
+            <ScrollRow className="w-full sm:w-auto mt-2 sm:mt-0 order-last sm:order-none sm:col-start-2 sm:row-start-2" label="Deal actions">
+              <InputCommentsButton />
+              <button type="button" className="btn-secondary" onClick={viewResults} disabled={!values.communities?.length} aria-label="View results"><span className="sm:hidden">Results</span><span className="hidden sm:inline">View results</span></button>
+              {/* Proposals are made from saved versions: the latest one. */}
+              {activeVersion ? (
+                <Link href={`/proposal/${activeVersion.id}`} className="btn-secondary whitespace-nowrap text-center" title={`The proposal for v${activeVersion.versionNo}, the active version`}>
+                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
+                </Link>
+              ) : (
+                <button type="button" className="btn-secondary whitespace-nowrap" disabled title="Save a version first: proposals are made from saved versions">
+                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
+                </button>
+              )}
+              {!noteOpen && (
+                <>
+                  {pending.length > 0 && (
+                    <button type="button" className="btn-secondary whitespace-nowrap" aria-expanded={changesOpen} aria-controls="pending-changes" onClick={() => setChangesOpen(!changesOpen)}>
+                      View changes ({pending.length})
+                    </button>
+                  )}
+                  {access.versions && <button type="button" className="btn-primary" onClick={() => setNoteOpen(true)} disabled={!values.communities?.length} aria-label="Save version"><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save version</span></button>}
+                </>
+              )}
+              <DealMenu quoteId={initial.quoteId} dealName={values.customerName ?? ''} />
+            </ScrollRow>
             <input
-              className="block w-full max-w-xl mt-1 text-2xl font-semibold bg-transparent border-b border-transparent hover:border-teton-pale-gray focus:border-brand-accent focus:outline-none"
+              className="block w-full min-w-0 mt-1 text-2xl font-semibold bg-transparent border-b border-transparent hover:border-teton-pale-gray focus:border-brand-accent focus:outline-none sm:col-start-1 sm:row-start-2"
               aria-label="Customer name"
               readOnly={!access.inputs}
               {...register('customerName', { required: 'Customer name is required' })}
             />
-            <p className="text-sm text-teton-ui-gray mt-1">
+            <p className="text-sm text-teton-ui-gray mt-1 sm:col-span-2">
               {access.archived && <span className="mr-2 inline-flex h-5 items-center rounded-[5px] bg-[#ECEAE6] px-1.5 text-[10.5px] font-bold tracking-wide text-[#5A6270] align-[1px]">ARCHIVED</span>}
               Draft v{draftNo} · <span className={saveState === 'error' || saveState === 'conflict' ? 'bg-teton-red/30 rounded px-1 text-teton-ink' : ''}>{statusText[saveState]}</span>
             </p>
             {saveState === 'conflict' && (
-              <div role="alert" className="mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-teton-red/30 px-3 py-2 text-sm">
+              <div role="alert" className="sm:col-span-2 mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-teton-red/30 px-3 py-2 text-sm">
                 <span>This deal was changed in another tab or by someone else since you opened it. Edits made here since then weren’t saved yet, so nothing was overwritten. Keep your changes here (they replace the other version), or reload to see the other version (your unsaved changes here are lost).</span>
                 <button type="button" className="btn-primary py-1" onClick={() => void keepMine()}>Keep my changes</button>
                 <button type="button" className="btn-secondary py-1" onClick={() => window.confirm('Reload the latest version? Your unsaved changes in this tab will be lost.') && window.location.reload()}>Reload latest</button>
@@ -446,32 +473,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
           <Collapse open={!stuck} className="w-full basis-full">
             <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
           </Collapse>
-          {/* Phones: the buttons scroll sideways (with ‹ › when there are more) instead of widening the page. */}
-          <ScrollRow className="w-full sm:w-auto" label="Deal actions">
-            <InputCommentsButton />
-            <button type="button" className="btn-secondary" onClick={viewResults} disabled={!values.communities?.length} aria-label="View results"><span className="sm:hidden">Results</span><span className="hidden sm:inline">View results</span></button>
-            {/* Proposals are made from saved versions: the latest one. */}
-            {activeVersion ? (
-              <Link href={`/proposal/${activeVersion.id}`} className="btn-secondary whitespace-nowrap text-center" title={`The proposal for v${activeVersion.versionNo}, the active version`}>
-                <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
-              </Link>
-            ) : (
-              <button type="button" className="btn-secondary whitespace-nowrap" disabled title="Save a version first: proposals are made from saved versions">
-                <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
-              </button>
-            )}
-            {!noteOpen && (
-              <>
-                {pending.length > 0 && (
-                  <button type="button" className="btn-secondary whitespace-nowrap" aria-expanded={changesOpen} aria-controls="pending-changes" onClick={() => setChangesOpen(!changesOpen)}>
-                    View changes ({pending.length})
-                  </button>
-                )}
-                {access.versions && <button type="button" className="btn-primary" onClick={() => setNoteOpen(true)} disabled={!values.communities?.length} aria-label="Save version"><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save version</span></button>}
-              </>
-            )}
-            <DealMenu quoteId={initial.quoteId} dealName={values.customerName ?? ''} />
-          </ScrollRow>
           {noteOpen && (
             <div className="flex w-full sm:w-auto flex-wrap items-start gap-2 drawer-in">
               <input autoFocus={canAutoFocus()} className="input-field w-full sm:w-72" placeholder={`Proposal name (optional) — v${draftNo}`} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Proposal name" maxLength={80} />
@@ -625,13 +626,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                   <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
                 </div>
               )}
-              {/* One card: the headline numbers, then a row per panel (each shows its status, and opens in place). */}
+              {/* One card: a row per panel, Deal first (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
-              <div className="border-b border-[#F1EEE7]">
-                <RailHero result={computed.result} draft={deferred} inputs={computed.inputs} book={book} unsaved={access.versions && active.inputs ? pending.length : 0} onSave={() => void saveVersion()} saving={savingVersion} draftNo={draftNo} />
-              </div>
-              <CollaboratorsPanel />
-              <SigningCard sg={signing} onOpen={openAgreement} />
               <DealDetailsPanel
                 tiles={
                   <>
@@ -640,6 +636,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
                   </>
                 }
                 signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
+              <SigningCard sg={signing} onOpen={openAgreement} />
+              <CollaboratorsPanel />
               <FloorPlansPanel />
               <TasksPanel quoteId={initial.quoteId} />
               <NotificationsPanel />

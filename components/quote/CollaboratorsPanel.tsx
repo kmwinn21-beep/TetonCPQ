@@ -96,12 +96,13 @@ export function CollaboratorsPanel() {
             <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
           </svg>
           <h2 className="text-sm font-semibold">Collaborators</h2>
-          <span className="flex">
+          <span className="ml-auto flex">
             {people.slice(0, 5).map((p, k) => <Avatar key={p.id} id={p.id} initials={p.initials} className={`w-6 h-6 text-[8.5px] ${k ? '-ml-1.5' : ''}`} />)}
           </span>
         </button>
-        {access.canManage && (
-          <button type="button" className="btn-secondary py-1 px-2.5 text-xs whitespace-nowrap" onClick={() => { setOpen(true); setAdding(true); }}>
+        {/* While open (collapsed, the avatars sit at the right edge like the other cards' pills). */}
+        {open && access.canManage && (
+          <button type="button" className="btn-secondary py-1 px-2.5 text-xs whitespace-nowrap [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={() => { setOpen(true); setAdding(true); }}>
             + Collaborator(s)
           </button>
         )}

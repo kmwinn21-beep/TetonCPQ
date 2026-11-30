@@ -59,7 +59,8 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
       <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={open} aria-controls="live-preview" onClick={() => setOpen(!open)}>
         <Chevron open={open} />
         <h2 className="text-sm font-semibold">Live preview</h2>
-        <span className="ml-auto text-xs text-teton-ui-gray">{result.roiCase.charAt(0).toUpperCase() + result.roiCase.slice(1)} case</span>
+        {/* The headline (the top cards' figures moved here): contract value, or the cost of ownership. */}
+        <span className="ml-auto text-xs text-teton-ui-gray tabular-nums">{t.opex ? `${usd(t.opex.contract)} · ${t.opex.termMonths} mo` : t.capex ? `${usd(t.capex.ownership)} · ${t.capex.years}-yr cost` : `${result.roiCase.charAt(0).toUpperCase() + result.roiCase.slice(1)} case`}</span>
       </button>
       <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="live-preview" title="Live preview">
       <div className="pt-3 divide-y divide-teton-off-white [&>*]:pb-3 [&>*:last-child]:pb-0">
