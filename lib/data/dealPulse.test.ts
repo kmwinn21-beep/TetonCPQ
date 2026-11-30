@@ -73,3 +73,18 @@ describe('deals pulse', () => {
     expect(p.deals.every((d) => d.stage === null)).toBe(true);
   });
 });
+
+describe('times in other formats', () => {
+  it('reads ISO times with a zone, bare dates and SQLite times alike', async () => {
+    const { normTime } = await import('./dealPulse');
+    expect(normTime('2026-11-30 14:05:00')).toBe('2026-11-30 14:05:00');
+    expect(normTime('2026-11-30T14:05:00.123Z')).toBe('2026-11-30 14:05:00');
+    expect(normTime('2026-11-30T09:05:00-05:00')).toBe('2026-11-30 14:05:00');
+    expect(normTime('2026-11-30')).toBe('2026-11-30 00:00:00');
+    expect(normTime('garbage')).toBe('garbage');
+    const { ago, ms } = await import('@/components/deals/DealActivity');
+    expect(ms('2026-11-30T14:05:00Z')).toBe(ms('2026-11-30 14:05:00'));
+    expect(ago('2026-11-30T14:00:00Z', '2026-11-30 14:05:00')).toBe('5 min');
+    expect(ago('not a time', '2026-11-30 14:05:00')).toBe('');
+  });
+});

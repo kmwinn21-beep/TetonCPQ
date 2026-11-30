@@ -63,6 +63,17 @@ export interface PulseData {
 const LIVE_SECONDS = 75;
 const FEED_DAYS = 30;
 const s = (v: unknown) => (v == null ? null : String(v));
+/**
+ * Any stored time as SQLite's "YYYY-MM-DD HH:MM:SS" (UTC). Most already are; some (e-sign, imports) are ISO with a
+ * zone. Unreadable values stay as they were (the page skips them).
+ */
+export function normTime(v: unknown): string {
+  const t = String(v ?? '').trim();
+  if (/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(t)) return t;
+  const iso = t.replace(' ', 'T');
+  const n = Date.parse(/^\d{4}-\d{2}-\d{2}$/.test(t) ? `${t}T00:00:00Z` : /(Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`);
+  return Number.isFinite(n) ? new Date(n).toISOString().replace('T', ' ').slice(0, 19) : t;
+}
 const excerpt = (v: unknown, n = 90) => {
   const t = String(v ?? '').replace(/\s+/g, ' ').trim();
   return t.length > n ? `${t.slice(0, n - 1)}…` : t;
@@ -108,7 +119,7 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
   const feed: FeedEvent[] = [];
   const push = (dealId: number, e: Omit<FeedEvent, 'quoteId' | 'dealName'>) => {
     const d = byDeal.get(dealId);
-    if (d) feed.push({ ...e, quoteId: d.quoteId, dealName: d.customerName });
+    if (d) feed.push({ ...e, at: normTime(e.at), quoteId: d.quoteId, dealName: d.customerName });
   };
 
   // Opened the link (first time per person).

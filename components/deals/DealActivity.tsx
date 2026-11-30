@@ -50,15 +50,28 @@ export function useDealPulse(enabled = true) {
   return { data, byQuote };
 }
 
-/** SQLite time ("YYYY-MM-DD HH:MM:SS", UTC) → ms. */
-const ms = (t: string) => Date.parse(`${t.replace(' ', 'T')}Z`);
+/**
+ * A stored time → ms. Most are SQLite's "YYYY-MM-DD HH:MM:SS" (UTC, no zone); some come from elsewhere as ISO with a
+ * zone ("…T14:05:00Z", "+00:00") or as a bare date. NaN when it can't be read (callers skip those, never throw).
+ */
+export const ms = (t: string | null | undefined): number => {
+  const v = String(t ?? '').trim();
+  if (!v) return NaN;
+  if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return Date.parse(`${v}T00:00:00Z`);
+  const iso = v.replace(' ', 'T');
+  return Date.parse(/(Z|[+-]\d{2}:?\d{2})$/i.test(iso) ? iso : `${iso}Z`);
+};
+const day = (n: number) => (Number.isFinite(n) ? new Date(n).toISOString().slice(0, 10) : '');
 /** "now", "4 min", "2 h", "Yesterday", "Mon", "Nov 12" — measured against the server's clock. */
 export function ago(at: string, now: string, long = false) {
-  const sec = Math.max(0, (ms(now) - ms(at)) / 1000);
+  const a = ms(at);
+  const n = Number.isFinite(ms(now)) ? ms(now) : Date.now();
+  if (!Number.isFinite(a)) return '';
+  const sec = Math.max(0, (n - a) / 1000);
   if (sec < 60) return long ? 'Just now' : 'now';
   if (sec < 3600) return `${Math.floor(sec / 60)} min${long ? ' ago' : ''}`;
   if (sec < 86400) return `${Math.floor(sec / 3600)} h${long ? ' ago' : ''}`;
-  const d = new Date(ms(at));
+  const d = new Date(a);
   const days = Math.floor(sec / 86400);
   if (days < 2) return 'Yesterday';
   if (days < 7) return long ? `${days} days ago` : d.toLocaleDateString('en-US', { weekday: 'short', timeZone: 'UTC' });
@@ -132,12 +145,12 @@ const ICON: Record<FeedEvent['icon'], { cls: string; d: string }> = {
 
 /** The day heading for a feed item. */
 function dayOf(at: string, now: string) {
-  const d = (ms(now) - ms(at)) / 86400000;
-  const a = new Date(ms(at)).toISOString().slice(0, 10);
-  const n = new Date(ms(now)).toISOString().slice(0, 10);
-  if (a === n) return 'Today';
-  if (d < 2 && a === new Date(ms(now) - 86400000).toISOString().slice(0, 10)) return 'Yesterday';
-  return new Date(ms(at)).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
+  const t = ms(at);
+  const nowMs = Number.isFinite(ms(now)) ? ms(now) : Date.now();
+  if (!Number.isFinite(t)) return 'Earlier';
+  if (day(t) === day(nowMs)) return 'Today';
+  if (day(t) === day(nowMs - 86400000)) return 'Yesterday';
+  return new Date(t).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', timeZone: 'UTC' });
 }
 
 /** The right panel: Activity (default) and Active rooms, switched with a sliding toggle. */
