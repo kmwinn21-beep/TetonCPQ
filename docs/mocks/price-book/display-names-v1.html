@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mock · Proposal display names in the price book</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --paper:#FBF8F2; --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8; --dark:#0F1720; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, sans-serif; color: var(--body); background: var(--cream); font-size: 14px; line-height: 1.5; }
+  .wrap { max-width: 1160px; margin: 0 auto; padding: 28px 16px 80px; }
+  h1 { color: var(--ink); font-size: 28px; line-height: 1.2; margin: 6px 0 8px; }
+  h2 { color: var(--ink); font-size: 18px; margin: 0 0 6px; }
+  h3 { color: var(--ink); font-size: 14px; margin: 0 0 4px; }
+  .eb { font-size: 10.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+  .lede { font-size: 15px; max-width: 800px; }
+  section { margin-top: 34px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .pill { display:inline-flex; align-items:center; gap:5px; border-radius:999px; padding:1px 8px; font-size:11px; font-weight:600; white-space: nowrap; }
+  .p-red { background:#FBE6E1; color: var(--coral); } .p-green { background:#E3F1E7; color: var(--green); } .p-amber { background:#FFF3D6; color: var(--amber); } .p-blue { background:#E5EEFA; color: var(--blue); } .p-gray { background:#F1EEE8; color: var(--muted); } .p-violet { background:#EFEAFB; color: var(--violet); }
+  code { font-size: 11.5px; background:#F1EEE8; padding: 1px 5px; border-radius: 5px; }
+  .tbl-wrap { overflow-x: auto; }
+  table.inv { width:100%; border-collapse: collapse; font-size: 12.5px; background:#fff; min-width: 760px; }
+  table.inv th { text-align:left; font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color: var(--muted); padding: 9px 10px; border-bottom:1px solid var(--line); background:#FCFBF8; }
+  table.inv td { padding: 9px 10px; border-bottom: 1px solid #F3F0EA; vertical-align: top; }
+  table.inv td.el b { color: var(--ink); } table.inv td.el small { display:block; color: var(--muted); }
+  .chips span { display:inline-block; margin: 0 4px 4px 0; padding: 1px 7px; border-radius: 6px; background:#F5F2EC; font-size: 11.5px; }
+  .grid2 { display:grid; gap:14px; grid-template-columns: 1fr 1fr; } @media (max-width: 860px) { .grid2 { grid-template-columns: 1fr; } }
+  .rule { display:flex; gap:10px; align-items:flex-start; padding: 8px 0; border-top: 1px solid #F3F0EA; } .rule:first-child { border-top:0; }
+  .num { flex:none; width:22px; height:22px; border-radius:50%; background: var(--ink); color:#fff; font-size: 11.5px; font-weight:700; display:flex; align-items:center; justify-content:center; }
+
+  /* Segmented control (slides) */
+  .seg { position: relative; display: inline-flex; background: #F1EEE8; border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; }
+  .seg button { position: relative; z-index: 1; border: 0; background: transparent; color: var(--body); font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; min-height: 34px; }
+  .seg button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+  .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; background: #fff; border-radius: 8px; box-shadow: 0 1px 2px rgba(0,0,0,.08); transition: transform .25s ease, width .25s ease; }
+  @media (prefers-reduced-motion: reduce) { .seg .thumb, .fade, .drawer { transition: none !important; animation: none !important; } }
+
+  /* Price book frame */
+  .app { display:grid; grid-template-columns: minmax(0,1fr) 420px; border:1px solid var(--line); border-radius: 16px; overflow: hidden; background:#fff; min-height: 640px; }
+  @media (max-width: 960px) { .app { grid-template-columns: 1fr; } }
+  .list { padding: 16px; background: #FCFBF8; min-width: 0; }
+  .row { display:flex; align-items:center; gap: 10px; padding: 10px 12px; border:1px solid var(--line); border-radius: 12px; background:#fff; margin-bottom: 8px; cursor:pointer; min-height: 52px; }
+  .row.on { border-color: var(--blue); box-shadow: inset 3px 0 0 var(--blue); background:#F6F9FE; }
+  .row .ico { width:34px; height:34px; border-radius:10px; background:#FBE6E1; display:flex; align-items:center; justify-content:center; font-size:15px; flex:none; }
+  .row .nm { flex:1; min-width:0; } .row .nm b { display:block; color: var(--ink); font-size:13px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; } .row .nm small { color: var(--muted); font-size: 11.5px; }
+  .row .pr { font-weight:700; color: var(--ink); }
+  .drawer { border-left:1px solid var(--line); padding: 16px; animation: drawerIn .25s ease; min-width: 0; }
+  @media (max-width: 960px) { .drawer { border-left:0; border-top:1px solid var(--line); } }
+  @keyframes drawerIn { from { opacity: 0; transform: translateX(12px); } to { opacity: 1; transform: none; } }
+  .fade { transition: opacity .18s ease; }
+  .field { margin-top: 12px; } .field label { display:block; font-size: 11.5px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .field .hint { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+  .field input, .field textarea { width:100%; border:1px solid #D9D4CA; border-radius: 10px; padding: 9px 11px; font: inherit; font-size: 13.5px; color: var(--ink); background:#fff; min-height: 40px; }
+  .field input::placeholder, .field textarea::placeholder { color: #A8A39A; }
+  .field textarea { min-height: 62px; resize: vertical; }
+  .box { border:1px solid var(--line); border-radius: 14px; padding: 12px; margin-top: 12px; }
+  .where { margin-top: 8px; }
+  .wi { border-top: 1px solid #F3F0EA; padding: 10px 0; } .wi:first-child { border-top: 0; }
+  .wi .lbl { font-size: 11px; color: var(--muted); display:flex; justify-content:space-between; gap:8px; }
+  .prev-card { margin-top:6px; background: var(--dark); color:#fff; border-radius: 10px; padding: 10px 12px; max-width: 260px; }
+  .prev-card .k { font-size: 9.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; }
+  .prev-card b { display:block; color:#7FD6A2; font-size: 20px; margin: 2px 0 0; }
+  .prev-card .f { font-size: 10.5px; font-weight: 600; } .prev-card .e { display:block; font-size: 10px; opacity:.75; }
+  .prev-row { margin-top:6px; display:flex; justify-content:space-between; gap: 10px; border:1px solid var(--line); border-radius: 8px; padding: 7px 10px; background: var(--paper); font-size: 12px; }
+  .prev-row b { color: var(--ink); } .prev-row small { display:block; color: var(--muted); font-size: 10.5px; }
+  .auto { color: var(--muted); font-style: italic; }
+  .btns { display:flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .btn { border:0; border-radius: 10px; padding: 9px 14px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; min-height: 40px; }
+  .btn.pri { background: var(--ink); color:#fff; } .btn.sec { background:#F1EEE8; color: var(--body); }
+  .tabs { margin-top: 10px; }
+
+  table.names { width:100%; border-collapse: collapse; font-size: 12.5px; min-width: 720px; background:#fff; }
+  table.names th { text-align:left; font-size:10px; letter-spacing:1.2px; text-transform:uppercase; color: var(--muted); padding: 8px 10px; border-bottom: 1px solid var(--line); }
+  table.names td { padding: 6px 10px; border-bottom: 1px solid #F3F0EA; vertical-align: middle; }
+  table.names input { width: 100%; border: 1px solid transparent; border-radius: 8px; padding: 7px 9px; font: inherit; font-size: 12.5px; background: transparent; min-height: 36px; }
+  table.names input:hover { border-color: #E2DDD3; } table.names input:focus { border-color: var(--blue); background:#fff; outline: none; }
+  table.names input.empty { background: #FFFBF1; }
+  .q { border-left: 3px solid var(--blue); padding: 6px 0 6px 12px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eb">Mock · no app changes · Price book</p>
+  <h1>Proposal display names, set on each SKU</h1>
+  <p class="lede">Each price book item gets a <b>display name</b>: the name a customer sees. The proposal uses it everywhere the item appears: cards, cost tables, line items, the executive summary, one-pagers and the shared link. The internal name stays for reps and admins. Today most of these labels are typed into the code, so changing them means a code change. With this, the price book owns them.</p>
+
+  <!-- 1. Inventory -->
+  <section>
+    <p class="eb">1 · Everywhere price book text shows in a proposal</p>
+    <div class="card tbl-wrap" style="padding:0">
+      <table class="inv">
+        <thead><tr><th>Element</th><th>Text shown today</th><th>Price book items</th><th>Where the text comes from today</th></tr></thead>
+        <tbody>
+          <tr><td class="el"><b>Post-Pilot Overview · unit price cards</b><small>Business case, equipment purchase</small></td><td class="chips"><span>Base package</span><span>Base package + E-Call</span><span>E-Call infrastructure &amp; installation</span><span>Inovonics takeover</span><span>Additional sensors</span><span>E-Call devices</span><span>Software &amp; services</span><span>E-Call software</span></td><td><code>TT-CAP-001…015</code></td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>Post-Pilot Overview · unit price cards</b><small>Business case, subscription</small></td><td class="chips"><span>Recurring Costs</span><span>Installation</span><span>Additional Sensors</span><span>E-Call installation</span><span>Additional E-Call devices</span></td><td><code>TT-PLT-ONE</code> <code>TT-PLT-SET</code> <code>TT-ADD-005</code> <code>TT-ADD-007…010</code></td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>Post-Pilot Overview · cost table</b><small>Equipment purchase rows</small></td><td class="chips"><span>Base packages (+ E-Call)</span><span>E-Call infrastructure &amp; installation</span><span>Additional Sensors</span><span>E-Call devices</span><span>Software &amp; services</span><span>E-Call software</span><span>E-Call renewals</span></td><td><code>TT-CAP-*</code></td><td><span class="pill p-red">Typed in code</span> <span class="pill p-green">items you add: price book name</span></td></tr>
+          <tr><td class="el"><b>Price lines</b><small>Subscription cost table, Results, shared proposal, version changes</small></td><td class="chips"><span>Teton subscription</span><span>Teton subscription — pilot</span><span>E-Call (Inovonics), per bed</span><span>Installation &amp; implementation</span><span>Additional sensors</span><span>Additional E-Call devices (pull-cords)</span><span>Common-area sensors</span><span>Install credit (100%)</span></td><td><code>TT-PLT-*</code> <code>TT-ADD-*</code></td><td><span class="pill p-red">Typed in code</span> <span class="pill p-green">items you add: price book name</span></td></tr>
+          <tr><td class="el"><b>Executive summary · post-pilot unit costs</b></td><td class="chips"><span>Installation</span><span>Additional Sensors</span><span>Monthly Subscription</span><span>E-Call installation</span><span>E-Call subscription</span><span>Per Device</span></td><td>subscription &amp; purchase SKUs</td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>Pilot page · pilot costs</b></td><td class="chips"><span>Installation</span><span>Monthly Fees</span><span>Common-area setup</span></td><td><code>TT-PLT-SET</code> <code>TT-PLT-ONE</code> <code>TT-ADD-003</code></td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>E-Call comparison page</b><small>Bluetooth vs Inovonics</small></td><td class="chips"><span>Recurring costs</span><span>Installation</span><span>Additional devices</span><span>Wearable button / pendant</span><span>Wall button / pull-cord</span><span>Buy instead (per bed)</span></td><td><code>TT-ADD-001/002</code> <code>TT-ADD-007…010</code> <code>TT-CAP-007/008</code></td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>One-pagers (budgetary quotes)</b></td><td class="chips"><span>Base package (edge unit + sensor), per room</span><span>Base package + E-Call, per room</span><span>E-Call infrastructure and installation, per bed</span><span>Additional sensors</span><span>E-Call devices</span><span>Plus software &amp; services, per bed</span></td><td><code>TT-CAP-*</code></td><td><span class="pill p-red">Typed in code</span> <span class="pill p-green">items you add: price book name</span></td></tr>
+          <tr><td class="el"><b>Results page · equipment purchase</b><small>Internal</small></td><td class="chips"><span>Base packages</span><span>Additional sensors</span><span>E-Call devices</span><span>Software &amp; services</span></td><td><code>TT-CAP-*</code></td><td><span class="pill p-red">Typed in code</span></td></tr>
+          <tr><td class="el"><b>Scope pills &amp; hardware cards</b><small>Product family names</small></td><td class="chips"><span>AI Resident Monitoring &amp; Fall Prevention/Detection</span><span>Teton E-Call / Nurse Call</span><span>Teton Inovonics pull-cord</span></td><td>product families, not one SKU</td><td><span class="pill p-amber">Typed in code · see question 3</span></td></tr>
+          <tr><td class="el"><b>Deal inputs · Products &amp; pricing</b><small>Internal, for reps</small></td><td class="chips"><span>Teton subscription</span><span>E-Call (Inovonics)</span><span>…</span></td><td>all</td><td><span class="pill p-gray">Internal name: unchanged</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 2. Rules -->
+  <section>
+    <p class="eb">2 · How it works</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>Three fields on each SKU</h3>
+        <div class="rule"><span class="num">1</span><div><b>Display name</b>: the customer-facing name, used in cost tables, line items, one-pagers and the executive summary. Empty → the internal name.</div></div>
+        <div class="rule"><span class="num">2</span><div><b>Card name</b> (optional): a shorter form for unit price cards. Empty → the display name.</div></div>
+        <div class="rule"><span class="num">3</span><div><b>Customer description</b>: the line under the name on cards and table rows (the existing “Description (shown in proposals)”).</div></div>
+      </div>
+      <div class="card">
+        <h3>What wins</h3>
+        <div class="rule"><span class="num">1</span><div>Words a rep types on one proposal (as today: click text to reword it).</div></div>
+        <div class="rule"><span class="num">2</span><div>The SKU's display name (or card name, on cards).</div></div>
+        <div class="rule"><span class="num">3</span><div>The internal name.</div></div>
+        <p style="margin:8px 0 0;font-size:12.5px">The system still adds what depends on the deal, after the name: <span class="auto">“— pilot”, “(renewal)”, “credit (100%)”, “(pull-cords)”, “per bed”</span>.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Drawer -->
+  <section>
+    <p class="eb">3 · Try it: the item drawer's new Proposal tab</p>
+    <p style="margin:2px 0 10px;font-size:13px">Pick an item, then type a display name or card name. The previews show each place it appears, live.</p>
+    <div class="app">
+      <div class="list">
+        <p class="eb" style="margin:0 0 8px">Price book · All items</p>
+        <div id="rows"></div>
+      </div>
+      <aside class="drawer" id="drawer">
+        <p class="eb" style="margin:0" id="dCode"></p>
+        <h2 id="dName" style="margin-top:2px"></h2>
+        <div class="tabs">
+          <div class="seg" id="tabSeg" role="radiogroup" aria-label="Item details">
+            <span class="thumb"></span>
+            <button role="radio" aria-checked="false">Pricing</button>
+            <button role="radio" aria-checked="false">Details</button>
+            <button role="radio" aria-checked="true">Proposal</button>
+            <button role="radio" aria-checked="false">Used in</button>
+            <button role="radio" aria-checked="false">History</button>
+          </div>
+        </div>
+        <div id="dBody" class="fade">
+          <div class="field">
+            <label for="fDisplay">Display name</label>
+            <input id="fDisplay" autocomplete="off" />
+            <p class="hint">What customers see in tables, line items and quotes. Empty: <span id="hInternal"></span>.</p>
+          </div>
+          <div class="field">
+            <label for="fCard">Card name <span style="font-weight:400;color:var(--muted)">(optional)</span></label>
+            <input id="fCard" autocomplete="off" />
+            <p class="hint">A shorter form for unit price cards. Empty: the display name.</p>
+          </div>
+          <div class="field">
+            <label for="fDesc">Customer description</label>
+            <textarea id="fDesc"></textarea>
+          </div>
+          <div class="box">
+            <p class="eb" style="margin:0">Where it appears <span id="whereCount" class="pill p-blue" style="margin-left:4px"></span></p>
+            <div class="where" id="where"></div>
+          </div>
+          <div class="btns">
+            <button class="btn pri" type="button" id="save">Save</button>
+            <button class="btn sec" type="button" id="reset">Use internal name</button>
+          </div>
+          <p class="hint" style="font-size:11.5px;color:var(--muted);margin-top:8px" id="saved">New proposals use it straight away. Words a rep has typed on a proposal stay.</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- 4. Bulk -->
+  <section>
+    <p class="eb">4 · Many at once: a “Proposal names” view of the list</p>
+    <p style="margin:2px 0 10px;font-size:13px">Beside <i>List</i> and <i>Compare markets</i>: every SKU with its internal name and editable display and card names. Empty cells are tinted, and “Missing display name” filters to them.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">
+      <div class="seg" id="viewSeg" role="radiogroup" aria-label="List view">
+        <span class="thumb"></span>
+        <button role="radio" aria-checked="false">List</button>
+        <button role="radio" aria-checked="false">Compare markets</button>
+        <button role="radio" aria-checked="true">Proposal names</button>
+      </div>
+      <label style="display:inline-flex;align-items:center;gap:6px;font-size:12.5px;min-height:34px"><input type="checkbox" id="missing" /> Missing display name</label>
+    </div>
+    <div class="card tbl-wrap" style="padding:0">
+      <table class="names">
+        <thead><tr><th style="width:110px">SKU</th><th>Internal name</th><th>Display name</th><th>Card name</th></tr></thead>
+        <tbody id="names"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section>
+    <p class="eb">Questions for you</p>
+    <div class="card">
+      <div class="q"><b>1.</b> Proposals already saved or sent: should they pick up a new display name, or keep the names they were saved with (a new version picks up the new name)? I'd recommend keeping them, so a sent proposal never changes underneath the customer.</div>
+      <div class="q"><b>2.</b> Should display names vary by market (e.g. UK spelling), or one name everywhere?</div>
+      <div class="q"><b>3.</b> The product family names (“AI Resident Monitoring &amp; Fall Prevention/Detection”, “Teton E-Call / Nurse Call”) aren't one SKU. Set them once in the price book's Core products, or leave them as proposal wording?</div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const ITEMS = [
+    { code: 'TT-ADD-002', sku: 'ECALL-INOVONICS', name: 'E-Call (Inovonics)', price: '$15', unit: 'per bed / month', icon: '🔔', display: 'Teton E-Call · Inovonics', card: '', desc: 'Nurse call on Inovonics 900 MHz; supports UL 2560 path.',
+      where: [
+        { el: 'Post-Pilot Overview · cost table (subscription)', kind: 'row', suffix: ', per bed', qty: '114', amt: '$1,710 / mo' },
+        { el: 'Price line · pilot', kind: 'row', suffix: ' — pilot, per bed', qty: '114', amt: '$0 / mo' },
+        { el: 'Executive summary · unit costs', kind: 'row', suffix: '', qty: '', amt: '$15 per bed, per month' },
+        { el: 'E-Call comparison page · recurring costs', kind: 'card', price: '$15', freq: 'per bed · per month' },
+      ] },
+    { code: 'TT-CAP-008', sku: 'CAPEX-ECALL-INSTALL-INOVONICS', name: 'E-Call infrastructure and installation (Inovonics)', price: '$170', unit: 'per bed, one-time', icon: '🛠', display: '', card: '', desc: 'Inovonics E-Call network and installation in each room.',
+      where: [
+        { el: 'Post-Pilot Overview · unit price card', kind: 'card', price: '$170', freq: 'per bed · one-time' },
+        { el: 'Post-Pilot Overview · cost table', kind: 'row', suffix: '', qty: '114', amt: '$19,380' },
+        { el: 'One-pager (budgetary quote)', kind: 'row', suffix: ', per bed', qty: '114', amt: '$19,380' },
+        { el: 'Executive summary · unit costs', kind: 'row', suffix: '', qty: '', amt: '$170 per bed, one-time' },
+        { el: 'E-Call comparison page · buy instead', kind: 'card', price: '$170', freq: 'per bed · one-time' },
+      ] },
+    { code: 'TT-ADD-009', sku: 'ECALL-INOVONICS-PULLCORD', name: 'Inovonics pull-cord station', price: '$150', unit: 'per device, one-time', icon: '📟', display: 'Pull-cord station', card: 'Pull-cord', desc: 'Wall-mounted pull-cord, beyond what each bed’s price covers.',
+      where: [
+        { el: 'Price line · additional devices', kind: 'row', suffix: 's (beyond what each bed covers)', qty: '114', amt: '$17,100' },
+        { el: 'Post-Pilot Overview · unit price card (subscription)', kind: 'card', price: '$150', freq: 'each · one-time' },
+        { el: 'E-Call comparison page · extras', kind: 'card', price: '$150', freq: 'each · one-time' },
+      ] },
+    { code: 'TT-CAP-005', sku: 'CAPEX-SOFTWARE', name: 'Software and services', price: '$10', unit: 'per bed / month', icon: '💻', display: 'Software & services', card: '', desc: 'Platform, staff app, updates and support.',
+      where: [
+        { el: 'Post-Pilot Overview · unit price card', kind: 'card', price: '$10', freq: 'per bed · per month' },
+        { el: 'Post-Pilot Overview · cost table', kind: 'row', suffix: '', qty: '48 months', amt: '$1,000 / mo' },
+        { el: 'One-pager (budgetary quote)', kind: 'row', suffix: ', per bed', qty: '100', amt: '$1,000 / mo', pre: 'Plus ' },
+        { el: 'Results page (internal)', kind: 'row', suffix: '', qty: '', amt: '$1,000 / mo' },
+      ] },
+  ];
+  let cur = 0;
+
+  function segInit(el, onPick) {
+    const btns = [...el.querySelectorAll('button')]; const thumb = el.querySelector('.thumb');
+    const place = () => { const on = btns.find((b) => b.getAttribute('aria-checked') === 'true'); if (!on) return; thumb.style.width = on.offsetWidth + 'px'; thumb.style.transform = `translateX(${on.offsetLeft - 3}px)`; };
+    btns.forEach((b, i) => b.addEventListener('click', () => { btns.forEach((x) => x.setAttribute('aria-checked', String(x === b))); place(); onPick && onPick(i); }));
+    window.addEventListener('resize', place); requestAnimationFrame(place);
+    return { place };
+  }
+  const tabSeg = segInit(document.getElementById('tabSeg'));
+  segInit(document.getElementById('viewSeg'));
+
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const shownName = (it) => it.display.trim() || it.name;
+  const cardName = (it) => it.card.trim() || shownName(it);
+
+  function renderRows() {
+    $('rows').innerHTML = ITEMS.map((it, i) => `<div class="row ${i === cur ? 'on' : ''}" data-i="${i}" role="button" tabindex="0"><span class="ico">${it.icon}</span><span class="nm"><b>${esc(it.name)}</b><small>${it.code} · ${it.unit}${it.display.trim() ? ` · <span style="color:var(--green)">shown as “${esc(it.display.trim())}”</span>` : ''}</small></span><span class="pr">${it.price}</span></div>`).join('');
+    $('rows').querySelectorAll('.row').forEach((r) => {
+      const go = () => { cur = +r.dataset.i; renderRows(); renderDrawer(true); };
+      r.addEventListener('click', go); r.addEventListener('keydown', (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), go()));
+    });
+  }
+  function renderWhere() {
+    const it = ITEMS[cur];
+    $('whereCount').textContent = `${it.where.length} places`;
+    $('where').innerHTML = it.where.map((w) => {
+      const prev = w.kind === 'card'
+        ? `<div class="prev-card"><span class="k">${esc(cardName(it))}</span><b>${w.price}</b><span class="f">${w.freq}</span><span class="e">${esc(it.desc)}</span></div>`
+        : `<div class="prev-row"><span><b>${w.pre ?? ''}${esc(shownName(it))}<span class="auto">${esc(w.suffix)}</span></b><small>${esc(it.desc)}</small></span><span style="text-align:right;white-space:nowrap">${w.qty ? `<small>${w.qty}</small>` : ''}<b>${w.amt}</b></span></div>`;
+      return `<div class="wi"><div class="lbl"><span>${w.el}</span><span>${w.kind === 'card' ? 'card name' : 'display name'}</span></div>${prev}</div>`;
+    }).join('');
+  }
+  function renderDrawer(animate) {
+    const it = ITEMS[cur];
+    const body = $('dBody');
+    const fill = () => {
+      $('dCode').textContent = `${it.code} · ${it.sku}`;
+      $('dName').textContent = it.name;
+      $('hInternal').textContent = `“${it.name}”`;
+      $('fDisplay').value = it.display; $('fDisplay').placeholder = it.name;
+      $('fCard').value = it.card; $('fCard').placeholder = shownName(it);
+      $('fDesc').value = it.desc;
+      renderWhere();
+      body.style.opacity = 1;
+    };
+    if (animate) { body.style.opacity = .3; setTimeout(fill, 120); } else fill();
+  }
+  $('fDisplay').addEventListener('input', (e) => { ITEMS[cur].display = e.target.value; $('fCard').placeholder = shownName(ITEMS[cur]); renderWhere(); });
+  $('fCard').addEventListener('input', (e) => { ITEMS[cur].card = e.target.value; renderWhere(); });
+  $('fDesc').addEventListener('input', (e) => { ITEMS[cur].desc = e.target.value; renderWhere(); });
+  $('save').addEventListener('click', () => { renderRows(); renderNames(); $('saved').textContent = 'Saved. New proposals use it straight away; words a rep has typed on a proposal stay.'; });
+  $('reset').addEventListener('click', () => { ITEMS[cur].display = ''; ITEMS[cur].card = ''; renderDrawer(false); renderRows(); renderNames(); });
+
+  // Bulk view: all built-in SKUs.
+  const ALL = [
+    ['TT-PLT-ONE', 'Teton subscription', 'AI Resident Monitoring platform', ''],
+    ['TT-PLT-SNF', 'Teton subscription — skilled nursing', '', ''],
+    ['TT-PLT-BIN', 'Teton One + E-Call (Inovonics) bundle', 'Teton One with E-Call (Inovonics)', 'Teton One + E-Call'],
+    ['TT-PLT-SET', 'Installation & implementation', 'Installation', ''],
+    ['TT-ADD-001', 'E-Call (Bluetooth)', '', ''],
+    ['TT-ADD-002', 'E-Call (Inovonics)', 'Teton E-Call · Inovonics', ''],
+    ['TT-ADD-005', 'Additional sensor', 'Additional sensors', ''],
+    ['TT-ADD-008', 'Inovonics pendant', 'Pendant', ''],
+    ['TT-ADD-009', 'Inovonics pull-cord station', 'Pull-cord station', 'Pull-cord'],
+    ['TT-CAP-001', 'Base package', 'Base package', ''],
+    ['TT-CAP-003', 'Base package + Inovonics E-Call', '', ''],
+    ['TT-CAP-005', 'Software and services', 'Software & services', ''],
+    ['TT-CAP-008', 'E-Call infrastructure and installation (Inovonics)', '', ''],
+    ['TT-CAP-009', 'E-Call software', '', ''],
+    ['TT-CAP-015', 'Takeover of an existing Inovonics system', 'Inovonics takeover', ''],
+  ];
+  function renderNames() {
+    const only = $('missing').checked;
+    $('names').innerHTML = ALL.filter((r) => !only || !r[2]).map((r, i) => `<tr><td><code>${r[0]}</code></td><td>${esc(r[1])}</td><td><input class="${r[2] ? '' : 'empty'}" value="${esc(r[2])}" placeholder="${esc(r[1])}" aria-label="Display name for ${esc(r[1])}" data-i="${ALL.indexOf(r)}" data-k="2" /></td><td><input value="${esc(r[3])}" placeholder="${esc(r[2] || r[1])}" aria-label="Card name for ${esc(r[1])}" data-i="${ALL.indexOf(r)}" data-k="3" /></td></tr>`).join('');
+    $('names').querySelectorAll('input').forEach((inp) => inp.addEventListener('input', (e) => { const r = ALL[+e.target.dataset.i]; r[+e.target.dataset.k] = e.target.value; if (+e.target.dataset.k === 2) e.target.classList.toggle('empty', !e.target.value); }));
+  }
+  $('missing').addEventListener('change', renderNames);
+
+  renderRows(); renderDrawer(false); renderNames();
+</script>
+</body>
+</html>
