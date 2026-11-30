@@ -1,0 +1,420 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mock · Proposal follows the deal's products</title>
+<style>
+  :root {
+    --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --paper:#FBF8F2;
+    --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8;
+    --lav:#E6E0F8; --salmon:#F08D79; --dark:#0F1720;
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, sans-serif; color: var(--body); background: var(--cream); font-size: 14px; line-height: 1.5; }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 16px 80px; }
+  h1 { color: var(--ink); font-size: 28px; line-height: 1.2; margin: 6px 0 8px; letter-spacing: -.01em; }
+  h2 { color: var(--ink); font-size: 19px; margin: 0 0 6px; }
+  h3 { color: var(--ink); font-size: 14.5px; margin: 0 0 4px; }
+  .eb { font-size: 10.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--muted); }
+  .lede { font-size: 15px; max-width: 760px; }
+  section { margin-top: 34px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .grid2 { display: grid; gap: 14px; grid-template-columns: 1fr 1fr; }
+  .grid3 { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); }
+  @media (max-width: 820px) { .grid2, .grid3 { grid-template-columns: 1fr; } }
+  .pill { display:inline-flex; align-items:center; gap:6px; border-radius:999px; padding:2px 9px; font-size:11.5px; font-weight:600; }
+  .p-red { background:#FBE6E1; color: var(--coral); } .p-green { background:#E3F1E7; color: var(--green); }
+  .p-amber { background:#FFF3D6; color: var(--amber); } .p-blue { background:#E5EEFA; color: var(--blue); }
+  .p-gray { background:#F1EEE8; color: var(--muted); }
+  ol.issues { margin: 0; padding-left: 20px; } ol.issues li { margin: 8px 0; }
+  .cause { display:block; font-size: 12.5px; color: var(--muted); }
+  code { font-size: 12px; background:#F1EEE8; padding: 1px 5px; border-radius: 5px; }
+
+  /* Flow diagram */
+  .flow { display:grid; grid-template-columns: 1fr 34px 1fr 34px 1.3fr; align-items: stretch; gap: 0; }
+  .flow .arrow { display:flex; align-items:center; justify-content:center; color: var(--muted); font-size: 20px; }
+  .fbox { border:1px solid var(--line); border-radius: 12px; padding: 12px; background:#fff; }
+  .fbox ul { margin: 6px 0 0; padding-left: 16px; font-size: 12.5px; }
+  .fbox.bad { border-color:#F0C9C0; background:#FFF8F6; }
+  .fbox.good { border-color:#BFDCC8; background:#F5FBF7; }
+  @media (max-width: 820px) { .flow { grid-template-columns: 1fr; } .flow .arrow { transform: rotate(90deg); height: 28px; } }
+
+  /* Segmented control (slides) */
+  .seg { position: relative; display: inline-flex; background: rgba(15,23,32,.9); border-radius: 10px; padding: 3px; gap: 2px; max-width: 100%; overflow-x: auto; }
+  .seg button { position: relative; z-index: 1; border: 0; background: transparent; color: #fff; font: inherit; font-size: 12.5px; padding: 6px 11px; border-radius: 8px; cursor: pointer; white-space: nowrap; min-height: 34px; }
+  .seg button[aria-checked="true"] { color: var(--ink); font-weight: 600; }
+  .seg button:disabled { color: rgba(255,255,255,.38); cursor: not-allowed; }
+  .seg .thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; background: #fff; border-radius: 8px; transition: transform .25s ease, width .25s ease; }
+  .seg.light { background: #F1EEE8; } .seg.light button { color: var(--body); } .seg.light button[aria-checked="true"] { color: var(--ink); }
+  .seg.light button:disabled { color: #B4AFA6; }
+  @media (prefers-reduced-motion: reduce) { .seg .thumb, .fade { transition: none !important; } }
+
+  /* Mock app frame */
+  .app { border-radius: 16px; overflow: hidden; border: 1px solid #1d2530; background: #fff; }
+  .bar { background: var(--dark); color: #fff; padding: 10px 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .bar .tb { border:1px solid rgba(255,255,255,.22); border-radius: 9px; padding: 6px 10px; font-size: 12.5px; color:#fff; background: transparent; }
+  .bar .sp { flex: 1; }
+  .bar .lbl { font-size: 11px; color: rgba(255,255,255,.65); }
+  .stage { display: grid; grid-template-columns: minmax(0,1fr) 300px; background: #F3F1EC; }
+  @media (max-width: 900px) { .stage { grid-template-columns: 1fr; } }
+  .page { background: var(--paper); margin: 18px; border-radius: 6px; padding: 26px 28px; box-shadow: 0 1px 3px rgba(0,0,0,.08); min-width: 0; }
+  @media (max-width: 600px) { .page { margin: 10px; padding: 18px 14px; } }
+  .page .bc-eb { color: var(--coral); font-size: 10.5px; font-weight: 800; letter-spacing: 2px; text-transform: uppercase; }
+  .page h1 { font-size: 30px; margin: 4px 0 4px; }
+  .units { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; margin: 8px 0 14px; }
+  @media (max-width: 700px) { .units { grid-template-columns: 1fr; } }
+  .unit { background: var(--dark); color: #fff; border-radius: 12px; padding: 13px; }
+  .unit .k { font-size: 10px; font-weight: 800; letter-spacing: 1.4px; text-transform: uppercase; }
+  .unit b { display: block; font-size: 24px; color: #7FD6A2; margin: 4px 0 2px; }
+  .unit .f { font-size: 11.5px; font-weight: 600; } .unit .e { font-size: 10.5px; opacity: .78; display: block; margin-top: 2px; }
+  table.bc { width: 100%; border-collapse: collapse; background: #fff; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); font-size: 12.5px; }
+  table.bc th { text-align: left; font-size: 9.5px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); padding: 9px 10px; border-bottom: 1px solid var(--line); }
+  table.bc td { padding: 9px 10px; border-bottom: 1px solid #F3F0EA; vertical-align: top; }
+  table.bc td small { display: block; color: var(--muted); font-size: 11px; }
+  table.bc .r { text-align: right; white-space: nowrap; } table.bc .hl { background: #EEF7F0; font-weight: 700; color: var(--ink); }
+  table.bc tr.tot td { border-top: 1.5px solid var(--ink); font-weight: 700; color: var(--ink); }
+  .tbl-wrap { overflow-x: auto; }
+  .split { display: flex; gap: 6px; margin-top: 12px; font-size: 11.5px; font-weight: 600; }
+  .split div { border-radius: 999px; padding: 7px 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .notquoted { margin: 0 0 12px; border-radius: 10px; background: #FFF3D6; color: var(--amber); padding: 9px 12px; font-size: 12.5px; }
+  .fade { transition: opacity .2s ease; }
+  .panel { background: #fff; border-left: 1px solid var(--line); padding: 16px; font-size: 12.5px; }
+  @media (max-width: 900px) { .panel { border-left: 0; border-top: 1px solid var(--line); } }
+  .panel .grp { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 10px; }
+  .chk { display: flex; gap: 8px; align-items: flex-start; padding: 7px 0; border-top: 1px solid #F3F0EA; } .chk:first-child { border-top: 0; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex: none; }
+  .tag-diff { display:inline-block; margin-left:6px; font-size: 10.5px; font-weight: 700; color: var(--violet); background: #EFEAFB; border-radius: 999px; padding: 1px 7px; }
+  table.matrix { width: 100%; border-collapse: collapse; font-size: 12.5px; background:#fff; }
+  table.matrix th, table.matrix td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+  table.matrix th { font-size: 10px; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); }
+  .q { border-left: 3px solid var(--blue); padding: 6px 0 6px 12px; margin: 10px 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="eb">Mock · no app changes · New E Call Test (Inovonics, E-Call only, equipment purchase)</p>
+  <h1>Proposal pages follow the deal's products</h1>
+  <p class="lede">
+    <b>Recommendation:</b> work out the product mix (Resident Monitoring, E-Call, or both) <b>once</b>, from the deal inputs, and have every page draw from that one answer. The proposal picks it automatically. The rep can narrow it with one <b>“Products shown”</b> control for the whole proposal, and override it on a single page from the options panel if needed. A <b>Proposal check</b> flags any page that disagrees with the deal.
+  </p>
+
+  <!-- 1. Diagnosis -->
+  <section>
+    <p class="eb">1 · What's wrong on this deal's Post-Pilot Overview</p>
+    <div class="grid2">
+      <div class="card">
+        <h3>The numbers on the page</h3>
+        <ol class="issues">
+          <li><b>Additional sensors $450</b> card on a deal with no sensors.
+            <span class="cause">The unit cards are fixed to Base package / Additional sensors / Software & services, whatever the deal sells.</span></li>
+          <li><b>Software & services $10 per bed</b>, while the row total is <b>$570 / mo</b> = 114 beds × <b>$5</b> E-Call software.
+            <span class="cause">The label reads the Resident Monitoring software price; the total uses the E-Call software price.</span></li>
+          <li><b>Base package card</b> says “Edge unit and a sensor for each resident”. On this deal it's the E-Call infrastructure and installation ($170 per bed).
+            <span class="cause">The card shows the right price but always uses the monitoring description.</span></li>
+          <li><b>74% Resident Monitoring / 26% E-Call</b> on an E-Call-only deal.
+            <span class="cause">The split counts only the installation as E-Call. The devices ($28,350) and E-Call software ($27,360) land on the monitoring side.</span></li>
+          <li><b>“199 pull-cords”</b> in the community table, which includes 75 pendants.
+            <span class="cause">Inovonics devices are all called pull-cords, a leftover from before pendant + pull-cord pricing.</span></li>
+        </ol>
+      </div>
+      <div class="card">
+        <h3>Why it keeps happening</h3>
+        <p style="margin-top:0">Every page decides for itself what the deal sells, using its own mix of flags. In the business case alone:</p>
+        <ul style="padding-left:18px;margin:0 0 8px">
+          <li><code>capexShown</code> 28 places, <code>hasMon</code> 25, <code>scopeMode</code> 22, <code>hasEc</code> 19</li>
+          <li>Unit prices, card names and descriptions typed into the page instead of taken from the price lines</li>
+          <li>The one-pager and the standard proposal each have their own version of the same rules</li>
+        </ul>
+        <p style="margin:0">So each price book change (E-Call bundles, E-Call-only installation, E-Call software, pendant + pull-cord pricing) had to be found and fixed page by page. The ones that were missed are what you're seeing now.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- 2. Flow -->
+  <section>
+    <p class="eb">2 · How numbers reach the page: today vs proposed</p>
+    <div class="card">
+      <div class="flow">
+        <div class="fbox"><h3>Deal inputs</h3><ul><li>Products & pricing (subscription / purchase, E-Call system, rates)</li><li>Communities: products per care setting</li><li>Room types: sensors, pendants, pull-cords</li></ul></div>
+        <div class="arrow">→</div>
+        <div class="fbox"><h3>Engines (correct today)</h3><ul><li>Subscription price lines</li><li>Equipment purchase (installation, devices, software)</li><li>ROI model</li></ul></div>
+        <div class="arrow">→</div>
+        <div>
+          <div class="fbox bad"><h3>Today: each page re-decides</h3><ul><li>15 business case pages, the standard proposal and the one-pager each work out the product mix again</li><li>Labels and unit prices often ignore the engine's lines</li></ul></div>
+          <div style="height:10px"></div>
+          <div class="fbox good"><h3>Proposed: one “Offer” layer</h3><ul><li>Product mix: deal-wide and per community</li><li>Unit prices = the priced lines (with names, units, descriptions)</li><li>Splits by product, device names (pendants / pull-cords)</li><li>Pages only display it</li></ul></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 3. Approach -->
+  <section>
+    <p class="eb">3 · The approach</p>
+    <div class="grid3">
+      <div class="card">
+        <span class="pill p-blue">Layer 1</span>
+        <h3 style="margin-top:8px">One Offer, worked out from the inputs</h3>
+        <p style="margin:0">One function turns the deal into a single answer: the mix, and every price the proposal can quote (name, price, unit, description, quantity, total), straight from the engine's lines. The Post-Pilot Overview, the standard proposal's pricing, the one-pager and Results all read from it, so they can't disagree.</p>
+      </div>
+      <div class="card">
+        <span class="pill p-green">Layer 2</span>
+        <h3 style="margin-top:8px">Wording per mix</h3>
+        <p style="margin:0">Every page's default text has a version for <b>Monitoring</b>, <b>E-Call</b> and <b>Both</b>, e.g. “Base package: Edge unit and a sensor…” vs “E-Call infrastructure and installation…”. A rep's edits are saved against the mix they were made in, so switching the mix never shows monitoring wording on an E-Call page.</p>
+      </div>
+      <div class="card">
+        <span class="pill p-amber">Layer 3</span>
+        <h3 style="margin-top:8px">One control + a check</h3>
+        <p style="margin:0"><b>Products shown</b> in the proposal toolbar: <i>Auto</i> (follows the inputs) by default. It can narrow a bundle deal to one product, and any page can be overridden in the options panel, with a badge on that page. The <b>Proposal check</b> lists pages that don't match the deal.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:14px">
+      <h3>Why one control for the whole proposal instead of a toggle on every page</h3>
+      <p style="margin:0">Toggles on every page mean 15+ clicks per proposal, and it becomes easy to send a proposal where page 4 says E-Call only and page 5 shows the bundle. With one control, the common case takes zero clicks (Auto). The rare deal that needs one page shown differently still can, and that page is badged so it's never an accident.
+      One guardrail: the control only offers mixes the deal actually prices. To show Resident Monitoring on an E-Call-only deal, add it in Products & pricing, so the proposal never shows a price that isn't quoted.</p>
+    </div>
+  </section>
+
+  <!-- 4. Interactive mock -->
+  <section>
+    <p class="eb">4 · Try it: the Post-Pilot Overview with “Products shown”</p>
+    <p style="margin:2px 0 10px;font-size:13px">Switch the <b>deal</b> to see what Auto picks, then switch <b>Products shown</b>. Numbers are from New E Call Test; the bundle and monitoring-only deals are example figures.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">
+      <span class="eb" style="margin:0">Pretend the deal sells</span>
+      <div class="seg light" id="dealSeg" role="radiogroup" aria-label="Deal products (for the demo)">
+        <span class="thumb"></span>
+        <button role="radio" data-v="ecall" aria-checked="true">E-Call only (this deal)</button>
+        <button role="radio" data-v="both" aria-checked="false">Both (example)</button>
+        <button role="radio" data-v="mon" aria-checked="false">Monitoring only (example)</button>
+      </div>
+    </div>
+    <div class="app">
+      <div class="bar">
+        <button class="tb">Inputs</button><button class="tb">Results</button>
+        <span class="lbl">Products shown</span>
+        <div class="seg" id="showSeg" role="radiogroup" aria-label="Products shown">
+          <span class="thumb"></span>
+          <button role="radio" data-v="auto" aria-checked="true">Auto · <span id="autoName">E-Call</span></button>
+          <button role="radio" data-v="mon" aria-checked="false">Monitoring</button>
+          <button role="radio" data-v="ecall" aria-checked="false">E-Call</button>
+          <button role="radio" data-v="both" aria-checked="false">Both</button>
+        </div>
+        <span class="sp"></span>
+        <button class="tb">Comments</button><button class="tb">Download PDF</button>
+      </div>
+      <div class="stage">
+        <div class="page fade" id="page">
+          <p class="bc-eb">The investment <span id="pageBadge"></span></p>
+          <h1>Post-Pilot Overview</h1>
+          <p style="margin:0 0 12px">Cost breakdown of Teton post-pilot</p>
+          <div id="notQuoted"></div>
+          <p class="eb" style="margin:0">Unit prices</p>
+          <div class="units" id="units"></div>
+          <div class="tbl-wrap"><table class="bc" id="tbl"></table></div>
+          <div class="split" id="split"></div>
+        </div>
+        <aside class="panel">
+          <p class="eb" style="margin:0">Options · Page 5 · The investment</p>
+          <div class="grp">
+            <b>Products on this page</b>
+            <p style="margin:2px 0 8px;color:var(--muted)">Follows the proposal unless changed here.</p>
+            <div class="seg light" id="pageSeg" role="radiogroup" aria-label="Products on this page">
+              <span class="thumb"></span>
+              <button role="radio" data-v="inherit" aria-checked="true">Proposal</button>
+              <button role="radio" data-v="mon" aria-checked="false">Mon.</button>
+              <button role="radio" data-v="ecall" aria-checked="false">E-Call</button>
+              <button role="radio" data-v="both" aria-checked="false">Both</button>
+            </div>
+          </div>
+          <div class="grp">
+            <b>Proposal check</b>
+            <div id="checks" style="margin-top:6px"></div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </section>
+
+  <!-- 5. Matrix -->
+  <section>
+    <p class="eb">5 · What each page changes by mix</p>
+    <div class="card tbl-wrap" style="padding:0">
+      <table class="matrix">
+        <thead><tr><th>Page / element</th><th>Monitoring only</th><th>E-Call only</th><th>Both</th></tr></thead>
+        <tbody>
+          <tr><td><b>Executive summary</b></td><td>Falls, staffing, ROI story</td><td>Nurse call story, devices, response; no ROI claims</td><td>Both stories; E-Call as add-on</td></tr>
+          <tr><td><b>Post-Pilot Overview: unit cards</b></td><td>Base package · Sensors · Software</td><td>E-Call installation · Devices (pendant / pull-cord) · E-Call software</td><td>Base package + E-Call · Sensors · Software (covers E-Call)</td></tr>
+          <tr><td><b>Post-Pilot Overview: table & split</b></td><td>No split</td><td>No split (100% E-Call)</td><td>Split by product, devices and software included</td></tr>
+          <tr><td><b>Scope (rooms by type)</b></td><td>Sensors, Edge units</td><td>Pendants / pull-cords per room</td><td>Per-room dots for both</td></tr>
+          <tr><td><b>ROI / Cash flow / Four cases</b></td><td>Shown</td><td>Hidden by default (no ROI benefits); cost-only view</td><td>Shown; E-Call cost included</td></tr>
+          <tr><td><b>Hardware cards</b></td><td>Sensor + Edge</td><td>App + pendant + pull-cord</td><td>All</td></tr>
+          <tr><td><b>Standard proposal & one-pager</b></td><td colspan="3">Same Offer, same mix: no separate rules</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 6. Phases -->
+  <section>
+    <p class="eb">6 · How I'd build it</p>
+    <div class="grid3">
+      <div class="card"><span class="pill p-red">Phase 1 · fixes</span><h3 style="margin-top:8px">Correct numbers now</h3><p style="margin:0">Build the Offer layer and move the price-showing elements onto it: unit cards, investment table, split, device names. Fixes all five issues above. Tests compare an E-Call-only, a bundle and a monitoring-only deal page by page.</p></div>
+      <div class="card"><span class="pill p-green">Phase 2 · wording</span><h3 style="margin-top:8px">Text per mix</h3><p style="margin:0">Default wording variants for every page; rep edits saved per mix; pages that make no sense for a mix (ROI on E-Call only) hidden by default.</p></div>
+      <div class="card"><span class="pill p-amber">Phase 3 · control</span><h3 style="margin-top:8px">Products shown + check</h3><p style="margin:0">Toolbar control (Auto by default), per-page override with badge, Proposal check panel. The standard proposal and one-pager read from the same Offer.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <p class="eb">Questions for you</p>
+    <div class="card">
+      <div class="q"><b>1.</b> Should the control only offer mixes the deal prices (my recommendation), or also let a rep show a product that isn't in the pricing, as a “for comparison” example?</div>
+      <div class="q"><b>2.</b> E-Call-only deals: hide the ROI / cash flow / four-cases pages by default, or keep them and show a cost-only version?</div>
+      <div class="q"><b>3.</b> Bundle deals: should the split show “Resident Monitoring vs E-Call”, or a single bundle price with no split?</div>
+    </div>
+  </section>
+</div>
+
+<script>
+  const fmt = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  // New E Call Test (real) and two example deals.
+  const DATA = {
+    ecall: {
+      units: [
+        ['E-Call infrastructure & installation', '$170', 'per bed · one-time', 'Inovonics network and installation in each E-Call room'],
+        ['E-Call devices', '$150', 'each · one-time', 'Pendants and pull-cords: 75 pendants, 114 pull-cords'],
+        ['E-Call software', '$5', 'per bed · per month', 'Teton E-Call app, alerts, reporting and support'],
+      ],
+      rows: [
+        ['E-Call infrastructure & installation', 'One-time · 114 E-Call beds', '$170 per bed, one-time', '114', 19380],
+        ['E-Call devices', '75 pendants × $150 + 114 pull-cords × $150 · one-time', '$150 each', '189', 28350],
+      ],
+      equipment: 47730, swLabel: 'E-Call software', swUnit: '$5 per bed, per month', swMonthly: 570, total: 75090,
+      split: null,
+    },
+    both: {
+      units: [
+        ['Base package + E-Call', '$5,450', 'per room · one-time', 'Edge unit, a sensor, a pendant and a pull-cord, installed'],
+        ['Additional sensors', '$450', 'per sensor · one-time', 'For rooms that need more than one sensor'],
+        ['Software & services', '$10', 'per bed · per month', 'Platform, staff app and E-Call, updates and support'],
+      ],
+      rows: [
+        ['Base package + E-Call', 'One-time · 100 rooms', '$5,450 per room, one-time', '100', 545000],
+        ['Additional sensors', 'One-time', '$450 each', '20', 9000],
+        ['E-Call devices', '100 pull-cords × $150 (beyond what the base package includes)', '$150 each', '100', 15000],
+      ],
+      equipment: 569000, swLabel: 'Software & services', swUnit: '$10 per bed, per month', swMonthly: 1000, total: 617000,
+      split: [['AI Resident Monitoring & Fall Prevention/Detection', 0.79], ['E-Call', 0.21]],
+    },
+    // The parts of the bundle example, when a rep narrows it.
+    bothEcall: {
+      units: [
+        ['E-Call add-on', '$880', 'per room · one-time', 'Inovonics network, a pendant and a pull-cord with each base package'],
+        ['E-Call devices', '$150', 'each · one-time', 'Pull-cords beyond what the base package includes'],
+        ['E-Call software', 'Included', 'in Software & services', 'No separate E-Call software on a bundle'],
+      ],
+      rows: [
+        ['E-Call add-on', 'Base package + E-Call less Base package · 100 rooms', '$880 per room, one-time', '100', 88000],
+        ['E-Call devices', '100 pull-cords × $150', '$150 each', '100', 15000],
+      ],
+      equipment: 103000, swLabel: 'E-Call software', swUnit: 'Included in Software & services', swMonthly: 0, total: 103000,
+      split: null,
+    },
+    bothMon: {
+      units: [
+        ['Base package', '$4,570', 'per room · one-time', 'Edge unit and a sensor for each resident, installed'],
+        ['Additional sensors', '$450', 'per sensor · one-time', 'For rooms that need more than one sensor'],
+        ['Software & services', '$10', 'per bed · per month', 'Platform, staff app, updates and support'],
+      ],
+      rows: [
+        ['Base package', 'The monitoring part of each base package + E-Call · 100 rooms', '$4,570 per room, one-time', '100', 457000],
+        ['Additional sensors', 'One-time', '$450 each', '20', 9000],
+      ],
+      equipment: 466000, swLabel: 'Software & services', swUnit: '$10 per bed, per month', swMonthly: 1000, total: 488000,
+      split: null,
+    },
+    mon: {
+      units: [
+        ['Base package', '$4,570', 'per room · one-time', 'Edge unit and a sensor for each resident, installed'],
+        ['Additional sensors', '$450', 'per sensor · one-time', 'For rooms that need more than one sensor'],
+        ['Software & services', '$10', 'per bed · per month', 'Platform, staff app, updates and support'],
+      ],
+      rows: [
+        ['Base package', 'One-time · 100 rooms', '$4,570 per room, one-time', '100', 457000],
+        ['Additional sensors', 'One-time', '$450 each', '20', 9000],
+      ],
+      equipment: 466000, swLabel: 'Software & services', swUnit: '$10 per bed, per month', swMonthly: 1000, total: 514000,
+      split: null,
+    },
+  };
+  const NAME = { mon: 'Monitoring', ecall: 'E-Call', both: 'Both' };
+  // What a deal prices: the mixes it can show.
+  const PRICED = { ecall: ['ecall'], mon: ['mon'], both: ['both', 'mon', 'ecall'] };
+  const state = { deal: 'ecall', show: 'auto', page: 'inherit' };
+
+  function segInit(el, onPick) {
+    const btns = [...el.querySelectorAll('button')];
+    const thumb = el.querySelector('.thumb');
+    const place = () => {
+      const on = btns.find((b) => b.getAttribute('aria-checked') === 'true');
+      if (!on) return;
+      thumb.style.width = on.offsetWidth + 'px';
+      thumb.style.transform = `translateX(${on.offsetLeft - 3}px)`;
+    };
+    btns.forEach((b) => b.addEventListener('click', () => {
+      if (b.disabled) return;
+      btns.forEach((x) => x.setAttribute('aria-checked', String(x === b)));
+      place(); onPick(b.dataset.v);
+    }));
+    window.addEventListener('resize', place);
+    requestAnimationFrame(place);
+    return { place, set(v) { btns.forEach((x) => x.setAttribute('aria-checked', String(x.dataset.v === v))); place(); }, btns };
+  }
+
+  const dealSeg = segInit(document.getElementById('dealSeg'), (v) => { state.deal = v; state.show = 'auto'; state.page = 'inherit'; showSeg.set('auto'); pageSeg.set('inherit'); render(); });
+  const showSeg = segInit(document.getElementById('showSeg'), (v) => { state.show = v; render(); });
+  const pageSeg = segInit(document.getElementById('pageSeg'), (v) => { state.page = v; render(); });
+
+  function render() {
+    const priced = PRICED[state.deal];
+    const proposalMix = state.show === 'auto' ? state.deal : state.show;
+    const mix = state.page === 'inherit' ? proposalMix : state.page;
+    document.getElementById('autoName').textContent = NAME[state.deal];
+    // Only mixes the deal prices can be picked.
+    for (const s of [showSeg, pageSeg]) s.btns.forEach((b) => {
+      const v = b.dataset.v;
+      if (v === 'auto' || v === 'inherit') return;
+      b.disabled = !priced.includes(v);
+      b.title = b.disabled ? `Not in this deal's pricing: add ${v === 'mon' ? 'Resident Monitoring' : 'E-Call'} in Products & pricing` : '';
+    });
+    const D = state.deal === 'both' && mix !== 'both' ? DATA[mix === 'ecall' ? 'bothEcall' : 'bothMon'] : DATA[mix];
+    const page = document.getElementById('page');
+    page.style.opacity = .35;
+    setTimeout(() => {
+      document.getElementById('pageBadge').innerHTML = state.page !== 'inherit' ? `<span class="tag-diff">This page: ${NAME[mix]}</span>` : '';
+      document.getElementById('notQuoted').innerHTML = state.deal === 'both' && mix !== 'both'
+        ? `<div class="notquoted">Showing the ${NAME[mix]} part of a bundle deal: totals are that part only (the four-year cost still adds up with the other part).</div>` : '';
+      document.getElementById('units').innerHTML = D.units.map(([k, p, f, e]) => `<div class="unit"><span class="k">${k}</span><b>${p}</b><span class="f">${f}</span><span class="e">${e}</span></div>`).join('');
+      document.getElementById('tbl').innerHTML =
+        `<thead><tr><th>Item</th><th class="r">Unit price</th><th class="r">Quantity</th><th class="r">Total</th></tr></thead><tbody>` +
+        D.rows.map(([n, s, u, q, t]) => `<tr><td><b>${n}</b><small>${s}</small></td><td class="r">${u}</td><td class="r">${q}</td><td class="r hl">${fmt(t)}</td></tr>`).join('') +
+        `<tr class="tot"><td>One-time equipment cost<small style="font-weight:400">Paid at install. No separate installation charge and no license fee.</small></td><td></td><td></td><td class="r hl">${fmt(D.equipment)}</td></tr>` +
+        `<tr><td><b>${D.swLabel}</b><small>Billed monthly</small></td><td class="r">${D.swUnit}</td><td class="r">48 months</td><td class="r hl">${fmt(D.swMonthly)} / mo</td></tr>` +
+        `<tr class="tot"><td>Four-year cost of ownership<small style="font-weight:400">Equipment plus software over the hardware's useful life.</small></td><td></td><td></td><td class="r hl">${fmt(D.total)}</td></tr></tbody>`;
+      document.getElementById('split').innerHTML = D.split
+        ? D.split.map(([n, s], i) => `<div style="flex:${Math.max(s, .14)};background:${i ? 'var(--salmon)' : 'var(--lav)'};color:${i ? '#fff' : 'var(--ink)'}">${n} · ${Math.round(s * 100)}%${i ? '' : ' of four-year cost'}</div>`).join('')
+        : '';
+      // Proposal check.
+      const checks = [];
+      if (state.page !== 'inherit' && mix !== proposalMix) checks.push(['var(--violet)', `Page 5 shows <b>${NAME[mix]}</b>; the rest of the proposal shows <b>${NAME[proposalMix]}</b>.`]);
+      if (state.deal === 'ecall') checks.push(['var(--amber)', 'ROI, Cash flow and Four cases are hidden: E-Call only has no ROI benefits. <u>Show anyway</u>']);
+      checks.push(['var(--green)', `Prices match the deal: every figure comes from the ${NAME[state.deal]} pricing.`]);
+      checks.push(['var(--green)', 'Device names: pendants and pull-cords named separately.']);
+      document.getElementById('checks').innerHTML = checks.map(([c, t]) => `<div class="chk"><span class="dot" style="background:${c}"></span><span>${t}</span></div>`).join('');
+      page.style.opacity = 1;
+    }, 120);
+  }
+  render();
+</script>
+</body>
+</html>
