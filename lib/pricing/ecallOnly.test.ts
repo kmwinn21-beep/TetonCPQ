@@ -47,14 +47,22 @@ describe('E-Call-only communities (no resident monitoring)', () => {
     expect(a.communities[0].annualRoi).toBeGreaterThan(0);
   });
 
-  it('buy E-Call at the pricing workbook rates on an equipment purchase: per bed by system, then E-Call software', () => {
+  it('buy E-Call on an equipment purchase at the Commercial Overview prices: installation per bed, every device, then E-Call software', () => {
     const c = computeCapex(deal());
-    // Bluetooth: $240 a bed installed, then $5 a bed a month ($480 over 4 years, the official sheet); no sensors or Teton software.
-    expect(c.communities[1]).toMatchObject({ basePackages: 50 * 240, sensors: 0, softwareMonthly: 50 * 5, monitoring: false });
+    // Bluetooth: $115 a bed for the infrastructure and installation, then $5 a bed a month; no sensors or Teton software.
+    expect(c.communities[1]).toMatchObject({ basePackages: 50 * 115, sensors: 0, softwareMonthly: 50 * 5, monitoring: false });
+    // Every device is bought: a wearable and a wall button per bed, $75 each.
+    expect(c.communities[1]).toMatchObject({ ecallDevices: 100, ecallDeviceCost: 100 * 75 });
+    expect(c.communities[1].equipment).toBe(50 * 115 + 100 * 75);
     expect(c.softwareMonthly).toBe(100 * c.pricing.softwareRate + 50 * 5);
-    expect(grossBaseRows(c).find((r) => r.key === 'ecallonly')?.total).toBe(50 * 240);
+    expect(grossBaseRows(c).find((r) => r.key === 'ecallonly')?.total).toBe(50 * 115);
     const d = deal();
     d.commercial.ecall = 'inovonics';
-    expect(computeCapex(d).communities[1]).toMatchObject({ basePackages: 50 * 480, softwareMonthly: 50 * 5 });
+    expect(computeCapex(d).communities[1]).toMatchObject({ basePackages: 50 * 170, softwareMonthly: 50 * 5, ecallDeviceCost: 100 * 150 });
+    // An existing Inovonics system: the takeover, $100 a room, instead of the installation.
+    d.commercial.capex = { ...d.commercial.capex!, ecallExisting: true };
+    const t = computeCapex(d).communities[1];
+    expect(t.basePackages).toBe(50 * 100);
+    expect(t.parts?.find((x) => !x.monitoring)?.takeover).toEqual({ rooms: 50, perRoom: 100 });
   });
 });

@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Call Device Mix</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 70px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 40px 0 10px; font-weight: 600; }
+  .note { color: #C9CCD1; font-size: 13.5px; line-height: 1.6; max-width: 980px; margin: 8px 0 0; } .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+  .card { background: #fff; color: var(--ink); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .muted { color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .c-green { background: #E3F4E8; color: var(--green); } .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-grey { background: #EFEBE3; color: var(--muted); } .c-coral { background: #FDE3DD; color: var(--coral); } .c-violet { background: #EEE9FB; color: var(--violet); }
+  .done { background: #33363D; border-radius: 12px; padding: 12px 16px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .done b { color: #fff; } .done ul { margin: 4px 0 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  td.r, th.r { text-align: right; } .tw { overflow-x: auto; }
+  tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 0; }
+  .eb { font: 700 10.5px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; display: block; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .fld { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13.5px; background: #fff; }
+  .covers { border: 1.5px solid #CFE0F7; background: #F6F9FE; border-radius: 12px; padding: 12px; }
+  .cv { display: grid; grid-template-columns: 92px minmax(0,1fr) minmax(0,auto) 26px; gap: 8px; align-items: center; margin-top: 8px; }
+  @media (max-width: 520px) { .cv { grid-template-columns: 84px minmax(0,1fr) 26px; } .cv .xp { grid-column: 2 / 3; } }
+  .step { display: flex; align-items: center; border: 1px solid #D5D9DE; border-radius: 10px; background: #fff; overflow: hidden; min-height: 38px; }
+  .step span { width: 28px; text-align: center; color: var(--muted); font-weight: 700; }
+  .step b { flex: 1; text-align: center; font-size: 14px; }
+  .sel { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13px; background: #fff; display: flex; justify-content: space-between; gap: 8px; min-height: 38px; align-items: center; }
+  .xp { font-size: 11.5px; color: var(--muted); white-space: nowrap; }
+  .x { color: var(--muted); text-align: center; }
+  .add { margin-top: 10px; font-size: 12.5px; font-weight: 700; color: var(--blue); }
+  .tgl { display: flex; align-items: flex-start; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #DCE7F7; font-size: 13px; }
+  .sw { width: 36px; height: 21px; border-radius: 99px; background: var(--green); position: relative; flex-shrink: 0; margin-top: 1px; }
+  .sw::after { content: ''; position: absolute; top: 2.5px; left: 17.5px; width: 16px; height: 16px; border-radius: 99px; background: #fff; }
+  .sw.off { background: #D3CDC2; } .sw.off::after { left: 2.5px; }
+  .tgl small { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; line-height: 1.4; }
+  .sentence { margin-top: 12px; background: #fff; border: 1px solid #E3EAF5; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--body); }
+  .sentence b { color: var(--ink); }
+  .menu { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 26px rgba(0,0,0,.12); background: #fff; padding: 6px; font-size: 13px; }
+  .menu .g { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); padding: 6px 10px 2px; }
+  .menu .o { display: flex; justify-content: space-between; gap: 10px; padding: 7px 10px; border-radius: 8px; }
+  .menu .o.on { background: #F6F9FE; font-weight: 700; } .menu .o small { color: var(--muted); font-weight: 400; }
+  .rt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #FBFAF7; color: var(--ink); }
+  .rt .hd { display: flex; align-items: center; gap: 8px; } .rt .hd b { font-size: 14px; }
+  .ctr { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+  .ctr > div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+  .ctr .k { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+  .ctr .stp { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; font-size: 15px; font-weight: 700; }
+  .ctr .stp span { color: var(--muted); font-weight: 700; }
+  .ctr small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .good { color: var(--green); font-weight: 700; } .bad { color: var(--coral); font-weight: 700; }
+  .plan-box { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13.5px; line-height: 1.6; }
+  .plan-box ol, .plan-box ul { margin: 6px 0 0; padding-left: 20px; } .plan-box li { margin: 5px 0; } .plan-box b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>E-Call device mix, set in each SKU</h1>
+  <p class="note">Mock only, nothing changed in the app. It follows on from the “What the price covers” and per-unit mocks, with your answers built in.</p>
+  <div class="done" style="margin-top:12px">
+    <b>Your answers, built in</b>
+    <ul>
+      <li>Units: <b>per bed, per room, per device, per community</b> (“per resident” dropped: it’s the same as per bed).</li>
+      <li>Inovonics E-Call covers <b>1 pendant and 1 pull-cord per bed</b>; the equipment-purchase items include the same 2 devices.</li>
+      <li>Common area E-Call devices are <b>always extra</b>.</li>
+      <li>Per-device billing <b>stays</b> (billed per covered set).</li>
+    </ul>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">1 · The SKU: devices covered, by type</h2>
+  <div class="two">
+    <div>
+      <div class="lab">E-Call (Inovonics) · ECALL-INOVONICS</div>
+      <div class="card">
+        <div class="row3">
+          <div><span class="eb">List price</span><div class="fld">$15.00</div></div>
+          <div><span class="eb">Billed</span><div class="fld">Monthly</div></div>
+          <div><span class="eb">Per</span><div class="fld">Bed</div></div>
+        </div>
+        <span class="eb">What the price covers</span>
+        <div class="covers">
+          <div style="font-size:12px;color:var(--muted)">Each bed at this price includes:</div>
+          <div class="cv"><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="sel">Inovonics pendant <span>⌄</span></div><span class="xp">extra: $160</span><div class="x">✕</div></div>
+          <div class="cv"><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="sel">Inovonics pull-cord station <span>⌄</span></div><span class="xp">extra: $150</span><div class="x">✕</div></div>
+          <div class="add">+ Add a device</div>
+          <div class="tgl"><span class="sw off"></span><span><b>Let deals swap one for the other</b><small>Off: a 2nd pendant in place of the pull-cord is an extra pendant. On: any 2 devices are covered (e.g. 2 pendants, no pull-cord).</small></span></div>
+          <div class="sentence"><b>$15 / bed / month covers 1 Inovonics pendant and 1 pull-cord station per bed.</b> Beyond that, each pendant is $160 and each pull-cord $150 (one-time). Common area devices are always extra.</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="lab">The device list (the “Add a device” menu)</div>
+      <div class="card">
+        <div class="menu" style="margin-top:0;box-shadow:none">
+          <div class="g">Inovonics</div>
+          <div class="o on"><span>Inovonics pendant <small>· ECALL-INOVONICS-PENDANT</small></span><span>$160</span></div>
+          <div class="o on"><span>Inovonics pull-cord station <small>· ECALL-INOVONICS-PULLCORD</small></span><span>$150</span></div>
+          <div class="g">Bluetooth</div>
+          <div class="o"><span>Bluetooth wearable <small>· new SKU</small></span><span>$100</span></div>
+          <div class="o"><span>Bluetooth wall button <small>· ECALL-BLE-BUTTON</small></span><span>$100</span></div>
+          <div class="g">Teton</div>
+          <div class="o"><span>Edge unit</span><span class="muted">in the package</span></div>
+          <div class="o"><span>Sensor <small>· SENSOR-ADDITIONAL</small></span><span>$300</span></div>
+        </div>
+      </div>
+      <p class="note">Every device is its own price book item, with its own extra price. A covers row points at one of them, so the SKU says <b>which</b> devices are included, not only how many, and extras are charged at that device’s own price. Today the Bluetooth “wearable or wall button” is one item; splitting it lets a SKU cover one of each.</p>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">2 · The same pattern on every E-Call SKU</h2>
+  <div class="card">
+    <div class="tw"><table>
+      <tr><th>SKU</th><th>Price</th><th>Covers per bed</th><th>Swap</th></tr>
+      <tr><td><b>E-Call (Inovonics)</b></td><td>$15 / bed / mo</td><td><span class="chip c-coral">1 Inovonics pendant</span> <span class="chip c-coral">1 pull-cord station</span></td><td>Off</td></tr>
+      <tr><td><b>E-Call (Bluetooth)</b></td><td>$10 / bed / mo</td><td><span class="chip c-amber">? 1 wearable</span> <span class="chip c-amber">? 1 wall button</span></td><td>?</td></tr>
+      <tr><td><b>Base package</b> (equipment purchase, Inovonics deal)</td><td>$4,570 / bed</td><td><span class="chip c-violet">1 Edge unit</span> <span class="chip c-blue">1 sensor</span> <span class="chip c-coral">1 pendant</span> <span class="chip c-coral">1 pull-cord</span></td><td>Off</td></tr>
+      <tr><td><b>E-Call only installation</b> (Inovonics)</td><td>per bed</td><td><span class="chip c-coral">1 pendant</span> <span class="chip c-coral">1 pull-cord</span></td><td>Off</td></tr>
+      <tr><td><b>E-Call only installation</b> (Bluetooth)</td><td>$240 / bed</td><td><span class="chip c-amber">? 2 Bluetooth devices</span></td><td>?</td></tr>
+    </table></div>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">Amber needs your numbers (Bluetooth). Each equipment-purchase package covers the devices of the deal’s E-Call system.</p>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">3 · On the deal: room types count each device</h2>
+  <div class="two">
+    <div>
+      <div class="lab">A room type card (Inovonics deal)</div>
+      <div class="rt">
+        <div class="hd"><span class="chip c-violet">MC</span><b>Memory care studio</b><span class="muted" style="margin-left:auto;font-size:12px">18 rooms · 1 resident each</span></div>
+        <div class="ctr">
+          <div><div class="k">Sensors / rm</div><div class="stp"><span>−</span>2<span>+</span></div></div>
+          <div><div class="k">Pendants / rm</div><div class="stp"><span>−</span>2<span>+</span></div><small style="color:var(--amber)">1 more than covered</small></div>
+          <div><div class="k">Pull-cords / rm</div><div class="stp"><span>−</span>1<span>+</span></div><small>covered</small></div>
+        </div>
+      </div>
+      <p class="note">The single “E-Call devices” counter becomes one counter per device the SKU covers. New room types start at what the SKU covers (1 and 1). A counter above that says so, and the extras are charged at that device’s price.</p>
+    </div>
+    <div>
+      <div class="lab">Pricing check · E-Call devices (Jackson Creek)</div>
+      <div class="card">
+        <div class="tw"><table>
+          <tr><th>Device</th><th class="r">Needed</th><th class="r">Covered</th><th class="r">Extra</th><th class="r">Charge</th></tr>
+          <tr><td>Inovonics pendant</td><td class="r">143</td><td class="r">125</td><td class="r">18</td><td class="r">18 × $160 = $2,880</td></tr>
+          <tr><td>Pull-cord station (rooms)</td><td class="r">125</td><td class="r">125</td><td class="r good">0</td><td class="r">—</td></tr>
+          <tr><td>Pull-cord station (common areas)</td><td class="r">6</td><td class="r">0</td><td class="r">6</td><td class="r">6 × $150 = $900</td></tr>
+          <tr class="tot"><td>Extra devices (one-time)</td><td></td><td></td><td class="r">24</td><td class="r">$3,780</td></tr>
+        </table></div>
+        <div style="margin-top:10px;font-size:12.5px;color:var(--body)">Monthly E-Call: 125 beds × $15 = <b>$1,875 / mo</b>. Per-device billing (kept): 125 covered sets × $15, plus the extras above.</div>
+      </div>
+      <p class="note">Common areas are listed on their own line so it’s clear they’re always extra. With “swap” on, the 18 memory care rooms (2 pendants, 1 pull-cord) would still have 18 extra devices, since that’s 3 per bed. With 2 pendants and no pull-cord, they’d be covered.</p>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">Questions</h2>
+  <div class="plan-box">
+    <ol>
+      <li><b>Bluetooth:</b> what do the $10 / bed and the $240 install cover: one wearable and one wall button? And should wearables and wall buttons be separate items (they share one item and price today)?</li>
+      <li><b>Swap:</b> should it ever be on? e.g. a memory care building that wants 2 pendants and no pull-cords.</li>
+      <li><b>Common area devices:</b> charged as one-time extra devices only, or also billed monthly per area as they are today (each common area counts as a room)?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

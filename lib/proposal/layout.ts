@@ -21,7 +21,8 @@ const OLD_DEFAULT = ['summary', 'scope', 'terms', 'implementation', 'resources',
 const LAYOUT_VERSION = 2;
 export type StandardSection = (typeof STANDARD_SECTIONS)[number];
 
-export type ProposalFormat = 'standard' | 'businessCase';
+/** The proposal's format: the business case (the Standard format was retired; saved layouts open as a business case). */
+export type ProposalFormat = 'businessCase';
 
 export interface CustomSection {
   title: string;
@@ -101,6 +102,11 @@ export interface ProposalLayout {
   bcOpPilotTable?: string[];
   /** One pagers: "What gets installed" pictures condensed or large, by page id (unset = what fits the page). */
   bcOpHw?: Record<string, 'condensed' | 'large'>;
+  /** One pagers with E-Call: page ids showing a row per device type (one "E-Call devices" row by default). */
+  bcOpDevices?: string[];
+  /** ...of those, pages hiding the price book item names under the device rows / the room coverage note. */
+  bcOpDevNames?: string[];
+  bcOpDevCover?: string[];
   /** Business case pilot page: the 'Measuring pilot success' element in its light style (dark by default). */
   bcPilotMeasure?: 'light';
   /** Business case scope table (Resident Monitoring deals): totals as a strip above the table, condensed or expanded (unset = in the table). */
@@ -121,6 +127,12 @@ export interface ProposalLayout {
   bcCompareCosts?: 'table';
   /** Business case, E-Call only: the example E-Call dashboard added to the investment page (off by default). */
   bcEcDash?: true;
+  /** Products shown across the proposal (none: follow the deal, "Auto"). Only mixes the deal prices take effect. */
+  bcMix?: 'mon' | 'ecall' | 'both';
+  /** Products shown on single pages, overriding the proposal's (page id → mix). */
+  bcPageMix?: Record<string, 'mon' | 'ecall' | 'both'>;
+  /** E-Call-only deals: the return, four cases and cash flow pages added back (they're off by default: no ROI benefits). */
+  bcEcRoi?: true;
   /** Business case returns page: the four outcome cases (stretch / target / base / underperforming), added by the rep. */
   bcCases?: true;
   /** That block as four cards instead of the table (default). */
@@ -162,7 +174,7 @@ export interface ProposalLayout {
   version?: number;
 }
 
-export const DEFAULT_LAYOUT: ProposalLayout = { order: [...STANDARD_SECTIONS], hiddenSections: [], hiddenValues: [], custom: {}, pageStarts: null, format: 'standard', bcPages: null, bcCustom: {}, version: LAYOUT_VERSION };
+export const DEFAULT_LAYOUT: ProposalLayout = { order: [...STANDARD_SECTIONS], hiddenSections: [], hiddenValues: [], custom: {}, pageStarts: null, format: 'businessCase', bcPages: null, bcCustom: {}, version: LAYOUT_VERSION };
 
 /** The business-case format's built-in pages, in their standard order. */
 /** One pagers (budgetary quotes): off until added; "op-{rm|ec|both}-{both|opex|capex}". */
@@ -243,7 +255,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     hiddenValues: ids(raw.hiddenValues, 200),
     custom,
     pageStarts: raw.pageStarts == null ? null : ids(raw.pageStarts, 60).filter((id) => finalOrder.includes(id)),
-    format: raw.format === 'businessCase' ? 'businessCase' : 'standard',
+    format: 'businessCase',
     bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 60).filter((id) => bcKnown.has(id)),
     bcCustom,
     bcBlocks: (() => {
@@ -283,6 +295,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       return Object.keys(out).length ? out : undefined;
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevices: raw.bcOpDevices == null ? undefined : ids(raw.bcOpDevices, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevNames: raw.bcOpDevNames == null ? undefined : ids(raw.bcOpDevNames, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevCover: raw.bcOpDevCover == null ? undefined : ids(raw.bcOpDevCover, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcPilotMeasure: raw.bcPilotMeasure === 'light' ? 'light' : undefined,
     bcSiteTotals: raw.bcSiteTotals === 'condensed' || raw.bcSiteTotals === 'expanded' ? raw.bcSiteTotals : undefined,
     bcSiteCards: raw.bcSiteCards === 'sensors' || raw.bcSiteCards === 'ecall' ? raw.bcSiteCards : undefined,
@@ -292,6 +307,15 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcExecNoPageRefs: raw.bcExecNoPageRefs === true ? true : undefined,
     bcCompareCosts: raw.bcCompareCosts === 'table' ? 'table' : undefined,
     bcEcDash: raw.bcEcDash === true ? true : undefined,
+    bcMix: raw.bcMix === 'mon' || raw.bcMix === 'ecall' || raw.bcMix === 'both' ? raw.bcMix : undefined,
+    bcPageMix: (() => {
+      const v = raw.bcPageMix;
+      if (!v || typeof v !== 'object') return undefined;
+      const out: Record<string, 'mon' | 'ecall' | 'both'> = {};
+      for (const [k, m] of Object.entries(v as Record<string, unknown>).slice(0, 60)) if (typeof k === 'string' && k.length <= 80 && (m === 'mon' || m === 'ecall' || m === 'both')) out[k] = m;
+      return Object.keys(out).length ? out : undefined;
+    })(),
+    bcEcRoi: raw.bcEcRoi === true ? true : undefined,
     bcCases: raw.bcCases === true ? true : undefined,
     bcCasesView: raw.bcCasesView === 'cards' ? 'cards' : undefined,
     bcCasesHide: (() => {

@@ -11,11 +11,10 @@ import { Children, cloneElement, createContext, Fragment, isValidElement, useCal
 import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
 import { OP_MODES, onePagerId, type OnePagerInfo } from '@/lib/proposal/onePager';
-import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, isCustomId, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
+import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
 import { T, useKeyScope, useProposalText } from './EditableText';
 import { scoped, scopedTable } from '@/lib/proposal/bcCopies';
 import { useFigure } from './WhatIf';
-import { canAutoFocus } from '@/lib/client/focus';
 
 /* ------------------------------------------------------------------ */
 /* Labels of figures, so removed ones can be listed and added back.    */
@@ -38,11 +37,6 @@ const MinusIcon = () => (
 const PlusIcon = () => (
   <svg viewBox="0 0 16 16" className="w-3 h-3" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" aria-hidden="true">
     <path d="M8 3.5v9M3.5 8h9" />
-  </svg>
-);
-const GripIcon = () => (
-  <svg viewBox="0 0 16 16" className="w-3.5 h-3.5" fill="currentColor" aria-hidden="true">
-    {[3, 8, 13].flatMap((y) => [5.5, 10.5].map((x) => <circle key={`${x}${y}`} cx={x} cy={y} r={1.3} />))}
   </svg>
 );
 
@@ -325,7 +319,7 @@ export function RTable({ className, children }: { className?: string; children: 
     return part;
   });
   // Business case tables: a hover switch between full and compact rows (the scope table has its own).
-  const compactable = layout.format === 'businessCase' && id !== 'site';
+  const compactable = id !== 'site';
   const compact = compactable && !!layout.bcCompact?.[id];
   return (
     <table className={`${className ?? ''} ${compactable ? 'group/tbl' : ''}`} data-rtable={id} data-rtable-name={name} data-compact={compact ? '' : undefined}>
@@ -597,212 +591,6 @@ export function CustomTitle({ id, title, store = 'custom' }: { id: string; title
 }
 
 /* ------------------------------------------------------------------ */
-/* The arranged document body.                                         */
-/* ------------------------------------------------------------------ */
-
-export interface StandardSectionContent {
-  /** Body under the heading. */
-  body: React.ReactNode;
-  className?: string;
-  /** Values for {tokens} in the section's title (e.g. the company name). */
-  titleVars?: Record<string, string>;
-}
-
-/** "Add section" hover strip between sections. */
-function AddZone({ at }: { at: number }) {
-  const { setLayout } = useProposalText();
-  return (
-    // Zero height: it sits in the gap between sections and takes no room in the layout.
-    <div data-edit-ui className="no-print relative h-0">
-      <div className="group/add absolute inset-x-0 -top-7 h-10 flex items-center justify-center">
-      <div className="absolute inset-x-0 top-1/2 h-px bg-teton-blue/50 opacity-0 group-hover/add:opacity-100 transition-opacity" />
-      <button
-        type="button"
-        className="relative opacity-0 group-hover/add:opacity-100 focus:opacity-100 transition-opacity flex items-center gap-1 rounded-full bg-white border border-teton-blue/60 text-teton-ink text-[11px] font-medium px-2.5 py-0.5 shadow-sm"
-        onClick={() => {
-          const id = `custom-${Date.now().toString(36)}`;
-          setLayout((l) => {
-            const order = [...l.order];
-            order.splice(at, 0, id);
-            return { ...l, order, custom: { ...l.custom, [id]: { title: 'New section', html: '' } } };
-          });
-          // Put the cursor in the new heading once it renders.
-          setTimeout(() => {
-            const el = document.querySelector<HTMLElement>(`[data-custom-title="${id}"]`);
-            if (!el || !canAutoFocus()) return;
-            el.focus();
-            const r = document.createRange();
-            r.selectNodeContents(el);
-            const sel = getSelection();
-            sel?.removeAllRanges();
-            sel?.addRange(r);
-          }, 50);
-        }}
-      >
-        <PlusIcon /> Add section
-      </button>
-      </div>
-    </div>
-  );
-}
-
-export function ProposalSections({ sections }: { sections: Partial<Record<StandardSection, StandardSectionContent>> }) {
-  const { editable, layout, setLayout, edits } = useProposalText();
-  const [dragging, setDragging] = useState<string | null>(null);
-  const [drop, setDrop] = useState<{ id: string; after: boolean } | null>(null);
-  // Pointer-driven drag (native drag can't start from editable text): press a heading and move to drag;
-  // a plain click still puts the cursor in the heading to type.
-  const press = useRef<{ id: string; x: number; y: number } | null>(null);
-  const dropRef = useRef<{ id: string; after: boolean } | null>(null);
-  const draggingRef = useRef<string | null>(null);
-  const moveRef = useRef<(id: string, target: string, after: boolean) => void>(() => {});
-
-  useEffect(() => {
-    const onMove = (e: PointerEvent) => {
-      const pr = press.current;
-      if (!pr) return;
-      if (!draggingRef.current) {
-        if (Math.hypot(e.clientX - pr.x, e.clientY - pr.y) < 6) return;
-        draggingRef.current = pr.id;
-        setDragging(pr.id);
-        (document.activeElement as HTMLElement | null)?.blur();
-        getSelection()?.removeAllRanges();
-        document.body.style.userSelect = 'none';
-        document.body.style.cursor = 'grabbing';
-      }
-      e.preventDefault();
-      const els = Array.from(document.querySelectorAll<HTMLElement>('#proposal [data-section]'));
-      let best: { id: string; after: boolean } | null = null;
-      let bestDist = Infinity;
-      for (const el of els) {
-        const r = el.getBoundingClientRect();
-        const dist = e.clientY < r.top ? r.top - e.clientY : e.clientY > r.bottom ? e.clientY - r.bottom : 0;
-        if (dist < bestDist) {
-          bestDist = dist;
-          best = { id: el.dataset.section!, after: e.clientY > r.top + r.height / 2 };
-        }
-      }
-      dropRef.current = best;
-      setDrop(best);
-    };
-    const onUp = () => {
-      const id = draggingRef.current;
-      if (id && dropRef.current) moveRef.current(id, dropRef.current.id, dropRef.current.after);
-      press.current = null;
-      draggingRef.current = null;
-      dropRef.current = null;
-      setDragging(null);
-      setDrop(null);
-      document.body.style.userSelect = '';
-      document.body.style.cursor = '';
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', onUp);
-    return () => {
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', onUp);
-    };
-  }, []);
-
-  const visible = layout.order.filter((id) => (isCustomId(id) ? !!layout.custom[id] : !layout.hiddenSections.includes(id) && id in sections));
-
-  const move = (id: string, target: string, after: boolean) => {
-    if (id === target) return;
-    setLayout((l) => {
-      const order = l.order.filter((x) => x !== id);
-      const i = order.indexOf(target);
-      order.splice(after ? i + 1 : i, 0, id);
-      return { ...l, order };
-    });
-  };
-  moveRef.current = move;
-  const remove = (id: string) => {
-    if (isCustomId(id)) {
-      const c = layout.custom[id];
-      if ((c?.html.replace(/<[^>]*>/g, '').trim() || (c?.title && c.title !== 'New section')) && !window.confirm('Delete this section and its text?')) return;
-      setLayout((l) => {
-        const custom = { ...l.custom };
-        delete custom[id];
-        return { ...l, order: l.order.filter((x) => x !== id), custom };
-      });
-    } else setLayout((l) => ({ ...l, hiddenSections: [...l.hiddenSections, id] }));
-  };
-
-  // A page plan replaces the automatic print rules: its sections start pages where the rep chose, and a
-  // section may run onto the next page rather than jump whole (its smaller parts still never split).
-  const pageStarts = layout.pageStarts ? new Set(layout.pageStarts) : null;
-  const printClass = (id: string, k: number, auto: string | undefined) => (pageStarts ? (k > 0 && pageStarts.has(id) ? 'print-break-before' : '') : (auto ?? ''));
-
-  // Insert positions are indexes into the full order, so hidden sections keep their place.
-  const insertAt = (k: number) => (k < visible.length ? layout.order.indexOf(visible[k]) : layout.order.length);
-
-  return (
-    <div data-sections-root>
-      {editable && <AddZone at={insertAt(0)} />}
-      {visible.map((id, k) => {
-        const custom = isCustomId(id) ? layout.custom[id] : null;
-        const std = custom ? null : sections[id as StandardSection];
-        const title = custom ? null : SECTION_TITLES[id as StandardSection];
-        const label = custom ? custom.title || 'Added section' : renderText(edits[title!.key] ?? title!.title, std?.titleVars);
-        const heading = custom ? <CustomTitle id={id} title={custom.title} /> : <T k={title!.key} d={title!.title} v={std?.titleVars} />;
-        const showDrop = drop?.id === id && dragging && dragging !== id;
-        return (
-          <div key={id}>
-            <section
-              data-section={id}
-              data-print-auto={std?.className ?? ''}
-              className={`group/sec relative mb-8 ${printClass(id, k, std?.className)} ${dragging === id ? 'opacity-40' : ''}`}
-            >
-              {showDrop && <div data-edit-ui className={`no-print absolute inset-x-0 h-0.5 rounded bg-teton-blue ${drop!.after ? '-bottom-3' : '-top-3'}`} />}
-              <div
-                // Press and drag the heading to move the section (desktop). Disarmed while typing in it.
-                data-drag-handle={editable ? id : undefined}
-                onPointerDown={(e) => {
-                  if (!editable || e.button !== 0 || e.pointerType === 'touch') return;
-                  const t = e.target as HTMLElement;
-                  if (t.closest('button')) return;
-                  // Already typing in this heading: let the press select text instead.
-                  const a = document.activeElement;
-                  if (a && a !== document.body && e.currentTarget.contains(a) && t.closest('[contenteditable="true"]') === a) return;
-                  press.current = { id, x: e.clientX, y: e.clientY };
-                }}
-                className={editable ? 'cursor-grab' : ''}
-              >
-                {editable && (
-                  <div data-edit-ui className="no-print absolute -left-9 top-0.5 hidden md:flex flex-col items-center gap-1 opacity-0 group-hover/sec:opacity-100 transition-opacity">
-                    <span className="w-6 h-6 flex items-center justify-center rounded text-teton-ui-gray hover:bg-teton-off-white" title="Drag to move this section" aria-hidden="true">
-                      <GripIcon />
-                    </span>
-                  </div>
-                )}
-                {editable && (
-                  <button
-                    type="button"
-                    data-edit-ui
-                    className="no-print absolute right-0 md:-right-9 top-0.5 w-6 h-6 flex items-center justify-center rounded-full bg-teton-near-black text-white opacity-0 group-hover/sec:opacity-100 focus:opacity-100 transition-opacity shadow"
-                    title={custom ? 'Delete this section' : 'Remove this section (you can add it back)'}
-                    aria-label={`Remove section ${label}`}
-                    onMouseDown={(e) => e.stopPropagation()}
-                    onClick={() => remove(id)}
-                  >
-                    <MinusIcon />
-                  </button>
-                )}
-                <H2>{heading}</H2>
-              </div>
-              {custom ? <RichBody id={id} html={custom.html} /> : std!.body}
-            </section>
-            {editable && <AddZone at={insertAt(k + 1)} />}
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
 /* Removed sections and figures, with Add back.                        */
 /* ------------------------------------------------------------------ */
 
@@ -837,7 +625,6 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
     document.querySelectorAll<HTMLElement>('[data-bc-page]').forEach((e, i) => (nos[e.dataset.bcPage ?? ''] = i + 1));
     setPageNos((p) => (JSON.stringify(p) === JSON.stringify(nos) ? p : nos));
   }, [layout, edits]);
-  if (layout.format !== 'businessCase') return [];
   const pages = bcPagesOf(layout);
   const where = (page: string) => `${bcPageTitle(page)}${pageNos[page] ? ` · page ${pageNos[page]}` : ''}`;
   const tablePage = (table: string) =>
@@ -889,6 +676,7 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
     ...(bothPricing && !layout.bcFourYears ? [['fourYears', 'Four years from go-live', 'scope', (l: ProposalLayout) => ({ ...l, bcFourYears: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(!layout.bcExecHardware ? [['execHardware', 'What gets installed', 'execsum', (l: ProposalLayout) => ({ ...l, bcExecHardware: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(ecallOnly && !layout.bcEcDash ? [['ecDash', 'E-Call dashboard', 'scope', (l: ProposalLayout) => ({ ...l, bcEcDash: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
+    ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [['ecRoi', 'ROI pages (return, four cases, cash flow)', 'scope', (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(!layout.bcCases ? [['cases', 'All four cases', 'roi', (l: ProposalLayout) => ({ ...l, bcCases: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(layout.bcExecNoPageRefs ? [['execPageRefs', 'Page numbers', 'execsum', (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(onePagers?.scope === 'rm' && onePagers.pilot
@@ -988,7 +776,7 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
     onCountRef.current?.(totalRef.current);
   });
   if (!editable) return null;
-  const businessCase = layout.format === 'businessCase';
+  const businessCase = true; // the only format
   if (hideForBusinessCase && businessCase) return null;
   // The business-case format arranges pages instead of sections.
   const sections = businessCase ? [] : layout.hiddenSections.filter((id): id is StandardSection => id in SECTION_TITLES);
@@ -1007,6 +795,7 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
         ...(bothPricing && !layout.bcFourYears ? [{ key: 'fourYears', label: 'Four years from go-live · The investment', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcFourYears: true as const }) }] : []),
         ...(!layout.bcExecHardware ? [{ key: 'execHardware', label: 'What gets installed · Executive summary', page: 'execsum', add: (l: ProposalLayout) => ({ ...l, bcExecHardware: true as const }) }] : []),
         ...(ecallOnly && !layout.bcEcDash ? [{ key: 'ecDash', label: 'E-Call dashboard · The investment', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcDash: true as const }) }] : []),
+        ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [{ key: 'ecRoi', label: 'ROI pages · return, four cases, cash flow (E-Call only has no ROI benefits)', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const }) }] : []),
         ...(!layout.bcCases ? [{ key: 'cases', label: 'All four cases · What the program returns', page: 'roi', add: (l: ProposalLayout) => ({ ...l, bcCases: true as const }) }] : []),
         ...(layout.bcExecNoPageRefs ? [{ key: 'execPageRefs', label: 'Page numbers · Executive summary', page: 'execsum', add: (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined }) }] : []),
         // Resident Monitoring one pagers on a pilot deal: the pilot community table (off by default).
@@ -1167,9 +956,9 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
  * proposal, to add back (the side panel is hidden on phones).
  */
 export function RemovedSheetButton({ bothPricing = false, ecallOnly = false, onePagers = null }: { bothPricing?: boolean; ecallOnly?: boolean; onePagers?: OnePagerInfo | null }) {
-  const { editable, layout } = useProposalText();
+  const { editable } = useProposalText();
   // The business case lists what's removed in its options panel (desktop); phones keep this sheet.
-  const businessCase = layout.format === 'businessCase';
+  const businessCase = true; // the only format
   const [count, setCount] = useState(0);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);

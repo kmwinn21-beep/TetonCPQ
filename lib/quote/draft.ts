@@ -3,12 +3,15 @@
  * holds, what a quote version stores (inputs_json), and what toModelInputs()
  * turns into engine inputs. Rates are fractions; money is dollars.
  */
+import type { ProposalNames } from '@/lib/proposal/names';
+import { normalizeCover, type DeviceCover } from './roomTypes';
+import { devicePricesOf, type DevicePrices } from './devicePrices';
 import { applyRoomTypes, type CommonArea, type EcallBilling, type RoomType } from './roomTypes';
 import { capexPricingFrom, type CapexPricing } from '@/lib/pricing/capex';
 import { finishFrom, normalizeFinish, type FinishSetting } from '@/lib/pricing/finish';
 import { normalizeLineup } from '@/lib/pricing/lineup';
 import { STANDARD_CASE_METRICS, DEFAULT_CLIENT, type CaseMetrics, type ClientAssumptions, type ComponentToggles, type RoiCase } from '@/lib/model';
-import { POLICY, SEED_PRODUCTS, SKU, type PriceBook } from '@/lib/pricing/catalog';
+import { coversOf, POLICY, SEED_PRODUCTS, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { defaultPlan, normalizePlan, type ImplementationPlan } from './implementationPlan';
 import { normalizeTerms, type TermsSetting } from './terms';
 import { normalizeResources, type Resources } from './resources';
@@ -73,6 +76,22 @@ export interface DraftCommunity {
   pendantAllowancePct?: number;
 }
 
+export interface EcallCovers {
+  ble: DeviceCover;
+  inovonics: DeviceCover;
+  bundleBle: DeviceCover;
+  bundleInovonics: DeviceCover;
+}
+// Literal (not DEFAULT_COVER): roomTypes imports this module, so its values may not exist yet while this one loads.
+export const DEFAULT_COVERS: EcallCovers = { ble: { wear: 1, wall: 1 }, inovonics: { wear: 1, wall: 1 }, bundleBle: { wear: 1, wall: 1 }, bundleInovonics: { wear: 1, wall: 1 } };
+export const normalizeCovers = (v: unknown): EcallCovers => {
+  const x = (v && typeof v === 'object' ? v : {}) as Partial<Record<keyof EcallCovers, unknown>>;
+  return { ble: normalizeCover(x.ble), inovonics: normalizeCover(x.inovonics), bundleBle: normalizeCover(x.bundleBle), bundleInovonics: normalizeCover(x.bundleInovonics) };
+};
+/** What the deal's E-Call subscription covers per bed, and a base package + E-Call per package, on its system. */
+export const subscriptionCover = (k: Pick<Commercial, 'ecall' | 'ecallCovers'>): DeviceCover => normalizeCovers(k.ecallCovers)[k.ecall === 'inovonics' ? 'inovonics' : 'ble'];
+export const bundleCover = (k: Pick<Commercial, 'ecall' | 'ecallCovers'>): DeviceCover => normalizeCovers(k.ecallCovers)[k.ecall === 'inovonics' ? 'bundleInovonics' : 'bundleBle'];
+
 export interface Commercial {
   /** Post-pilot platform rate per bed per month. List $99. */
   platformRate: number;
@@ -89,8 +108,11 @@ export interface Commercial {
   ecallInstallRate?: number;
   /** @deprecated Replaced by the system-specific device prices (ecallDevices). */
   ecallDevicePrice?: number;
-  /** Extra or replacement E-Call devices, each (from the price book; shown as prices only). */
-  ecallDevices?: { bleButton: number; inoPendant: number; inoPullcord: number };
+  /** E-Call devices, each (from the price book): additional on the subscription, and bought with E-Call. */
+  ecallDevices?: DevicePrices;
+  /** The devices each price includes (from the price book): the subscription per bed, and the base package + E-Call
+   *  bundles per package, by system. Missing: one wearable and one wall-mounted device each. */
+  ecallCovers?: EcallCovers;
   /** E-Call-only deals: the business case compares Bluetooth and Inovonics (the chosen system still prices the deal). */
   ecallCompare?: boolean;
   /** The other system's E-Call rate per bed per month, for the comparison (blank = its list price). */
@@ -133,6 +155,8 @@ export interface Commercial {
 export type Presentation = 'opex' | 'capex' | 'both';
 
 export interface QuoteDraft {
+  /** Saved versions: the proposal names (price book display/card names, product families) when it was saved. */
+  names?: ProposalNames;
   customerName: string;
   roiCase: RoiCase;
   components: ComponentToggles;
@@ -253,7 +277,8 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
       snfRate: book[SKU.snf]?.list ?? 49,
       bundleDiscount: bundleDiscountFrom(book),
       commonArea: { setup: book[SKU.commonAreaSetup]?.list ?? 200, monthly: book[SKU.commonAreaMonthly]?.list ?? 50 },
-      ecallDevices: { bleButton: book[SKU.ecallBleButton]?.list ?? 100, inoPendant: book[SKU.ecallInoPendant]?.list ?? 160, inoPullcord: book[SKU.ecallInoPullcord]?.list ?? 150 },
+      ecallDevices: { bleWearable: book[SKU.ecallBleWearable]?.list ?? 75, bleButton: book[SKU.ecallBleButton]?.list ?? 75, inoPendant: book[SKU.ecallInoPendant]?.list ?? 150, inoPullcord: book[SKU.ecallInoPullcord]?.list ?? 150 },
+      ecallCovers: normalizeCovers({ ble: coversOf(book[SKU.ecallBle], SKU.ecallBle), inovonics: coversOf(book[SKU.ecallInovonics], SKU.ecallInovonics), bundleBle: coversOf(book[SKU.capexBaseBle], SKU.capexBaseBle), bundleInovonics: coversOf(book[SKU.capexBaseInovonics], SKU.capexBaseInovonics) }),
       capex: { ...capexPricingFrom((sku) => book[sku]?.list), softwareBilling: opts.softwareBilling ?? 'monthly' },
       finish: finishFrom((sku) => book[sku]?.list),
     },
@@ -291,20 +316,29 @@ function normalizeCommercial(c: Commercial): Commercial {
   };
   const seedList = (sku: string, fb: number) => SEED_PRODUCTS.find((p) => p.sku === sku)?.list ?? fb;
   const capex = { ...capexPricingFrom(() => undefined), ...(rest.capex ?? {}) };
-  // The first E-Call purchase figures ($115 / $170) gave way to the pricing workbook's ($165 / $480).
-  if (capex.ecallInstallBle === 115) capex.ecallInstallBle = 165;
-  if (capex.ecallInstallInovonics === 170) capex.ecallInstallInovonics = 480;
-  const devices = rest.ecallDevices ?? { bleButton: seedList(SKU.ecallBleButton, 100), inoPendant: seedList(SKU.ecallInoPendant, 160), inoPullcord: seedList(SKU.ecallInoPullcord, 150) };
+  // E-Call purchase follows the Commercial Overview: earlier list prices for the installation ($165 / $240 Bluetooth,
+  // $480 Inovonics) and the devices ($100 Bluetooth, $160 Inovonics pendant) move to today's list. A price a rep set
+  // themselves (anything else) is kept.
+  if (capex.ecallInstallBle === 165 || capex.ecallInstallBle === 240) capex.ecallInstallBle = 115;
+  if (capex.ecallInstallInovonics === 480) capex.ecallInstallInovonics = 170;
+  const old = (rest.ecallDevices ?? {}) as Partial<DevicePrices>;
+  const was = (v: number | undefined, from: number, to: number) => (v == null || v === from ? to : v);
+  const button = was(old.bleButton, 100, seedList(SKU.ecallBleButton, 75));
+  const devices: DevicePrices = {
+    bleWearable: old.bleWearable ?? button,
+    bleButton: button,
+    inoPendant: was(old.inoPendant, 160, seedList(SKU.ecallInoPendant, 150)),
+    inoPullcord: old.inoPullcord ?? seedList(SKU.ecallInoPullcord, 150),
+  };
   // Older deals: billed monthly (as they were). SNF rate, bundle discount: absent = none (their totals don't change).
   capex.softwareBilling = capex.softwareBilling === 'upfront' ? 'upfront' : 'monthly';
   const commonArea = rest.commonArea ?? { setup: seedList(SKU.commonAreaSetup, 200), monthly: seedList(SKU.commonAreaMonthly, 50) };
-  return { ...rest, ecallDevices: devices, capex, commonArea, finish: normalizeFinish(rest.finish), ...sensorCreditOf(rest), ecallBilling: rest.ecallBilling === 'device' ? 'device' : 'room' };
+  return { ...rest, ecallDevices: devices, ecallCovers: normalizeCovers(rest.ecallCovers), capex, commonArea, finish: normalizeFinish(rest.finish), ...sensorCreditOf(rest), ecallBilling: rest.ecallBilling === 'device' ? 'device' : 'room' };
 }
 
-/** One additional E-Call device beyond the rooms (per-room billing): a Bluetooth button, or an Inovonics pull-cord. */
+/** One wall-mounted E-Call device on the deal's system (a Bluetooth wall button, an Inovonics pull-cord). */
 export function extraDevicePrice(k: Pick<Commercial, 'ecall' | 'ecallDevices'>): number {
-  const d = k.ecallDevices ?? { bleButton: 100, inoPendant: 160, inoPullcord: 150 };
-  return k.ecall === 'inovonics' ? d.inoPullcord : d.bleButton;
+  return devicePricesOf(k).wall;
 }
 
 /** Communities saved before the IL/AL/MC split had one bed count: it becomes AL. */

@@ -31,6 +31,12 @@ export interface Product {
   icon?: string | null;
   iconTint?: string | null;
   generic?: boolean;
+  /** E-Call items: the devices the price includes, per unit (a wearable and a wall-mounted device per bed). */
+  covers?: { wear: number; wall: number } | null;
+  /** The name customers see in proposals (tables, line items, quotes); unset: the item name. */
+  displayName?: string | null;
+  /** A shorter name for proposal unit price cards; unset: the item name. */
+  cardName?: string | null;
 }
 
 export type Billing = 'monthly' | 'once' | 'years';
@@ -88,10 +94,12 @@ export const SKU = {
   capexInovonicsRenewal: 'CAPEX-ECALL-INOVONICS-RENEWAL',
   // Extra or replacement E-Call devices, each: billed one-time beyond the rooms when E-Call is priced per room.
   ecallBleButton: 'ECALL-BLE-BUTTON',
+  ecallBleWearable: 'ECALL-BLE-WEARABLE',
   ecallInoPendant: 'ECALL-INOVONICS-PENDANT',
   ecallInoPullcord: 'ECALL-INOVONICS-PULLCORD',
   capexEcallInstallBle: 'CAPEX-ECALL-INSTALL-BLE',
   capexEcallInstallInovonics: 'CAPEX-ECALL-INSTALL-INOVONICS',
+  capexEcallTakeover: 'CAPEX-ECALL-TAKEOVER-INOVONICS',
   capexEcallDevice: 'CAPEX-ECALL-DEVICE',
   capexEcallSoftware: 'CAPEX-ECALL-SOFTWARE',
   capexEcallSoftwareUpfront: 'CAPEX-ECALL-SOFTWARE-UPFRONT',
@@ -121,11 +129,13 @@ export const SEED_PRODUCTS: Product[] = [
   { sku: SKU.capexSoftwareUpfront, name: 'Software and services, upfront', pricingModel: 'per_bed_once', list: 480, description: 'Per bed, one-time, when software is billed upfront (covers the 4-year ownership period).' },
   { sku: SKU.capexBleRenewal, name: 'E-Call (Bluetooth/WiFi) renewal', pricingModel: 'per_bed_once', list: 480, description: 'Every 4 years, per bed.' },
   { sku: SKU.capexInovonicsRenewal, name: 'Inovonics E-Call renewal', pricingModel: 'per_bed_once', list: 400, description: 'Every 3 years after the first 3-year contract, per bed.' },
-  { sku: SKU.capexEcallInstallBle, name: 'E-Call only installation (Bluetooth/WiFi)', pricingModel: 'per_bed_once', list: 240, description: 'Buying E-Call: per bed, installed, one-time (then E-Call software per bed per month).' },
-  { sku: SKU.capexEcallInstallInovonics, name: 'E-Call only installation (Inovonics)', pricingModel: 'per_bed_once', list: 480, description: 'Buying E-Call: per bed, installed, one-time (then E-Call software per bed per month).' },
-  { sku: SKU.ecallBleButton, name: 'Bluetooth wearable or wall button', pricingModel: 'per_unit_once', list: 100, description: 'Extra or replacement E-Call device, each, one-time.' },
-  { sku: SKU.ecallInoPendant, name: 'Inovonics pendant', pricingModel: 'per_unit_once', list: 160, description: 'Extra or replacement E-Call device, each, one-time.' },
-  { sku: SKU.ecallInoPullcord, name: 'Inovonics pull-cord station', pricingModel: 'per_unit_once', list: 150, description: 'Extra or replacement E-Call device, each, one-time.' },
+  { sku: SKU.capexEcallInstallBle, name: 'E-Call infrastructure and installation (Bluetooth/WiFi)', pricingModel: 'per_bed_once', list: 115, description: 'Buying E-Call: network, head end, install and onboarding, per bed, one-time. No devices: each is bought at its own price (then E-Call software per bed per month).' },
+  { sku: SKU.capexEcallInstallInovonics, name: 'E-Call infrastructure and installation (Inovonics)', pricingModel: 'per_bed_once', list: 170, description: 'Buying E-Call: network, head end, install and onboarding, per bed, one-time. No devices: each is bought at its own price (then E-Call software per bed per month).' },
+  { sku: SKU.capexEcallTakeover, name: 'Takeover of an existing Inovonics system', pricingModel: 'per_unit_once', list: 100, description: 'Buying Inovonics E-Call where the community already has an Inovonics system: per room, one-time, in place of the infrastructure and installation. No devices.' },
+  { sku: SKU.ecallBleWearable, name: 'Bluetooth wearable', pricingModel: 'per_unit_once', list: 75, description: 'E-Call device, each, one-time: additional on the subscription, or bought with E-Call (new or replacement).' },
+  { sku: SKU.ecallBleButton, name: 'Bluetooth wall button', pricingModel: 'per_unit_once', list: 75, description: 'E-Call device, each, one-time: additional on the subscription, or bought with E-Call (new or replacement).' },
+  { sku: SKU.ecallInoPendant, name: 'Inovonics pendant', pricingModel: 'per_unit_once', list: 150, description: 'E-Call device, each, one-time: additional on the subscription, or bought with E-Call (new or replacement).' },
+  { sku: SKU.ecallInoPullcord, name: 'Inovonics pull-cord station', pricingModel: 'per_unit_once', list: 150, description: 'E-Call device, each, one-time: additional on the subscription, or bought with E-Call (new or replacement).' },
   { sku: SKU.capexEcallDevice, name: 'E-Call device', pricingModel: 'per_unit_once', list: 150, description: 'Each pendant or pull-cord, one-time.' },
   { sku: SKU.capexEcallSoftware, name: 'E-Call software', pricingModel: 'per_bed_month', list: 5, description: 'E-Call only beds, per bed per month (Bluetooth and Inovonics), when software is billed monthly.' },
   { sku: SKU.capexEcallSoftwareUpfront, name: 'E-Call software, upfront', pricingModel: 'per_bed_once', list: 240, description: 'E-Call only beds, per bed, one-time, when software is billed upfront (4 years).' },
@@ -140,8 +150,10 @@ export const productGroup = (sku: string): 'subscription' | 'capex' | 'finish' =
 /** List prices keyed by SKU, as the app reads them. */
 export type PriceBook = Record<string, Product>;
 
-export function priceBook(products: Product[] = SEED_PRODUCTS): PriceBook {
-  return Object.fromEntries(products.map((p) => [p.sku, p]));
+export function priceBook(products?: Product[]): PriceBook {
+  // The built-in items alone: with their standard proposal names.
+  const list = products ?? SEED_PRODUCTS.map((p) => (PROPOSAL_NAME_DEFAULTS[p.sku] ? { ...p, displayName: PROPOSAL_NAME_DEFAULTS[p.sku].display, cardName: PROPOSAL_NAME_DEFAULTS[p.sku].card } : p));
+  return Object.fromEntries(list.map((p) => [p.sku, p]));
 }
 
 /** Pricing policy (US). Rules, not prices — change here and in the tests together. */
@@ -165,8 +177,8 @@ export const POLICY = {
 export const BUILTIN_DETAILS: Record<string, { billing: Billing; everyYears?: number; per: PerUnit }> = Object.fromEntries(
   SEED_PRODUCTS.filter((p) => p.pricingModel !== 'multiplier').map((p) => {
     const sensor = [SKU.sensor, SKU.capexSensor, SKU.commonAreaSetup, SKU.commonAreaMonthly].includes(p.sku as never);
-    const device = [SKU.ecallBleButton, SKU.ecallInoPendant, SKU.ecallInoPullcord, SKU.capexEcallDevice].includes(p.sku as never);
-    const room = p.sku.startsWith('FINISH-');
+    const device = [SKU.ecallBleButton, SKU.ecallBleWearable, SKU.ecallInoPendant, SKU.ecallInoPullcord, SKU.capexEcallDevice].includes(p.sku as never);
+    const room = p.sku.startsWith('FINISH-') || p.sku === SKU.capexEcallTakeover;
     const years = p.sku === SKU.capexBleRenewal ? POLICY.capexBleRenewalYears : p.sku === SKU.capexInovonicsRenewal ? POLICY.capexInovonicsRenewalYears : undefined;
     const billing: Billing = years ? 'years' : billingOf(p);
     return [p.sku, { billing, ...(years ? { everyYears: years } : {}), per: sensor ? 'sensor' : device ? 'device' : room ? 'room' : 'bed' }];
@@ -194,3 +206,45 @@ export const GENERIC_SEED: Array<Required<Pick<Product, 'sku' | 'name' | 'pricin
 
 /** Built-in items (the pricing rules are written around them) can't be deleted; items added in the price book can. */
 export const deletableItem = (sku: string) => !BUILTIN_DETAILS[sku] && !SEED_PRODUCTS.some((p) => p.sku === sku);
+
+/** The E-Call items that say which devices their price includes, and what they include out of the box. */
+export const COVER_DEFAULTS: Record<string, { wear: number; wall: number }> = {
+  [SKU.ecallBle]: { wear: 1, wall: 1 },
+  [SKU.ecallInovonics]: { wear: 1, wall: 1 },
+  [SKU.capexBaseBle]: { wear: 1, wall: 1 },
+  [SKU.capexBaseInovonics]: { wear: 1, wall: 1 },
+  [SKU.capexEcallInstallBle]: { wear: 0, wall: 0 },
+  [SKU.capexEcallInstallInovonics]: { wear: 0, wall: 0 },
+  [SKU.capexEcallTakeover]: { wear: 0, wall: 0 },
+};
+/** An E-Call item's devices (its own setting, else the default). */
+export const coversOf = (p: Pick<Product, 'sku' | 'covers'> | undefined, sku: string) => p?.covers ?? COVER_DEFAULTS[sku] ?? null;
+
+/** Proposal names for built-in items: today's proposal wording, filled in once (a name someone clears stays cleared). */
+export const PROPOSAL_NAME_DEFAULTS: Record<string, { display: string; card: string | null }> = {
+  'TETON-PLATFORM': { display: 'Resident Monitoring subscription', card: null },
+  'ECALL-BLE': { display: 'E-Call', card: null },
+  'ECALL-INOVONICS': { display: 'E-Call', card: null },
+  'TETON-INSTALL': { display: 'Installation', card: 'Installation' },
+  'SENSOR-ADDITIONAL': { display: 'Additional Sensors', card: 'Additional Sensors' },
+  'COMMON-AREA-SETUP': { display: 'Common-area setup', card: null },
+  'COMMON-AREA-MONTHLY': { display: 'Common-area sensors', card: null },
+  'ECALL-BLE-WEARABLE': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-BLE-BUTTON': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-INOVONICS-PENDANT': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-INOVONICS-PULLCORD': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'CAPEX-BASE': { display: 'Base packages', card: 'Base package' },
+  'CAPEX-BASE-ECALL-BLE': { display: 'Base packages + E-Call', card: 'Base package + E-Call' },
+  'CAPEX-BASE-ECALL-INOVONICS': { display: 'Base packages + E-Call', card: 'Base package + E-Call' },
+  'CAPEX-SENSOR': { display: 'Additional Sensors', card: 'Additional sensors' },
+  'CAPEX-SOFTWARE': { display: 'Software & services', card: 'Software & services' },
+  'CAPEX-SOFTWARE-UPFRONT': { display: 'Software & services', card: 'Software & services' },
+  'CAPEX-ECALL-INSTALL-BLE': { display: 'E-Call infrastructure & installation', card: 'E-Call infrastructure & installation' },
+  'CAPEX-ECALL-INSTALL-INOVONICS': { display: 'E-Call infrastructure & installation', card: 'E-Call infrastructure & installation' },
+  'CAPEX-ECALL-TAKEOVER-INOVONICS': { display: 'Inovonics takeover', card: 'Inovonics takeover' },
+  'CAPEX-ECALL-SOFTWARE': { display: 'E-Call software', card: 'E-Call software' },
+  'CAPEX-ECALL-SOFTWARE-UPFRONT': { display: 'E-Call software', card: 'E-Call software' },
+  'CAPEX-ECALL-DEVICE': { display: 'E-Call devices', card: 'E-Call devices' },
+  'CAPEX-ECALL-BLE-RENEWAL': { display: 'E-Call renewals', card: null },
+  'CAPEX-ECALL-INOVONICS-RENEWAL': { display: 'E-Call renewals', card: null },
+};

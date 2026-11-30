@@ -40,7 +40,9 @@ describe('the official sheet’s prices', () => {
   it('seeds the new products and the changed prices', () => {
     const list = (sku: string) => SEED_PRODUCTS.find((p) => p.sku === sku)?.list;
     expect([list(SKU.snf), list(SKU.bundleBle), list(SKU.bundleInovonics), list(SKU.commonAreaSetup), list(SKU.commonAreaMonthly)]).toEqual([49, 105, 110, 200, 50]);
-    expect([list(SKU.capexBase), list(SKU.capexEcallInstallBle), list(SKU.capexSoftwareUpfront), list(SKU.capexEcallSoftwareUpfront)]).toEqual([4570, 240, 480, 240]);
+    expect([list(SKU.capexBase), list(SKU.capexEcallInstallBle), list(SKU.capexSoftwareUpfront), list(SKU.capexEcallSoftwareUpfront)]).toEqual([4570, 115, 480, 240]);
+    // E-Call from the Commercial Overview: installation, takeover, and one price per device on each system.
+    expect([list(SKU.capexEcallInstallInovonics), list(SKU.capexEcallTakeover), list(SKU.ecallBleWearable), list(SKU.ecallBleButton), list(SKU.ecallInoPendant), list(SKU.ecallInoPullcord)]).toEqual([170, 100, 75, 75, 150, 150]);
     expect(bundleDiscountFrom(book)).toEqual({ ble: 4, inovonics: 4 });
   });
 });

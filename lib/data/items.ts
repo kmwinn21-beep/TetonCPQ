@@ -6,6 +6,8 @@
  * Whenever a generic item changes, the line-up's copy of it is refreshed as a new line-up version (new deals use
  * it; open deals show "Update this deal"), so a deal always prices with the version it was built with.
  */
+import { COVER_DEFAULTS, coversOf } from '@/lib/pricing/catalog';
+import { normalizeCover } from '@/lib/quote/roomTypes';
 import { PACK_IDS, TINT_IDS, TINTS, packIcon } from '@/lib/resources/iconPack';
 import type { Client } from '@libsql/client';
 import { BUILTIN_DETAILS, COUNT_BASES, deletableItem, pricingModelFor, type Billing, type CountBasis, type PerUnit, type PilotRule } from '@/lib/pricing/catalog';
@@ -179,6 +181,11 @@ export interface DetailsPatch {
   description?: unknown;
   /** Built-in items in CONVERTIBLE: true = priced from these details from now on; false = back to built-in rules. */
   generic?: unknown;
+  /** E-Call items (COVER_DEFAULTS): the devices the price includes per unit, { wear, wall }. */
+  covers?: unknown;
+  /** Proposal display name and card name (empty: the item name). Any item, built-in ones too. */
+  displayName?: unknown;
+  cardName?: unknown;
 }
 
 /** Edit an item's details. Built-in items: wording and description, or switching a convertible one (see CONVERTIBLE). */
@@ -220,6 +227,20 @@ export async function updateItemDetails(db: Client, sku: string, p: DetailsPatch
   set('sub', 'group', cur.sub ?? null, d.sub);
   set('description', 'description', cur.description, d.description);
   if (generic !== !!cur.generic) changes.push(['generic', 'priced by', cur.generic ? 1 : 0, generic ? 1 : 0]);
+  for (const [key, col, label] of [['displayName', 'display_name', 'display name'], ['cardName', 'card_name', 'card name']] as const) {
+    if (p[key] === undefined) continue;
+    const v = p[key] == null ? '' : String(p[key]).replace(/\s+/g, ' ').trim();
+    if (v.length > 80) throw bad('Keep the name to 80 characters');
+    const was = (key === 'displayName' ? cur.displayName : cur.cardName) ?? null;
+    // Cleared: '' (not NULL), so the standard wording isn't filled back in.
+    if ((was ?? '') !== v) changes.push([col, label, was, v]);
+  }
+  if (p.covers !== undefined) {
+    if (!COVER_DEFAULTS[sku]) throw bad('Only E-Call items say which devices their price includes.');
+    const was = JSON.stringify(coversOf(cur, sku));
+    const next = JSON.stringify(normalizeCover(p.covers, COVER_DEFAULTS[sku]));
+    if (was !== next) changes.push(['covers', 'devices included', was, next]);
+  }
   // Back to built-in rules: its built-in billing again (its other details are left as they were, unused).
   if (p.generic === false && BUILTIN_DETAILS[sku]) set('billing', 'billing', d.billing ?? cur.billing ?? null, BUILTIN_DETAILS[sku].billing);
   if (changes.length) {

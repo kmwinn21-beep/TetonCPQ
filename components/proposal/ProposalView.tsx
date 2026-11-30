@@ -5,14 +5,13 @@
  * the saved version or, while a rep is changing inputs, from a preview of it.
  */
 import { isEcallOnlyDeal } from '@/lib/quote/draft';
+import { mixOf, viewsOf } from '@/lib/proposal/offer';
 import { onePagerInfo } from '@/lib/proposal/onePager';
 import type { PriceLine } from '@/lib/pricing/lines';
 import type { Product } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
-import { ProposalDocument, type ProposalProps } from './ProposalDocument';
-import { BusinessCaseDocument } from './BusinessCase';
-import { useProposalText } from './EditableText';
+import { BusinessCaseDocument, type BcProps } from './BusinessCase';
 import { ProposalToolbar, type SentRecord } from './ProposalToolbar';
 import { RemovedPanel } from './ProposalSections';
 import { WhatIfWorkspace } from './WhatIf';
@@ -67,6 +66,7 @@ export function ProposalView(p: {
             bothPricing={data.draft.presentation === 'both'}
             ecallOnly={isEcallOnlyDeal(data.draft)}
             onePagers={onePagerInfo(data.draft)}
+            mix={{ own: mixOf(data.draft), views: viewsOf(data.draft) }}
           />
           <div className="proposal-doc relative max-w-[8.5in] mx-auto">
             {/* Removed sections and figures, to add back: beside the page on wide screens, above it otherwise. */}
@@ -83,8 +83,7 @@ export function ProposalView(p: {
   );
 }
 
-/** The proposal in the format chosen for this version: standard, or business case. */
-export function DocumentInFormat(props: ProposalProps) {
-  const { layout } = useProposalText();
-  return layout.format === 'businessCase' ? <BusinessCaseDocument {...props} /> : <ProposalDocument {...props} />;
+/** The proposal: the business case. */
+export function DocumentInFormat(props: BcProps) {
+  return <BusinessCaseDocument {...props} />;
 }

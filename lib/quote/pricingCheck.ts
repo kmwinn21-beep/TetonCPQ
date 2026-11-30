@@ -15,8 +15,9 @@ import { subscriptionTotals } from '@/lib/model';
 import { basePackageRows, renewalsWithin, sensorRows, type CapexResult } from '@/lib/pricing/capex';
 import { COUNT_LABEL, POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { bedsByCare, extraDevicePrice, scopeOf, type QuoteDraft } from './draft';
-import { ecallBilled, pendantScope } from './roomTypes';
+import { bedsByCare, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
+import { devicePricesOf } from './devicePrices';
+import { deviceNames, ecallUnits, extrasTotal, pendantScope } from './roomTypes';
 
 export type CheckProduct = 'subscription' | 'ecall' | 'capex';
 /** Formula pieces: text, or a value from this deal (shown highlighted). */
@@ -132,7 +133,10 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const cents = (n: number) => money(n, !Number.isInteger(n));
   const cf = out.cashFlow;
   const perRoom = k.ecallBilling !== 'device';
-  const unitWord = perRoom ? 'room' : 'device';
+  const unitWord = perRoom ? 'bed' : 'device set';
+  const cover = subscriptionCover(k);
+  const devName = deviceNames(k.ecall);
+  const devPrice = devicePricesOf(k);
   const names = inputs.communities.map((c) => c.name);
 
   // ---- Inputs, next to the price book
@@ -140,7 +144,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const inRows: CheckInputRow[] = [];
   // Built-in items the deal's line-up takes away (or prices from their own details) aren't shown as built-in prices.
   const removed = removedRoles(draft.lineup);
-  const KEY_ROLE: Record<string, RoleId> = { platform: 'platform', install: 'install', sensor: 'sensor', snf: 'snf', caSetup: 'commonAreaSetup', caMonthly: 'commonAreaMonthly', ecall: 'ecallFee', bundle: 'bundle', ecallDevice: 'ecallDevice', cxBase: 'capexBase', cxBaseEc: 'capexBaseEcall', cxSensor: 'capexSensor', cxSoftware: 'capexSoftware', cxSoftwareUp: 'capexSoftwareUpfront', cxRenewal: 'capexRenewal', cxEo: 'capexEcallInstall', cxEoSw: 'capexEcallSoftware', cxEoSwUp: 'capexEcallSoftwareUpfront' };
+  const KEY_ROLE: Record<string, RoleId> = { platform: 'platform', install: 'install', sensor: 'sensor', snf: 'snf', caSetup: 'commonAreaSetup', caMonthly: 'commonAreaMonthly', ecall: 'ecallFee', bundle: 'bundle', ecallDevice: 'ecallDevice', ecallDeviceWall: 'ecallDevice', cxBase: 'capexBase', cxBaseEc: 'capexBaseEcall', cxSensor: 'capexSensor', cxSoftware: 'capexSoftware', cxSoftwareUp: 'capexSoftwareUpfront', cxRenewal: 'capexRenewal', cxEo: 'capexEcallInstall', cxEoSw: 'capexEcallSoftware', cxEoSwUp: 'capexEcallSoftwareUpfront' };
   const price = (key: string, label: string, product: CheckInputRow['product'], deal: number | null | undefined, bookVal: number | undefined | null, fmt = cents) => {
     if (deal == null) return;
     if (removed.size && KEY_ROLE[key] && isRemoved(removed, KEY_ROLE[key])) return;
@@ -173,7 +177,8 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
     }
   }
   if (ecallOn) {
-    inRows.push({ key: 'ecallBilling', label: 'E-Call billing', product: 'ecall', deal: perRoom ? 'Per room / mo' : 'Per device / mo', book: null, differs: false });
+    inRows.push({ key: 'ecallBilling', label: 'E-Call billing', product: 'ecall', deal: perRoom ? 'Per bed / mo' : 'Per device set / mo', book: null, differs: false });
+    inRows.push({ key: 'ecallCovers', label: 'Devices each bed covers', product: 'ecall', deal: `${cover.wear} ${cover.wear === 1 ? devName.wearOne : devName.wear.toLowerCase()} + ${cover.wall} ${cover.wall === 1 ? devName.wallOne : devName.wall.toLowerCase()}`, book: null, differs: false });
     price('ecall', `E-Call (${sys}) per ${unitWord} / month`, 'ecall', k.ecallRate, list(k.ecall === 'inovonics' ? SKU.ecallInovonics : SKU.ecallBle));
     if (anyMonitoring) {
       const disc = k.bundleDiscount?.[k.ecall === 'inovonics' ? 'inovonics' : 'ble'];
@@ -182,7 +187,8 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
       if (disc == null) inRows.push({ key: 'bundle', label: `Teton One + E-Call (${sys}) bundle discount per bed / month`, product: 'ecall', deal: 'None (older deal)', book: bookDisc == null ? '—' : cents(bookDisc), differs: !!bookDisc });
       else price('bundle', `Teton One + E-Call (${sys}) bundle discount per bed / month`, 'ecall', disc, bookDisc);
     }
-    if (perRoom) price('ecallDevice', `Additional device (${k.ecall === 'inovonics' ? 'pull-cord' : 'button'}), each`, 'ecall', extraDevicePrice(k), list(k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton));
+    price('ecallDevice', `Additional ${devName.wearOne}, each`, 'ecall', devPrice.wear, list(k.ecall === 'inovonics' ? SKU.ecallInoPendant : SKU.ecallBleWearable));
+    price('ecallDeviceWall', `Additional ${devName.wallOne}, each`, 'ecall', devPrice.wall, list(k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton));
     if (anyPilot) inRows.push({ key: 'ecallPilot', label: `E-Call pilot rate per ${unitWord} / month`, product: 'ecall', deal: cents(k.ecallPilotRate), book: '—', differs: false });
     if (anyEcallOnly) inRows.push({ key: 'ecallInstall', label: 'E-Call installation per bed (E-Call only)', product: 'ecall', deal: cents(Number(k.ecallInstallRate) || 0), book: '—', differs: false });
   }
@@ -199,7 +205,8 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
     if (conv > 0) inRows.push({ key: 'cxConv', label: 'Equipment: conversion credit per bed and sensor (pilot sites)', product: 'capex', deal: cents(conv), book: '—', differs: false });
   }
   if (anyEcallOnly) {
-    price('cxEo', `Equipment: E-Call only per bed (${sys})`, 'capex', k.ecall === 'inovonics' ? p.ecallInstallInovonics : p.ecallInstallBle, list(k.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle));
+    if (k.ecall === 'inovonics' && p.ecallExisting) price('cxEo', 'Equipment: takeover of an existing Inovonics system, per room (E-Call only)', 'capex', p.ecallTakeover ?? 100, list(SKU.capexEcallTakeover));
+    else price('cxEo', `Equipment: E-Call infrastructure and installation per bed (${sys}, E-Call only)`, 'capex', k.ecall === 'inovonics' ? p.ecallInstallInovonics : p.ecallInstallBle, list(k.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle));
     if (p.softwareBilling === 'upfront') price('cxEoSwUp', 'Equipment: E-Call software per bed, upfront', 'capex', p.ecallSoftwareUpfront ?? 240, list(SKU.capexEcallSoftwareUpfront));
     else price('cxEoSw', 'Equipment: E-Call software per bed / month', 'capex', p.ecallSoftware ?? 5, list(SKU.capexEcallSoftware));
   }
@@ -232,7 +239,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
       billedBeds: c?.units ?? 0,
       sensors: c?.additionalSensors ?? 0,
       devices: ps.plan,
-      ...((b) => ({ ecallUnits: b.monthly, extraDevices: b.extra }))(ecallBilled(ps, k.ecallBilling)),
+      ...((b) => ({ ecallUnits: b.monthly, extraDevices: extrasTotal(b.extra) }))(ecallUnits(ps, k.ecallBilling, cover)),
       contingency: ps.total - ps.plan,
       areas: ps.areas,
     };
@@ -295,51 +302,47 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   if (ecallOn && (ecLines.length || scope.some((s) => s.devices > 0))) {
     const devRows: CheckRow[] = [];
     const devTotal = sum(scope.map((s) => s.devices));
+    const tot = { wear: 0, wall: 0, areaDev: 0, beds: 0, areas: 0, units: 0, exWear: 0, exWall: 0 };
     draft.communities.forEach((dc, i) => {
       const ps = pendantScope(dc, ecallOn);
       if (ps.plan <= 0) return;
-      const b = ecallBilled(ps, k.ecallBilling);
+      const u = ecallUnits(ps, k.ecallBilling, cover);
+      Object.assign(tot, { wear: tot.wear + ps.roomPendants, wall: tot.wall + ps.roomWall, areaDev: tot.areaDev + ps.areaPendants, beds: tot.beds + ps.residents, areas: tot.areas + ps.areas, units: tot.units + u.monthly, exWear: tot.exWear + u.extra.wear, exWall: tot.exWall + u.extra.wall });
       const cont = ps.total > ps.plan ? [` (contingency +${count(ps.total - ps.plan)} not billed)`] : [];
       devRows.push({
         key: `ec.dev.c${i}`,
-        label: perRoom ? 'Devices' : 'Devices billed',
+        label: 'Devices',
         community: scope[i].name,
-        formula: ['room devices + common-area devices = ', { v: count(ps.roomPendants) }, ' + ', { v: count(ps.areaPendants) }, ...cont],
+        formula: [`${devName.wear.toLowerCase()} + ${devName.wall.toLowerCase()} in rooms + common-area devices = `, { v: count(ps.roomPendants) }, ' + ', { v: count(ps.roomWall) }, ' + ', { v: count(ps.areaPendants) }, ...cont],
         result: ps.plan,
         unit: 'count',
         alsoOn: 'Scope page',
       });
-      if (perRoom) {
-        devRows.push({ key: `ec.rooms.c${i}`, label: 'Rooms billed monthly', community: scope[i].name, formula: ['residents in rooms with E-Call + common areas with devices = ', { v: count(ps.residents) }, ' + ', { v: count(ps.areas) }], result: b.monthly, unit: 'count' });
-        devRows.push({ key: `ec.extra.c${i}`, label: 'Additional devices (one-time)', community: scope[i].name, formula: ['devices − rooms billed = ', { v: count(ps.plan) }, ' − ', { v: count(b.monthly) }], result: b.extra, unit: 'count' });
-      }
+      devRows.push({ key: `ec.rooms.c${i}`, label: perRoom ? 'Beds billed monthly' : 'Device sets billed monthly', community: scope[i].name, formula: perRoom ? ['residents in rooms with E-Call + common areas with devices = ', { v: count(ps.residents) }, ' + ', { v: count(ps.areas) }] : [`room devices ÷ ${cover.wear + cover.wall} (rounded up) + common areas = `, { v: count(u.monthly - ps.areas) }, ' + ', { v: count(ps.areas) }], result: u.monthly, unit: 'count' });
+      devRows.push({ key: `ec.extra.c${i}`, label: `Additional ${devName.wear.toLowerCase()} (one-time)`, community: scope[i].name, formula: [`${devName.wear.toLowerCase()} − covered (${cover.wear} each) = `, { v: count(ps.roomPendants) }, ' − ', { v: count(ps.roomPendants - u.extra.wear) }], result: u.extra.wear, unit: 'count' });
+      devRows.push({ key: `ec.extraw.c${i}`, label: `Additional ${devName.wall.toLowerCase()} (one-time)`, community: scope[i].name, formula: [`${devName.wall.toLowerCase()} − covered (${cover.wall} each) + common-area devices (always additional) = `, { v: count(u.extra.wall - ps.areaPendants) }, ' + ', { v: count(ps.areaPendants) }], result: u.extra.wall, unit: 'count' });
     });
     const withDev = scope.filter((s) => s.devices > 0);
-    devRows.unshift({
-      key: 'ec.dev',
-      label: perRoom ? 'Devices' : 'Devices billed',
-      community: null,
-      formula: withDev.length > 1 ? ['Σ communities = ', ...withDev.flatMap((s, j) => (j ? [' + ', { v: count(s.devices) }] : [{ v: count(s.devices) }]))] : ['room devices + common-area devices (before the contingency)'],
-      result: devTotal,
-      unit: 'count',
-      alsoOn: 'Scope page',
-    });
-    if (perRoom) {
-      const rooms = sum(scope.map((s) => s.ecallUnits));
-      const extra = sum(scope.map((s) => s.extraDevices));
-      const rs = sum(draft.communities.map((dc) => pendantScope(dc, ecallOn).residents));
-      const as = sum(draft.communities.map((dc) => pendantScope(dc, ecallOn).areas));
-      devRows.splice(1, 0,
-        { key: 'ec.rooms', label: 'Rooms billed monthly', community: null, formula: ['residents in rooms with E-Call + common areas with devices = ', { v: count(rs) }, ' + ', { v: count(as) }], result: rooms, unit: 'count' },
-        { key: 'ec.extra', label: 'Additional devices (one-time)', community: null, formula: ['devices − rooms billed = ', { v: count(devTotal) }, ' − ', { v: count(rooms) }], result: extra, unit: 'count' },
-      );
-    }
+    devRows.unshift(
+      {
+        key: 'ec.dev',
+        label: 'Devices',
+        community: null,
+        formula: withDev.length > 1 ? ['Σ communities = ', ...withDev.flatMap((s, j) => (j ? [' + ', { v: count(s.devices) }] : [{ v: count(s.devices) }]))] : [`${devName.wear.toLowerCase()} + ${devName.wall.toLowerCase()} + common-area devices (before the contingency) = `, { v: count(tot.wear) }, ' + ', { v: count(tot.wall) }, ' + ', { v: count(tot.areaDev) }],
+        result: devTotal,
+        unit: 'count',
+        alsoOn: 'Scope page',
+      },
+      { key: 'ec.rooms', label: perRoom ? 'Beds billed monthly' : 'Device sets billed monthly', community: null, formula: perRoom ? ['residents in rooms with E-Call + common areas with devices = ', { v: count(tot.beds) }, ' + ', { v: count(tot.areas) }] : ['Σ communities'], result: tot.units, unit: 'count' },
+      { key: 'ec.extra', label: `Additional ${devName.wear.toLowerCase()} (one-time)`, community: null, formula: [`beyond ${cover.wear} per bed × `, { v: cents(devPrice.wear) }], result: tot.exWear, unit: 'count' },
+      { key: 'ec.extraw', label: `Additional ${devName.wall.toLowerCase()} (one-time)`, community: null, formula: [`beyond ${cover.wall} per bed, plus every common-area device × `, { v: cents(devPrice.wall) }], result: tot.exWall, unit: 'count' },
+    );
     groups.push({
       key: 'ecall',
       title: sys,
       note: perRoom
-        ? 'Per room, per month (each common area with devices counts as a room) · devices beyond the rooms are one-time'
-        : 'Per device, per month · devices = pendants / pull-cords in rooms and common areas',
+        ? `Per bed, per month (each common area with devices counts as one) · each bed covers ${cover.wear} ${devName.wearOne} + ${cover.wall} ${devName.wallOne}; beyond that, and common-area devices, one-time`
+        : `Per device set (${cover.wear + cover.wall} devices), per month · beyond the sets, and common-area devices, one-time`,
       rows: [...devRows, ...lineRows(ecLines, 'ec'), ...(ecLines.length ? subtotals(ecLines, 'ec', `E-Call over pilot + ${POLICY.serviceTermMonths} months`, 'Investment page') : [])],
     });
   }
@@ -380,15 +383,15 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
     });
   }
   if (capex.ecallDevices) {
-    const each = Math.max(0, Number(p.ecallDevice) || 0);
+    const sp = capex.communities.reduce((t, c) => ({ wear: t.wear + (c.ecallDeviceSplit?.wear ?? 0), wall: t.wall + (c.ecallDeviceSplit?.wall ?? 0) }), { wear: 0, wall: 0 });
+    const pr = Number(p.ecallDevice) === 0 ? { wear: 0, wall: 0 } : devPrice;
     cx.push({
       key: 'cx.ecallDevices',
-      label: 'Extra E-Call devices',
+      label: 'E-Call devices bought',
       community: null,
-      formula: ['devices beyond one per room or common area × price = ', { v: count(capex.ecallDevices) }, ' × ', { v: cents(each) }],
+      formula: [`${devName.wear.toLowerCase()} × price + ${devName.wall.toLowerCase()} × price = `, { v: count(sp.wear) }, ' × ', { v: cents(pr.wear) }, ' + ', { v: count(sp.wall) }, ' × ', { v: cents(pr.wall) }, ' (beyond what each base package + E-Call includes; every device in E-Call-only rooms and common areas)'],
       result: capex.ecallDeviceCost ?? 0,
       unit: 'usd',
-      calc: { qty: capex.ecallDevices, unit: each },
     });
   }
   capex.communities.forEach((c, i) => {
@@ -399,17 +402,17 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
       label: 'Equipment',
       community: c.name,
       formula: [
-        ...parts.flatMap((pt, j) => [...(j ? [' + '] : []), { v: count(pt.beds) }, ' × ', { v: cents(pt.perBed) }] as Piece[]),
+        ...parts.flatMap((pt, j) => [...(j ? [' + '] : []), ...(pt.takeover ? [{ v: count(pt.takeover.rooms) }, ' rooms (takeover) × ', { v: cents(pt.takeover.perRoom) }] : [{ v: count(pt.beds) }, ' × ', { v: cents(pt.perBed) }])] as Piece[]),
         ...(c.sensors > 0 ? [parts.length ? ' + ' : '', { v: count(c.sensors) }, ' sensors × ', { v: cents(c.sensorPrice ?? p.sensorPrice) }] : []),
         ...(c.items ?? []).filter((x) => x.billing !== 'monthly').flatMap((x) => [' + ', { v: count(x.qty) }, ` × ${x.name} `, { v: cents(x.perUnit) }] as Piece[]),
-        ...(c.ecallDevices ? [' + ', { v: count(c.ecallDevices) }, ' extra E-Call devices × ', { v: cents(Math.max(0, Number(p.ecallDevice) || 0)) }] as Piece[] : []),
+        ...(c.ecallDeviceSplit ? [' + ', { v: count(c.ecallDeviceSplit.wear) }, ` ${devName.wear.toLowerCase()} × `, { v: cents(c.ecallDeviceSplit.wearPrice) }, ' + ', { v: count(c.ecallDeviceSplit.wall) }, ` ${devName.wall.toLowerCase()} × `, { v: cents(c.ecallDeviceSplit.wallPrice) }] as Piece[] : []),
       ],
       result: c.equipment,
       unit: 'usd',
     });
   });
   const itemsOnce = sum((capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => x.total));
-  const eqParts: Array<[string, number]> = [['base packages + E-Call units', capex.basePackages], ['sensors', capex.sensorCost], ...(itemsOnce ? [['one-time items', itemsOnce] as [string, number]] : []), ...(capex.ecallDeviceCost ? [['extra E-Call devices', capex.ecallDeviceCost] as [string, number]] : [])];
+  const eqParts: Array<[string, number]> = [['base packages + E-Call units', capex.basePackages], ['sensors', capex.sensorCost], ...(itemsOnce ? [['one-time items', itemsOnce] as [string, number]] : []), ...(capex.ecallDeviceCost ? [['E-Call devices', capex.ecallDeviceCost] as [string, number]] : [])];
   cx.push({ key: 'cx.equipment', label: 'One-time equipment', community: null, formula: [eqParts.map((x) => x[0]).join(' + ') + ' = ', ...eqParts.flatMap((x, j) => (j ? [' + ', { v: money(x[1]) }] : [{ v: money(x[1]) }]))], result: capex.equipment, unit: 'usd', total: true, alsoOn: 'Investment page' });
   const mon = sum(draft.communities.map((dc) => scopeOf(dc, ecallOn).monitored));
   const eo = sum(draft.communities.map((dc) => scopeOf(dc, ecallOn).ecallOnly));

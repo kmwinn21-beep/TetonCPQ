@@ -38,7 +38,7 @@ describe('price lines', () => {
     });
   });
 
-  it('bills E-Call per device (rooms and common areas, before the contingency) and still adds up to the cash flow', () => {
+  it('bills E-Call per device set (a bed’s 2 devices) plus common areas, and still adds up to the cash flow', () => {
     const d = draft();
     d.schedule.horizonMonths = 60;
     d.commercial.ecallPilotRate = 3;
@@ -50,13 +50,15 @@ describe('price lines', () => {
     const inputs = toModelInputs(d);
     const r = runModel(inputs);
     const lines = buildPriceLines(d, inputs, book);
-    // One device per E-Call bed (no room types here) plus the common areas' devices: 100 + 6, and 80 + 2 × 2.
+    // A wearable and a wall device per E-Call bed (no room types here), billed in sets of 2, plus each common area
+    // with devices: 100 + 6, and 80 + 2 (the common areas' devices are one-time additional devices).
     const ecallLines = lines.filter((l) => l.description.startsWith('E-Call') && l.billing === 'monthly');
     expect(ecallLines.map((l) => [l.communityPosition, l.description, l.qty, l.unitNet])).toEqual([
-      [0, 'E-Call — pilot, per device', 106, 3],
-      [0, 'E-Call (Bluetooth), per device', 106, d.commercial.ecallRate],
-      [1, 'E-Call (Bluetooth), per device', 84, d.commercial.ecallRate],
+      [0, 'E-Call — pilot, per 2-device set', 106, 3],
+      [0, 'E-Call (Bluetooth), per 2-device set', 106, d.commercial.ecallRate],
+      [1, 'E-Call (Bluetooth), per 2-device set', 82, d.commercial.ecallRate],
     ]);
+    expect(lines.filter((l) => l.description.startsWith('Additional E-Call devices')).map((l) => [l.communityPosition, l.qty])).toEqual([[0, 6], [1, 4]]);
     r.cashFlow.communities.forEach((cc, i) => {
       const monthly = lines.filter((l) => l.communityPosition === i && l.billing === 'monthly').reduce((s, l) => s + lineTotal(l), 0);
       const billed = cc.fees.slice(cc.goLiveMonth - 1, cc.firstPostPilotMonth - 1 + 36).reduce((s, x) => s + x, 0);
@@ -64,21 +66,22 @@ describe('price lines', () => {
     });
   });
 
-  it('bills E-Call per room (common areas count as rooms); devices beyond the rooms are one-time, at pilot completion with the credit', () => {
+  it('bills E-Call per bed (common areas count as one each); devices beyond what a bed covers, and common area devices, are one-time, at pilot completion with the credit', () => {
     const d = draft();
     d.schedule.horizonMonths = 60;
     d.commercial.ecallBilling = 'room';
     d.commercial.installCreditPct = 0.5;
-    // 100 rooms, 6 bathrooms with 1 pull-cord, 2 activity rooms with 2 each: 108 rooms billed, 110 devices → 2 extra.
+    // 100 beds (each covers a wearable and a wall button), 6 bathrooms with 1 device, 2 activity rooms with 2 each:
+    // 108 billed monthly, and the 10 common area devices are additional.
     d.communities[0].commonAreas = [{ id: 'a', name: 'Bath', kind: 'bathroom', count: 6, pendants: 1 }, { id: 'c', name: 'Activity', kind: 'activity', count: 2, pendants: 2 }, { id: 'b', name: 'Dining', kind: 'dining', count: 1, pendants: 0 }];
     const inputs = toModelInputs(d);
     const r = runModel(inputs);
     const lines = buildPriceLines(d, inputs, book).filter((l) => l.communityPosition === 0);
-    expect(lines.find((l) => l.description === 'E-Call (Bluetooth), per room')!.qty).toBe(108);
+    expect(lines.find((l) => l.description === 'E-Call (Bluetooth), per bed')!.qty).toBe(108);
     const extra = lines.find((l) => l.description.startsWith('Additional E-Call devices'))!;
-    expect([extra.qty, extra.unitNet, extra.sku]).toEqual([2, 100, 'ECALL-BLE-BUTTON']);
+    expect([extra.qty, extra.unitNet, extra.sku, extra.description]).toEqual([10, 75, 'ECALL-BLE-BUTTON', 'Additional E-Call devices (wall buttons)']);
     const credit = lines.find((l) => l.description.startsWith('Device credit'))!;
-    expect([credit.qty, credit.unitNet]).toEqual([2, -50]);
+    expect([credit.qty, credit.unitNet]).toEqual([10, -37.5]);
     // One-time charges at a pilot site: at pilot completion, matching the cash flow.
     const cc = r.cashFlow.communities[0];
     expect(cc.oneTimeMonth).toBe(cc.firstPostPilotMonth);
@@ -87,7 +90,7 @@ describe('price lines', () => {
     const oneTime = lines.filter((l) => l.billing === 'one_time').reduce((s, l) => s + lineTotal(l), 0);
     expect(oneTime).toBeCloseTo(cc.installCost, 6);
     expect(r.cashFlow.install[cc.firstPostPilotMonth - 1]).toBeGreaterThanOrEqual(cc.installCost - 1e-6);
-    // Inovonics: the extra devices are pull-cords.
+    // Inovonics: the common area devices are pull-cords ($150).
     d.commercial.ecall = 'inovonics';
     const ino = buildPriceLines(d, toModelInputs(d), book).find((l) => l.communityPosition === 0 && l.description.startsWith('Additional E-Call devices'))!;
     expect([ino.unitNet, ino.sku]).toEqual([150, 'ECALL-INOVONICS-PULLCORD']);
@@ -98,10 +101,10 @@ describe('price lines', () => {
     const lines = buildPriceLines(d, toModelInputs(d), book).filter((l) => l.communityPosition === 0);
     expect(lines.map((l) => l.description)).toEqual([
       'Teton subscription — pilot',
-      'E-Call — pilot, per room',
+      'E-Call — pilot, per bed',
       'Teton subscription — introductory rate',
       'Teton subscription',
-      'E-Call (Bluetooth), per room',
+      'E-Call (Bluetooth), per bed',
       'Installation & implementation',
       'Install credit (100%) — repayable if the pilot does not convert',
       'Teton One + E-Call (Bluetooth) bundle discount',
@@ -110,7 +113,7 @@ describe('price lines', () => {
     const credit = lines.find((l) => l.concessionCode === 'INSTALL_CREDIT_CLAWBACK')!;
     expect(credit.qty).toBe(60);
     expect(credit.unitNet).toBe(-400);
-    expect(lines.find((l) => l.description === 'E-Call — pilot, per room')!.unitNet).toBe(0);
+    expect(lines.find((l) => l.description === 'E-Call — pilot, per bed')!.unitNet).toBe(0);
   });
 
   it('applies the full-facility multiplier to subscription and install', () => {

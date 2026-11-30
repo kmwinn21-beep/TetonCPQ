@@ -83,8 +83,8 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
   const reg = useBcRegistry();
   // Where "Sections from other pages" go: picked when the menu opens.
   const [here, setHere] = useState<string | null>(null);
-  const copies = useMemo(() => (reg && here && layout.format === 'businessCase' ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
-  const texts = useMemo(() => (reg && here && layout.format === 'businessCase' ? textAddables(reg, here) : []), [reg, here, layout.format]);
+  const copies = useMemo(() => (reg && here ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
+  const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
   const items = useMemo(() => [...base, ...texts, ...copies], [base, texts, copies]);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);

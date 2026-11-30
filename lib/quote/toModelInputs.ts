@@ -4,8 +4,9 @@
  */
 import { addMonths, firstOfMonth } from '@/lib/model/excel';
 import { uniformCaseMetrics, type CommunityExtra, type CommunityRates, type ModelInputs } from '@/lib/model';
-import { extraDevicePrice, scopeOf, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
-import { communityEdges, ecallBilled, pendantScope, roomDerived, sharedResidents } from './roomTypes';
+import { scopeOf, subscriptionCover, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
+import { devicePricesOf } from './devicePrices';
+import { communityEdges, ecallUnits, pendantScope, roomDerived, sharedResidents } from './roomTypes';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { itemPrice, itemQty, itemsOn } from '@/lib/pricing/items';
 
@@ -82,14 +83,15 @@ export function communityExtras(d: QuoteDraft, c: DraftCommunity): CommunityExtr
   const k = d.commercial;
   const s = scopeOf(c, k.ecall !== 'none');
   const out: CommunityExtra[] = [];
-  // E-Call monthly: per room (rooms with E-Call + common areas with devices) or per device (before the contingency).
-  // Per room, devices beyond the rooms are one-time extras (the pilot install credit applies at pilot sites).
-  const billed = ecallBilled(pendantScope(c, k.ecall !== 'none'), k.ecallBilling);
-  if (billed.monthly > 0) out.push({ units: billed.monthly, rates: { pilotFeePerBedMonth: k.ecallPilotRate, postPilotFeePerBedMonth: k.ecallRate, specialFeePerBedMonth: null, pilotInstallPerBed: 0, postPilotInstallPerBed: 0 } });
-  if (billed.extra > 0) {
-    const each = extraDevicePrice(k);
-    out.push({ units: billed.extra, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: each * (1 - k.installCreditPct), postPilotInstallPerBed: each } });
-  }
+  // E-Call monthly: per bed (residents in rooms with E-Call + common areas with devices) or per device (in sets of
+  // what a bed covers). Each bed covers its devices (one wearable and one wall device by default); devices beyond
+  // that, and every common area device, are one-time additional devices at their own price (the pilot install credit
+  // applies at pilot sites).
+  const u = ecallUnits(pendantScope(c, k.ecall !== 'none'), k.ecallBilling, subscriptionCover(k));
+  if (u.monthly > 0) out.push({ units: u.monthly, rates: { pilotFeePerBedMonth: k.ecallPilotRate, postPilotFeePerBedMonth: k.ecallRate, specialFeePerBedMonth: null, pilotInstallPerBed: 0, postPilotInstallPerBed: 0 } });
+  const price = devicePricesOf(k);
+  for (const [units, each] of [[u.extra.wear, price.wear], [u.extra.wall, price.wall]] as const)
+    if (units > 0) out.push({ units, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: each * (1 - k.installCreditPct), postPilotInstallPerBed: each } });
   out.push(...pricingAdjustments(d, c).map((a) => ({ units: a.units, rates: a.rates })));
   out.push(...genericExtras(d, c));
   if (s.uniform) return out;

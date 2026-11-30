@@ -108,9 +108,9 @@ describe('products per care type', () => {
     expect(c.communities[0].parts?.map((x) => [x.monitoring, x.ecall, x.beds, x.perBed])).toEqual([
       [true, 'ble', 80, p.bleBasePrice],
       [true, 'none', 30, p.basePrice],
-      [false, 'ble', 27, 240],
+      [false, 'ble', 27, 115],
     ]);
-    expect(c.basePackages).toBe(80 * p.bleBasePrice + 30 * p.basePrice + 27 * 240);
+    expect(c.basePackages).toBe(80 * p.bleBasePrice + 30 * p.basePrice + 27 * 115);
     // Software: monitored beds at the software rate, E-Call-only beds at the E-Call software rate.
     expect(c.softwareMonthly).toBe(110 * p.softwareRate + 27 * 5);
     expect(grossBaseRows(c).map((r) => [r.key, r.units])).toEqual([

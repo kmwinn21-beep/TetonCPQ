@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { applyRoomTypes, caSensorScope, commonAreaFromPlan, normalizeCommonAreas, devicesLabel, type CommonArea } from './roomTypes';
+import { applyRoomTypes, caSensorScope, commonAreaFromPlan, normalizeCommonAreas, devicesLabel, deviceNames, type CommonArea } from './roomTypes';
 import { allProducts, defaultDraft, newCommunity, normalizeDraft, type QuoteDraft } from './draft';
 import { applyChoices, choicesOf } from './products';
 import { priceBook, SKU } from '@/lib/pricing/catalog';
@@ -53,8 +53,10 @@ describe('common areas tagged on the floor plans', () => {
     expect(d.communities[0].commonAreaOff).toBeUndefined();
   });
 
-  it('names E-Call devices by the system', () => {
-    expect([devicesLabel('ble'), devicesLabel('inovonics'), devicesLabel('none')]).toEqual(['Pendants', 'Pull-cords', 'Pendants']);
+  it('names E-Call devices by the system: worn and wall-mounted', () => {
+    expect(devicesLabel('ble')).toBe('Devices');
+    expect([deviceNames('ble').wear, deviceNames('ble').wall]).toEqual(['Wearables', 'Wall buttons']);
+    expect([deviceNames('inovonics').wear, deviceNames('inovonics').wall]).toEqual(['Pendants', 'Pull-cords']);
   });
 });
 
@@ -77,15 +79,18 @@ describe('extra E-Call devices with equipment purchase', () => {
     return normalizeDraft(d);
   };
 
-  it('charges devices beyond one per room or common area at the E-Call device price', () => {
+  it('buys devices beyond what each base package + E-Call includes, and every common area device, at the device prices', () => {
     const c = computeCapex(deal('ble'));
-    // Rooms: 10 extra (the couple suites); common areas with devices: lobby 1 (none extra), spa 2 (1 extra).
-    expect(c.ecallDevices).toBe(11);
-    expect(c.ecallDeviceCost).toBe(11 * 150);
+    // Each package (one per room) includes a wearable and a wall button: the couple suites' 2nd wearables are extra
+    // (10), and common area devices are always bought (lobby 1, spa 2).
+    expect(c.ecallDevices).toBe(13);
+    expect(c.ecallDeviceCost).toBe(13 * 75);
+    expect(c.communities[0].ecallDeviceSplit).toMatchObject({ wear: 10, wall: 3, areas: 3 });
     const noAreas = computeCapex(deal('ble', false));
     expect(noAreas.ecallDevices).toBe(10);
-    expect(c.equipment - noAreas.equipment).toBe(150);
-    expect(c.communities[0].ecallDevices).toBe(11);
+    expect(c.equipment - noAreas.equipment).toBe(3 * 75);
+    // Inovonics: $150 a device.
+    expect(computeCapex(deal('inovonics')).ecallDeviceCost).toBe(13 * 150);
   });
 
   it('none without E-Call, and none where every room has one device (unchanged pricing)', () => {

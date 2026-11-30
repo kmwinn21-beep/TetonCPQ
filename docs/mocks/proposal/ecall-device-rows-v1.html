@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>E-Call one pager — device rows</title>
+<style>
+:root{--ink:#1d1b19;--muted:#7a736c;--line:#ece6df;--paper:#fbf8f4;--coral:#e0452b;--mint:#e7f5ec;--ble:#e8f0fb;--bleT:#2c5ea8;--inv:#fdeee6;--invT:#c0522a;--dark:#1c1c1c}
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:#efece8}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:24px;padding:24px;max-width:1900px;margin:auto}
+h1{font-size:18px;margin:0 0 4px}.sub{color:var(--muted);margin:0 0 18px}
+.pages{display:grid;grid-template-columns:1fr 1fr;gap:20px}
+.page{background:var(--paper);border-radius:10px;padding:22px 24px;box-shadow:0 2px 10px rgba(0,0,0,.06)}
+.cap{font-size:10px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.cap b{color:var(--coral)}
+.eyebrow{font-size:9.5px;letter-spacing:2.4px;font-weight:700;text-transform:uppercase;color:var(--muted);margin:0 0 6px}
+table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:6px}
+th{font-size:8.5px;letter-spacing:1.6px;text-transform:uppercase;color:var(--muted);font-weight:700;padding:7px 8px 5px;text-align:right;white-space:nowrap}
+th.sec{color:var(--coral);text-align:left;padding-left:12px;font-size:9px;letter-spacing:2.2px;font-weight:800}
+td{padding:4px 8px;font-size:11px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+td.m{text-align:left;padding-left:12px;font-weight:600;white-space:normal}
+td.m small{display:block;font-weight:400;color:var(--muted);font-size:9.5px}
+.b{background:var(--ble)}.i{background:var(--inv)}
+.pill{display:inline-block;border-radius:99px;padding:2px 8px;font-size:8px;letter-spacing:1.2px;font-weight:800}
+.pb{background:#d9e6f8;color:var(--bleT)}.pi{background:#fbdccb;color:var(--invT)}
+tr.tot td{background:var(--mint);font-weight:700;font-size:12px}
+tr.new td{box-shadow:inset 3px 0 0 #2f9e62}
+tr.new td~td{box-shadow:none}
+.dev td.m{padding-left:24px}
+.or{text-align:center;margin:8px 0;font-size:9px;font-weight:800;letter-spacing:1.5px;color:var(--muted)}
+.note{font-size:9.5px;color:var(--muted);margin:2px 0 0}
+.note.new{border-left:3px solid #2f9e62;padding-left:6px}
+.src{font-size:9px;color:#2f9e62;font-weight:600}
+/* panel */
+.panel{background:#fff;border-radius:12px;box-shadow:0 6px 24px rgba(0,0,0,.12);overflow:hidden;align-self:start;position:sticky;top:24px}
+.ph{background:var(--dark);color:#fff;padding:12px 16px}.ph small{display:block;color:#aaa;font-size:11px}
+.seg{display:flex;background:#f1eee9;border-radius:9px;padding:3px;margin:12px 16px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted)}.seg .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;border-top:1px solid var(--line)}
+.row b{display:block;font-size:13px}.row small{color:var(--muted);font-size:11.5px}
+.sw{width:38px;height:22px;border-radius:99px;background:#2f9e62;position:relative;flex:none}.sw::after{content:"";position:absolute;width:18px;height:18px;border-radius:50%;background:#fff;top:2px;left:18px;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+.sw.off{background:#d6d1cb}.sw.off::after{left:2px}
+.hl{background:#f2faf5;outline:2px solid #2f9e62;outline-offset:-2px}
+.sub2{padding:0 16px 12px 16px;background:#f2faf5}
+.chk{display:flex;gap:8px;align-items:center;font-size:12px;padding:4px 0}.chk i{width:14px;height:14px;border-radius:4px;background:#2f9e62;display:inline-block}
+.chk i.off{background:#fff;border:1.5px solid #c8c2bb}
+.notes{grid-column:1/-1;background:#fff;border-radius:12px;padding:16px 20px}
+.notes h2{font-size:14px;margin:0 0 8px}.notes li{margin:4px 0}
+code{background:#f3efe9;border-radius:4px;padding:0 4px;font-size:11.5px}
+</style></head><body>
+<div class="wrap">
+<div>
+<h1>E-Call one pager: show each device type</h1>
+<p class="sub">Mock: a switch in the table panel splits "E-Call devices" into one row per device from the price book. Same deal as your screenshot: 83 beds, 84 rooms, 171 devices (80 wearable, 91 wall incl. common areas).</p>
+<div class="pages">
+<div class="page">
+<p class="cap">Today · switch off</p>
+<p class="eyebrow">Pricing by hardware option</p>
+<table>
+<tr><th class="sec">Purchase (capex)</th><th>Qty</th><th class="b"><span class="pill pb">TETON BLUETOOTH</span><br>Unit</th><th class="b">Total</th><th class="i"><span class="pill pi">TETON INOVONICS</span><br>Unit</th><th class="i">Total</th></tr>
+<tr><td class="m">E-Call infrastructure &amp; installation, per bed</td><td>83</td><td class="b">$115</td><td class="b">$9,545</td><td class="i">$170</td><td class="i">$14,110</td></tr>
+<tr><td class="m">E-Call devices</td><td>171</td><td class="b">$75</td><td class="b">$12,825</td><td class="i">$150</td><td class="i">$25,650</td></tr>
+<tr class="tot"><td class="m">Total upfront</td><td></td><td class="b"></td><td class="b">$22,370</td><td class="i"></td><td class="i">$39,760</td></tr>
+<tr><td class="m">Plus E-Call software, per bed</td><td>83</td><td class="b">$5</td><td class="b">$415 / mo</td><td class="i">$5</td><td class="i">$415 / mo</td></tr>
+</table>
+<p class="or">OR</p>
+<table>
+<tr><th class="sec">Subscription (opex)</th><th>Qty</th><th class="b">Unit</th><th class="b">Total</th><th class="i">Unit</th><th class="i">Total</th></tr>
+<tr><td class="m">E-Call, per room (incl. 1 common area)</td><td>84</td><td class="b">$10</td><td class="b">$840 / mo</td><td class="i">$15</td><td class="i">$1,260 / mo</td></tr>
+<tr><td class="m">Additional E-Call devices</td><td>5</td><td class="b">$75</td><td class="b">$375</td><td class="i">$150</td><td class="i">$750</td></tr>
+</table>
+</div>
+
+<div class="page">
+<p class="cap"><b>New</b> · switch on: each device type</p>
+<p class="eyebrow">Pricing by hardware option</p>
+<table>
+<tr><th class="sec">Purchase (capex)</th><th>Qty</th><th class="b"><span class="pill pb">TETON BLUETOOTH</span><br>Unit</th><th class="b">Total</th><th class="i"><span class="pill pi">TETON INOVONICS</span><br>Unit</th><th class="i">Total</th></tr>
+<tr><td class="m">E-Call infrastructure &amp; installation, per bed</td><td>83</td><td class="b">$115</td><td class="b">$9,545</td><td class="i">$170</td><td class="i">$14,110</td></tr>
+<tr class="new"><td class="m">Wearable pendants<small>Bluetooth wearable · Inovonics pendant</small></td><td>80</td><td class="b">$75</td><td class="b">$6,000</td><td class="i">$150</td><td class="i">$12,000</td></tr>
+<tr class="new"><td class="m">Wall-mounted devices<small>Bluetooth wall button · Inovonics pull-cord station</small></td><td>91</td><td class="b">$75</td><td class="b">$6,825</td><td class="i">$150</td><td class="i">$13,650</td></tr>
+<tr class="tot"><td class="m">Total upfront</td><td></td><td class="b"></td><td class="b">$22,370</td><td class="i"></td><td class="i">$39,760</td></tr>
+<tr><td class="m">Plus E-Call software, per bed</td><td>83</td><td class="b">$5</td><td class="b">$415 / mo</td><td class="i">$5</td><td class="i">$415 / mo</td></tr>
+</table>
+<p class="or">OR</p>
+<table>
+<tr><th class="sec">Subscription (opex)</th><th>Qty</th><th class="b">Unit</th><th class="b">Total</th><th class="i">Unit</th><th class="i">Total</th></tr>
+<tr><td class="m">E-Call, per room (incl. 1 common area)</td><td>84</td><td class="b">$10</td><td class="b">$840 / mo</td><td class="i">$15</td><td class="i">$1,260 / mo</td></tr>
+<tr class="new"><td class="m">Additional wall-mounted devices<small>Bluetooth wall button · Inovonics pull-cord station</small></td><td>5</td><td class="b">$75</td><td class="b">$375</td><td class="i">$150</td><td class="i">$750</td></tr>
+</table>
+<p class="note new">Each room's price includes its standard devices (1 wearable + 1 wall-mounted). The 5 wall-mounted devices beyond that are priced per device.</p>
+</div>
+</div>
+</div>
+
+<aside class="panel">
+<div class="ph">Pricing table<small>E-Call one pager · Purchase + subscription</small></div>
+<div class="seg"><span>Section</span><span class="on">Table</span><span>Page</span></div>
+<div class="row"><div><b>Unit prices</b><small>Show the unit columns</small></div><span class="sw"></span></div>
+<div class="row hl"><div><b>Show each device type</b><small>One row per device instead of a single "E-Call devices" row</small></div><span class="sw"></span></div>
+<div class="sub2">
+<div class="chk"><i></i>Coverage note under the subscription</div>
+<div class="chk"><i></i>Show price book item names under each row</div>
+</div>
+<div class="row"><div><b>Totals row</b><small>Total upfront</small></div><span class="sw"></span></div>
+</aside>
+
+<div class="notes">
+<h2>Where every piece comes from (nothing hard-coded)</h2>
+<ul>
+<li><b>Rows:</b> one per device kind the deal's scope actually has (wearable / wall-mounted). Rows with 0 are left out, so a pull-cord-only deal shows one row.</li>
+<li><b>Unit prices:</b> each system column reads its own price book item: Bluetooth <code>ECALL-BLE-WEARABLE</code> / <code>ECALL-BLE-BUTTON</code>, Inovonics <code>ECALL-INOVONICS-PENDANT</code> / <code>ECALL-INOVONICS-PULLCORD</code>. The deal's price overrides and per-kind device prices still apply. These are the same numbers the pricing engine already uses, just not added together.</li>
+<li><b>Row names:</b> the price book's <i>display name</i> (Proposal tab). The table compares two systems, so each row uses the shared kind name, and the small line under it lists each system's display name. On a one-system page the row is just that item's display name (e.g. "Inovonics pendant"). The text stays editable like every other label.</li>
+<li><b>Quantities:</b> from scope (room types and common areas). Wall-mounted includes common-area devices. Quantities still add up to the same 171.</li>
+<li><b>Coverage note:</b> built from the price book's "covers" setting for the per-room E-Call item (1 wearable + 1 wall per room). If covers change, the note and the "additional" split change with it.</li>
+<li><b>Totals don't move.</b> The switch only changes how the device line is shown. It's saved per page in the layout (like other table options), so another page can keep the single row.</li>
+</ul>
+</div>
+</div>
+</body></html>

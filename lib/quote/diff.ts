@@ -73,10 +73,14 @@ const FIELDS: Record<string, Field> = {
   'commercial.platformRate': { label: 'Platform rate / bed / mo', fmt: 'usd' },
   'commercial.pilotRate': { label: 'Pilot rate / bed / mo', fmt: 'usd' },
   'commercial.ecall': { label: 'E-Call', fmt: 'text' },
-  'commercial.ecallRate': { label: 'E-Call rate / mo (per room or device)', fmt: 'usd' },
+  'commercial.ecallRate': { label: 'E-Call rate / mo (per bed or device set)', fmt: 'usd' },
   'commercial.ecallBilling': { label: 'E-Call pricing (room / device)', fmt: 'text' },
-  'commercial.ecallDevices.bleButton': { label: 'Additional Bluetooth button', fmt: 'usd' },
-  'commercial.ecallDevices.inoPullcord': { label: 'Additional Inovonics pull-cord', fmt: 'usd' },
+  'commercial.ecallDevices.bleWearable': { label: 'Bluetooth wearable', fmt: 'usd' },
+  'commercial.ecallDevices.bleButton': { label: 'Bluetooth wall button', fmt: 'usd' },
+  'commercial.ecallDevices.inoPendant': { label: 'Inovonics pendant', fmt: 'usd' },
+  'commercial.ecallDevices.inoPullcord': { label: 'Inovonics pull-cord', fmt: 'usd' },
+  'commercial.capex.ecallExisting': { label: 'Existing Inovonics system (takeover)', fmt: 'text' },
+  'commercial.capex.ecallTakeover': { label: 'Equipment: Inovonics takeover / room', fmt: 'usd' },
   'commercial.ecallCompare': { label: 'Compare Bluetooth and Inovonics', fmt: 'bool' },
   'commercial.ecallCompareRate': { label: 'Comparison E-Call rate / bed / mo', fmt: 'usd' },
   'commercial.ecallPilotRate': { label: 'E-Call during pilot', fmt: 'usd' },
@@ -226,8 +230,9 @@ const METRIC_LABEL: Record<string, string> = {
 /** Changes from `before` to `after`. Communities are matched by their id, so a rename is a change, not a remove + add. */
 export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
   const changes: Change[] = [];
-  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, ...ra } = before;
-  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, ...rb } = after;
+  // (Proposal names are a saved version's snapshot of the price book, not an input: never a change.)
+  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, ...ra } = before;
+  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, names: _nmb, ...rb } = after;
 
   // The core products line-up: one line (its version in the price book), not every item in it.
   const la0 = lineupOf({ lineup: lla });

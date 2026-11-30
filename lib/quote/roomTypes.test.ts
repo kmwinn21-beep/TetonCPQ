@@ -57,15 +57,21 @@ describe('room types', () => {
         commonAreas: [{ id: 'x', name: 'Bath', kind: 'bathroom' as const, count: 6, pendants: 1 }, { id: 'y', name: 'Dining', kind: 'dining' as const, count: 1, pendants: 0 }],
         pendantAllowancePct: 0.05,
       };
-      expect(pendantScope(c, true)).toEqual({ rooms: 88, residents: 88, roomPendants: 121, areas: 6, areaPendants: 6, plan: 127, allowance: 7, total: 134 });
+      // Wearables (one per resident, or as set) + one wall device per room + common area devices; 5% contingency on all.
+      expect(pendantScope(c, true)).toEqual({
+        rooms: 88, residents: 88, roomPendants: 121, roomWall: 88, areas: 6, areaPendants: 6, plan: 215, allowance: 11, total: 226,
+        mon: { rooms: 88, residents: 88, wear: 121, wall: 88 }, only: { rooms: 0, residents: 0, wear: 0, wall: 0 },
+      });
+      // A room type with no wall device.
+      expect(pendantScope({ ...c, roomTypes: c.roomTypes.map((t) => ({ ...t, wall: 0 })) }, true)).toMatchObject({ roomWall: 0, plan: 127 });
       expect(pendantScope(c, false).total).toBe(0);
       // No E-Call on any care type: nothing, common areas included.
       expect(pendantScope({ ...c, products: allProducts({ monitoring: true, ecall: false }) }, true).total).toBe(0);
     });
-    it('without room types: one per E-Call bed', async () => {
+    it('without room types: a wearable and a wall device per E-Call bed', async () => {
       const { pendantScope } = await import('./roomTypes');
       const { allProducts } = await import('./draft');
-      expect(pendantScope({ products: allProducts({ monitoring: false, ecall: true }), alBeds: 40, mcBeds: 10, pendantAllowancePct: 0 }, true)).toMatchObject({ rooms: 50, roomPendants: 50, total: 50 });
+      expect(pendantScope({ products: allProducts({ monitoring: false, ecall: true }), alBeds: 40, mcBeds: 10, pendantAllowancePct: 0 }, true)).toMatchObject({ rooms: 50, roomPendants: 50, roomWall: 50, total: 100, only: { rooms: 50, residents: 50, wear: 50, wall: 50 } });
     });
   });
 });

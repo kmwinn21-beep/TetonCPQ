@@ -1,0 +1,190 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>E-Call Pricing v3</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8; --ble:#5B3FA8; --ino:#C7781A; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 70px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 40px 0 10px; font-weight: 600; }
+  .note { color: #C9CCD1; font-size: 13.5px; line-height: 1.6; max-width: 980px; margin: 8px 0 0; } .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+  .card { background: #fff; color: var(--ink); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .muted { color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .c-green { background: #E3F4E8; color: var(--green); } .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-grey { background: #EFEBE3; color: var(--muted); } .c-coral { background: #FDE3DD; color: var(--coral); } .c-violet { background: #EEE9FB; color: var(--violet); }
+  .sys { display: inline-block; font: 800 10px Inter; letter-spacing: 1.4px; color: #fff; padding: 3px 8px; border-radius: 4px; }
+  .sys.ble { background: var(--ble); } .sys.ino { background: var(--ino); }
+  .done { background: #33363D; border-radius: 12px; padding: 12px 16px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .done b { color: #fff; } .done ul { margin: 4px 0 0; padding-left: 18px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  td.r, th.r { text-align: right; } .tw { overflow-x: auto; }
+  tr.grp td { background: #F7F5F0; font: 800 10.5px Inter; letter-spacing: 1.2px; text-transform: uppercase; color: var(--muted); padding: 6px 8px; }
+  tr.tot td { font-weight: 700; border-top: 1.5px solid var(--ink); border-bottom: 0; }
+  s { color: #9A9388; } .new { color: var(--green); font-weight: 700; }
+  .eb { font: 700 10.5px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; display: block; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .fld { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13.5px; background: #fff; }
+  .covers { border: 1.5px solid #CFE0F7; background: #F6F9FE; border-radius: 12px; padding: 12px; font-size: 13px; }
+  .covers.none { border-color: #E7E2D9; background: #FBFAF7; }
+  .cv { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  .q { border: 1px solid #D5D9DE; background: #fff; border-radius: 8px; padding: 4px 11px; font-weight: 700; }
+  .sentence { margin-top: 10px; background: #fff; border: 1px solid #E3EAF5; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--body); }
+  .sentence b { color: var(--ink); }
+  .seg { display: flex; flex-wrap: wrap; gap: 2px; background: #EFEBE3; border-radius: 10px; padding: 3px; margin-top: 6px; }
+  .seg span { flex: 1; text-align: center; padding: 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); min-width: 130px; }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .seg span small { display: block; font-weight: 400; font-size: 11.5px; color: var(--muted); }
+  .ctr { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 8px; margin-top: 10px; }
+  .ctr > div { background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 7px 9px; }
+  .ctr .k { font-size: 10.5px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+  .ctr .stp { display: flex; align-items: center; justify-content: space-between; margin-top: 4px; font-size: 15px; font-weight: 700; }
+  .ctr .stp span { color: var(--muted); }
+  .ctr small { display: block; font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .rt { border: 1px solid var(--line); border-radius: 12px; padding: 12px; background: #FBFAF7; color: var(--ink); }
+  .rt .hd { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .rt .hd b { font-size: 14px; }
+  .good { color: var(--green); font-weight: 700; }
+  .plan-box { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13.5px; line-height: 1.6; }
+  .plan-box ol, .plan-box ul { margin: 6px 0 0; padding-left: 20px; } .plan-box li { margin: 5px 0; } .plan-box b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>E-Call pricing, lined up with the Commercial Overview</h1>
+  <p class="note">Mock only, nothing changed in the app. This follows the “Purchase vs subscription, per bed” slide and Dan’s answers, and replaces the earlier E-Call coverage mocks where they differ.</p>
+  <div class="done" style="margin-top:12px">
+    <b>Built in</b>
+    <ul>
+      <li><b>Subscription</b> covers 2 devices per bed: one wearable and one wall-mounted (Inovonics: a pendant and a pull-cord). Anything beyond is an additional device.</li>
+      <li><b>Purchase</b> covers no devices: the customer buys each one they choose.</li>
+      <li>One device price per system, the same for new devices and replacements: <b>Bluetooth $75, Inovonics $150</b>.</li>
+      <li>Inovonics <b>takeover of an existing system: $100 per room</b>, in place of the $170 per bed install.</li>
+      <li>Under 60 beds and the $85 AI Platform install: left out for now (changed on the deal if ever needed).</li>
+    </ul>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">1 · Price book changes</h2>
+  <div class="card">
+    <div class="tw"><table>
+      <tr><th>Item</th><th>System</th><th>Price</th><th>Per</th><th>Covers</th></tr>
+      <tr class="grp"><td colspan="5">Subscription</td></tr>
+      <tr><td><b>E-Call</b></td><td><span class="sys ble">BLUETOOTH</span></td><td>$10 / mo</td><td>Bed</td><td><span class="chip c-violet">1 wearable</span> <span class="chip c-violet">1 wall button</span></td></tr>
+      <tr><td><b>E-Call</b></td><td><span class="sys ino">INOVONICS</span></td><td>$15 / mo</td><td>Bed</td><td><span class="chip c-amber">1 pendant</span> <span class="chip c-amber">1 pull-cord</span></td></tr>
+      <tr class="grp"><td colspan="5">Purchase</td></tr>
+      <tr><td><b>Infrastructure and installation</b><br><span class="muted" style="font-size:12px">Network, head end, install, onboarding</span></td><td><span class="sys ble">BLUETOOTH</span></td><td><s>$240</s> <span class="new">$115</span> once</td><td>Bed</td><td><span class="chip c-grey">No devices</span></td></tr>
+      <tr><td><b>Infrastructure and installation</b></td><td><span class="sys ino">INOVONICS</span></td><td><s>$480</s> <span class="new">$170</span> once</td><td>Bed</td><td><span class="chip c-grey">No devices</span></td></tr>
+      <tr><td><b>Takeover of an existing Inovonics system</b> <span class="chip c-green">new</span></td><td><span class="sys ino">INOVONICS</span></td><td><span class="new">$100</span> once</td><td>Room</td><td><span class="chip c-grey">No devices</span></td></tr>
+      <tr><td><b>E-Call software</b></td><td>Both</td><td>$5 / mo</td><td>Bed</td><td></td></tr>
+      <tr class="grp"><td colspan="5">Devices (additional on subscription; every device on purchase; new or replacement)</td></tr>
+      <tr><td><b>Bluetooth wearable</b> <span class="chip c-green">split out</span></td><td><span class="sys ble">BLUETOOTH</span></td><td><s>$100</s> <span class="new">$75</span> each</td><td>Device</td><td></td></tr>
+      <tr><td><b>Bluetooth wall button</b></td><td><span class="sys ble">BLUETOOTH</span></td><td><s>$100</s> <span class="new">$75</span> each</td><td>Device</td><td></td></tr>
+      <tr><td><b>Inovonics pendant</b></td><td><span class="sys ino">INOVONICS</span></td><td><s>$160</s> <span class="new">$150</span> each</td><td>Device</td><td></td></tr>
+      <tr><td><b>Inovonics pull-cord station</b></td><td><span class="sys ino">INOVONICS</span></td><td>$150 each</td><td>Device</td><td></td></tr>
+      <tr><td><s>E-Call device (purchase, both systems)</s></td><td></td><td><s>$150</s></td><td colspan="2" class="muted">Retired: purchase uses the four device items above</td></tr>
+    </table></div>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">One set of device items for both subscription extras and purchase, so a device has one price everywhere. Wearable and wall button stay separate items (same $75) so the subscription can cover one of each.</p>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">2 · The SKUs</h2>
+  <div class="two">
+    <div>
+      <div class="lab">E-Call · Inovonics (subscription)</div>
+      <div class="card">
+        <div class="row3">
+          <div><span class="eb">List price</span><div class="fld">$15.00</div></div>
+          <div><span class="eb">Billed</span><div class="fld">Monthly</div></div>
+          <div><span class="eb">Per</span><div class="fld">Bed</div></div>
+        </div>
+        <span class="eb">What the price covers</span>
+        <div class="covers">
+          Each bed at this price includes:
+          <div class="cv"><span class="q">1</span> Inovonics pendant <span class="muted" style="margin-left:auto;font-size:12px">beyond: $150</span></div>
+          <div class="cv"><span class="q">1</span> Inovonics pull-cord station <span class="muted" style="margin-left:auto;font-size:12px">beyond: $150</span></div>
+          <div class="sentence"><b>$15 / bed / month covers one pendant and one pull-cord per bed.</b> Additional devices are $150 each, one-time.</div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="lab">Infrastructure and installation · Inovonics (purchase)</div>
+      <div class="card">
+        <div class="row3">
+          <div><span class="eb">List price</span><div class="fld">$170</div></div>
+          <div><span class="eb">Billed</span><div class="fld">Once</div></div>
+          <div><span class="eb">Per</span><div class="fld">Bed</div></div>
+        </div>
+        <span class="eb">What the price covers</span>
+        <div class="covers none">
+          No devices. <span class="muted">Every device is bought at its own price.</span>
+          <div class="sentence"><b>$170 / bed: network, head end, install and onboarding.</b> Devices are $150 each, plus $5 / bed / month software.</div>
+        </div>
+        <span class="eb">Alternative on the deal</span>
+        <div class="fld" style="font-size:13px">Takeover of an existing Inovonics system · $100 / room</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">3 · On the deal</h2>
+  <div class="two">
+    <div>
+      <div class="lab">Products &amp; pricing · purchase, Inovonics</div>
+      <div class="card">
+        <span class="eb" style="margin-top:0">Installation</span>
+        <div class="seg"><span class="on">New Inovonics system<small>$170 / bed</small></span><span>Existing Inovonics system<small>Takeover · $100 / room</small></span></div>
+        <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">Shown only for Inovonics purchase. It can also be set per community (e.g. one building already has Inovonics, another doesn’t).</p>
+      </div>
+      <div class="lab">Room type · devices counted the way Dan described them</div>
+      <div class="rt">
+        <div class="hd"><span class="chip c-violet">AL</span><b>Assisted living apartment</b><span class="muted" style="margin-left:auto;font-size:12px">100 rooms · 1 resident each</span></div>
+        <div class="ctr">
+          <div><div class="k">Pendants / resident</div><div class="stp"><span>−</span>1<span>+</span></div><small>covered on subscription</small></div>
+          <div><div class="k">Pull-cords / room</div><div class="stp"><span>−</span>2<span>+</span></div><small style="color:var(--amber)">1 more than covered on subscription</small></div>
+        </div>
+      </div>
+      <p class="note">Pendants are counted per resident (each wears one) and pull-cords per room (bathroom, bedside). On a subscription the coverage is per bed, so a shared room with 2 residents is covered for 2 pendants and 2 pull-cords.</p>
+    </div>
+    <div>
+      <div class="lab">Dan’s example, priced both ways (one apartment, one resident)</div>
+      <div class="card">
+        <div class="tw"><table>
+          <tr><th>Purchase</th><th class="r">New system</th><th class="r">Takeover</th></tr>
+          <tr><td>Infrastructure and installation</td><td class="r">$170</td><td class="r">$100</td></tr>
+          <tr><td>1 pendant × $150</td><td class="r">$150</td><td class="r">$150</td></tr>
+          <tr><td>2 pull-cords × $150</td><td class="r">$300</td><td class="r">$300</td></tr>
+          <tr class="tot"><td>One-time</td><td class="r">$620</td><td class="r">$550</td></tr>
+          <tr><td>Plus monthly software</td><td class="r">$5 / mo</td><td class="r">$5 / mo</td></tr>
+        </table></div>
+        <div class="tw" style="margin-top:14px"><table>
+          <tr><th>Subscription</th><th class="r"></th></tr>
+          <tr><td>Monthly (covers 1 pendant + 1 pull-cord)</td><td class="r">$15 / mo</td></tr>
+          <tr><td>Additional device: 2nd pull-cord × $150</td><td class="r">$150 one-time</td></tr>
+        </table></div>
+        <p style="margin:10px 0 0;font-size:12.5px;color:var(--body)">100 apartments like this: purchase <b>$62,000 + $500 / mo</b> (takeover $55,000 + $500 / mo); subscription <b>$1,500 / mo + $15,000</b>.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">4 · What changes for existing deals</h2>
+  <div class="plan-box">
+    <ul>
+      <li><b>Saved versions keep their stored prices</b>; sent proposals don’t change.</li>
+      <li><b>E-Call purchase deals get cheaper on their next save:</b> install $240/$480 → $115/$170. Devices are now all charged (today the first device per room is included), at $75/$150.</li>
+      <li><b>Subscription deals:</b> the 2nd device per bed is no longer charged, and additional devices drop to $75 (Bluetooth) / $150 (Inovonics pendant).</li>
+      <li><b>Room types:</b> existing ones read their device count as pendants; new ones start at 1 pendant per resident and 1 pull-cord per room.</li>
+      <li>Before switching it on, I’d run every open deal through the old and new prices and give you the list of changes to review.</li>
+    </ul>
+  </div>
+</div>
+</body>
+</html>

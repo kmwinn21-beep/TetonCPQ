@@ -78,16 +78,27 @@ export function OnePagerBody({
   const single = scope === 'rm' && mode !== 'both';
   const dense = two && mode === 'both';
   const k = (s: string) => `bc.${id}.${s}`;
+  // E-Call devices: one row, or a row per type (worn, wall-mounted), each priced by its own price book item.
+  const onPage = (f: 'bcOpDevices' | 'bcOpDevNames' | 'bcOpDevCover') => (layout[f] ?? []).includes(id);
+  const setOnPage = (f: 'bcOpDevices' | 'bcOpDevNames' | 'bcOpDevCover', on: boolean) =>
+    setLayout((l) => {
+      const rest = (l[f] ?? []).filter((x) => x !== id);
+      const next = on ? [...rest, id] : rest;
+      return { ...l, [f]: next.length ? next : undefined };
+    });
+  const splitDevices = scope !== 'rm' && onPage('bcOpDevices');
+  const devNames = !onPage('bcOpDevNames');
+  const devCover = !onPage('bcOpDevCover');
   const tables = useMemo(() => {
     const out: { p: Partial<Record<string, OpTable>>; s: Partial<Record<string, OpTable>> } = { p: {}, s: {} };
     for (const sys of systems) {
       const key = sys ?? 'rm';
-      if (showP) out.p[key] = purchaseTable(draft, sys);
-      if (showS) out.s[key] = subscriptionTable(draft, sys);
+      if (showP) out.p[key] = purchaseTable(draft, sys, { splitDevices });
+      if (showS) out.s[key] = subscriptionTable(draft, sys, { splitDevices });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draft, id]);
+  }, [draft, id, splitDevices]);
   const n = useMemo(() => onePagerCounts(draft), [draft]);
   const sysLabel = (s: OpSys) => (scope === 'both' ? `Teton w/ ${SYS_WORD[s]} E-Call` : `Teton ${SYS_WORD[s]}`);
   const pill = (s: OpSys) => (
@@ -126,6 +137,8 @@ export function OnePagerBody({
     const rowKeys: string[] = [];
     for (const sk of keys) for (const r of by[sk]?.rows ?? []) if (!rowKeys.includes(r.key)) rowKeys.push(r.key);
     const rowOf = (sk: string, rk: string) => by[sk]?.rows.find((r) => r.key === rk);
+    // Device rows: each system's price book item under the label (e.g. "Bluetooth wearable · Inovonics pendant").
+    const itemsOf = (rk: string) => Array.from(new Set(keys.map((sk) => rowOf(sk, rk)?.item).filter((x): x is string => !!x))).join(' · ') || null;
     const heading = kind === 'p' ? (two ? 'Purchase (CapEx)' : 'Purchase') : two ? 'Subscription (OpEx)' : 'Subscription';
     const col = (s: OpSys | null) => (s ? `bc-op-col-${s}` : 'bc-op-col-rm');
     return (
@@ -158,7 +171,11 @@ export function OnePagerBody({
               const tot = first.kind === 'total';
               return (
                 <tr key={rk} className={tot ? 'bc-op-tot' : ''}>
-                  <td className="bc-m">{first.label}{first.note && <small className="bc-op-note"><T k={`bc.op.note.${rk}`} d={first.note} /></small>}</td>
+                  <td className="bc-m">
+                    {first.label}
+                    {first.note && <small className="bc-op-note"><T k={`bc.op.note.${rk}`} d={first.note} /></small>}
+                    {devNames && itemsOf(rk) && <small className="bc-op-note bc-op-item"><T k={`bc.op.item.${kind}.${rk}`} d={itemsOf(rk)!} /></small>}
+                  </td>
                   <td className="bc-r">{first.qty == null ? '' : count(first.qty)}</td>
                   {systems.map((s) => {
                     const r = rowOf(s ?? 'rm', rk);
@@ -222,6 +239,16 @@ export function OnePagerBody({
       else next[id] = v;
       return { ...l, bcOpHw: Object.keys(next).length ? next : undefined };
     });
+  // Subscriptions priced per room: the devices each room's price includes (from the price book's covers), per system.
+  const coverNote = (() => {
+    const cs = systems.map((sy) => ({ sy, c: tables.s[sy ?? 'rm']?.cover })).filter((x) => x.c && x.c.wear + x.c.wall > 0);
+    if (!cs.length) return null;
+    const what = (c: { wear: number; wall: number }) =>
+      [c.wear ? `${c.wear} wearable` : '', c.wall ? `${c.wall} wall-mounted` : ''].filter(Boolean).join(' and ') + ` device${Math.max(c.wear, c.wall) > 1 ? 's' : ''}`;
+    const same = cs.every((x) => x.c!.wear === cs[0].c!.wear && x.c!.wall === cs[0].c!.wall);
+    const inc = same ? what(cs[0].c!) : cs.map((x) => `${x.sy ? SYS_WORD[x.sy] : ''}: ${what(x.c!)}`).join('; ');
+    return `Each room's subscription includes ${inc}. Devices beyond that are priced each, as shown.`;
+  })();
   const hideTable = () => setLayout((l) => ({ ...l, bcOpPilotTable: (l.bcOpPilotTable ?? []).filter((x) => x !== id) }));
 
   return (
@@ -325,7 +352,19 @@ export function OnePagerBody({
             <div className="bc-op-ptbl">{pilotTable}</div>
           </B>
         ) : null}
-        <B id="pricing" label="Pricing">
+        <B
+          id="pricing"
+          label="Pricing"
+          view={
+            editable && scope !== 'rm' ? (
+              <>
+                <ViewSwitch field="bcOpDevices" position="relative mx-0.5" hover="!opacity-100" label="E-Call devices" options={[['one', 'One row'], ['each', 'Each type']] as const} value={splitDevices ? 'each' : 'one'} onChange={(v) => setOnPage('bcOpDevices', v === 'each')} />
+                {splitDevices && <ViewSwitch field="bcOpDevNames" position="relative mx-0.5" hover="!opacity-100" label="Price book item names" options={[['show', 'Show'], ['hide', 'Hide']] as const} value={devNames ? 'show' : 'hide'} onChange={(v) => setOnPage('bcOpDevNames', v === 'hide')} />}
+                {splitDevices && showS && coverNote && <ViewSwitch field="bcOpDevCover" position="relative mx-0.5" hover="!opacity-100" label="What each room includes" options={[['show', 'Show'], ['hide', 'Hide']] as const} value={devCover ? 'show' : 'hide'} onChange={(v) => setOnPage('bcOpDevCover', v === 'hide')} />}
+              </>
+            ) : null
+          }
+        >
           <p className="bc-eyebrow bc-gray">
             <T k={k(pilot ? 'pricing.after' : 'pricing')} d={pilot ? 'Pricing after the pilot' : two ? 'Pricing by hardware option' : 'Pricing'} />
           </p>
@@ -336,6 +375,7 @@ export function OnePagerBody({
             </div>
           )}
           {showS && table('s')}
+          {showS && splitDevices && devCover && coverNote && <p className="bc-op-fn"><T k={k('devcover')} d={coverNote} /></p>}
           <p className="bc-op-fn"><T k={k('foot')} d={foot} /></p>
         </B>
         {!single ? (

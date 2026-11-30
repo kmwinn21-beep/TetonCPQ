@@ -15,7 +15,7 @@ import { Counter } from '@/components/form/Counter';
 import { SegGroup } from '@/components/form/SegGroup';
 import { AREA_COLOR, AreaForm, AreaMarker, type AreaFormValue } from './CommonAreasLayer';
 import { describeScope, scopeChanges } from '@/lib/quote/scopeWork';
-import { AREA_ABBR, areaSensors, commonAreaFromPlan, normalizeCommonAreas, type CommonArea, badgeOf, BADGE_COLORS, bedKeyOf, CARE_LABEL, devicesLabel, careLabel, duplicateRoomNumbers, sensorsPerRoom, pendantsPerRoom, residentsOf, MAX_RESIDENTS, edgesOf, markEdges, markResidents, markSensors, markOverridden, markSqft, MAX_EDGES, SENSORS_PER_EDGE, type CareProducts, initialsOf, roomTypeKey, nextBadgeColor, normalizeAllowance, type CareType, type RoomMark, type RoomType } from '@/lib/quote/roomTypes';
+import { AREA_ABBR, areaSensors, commonAreaFromPlan, normalizeCommonAreas, type CommonArea, badgeOf, BADGE_COLORS, bedKeyOf, CARE_LABEL, devicesLabel, deviceNames, careLabel, duplicateRoomNumbers, sensorsPerRoom, pendantsPerRoom, wallPerRoom, residentsOf, MAX_RESIDENTS, edgesOf, markEdges, markResidents, markSensors, markOverridden, markSqft, MAX_EDGES, SENSORS_PER_EDGE, type CareProducts, initialsOf, roomTypeKey, nextBadgeColor, normalizeAllowance, type CareType, type RoomMark, type RoomType } from '@/lib/quote/roomTypes';
 import { openPdf } from '@/lib/client/pdf';
 import { NumInput } from '@/components/form/NumInput';
 import { count } from '@/lib/format';
@@ -1841,7 +1841,7 @@ function MarkPopover({ type, types, mark, readOnly, suggest, products, onRetype,
               <span className="rounded-full bg-[#F1EEE8] px-1.5 py-px text-[10.5px] font-semibold text-teton-ui-gray">No sensors (no Resident Monitoring)</span>
             )}
             {markSqft(type, mark) != null && <span className="rounded-full bg-[#F1EEE8] px-1.5 py-px text-[10.5px] font-semibold text-teton-dark-gray">{markSqft(type, mark)!.toLocaleString('en-US')} SF</span>}
-            {pendantsPerRoom(type, products) > 0 && <span className="rounded-full bg-[#FBE6E1] px-1.5 py-px text-[10.5px] font-semibold text-[#B4442C]">{type.pendants ?? markResidents(type, mark)} {(type.pendants ?? markResidents(type, mark)) === 1 ? 'device' : 'devices'}</span>}
+            {pendantsPerRoom(type, products) + wallPerRoom(type, products) > 0 && <span className="rounded-full bg-[#FBE6E1] px-1.5 py-px text-[10.5px] font-semibold text-[#B4442C]">{(type.pendants ?? markResidents(type, mark)) + (type.wall ?? 1)} devices</span>}
           </div>
         </div>
         <button type="button" className="text-teton-ui-gray hover:text-teton-ink" aria-label="Close" onClick={onClose}>✕</button>
@@ -1963,7 +1963,8 @@ function TypeForm({
   // Residents sharing each room (companion suites, semi-private): each is a billed bed; the room keeps one Edge unit.
   const [residents, setResidents] = useState<number>(initial ? residentsOf(initial) : 1);
   const [sensors, setSensors] = useState<number>(initial?.sensors ?? 1);
-  const [pendants, setPendants] = useState<number>(Math.max(1, initial?.pendants ?? (initial ? residentsOf(initial) : 1)));
+  const [pendants, setPendants] = useState<number>(Math.max(0, initial?.pendants ?? (initial ? residentsOf(initial) : 1)));
+  const [wall, setWall] = useState<number>(Math.max(0, initial?.wall ?? 1));
   // Sensors and devices follow the residents until changed by hand.
   // Edge units per room: dedicated to the room, one handles up to 3 sensors.
   const [edges, setEdges] = useState<number>(initial ? edgesOf(initial) : 1);
@@ -1997,7 +1998,8 @@ function TypeForm({
           edges: edges > 1 && products[bedKeyOf({ care })].monitoring ? edges : undefined,
           sqft: sqft != null && sqft >= 1 ? Math.round(sqft) : undefined,
           sensors: Math.max(1, Math.min(20, Math.round(sensors) || 1)),
-          pendants: pendants !== residents ? Math.max(1, Math.min(20, Math.round(pendants) || 1)) : undefined,
+          pendants: pendants !== residents ? Math.max(0, Math.min(20, Math.round(pendants) || 0)) : undefined,
+          wall: wall !== 1 ? Math.max(0, Math.min(20, Math.round(wall) || 0)) : undefined,
           color,
           ...(initials.trim() ? { initials: initials.trim().toUpperCase().slice(0, 3) } : { initials: undefined }),
           customCare: care === 'custom' ? customCare.replace(/\s+/g, ' ').trim().slice(0, 40) : undefined,
@@ -2080,16 +2082,24 @@ function TypeForm({
             <Counter id="tf-sen" size="xs" value={0} onChange={() => {}} disabled reason="No Resident Monitoring in this care setting" aria-label="Sensors per room (none: no Resident Monitoring)" />
           )}
         </div>
-        <div>
-          <label className={`block text-[10.5px] text-teton-ui-gray mb-1 whitespace-nowrap ${ecall === 'none' || !products[bedKeyOf({ care })].ecall ? '!text-[#B4AFA6]' : ''}`} htmlFor="tf-pend">{devicesLabel(ecall)}</label>
-          {ecall === 'none' ? (
-            <Counter id="tf-pend" size="xs" value={0} onChange={() => {}} disabled reason="E-Call isn’t part of this deal" aria-label={`${devicesLabel(ecall)} per room (none: no E-Call on the deal)`} />
-          ) : !products[bedKeyOf({ care })].ecall ? (
-            <Counter id="tf-pend" size="xs" value={0} onChange={() => {}} disabled reason="No E-Call in this care setting" aria-label={`${devicesLabel(ecall)} per room (none: no E-Call in this care setting)`} />
-          ) : (
-            <Counter id="tf-pend" size="xs" value={pendants} onChange={setPendants} min={1} max={20} aria-label={`${devicesLabel(ecall)} per room`} />
-          )}
-        </div>
+        {(['wear', 'wall'] as const).map((kind) => {
+          const label = kind === 'wear' ? deviceNames(ecall).wear : deviceNames(ecall).wall;
+          const id = kind === 'wear' ? 'tf-pend' : 'tf-wall';
+          return (
+            <div key={kind}>
+              <label className={`block text-[10.5px] text-teton-ui-gray mb-1 whitespace-nowrap ${ecall === 'none' || !products[bedKeyOf({ care })].ecall ? '!text-[#B4AFA6]' : ''}`} htmlFor={id}>{label}</label>
+              {ecall === 'none' ? (
+                <Counter id={id} size="xs" value={0} onChange={() => {}} disabled reason="E-Call isn’t part of this deal" aria-label={`${label} per room (none: no E-Call on the deal)`} />
+              ) : !products[bedKeyOf({ care })].ecall ? (
+                <Counter id={id} size="xs" value={0} onChange={() => {}} disabled reason="No E-Call in this care setting" aria-label={`${label} per room (none: no E-Call in this care setting)`} />
+              ) : kind === 'wear' ? (
+                <Counter id={id} size="xs" value={pendants} onChange={setPendants} min={0} max={20} aria-label={`${label} per room`} />
+              ) : (
+                <Counter id={id} size="xs" value={wall} onChange={setWall} min={0} max={20} aria-label={`${label} per room`} />
+              )}
+            </div>
+          );
+        })}
       </div>
       {residents > 1 && <p className="mt-1.5 text-[11px] text-teton-ui-gray drawer-in">Shared room: {residents} residents (billed beds), one Edge unit per room.</p>}
       {products[bedKeyOf({ care })].monitoring && sensors > edges * SENSORS_PER_EDGE && (

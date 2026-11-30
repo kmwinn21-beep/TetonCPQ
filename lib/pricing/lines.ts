@@ -6,9 +6,10 @@
 import { communitySchedule } from '@/lib/model/cashflow';
 import { annualForCase } from '@/lib/model/annual';
 import type { ModelInputs } from '@/lib/model';
-import { extraDevicePrice, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { scopeOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
+import { devicePricesOf } from '@/lib/quote/devicePrices';
 import { pricingAdjustments } from '@/lib/quote/toModelInputs';
-import { ecallBilled, pendantScope } from '@/lib/quote/roomTypes';
+import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
 import { POLICY, SKU, type PriceBook } from './catalog';
 import { isRemoved, pricedDraft, removedRoles } from './lineup';
 import { itemPrice, itemQty, itemsOn } from './items';
@@ -56,12 +57,14 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     // beds, E-Call goes on its own beds, and beds with E-Call only get the E-Call installation price).
     const sc = scopeOf(dc, k.ecall !== 'none');
     const mixed = !sc.uniform;
-    // E-Call monthly: per room (rooms + common areas with devices) or per device (before the contingency); per room,
-    // devices beyond the rooms are one-time extras.
-    const billed = ecallBilled(pendantScope(dc, k.ecall !== 'none'), k.ecallBilling);
+    // E-Call monthly: per bed (+ common areas with devices) or per device set; each covers its devices (a wearable and
+    // a wall device by default), and devices beyond that, plus common area devices, are one-time additional devices.
+    const cover = subscriptionCover(k);
+    const billed = ecallUnits(pendantScope(dc, k.ecall !== 'none'), k.ecallBilling, cover);
     const ecallDevices = billed.monthly;
     const ecall = ecallDevices > 0;
-    const perUnit = k.ecallBilling === 'device' ? 'per device' : 'per room';
+    const set = cover.wear + cover.wall;
+    const perUnit = k.ecallBilling === 'device' ? (set > 1 ? `per ${set}-device set` : 'per device') : 'per bed';
     // One-time charges: at go-live, or at pilot completion for pilot sites.
     const once = s.oneTimeMonth;
     const base = { communityPosition: i, communityName: c.name };
@@ -93,14 +96,19 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     // Per resident/bed (residents sharing a room are each charged installation).
     install(mon, c.units, s.pilotUnits);
     if (mixed && sc.ecallOnly > 0) install(false, sc.ecallOnly, sc.ecallOnly);
-    // Per room: devices beyond the rooms, each one-time (the pilot install credit applies at pilot sites).
-    if (billed.extra > 0 && !gone('ecallDevice', k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton)) {
-      const each = extraDevicePrice(k);
-      const devSku = k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton;
-      const what = k.ecall === 'inovonics' ? 'pull-cords' : 'buttons';
-      lines.push({ ...base, sku: devSku, description: `Additional E-Call devices (${what})`, qty: billed.extra, unitList: book[devSku]?.list ?? each, unitNet: each, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
+    // Additional devices (beyond what each bed covers, and every common area device), each one-time at its own price
+    // (the pilot install credit applies at pilot sites).
+    const price = devicePricesOf(k);
+    const names = deviceNames(k.ecall);
+    const devs: Array<[number, number, string, string]> = k.ecall === 'inovonics'
+      ? [[billed.extra.wear, price.wear, SKU.ecallInoPendant, names.wear.toLowerCase()], [billed.extra.wall, price.wall, SKU.ecallInoPullcord, names.wall.toLowerCase()]]
+      : [[billed.extra.wear, price.wear, SKU.ecallBleWearable, names.wear.toLowerCase()], [billed.extra.wall, price.wall, SKU.ecallBleButton, names.wall.toLowerCase()]];
+    for (const [qty, each, devSku, what] of devs) {
+      // The line-up's switch for additional devices sits on the system's wall device.
+      if (qty <= 0 || gone('ecallDevice', k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton)) continue;
+      lines.push({ ...base, sku: devSku, description: `Additional E-Call devices (${what})`, qty, unitList: book[devSku]?.list ?? each, unitNet: each, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
       if (s.inPilot && k.installCreditPct > 0 && each > 0) {
-        lines.push({ ...base, sku: devSku, description: `Device credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty: billed.extra, unitList: 0, unitNet: -each * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'DEVICE_CREDIT_CLAWBACK' : 'DEVICE_CREDIT' });
+        lines.push({ ...base, sku: devSku, description: `Device credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty, unitList: 0, unitNet: -each * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'DEVICE_CREDIT_CLAWBACK' : 'DEVICE_CREDIT' });
       }
     }
     // Adjustments (the same figures the model bills): skilled nursing rate, bundle discount, common-area sensors.

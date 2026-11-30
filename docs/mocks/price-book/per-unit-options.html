@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Per Unit Options</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 70px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 40px 0 10px; font-weight: 600; }
+  .note { color: #C9CCD1; font-size: 13.5px; line-height: 1.6; max-width: 980px; margin: 8px 0 0; } .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+  .card { background: #fff; color: var(--ink); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .muted { color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .c-green { background: #E3F4E8; color: var(--green); } .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-grey { background: #EFEBE3; color: var(--muted); } .c-coral { background: #FDE3DD; color: var(--coral); } .c-violet { background: #EEE9FB; color: var(--violet); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  .tw { overflow-x: auto; }
+  .eb { font: 700 10.5px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; display: block; }
+  .seg { display: flex; flex-wrap: wrap; gap: 2px; background: #EFEBE3; border-radius: 10px; padding: 3px; }
+  .seg span { flex: 1; text-align: center; padding: 7px 8px; border-radius: 8px; font-size: 12.5px; font-weight: 600; color: var(--muted); min-width: 70px; }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(0,0,0,.12); }
+  .fld { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13.5px; background: #fff; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 6px; line-height: 1.45; }
+  .covers { border: 1.5px solid #CFE0F7; background: #F6F9FE; border-radius: 12px; padding: 10px 12px; margin-top: 4px; font-size: 13px; }
+  .covers .ln { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+  .q { border: 1px solid #D5D9DE; background: #fff; border-radius: 8px; padding: 3px 10px; font-weight: 700; }
+
+  /* deal line */
+  .dl { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 10px; align-items: center; padding: 11px 0; border-bottom: 1px solid #F1EEE7; }
+  .dl:last-child { border-bottom: 0; }
+  .dl .nm { font-size: 13.5px; font-weight: 700; } .dl .nm small { display: block; font-weight: 400; color: var(--muted); font-size: 12px; margin-top: 2px; }
+  .pr { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; justify-content: flex-end; font-size: 13px; }
+  .money { border: 1px solid #D5D9DE; border-radius: 9px; padding: 6px 10px; font-weight: 700; background: #fff; min-width: 74px; text-align: right; }
+  .unit { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #D5D9DE; border-radius: 9px; padding: 6px 10px; font-weight: 600; background: #fff; }
+  .unit.changed { border-color: #E9C46A; background: #FFF7E0; color: var(--amber); }
+  .menu { margin-top: 6px; border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 26px rgba(0,0,0,.12); background: #fff; padding: 6px; font-size: 13px; }
+  .menu .o { display: flex; justify-content: space-between; gap: 10px; padding: 8px 10px; border-radius: 8px; }
+  .menu .o.on { background: #F6F9FE; font-weight: 700; }
+  .menu .o small { color: var(--muted); font-weight: 400; }
+  .preview { margin-top: 10px; border: 1px dashed #E9C46A; background: #FFFBEF; border-radius: 10px; padding: 9px 11px; font-size: 12.5px; color: var(--body); line-height: 1.5; }
+  .plan-box { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13.5px; line-height: 1.6; }
+  .plan-box ol, .plan-box ul { margin: 6px 0 0; padding-left: 20px; } .plan-box li { margin: 5px 0; } .plan-box b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Per-unit options: price book default, deal override</h1>
+  <p class="note">Mock only, nothing changed in the app. This builds on the “What the price covers” mock. Every price book item is priced <b>per bed, per resident, per room, per device or per community</b>. That's the item’s default, and any deal can change it for that deal.</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">1 · The five units</h2>
+  <div class="card">
+    <div class="tw"><table>
+      <tr><th>Per</th><th>What’s counted on a deal</th><th>Example (a community with 100 beds in 92 rooms, 8 shared)</th></tr>
+      <tr><td><b>Bed</b></td><td>The community’s beds (as entered, or from its room types)</td><td>100</td></tr>
+      <tr><td><b>Resident</b></td><td>People in the scoped rooms: a shared room counts each resident</td><td>100, but drops to 96 if 4 of the shared rooms have 1 resident</td></tr>
+      <tr><td><b>Room</b></td><td>Resident rooms (common areas count as rooms for E-Call, as today)</td><td>92</td></tr>
+      <tr><td><b>Device</b></td><td>The hardware the item is about: sensors, Edge units or E-Call devices, from the scope</td><td>200 E-Call devices · 125 sensors</td></tr>
+      <tr><td><b>Community</b></td><td>Once per community on the deal</td><td>1</td></tr>
+    </table></div>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">Today’s “per sensor” items (Additional sensor, Common area) become <b>per device</b>, with the device being a sensor. Nothing uses “flat fee” today, so it goes away; a one-off fee is “per community”.</p>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">2 · In the price book (the default)</h2>
+  <div class="two">
+    <div class="card">
+      <b style="font-size:15px">E-Call (Bluetooth)</b> <span class="muted" style="font-size:12px">· ECALL-BLE</span>
+      <div class="row2">
+        <div><span class="eb">List price</span><div class="fld">$10.00</div></div>
+        <div><span class="eb">Billed</span><div class="fld">Monthly</div></div>
+      </div>
+      <span class="eb">Priced per (the default for new deals)</span>
+      <div class="seg"><span class="on">Bed</span><span>Resident</span><span>Room</span><span>Device</span><span>Community</span></div>
+      <div class="hint">Deals can change this (section 3). Changing it here only affects deals saved afterwards; saved versions keep their price.</div>
+      <span class="eb">What the price covers</span>
+      <div class="covers">
+        Each <b>bed</b> at this price includes:
+        <div class="ln"><span class="q">2</span> E-Call devices</div>
+        <div class="hint" style="margin-top:8px">“Per bed” follows the unit above. If a deal prices this per room, it reads “each room includes 2”.</div>
+      </div>
+    </div>
+    <div class="card">
+      <b style="font-size:15px">Price book list: the Per column</b>
+      <div class="tw" style="margin-top:8px"><table>
+        <tr><th>Item</th><th>Price</th><th>Per</th><th>Covers</th></tr>
+        <tr><td>Teton subscription</td><td>$99 / mo</td><td><span class="chip c-blue">Bed</span></td><td class="muted">1 Edge unit, 1 sensor</td></tr>
+        <tr><td>E-Call (Bluetooth)</td><td>$10 / mo</td><td><span class="chip c-blue">Bed</span></td><td class="muted">2 E-Call devices</td></tr>
+        <tr><td>E-Call (Inovonics)</td><td>$15 / mo</td><td><span class="chip c-blue">Bed</span></td><td class="muted">2 E-Call devices</td></tr>
+        <tr><td>Additional sensor</td><td>$300 once</td><td><span class="chip c-blue">Device</span></td><td class="muted">1 sensor</td></tr>
+        <tr><td>Common area</td><td>$50 / mo</td><td><span class="chip c-blue">Device</span></td><td class="muted">1 sensor</td></tr>
+        <tr><td>Base package</td><td>$4,570 once</td><td><span class="chip c-blue">Bed</span></td><td class="muted">1 Edge unit, 1 sensor</td></tr>
+        <tr><td>Extra button</td><td>$100 once</td><td><span class="chip c-blue">Device</span></td><td class="muted">1 E-Call device</td></tr>
+      </table></div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">3 · On the deal (Products &amp; pricing): change the unit</h2>
+  <div class="two">
+    <div>
+      <div class="lab">The unit is a small picker next to each price</div>
+      <div class="card">
+        <div class="dl"><div class="nm">Teton subscription<small>100 beds</small></div><div class="pr"><span class="money">$95.00</span><span class="unit">/ bed ⌄</span><span class="muted">/ mo</span></div></div>
+        <div class="dl"><div class="nm">E-Call (Bluetooth)<small>92 rooms · covers 2 devices per room</small></div><div class="pr"><span class="money">$10.00</span><span class="unit changed">/ room ⌄</span><span class="muted">/ mo</span></div></div>
+        <div style="text-align:right"><span class="chip c-amber">Price book: per bed · Reset</span></div>
+        <div class="dl"><div class="nm">Additional sensor<small>25 sensors</small></div><div class="pr"><span class="money">$300</span><span class="unit">/ device ⌄</span><span class="muted">once</span></div></div>
+      </div>
+      <p class="note">A changed unit is tinted amber with “Price book: per bed · Reset” under it, the same way a price below list is flagged today. This replaces the E-Call-only “per room / per device” toggle with one picker on every line.</p>
+    </div>
+    <div>
+      <div class="lab">Choosing a unit shows what it does to the price first</div>
+      <div class="card">
+        <div class="dl" style="border:0;padding-bottom:0"><div class="nm">E-Call (Bluetooth)</div><div class="pr"><span class="money">$10.00</span><span class="unit changed">/ room ⌄</span><span class="muted">/ mo</span></div></div>
+        <div class="menu">
+          <div class="o"><span>Per bed <small>· price book default</small></span><span>100 → $1,000 / mo</span></div>
+          <div class="o"><span>Per resident</span><span>100 → $1,000 / mo</span></div>
+          <div class="o on"><span>Per room ✓</span><span>92 → $920 / mo</span></div>
+          <div class="o"><span>Per device <small>· covers 2 each</small></span><span>100 sets → $1,000 / mo</span></div>
+          <div class="o"><span>Per community</span><span>1 → $10 / mo</span></div>
+        </div>
+        <div class="preview">Per room: <b>$920 / mo</b> instead of $1,000 (−$80 / mo, −$2,880 over 36 months). The 2 devices covered are now per room, so 8 shared rooms with 2 residents each have <b>16 extra devices</b> ($100 each).</div>
+      </div>
+      <p class="note">The price stays the same number; only what it’s multiplied by changes. Each option shows its count and total for this deal, so the rep sees the effect before picking.</p>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">4 · Where it shows up</h2>
+  <div class="plan-box">
+    <ul>
+      <li><b>Proposal and business case:</b> the line reads in the deal’s unit (“$10 / room / month, includes two devices per room”).</li>
+      <li><b>Pricing check:</b> “E-Call per room (price book: per bed)” is listed as a change from the price book, next to discounts.</li>
+      <li><b>Version History / View changes:</b> “E-Call priced per room (was per bed)”.</li>
+      <li><b>What-if on the proposal:</b> the unit is one more input that can be changed there.</li>
+      <li><b>Existing deals:</b> keep what they use today. E-Call “per room” deals stay per room; “per device” deals become per device with 2 covered each, which is the fix from the last mock.</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">Questions</h2>
+  <div class="plan-box">
+    <ol>
+      <li><b>Bed vs resident:</b> is the difference above right? Beds as entered vs. people in the scoped rooms (they differ when a shared room isn’t full).</li>
+      <li><b>Who can change the unit on a deal:</b> anyone who can edit the deal’s inputs, or only RevOps (a new row in Roles &amp; permissions)?</li>
+      <li><b>Covers follows the unit?</b> If a deal switches E-Call to per room, does “2 devices” become 2 per room (as mocked), or stay 2 per bed?</li>
+      <li><b>Any items that should be locked</b> to their unit (e.g. Base package always per bed)? Locked items would show the unit without a picker.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

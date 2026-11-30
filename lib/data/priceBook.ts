@@ -5,6 +5,7 @@
  * versions keep the figures they were saved with, and existing drafts keep
  * their own rates.
  */
+import { DEFAULT_FAMILIES, type ProductFamilies } from '@/lib/proposal/names';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { Client } from '@libsql/client';
 import { COUNT_BASES, SEED_PRODUCTS, type Billing, type CountBasis, type PerUnit, type PilotRule, type PricingModel, type Product } from '@/lib/pricing/catalog';
@@ -69,14 +70,28 @@ export function defaultListPrice(sku: string): number | null {
 }
 
 /** The item-detail columns, for SELECTs (see productDetails). */
-export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint';
+export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint, covers, display_name, card_name';
+/** The detail columns of a database not migrated that far yet (no covers or proposal names). */
+export const DETAIL_COLS_BASIC = DETAIL_COLS.split(', covers')[0];
 
 const BILLINGS = ['monthly', 'once', 'years'];
 const PERS = ['bed', 'room', 'sensor', 'device', 'community', 'flat'];
 const PILOTS = ['free', 'charged', 'credited', 'none'];
 
+/** The devices an E-Call item's price includes (a JSON column; unset or unreadable: null, the item's default). */
+function coversCol(v: unknown): Product['covers'] {
+  if (v == null) return null;
+  try {
+    const x = JSON.parse(String(v)) as { wear?: unknown; wall?: unknown };
+    const n = (k: unknown) => (typeof k === 'number' && k >= 0 ? Math.min(20, Math.round(k)) : 0);
+    return { wear: n(x.wear), wall: n(x.wall) };
+  } catch {
+    return null;
+  }
+}
+
 /** A product row's item details (missing columns before the migration read as unset). */
-export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint'> {
+export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint' | 'covers' | 'displayName' | 'cardName'> {
   const s = (v: unknown) => (v == null ? null : String(v));
   const billing = s(r.billing);
   return {
@@ -90,6 +105,9 @@ export function productDetails(r: Record<string, unknown>): Pick<Product, 'billi
     generic: Number(r.generic) === 1,
     icon: PACK_IDS.has(s(r.icon) ?? '') ? s(r.icon) : null,
     iconTint: TINT_IDS.has(s(r.icon_tint) ?? '') ? s(r.icon_tint) : null,
+    covers: coversCol(r.covers),
+    displayName: s(r.display_name)?.trim() || null,
+    cardName: s(r.card_name)?.trim() || null,
   };
 }
 
@@ -152,15 +170,36 @@ export async function setListPrice(db: Client, sku: string, list: unknown, userI
 export interface PriceBookSettings {
   /** How new equipment-purchase deals bill software & services (a deal can change it). */
   softwareBilling: 'monthly' | 'upfront';
+  /** The product family names proposals show (Core products): Resident Monitoring and E-Call. */
+  families: ProductFamilies;
 }
 
 export async function getPriceBookSettings(db: Client): Promise<PriceBookSettings> {
   try {
-    const r = await db.execute({ sql: 'SELECT value FROM price_book_settings WHERE key = ?', args: ['capex.softwareBilling'] });
-    return { softwareBilling: r.rows[0]?.value === 'upfront' ? 'upfront' : 'monthly' };
+    const r = await db.execute("SELECT key, value FROM price_book_settings WHERE key IN ('capex.softwareBilling', 'family.mon', 'family.ecall')");
+    const v = (k: string) => r.rows.find((x) => x.key === k)?.value;
+    const name = (k: string, d: string) => (typeof v(k) === 'string' && String(v(k)).trim() ? String(v(k)).trim() : d);
+    return {
+      softwareBilling: v('capex.softwareBilling') === 'upfront' ? 'upfront' : 'monthly',
+      families: { mon: name('family.mon', DEFAULT_FAMILIES.mon), ecall: name('family.ecall', DEFAULT_FAMILIES.ecall) },
+    };
   } catch {
-    return { softwareBilling: 'monthly' };
+    return { softwareBilling: 'monthly', families: { ...DEFAULT_FAMILIES } };
   }
+}
+
+/** Set the product family names (one or both). Empty: back to the standard name. */
+export async function setFamilyNames(db: Client, f: { mon?: unknown; ecall?: unknown }, userId: number | null): Promise<PriceBookSettings> {
+  for (const k of ['mon', 'ecall'] as const) {
+    if (f[k] === undefined) continue;
+    const v = String(f[k] ?? '').replace(/\s+/g, ' ').trim();
+    if (v.length > 80) throw Object.assign(new Error('Keep the name to 80 characters'), { status: 400 });
+    await db.execute({
+      sql: "INSERT INTO price_book_settings (key, value, updated_by, updated_at) VALUES (?, ?, ?, datetime('now')) ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_by = excluded.updated_by, updated_at = excluded.updated_at",
+      args: [`family.${k}`, v || DEFAULT_FAMILIES[k], userId],
+    });
+  }
+  return getPriceBookSettings(db);
 }
 
 export async function setSoftwareBillingDefault(db: Client, value: unknown, userId: number | null): Promise<PriceBookSettings> {

@@ -8,8 +8,8 @@
  */
 import { ScopeStamp, useScopeApproval } from './ScopeApproval';
 import { useFormContext, useWatch } from 'react-hook-form';
-import { productsOf, type QuoteDraft } from '@/lib/quote/draft';
-import { AREA_KINDS, badgeOf, bedKeyOf, commonAreaFromPlan, devicesLabel, duplicateRoomTypes, CARE_LABEL, DEFAULT_ALLOWANCE, DEFAULT_PENDANT_ALLOWANCE, newCommonArea, newRoomType, nextBadgeColor, residentsOf, MAX_RESIDENTS, edgesOf, MAX_EDGES, SENSORS_PER_EDGE, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, pendantScope, roomDerived, type AreaKind, type CareType, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
+import { productsOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
+import { AREA_KINDS, badgeOf, bedKeyOf, commonAreaFromPlan, deviceNames, duplicateRoomTypes, CARE_LABEL, DEFAULT_ALLOWANCE, DEFAULT_PENDANT_ALLOWANCE, newCommonArea, newRoomType, nextBadgeColor, residentsOf, MAX_RESIDENTS, edgesOf, MAX_EDGES, SENSORS_PER_EDGE, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, pendantScope, roomDerived, type AreaKind, type CareType, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import { useFloorPlans } from './FloorPlans';
 import { Badge } from './ScopeViewer';
 import { useRoomTypes } from './useRoomTypes';
@@ -35,7 +35,12 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
   const products = productsOf({ products: productsRaw, monitoring: legacy[0], ecall: legacy[1] });
   // E-Call devices: pendants (Bluetooth) or pull-cords (Inovonics), per room and in common areas.
   const anyEcall = ecallOn && (['il', 'al', 'mc', 'snf'] as const).some((k) => products[k].ecall);
-  const dev = ecallOption === 'inovonics' ? { rm: 'Cords / rm', each: 'Pull-cords each', many: 'pull-cords', one: 'pull-cord' } : { rm: 'Pendants / rm', each: 'Pendants each', many: 'pendants', one: 'pendant' };
+  const names = deviceNames(ecallOption);
+  const dev = { rm: `${names.wall} / rm`, each: `${names.wall} each`, many: 'E-Call devices', one: 'device' };
+  // What each bed's E-Call price covers (subscription), to say when a room type has more.
+  const commercial = useWatch({ control, name: 'commercial' });
+  const cover = subscriptionCover(commercial);
+  const capexDeal = useWatch({ control, name: 'presentation' }) === 'capex';
   const areasRaw = useWatch({ control, name: `communities.${i}.commonAreas` }) as CommonArea[] | undefined;
   const areas = Array.isArray(areasRaw) ? areasRaw : [];
   const pendantPct = useWatch({ control, name: `communities.${i}.pendantAllowancePct` });
@@ -212,16 +217,35 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
                     )}
                   </div>
                 )}
-                <div>
-                  <span className={`${eyebrowWrap} ${ecallOn && products[bedKeyOf(t)].ecall ? '!text-[#C2492F]' : '!text-[#B4AFA6]'}`}>{devicesLabel(ecallOption)} / room</span>
-                  {!ecallOn ? (
-                    <Counter size="sm" value={0} onChange={() => {}} disabled reason="E-Call isn’t part of this deal" aria-label={`Community ${position} room type ${k + 1} ${dev.many} per room (none: no E-Call on the deal)`} />
-                  ) : products[bedKeyOf(t)].ecall ? (
-                    <Counter size="sm" value={t.pendants ?? residentsOf(t)} onChange={(v) => patch(t.id, { pendants: v === residentsOf(t) ? undefined : v })} min={1} max={20} aria-label={`Community ${position} room type ${k + 1} ${dev.many} per room`} />
-                  ) : (
-                    <Counter size="sm" value={0} onChange={() => {}} disabled reason="No E-Call in this care setting" aria-label={`Community ${position} room type ${k + 1} ${dev.many} per room (none: no E-Call)`} />
-                  )}
-                </div>
+                {/* E-Call devices per room: worn (pendants / wearables) and wall-mounted (pull-cords / wall buttons). On a
+                    subscription each bed's price covers some of each: say when a room has more. */}
+                {(['wear', 'wall'] as const).map((kind) => {
+                  const on = ecallOn && products[bedKeyOf(t)].ecall;
+                  const name = kind === 'wear' ? names.wear : names.wall;
+                  const value = kind === 'wear' ? t.pendants ?? residentsOf(t) : t.wall ?? 1;
+                  const covered = residentsOf(t) * (kind === 'wear' ? cover.wear : cover.wall);
+                  const more = value - covered;
+                  return (
+                    <div key={kind}>
+                      <span className={`${eyebrowWrap} ${on ? '!text-[#C2492F]' : '!text-[#B4AFA6]'}`}>{name} / room</span>
+                      {!ecallOn ? (
+                        <Counter size="sm" value={0} onChange={() => {}} disabled reason="E-Call isn’t part of this deal" aria-label={`Community ${position} room type ${k + 1} ${name.toLowerCase()} per room (none: no E-Call on the deal)`} />
+                      ) : on ? (
+                        <Counter
+                          size="sm"
+                          value={value}
+                          onChange={(v) => patch(t.id, kind === 'wear' ? { pendants: v === residentsOf(t) ? undefined : v } : { wall: v === 1 ? undefined : v })}
+                          min={0}
+                          max={20}
+                          aria-label={`Community ${position} room type ${k + 1} ${name.toLowerCase()} per room`}
+                        />
+                      ) : (
+                        <Counter size="sm" value={0} onChange={() => {}} disabled reason="No E-Call in this care setting" aria-label={`Community ${position} room type ${k + 1} ${name.toLowerCase()} per room (none: no E-Call)`} />
+                      )}
+                      {on && !capexDeal && <span className={`mt-0.5 block text-[10.5px] leading-tight ${more > 0 ? 'text-[#8A5A00]' : 'text-teton-ui-gray'}`}>{more > 0 ? `${more} more than covered` : 'covered'}</span>}
+                    </div>
+                  );
+                })}
               </div>
               {/* Room size (recorded only; no calculation uses it yet). */}
               <div className={`${span} flex items-center gap-2`}>
@@ -350,7 +374,7 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
               + Add common area
             </button>
             <label className="flex items-center gap-1.5 text-xs text-teton-dark-gray">
-              {dev.one === 'pull-cord' ? 'Pull-cord' : 'Pendant'} contingency
+              Device contingency
               <span className="w-20">
                 <NumInput
                   value={pendantPct ?? DEFAULT_PENDANT_ALLOWANCE}
@@ -366,7 +390,8 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
           </div>
           <p className="text-xs mt-2 rounded-lg bg-[#FDF1EE] text-[#9A2E1C] px-3 py-2">
             {count(pend.plan)} {dev.many} from the plan ({count(pend.roomPendants)} in {count(pend.rooms)} rooms{pend.areaPendants ? ` + ${count(pend.areaPendants)} in ${count(pend.areas)} common area${pend.areas === 1 ? '' : 's'}` : ''}) + {count(pend.allowance)} contingency = <b>{count(pend.total)} {dev.many}</b>.
-            {pend.areas > 0 && ` Billed per month: ${count(pend.rooms)} beds + ${count(pend.areas)} common area${pend.areas === 1 ? '' : 's'}.`}
+            {` ${count(pend.roomPendants)} ${names.wear.toLowerCase()} + ${count(pend.roomWall)} ${names.wall.toLowerCase()} in rooms.`}
+            {pend.areas > 0 && ` Billed per month: ${count(pend.residents)} beds + ${count(pend.areas)} common area${pend.areas === 1 ? '' : 's'}; common area devices are always additional.`}
           </p>
         </div>
       )}

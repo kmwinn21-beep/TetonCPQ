@@ -18,6 +18,9 @@ import { CoreProducts } from './CoreProducts';
 import { ItemDetailsTab } from './ItemDetails';
 import { NewItem } from './NewItem';
 import { DeleteItemBox, RestoreBanner } from './DeleteItem';
+import { CoversBox } from './CoversBox';
+import { FamilyNames, ProposalNamesTab, ProposalNamesTable } from './ProposalNames';
+import type { ProductFamilies } from '@/lib/proposal/names';
 import type { LineupInfo } from '@/lib/data/lineup';
 import { SoftwareBillingDefault } from './SoftwareBillingDefault';
 import { TINTS, packIcon } from '@/lib/resources/iconPack';
@@ -35,6 +38,11 @@ const UNIT: Record<PricingModel, string> = {
   per_unit_month: 'each / month',
   multiplier: '× rooms-only price',
 };
+/** An item's unit wording: "each" items say what they're priced per (room, device, …) when the price book knows. */
+const unitOf = (r: Pick<PriceBookRow, 'pricingModel' | 'per'>) =>
+  (r.pricingModel === 'per_unit_once' || r.pricingModel === 'per_unit_month') && r.per && r.per !== 'flat' && r.per !== 'bed'
+    ? `per ${r.per}${r.pricingModel === 'per_unit_month' ? ' / month' : ', one-time'}`
+    : UNIT[r.pricingModel];
 const isMonthly = (m: PricingModel) => m === 'per_bed_month' || m === 'per_unit_month';
 const isOnce = (m: PricingModel) => m === 'per_bed_once' || m === 'per_unit_once';
 
@@ -93,7 +101,7 @@ function Dots({ r }: { r: PriceBookRow }) {
   );
 }
 
-export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, lineup, archived: archivedInitial = [] }: { rows: PriceBookRow[]; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [] }: { rows: PriceBookRow[]; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
   // Admins also see the Core products tab (what each card on the deal page adds).
   const [area, setArea] = useState<'items' | 'cores'>('items');
   // The current core products line-up (refreshed when an item change makes a new version) and whether the Core
@@ -118,7 +126,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
   const [market, setMarket] = useState(LIVE_MARKET);
   const [billing, setBilling] = useState<Billing>('all');
   const [avail, setAvail] = useState<Avail>('all');
-  const [view, setView] = useState<'list' | 'compare'>('list');
+  const [view, setView] = useState<'list' | 'compare' | 'names'>('list');
   const [group, setGroup] = useState<'sub' | 'none'>('sub');
   const [q, setQ] = useState('');
   const [sel, setSel] = useState<string | null>(null);
@@ -205,7 +213,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
     const head = ['SKU', 'Item', 'System key', 'Category', 'Subcategory', 'Unit', ...MARKETS.map((x) => `${x.code} (${x.currency})`)];
     const lines = list.map((r) => {
       const p = placeFor(r);
-      return [r.itemCode ?? '', r.name, r.sku, p.category, p.sub, UNIT[r.pricingModel], ...MARKETS.map((x) => {
+      return [r.itemCode ?? '', r.name, r.sku, p.category, p.sub, unitOf(r), ...MARKETS.map((x) => {
         const v = priceIn(r, x.code);
         return v.notSold ? 'not sold' : v.price == null ? '' : String(v.price);
       })];
@@ -399,7 +407,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
                       <Icon sku={r.sku} item={r} />
                       <span className="min-w-0">
                         <b className="block truncate text-[13px] font-semibold">{r.name}</b>
-                        <small className="block truncate text-[11.5px] text-[#6B7380]">{UNIT[r.pricingModel]}</small>
+                        <small className="block truncate text-[11.5px] text-[#6B7380]">{unitOf(r)}</small>
                       </span>
                     </span>
                     <span className="truncate font-mono text-[11px] text-[#5A6270]" title={`System key ${r.sku}`}>{r.itemCode ?? r.sku}</span>
@@ -450,7 +458,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
                     <Icon sku={r.sku} item={r} size="w-7 h-7" />
                     <span>
                       <b className="block text-[12.5px] font-semibold">{r.name}</b>
-                      <small className="text-[11px] text-[#6B7380]">{UNIT[r.pricingModel]}</small>
+                      <small className="text-[11px] text-[#6B7380]">{unitOf(r)}</small>
                     </span>
                   </span>
                 </td>
@@ -501,7 +509,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
                 <span className="min-w-0 flex-1">
                   <b className="block text-[13.5px] font-semibold">{r.name}</b>
                   <small className="block text-[11.5px] text-[#6B7380]">
-                    {r.itemCode ?? r.sku} · {UNIT[r.pricingModel]}
+                    {r.itemCode ?? r.sku} · {unitOf(r)}
                   </small>
                   <span className="block mt-1.5">
                     <Dots r={r} />
@@ -586,6 +594,11 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
                 </div>
                 {table}
               </>
+            ) : view === 'names' ? (
+              <>
+                <div className="flex flex-wrap items-center gap-2 mb-1">{search}</div>
+                <ProposalNamesTable rows={rows} canEdit={canEdit && !showArchived} onSaved={replace} search={q} />
+              </>
             ) : (
               <div className="mt-4">
                 <p className="mb-2 text-[12px] text-[#6B7380]">
@@ -625,6 +638,9 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
           <button type="button" role="radio" aria-checked={view === 'compare'} onClick={() => setView('compare')} className={pill(view === 'compare')}>
             Compare markets
           </button>
+          <button type="button" role="radio" aria-checked={view === 'names'} onClick={() => setView('names')} className={pill(view === 'names')}>
+            Proposal names
+          </button>
         </SegGroup>
         )}
         {area === 'items' && (
@@ -657,6 +673,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
       {/* Both stay mounted, so unsaved core product changes survive switching tabs. */}
       {lineup && (
         <div className={area === 'cores' ? 'flex-1 min-h-0 overflow-y-auto px-4 lg:px-6 pt-5 pb-12' : 'hidden'}>
+          {families && <FamilyNames initial={families} canEdit={canSettings} />}
           {lineupInfo && (
             <CoreProducts
               key={lineupInfo.lineup.version}
@@ -704,7 +721,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
 
 // ---------------------------------------------------------------- one item
 
-type Tab = 'pricing' | 'details' | 'guardrails' | 'used' | 'history';
+type Tab = 'pricing' | 'details' | 'proposal' | 'guardrails' | 'used' | 'history';
 
 function guardrailsFor(r: PriceBookRow): Array<[string, string, string]> {
   const money = (n: number) => `$${n.toLocaleString('en-US')}`;
@@ -780,7 +797,7 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
             <Icon sku={r.sku} item={r} size="w-11 h-11" />
             <span className="min-w-0">
               <NameField r={r} canEdit={canEdit} onSaved={onSaved} />
-              <small className="text-[12px] text-[#6B7380]">{r.generic && r.counted ? `${COUNT_LABEL[r.counted]}${billingOf(r) === 'monthly' ? ' / month' : billingOf(r) === 'years' ? `, every ${r.everyYears ?? 1} years` : ', one-time'}` : UNIT[r.pricingModel]}</small>
+              <small className="text-[12px] text-[#6B7380]">{r.generic && r.counted ? `${COUNT_LABEL[r.counted]}${billingOf(r) === 'monthly' ? ' / month' : billingOf(r) === 'years' ? `, every ${r.everyYears ?? 1} years` : ', one-time'}` : unitOf(r)}</small>
             </span>
           </div>
         </div>
@@ -797,6 +814,7 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
             [
               ['pricing', 'Pricing'],
               ['details', 'Details'],
+              ['proposal', 'Proposal'],
               ['guardrails', 'Guardrails'],
               ['used', 'Used in'],
               ['history', 'History'],
@@ -869,7 +887,9 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
           </div>
         )}
         {archived && <RestoreBanner r={r} onRestored={archived} />}
+        {tab === 'proposal' && <ProposalNamesTab r={r} canEdit={canEdit && !archived} onSaved={onSaved} />}
         {tab === 'details' && <ItemDetailsTab r={r} canEdit={canEdit} onSaved={onSaved} onLineup={onLineup} draft={draft} onDraft={onDraft} />}
+        {tab === 'details' && !archived && <CoversBox r={r} canEdit={canEdit} onSaved={onSaved} />}
         {tab === 'details' && canDelete && !archived && onDeleted && <DeleteItemBox r={r} onDeleted={onDeleted} />}
         {tab === 'guardrails' && (
           <div className={box}>
@@ -970,7 +990,7 @@ function BillingPill({ r }: { r: PriceBookRow }) {
 }
 
 /** Item-detail changes (see lib/data/items): their labels. */
-const DETAIL_FIELDS: Record<string, string> = { created: 'Added', billing: 'Billing', 'every years': 'Every N years', 'priced per': 'Priced per', 'counted by': 'Counted by', pilot: 'Pilot', category: 'Category', group: 'Group', description: 'Description', 'priced by': 'Priced by', icon: 'Icon', deleted: 'Deleted', restored: 'Restored', 'core products': 'Core products' };
+const DETAIL_FIELDS: Record<string, string> = { created: 'Added', billing: 'Billing', 'every years': 'Every N years', 'priced per': 'Priced per', 'counted by': 'Counted by', pilot: 'Pilot', category: 'Category', group: 'Group', description: 'Description', 'priced by': 'Priced by', icon: 'Icon', deleted: 'Deleted', restored: 'Restored', 'core products': 'Core products', covers: 'Devices included', 'display name': 'Display name', 'card name': 'Card name' };
 const changeLabel = (field: string) => {
   if (field === 'sku') return 'SKU';
   if (field === 'name') return 'Name';

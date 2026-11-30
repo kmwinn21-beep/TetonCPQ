@@ -17,10 +17,16 @@ import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { basePackageRows, conversionCreditOf, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
+import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
+import { MixContext, useMix } from './mixContext';
+import { downloadPagePdf, printPage } from '@/lib/client/pagePdf';
+import { cardName, displayName, familyName } from '@/lib/proposal/names';
+import { computeOutputs } from '@/lib/quote/outputs';
+import { devicePricesOf } from '@/lib/quote/devicePrices';
+import { basePackageRows, conversionCreditOf, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
 import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
-import { SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
+import { priceBook, SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import type { StoredOutputs } from '@/lib/data/quotes';
 import { extraDevicePrice, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, multiple, usd } from '@/lib/format';
@@ -28,7 +34,7 @@ import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
-import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
+import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
@@ -82,12 +88,20 @@ const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 const pctOf = (part: number, whole: number) => (whole > 0 ? `${Math.round((part / whole) * 100)}%` : '–');
 
 function Page({ crumb, no, children }: { crumb: React.ReactNode; no: number; children: React.ReactNode }) {
+  const mix = useMix();
   return (
     <section className="bc-page">
       <div className="bc-pad">
         <div className="bc-top">
           <Logo />
-          <span className="bc-crumb">{crumb}</span>
+          <span className="bc-crumb">
+            {mix?.pageOverride && (
+              <span data-edit-ui className="no-print mr-2 inline-block rounded-full bg-[#EFEAFB] px-2 py-0.5 align-middle text-[10.5px] font-bold normal-case tracking-normal text-[#5B3FA8]" title="This page shows different products from the rest of the proposal (options panel)">
+                This page: {MIX_SHORT[mix.mix]}
+              </span>
+            )}
+            {crumb}
+          </span>
         </div>
         {children}
       </div>
@@ -849,7 +863,12 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
     });
   };
   for (const [page, def] of Object.entries(defs)) {
-    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) continue;
+    // One pagers keep their sections inside their own component (not read here); sections from other pages and added
+    // text still go on them, in their own section area (named after the page).
+    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) {
+      blocksOf[page] = [page];
+      continue;
+    }
     try {
       walk(def(0), page, 0);
     } catch {
@@ -861,7 +880,29 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
 }
 
 function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
-  const { editable, layout, setLayout } = useProposalText();
+  const { editable, layout, setLayout, versionId, saveNow, state: textState } = useProposalText();
+  const mixInfo = useMix();
+  // This page on its own: printed, or a PDF file (after any wording still being saved, so the file matches the screen).
+  const whatIfDirty = !!useWhatIf()?.dirty;
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const textStateRef = useRef(textState);
+  textStateRef.current = textState;
+  const pagePdf = async () => {
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      if (textStateRef.current !== 'saved') {
+        saveNow();
+        for (let i = 0; i < 40 && (textStateRef.current as string) !== 'saved'; i++) await new Promise((r) => setTimeout(r, 100));
+      }
+      await downloadPagePdf(versionId, id, `Teton proposal - ${bcPageTitle(id)}.pdf`);
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : 'Couldn’t make the PDF');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const custom = layout.bcCustom?.[id];
   const title = custom ? custom.title || 'Added page' : bcPageTitle(id);
   const move = (dir: -1 | 1) => setLayout((l) => ({ ...l, bcPages: moveBcPage(bcPagesOf(l), id, dir, order) }));
@@ -962,6 +1003,37 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
             <InspRow label="Add a page after this one">
               <button type="button" className={inspBtn} onClick={addAfter}>+ Add page</button>
             </InspRow>
+            <InspRow label="This page only" sub={whatIfDirty ? 'Save or discard the input changes first' : pdfError ?? 'Print it, or download it as a PDF'}>
+              <button type="button" className={inspBtn} disabled={whatIfDirty} onClick={() => printPage(id)} title="Print or save as PDF, just this page">
+                Print
+              </button>
+              <button type="button" className={inspBtn} disabled={whatIfDirty || pdfBusy || !versionId} onClick={() => void pagePdf()} title="A PDF file of just this page">
+                {pdfBusy ? 'Making…' : '⤓ PDF'}
+              </button>
+            </InspRow>
+            {!custom && mixInfo && (
+              mixInfo.views.length > 1 ? (
+                <InspRow label="Products on this page" sub="Follows the proposal unless set here">
+                  <InspSeg
+                    label="Products on this page"
+                    options={[['inherit', 'Proposal'] as const, ...mixInfo.views.map((v) => [v, MIX_SHORT[v]] as const)]}
+                    value={layout.bcPageMix?.[id] ?? 'inherit'}
+                    onChange={(v) =>
+                      setLayout((l) => {
+                        const next = { ...(l.bcPageMix ?? {}) };
+                        if (v === 'inherit') delete next[id];
+                        else next[id] = v as Mix;
+                        return { ...l, bcPageMix: Object.keys(next).length ? next : undefined };
+                      })
+                    }
+                  />
+                </InspRow>
+              ) : (
+                <InspRow label="Products on this page" sub={mixInfo.own === 'both' ? 'Bundle rooms are one price, shown together' : `This deal prices ${mixInfo.own === 'ecall' ? 'E-Call' : 'Resident Monitoring'} only`}>
+                  <span className="text-[12px] font-semibold">{MIX_SHORT[mixInfo.own]}</span>
+                </InspRow>
+              )
+            )}
             {comments.enabled && (
               <InspRow label={<span className="text-teton-ui-gray text-[12px]">Comment on this page</span>}>
                 <CommentHere className={inspIconBtn} target={{ page: id, block: null, label: title }} />
@@ -1057,15 +1129,16 @@ function PilotMeasures({ light, switcher }: { light: boolean; switcher: React.Re
 
 /** What's in scope, as pills: filled when included, dimmed when not. */
 function ScopePills({ ecall, rates, monitoring = true }: { ecall: boolean; rates?: { monitoring: string; ecall: string; ecallUnit?: string }; monitoring?: boolean }) {
+  const names = useMix()?.original?.draft;
   return (
     <div className="bc-pills">
       <span className="bc-pill-col">
-        <span className={monitoring ? 'bc-pill-on bc-pill-lav' : 'bc-pill-off'}><T k="bc.scope.pill.monitoring" d="AI Resident Monitoring & Fall Prevention/Detection" /></span>
+        <span className={monitoring ? 'bc-pill-on bc-pill-lav' : 'bc-pill-off'}><T k="bc.scope.pill.monitoring" d={familyName(names, 'mon')} /></span>
         {rates && monitoring && <span className="bc-pill-rate"><T k="bc.scope.pill.monitoringRate" d="({rate} per bed, per month)" v={{ rate: rates.monitoring }} /></span>}
       </span>
       <span className="bc-pill-col">
         <span className={ecall ? 'bc-pill-on bc-pill-coral' : 'bc-pill-off'}>
-          <T k="bc.scope.pill.ecall" d="Teton E-Call / Nurse Call" />
+          <T k="bc.scope.pill.ecall" d={familyName(names, 'ecall')} />
         </span>
         {rates && ecall && <span className="bc-pill-rate"><T k="bc.scope.pill.ecallRate" d="({rate} per {unit}, per month)" v={{ rate: rates.ecall, unit: rates.ecallUnit ?? 'room' }} /></span>}
       </span>
@@ -1230,20 +1303,57 @@ function ContentsList() {
   );
 }
 
-type BcProps = { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[]; versionNo: number; savedAt: string | null };
+export type BcProps = { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[]; versionNo: number; savedAt: string | null };
 /** The business case; wording placeholders from templates ({customer}, {communities}, {beds}) show this deal's values. */
 export function BusinessCaseDocument(props: BcProps) {
-  const vars = useMemo(() => dealVars(props.draft), [props.draft]);
+  const { layout } = useProposalText();
+  // Products shown: the deal's own (Auto), or a part it prices separately.
+  const own = mixOf(props.draft);
+  const views = useMemo(() => viewsOf(props.draft), [props.draft]);
+  const view = viewOrOwn(props.draft, layout.bcMix);
+  const shown = useNarrowed(props, view);
+  const vars = useMemo(() => dealVars(shown.draft), [shown.draft]);
   // Shown as the deal prices: items its line-up takes away are free (display only; never edited from here).
-  const draft = useMemo(() => pricedDraft(props.draft), [props.draft]);
+  const draft = useMemo(() => pricedDraft(shown.draft), [shown.draft]);
+  const mixInfo = useMemo(() => ({ mix: view, own, views, original: props }), [view, own, views, props]);
   return (
-    <DealVarsContext.Provider value={vars}>
-      <BusinessCaseBody {...props} draft={draft} />
-    </DealVarsContext.Provider>
+    <MixContext.Provider value={mixInfo}>
+      <DealVarsContext.Provider value={vars}>
+        <BusinessCaseBody {...shown} draft={draft} />
+      </DealVarsContext.Provider>
+    </MixContext.Provider>
   );
 }
 
-function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps) {
+/** The deal as shown for a view: itself, or narrowed to one part and priced on its own. */
+function useNarrowed(props: BcProps, view: Mix): BcProps {
+  return useMemo(() => {
+    if (view === mixOf(props.draft)) return props;
+    const d = narrowDraft(props.draft, view);
+    const c = computeOutputs(d, priceBook());
+    return { ...props, draft: d, outputs: c.outputs, lines: c.lines };
+  }, [props, view]);
+}
+
+/** One page showing a different mix from the rest of the proposal (set on the page in the options panel). */
+function AltMixPage({ id, no, view }: { id: string; no: number; view: Mix }) {
+  const ctx = useMix();
+  const base = ctx?.original as BcProps;
+  const shown = useNarrowed(base, view);
+  const draft = useMemo(() => pricedDraft(shown.draft), [shown.draft]);
+  const vars = useMemo(() => dealVars(shown.draft), [shown.draft]);
+  const info = useMemo(() => (ctx ? { ...ctx, mix: view, pageOverride: true } : null), [ctx, view]);
+  return (
+    <MixContext.Provider value={info}>
+      <DealVarsContext.Provider value={vars}>
+        <BusinessCaseBody {...shown} draft={draft} only={id} onlyNo={no} />
+      </DealVarsContext.Provider>
+    </MixContext.Provider>
+  );
+}
+
+function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onlyNo }: BcProps & { /** Render just this page (a page showing another mix). */ only?: string; onlyNo?: number }) {
+  const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
   const { layout, editable, setLayout } = useProposalText();
@@ -1264,13 +1374,6 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
   const capexShown = draft.presentation !== 'opex';
   const vars = { customer, site, sites, beds: `${count(units)} beds`, case: caseName, costOfMoney, capRate };
 
-  // Equipment purchase split: the AI platform (base package, sensors, software) and E-Call (its price premium and renewals).
-  const basePrice = capex.pricing.basePrice;
-  const ecallEquipment = sum(capex.communities.flatMap(partsOf).map((p) => (!p.monitoring ? p.total : p.ecall === 'none' ? 0 : (p.perBed - basePrice) * p.beds)));
-  const platformEquipment = capex.equipment - ecallEquipment;
-  // Pilot fees (equipment purchase with a pilot) count with the platform, so the two shares make up the whole cost.
-  const platform = platformEquipment + capex.software + (capex.pilotFees ?? 0);
-  const ecall = ecallEquipment + capex.renewals;
 
   // The cash flow page covers the pilot plus the hardware's useful life (equipment purchase) or the service term
   // (subscription), so its last bar is the total value over the term.
@@ -1320,6 +1423,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
   // ---------- E-Call devices: pendants (Bluetooth) or pull-cords (Inovonics), in rooms and in common areas ----------
   const ecallDeal = draft.commercial.ecall !== 'none';
   const inov = draft.commercial.ecall === 'inovonics';
+  // Proposal names from the price book (the version's snapshot); no snapshot: the standard wording.
+  const dn = (sku: string, fallback: string) => displayName(draft, sku, fallback);
+  const cn = (sku: string, fallback: string) => cardName(draft, sku, fallback);
+  const wallSku = inov ? SKU.ecallInoPullcord : SKU.ecallBleButton;
   const pendBy = draft.communities.map((c) => pendantScope(c, ecallDeal));
   // E-Call priced per room (default) or per device: the unit the proposal quotes.
   const ecPerRoom = draft.commercial.ecallBilling !== 'device';
@@ -1331,11 +1438,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
   const scopeMode: 'mon' | 'both' | 'ecall' = hasEc ? (hasMon ? 'both' : 'ecall') : 'mon';
   /** E-Call only, comparing Bluetooth and Inovonics: devices are named generically and both systems are shown. */
   const ecCompare = scopeMode === 'ecall' && !!draft.commercial.ecallCompare;
-  const DEV = ecCompare
-    ? { many: 'devices', Many: 'Devices', rm: 'Devices/rm' }
-    : inov
-      ? { many: 'pull-cords', Many: 'Pull-cords', rm: 'Cords/rm' }
-      : { many: 'pendants', Many: 'Pendants', rm: 'Pendants/rm' };
+  // What the devices are called: pendants or pull-cords when there's one kind, "devices" when both (the Offer).
+  const DEV = deviceWords(draft, ecCompare);
   type DevCard = { k: 'ble' | 'inov'; src: string; kind: string; name: string; short: string; bullets: string[] };
   const DEV_CARDS: Record<'ble' | 'inov', DevCard> = {
     inov: { k: 'inov', src: '/Inovonics_Pullcord.png', kind: 'Inovonics', name: 'Teton Inovonics pull-cord', short: 'UL Certified · Radio Network · Battery Backup', bullets: ['Own radio network, independent of Wi-Fi', 'Battery backup; UL 2560 certification expected Q1 2027', 'Can take over existing infrastructure in over 70% of senior living communities'] },
@@ -1681,7 +1785,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               </div>
             </Collapse>
           )}
-          <div className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
+          {/* Its own key: switching tables replaces the table instead of reusing the other one's cells (which left stale headings). */}
+          <div key="site-comm" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
             <RTable>
               <thead>
                 <tr>
@@ -1910,7 +2015,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             {scopeStamp && <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect className="mb-3 break-inside-avoid" />}
             {byComm ? commTable() : (<>
             {totalsOut && totalsStrip()}
-            <div className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
+            <div key="site-type" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
               <RTable>
                 <thead>
                   <tr>
@@ -1940,7 +2045,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       )}
                       {x.types.map((t) => {
                         const sp = x.p[bedKeyOf(t)].monitoring ? t.sensors : 0;
-                        const dp = pendantsPerRoom(t, x.p, ecallDeal);
+                        // E-Call devices per room: wearables + wall devices.
+                        const ecHere = ecallDeal && x.p[bedKeyOf(t)].ecall;
+                        const dp = ecHere ? pendantsPerRoom(t, x.p, ecallDeal) + wallPerRoom(t, x.p) : 0;
                         return (
                           <tr key={t.id}>
                             <td className="bc-m">
@@ -1951,7 +2058,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                             </td>
                             <td><span className={`bc-care bc-care-${t.care}`}>{careText(t)}</span></td>
                             <td className="bc-r">{count(t.rooms)}</td>
-                            {cells({ sp, dp, s: sp ? typeSensors(t) : null, e: sp ? typeEdges(t) : null, dv: dp ? (t.pendants != null ? t.rooms * dp : typeResidents(t)) : null })}
+                            {cells({ sp, dp, s: sp ? typeSensors(t) : null, e: sp ? typeEdges(t) : null, dv: ecHere ? (t.pendants != null ? t.rooms * pendantsPerRoom(t, x.p, ecallDeal) : typeResidents(t)) + t.rooms * wallPerRoom(t, x.p) : null })}
                           </tr>
                         );
                       })}
@@ -1960,7 +2067,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                           <td className="bc-m"><T k="bc.site.allBeds" d="All E-Call beds" /></td>
                           <td />
                           <td className="bc-r">{count(x.pend.rooms)}</td>
-                          {cells({ dp: 1, dv: x.pend.roomPendants })}
+                          {cells({ dp: 1, dv: x.pend.roomPendants + x.pend.roomWall })}
                         </tr>
                       )}
                       {areasShown(x) &&
@@ -2185,7 +2292,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             )}
             <ScopeRow ecall={pilotEcall} monitoring={pilotSites.some((x) => monitors(x.dc))} />
             <CostRow
-              name={<T k="bc.pilot.install" d="Installation" />}
+              name={<T k="bc.pilot.install" d={dn(SKU.install, 'Installation')} />}
               sub={<T k="bc.oneTime" d="(one-time)" />}
               desc={<T k="bc.pilot.free.install" d="Installation + Additional Sensors" />}
               amount={<V k="bc.pilot.install.value" label="Pilot installation amount">{usd(install + pSen.total)}</V>}
@@ -2193,7 +2300,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             />
             {pCa.units > 0 && (
               <CostRow
-                name={<T k="bc.pilot.caSetup" d="Common-area setup" />}
+                name={<T k="bc.pilot.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} />}
                 sub={<T k="bc.oneTime" d="(one-time)" />}
                 desc={<T k="bc.pilot.caSetup.desc" d={pCa.creditUnits > 0 ? '{units} common-area sensors × {price}, less the pilot credit' : '{units} common-area sensors × {price}'} v={{ units: count(pCa.units), price: usd(pCa.maxPer) }} />}
                 amount={<V k="bc.pilot.caSetup.value" label="Pilot common-area setup amount">{usd(pCa.total)}</V>}
@@ -2248,7 +2355,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <th className="bc-hl"><T k="bc.inv.total" d="Total" /></th>
                     </tr>
                     <tr>
-                      <td className="bc-m"><T k="bc.pilot.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                      <td className="bc-m"><T k="bc.pilot.install" d={dn(SKU.install, 'Installation')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                       <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                       <td>{count(ins.units)}</td>
                       {credit(ins, 'beds')}
@@ -2256,7 +2363,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     </tr>
                     {sen.units > 0 && (
                       <tr>
-                        <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.sensors" d={dn(SKU.sensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{range(sen.minPer, sen.maxPer)} per sensor, one-time</td>
                         <td>{count(sen.units)}</td>
                         {credit(sen, 'sensors')}
@@ -2265,7 +2372,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     )}
                     {pCa.units > 0 && (
                       <tr>
-                        <td className="bc-m"><T k="bc.pilot.caSetup" d="Common-area setup" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.pilot.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{range(pCa.minPer, pCa.maxPer)} per sensor, one-time</td>
                         <td>{count(pCa.units)}</td>
                         {credit(pCa, 'sensors')}
@@ -2276,7 +2383,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       const dv = deviceColumns(siteLines);
                       return dv.units > 0 ? (
                         <tr>
-                          <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.devices" d={dn(wallSku, 'Extra E-Call devices')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
                           <td>{count(dv.units)}</td>
                           {credit(dv, 'devices')}
@@ -2648,17 +2755,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     // The unit price cards, or (switch) the extras: extra or replacement devices and buying E-Call instead (shown only).
     type CmpCard = readonly [string, string, (sys: 'ble' | 'inov') => { value: string; sub?: string; none?: boolean }, string];
     const extrasView = layout.bcCmpCards === 'extras';
-    const devs = draft.commercial.ecallDevices ?? { bleButton: 100, inoPendant: 160, inoPullcord: 150 };
+    const devs = { bleWearable: 75, bleButton: 75, inoPendant: 150, inoPullcord: 150, ...draft.commercial.ecallDevices };
     const unitCards: CmpCard[] = [
-      ['recurring', 'Recurring costs', (sys) => ({ value: money(rateFor(sys)) }), ecPerRoom ? 'per room · per month (each common area counts as a room)' : 'per device · per month'],
+      ['recurring', 'Recurring costs', (sys) => ({ value: money(rateFor(sys)) }), ecPerRoom ? 'per bed · per month (covers a wearable and a wall device; each common area counts as a bed)' : 'per device set · per month'],
       ['install', 'Installation', () => ({ value: money(Number(draft.commercial.ecallInstallRate) || 0) }), 'per bed · one-time'],
-      ['devices', 'Additional devices', (sys) => ({ value: money(devFor(sys)), sub: sys === 'ble' ? 'button' : 'pull-cord' }), ecPerRoom ? 'per device beyond the rooms · one-time' : 'per device · one-time'],
+      ['devices', 'Additional devices', (sys) => ({ value: money(devFor(sys)), sub: sys === 'ble' ? 'button' : 'pull-cord' }), ecPerRoom ? 'per device beyond what each bed covers · one-time' : 'per device · one-time'],
     ];
     const ecSoftware = money(capex.pricing.ecallSoftware ?? 5);
     const extraCards: CmpCard[] = [
-      ['button', 'Wearable button / pendant', (sys) => (sys === 'ble' ? { value: money(devs.bleButton), sub: 'wearable or wall button' } : { value: money(devs.inoPendant), sub: 'pendant' }), 'each · one-time · extra or replacement'],
-      ['pullcord', 'Wall pull-cord station', (sys) => (sys === 'ble' ? { value: '—', sub: 'wall button covers it', none: true } : { value: money(devs.inoPullcord), sub: 'pull-cord station' }), 'each · one-time · extra or replacement'],
-      ['buy', 'Buy instead (per bed)', (sys) => ({ value: money((sys === 'ble' ? capex.pricing.ecallInstallBle : capex.pricing.ecallInstallInovonics) ?? (sys === 'ble' ? 165 : 480)), sub: `+ ${ecSoftware} / bed / mo` }), 'equipment purchase · upfront, then software and services'],
+      ['button', 'Wearable button / pendant', (sys) => (sys === 'ble' ? { value: money(devs.bleWearable), sub: 'wearable' } : { value: money(devs.inoPendant), sub: 'pendant' }), 'each · one-time · extra or replacement'],
+      ['pullcord', 'Wall button / pull-cord', (sys) => (sys === 'ble' ? { value: money(devs.bleButton), sub: 'wall button' } : { value: money(devs.inoPullcord), sub: 'pull-cord station' }), 'each · one-time · extra or replacement'],
+      ['buy', 'Buy instead (per bed)', (sys) => ({ value: money((sys === 'ble' ? capex.pricing.ecallInstallBle : capex.pricing.ecallInstallInovonics) ?? (sys === 'ble' ? 115 : 170)), sub: `+ ${ecSoftware} / bed / mo` }), 'equipment purchase · upfront, then software and services'],
     ];
     const compareBlocks = () => (
       <Blocks page="scope-compare">
@@ -2877,7 +2984,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               <T k="bc.scope.title.capex" d="Post-Pilot Overview" />
             </h1>
             <p className="bc-lede">
-              <T k="bc.scope.lede.capex" d="Cost breakdown of Teton post-pilot" />
+              <T k="bc.scope.lede.capex" d="Cost breakdown of Teton post-pilot" mix />
             </p>
           </>
         ) : (
@@ -2889,7 +2996,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               {compareOn ? (
                 <T k="bc.scope.lede.compare" d="Two ways to run Teton E-Call. The rooms, devices and app are the same; the network underneath differs." />
               ) : (
-                <T k="bc.scope.lede.opex" d="Cost breakdown of Teton post-pilot" />
+                <T k="bc.scope.lede.opex" d="Cost breakdown of Teton post-pilot" mix />
               )}
             </p>
           </>
@@ -2912,26 +3019,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 <>
                   <p className="bc-eyebrow bc-gray"><T k="bc.scope.unitPrices" d="Unit prices" /></p>
                   <div className="bc-unit-cards">
-                    {(() => {
-                      const base = grossBaseRows(capex);
-                      const baseRange = { minPer: Math.min(...base.map((r) => r.minPer), Infinity), maxPer: Math.max(...base.map((r) => r.maxPer), 0) };
-                      const sensor = grossSensorRow(capex);
-                      const card = (k: string, name: string, price: string, freq: string, desc: string) => (
-                        <div className="bc-dark" key={k}>
-                          <span className="bc-unit-k"><T k={`bc.unit.${k}`} d={name} /></span>
-                          <b><CallOut k={`bc.unit.${k}`}><V k={`bc.unit.${k}.value`} label={`${name} unit price`}>{price}</V></CallOut></b>
-                          <span className="bc-unit-f"><T k={`bc.unit.${k}.freq`} d={freq} /></span>
-                          <span className="bc-unit-e"><T k={`bc.unit.${k}.desc`} d={desc} /></span>
-                        </div>
-                      );
-                      return [
-                        card('base', 'Base package', base.length ? perUnitText(baseRange, (n) => usd(n)) : usd(capex.pricing.basePrice), 'per room · one-time', 'Edge unit and a sensor for each resident, installed in each resident room'),
-                        card('sensors', 'Additional sensors', sensor ? perUnitText(sensor, (n) => usd(n)) : usd(capex.pricing.sensorPrice), 'per sensor · one-time', 'For rooms that need more than one sensor (bedrooms, living areas)'),
-                        capex.softwareBilling === 'upfront'
-                          ? card('software', 'Software & services', usd(capex.pricing.softwareUpfront ?? 480), `per bed · one-time, ${capex.ownershipMonths / 12} years`, 'Platform, staff app, updates and support, paid upfront')
-                          : card('software', 'Software & services', usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) }), 'per bed · per month', 'Platform, staff app, updates and support'),
-                      ];
-                    })()}
+                    {capexUnitCards(capex, draft).map((u) => (
+                      <div className="bc-dark" key={u.k}>
+                        <span className="bc-unit-k"><T k={`bc.unit.${u.k}`} d={u.name} /></span>
+                        <b><CallOut k={`bc.unit.${u.k}`}><V k={`bc.unit.${u.k}.value`} label={`${u.name} unit price`}>{u.text ?? perUnitText({ minPer: u.min, maxPer: u.max }, (n) => usd(n, { cents: !Number.isInteger(n) }))}</V></CallOut></b>
+                        <span className="bc-unit-f"><T k={`bc.unit.${u.k}.freq`} d={u.freq} /></span>
+                        <span className="bc-unit-e"><T k={`bc.unit.${u.k}.desc`} d={u.desc} mix /></span>
+                      </div>
+                    ))}
                   </div>
                 </>
               ) : (
@@ -2963,27 +3058,30 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     <th><T k="bc.inv.quantity" d="Quantity" /></th>
                     <th className="bc-hl"><T k="bc.inv.total" d="Total" /></th>
                   </tr>
-                  {grossBaseRows(capex).map((r) => (
+                  {grossBaseRows(capex).map((r) => {
+                    const takeover = r.key === 'ecallonly' && capex.communities.some((c) => c.parts?.some((p) => !p.monitoring && p.takeover));
+                    return (
                     <tr key={r.key}>
                       <td className="bc-m">
-                        <T k={`bc.capex.base.${r.key}`} d={r.key === 'ecallonly' ? 'E-Call equipment' : 'Base packages'} />
+                        <T k={`bc.capex.base.${r.key}.v3`} d={r.key === 'ecallonly' ? (takeover ? dn(SKU.capexEcallTakeover, 'Inovonics takeover') : dn(inov ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure & installation')) : r.key === 'none' ? dn(SKU.capexBase, 'Base packages') : dn(r.key === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base packages + E-Call')} />
                         <small>
                           <T
-                            k={`bc.capex.base.${r.key}.desc`}
-                            d={r.key === 'ecallonly' ? 'One-time · beds with E-Call only: 48 months of E-Call paid up front' : r.key === 'none' ? 'One-time · Edge unit + sensor, installed' : r.key === 'ble' ? 'One-time · Edge unit + sensor, installed, with E-Call pendant and wall-mount pendant' : 'One-time · Edge unit + sensor, installed, with Inovonics E-Call pendant and wall-mount pull cord'}
+                            k={`bc.capex.base.${r.key}.desc.v3`}
+                            d={r.key === 'ecallonly' ? (takeover ? 'One-time · the Inovonics system already in the building' : `One-time · ${inov ? 'Inovonics' : 'Bluetooth'} E-Call network and installation, ${count(r.units)} E-Call beds`) : r.key === 'none' ? 'One-time · Edge unit + sensor, installed' : r.key === 'ble' ? 'One-time · Edge unit + sensor, installed, with a wearable and a wall button' : 'One-time · Edge unit + sensor, installed, with an Inovonics pendant and pull-cord'}
                           />
                         </small>
                       </td>
-                      <td>{perUnitText(r, (n) => usd(n))} per room, one-time</td>
+                      <td>{perUnitText(r, (n) => usd(n))} per {r.key === 'ecallonly' ? 'bed' : 'room'}, one-time</td>
                       <td>{count(r.units)}</td>
                       <td className="bc-hl bc-big"><V k={`capex.base.${r.key}.value`} label="Base packages amount">{usd(r.total)}</V></td>
                     </tr>
-                  ))}
+                    );
+                  })}
                   {grossSensorRow(capex) && (() => {
                     const r = grossSensorRow(capex)!;
                     return (
                       <tr>
-                        <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.sensors" d={dn(SKU.capexSensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{perUnitText(r, (n) => usd(n))} per sensor, one-time</td>
                         <td>{count(r.units)}</td>
                         <td className="bc-hl bc-big"><V k="capex.sensors.value" label="Additional sensors amount">{usd(r.total)}</V></td>
@@ -2992,7 +3090,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   })()}
                   {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => (
                     <tr key={x.sku}>
-                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={x.name} /><small>{x.billing === 'years' ? <T k={`bc.capex.item.${x.sku}.desc`} d="One-time, then every {years} years" v={{ years: String(x.everyYears ?? 1) }} /> : <T k="bc.inv.oneTime" d="One-time" />}</small></td>
+                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={dn(x.sku, x.name)} /><small>{x.billing === 'years' ? <T k={`bc.capex.item.${x.sku}.desc`} d="One-time, then every {years} years" v={{ years: String(x.everyYears ?? 1) }} /> : <T k="bc.inv.oneTime" d="One-time" />}</small></td>
                       <td>{usd(x.perUnit, { cents: !Number.isInteger(x.perUnit) })} each</td>
                       <td>{count(x.qty)}</td>
                       <td className="bc-hl bc-big"><V k={`capex.item.${x.sku}.value`} label={`${x.name} amount`}>{usd(x.total)}</V></td>
@@ -3000,10 +3098,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   ))}
                   {(capex.ecallDevices ?? 0) > 0 && (
                     <tr>
-                      <td className="bc-m"><T k="bc.capex.ecallDevices" d="Extra E-Call devices" /><small><T k="bc.capex.ecallDevicesNote" d="Beyond one per room or common area · one-time" /></small></td>
-                      <td>{usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} each</td>
+                      <td className="bc-m"><T k="bc.capex.ecallDevices" d={dn(SKU.capexEcallDevice, 'E-Call devices')} /><small><T k="bc.capex.ecallDevicesNote" d={`${ecallDeviceNote(capex, draft.commercial.ecall)} · one-time`} /></small></td>
+                      <td>{capex.ecallDeviceSplit ? perUnitText({ minPer: Math.min(...[capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : Infinity, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : Infinity]), maxPer: Math.max(capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : 0, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : 0) }, (n) => usd(n)) : usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} each</td>
                       <td>{count(capex.ecallDevices ?? 0)}</td>
-                      <td className="bc-hl bc-big"><V k="capex.ecallDevices.value" label="Extra E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
+                      <td className="bc-hl bc-big"><V k="capex.ecallDevices.value" label="E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
                     </tr>
                   )}
                   <tr className="bc-tot">
@@ -3012,15 +3110,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                     <td />
                     <td className="bc-hl bc-big"><V k="capex.price.value" label="One-time equipment cost">{usd(capex.equipment)}</V></td>
                   </tr>
-                  <tr>
-                    <td className="bc-m"><T k="bc.capex.software" d={'Software & services'} /><small>{capex.softwareBilling === 'upfront' ? <T k="bc.inv.paidUpfront" d="Paid upfront" /> : <T k="bc.inv.billedMonthly" d="Billed monthly" />}</small></td>
-                    <td>{capex.softwareBilling === 'upfront' ? `${usd(capex.pricing.softwareUpfront ?? 480)} per bed, one-time` : `${usd(capex.pricing.softwareRate, { cents: !Number.isInteger(capex.pricing.softwareRate) })} per bed, per month`}</td>
-                    <td>{count(capex.ownershipMonths)} Months</td>
-                    <td className="bc-hl bc-big">{capex.softwareBilling === 'upfront' ? <V k="capex.softwareUpfront.value" label="Software and services, upfront">{usd(capex.softwareUpfront ?? 0)}</V> : <V k="capex.software.value" label="Software and services per month">{usd(capex.softwareMonthly)} / mo</V>}</td>
-                  </tr>
+                  {capexSoftwareRows(capex, draft).map((sw) => (
+                    <tr key={sw.k}>
+                      <td className="bc-m"><T k={sw.k === 'software' ? 'bc.capex.software' : 'bc.capex.ecsoftware'} d={sw.name} /><small>{capex.softwareBilling === 'upfront' ? <T k="bc.inv.paidUpfront" d="Paid upfront" /> : <T k="bc.inv.billedMonthly" d="Billed monthly" />}</small></td>
+                      <td>{sw.unit}</td>
+                      <td>{count(capex.ownershipMonths)} Months</td>
+                      <td className="bc-hl bc-big">{capex.softwareBilling === 'upfront' ? <V k={`capex.${sw.k}Upfront.value`} label={`${sw.name}, upfront`}>{usd(sw.amount)}</V> : <V k={`capex.${sw.k}.value`} label={`${sw.name} per month`}>{usd(sw.amount)} / mo</V>}</td>
+                    </tr>
+                  ))}
                   {(capex.items ?? []).filter((x) => x.billing === 'monthly').map((x) => (
                     <tr key={x.sku}>
-                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={x.name} /><small><T k="bc.inv.billedMonthly" d="Billed monthly" /></small></td>
+                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={dn(x.sku, x.name)} /><small><T k="bc.inv.billedMonthly" d="Billed monthly" /></small></td>
                       <td>{usd(x.perUnit, { cents: !Number.isInteger(x.perUnit) })} each, per month</td>
                       <td>{count(x.qty)}</td>
                       <td className="bc-hl bc-big"><V k={`capex.item.${x.sku}.value`} label={`${x.name} per month`}>{usd(x.total)} / mo</V></td>
@@ -3028,7 +3128,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   ))}
                   {capex.renewals > 0 && (
                     <tr>
-                      <td className="bc-m"><T k="capex.renewals" d="E-Call renewals" /><small><T k="bc.capex.renewalsNote" d="Renewals that fall within the {years} years." v={{ years: String(capex.ownershipMonths / 12) }} /></small></td>
+                      <td className="bc-m"><T k="capex.renewals" d={dn(inov ? SKU.capexInovonicsRenewal : SKU.capexBleRenewal, 'E-Call renewals')} /><small><T k="bc.capex.renewalsNote" d="Renewals that fall within the {years} years." v={{ years: String(capex.ownershipMonths / 12) }} /></small></td>
                       <td />
                       <td />
                       <td className="bc-hl bc-big"><V k="capex.renewals.value" label="E-Call renewals amount">{usd(capex.renewals)}</V></td>
@@ -3074,14 +3174,6 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               <p className="bc-note bc-conv-note">
                 <T k="bc.inv.conversionNote" d="Unit prices are after a {credit} conversion credit on each base package and additional sensor at pilot communities." v={{ credit: usd(conversionCreditOf(capex)) }} />
               </p>
-            )}
-            {ecall > 0 && capex.ownershipTotal > 0 && (
-              <div className="bc-split">
-                <div style={{ flex: platform, background: 'var(--bc-lav)' }}>
-                  <T k="bc.split.platform" d="AI Resident Monitoring & Fall Prevention/Detection" /> · {pctOf(platform, capex.ownershipTotal)} of four-year cost
-                </div>
-                <div style={{ flex: Math.max(ecall, capex.ownershipTotal * 0.12), background: '#F08D79', color: '#fff' }}>E-Call · {pctOf(ecall, capex.ownershipTotal)}</div>
-              </div>
             )}
             {draft.presentation === 'both' && (
               <p className="bc-note">
@@ -3141,16 +3233,24 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                         <span className="bc-unit-k"><T k={`bc.opunit.${k}`} d={name} /></span>
                         <b><CallOut k={`unit.${k}`}>{price}</CallOut></b>
                         <span className="bc-unit-f"><T k={`bc.opunit.${k}.freq`} d={freq} /></span>
-                        <span className="bc-unit-e"><T k={`bc.opunit.${k}.desc`} d={desc} v={v} /></span>
+                        <span className="bc-unit-e"><T k={`bc.opunit.${k}.desc`} d={desc} v={v} mix /></span>
                       </div>
                     );
                     // The products in scope, by name.
-                    const products = [...(anyMonitoring ? ['Teton AI Resident Monitoring & Fall Prevention/Detection'] : []), ...(anyEcall ? ['Teton Nurse / E-Call'] : [])].join(' and ');
+                    const products = [...(anyMonitoring ? [familyName(draft, 'mon')] : []), ...(anyEcall ? [familyName(draft, 'ecall')] : [])].join(' and ');
                     const k = draft.commercial;
                     return [
                       card('recurring', 'Recurring Costs', <V k="bc.overview.perBed.value" label="Total cost per bed per month">{perBedMonthly}</V>, 'per bed · per month', 'Monthly Costs for {products}', { products }),
-                      <UnitCard key="install" k="bc.opunit.install" ck="unit.install" name="Installation" figure="Installation per bed" price={invUnit.install} freq="per bed · one-time" desc="Edge unit and a sensor for each resident, installed in each resident room" showDiscount={!!layout.bcUnitDisc} />,
-                      <UnitCard key="sensors" k="bc.opunit.sensors" ck="unit.sensors" name="Additional Sensors" figure="Price per additional sensor" price={invUnit.sensors} freq="per sensor · one-time" desc="For rooms that need more sensors than residents (multiple bedrooms, living areas)" showDiscount={!!layout.bcUnitDisc} />,
+                      ...(anyMonitoring
+                        ? [
+                            <UnitCard key="install" k="bc.opunit.install" ck="unit.install" name={cn(SKU.install, 'Installation')} figure="Installation per bed" price={invUnit.install} freq="per bed · one-time" desc="Edge unit and a sensor for each resident, installed in each resident room" showDiscount={!!layout.bcUnitDisc} />,
+                            <UnitCard key="sensors" k="bc.opunit.sensors" ck="unit.sensors" name={cn(SKU.sensor, 'Additional Sensors')} figure="Price per additional sensor" price={invUnit.sensors} freq="per sensor · one-time" desc="For rooms that need more sensors than residents (multiple bedrooms, living areas)" showDiscount={!!layout.bcUnitDisc} />,
+                          ]
+                        : [
+                            // E-Call only: its installation, and devices beyond what each bed's price covers.
+                            <UnitCard key="ecinstall" k="bc.opunit.ecinstall" ck="unit.ecinstall" name="E-Call installation" figure="E-Call installation per bed" price={unitPriceOf(lines, (l) => l.description === 'E-Call installation', unitMoney, Number(k.ecallInstallRate) || 0)} freq="per bed · one-time" desc="E-Call set up and installed in each room" showDiscount={!!layout.bcUnitDisc} />,
+                            <UnitCard key="ecdevices" k="bc.opunit.ecdevices" ck="unit.ecdevices" name={cn(wallSku, 'Additional E-Call devices')} figure="Price per additional E-Call device" price={unitPriceOf(lines, (l) => l.description.startsWith('Additional E-Call devices'), unitMoney, devicePricesOf(k).wall)} freq="each · one-time" desc={`Each bed's price covers a ${inov ? 'pendant and a pull-cord' : 'wearable and a wall button'}; more are charged once`} showDiscount={!!layout.bcUnitDisc} />,
+                          ]),
                     ];
                   })()}
                 </div>
@@ -3206,14 +3306,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                           <th className="bc-hl"><T k="bc.inv.total" d="Total" /></th>
                         </tr>
                         <tr>
-                          <td className="bc-m"><T k="bc.scope.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.scope.install" d={dn(SKU.install, 'Installation')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                           <td>{count(ins.units)}</td>
                           {credit(ins, 'beds')}
                           <td className="bc-hl bc-big"><V k="scope.install.value" label="Installation amount">{usd(ins.total)}</V></td>
                         </tr>
                         <tr>
-                          <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.sensors" d={dn(SKU.sensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{sen.units ? range(sen.minPer, sen.maxPer) : money(draft.commercial.sensorPrice)} per sensor, one-time</td>
                           <td>{count(sen.units)}</td>
                           {credit(sen, 'sensors')}
@@ -3221,7 +3321,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                         </tr>
                         {ca.units > 0 && (
                           <tr>
-                            <td className="bc-m"><T k="bc.scope.caSetup" d="Common-area setup" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                            <td className="bc-m"><T k="bc.scope.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                             <td>{range(ca.minPer, ca.maxPer)} per sensor, one-time</td>
                             <td>{count(ca.units)}</td>
                             {credit(ca, 'sensors')}
@@ -3232,7 +3332,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                           const dv = deviceColumns(lines);
                           return dv.units > 0 ? (
                             <tr>
-                              <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                              <td className="bc-m"><T k="bc.devices" d={dn(wallSku, 'Extra E-Call devices')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                               <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
                               <td>{count(dv.units)}</td>
                               {credit(dv, 'devices')}
@@ -4062,6 +4162,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             </RTbody>
           </RTable>
         </div>
+        {/* Room for sections copied from other pages and added text. */}
+        <Blocks page="resources">{null}</Blocks>
       </Page>
     );
   }
@@ -4072,6 +4174,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
       <p className="bc-eyebrow"><T k="bc.toc.eyebrow" d="Contents" /></p>
       <h1 className="bc-h1"><T k="bc.toc.title" d="Proposal Contents" /></h1>
       <ContentsList />
+      {/* Room for sections copied from other pages and added text. */}
+      <Blocks page="contents">{null}</Blocks>
     </Page>
   );
 
@@ -4131,6 +4235,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   </RTbody>
                 </RTable>
               </div>
+              {/* Room for sections copied from other pages and added text (after the last sheet). */}
+              {ci === chunks.length - 1 && <Blocks page="roledesc">{null}</Blocks>}
             </Page>
           ))}
         </>
@@ -4470,6 +4576,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
 
   // ---------- Executive summary: one page over the whole case; its cards move, widen and come off one by one ----------
   {
+    // E-Call only (and the ROI pages not added back): no ROI figures.
+    const ecNoRoi = (mixInfo?.mix ?? scopeMode) === 'ecall' && !layout.bcEcRoi;
     const wide = new Set(layout.bcExecWide ?? []);
     const toggleWide = (id: string) => () =>
       setLayout((l) => {
@@ -4550,7 +4658,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     const execUnits = layout.bcExecInv === 'units';
     const unit = (() => {
       if (capexShown) {
-        const base = grossBaseRows(capex);
+        // Packages for monitored rooms (E-Call-only installation has its own row below).
+        const base = grossBaseRows(capex).filter((r) => r.key !== 'ecallonly');
         const sensor = grossSensorRow(capex);
         const baseRange = { minPer: Math.min(...base.map((r) => r.minPer), Infinity), maxPer: Math.max(...base.map((r) => r.maxPer), 0) };
         return {
@@ -4565,8 +4674,15 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     const unitsFor: 'rm' | 'ecall' | 'all' = !hasEc ? 'rm' : layout.bcExecUnitsFor ?? (scopeMode === 'ecall' ? 'ecall' : scopeMode === 'both' ? 'all' : 'rm');
     const ecUnit = capexShown
       ? {
-          install: money((inov ? capex.pricing.ecallInstallInovonics : capex.pricing.ecallInstallBle) ?? (inov ? 170 : 115)),
-          device: money(capex.pricing.ecallDevice ?? 150),
+          install: (() => {
+            const r = grossBaseRows(capex).find((x) => x.key === 'ecallonly');
+            return r ? perUnitText(r, (n) => usd(n)) : money((inov ? capex.pricing.ecallInstallInovonics : capex.pricing.ecallInstallBle) ?? (inov ? 170 : 115));
+          })(),
+          device: (() => {
+            const sp = capex.ecallDeviceSplit;
+            const ps = sp ? [...(sp.wear ? [sp.wearPrice] : []), ...(sp.wall ? [sp.wallPrice] : [])] : [];
+            return ps.length ? perUnitText({ minPer: Math.min(...ps), maxPer: Math.max(...ps) }, (n) => usd(n)) : money(devicePricesOf(draft.commercial).wall);
+          })(),
           monthly: money(capex.pricing.ecallSoftware ?? 5),
         }
       : { install: money(Number(draft.commercial.ecallInstallRate) || 0), device: money(extraDevicePrice(draft.commercial)), monthly: money(draft.commercial.ecallRate) };
@@ -4575,12 +4691,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
       const k = unitsFor === 'all' ? 'all' : 'only';
       const rm = [
         row(<T k="bc.exec.unit.install" d="Installation" />, <T k="bc.exec.unit.install.v" d="{price} per bed, one-time" v={{ price: unit.install }} />),
-        row(<T k="bc.exec.unit.sensors" d="Additional Sensors" />, <T k="bc.exec.unit.sensors.v" d="{price} per sensor, one-time" v={{ price: unit.sensor }} />),
+        row(<T k="bc.exec.unit.sensors" d={dn(capexShown ? SKU.capexSensor : SKU.sensor, 'Additional Sensors')} />, <T k="bc.exec.unit.sensors.v" d="{price} per sensor, one-time" v={{ price: unit.sensor }} />),
         row(<T k="bc.exec.unit.monthly" d="Monthly Subscription" />, <T k="bc.exec.unit.monthly.v" d="{price} per bed, per month" v={{ price: unit.monthly }} />),
       ];
       const ecInstall = row(<T k={`bc.exec.unit.ec.${k}.install`} d={`${pre}Installation`.replace('E-Call Installation', 'E-Call installation')} />, <T k="bc.exec.unit.ec.install.v" d="{price} per bed, one-time" v={{ price: ecUnit.install }} />);
       const ecMonthly = row(<T k={`bc.exec.unit.ec.${k}.monthly`} d={unitsFor === 'all' ? 'E-Call subscription' : 'Monthly Subscription'} />, <T k="bc.exec.unit.ec.monthly.v" d={capexShown ? '{price} per bed, per month' : '{price} per {unit}, per month'} v={{ price: ecUnit.monthly, unit: ecUnitWord }} />);
-      const ecDevice = row(<T k={`bc.exec.unit.ec.${k}.device`} d={unitsFor === 'all' ? 'E-Call devices' : 'Per Device'} />, <T k="bc.exec.unit.ec.device.v" d="{price} per device, one-time" v={{ price: ecUnit.device }} />);
+      const ecDevice = row(<T k={`bc.exec.unit.ec.${k}.device`} d={dn(capexShown ? SKU.capexEcallDevice : wallSku, unitsFor === 'all' ? 'E-Call devices' : 'Per Device')} />, <T k="bc.exec.unit.ec.device.v" d="{price} per device, one-time" v={{ price: ecUnit.device }} />);
       // Subscription: installation, monthly, then devices. Equipment purchase: installation, devices, then software.
       const ec: Array<[string, React.ReactNode]> = capexShown ? [['ecinstall', ecInstall], ['ecdevice', ecDevice], ['ecmonthly', ecMonthly]] : [['ecinstall', ecInstall], ['ecmonthly', ecMonthly], ['ecdevice', ecDevice]];
       const volume = row(<T k="bc.exec.unit.volume" d="Volume Pricing" />, <T k="bc.exec.unit.volume.v" d="Available" />);
@@ -4592,9 +4708,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
       <Page key="execsum" no={no} crumb={<T k="bc.exec.crumb" d="Executive summary" />}>
         <p className="bc-eyebrow"><T k="bc.exec.eyebrow" d="Executive summary" /></p>
         <h1 className="bc-h1 bc-exec-h1"><T k="bc.exec.title" d="Teton at {company} – Executive Summary" v={{ company }} /></h1>
-        <p className="bc-lede"><T k="bc.exec.lede" d="A summary of what Teton would look like at {company}." v={{ company }} /></p>
+        <p className="bc-lede"><T k="bc.exec.lede" d="A summary of what Teton would look like at {company}." v={{ company }} mix /></p>
         <div className="bc-exec-grid">
           <Blocks page="execsum">
+            {!ecNoRoi && (
             <B id="kpis" label="Key figures" wide>
               <div className="bc-exec-kpis">
                 <Stat value={<T k="bc.exec.k1" d={structure} />}><T k="bc.exec.k1note" d="proposed pricing structure" /></Stat>
@@ -4603,6 +4720,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 <Stat value={<V k="bc.cf.total.value" label="Total value added over the term">{usd(totalValue, { compact: true })}</V>}><T k="bc.exec.k4note" d="total value added over the term" /></Stat>
               </div>
             </B>
+            )}
             <B id="scope" label="Scope" {...card('scope')}>
               {/* Widened (⇔), it becomes the pilot page's scope table. */}
               {wide.has('scope') && pilotCostsCard ? (
@@ -4807,7 +4925,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <>
                         {basePackageRows(capex).map((r) => row(`${r.label} · ${count(r.beds)} beds × ${unitPriceText(r, (n) => usd(n))}${r.credit ? '*' : ''}`, usd(r.total)))}
                         {sensorRows(capex).map((r) => row(`Additional sensors · ${count(r.units)} × ${unitPriceText(r, (n) => usd(n))}${r.credit ? '*' : ''}`, usd(r.total)))}
-                        {(capex.ecallDevices ?? 0) > 0 && row(`Extra E-Call devices · ${count(capex.ecallDevices ?? 0)} × ${usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))}`, usd(capex.ecallDeviceCost ?? 0))}
+                        {(capex.ecallDevices ?? 0) > 0 && row(`E-Call devices · ${ecallDeviceNote(capex, draft.commercial.ecall)}`, usd(capex.ecallDeviceCost ?? 0))}
                         {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => row(`${x.name} · ${count(x.qty)} × ${usd(x.perUnit)}`, usd(x.total)))}
                         {row('One-time equipment, paid at install', usd(capex.equipment), 'bc-exec-tot')}
                         {row(capex.softwareBilling === 'upfront' ? 'Software & services, paid upfront' : 'Software & services', capex.softwareBilling === 'upfront' ? usd(capex.softwareUpfront ?? 0) : `${usd(capex.softwareMonthly)} / mo`)}
@@ -4831,6 +4949,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               </div>
               )}
             </B>
+            {!ecNoRoi && (
             <B id="returns" label="What the program returns" {...card('returns')}>
               <div className="bc-card bc-exec-card bc-exec-tbl">
                 {head('bc.exec.roi', 'What the program returns', 'roi')}
@@ -4874,6 +4993,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 </RTable>
               </div>
             </B>
+            )}
+            {!ecNoRoi && (
             <B id="cashflow" label="Cash flow summary" {...card('cashflow')}>
               <div className="bc-card bc-exec-card bc-exec-tbl">
                 {head('bc.exec.cf', 'Cash flow summary', 'cashflow')}
@@ -4886,6 +5007,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 </RTable>
               </div>
             </B>
+            )}
             <B id="terms" label="Key terms & next steps" {...card('terms')}>
               <div className="bc-card bc-exec-card">
                 {head('bc.exec.terms', 'Key terms & next steps', 'terms')}
@@ -4941,8 +5063,23 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     }
   }
 
+  // E-Call only has no ROI benefits: the return, four cases and cash flow pages are off unless the rep adds them back.
+  if ((mixInfo?.mix ?? scopeMode) === 'ecall' && !layout.bcEcRoi) {
+    delete defs.roi;
+    delete defs.summary;
+    delete defs.cashflow;
+  }
+  // Just one page (for a page showing another mix).
+  if (only) return defs[only] ? <>{defs[only](onlyNo ?? 1)}</> : null;
+  // A page set to another mix the deal prices (options panel).
+  const altOf = (id: string): Mix | null => {
+    const m = layout.bcPageMix?.[id];
+    if (!m || !mixInfo?.original) return null;
+    const v = viewOrOwn(mixInfo.original.draft, m);
+    return v !== mixInfo.mix ? v : null;
+  };
   const custom = layout.bcCustom ?? {};
-  const order = bcPagesOf(layout).filter((id) => defs[id] || custom[id]);
+  const order = bcPagesOf(layout).filter((id) => defs[id] || custom[id] || (altOf(id) && !custom[id]));
   const registry = buildRegistry(defs, custom);
   return (
     <BcRegistryContext.Provider value={registry}>
@@ -4965,6 +5102,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               {/* Sections copied here from other pages. */}
               <Blocks page={id}>{null}</Blocks>
             </Page>
+          ) : altOf(id) ? (
+            <AltMixPage id={id} no={no} view={altOf(id)!} />
           ) : (
             defs[id](no)
           )}
