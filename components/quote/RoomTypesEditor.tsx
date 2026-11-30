@@ -6,6 +6,7 @@
  * (Σ rooms × sensors per room, plus the allowance, less one sensor per
  * each room) and those fields stop being typed in.
  */
+import { ScopeStamp, useScopeApproval } from './ScopeApproval';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { productsOf, type QuoteDraft } from '@/lib/quote/draft';
 import { AREA_KINDS, badgeOf, bedKeyOf, commonAreaFromPlan, devicesLabel, duplicateRoomTypes, CARE_LABEL, DEFAULT_ALLOWANCE, DEFAULT_PENDANT_ALLOWANCE, newCommonArea, newRoomType, nextBadgeColor, residentsOf, MAX_RESIDENTS, edgesOf, MAX_EDGES, SENSORS_PER_EDGE, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, pendantScope, roomDerived, type AreaKind, type CareType, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
@@ -67,8 +68,19 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
   const scope = derived?.monitored ?? null;
   const unmonitored = derived ? derived.all.rooms - derived.monitored.rooms : 0;
 
+  const approval = useScopeApproval();
   return (
     <div className="mt-3">
+      {/* Scope approved: the certificate (room types entered by hand have no floor plan to stamp). */}
+      {types.length > 0 && approval?.approval && <ScopeStamp approval={approval.approval} className="mb-2.5 drawer-in" />}
+      {types.length > 0 && !approval?.approval && approval?.canApprove && (
+        <div className="mb-2.5 flex flex-wrap items-center gap-2 rounded-[11px] border border-dashed border-[#9FCCB0] bg-[#F7FBF8] px-3 py-2 text-[12.5px] text-[#1F6B3A] drawer-in">
+          <span className="flex-1 min-w-[12rem]">{approval.stale ? 'The counts changed since scope was approved.' : 'Room types and counts ready? Scoping is complete once they’re approved.'}</span>
+          <button type="button" className="rounded-lg border border-[#1F6B3A] bg-white px-2.5 py-1.5 text-xs font-bold hover:bg-[#F4FBF6]" onClick={() => approval.openApprove()}>
+            {approval.stale ? 'Approve scope again…' : 'Mark scoping complete…'}
+          </button>
+        </div>
+      )}
       <div className="flex items-center justify-between gap-2">
         <span className="eyebrow">Room types from the floor plans (optional)</span>
         {types.length > 0 && (

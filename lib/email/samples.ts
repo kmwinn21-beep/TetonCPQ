@@ -33,12 +33,12 @@ export function renderSample(key: string, t: EmailText, baseUrl: string, repName
         t,
         docs: responded
           ? [
-              { name: 'Master Services Agreement', round: 3, detail: 'Round 3 · Teton’s response to your round 2', pill: { text: 'Your turn again', tone: 'turn' }, tally: { accepted: 3, rejected: 1, edits: 1 }, notAccepted: [{ text: 'sixty (60) days', note: 'We can do net 45.' }], answered: true },
+              { name: 'Master Services Agreement', round: 3, detail: 'Round 3 · Teton’s response to your round 2', pill: { text: 'Prospect Review', tone: 'turn' }, tally: { accepted: 3, rejected: 1, edits: 1 }, notAccepted: [{ text: 'sixty (60) days', note: 'We can do net 45.' }], answered: true },
               { name: 'Order Form', round: null, detail: 'Final · the clean Word file is on the Agreement tab', pill: { text: '✓ Final', tone: 'final' }, answered: false },
             ]
           : [
-              { name: 'Master Services Agreement', round: 1, detail: 'Round 1 · ready for your review', pill: { text: 'Your turn', tone: 'turn' }, answered: true },
-              { name: 'Order Form', round: 1, detail: 'Round 1 · ready for your review', pill: { text: 'Your turn', tone: 'turn' }, answered: true },
+              { name: 'Master Services Agreement', round: 1, detail: 'Round 1 · ready for your review', pill: { text: 'Prospect Review', tone: 'turn' }, answered: true },
+              { name: 'Order Form', round: 1, detail: 'Round 1 · ready for your review', pill: { text: 'Prospect Review', tone: 'turn' }, answered: true },
             ],
       });
     }
@@ -46,7 +46,7 @@ export function renderSample(key: string, t: EmailText, baseUrl: string, repName
       const kind = key as NoticeKind;
       const docs = [
         { name: 'Order Form', detail: kind === 'ag_signed' ? 'Signed' : 'Final · clean Word file', tone: 'final' as const },
-        { name: 'Master Services Agreement', detail: kind === 'ag_signed' ? 'Signed' : 'Your turn', tone: kind === 'ag_signed' ? ('final' as const) : ('turn' as const) },
+        { name: 'Master Services Agreement', detail: kind === 'ag_signed' ? 'Signed' : 'Prospect Review', tone: kind === 'ag_signed' ? ('final' as const) : ('turn' as const) },
       ];
       const sys = kind === 'ag_review' || kind === 'ag_returned' || kind === 'ag_sent_to_teton';
       return noticeEmail({

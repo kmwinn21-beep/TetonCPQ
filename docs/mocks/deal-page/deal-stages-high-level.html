@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Stages</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#FAF8F4; --green:#1F6B3A; --violet:#5B3FA8; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1140px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro, .note { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 920px; margin: 0; }
+  .note { font-size: 13px; margin-top: 10px; } .intro b, .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 22px 0 8px; color: #A9AEB6; }
+  .lab.rec { color: #8FD3A6; }
+
+  .page { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .back { font-size: 12px; color: var(--muted); }
+  .title { font-size: 22px; font-weight: 700; margin: 3px 0 1px; }
+  .sub { font-size: 12.5px; color: var(--muted); }
+
+  /* Chevron stage bar */
+  .bar { display: flex; margin-top: 12px; gap: 4px; }
+  .stg { flex: 1; min-width: 0; position: relative; padding: 9px 10px 9px 22px; background: #EFEBE3; color: var(--muted); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+  .stg:first-child { clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); padding-left: 12px; border-radius: 10px 0 0 10px; }
+  .stg:last-child { clip-path: polygon(0 0, 100% 0, 100% 100%, 0 100%, 12px 50%); border-radius: 0 10px 10px 0; }
+  .stg b { display: block; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stg small { display: block; font-size: 10.5px; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .stg.done { background: #DDEFE3; color: var(--green); }
+  .stg.now { background: var(--ink); color: #fff; }
+  .stg.now small { color: #C9CCD1; }
+  .stg.win { background: #1F6B3A; color: #fff; }
+  .stg.lost { background: #8A8F96; color: #fff; }
+
+  /* Dot stepper (alternative look) */
+  .dots { display: flex; margin-top: 12px; }
+  .ds { flex: 1; text-align: center; position: relative; }
+  .ds::before { content: ''; position: absolute; top: 12px; left: -50%; width: 100%; height: 3px; background: #E2DDD3; }
+  .ds:first-child::before { display: none; }
+  .ds.done::before, .ds.now::before { background: #1F6B3A; }
+  .ds i { position: relative; z-index: 1; display: grid; place-items: center; width: 26px; height: 26px; margin: 0 auto; border-radius: 99px; background: #fff; border: 2px solid #D9D3C7; font: 800 11px Inter; font-style: normal; color: var(--muted); }
+  .ds.done i { background: #1F6B3A; border-color: #1F6B3A; color: #fff; }
+  .ds.now i { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 0 0 4px rgba(20,25,31,.12); }
+  .ds b { display: block; font-size: 12px; margin-top: 5px; } .ds small { display: block; font-size: 10.5px; color: var(--muted); }
+  .ds.todo b { color: var(--muted); font-weight: 600; }
+
+  .sub-line { margin-top: 9px; font-size: 12.5px; color: var(--body); display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sub-line .k { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .chip { border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; }
+  .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-green { background: #E3F4E8; color: var(--green); } .c-coral { background: #FDE3DD; color: var(--coral); }
+
+  .cards { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 10px; }
+  @media (max-width: 900px) { .cards { grid-template-columns: minmax(0,1fr); } }
+  .card { background: var(--cream); color: var(--ink); border-radius: 12px; padding: 12px; font-size: 12.5px; }
+  .card h4 { margin: 0 0 2px; font-size: 14px; }
+  .card .q { color: var(--muted); font-size: 12px; margin-bottom: 8px; }
+  .card ul { margin: 6px 0 0; padding-left: 16px; color: var(--body); } .card li { margin: 2px 0; }
+  .card .e { margin-top: 8px; padding-top: 8px; border-top: 1px solid #ECE8DF; font-size: 11.5px; color: var(--muted); }
+  .card .e b { color: var(--ink); }
+  .num { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--ink); color: #fff; font: 800 11px Inter; margin-right: 6px; }
+
+  .opts { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+  @media (max-width: 900px) { .opts { grid-template-columns: minmax(0,1fr); } }
+  .opt { background: var(--cream); color: var(--ink); border-radius: 12px; padding: 12px; font-size: 12.5px; }
+  .opt.rec { box-shadow: 0 0 0 2px #8FD3A6; }
+  .opt h4 { margin: 0 0 8px; font-size: 13.5px; }
+  .opt .mini { display: flex; gap: 3px; margin-bottom: 8px; }
+  .opt .mini span { flex: 1; text-align: center; font-size: 10.5px; font-weight: 700; padding: 5px 2px; border-radius: 6px; background: #EFEBE3; color: var(--body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .opt p { margin: 4px 0; color: var(--body); }
+
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; }
+  .ph-top { background: #1E1F21; color: #fff; padding: 12px 14px; font-weight: 600; font-size: 14px; }
+  .segs { display: flex; gap: 3px; margin-top: 8px; } .segs i { flex: 1; height: 6px; border-radius: 99px; background: #E2DDD3; } .segs i.d { background: #1F6B3A; } .segs i.n { background: var(--ink); }
+
+  .plan { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .plan ol, .plan ul { margin: 6px 0 0; padding-left: 20px; } .plan li { margin: 4px 0; } .plan b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Deal stages, high level</h1>
+  <p class="intro">Five broad stages, each answering one question about the deal. The detailed steps (approvals, scoping, redline rounds, signatures) live <b>inside</b> a stage as a short status line, to be mocked later. Stages move forward on their own from what happens in the app.</p>
+
+  <h2 class="sec">1 · Recommended: five stages</h2>
+  <div class="cards">
+    <div class="card"><h4><span class="num">1</span>Quote</h4><div class="q">Are the terms ready to show?</div>
+      <ul><li>Deal created, terms entered</li><li>Estimate from room counts</li><li>Approvals (guardrails)</li><li>Proposal formatted, deal room built</li></ul>
+      <div class="e">Moves on when <b>the proposal or deal room is first sent</b></div></div>
+    <div class="card"><h4><span class="num">2</span>Proposal</h4><div class="q">Does the prospect want these terms?</div>
+      <ul><li>Prospect reviewing, comments</li><li>New versions after feedback</li><li>Floor plans → scoping → scoped proposal</li></ul>
+      <div class="e">Moves on when <b>an agreement is requested</b></div></div>
+    <div class="card"><h4><span class="num">3</span>Agreement</h4><div class="q">Are the legal terms settled?</div>
+      <ul><li>RevOps drafting</li><li>Redline rounds</li><li>Every document final</li></ul>
+      <div class="e">Moves on when <b>it's sent for signature</b></div></div>
+    <div class="card"><h4><span class="num">4</span>Signature</h4><div class="q">Is everyone signing?</div>
+      <ul><li>Prospect signers</li><li>Teton countersigns</li></ul>
+      <div class="e">Moves on when <b>everyone has signed</b></div></div>
+    <div class="card"><h4><span class="num">5</span>Won</h4><div class="q">Signed and handed off</div>
+      <ul><li>Signed copies on file</li><li>Inputs locked</li><li>Implementation hand-off</li></ul>
+      <div class="e">Or <b>Lost</b>: archived at any stage, with the reason</div></div>
+  </div>
+
+  <h2 class="sec">2 · Under the deal name</h2>
+  <p class="lab">Chevron bar (recommended): reads as a path, fits the width</p>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">Triple Crown Senior Living</div>
+    <div class="sub">Draft v3 · All changes saved</div>
+    <div class="bar">
+      <div class="stg done"><b>✓ Quote</b><small>Nov 12</small></div>
+      <div class="stg now"><b>Proposal</b><small>18 days · v3</small></div>
+      <div class="stg"><b>Agreement</b></div>
+      <div class="stg"><b>Signature</b></div>
+      <div class="stg"><b>Won</b></div>
+    </div>
+    <div class="sub-line"><span class="k">Proposal ·</span> Dana is reviewing v2 (opened 6×) · <span class="chip c-amber">Estimate</span> scoping with RevOps, due Dec 2</div>
+  </div>
+  <p class="note">The line under the bar is where the detailed steps will go (later mock): one sentence about where the current stage stands.</p>
+
+  <p class="lab">Dot stepper: lighter, more "timeline"</p>
+  <div class="page">
+    <div class="dots">
+      <div class="ds done"><i>✓</i><b>Quote</b><small>Nov 12</small></div>
+      <div class="ds done"><i>✓</i><b>Proposal</b><small>Nov 18</small></div>
+      <div class="ds now"><i>3</i><b>Agreement</b><small>12 days</small></div>
+      <div class="ds todo"><i>4</i><b>Signature</b></div>
+      <div class="ds todo"><i>5</i><b>Won</b></div>
+    </div>
+    <div class="sub-line"><span class="k">Agreement ·</span> <span class="chip c-coral">Your turn</span> Order Form round 3 · MSA final</div>
+  </div>
+
+  <p class="lab">Across a deal's life (chevron)</p>
+  <div class="page">
+    <div class="bar"><div class="stg now"><b>Quote</b><small>since Nov 18</small></div><div class="stg"><b>Proposal</b></div><div class="stg"><b>Agreement</b></div><div class="stg"><b>Signature</b></div><div class="stg"><b>Won</b></div></div>
+    <div class="sub-line"><span class="k">Quote ·</span> <span class="chip c-coral">Needs approval</span> $68/bed is 76% of list · <span class="chip c-amber">Estimate</span></div>
+    <div style="height:14px"></div>
+    <div class="bar"><div class="stg done"><b>✓ Quote</b></div><div class="stg done"><b>✓ Proposal</b></div><div class="stg done"><b>✓ Agreement</b></div><div class="stg now"><b>Signature</b><small>1 of 2 signed</small></div><div class="stg"><b>Won</b></div></div>
+    <div class="sub-line"><span class="k">Signature ·</span> Waiting on Sam Ortiz · expires Dec 29</div>
+    <div style="height:14px"></div>
+    <div class="bar"><div class="stg done"><b>✓ Quote</b></div><div class="stg done"><b>✓ Proposal</b></div><div class="stg done"><b>✓ Agreement</b></div><div class="stg done"><b>✓ Signature</b></div><div class="stg win"><b>✓ Won</b><small>Nov 29 · 31 days</small></div></div>
+    <div style="height:14px"></div>
+    <div class="bar"><div class="stg done"><b>✓ Quote</b></div><div class="stg lost"><b>✕ Lost in Proposal</b><small>Dec 1 · competitor</small></div><div class="stg" style="opacity:.5"><b>Agreement</b></div><div class="stg" style="opacity:.5"><b>Signature</b></div><div class="stg" style="opacity:.5"><b>Won</b></div></div>
+  </div>
+
+  <h2 class="sec">3 · Phone</h2>
+  <div class="phone">
+    <div class="ph-top">Proposal Generator</div>
+    <div style="padding:12px 14px 16px">
+      <div style="font-size:19px;font-weight:700">Triple Crown SL</div>
+      <div style="font-size:12px;color:var(--muted)">Draft v3 · All changes saved</div>
+      <div style="margin-top:10px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px">
+        <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:14px">Proposal</b><span style="font-size:11.5px;color:var(--muted)">stage 2 of 5 · 18 days</span></div>
+        <div class="segs"><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div>
+        <div style="font-size:12px;color:var(--body);margin-top:7px">Dana is reviewing v2 · scoping due Dec 2</div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">4 · Other ways to cut it</h2>
+  <div class="opts">
+    <div class="opt rec">
+      <h4>A · Five (recommended)</h4>
+      <div class="mini"><span>Quote</span><span>Proposal</span><span>Agreement</span><span>Signature</span><span>Won</span></div>
+      <p>Each stage has one owner and one question. Signature gets its own stage because it's short but high-stakes, and it's where deals stall waiting on one signer.</p>
+    </div>
+    <div class="opt">
+      <h4>B · Four</h4>
+      <div class="mini"><span>Quote</span><span>Proposal</span><span>Agreement</span><span>Won</span></div>
+      <p>Signature folds into Agreement (“Agreement · out for signature”). Simplest bar; signing is visible only in the status line.</p>
+    </div>
+    <div class="opt">
+      <h4>C · Five, with Scoping</h4>
+      <div class="mini"><span>Quote</span><span>Proposal</span><span>Scoping</span><span>Agreement</span><span>Won</span></div>
+      <p>Makes scoping a milestone. But it doesn't always happen in this order (some deals are scoped before the first proposal, some never need it), so it fits better as a badge.</p>
+    </div>
+  </div>
+
+  <h2 class="sec">To decide (high level only)</h2>
+  <div class="plan">
+    <ol>
+      <li><b>Which cut:</b> A (five), B (four) or C (five, with scoping).</li>
+      <li><b>Names:</b> Quote / Proposal / Agreement / Signature / Won, or your team's own words (e.g. “Discovery”, “Negotiation”, “Contracting”, “Closed won”) so it matches HubSpot.</li>
+      <li><b>Look:</b> chevron bar or dot stepper.</li>
+      <li><b>HubSpot:</b> should the stage later sync to the HubSpot deal stage, so it only lives in one place?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

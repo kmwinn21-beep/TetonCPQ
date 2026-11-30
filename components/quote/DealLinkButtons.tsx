@@ -10,7 +10,7 @@
  * dialog while there's no proposal on the link (the proposal is shared from the proposal page); Copy link copies the
  * public link once there is one.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ShareDialog } from '@/components/share/ShareDialog';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
@@ -42,8 +42,20 @@ export type TileTone = keyof typeof TILE_TONES;
  * One tile: the whole card opens it; the links are their own buttons. headRight: the pill and the links sit on the
  * title row, aligned right (they wrap under the title when the tile is too narrow), with the detail line below.
  */
+/** The Deal card collapsed: its tiles show as compact pills in the card's header (same instances, so their dialogs stay). */
+export const TileCompactContext = createContext(false);
+
 export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen, title, links, headRight = false }: { icon: React.ReactNode; label: string; pill: string; tone: TileTone; dot?: boolean; detail?: string; onOpen?: () => void; title?: string; links?: React.ReactNode; headRight?: boolean }) {
   const t = TILE_TONES[tone];
+  const compact = useContext(TileCompactContext);
+  if (compact)
+    return (
+      <button type="button" onClick={onOpen} disabled={!onOpen} title={`${label}: ${pill}`} aria-label={`${label}: ${pill}`} className={`inline-flex max-w-full min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap transition-colors duration-200 disabled:cursor-default [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none] [&_svg]:h-3 [&_svg]:w-3 ${t.pill}`}>
+        {icon}
+        {/* Icon + status (the icon says which: house = deal room, page = agreement); the name is in the tooltip. */}
+        <span className="truncate">{pill}</span>
+      </button>
+    );
   const pillEl = (
     <span className={`inline-flex max-w-full items-center gap-1 rounded-full px-1.5 py-px text-[10.5px] font-bold transition-colors duration-200 ${t.pill}`}>
       {dot && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
@@ -91,6 +103,9 @@ export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen,
     </div>
   );
 }
+/** Ask the deal room tile to open the Share dialog. */
+export const OPEN_SHARE = 'teton:open-share';
+export const openShare = () => window.dispatchEvent(new CustomEvent(OPEN_SHARE));
 export const tileLink = 'min-h-[28px] text-[11.5px] font-semibold text-[#1F5FB5] hover:underline';
 
 const HouseIcon = () => (
@@ -108,6 +123,12 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The stage stepper's "Share proposal" opens this dialog.
+  useEffect(() => {
+    const on = () => canShare && setSharing(true);
+    window.addEventListener(OPEN_SHARE, on);
+    return () => window.removeEventListener(OPEN_SHARE, on);
+  }, [canShare]);
   const [roomVersion, setRoomVersion] = useState<number | null>(null);
   const load = useCallback(() => {
     void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })

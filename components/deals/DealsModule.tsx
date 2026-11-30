@@ -44,6 +44,8 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   // Starts collapsed on every visit; picking a deal opens it.
   const [panelOpen, setPanelOpen] = useState(false);
   const [shut, setShut] = useState<Set<Group>>(new Set());
+  // Phones: the summary cards start folded.
+  const [tilesOpen, setTilesOpen] = useState(false);
   const active = deals.filter((d) => !d.archived);
   const archived = deals.filter((d) => d.archived);
   const groupOf = (d: DealSummary): Group => (d.ownerId === userId ? 'mine' : d.myPerms ? 'shared' : 'others');
@@ -62,13 +64,35 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   const newDeals = active.filter((d) => d.newComments.count).length;
   const agreements = active.filter((d) => d.agreementRequested);
 
-  const tiles = (
-    <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4 mb-5">
+  const beds = active.reduce((s, d) => s + d.beds, 0);
+  const grid = (
+    <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${phone ? 'pt-3' : 'mt-4 mb-5'}`}>
       <Tile label="Active deals" value={String(active.length)} note={`${counts.mine} yours · ${counts.shared} shared · ${counts.others} other`} />
-      <Tile label="Beds in play" value={count(active.reduce((s, d) => s + d.beds, 0))} note={`across ${count(active.reduce((s, d) => s + d.communities, 0))} communities`} />
+      <Tile label="Beds in play" value={count(beds)} note={`across ${count(active.reduce((s, d) => s + d.communities, 0))} communities`} />
       <Tile label="New comments" value={String(newTotal)} note={newTotal ? `on ${newDeals} ${newDeals === 1 ? 'deal' : 'deals'}` : 'you’re caught up'} />
       <Tile label="Agreements requested" value={String(agreements.length)} note={agreements.length ? agreements.map((d) => d.customerName).slice(0, 2).join(', ') : 'none open'} tone={agreements.length ? 'red' : undefined} />
     </div>
+  );
+  // Phones: the cards fold behind one row (closed to start) that still gives the gist.
+  const tiles = phone ? (
+    <div className="mt-3 mb-4 rounded-[12px] border border-[#ECE8DF] bg-white px-3.5">
+      <button type="button" aria-expanded={tilesOpen} aria-controls="deal-tiles" onClick={() => setTilesOpen((o) => !o)} className="flex w-full min-h-[48px] items-center gap-2 text-left">
+        <svg className={`h-3.5 w-3.5 shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${tilesOpen ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+        </svg>
+        <span className="text-[11.5px] font-bold uppercase tracking-[.14em] text-[#3F4753]">At a glance</span>
+        <span className="ml-auto truncate text-[12.5px] text-[#6B7380]">
+          {active.length} active · {count(beds)} beds
+          {newTotal ? ` · ${newTotal} new` : ''}
+          {agreements.length ? <span className="font-semibold text-[#B23A26]"> · {agreements.length} requested</span> : null}
+        </span>
+      </button>
+      <Collapse open={tilesOpen} id="deal-tiles">
+        <div className="pb-3.5">{grid}</div>
+      </Collapse>
+    </div>
+  ) : (
+    grid
   );
 
   const body = archivedView ? (

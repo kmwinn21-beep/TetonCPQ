@@ -67,12 +67,14 @@ export interface TeamCaps {
   finish: boolean;
   /** Send the final documents for e-signature (remind, cancel). */
   sign: boolean;
+  /** Log steps done outside the app (a round emailed directly, the prospect's redlines received by email). */
+  log: boolean;
 }
 export function teamCaps(u: Grantee, a: Pick<DealAccess, 'isOwner' | 'isCollaborator' | 'archived'>): TeamCaps {
   const on = (key: string) => reaches(u, key, { isOwner: a.isOwner, collaboratorSwitch: a.isCollaborator });
   const view = on('agreement.view');
   const live = !a.archived;
-  return { view, upload: live && on('agreement.upload'), review: live && on('agreement.review'), people: live && on('agreement.people'), finish: live && on('agreement.finish'), sign: live && on('agreement.sign') };
+  return { view, upload: live && on('agreement.upload'), review: live && on('agreement.review'), people: live && on('agreement.people'), finish: live && on('agreement.finish'), sign: live && on('agreement.sign'), log: live && on('deal.logSteps') };
 }
 
 export type Actor = { kind: 'team'; id: number; name: string; caps: TeamCaps } | { kind: 'prospect'; email: string; name: string | null; level: Level; signatory: boolean };
@@ -282,7 +284,7 @@ async function docRow(db: Client, dealId: number, docId?: number | null, opts: {
 }
 
 const statusLabel = (status: Status, skipped: boolean, dealSigned: boolean) =>
-  skipped ? 'Not needed' : dealSigned ? 'Signed' : status === 'final' ? 'Final' : status === 'with_prospect' ? 'With the prospect' : status === 'with_teton' ? 'With Teton' : 'Not sent';
+  skipped ? 'Not needed' : dealSigned ? 'Signed' : status === 'final' ? 'Final' : status === 'with_prospect' ? 'Prospect Review' : status === 'with_teton' ? 'Teton Review' : 'Not sent';
 
 async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: string): Promise<DocMeta[]> {
   const rows = await documentRows(db, aid);
@@ -316,8 +318,8 @@ const turnOf = (status: Status, rounds: RoundView[], accepted: boolean): string 
   if (status === 'signed') return 'Signed';
   if (status === 'final') return 'Final: ready to sign';
   if (!rounds.some((r) => r.side === 'teton' && r.sent)) return 'Teton is preparing the draft';
-  if (status === 'with_prospect') return 'With the prospect';
-  return accepted ? 'The prospect accepted Teton’s changes: ready to mark final' : 'With Teton';
+  if (status === 'with_prospect') return 'Prospect Review';
+  return accepted ? 'The prospect accepted Teton’s changes: ready to mark final' : 'Teton Review';
 };
 
 /** Everyone on the prospect's side: signatories, people on the shared link, and people a signatory invited. */
@@ -807,6 +809,54 @@ export async function sendTetonRound(db: Client, dealId: number, actor: Extract<
   await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to ${names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}`, actor, Number(d.id));
 }
 
+/**
+ * Teton's round went to the prospect outside the app (emailed directly): marked sent without emailing anyone. With a
+ * file, it's uploaded first as Teton's round; without one, the round waiting to be sent is used.
+ */
+export async function sendTetonRoundOutside(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null | undefined, opts: { file?: { name: string; data: Uint8Array } | null; note?: unknown; to?: unknown } = {}) {
+  if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
+  let d = await needDoc(db, dealId, docId, false, true);
+  skippedCheck(d);
+  if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
+  if (!live(String(d.status) as Status)) throw httpError(`The ${docName(d)} is final.`);
+  if (String(d.status) === 'with_prospect') throw httpError('The prospect already has it: log their redlines instead.');
+  if (opts.file) {
+    await addRound(db, dealId, d, 'teton', opts.file, actor, line(opts.note, 500) || null);
+    d = await needDoc(db, dealId, Number(d.id));
+  }
+  const last = await latestRound(db, Number(d.id));
+  if (!last || last.side !== 'teton' || last.sent_at != null) throw httpError('Upload the Word file you sent.');
+  const to = line(opts.to, 200);
+  await db.batch(
+    [
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_to = '[]' WHERE id = ?", args: [Number(last.id)] },
+      { sql: "UPDATE agreement_documents SET status = 'with_prospect', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
+    ],
+    'write',
+  );
+  await log(db, dealId, Number(d.agreement_id), 'teton_send_outside', `sent ${docName(d)} round ${Number(last.no)} outside the app${to ? ` to ${to}` : ''} (logged)`, actor, Number(d.id));
+}
+
+/** The prospect's redlines came back by email: Teton uploads their Word file as their round (sent to Teton). */
+export async function logProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, file: { name: string; data: Uint8Array }, docId: number | null | undefined, opts: { from?: unknown; note?: unknown } = {}) {
+  if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
+  const d = await needDoc(db, dealId, docId);
+  skippedCheck(d);
+  if (String(d.status) !== 'with_prospect') throw httpError(`The ${docName(d)} isn’t with the prospect: mark Teton’s round sent first.`);
+  if (await prospectDraft(db, Number(d.id))) throw httpError('The prospect has redlines waiting on their side in the app.');
+  const from = line(opts.from, 120);
+  const r = await addRound(db, dealId, d, 'prospect', file, actor, line(opts.note, 500) || null);
+  await db.batch(
+    [
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), uploaded_name = ? WHERE id = ?", args: [from || 'The prospect', r.roundId] },
+      { sql: "UPDATE agreement_documents SET status = 'with_teton', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
+    ],
+    'write',
+  );
+  await log(db, dealId, Number(d.agreement_id), 'prospect_logged', `logged ${from ? `${from}’s` : 'the prospect’s'} ${docName(d)} redlines received by email (round ${r.no})`, actor, Number(d.id));
+  return r;
+}
+
 /** Take back a round that hasn't been sent. */
 export async function deleteUnsentRound(db: Client, dealId: number, actor: Actor, docId?: number | null) {
   const d = await needDoc(db, dealId, docId, actor.kind !== 'team');
@@ -1021,7 +1071,7 @@ export async function finalsZip(db: Client, dealId: number, prospect = false): P
 
 /** What stands between a document and "final" (empty: it can be marked final). */
 export async function finalBlockers(db: Client, dealId: number, docId?: number | null): Promise<string[]> {
-  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } }, docId);
+  const view = await getAgreement(db, dealId, { kind: 'team', id: 0, name: '', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false } }, docId);
   if (view.doc?.skipped) return ['This document is marked “not needed”.'];
   if (!live(view.status)) return [`The ${view.doc?.name ?? 'document'} is already final.`];
   const last = [...view.rounds].reverse().find((r) => r.sent || r.side === 'prospect');

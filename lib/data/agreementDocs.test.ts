@@ -15,7 +15,7 @@ let dir: string;
 let dealId: number;
 let quoteId: number;
 let owner: number;
-const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true };
+const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true, log: true };
 let team: Extract<Actor, { kind: 'team' }>;
 const docs: { msa?: number; of?: number } = {};
 const msaId = () => docs.msa!;
@@ -46,8 +46,8 @@ describe('permissions', () => {
   it('come from the matrix: owner reviews; a collaborating rep only views; RevOps uploads and finishes', () => {
     const owned = { isOwner: true, isCollaborator: false, archived: null };
     const collab = { isOwner: false, isCollaborator: true, archived: null };
-    expect(teamCaps({ role: 'rep' }, owned)).toEqual({ view: true, upload: false, review: true, people: true, finish: true, sign: true });
-    expect(teamCaps({ role: 'rep' }, collab)).toEqual({ view: true, upload: false, review: false, people: false, finish: false, sign: false });
+    expect(teamCaps({ role: 'rep' }, owned)).toEqual({ view: true, upload: false, review: true, people: true, finish: true, sign: true, log: true });
+    expect(teamCaps({ role: 'rep' }, collab)).toEqual({ view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false });
     expect(teamCaps({ role: 'deal_desk' }, { isOwner: false, isCollaborator: false, archived: null })).toMatchObject({ view: true, upload: true, review: false, finish: true });
     expect(teamCaps({ role: 'admin' }, { ...owned, isOwner: false })).toEqual(full);
   });
@@ -61,7 +61,7 @@ describe('an agreement, round by round', () => {
     await expect(uploadProspectRound(db, dealId, signer, { name: 'x.docx', data: redlines })).rejects.toThrow(/isn’t with you/);
     await sendTetonRound(db, dealId, team);
     const v = await getAgreement(db, dealId, signer);
-    expect(v).toMatchObject({ status: 'with_prospect', title: 'Master Services Agreement', turn: 'With the prospect' });
+    expect(v).toMatchObject({ status: 'with_prospect', title: 'Master Services Agreement', turn: 'Prospect Review' });
     expect(v.rounds.map((x) => [x.no, x.side, x.sent])).toEqual([[1, 'teton', true]]);
   });
 

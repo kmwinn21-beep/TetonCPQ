@@ -164,10 +164,10 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
             : { title: 'Your redlines are saved as a draft', body: 'Teton doesn’t see them until they’re sent. Send them now, or upload a newer file to replace them.' }
       : myTurn
         ? {
-            title: answered ? `Your turn: Teton responded to your round ${answered.no}` : `Your turn: review Teton’s ${short}`,
+            title: answered ? `Prospect Review: Teton responded to your round ${answered.no}` : `Prospect Review: review Teton’s ${short}`,
             body: `${tally ? `${tally.accepted} of your changes accepted, ${tally.rejected} not accepted, ${tally.edits} Teton edit${tally.edits === 1 ? '' : 's'}. ` : ''}${canUpload ? `Download the Word file, redline it with Track Changes on, and upload it here. Or accept the ${short} as it is.` : 'Download and read it; your reviewers upload redlines.'}`,
           }
-        : { title: `With Teton: they’re reviewing your ${short}`, body: v.prospectAccepted ? `You accepted Teton’s ${short}. Teton will mark it final.` : 'You’ll get an email when Teton responds. You can still read and comment.' };
+        : { title: `Teton Review: they’re reviewing your ${short}`, body: v.prospectAccepted ? `You accepted Teton’s ${short}. Teton will mark it final.` : 'You’ll get an email when Teton responds. You can still read and comment.' };
   const changesOf = (r: RoundView) => r.changes;
 
   return (

@@ -3,6 +3,8 @@
  * videos, embedded videos, links, one pagers, scoped floor plans) with their blocks, what a signed-in prospect looked
  * at, and the engagement summary the team sees.
  */
+import { scopeApprovalOf } from './dealStage';
+import { PROSPECT_APPROVER, scopeKey } from '@/lib/quote/scopeStamp';
 import type { Client, Row } from '@libsql/client';
 import { productsOf, type QuoteDraft } from '@/lib/quote/draft';
 import { normalizeAllowance, type RoomType } from '@/lib/quote/roomTypes';
@@ -297,10 +299,15 @@ export interface FloorPlanInfo {
   allowancePct: number;
   products: ReturnType<typeof productsOf>;
   roomsTagged: number;
+  /** The scope stamp (prospects see the team's name), when the approval covers this version's counts. */
+  stamp: { approvedAt: string; approvedBy: string } | null;
 }
 /** The deal's floor plans with their scope (from a version's inputs): what a floor plan card draws. */
 export async function floorPlanInfo(db: Client, quoteId: number, draft: QuoteDraft): Promise<FloorPlanInfo[]> {
   const r = await db.execute({ sql: 'SELECT id, community_id, name, mime FROM floor_plans WHERE quote_id = ? AND complete = 1 ORDER BY id', args: [quoteId] });
+  const deal = (await db.execute({ sql: 'SELECT deal_id FROM quotes WHERE id = ?', args: [quoteId] })).rows[0];
+  const approval = deal ? await scopeApprovalOf(db, Number(deal.deal_id)) : null;
+  const stamp = approval && approval.scopeKey === scopeKey(draft) ? { approvedAt: approval.approvedAt, approvedBy: PROSPECT_APPROVER } : null;
   return r.rows.map((x) => {
     const planId = Number(x.id);
     const c = draft.communities.find((k) => k.id === String(x.community_id));
@@ -314,6 +321,7 @@ export async function floorPlanInfo(db: Client, quoteId: number, draft: QuoteDra
       allowancePct: normalizeAllowance(c?.sensorAllowancePct),
       products: productsOf(c ?? {}),
       roomsTagged: types.reduce((s, t) => s + (t.marks?.length ?? 0), 0),
+      stamp,
     };
   });
 }

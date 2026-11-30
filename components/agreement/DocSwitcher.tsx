@@ -23,7 +23,8 @@ export function docState(d: DocMeta, side: Side): { label: string; tone: 'turn' 
   if (d.status === 'final') return { label: '✓ Final', tone: 'done' };
   if (d.status === 'draft' || !d.started) return { label: side === 'team' ? 'Not sent' : 'Coming', tone: 'idle' };
   const mine = (d.status === 'with_teton') === (side === 'team');
-  return { label: mine ? 'Your turn' : side === 'team' ? 'With the prospect' : 'With Teton', tone: mine ? 'turn' : 'other' };
+  // Who's reviewing (the same words on both sides); the colour says whether it's the viewer's turn.
+  return { label: d.status === 'with_teton' ? 'Teton Review' : 'Prospect Review', tone: mine ? 'turn' : 'other' };
 }
 
 const DOT = { turn: 'bg-[#E8664A]', other: 'bg-[#3F8CEA]', done: 'bg-[#1F6B3A]', idle: 'bg-[#C9C2B6]', wait: 'bg-[#B5762A]' };

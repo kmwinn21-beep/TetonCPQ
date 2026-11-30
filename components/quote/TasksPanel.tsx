@@ -186,9 +186,12 @@ export function TasksPanel({ quoteId }: { quoteId: number }) {
             <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
           </svg>
           <h2 className="text-sm font-semibold">Tasks</h2>
-          <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-teton-almost-white text-teton-dark-gray whitespace-nowrap">{openTasks.length} open</span>
-          {overdue > 0 && <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FCE3DD] text-[#B23A26] whitespace-nowrap">{overdue} overdue</span>}
-          {!open && mine > 0 && <span className="ml-auto text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FFF1DC] text-[#8A5A00] whitespace-nowrap">{mine} yours</span>}
+          {/* Pills at the right edge, lined up with the other cards'. */}
+          <span className="ml-auto flex flex-wrap justify-end items-center gap-1">
+            {!open && mine > 0 && <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FFF1DC] text-[#8A5A00] whitespace-nowrap">{mine} yours</span>}
+            {overdue > 0 && <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-[#FCE3DD] text-[#B23A26] whitespace-nowrap">{overdue} overdue</span>}
+            <span className="text-[10.5px] font-bold px-2 py-0.5 rounded-full bg-teton-almost-white text-teton-dark-gray whitespace-nowrap">{openTasks.length} open</span>
+          </span>
         </button>
         {open && canWork && !form && (
           <button type="button" className="btn-primary py-1 px-2.5 text-xs whitespace-nowrap [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={startNew}>

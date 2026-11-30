@@ -12,7 +12,7 @@ import { emailConfig } from '@/lib/email/registry';
 export type AgreementEmailKind = 'sent' | 'responded';
 
 const pillFor = (d: DocMeta): AgreementEmailDoc['pill'] =>
-  d.status === 'final' || d.status === 'signed' ? { text: d.status === 'signed' ? 'Signed' : '✓ Final', tone: 'final' } : d.status === 'with_prospect' ? { text: 'Your turn', tone: 'turn' } : d.status === 'with_teton' ? { text: 'With Teton', tone: 'teton' } : null;
+  d.status === 'final' || d.status === 'signed' ? { text: d.status === 'signed' ? 'Signed' : '✓ Final', tone: 'final' } : d.status === 'with_prospect' ? { text: 'Prospect Review', tone: 'turn' } : d.status === 'with_teton' ? { text: 'Teton Review', tone: 'teton' } : null;
 const otherDetail = (d: DocMeta) =>
   d.status === 'final' || d.status === 'signed' ? 'Final · the clean Word file is on the Agreement tab' : d.status === 'with_teton' ? 'Still with Teton · we’ll email you when it’s ready' : d.status === 'with_prospect' ? 'Waiting for you' : 'Coming soon';
 
@@ -33,7 +33,7 @@ export async function agreementEmailDocs(db: Client, dealId: number, actor: Extr
     if (kind === 'sent') {
       const t = [...v.rounds].reverse().find((r) => r.side === 'teton');
       const no = t?.no ?? 1;
-      out.push({ name: d.name, round: no, detail: `Round ${no} · ready for your review`, pill: { text: 'Your turn', tone: 'turn' }, answered: true });
+      out.push({ name: d.name, round: no, detail: `Round ${no} · ready for your review`, pill: { text: 'Prospect Review', tone: 'turn' }, answered: true });
       continue;
     }
     const p = [...v.rounds].reverse().find((r) => r.side === 'prospect' && r.sent);
@@ -49,7 +49,7 @@ export async function agreementEmailDocs(db: Client, dealId: number, actor: Extr
       name: d.name,
       round: t?.no ?? p.no + 1,
       detail: `Round ${t?.no ?? p.no + 1} · Teton’s response to your round ${p.no}`,
-      pill: { text: 'Your turn again', tone: 'turn' },
+      pill: { text: 'Prospect Review', tone: 'turn' },
       tally: { accepted: p.changes.filter((c) => c.decision === 'accepted').length, rejected: rejected.length, edits: t?.changes.length ?? 0 },
       notAccepted: rejected.map((c) => ({ text: (c.inserted || c.deleted).slice(0, 160), note: [...notes].reverse().find((n) => n.changeId === c.id)?.body ?? null })),
       answered: true,

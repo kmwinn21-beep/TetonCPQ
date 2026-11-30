@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Collapse, SheetOrCollapse } from '@/components/form/fields';
+import { TileCompactContext } from './DealLinkButtons';
 import { defaultCloseDate, EMAIL, GEOGRAPHIES, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
@@ -17,7 +18,6 @@ const fresh = (): DealDetails => ({ legalEntity: '', geography: '', geographyOth
 const fmtDate = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const daysTo = (iso: string) => (iso ? Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000) : null);
 const geoText = (d: DealDetails) => (d.geography === 'Other' ? d.geographyOther || 'Other' : d.geography);
-const initials = (s: Signatory) => `${s.first[0] ?? ''}${s.last[0] ?? ''}`.toUpperCase() || '?';
 const eyebrow = 'block text-[9.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray mb-0.5';
 /** Close date colours: green, amber within 14 days, red once passed. */
 const dateTone = (days: number) => (days < 0 ? 'bg-teton-red/30 text-[#9A2E1C]' : days <= 14 ? 'bg-[#FFF1DC] text-[#8A5A00]' : 'bg-teton-pale-green text-[#256B41]');
@@ -113,30 +113,31 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
           </span>
         )}
       </button>
-      {/* Edit (while open): beside the title on phones, at the end of the pill row otherwise. */}
+      {/* Edit (while open), at the right of the title row. */}
       {open && d && canEdit && !editing && (
-        <button type="button" className="sm:order-last flex-shrink-0 btn-secondary py-0.5 px-2 text-xs [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={() => setEditing(true)}>
+        <button type="button" className="ml-auto flex-shrink-0 btn-secondary py-0.5 px-2 text-xs [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={() => setEditing(true)}>
           ✎ Edit
         </button>
       )}
-      {/* What's done and what's outstanding (display only). Phones: one line under the title that swipes sideways. */}
-      {/* Desktop: right of the title, dropping under it (right-aligned) when the panel is too narrow for one row. */}
-      <div className="relative max-sm:w-full sm:ml-auto min-w-0">
-        <div className="flex items-center gap-1 max-sm:overflow-x-auto no-scrollbar max-sm:pr-6 sm:flex-wrap sm:justify-end" aria-label="Deal details status">
-          {signedOn && (
-            <a href="#signed-agreement" className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-teton-pale-green px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#256B41] hover:underline" title="The signed agreement">
-              ✍ Signed {new Date(`${signedOn.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-            </a>
-          )}
-          {d ? <StatusPills d={d} days={days} /> : <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF1DC] text-[#8A5A00] whitespace-nowrap">All Details Needed</span>}
-        </div>
-        <span className="sm:hidden pointer-events-none absolute inset-y-0 right-0 w-6 bg-gradient-to-l from-white" aria-hidden="true" />
+      {/* Deal Room and Agreement: compact pills on the title row while collapsed; full tiles at the top once open.
+          The same instances either way, so their dialogs (Share, the agreement) keep working when collapsed. */}
+      {tiles && (
+        <TileCompactContext.Provider value={!open}>
+          <div className={open ? 'basis-full mt-1 grid grid-cols-1 gap-2 [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none]' : 'ml-auto flex min-w-0 flex-wrap justify-end gap-1'}>{tiles}</div>
+        </TileCompactContext.Provider>
+      )}
       </div>
-      </div>
-      {/* Deal Room first, then Agreement, one under the other: shown whether the card is open or not. */}
-      {tiles && <div className="mt-2.5 grid grid-cols-1 gap-2">{tiles}</div>}
       <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="deal-details" title="Deal">
         <div className="pt-2">
+          {/* What's done and what's outstanding (display only), above the details. */}
+          <div className="mb-2.5 flex flex-wrap items-center gap-1" aria-label="Deal details status">
+            {signedOn && (
+              <a href="#signed-agreement" onClick={(e) => { const el = Array.from(document.querySelectorAll<HTMLElement>('[data-signed-agreement]')).find((x) => x.offsetParent !== null); if (el) { e.preventDefault(); el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }); } }} className="inline-flex flex-shrink-0 items-center gap-1 rounded-full bg-teton-pale-green px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-[#256B41] hover:underline" title="The signed agreement">
+                ✍ Signed {new Date(`${signedOn.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+              </a>
+            )}
+            {d ? <StatusPills d={d} days={days} /> : <span className="text-[11px] font-semibold px-2 py-0.5 rounded-full bg-[#FFF1DC] text-[#8A5A00] whitespace-nowrap">All Details Needed</span>}
+          </div>
           {!d && !canEdit ? (
             <p className="text-sm text-teton-ui-gray">No deal details yet.</p>
           ) : !d || editing ? (
@@ -154,8 +155,9 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
             />
           ) : (
             <>
-              <div className="grid grid-cols-2 sm:grid-cols-[minmax(0,1.5fr)_minmax(0,.8fr)_minmax(0,.9fr)] gap-x-4 gap-y-3 text-[13px] items-start pt-1">
-                <div className="col-span-2 sm:col-span-1 min-w-0">
+              {/* Two by two: legal entity · geography, then HubSpot · close date (side by side). */}
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px] items-start pt-1">
+                <div className="min-w-0">
                   <span className={eyebrow}>Legal entity</span>
                   <Inline canEdit={canEdit} value={d.legalEntity} display={d.legalEntity || <span className="text-teton-ui-gray italic">Add the legal entity</span>} onSave={(v) => save({ ...d, legalEntity: v })} />
                 </div>
@@ -181,6 +183,17 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
                     onSave={(v) => save({ ...d, hubspotUrl: v })}
                   />
                 </div>
+                <div className="min-w-0">
+                  <span className={eyebrow}>Close date</span>
+                  <div className="flex flex-wrap items-center gap-1">
+                    <Inline canEdit={canEdit} type="date" value={d.closeDate} display={fmtDate(d.closeDate) || <span className="text-teton-ui-gray italic">Not set</span>} onSave={(v) => save({ ...d, closeDate: v })} />
+                    {days != null && (
+                      <span className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full whitespace-nowrap ${dateTone(days)}`}>
+                        {days < 0 ? `${-days} day${days === -1 ? '' : 's'} ago` : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
               <div className="mt-3.5">
                 <span className={eyebrow}>Signatories</span>
@@ -197,17 +210,6 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
                   ))}
                 </div>
                 {canEdit && <div className="mt-1.5"><AddSignatory onAdd={(s) => save({ ...d, signatories: [...d.signatories, s] })} /></div>}
-              </div>
-              <div className="mt-3.5 text-[13px]">
-                <span className={eyebrow}>Close date</span>
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <Inline canEdit={canEdit} type="date" value={d.closeDate} display={fmtDate(d.closeDate) || <span className="text-teton-ui-gray italic">Not set</span>} onSave={(v) => save({ ...d, closeDate: v })} />
-                  {days != null && (
-                    <span className={`text-[10.5px] font-semibold px-1.5 py-0.5 rounded-full ${dateTone(days)}`}>
-                      {days < 0 ? `${-days} day${days === -1 ? '' : 's'} ago` : days === 0 ? 'today' : `in ${days} day${days === 1 ? '' : 's'}`}
-                    </span>
-                  )}
-                </div>
               </div>
               {error && <p className="mt-2 text-xs text-[#9A2E1C] drawer-in" role="alert">{error}</p>}
             </>
@@ -437,10 +439,9 @@ function InlineSignatory({ canEdit, s, onSave, onRemove }: { canEdit: boolean; s
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(s);
   const [bad, setBad] = useState(false);
-  // One line: initials, name, title as a pill, email (truncates when long).
+  // One line: name, title as a pill, email (truncates when long).
   const person = (
     <span className="flex items-center gap-2 min-w-0 py-1.5 text-[12.5px] whitespace-nowrap">
-      <span className="w-[22px] h-[22px] flex-shrink-0 rounded-full bg-[#E5EEFC] text-[#2B5BB5] text-[9px] font-bold flex items-center justify-center">{initials(s)}</span>
       <b className="font-semibold flex-shrink-0">{[s.first, s.last].filter(Boolean).join(' ') || 'Unnamed'}</b>
       {s.title && <span className="flex-shrink-0 max-w-[45%] truncate rounded-full bg-[#F1E9FB] px-2 py-px text-[10.5px] font-bold text-[#6A3FB0]">{s.title}</span>}
       {s.email && <a href={`mailto:${s.email}`} className="min-w-0 truncate text-[#1F5FB5] underline" onClick={(e) => e.stopPropagation()}>{s.email}</a>}

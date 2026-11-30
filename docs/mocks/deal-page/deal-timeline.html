@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deal Timeline</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#FAF8F4; --green:#1F6B3A; --violet:#5B3FA8; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 26px 16px 60px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 38px 0 10px; font-weight: 600; }
+  .intro, .note { color: #C9CCD1; font-size: 14px; line-height: 1.6; max-width: 940px; margin: 0; }
+  .note { font-size: 13px; margin-top: 10px; } .intro b, .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .lab:first-child { margin-top: 0; }
+
+  .page { background: var(--cream); color: var(--ink); border-radius: 14px; padding: 18px 20px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .back { font-size: 12px; color: var(--muted); }
+  .title { font-size: 24px; font-weight: 700; margin: 4px 0 2px; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .sub { font-size: 13px; color: var(--muted); }
+  .btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .b { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #DCD6CC; background: #fff; border-radius: 10px; padding: 8px 13px; font: 600 13px Inter; color: var(--ink); white-space: nowrap; }
+  .b.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .b.sm { padding: 6px 10px; font-size: 12px; border-radius: 8px; }
+  .b.v { background: var(--violet); border-color: var(--violet); color: #fff; }
+  .b.c { background: #E8664A; border-color: #E8664A; color: #fff; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .p-amber { background: #FFF1DC; color: var(--amber); } .p-green { background: #E3F4E8; color: var(--green); } .p-grey { background: #F1EEE8; color: var(--muted); } .p-blue { background: #E8F1FD; color: var(--blue); } .p-coral { background: #FDE3DD; color: var(--coral); } .p-violet { background: #EEE9FB; color: var(--violet); }
+
+  /* The timeline */
+  .tl { margin-top: 14px; background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px 10px; }
+  .steps { display: flex; align-items: flex-start; overflow-x: auto; scrollbar-width: none; }
+  .st { flex: 1 0 104px; position: relative; text-align: center; padding: 0 4px; }
+  .st::before { content: ''; position: absolute; top: 13px; left: -50%; width: 100%; height: 3px; background: #E7E2D9; z-index: 0; }
+  .st:first-child::before { display: none; }
+  .st.done::before, .st.now::before { background: #1F6B3A; }
+  .dot { position: relative; z-index: 1; width: 28px; height: 28px; border-radius: 99px; margin: 0 auto; display: grid; place-items: center; font: 800 12px Inter; background: #fff; border: 2px solid #D9D3C7; color: var(--muted); }
+  .st.done .dot { background: #1F6B3A; border-color: #1F6B3A; color: #fff; }
+  .st.now .dot { background: var(--ink); border-color: var(--ink); color: #fff; box-shadow: 0 0 0 4px rgba(20,25,31,.12); }
+  .st.warn .dot { background: #E8664A; border-color: #E8664A; color: #fff; box-shadow: 0 0 0 4px rgba(232,102,74,.18); }
+  .st.vio .dot { background: var(--violet); border-color: var(--violet); color: #fff; box-shadow: 0 0 0 4px rgba(91,63,168,.15); }
+  .st.skip .dot { border-style: dashed; }
+  .st b { display: block; font-size: 12px; margin-top: 6px; color: var(--ink); }
+  .st.todo b { color: var(--muted); font-weight: 600; }
+  .st small { display: block; font-size: 10.5px; color: var(--muted); margin-top: 1px; line-height: 1.3; }
+  .gate { position: absolute; top: 6px; right: -8px; z-index: 2; width: 16px; height: 16px; transform: rotate(45deg); border-radius: 3px; background: #fff; border: 2px solid #D9D3C7; }
+  .gate.ok { background: #1F6B3A; border-color: #1F6B3A; } .gate.need { background: #E8664A; border-color: #E8664A; } .gate.wait { background: #FFF1DC; border-color: #E0B04A; }
+  .next { margin-top: 10px; padding-top: 10px; border-top: 1px solid #F1EEE7; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 12.5px; }
+  .next .k { font: 800 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .next .tx { flex: 1; min-width: 200px; color: var(--body); }
+  .next .tx b { color: var(--ink); }
+  .tracks { display: flex; gap: 6px; flex-wrap: wrap; }
+
+  .pop { margin-top: 10px; max-width: 360px; background: #fff; color: var(--ink); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 10px 30px rgba(0,0,0,.15); padding: 12px 14px; font-size: 12.5px; }
+  .pop h4 { margin: 0 0 6px; font-size: 13.5px; }
+  .pop li { margin: 3px 0; color: var(--body); } .pop ul { margin: 0; padding-left: 16px; }
+
+  table.t { width: 100%; border-collapse: collapse; background: var(--cream); color: var(--ink); font-size: 12.5px; }
+  .t th, .t td { text-align: left; padding: 9px 11px; border-bottom: 1px solid #ECE8DF; vertical-align: top; }
+  .t th { background: #F1EEE8; font-size: 10.5px; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); }
+  .t td:first-child { font-weight: 700; white-space: nowrap; }
+  .tw { overflow-x: auto; border-radius: 14px; }
+  @media (max-width: 640px) { .t .hide-m { display: none; } }
+
+  .phone { width: 390px; max-width: 100%; margin: 0 auto; background: var(--cream); color: var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 6px 22px rgba(0,0,0,.35); border: 6px solid #111; }
+  .ph-top { background: #1E1F21; color: #fff; padding: 12px 14px; font-weight: 600; font-size: 14px; }
+  .mini { background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .bar { display: flex; gap: 3px; margin-top: 8px; }
+  .bar i { flex: 1; height: 5px; border-radius: 99px; background: #E7E2D9; }
+  .bar i.d { background: #1F6B3A; } .bar i.n { background: var(--ink); } .bar i.w { background: #E8664A; }
+  .vlist { margin-top: 10px; border-top: 1px solid #F1EEE7; padding-top: 8px; }
+  .vrow { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; font-size: 12.5px; }
+  .vrow .dot { width: 22px; height: 22px; margin: 0; font-size: 10px; flex-shrink: 0; }
+  .vrow b { display: block; } .vrow small { color: var(--muted); }
+
+  .plan { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13px; line-height: 1.6; }
+  .plan ol, .plan ul { margin: 6px 0 0; padding-left: 20px; } .plan li { margin: 4px 0; } .plan b { color: #fff; }
+  .plan h4 { margin: 12px 0 2px; color: #fff; font-size: 13.5px; } .plan h4:first-child { margin-top: 0; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Deal timeline: where every deal stands, under the deal name</h1>
+  <p class="intro">Your 17 steps condensed into <b>8 stages</b> a rep can read at a glance. The timeline <b>moves itself</b> from what already happens in the app (a share email, the prospect opening it, a scoping request, an agreement request, signatures), so nobody has to update it. Two things sit beside the stages instead of being stages: the <b>approval gates</b> (◆, the price book's guardrails, before a proposal goes out and before an agreement is drafted) and the <b>scope</b> (estimate from room counts, or scoped from floor plans), which can change at any point.</p>
+
+  <h2 class="sec">1 · The stages</h2>
+  <div class="tw">
+  <table class="t">
+    <tr><th>Stage</th><th>Your steps</th><th>Starts when</th><th class="hide-m">The rep's next move</th></tr>
+    <tr><td>1 · Build</td><td>1–4</td><td>The deal is created</td><td class="hide-m">Terms, proposal formatting, deal room</td></tr>
+    <tr><td>◆ Approval</td><td>(gate)</td><td>A guardrail trips (price/bed, service term, pilot length, pilot cost)</td><td class="hide-m">Request approval; Send stays locked until approved</td></tr>
+    <tr><td>2 · Shared</td><td>5</td><td>The proposal or deal room is emailed to the prospect</td><td class="hide-m">Wait for them to open it; nudge if they haven't</td></tr>
+    <tr><td>3 · In review</td><td>6–7, 10</td><td>The prospect opens it (comments, questions, requests show here)</td><td class="hide-m">Answer feedback; adjust and send a new version</td></tr>
+    <tr><td>4 · Scoping</td><td>8–9</td><td>Floor plans arrive and scoping is requested (RevOps queue)</td><td class="hide-m">RevOps scopes; the rep sends the scoped proposal</td></tr>
+    <tr><td>◆ Approval</td><td>(gate)</td><td>Re-checked before an agreement is requested, only for terms that changed</td><td class="hide-m">Request approval for the changed items</td></tr>
+    <tr><td>5 · Agreement</td><td>11–12</td><td>An agreement is requested (by the prospect on the link, or the rep)</td><td class="hide-m">RevOps drafts; Teton sends round 1</td></tr>
+    <tr><td>6 · Redlines</td><td>13–15</td><td>Round 1 is sent to the prospect</td><td class="hide-m">Review their redlines, respond, mark final</td></tr>
+    <tr><td>7 · Signing</td><td>16–17</td><td>Sent for signature</td><td class="hide-m">Remind; countersign</td></tr>
+    <tr><td>8 · Won</td><td>—</td><td>Fully signed (the deal locks, see the lock mock)</td><td class="hide-m">Hand off to implementation</td></tr>
+  </table>
+  </div>
+  <p class="note">Scoping is a stage <b>and</b> a badge: many deals skip it at first (estimate from room counts) and come back to it after a round of feedback. If floor plans arrive before the proposal is shared, Scoping simply happens inside Build. <b>Lost</b> (archived) ends the timeline at whatever stage it reached, in grey with the reason.</p>
+
+  <h2 class="sec">2 · On the deal page, as a deal moves</h2>
+
+  <p class="lab">Early: building an estimate, one term needs approval</p>
+  <div class="page">
+    <div class="back">← Deals</div>
+    <div class="title">Maple Grove Senior Living</div>
+    <div class="sub">Draft v2 · All changes saved</div>
+    <div class="tl">
+      <div class="steps">
+        <div class="st now"><div class="dot">1</div><b>Build</b><small>since Nov 18</small><span class="gate need" title="Approval needed"></span></div>
+        <div class="st todo"><div class="dot">2</div><b>Shared</b></div>
+        <div class="st todo"><div class="dot">3</div><b>In review</b></div>
+        <div class="st todo"><div class="dot">4</div><b>Scoping</b><span class="gate"></span></div>
+        <div class="st todo"><div class="dot">5</div><b>Agreement</b></div>
+        <div class="st todo"><div class="dot">6</div><b>Redlines</b></div>
+        <div class="st todo"><div class="dot">7</div><b>Signing</b></div>
+        <div class="st todo"><div class="dot">8</div><b>Won</b></div>
+      </div>
+      <div class="next">
+        <span class="k">Next</span>
+        <span class="tx"><b>◆ 1 term needs approval before you can share:</b> $68/bed is 76% of list (Deal Desk).</span>
+        <span class="tracks"><span class="pill p-amber">Estimate · room counts</span></span>
+        <span class="b sm c">Request approval</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="lab">Middle: shared, the prospect is reviewing, scoping requested</p>
+  <div class="page">
+    <div class="title" style="font-size:20px">Triple Crown Senior Living</div>
+    <div class="tl">
+      <div class="steps">
+        <div class="st done"><div class="dot">✓</div><b>Build</b><small>Nov 12</small><span class="gate ok" title="Approved by Deal Desk"></span></div>
+        <div class="st done"><div class="dot">✓</div><b>Shared</b><small>v2 · Nov 14</small></div>
+        <div class="st now"><div class="dot">3</div><b>In review</b><small>opened 6× · 2 comments</small></div>
+        <div class="st vio"><div class="dot">4</div><b>Scoping</b><small>RevOps · due Dec 2</small><span class="gate"></span></div>
+        <div class="st todo"><div class="dot">5</div><b>Agreement</b></div>
+        <div class="st todo"><div class="dot">6</div><b>Redlines</b></div>
+        <div class="st todo"><div class="dot">7</div><b>Signing</b></div>
+        <div class="st todo"><div class="dot">8</div><b>Won</b></div>
+      </div>
+      <div class="next">
+        <span class="k">Next</span>
+        <span class="tx"><b>Dana asked about the pilot length</b> (comment, 2h ago) · floor plans in, scoping with Priya (due Dec 2).</span>
+        <span class="tracks"><span class="pill p-amber">Estimate → scoping</span><span class="pill p-blue">v3 draft · not sent</span></span>
+        <span class="b sm">Reply</span>
+      </div>
+    </div>
+  </div>
+  <p class="note">Two stages can be "live" at once: here the prospect is still reviewing (black) while RevOps scopes (violet). The black one is where the rep's attention goes.</p>
+
+  <p class="lab">Late: agreement in redlines</p>
+  <div class="page">
+    <div class="title" style="font-size:20px">ABC Senior Living</div>
+    <div class="tl">
+      <div class="steps">
+        <div class="st done"><div class="dot">✓</div><b>Build</b><small>Oct 30</small><span class="gate ok"></span></div>
+        <div class="st done"><div class="dot">✓</div><b>Shared</b><small>Nov 2</small></div>
+        <div class="st done"><div class="dot">✓</div><b>In review</b><small>v4 · Nov 15</small></div>
+        <div class="st done"><div class="dot">✓</div><b>Scoping</b><small>scoped Nov 10</small><span class="gate ok"></span></div>
+        <div class="st done"><div class="dot">✓</div><b>Agreement</b><small>requested Nov 18</small></div>
+        <div class="st warn"><div class="dot">6</div><b>Redlines</b><small>round 3 · your turn</small></div>
+        <div class="st todo"><div class="dot">7</div><b>Signing</b></div>
+        <div class="st todo"><div class="dot">8</div><b>Won</b></div>
+      </div>
+      <div class="next">
+        <span class="k">Next</span>
+        <span class="tx"><b>Your turn on the Order Form</b> (round 3 · 4 changes open) · MSA final.</span>
+        <span class="tracks"><span class="pill p-green">Scoped</span></span>
+        <span class="b sm dark">Open agreement</span>
+      </div>
+    </div>
+  </div>
+
+  <p class="lab">Signing, then won</p>
+  <div class="page">
+    <div class="tl">
+      <div class="steps">
+        <div class="st done"><div class="dot">✓</div><b>Build</b></div>
+        <div class="st done"><div class="dot">✓</div><b>Shared</b></div>
+        <div class="st done"><div class="dot">✓</div><b>In review</b></div>
+        <div class="st done"><div class="dot">✓</div><b>Scoping</b></div>
+        <div class="st done"><div class="dot">✓</div><b>Agreement</b></div>
+        <div class="st done"><div class="dot">✓</div><b>Redlines</b><small>final Nov 28</small></div>
+        <div class="st vio"><div class="dot">7</div><b>Signing</b><small>1 of 2 signed</small></div>
+        <div class="st todo"><div class="dot">8</div><b>Won</b></div>
+      </div>
+      <div class="next"><span class="k">Next</span><span class="tx"><b>Waiting on Sam Ortiz</b> · Dana signed Nov 29 · expires Dec 29.</span><span class="b sm">Remind</span></div>
+    </div>
+    <div class="tl">
+      <div class="steps">
+        <div class="st done"><div class="dot">✓</div><b>Build</b></div><div class="st done"><div class="dot">✓</div><b>Shared</b></div><div class="st done"><div class="dot">✓</div><b>In review</b></div><div class="st done"><div class="dot">✓</div><b>Scoping</b></div><div class="st done"><div class="dot">✓</div><b>Agreement</b></div><div class="st done"><div class="dot">✓</div><b>Redlines</b></div><div class="st done"><div class="dot">✓</div><b>Signing</b></div>
+        <div class="st done"><div class="dot">✓</div><b>Won</b><small>Nov 29 · 🔒 locked</small></div>
+      </div>
+      <div class="next"><span class="k">Done</span><span class="tx"><b>Signed Nov 29</b> · 31 days from first share · $984,060 contract value.</span><span class="b sm">Signed agreement</span></div>
+    </div>
+  </div>
+
+  <p class="lab">Lost (archived)</p>
+  <div class="page">
+    <div class="tl" style="opacity:.85">
+      <div class="steps">
+        <div class="st done"><div class="dot">✓</div><b>Build</b></div><div class="st done"><div class="dot">✓</div><b>Shared</b></div>
+        <div class="st"><div class="dot" style="background:#6E737B;border-color:#6E737B;color:#fff">✕</div><b>Lost in review</b><small>Dec 1 · went with a competitor</small></div>
+        <div class="st todo skip"><div class="dot">4</div><b>Scoping</b></div><div class="st todo skip"><div class="dot">5</div><b>Agreement</b></div><div class="st todo skip"><div class="dot">6</div><b>Redlines</b></div><div class="st todo skip"><div class="dot">7</div><b>Signing</b></div><div class="st todo skip"><div class="dot">8</div><b>Won</b></div>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="sec">3 · Tap a stage: what happened there</h2>
+  <div class="page">
+    <div class="pop">
+      <h4>3 · In review <span class="pill p-blue">now</span></h4>
+      <ul>
+        <li>Nov 14 · v2 shared with Dana Lee, Sam Ortiz (Kevin)</li>
+        <li>Nov 14 · Dana opened it (6 opens since)</li>
+        <li>Nov 20 · Dana commented on Pricing</li>
+        <li>Nov 26 · v3 saved: 6-month pilot → 3 months (not sent)</li>
+        <li>Nov 27 · floor plans uploaded · scoping requested</li>
+      </ul>
+      <div style="margin-top:8px;color:var(--muted)">12 days in this stage · team average 9</div>
+    </div>
+    <div class="pop">
+      <h4>◆ Approval before sharing <span class="pill p-green">approved</span></h4>
+      <ul>
+        <li>$68/bed (76% of list) · approved by Lee (Deal Desk) Nov 13: “3-year commitment”</li>
+        <li>Applies to v2. A later version only asks again if it makes an approved term worse or trips a new rule.</li>
+      </ul>
+    </div>
+  </div>
+
+  <h2 class="sec">4 · Phone</h2>
+  <div class="phone">
+    <div class="ph-top">Proposal Generator</div>
+    <div style="padding:12px">
+      <div style="font-size:19px;font-weight:700">Triple Crown SL</div>
+      <div style="font-size:12px;color:var(--muted)">Draft v3 · All changes saved</div>
+      <div class="mini" style="margin-top:10px">
+        <div style="display:flex;align-items:center;gap:8px"><span style="font:800 10px Inter;letter-spacing:1px;color:var(--muted)">STAGE 3 OF 8</span><b style="font-size:13.5px">In review</b><span style="margin-left:auto;color:var(--muted)">⌄</span></div>
+        <div class="bar"><i class="d"></i><i class="d"></i><i class="n"></i><i class="w" style="background:var(--violet)"></i><i></i><i></i><i></i><i></i></div>
+        <div style="font-size:12px;color:var(--body);margin-top:7px"><b>Dana asked about the pilot length</b> · scoping due Dec 2</div>
+        <div class="vlist">
+          <div class="vrow"><span class="dot" style="background:#1F6B3A;border-color:#1F6B3A;color:#fff">✓</span><div><b>Build</b><small>Nov 12 · ◆ approved</small></div></div>
+          <div class="vrow"><span class="dot" style="background:#1F6B3A;border-color:#1F6B3A;color:#fff">✓</span><div><b>Shared</b><small>v2 · Nov 14</small></div></div>
+          <div class="vrow"><span class="dot" style="background:var(--ink);border-color:var(--ink);color:#fff">3</span><div><b>In review</b><small>opened 6× · 2 comments</small></div></div>
+          <div class="vrow"><span class="dot" style="background:var(--violet);border-color:var(--violet);color:#fff">4</span><div><b>Scoping</b><small>with Priya · due Dec 2</small></div></div>
+          <div class="vrow"><span class="dot">5</span><div><b style="color:var(--muted)">Agreement → Redlines → Signing → Won</b></div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note" style="text-align:center;margin:10px auto 0">On phones: one line (stage, progress bar, next move); tap to open the full list (animated).</p>
+
+  <h2 class="sec">The plan</h2>
+  <div class="plan">
+    <h4>What's already there to drive it</h4>
+    <ul>
+      <li>Shared, opened, comments, questions, proposal requests: share links and their events.</li>
+      <li>Scope: floor plans per community and Scope Mode (estimate vs scoped can be read from whether every community is scoped).</li>
+      <li>Agreement requested, rounds, whose turn, final: the agreement workspace. Signing and won: e-signature (or Mark signed).</li>
+      <li>Lost: archive with its reason.</li>
+    </ul>
+    <h4>What's new to build</h4>
+    <ol>
+      <li><b>Stage engine</b> (no new data for most stages): work out each deal's stage and dates from those events, in one place, so the deal page, the deals list and reports agree.</li>
+      <li><b>Approval gates</b>: guardrail rules and tiers in the price book (today they only warn), approval requests per version (the approval_events table exists, unused), Send and Request agreement locked until approved, approvers notified in the app (Slack later).</li>
+      <li><b>Scoping as a request</b>: “Request scoping” with an assignee and due date (RevOps queue) and “Scoped” when done; today scoping happens but isn't tracked as a step.</li>
+      <li><b>The timeline</b> on the deal page (desktop stepper, phone one-liner), the “Next” line with one action, and a stage popover with that stage's history.</li>
+      <li><b>Deals list</b>: a stage column / pill and a filter by stage (and days in stage, to spot stuck deals).</li>
+    </ol>
+    <h4>Suggested order</h4>
+    <ol>
+      <li>Stage engine + timeline (read-only, built from what exists): useful on day one.</li>
+      <li>Deals list stage column and filter.</li>
+      <li>Scoping request (assignee, due date, done).</li>
+      <li>Approval gates (the biggest piece: rules in the price book, requests, locks, notifications).</li>
+      <li>Then the signed lock (already in the backlog) slots in as stage 8.</li>
+    </ol>
+  </div>
+
+  <h2 class="sec">To decide</h2>
+  <div class="plan">
+    <ol>
+      <li><b>Number of stages:</b> these 8, or fold Redlines into Agreement (7) to keep the bar shorter.</li>
+      <li><b>Scoping:</b> a stage on the bar (as mocked), or only the Estimate / Scoped badge.</li>
+      <li><b>Manual moves:</b> fully automatic (as mocked), or let reps set the stage by hand for things that happen outside the app (e.g. a verbal yes, a phone negotiation).</li>
+      <li><b>Approval gates:</b> two (before sharing and before the agreement, as mocked) or one (before the agreement only, so estimates go out faster).</li>
+      <li><b>Prospect side:</b> show a simple version of the timeline in the deal room (“Proposal → Agreement → Signature”), or keep it Teton-only.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>

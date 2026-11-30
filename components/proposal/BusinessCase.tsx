@@ -11,6 +11,8 @@
  * inputs or removed (<V>, the same keys as the standard format). Pages follow
  * the sections the rep keeps: a removed section drops its page.
  */
+import { useProposalScopeStamp } from './ScopeStampContext';
+import { ScopeStamp } from '@/components/quote/ScopeApproval';
 import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
@@ -1242,6 +1244,8 @@ export function BusinessCaseDocument(props: BcProps) {
 }
 
 function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps) {
+  // Scope approved (and this version has the approved counts): the stamp on the Scope page.
+  const scopeStamp = useProposalScopeStamp();
   const { layout, editable, setLayout } = useProposalText();
   const whatIf = useWhatIf();
   // "+" on the community tables: add a community in the drawer (a pilot site from the pilot table).
@@ -1903,6 +1907,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                 </span>
               )}
             </div>
+            {scopeStamp && <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect className="mb-3 break-inside-avoid" />}
             {byComm ? commTable() : (<>
             {totalsOut && totalsStrip()}
             <div className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>

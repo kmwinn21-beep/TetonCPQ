@@ -28,6 +28,7 @@ import type { PlanNote } from '@/lib/data/planNotes';
 import { NOTE_DOT, TagCard, TagNoteSection, useTagNotes } from './TagNotes';
 import { BulkEditTags, type BulkResult } from './BulkEditTags';
 import { ScopeSummary } from './ScopeSummary';
+import { ScopeStamp, useScopeApproval } from './ScopeApproval';
 import { matchNumbers, type NumberMatch, type PlanLabels } from '@/lib/quote/roomNumbers';
 import { canAutoFocus } from '@/lib/client/focus';
 import { careFromName, fillOf, groupByColor, labelsToTag, legendNames, nearestBadge, skippedWords, type Box, type PlanWord, type RGB } from '@/lib/quote/autoTag';
@@ -430,6 +431,8 @@ export function ScopeViewer({
     setPending((p) => p.filter((x) => x.plan !== plan.id));
     await onRemovePlan(plan.id);
   };
+  const approvalCtx = useScopeApproval();
+  const stamp = approvalCtx?.approval ?? null;
   const download = async (withNotes: boolean) => {
     setMenu(false);
     setExporting('Preparing…');
@@ -448,6 +451,7 @@ export function ScopeViewer({
         products,
         areas,
         devices: ecallHere ? devicesLabel(ecallSys).toLowerCase() : null,
+        stamp,
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -796,6 +800,13 @@ export function ScopeViewer({
             Notes
             <span className="inline-flex min-w-[16px] h-4 px-1 items-center justify-center rounded-full bg-[#3F8CEA] text-white text-[9.5px] font-bold leading-none">{notesApi.notes.length}</span>
           </button>
+          {stamp ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#E3F4E8] px-2.5 py-1 text-[11.5px] font-bold text-[#1F6B3A]" title={`Approved by ${stamp.approvedBy}`}>✓ Scope approved</span>
+          ) : approvalCtx?.canApprove ? (
+            <button type="button" className="rounded-lg border border-[#1F6B3A] bg-white px-2.5 py-1 text-xs font-bold text-[#1F6B3A] hover:bg-[#F4FBF6] transition-colors duration-200" onClick={() => approvalCtx.openApprove()}>
+              {approvalCtx.stale ? 'Approve scope again…' : 'Mark scoping complete…'}
+            </button>
+          ) : null}
           <div className="relative">
             <button type="button" className="btn-secondary py-1 text-xs" aria-haspopup="menu" aria-expanded={menu} onClick={() => setMenu((m) => !m)}>
               Download ▾
@@ -901,6 +912,7 @@ export function ScopeViewer({
         )}
 
         <div className="relative flex-1 min-h-0 flex flex-col">
+        {stamp && !summaryOpen && <ScopeStamp approval={stamp} variant="overlay" className="absolute bottom-3 left-3 z-[31] drawer-in" />}
         {summaryOpen && (
           <ScopeSummary
             planId={plan.id}
@@ -913,6 +925,7 @@ export function ScopeViewer({
             products={products}
             areas={areas}
             devices={ecallHere ? devicesLabel(ecallSys).toLowerCase() : null}
+            stamp={stamp}
           />
         )}
         <PlanStage

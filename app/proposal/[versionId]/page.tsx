@@ -6,6 +6,8 @@ import { diffDrafts } from '@/lib/quote/diff';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { ProposalView } from '@/components/proposal/ProposalView';
+import { ScopeStampProvider } from '@/components/proposal/ScopeStampContext';
+import { stampForDraft } from '@/lib/data/dealStage';
 import { getSessionUser, requirePageUser } from '@/lib/auth/server';
 import { accessForVersion } from '@/lib/data/access';
 import { getProposalCustomization } from '@/lib/data/proposalText';
@@ -37,7 +39,9 @@ async function load(raw: string) {
   const nextVersionNo = editor?.draftVersionNo ?? v.versionNo + 1;
   // Floor plans are the deal's current ones, not the version's: the pill shows what's still missing now.
   const planIds = Array.from(new Set((await listFloorPlans(db, v.quoteId)).map((f) => f.communityId)));
-  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds };
+  const deal = (await db.execute({ sql: 'SELECT deal_id FROM quotes WHERE id = ?', args: [v.quoteId] })).rows[0];
+  const scopeStamp = deal ? await stampForDraft(db, Number(deal.deal_id), v.inputs) : null;
+  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp };
 }
 
 export async function generateMetadata({ params }: { params: { versionId: string } }): Promise<Metadata> {
@@ -52,13 +56,14 @@ export default async function ProposalPage({ params }: { params: { versionId: st
   if (!d) notFound();
   // Edit Deliverables: wording and layout; Edit Inputs: figures open their inputs.
   const access = await accessForVersion(await getDb(), d.id, user);
-  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds } = d;
+  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp } = d;
   return (
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white">
       {/* Wording and layout are editable on screen; figures come from the saved version, or a preview of input changes. */}
       <ProposalTextProvider versionId={id} initial={custom.edits} initialLayout={custom.layout} editable={access.deliverables}>
         <ValueLabelsProvider>
           <FloorPlanStatusProvider communityIds={planIds}>
+          <ScopeStampProvider value={scopeStamp}>
           <ProposalView
             versionId={id}
             quoteId={v.quoteId}
@@ -78,6 +83,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
             products={products}
             canEditInputs={access.inputs}
           />
+          </ScopeStampProvider>
           </FloorPlanStatusProvider>
         </ValueLabelsProvider>
       </ProposalTextProvider>

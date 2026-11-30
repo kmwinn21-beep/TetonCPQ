@@ -68,7 +68,7 @@ export function noticeEmail(i: NoticeInput) {
     for (const r of i.replies) textLines.push(`${r.label}: “${r.body}” (${r.author})`);
   }
   if (i.docs?.length) {
-    body += table(i.docs.map((d, k) => row(k, `<div style="font:600 14px ${FONT};color:${C.ink}">${esc(d.name)}</div>${esc(d.detail)}`, pill(d.tone, d.tone === 'final' ? (/signed/i.test(d.detail) ? 'Signed' : '✓ Final') : d.tone === 'turn' ? 'Your turn' : d.tone === 'teton' ? 'With Teton' : 'Coming'))));
+    body += table(i.docs.map((d, k) => row(k, `<div style="font:600 14px ${FONT};color:${C.ink}">${esc(d.name)}</div>${esc(d.detail)}`, pill(d.tone, d.tone === 'final' ? (/signed/i.test(d.detail) ? 'Signed' : '✓ Final') : d.tone === 'turn' ? 'Prospect Review' : d.tone === 'teton' ? 'Teton Review' : 'Coming'))));
     for (const d of i.docs) textLines.push(`${d.name}: ${d.detail}`);
   }
   if (i.quote?.body) {
