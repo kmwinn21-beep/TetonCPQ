@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Hardware Coverage</title>
+<style>
+  :root { --ink:#14191F; --body:#3A3F47; --muted:#6E737B; --line:#ECE8DF; --cream:#F7F5F0; --green:#1F6B3A; --blue:#1F5FB5; --coral:#B23A26; --amber:#8A5A00; --violet:#5B3FA8; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #2A2D33; font-family: Inter, system-ui, sans-serif; color: #E9EAEC; }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 26px 16px 70px; }
+  h1 { font-size: 22px; margin: 0 0 6px; color: #fff; }
+  h2.sec { font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; color: #A9AEB6; margin: 40px 0 10px; font-weight: 600; }
+  p.note, .note { color: #C9CCD1; font-size: 13.5px; line-height: 1.6; max-width: 980px; margin: 8px 0 0; } .note b { color: #fff; }
+  .lab { font: 800 11px Inter; letter-spacing: 1.2px; text-transform: uppercase; margin: 18px 0 8px; color: #A9AEB6; }
+  .two { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; align-items: start; }
+  @media (max-width: 900px) { .two { grid-template-columns: minmax(0,1fr); } }
+  .card { background: #fff; color: var(--ink); border-radius: 14px; padding: 16px 18px; box-shadow: 0 4px 18px rgba(0,0,0,.3); }
+  .card h3 { margin: 0 0 4px; font-size: 15px; }
+  .muted { color: var(--muted); }
+  .chip { display: inline-flex; align-items: center; gap: 4px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .c-green { background: #E3F4E8; color: var(--green); } .c-amber { background: #FFF1DC; color: var(--amber); } .c-blue { background: #E8F1FD; color: var(--blue); } .c-grey { background: #EFEBE3; color: var(--muted); } .c-coral { background: #FDE3DD; color: var(--coral); } .c-violet { background: #EEE9FB; color: var(--violet); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { font: 700 10px Inter; letter-spacing: 1px; text-transform: uppercase; color: var(--muted); text-align: left; padding: 8px 8px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
+  td { padding: 9px 8px; border-bottom: 1px solid #F1EEE7; vertical-align: top; }
+  td.r, th.r { text-align: right; } .tw { overflow-x: auto; }
+  .bad { color: var(--coral); font-weight: 700; } .good { color: var(--green); font-weight: 700; }
+  s { color: var(--muted); }
+
+  /* Drawer */
+  .drawer { background: #fff; color: var(--ink); border-radius: 16px; box-shadow: 0 10px 34px rgba(0,0,0,.35); overflow: hidden; }
+  .dh { padding: 14px 18px; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 10px; }
+  .dh .ic { width: 34px; height: 34px; border-radius: 9px; background: #FDF0EE; display: grid; place-items: center; color: var(--coral); font-size: 16px; }
+  .dh b { font-size: 15px; } .dh small { display: block; font-size: 12px; color: var(--muted); }
+  .db { padding: 14px 18px 18px; }
+  .eb { font: 700 10.5px Inter; letter-spacing: .8px; text-transform: uppercase; color: var(--muted); margin: 14px 0 6px; display: block; }
+  .row3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+  .fld { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13.5px; background: #fff; }
+  .covers { border: 1.5px solid #CFE0F7; background: #F6F9FE; border-radius: 12px; padding: 12px; margin-top: 4px; }
+  .cv { display: grid; grid-template-columns: 92px minmax(0,1fr) 120px 30px; gap: 8px; align-items: center; margin-top: 8px; }
+  .step { display: flex; align-items: center; border: 1px solid #D5D9DE; border-radius: 10px; background: #fff; overflow: hidden; }
+  .step span { width: 28px; text-align: center; color: var(--muted); font-weight: 700; }
+  .step b { flex: 1; text-align: center; font-size: 14px; }
+  .sel { border: 1px solid #D5D9DE; border-radius: 10px; padding: 8px 11px; font-size: 13px; background: #fff; display: flex; justify-content: space-between; }
+  .x { color: var(--muted); text-align: center; }
+  .add { margin-top: 10px; font-size: 12.5px; font-weight: 700; color: var(--blue); }
+  .sentence { margin-top: 12px; background: #fff; border: 1px solid #E3EAF5; border-radius: 10px; padding: 10px 12px; font-size: 13px; line-height: 1.5; color: var(--body); }
+  .sentence b { color: var(--ink); }
+  .extra { margin-top: 10px; display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 8px; align-items: center; font-size: 12.5px; }
+  .foot { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); }
+  .b { display: inline-flex; align-items: center; border: 1px solid #DCD6CC; background: #fff; border-radius: 10px; padding: 8px 13px; font: 600 13px Inter; color: var(--ink); }
+  .b.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  .calc { font-size: 13px; }
+  .calc .ln { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px dashed #ECE8DF; }
+  .calc .ln:last-child { border-bottom: 0; }
+  .calc .k { color: var(--body); } .calc .v { font-weight: 700; white-space: nowrap; }
+  .plan-box { background: #33363D; border-radius: 12px; padding: 14px 18px; color: #D7DADE; font-size: 13.5px; line-height: 1.6; }
+  .plan-box ol, .plan-box ul { margin: 6px 0 0; padding-left: 20px; } .plan-box li { margin: 5px 0; } .plan-box b { color: #fff; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Price book: what each price covers</h1>
+  <p class="note">Mock only, nothing changed in the app. Today the app assumes the E-Call monthly price covers <b>one</b> device per bed. Any second device is charged again, either as a one-time “additional device” or as a second monthly fee. If the price covers two, those charges shouldn't be there. The proposal: every hardware price in the price book says how much hardware it covers, and the app only charges for what’s beyond that.</p>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">1 · Where the price is inflated today</h2>
+  <div class="card">
+    <p style="margin:0 0 10px;font-size:13.5px;color:var(--body)">Example: <b>100 beds, Bluetooth E-Call, 2 devices per bed</b> (a pendant and a button), at list prices ($10 / bed / mo, extra button $100).</p>
+    <div class="tw"><table>
+      <tr><th>How the deal is set up</th><th>What the app charges today</th><th>With “covers 2 devices per bed”</th><th class="r">Overcharge today</th></tr>
+      <tr><td><b>Per-bed billing</b> (the default)<br><span class="muted" style="font-size:12px">2 pendants per room in the room types</span></td><td>100 × $10 / mo<br><span class="bad">+ 100 “additional devices” × $100 one-time</span></td><td>100 × $10 / mo<br><span class="good">no additional devices</span></td><td class="r bad">$10,000 one-time</td></tr>
+      <tr><td><b>Per-device billing</b></td><td>200 devices × $10 / mo = <span class="bad">$2,000 / mo</span></td><td>100 two-device sets × $10 = $1,000 / mo</td><td class="r bad">$1,000 / mo<br><span style="font-weight:400;font-size:12px">$36,000 over 36 mo</span></td></tr>
+      <tr><td><b>Equipment purchase</b></td><td>Base package covers 1 device per room; <span class="bad">the 2nd is an extra device</span></td><td>Covered by what the E-Call items say they include</td><td class="r bad">$100–$150 per room</td></tr>
+      <tr><td><b>Per-bed billing</b>, room types left at their default</td><td>1 device per bed in the scope; no extra charge</td><td>2 per bed in the scope (what actually ships)</td><td class="r">$0, but the scope undercounts</td></tr>
+    </table></div>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">So the per-bed fee itself is right. The inflation comes from the second device being charged again, and from per-device billing doubling the fee.</p>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">2 · The price book item: “What the price covers”</h2>
+  <div class="two">
+    <div>
+      <div class="lab">Editing E-Call (Bluetooth)</div>
+      <div class="drawer">
+        <div class="dh"><span class="ic">⌁</span><div><b>E-Call (Bluetooth)</b><small>ECALL-BLE · Subscription</small></div></div>
+        <div class="db">
+          <div class="row3">
+            <div><span class="eb">List price</span><div class="fld">$10.00</div></div>
+            <div><span class="eb">Billed</span><div class="fld">Monthly</div></div>
+            <div><span class="eb">Per</span><div class="fld">Bed</div></div>
+          </div>
+          <span class="eb">What the price covers</span>
+          <div class="covers">
+            <div style="font-size:12px;color:var(--muted)">Each bed at this price includes:</div>
+            <div class="cv"><div class="step"><span>−</span><b>2</b><span>+</span></div><div class="sel">E-Call devices (any) <span>⌄</span></div><div class="sel" style="font-size:12px">per bed <span>⌄</span></div><div class="x">✕</div></div>
+            <div class="add">+ Add hardware</div>
+            <div class="sentence"><b>$10 / bed / month covers 2 E-Call devices per bed.</b> Devices beyond that are charged as <b>Extra button</b> ($100 each, one-time).</div>
+            <div class="extra"><span class="muted">Extra devices are priced by</span><span class="chip c-blue">ECALL-BLE-BUTTON ⌄</span></div>
+          </div>
+          <span class="eb">Description (proposal wording)</span>
+          <div class="fld" style="font-size:13px">Add-on nurse call on Teton’s Bluetooth network. <b>Includes two devices per bed.</b></div>
+        </div>
+        <div class="foot"><span class="b">Cancel</span><span class="b dark">Save</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="lab">Editing Base package (equipment purchase)</div>
+      <div class="drawer">
+        <div class="dh"><span class="ic" style="background:#EEF4FD;color:var(--blue)">▣</span><div><b>Base package</b><small>CAPEX-BASE · Equipment purchase</small></div></div>
+        <div class="db">
+          <div class="row3">
+            <div><span class="eb">List price</span><div class="fld">$4,570</div></div>
+            <div><span class="eb">Billed</span><div class="fld">Once</div></div>
+            <div><span class="eb">Per</span><div class="fld">Bed</div></div>
+          </div>
+          <span class="eb">What the price covers</span>
+          <div class="covers">
+            <div style="font-size:12px;color:var(--muted)">Each bed at this price includes:</div>
+            <div class="cv"><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="sel">Edge unit <span>⌄</span></div><div class="sel" style="font-size:12px">per room <span>⌄</span></div><div class="x">✕</div></div>
+            <div class="cv"><div class="step"><span>−</span><b>1</b><span>+</span></div><div class="sel">Sensors <span>⌄</span></div><div class="sel" style="font-size:12px">per resident <span>⌄</span></div><div class="x">✕</div></div>
+            <div class="add">+ Add hardware</div>
+            <div class="sentence"><b>$4,570 / bed covers 1 Edge unit per room and 1 sensor per resident.</b> Extra sensors are charged as <b>Additional sensor</b> ($450 each).</div>
+          </div>
+        </div>
+        <div class="foot"><span class="b">Cancel</span><span class="b dark">Save</span></div>
+      </div>
+      <p class="note">Each row is: a <b>quantity</b>, a <b>kind of hardware</b>, and <b>what it’s counted against</b> (per bed, per resident, per room, per common area). The hardware list is fixed: Edge unit, Sensor, E-Call device (any), Bluetooth button, Inovonics pendant, Inovonics pull-cord. That way the app knows which scope counts to compare against.</p>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">3 · Every hardware item, with a proposed starting point</h2>
+  <div class="card">
+    <div class="tw"><table>
+      <tr><th>Item</th><th>Price</th><th>Covers (proposed)</th><th>Today the app assumes</th><th>Beyond it, charged as</th></tr>
+      <tr><td><b>Teton subscription</b></td><td>$99 / bed / mo</td><td><span class="chip c-violet">1 Edge unit / room</span> <span class="chip c-blue">1 sensor / resident</span></td><td>Same (built in)</td><td>Additional sensor ($300)</td></tr>
+      <tr><td><b>Skilled nursing</b></td><td>$49 / bed / mo</td><td><span class="chip c-violet">1 Edge unit / room</span> <span class="chip c-blue">1 sensor / resident</span></td><td>Same (built in)</td><td>Additional sensor ($300)</td></tr>
+      <tr style="background:#FFFBEA"><td><b>E-Call (Bluetooth)</b></td><td>$10 / bed / mo</td><td><span class="chip c-coral">2 E-Call devices / bed</span></td><td class="bad">1 device / bed</td><td>Extra button ($100)</td></tr>
+      <tr style="background:#FFFBEA"><td><b>E-Call (Inovonics)</b></td><td>$15 / bed / mo</td><td><span class="chip c-coral">2 E-Call devices / bed</span></td><td class="bad">1 device / bed</td><td>Extra pull-cord ($150) or pendant ($160)</td></tr>
+      <tr><td><b>Base package</b> (purchase)</td><td>$4,570 / bed</td><td><span class="chip c-violet">1 Edge unit / room</span> <span class="chip c-blue">1 sensor / resident</span> <span class="chip c-amber">? E-Call / room</span></td><td>1 E-Call device / room</td><td>Additional sensor ($450), extra device</td></tr>
+      <tr style="background:#FFFBEA"><td><b>E-Call only installation</b> (purchase)</td><td>$240 / bed</td><td><span class="chip c-amber">? E-Call devices / bed</span></td><td>1 device / room</td><td>Extra device</td></tr>
+      <tr><td><b>Additional sensor</b></td><td>$300 each</td><td><span class="chip c-blue">1 sensor</span></td><td>Same</td><td>n/a</td></tr>
+      <tr><td><b>Common area</b> (setup + monthly)</td><td>$200 + $50 / sensor</td><td><span class="chip c-blue">1 sensor</span></td><td>Same</td><td>n/a</td></tr>
+      <tr><td><b>Extra button / pendant / pull-cord</b></td><td>$100–$160 each</td><td><span class="chip c-coral">1 device</span></td><td>Same</td><td>n/a</td></tr>
+    </table></div>
+    <p style="margin:10px 0 0;font-size:12.5px;color:var(--muted)">Highlighted rows change what deals cost. The “?” cells need your numbers. The price book list gets a <b>Covers</b> column showing these chips, so it’s visible at a glance.</p>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">4 · What reps see on a deal</h2>
+  <div class="two">
+    <div>
+      <div class="lab">Pricing check · E-Call devices (Jackson Creek, 100 beds)</div>
+      <div class="card calc">
+        <div class="ln"><span class="k">Devices in the scope (2 per bed)</span><span class="v">200</span></div>
+        <div class="ln"><span class="k">Covered by E-Call (Bluetooth) · 2 per bed × 100 beds</span><span class="v">− 200</span></div>
+        <div class="ln"><span class="k">Extra devices (one-time, $100 each)</span><span class="v good">0</span></div>
+        <div class="ln"><span class="k">Monthly E-Call · 100 beds × $10</span><span class="v">$1,000 / mo</span></div>
+      </div>
+      <p class="note">The extra-device line uses the covered count from the price book instead of today’s “one per bed”. If a room type has 3 devices per bed, only the third is charged.</p>
+    </div>
+    <div>
+      <div class="lab">Room type defaults and per-device billing</div>
+      <div class="card" style="font-size:13px;line-height:1.55;color:var(--body)">
+        <p style="margin:0"><b style="color:var(--ink)">Room types start at what the price covers.</b> A new room type’s E-Call devices per resident starts at 2 (the price book’s number), so the scope shows the hardware that actually ships. Reps can still go lower or higher.</p>
+        <p style="margin:10px 0 0"><b style="color:var(--ink)">Per-device billing bills per covered set.</b> With 2 devices per bed covered, “per device” becomes “per 2 devices”: 200 devices bill as 100 × $10, not 200 × $10. Alternatively, drop per-device billing if per-bed is the only way you sell it.</p>
+        <p style="margin:10px 0 0"><b style="color:var(--ink)">Proposal wording follows.</b> The E-Call line reads “includes two devices per bed”, and extra devices only appear when there are some.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================== -->
+  <h2 class="sec">5 · Rolling it out</h2>
+  <div class="plan-box">
+    <ul>
+      <li><b>Saved versions don’t change.</b> Their figures are stored, so a proposal you’ve already sent keeps its price. A deal picks up the new rule on its next save, and the Version History shows the difference like any other change.</li>
+      <li><b>Who can edit it:</b> the same people who edit prices today (“Edit prices and items” in Roles &amp; permissions).</li>
+      <li><b>Before/after check:</b> as with the last price book overhaul, I’d run every open deal through both rules and list the ones whose price changes, for you to review before switching it on.</li>
+    </ul>
+  </div>
+
+  <h2 class="sec">Questions</h2>
+  <div class="plan-box">
+    <ol>
+      <li><b>Per bed or per resident?</b> In a shared room with 2 residents, is it 2 devices for the room, or 2 per resident (4)?</li>
+      <li><b>Any mix on Inovonics?</b> Is it any 2 devices (e.g. a pendant and a pull-cord), or 2 pendants specifically?</li>
+      <li><b>Equipment purchase:</b> how many E-Call devices do the Base package and the “E-Call only installation” include?</li>
+      <li><b>Common areas:</b> does a common area’s E-Call price cover its pull-cords, or are those always extra?</li>
+      <li><b>Per-device billing:</b> keep it (billed per covered set) or remove it?</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
