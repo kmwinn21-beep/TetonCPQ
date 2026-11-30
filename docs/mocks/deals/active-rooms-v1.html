@@ -38,6 +38,8 @@
 .notes{background:#fff;border-radius:12px;padding:14px 18px;align-self:start}
 .notes h2{font-size:14px;margin:0 0 6px}.notes li{margin:5px 0}
 .empty{padding:14px;font-size:12.5px;color:var(--muted)}
+.ow{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:9.5px;font-weight:700;flex:none}.ow.k{background:#FCE7F0;color:#B8457A}.ow.m{background:#E6F1FC;color:#2F78C8}
+.tip{position:relative}.tip .tt{position:absolute;right:0;bottom:calc(100% + 6px);white-space:nowrap;background:#15181d;color:#fff;border-radius:7px;padding:5px 9px;font-size:11px;font-weight:500}.tip .tt small{display:block;color:#AEB4BD;font-size:10px}
 </style></head><body>
 <div class="wrap">
 
@@ -49,15 +51,15 @@
 <div class="filters"><span class="f on">All</span><span class="f">Opened</span><span class="f">Not opened</span><span class="f">Expiring soon</span><span class="f">Mine only</span></div>
 
 <div class="card">
-<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="stk"><span class="b p">P15</span><span class="b rm">DR</span></span></div>
+<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="ow k" title="Owner">KW</span></div>
 <div class="status live"><span class="dot"></span>Viewing now · J. Rivera on The investment</div>
 <div class="ppl"><span class="faces"><span class="face fo">JR</span><span class="face fo">AL</span><span class="face fn">CF</span></span><small>3 people · 2 opened</small></div>
-<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19 · by KW</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
 <div class="acts"><span class="btn dark">Open deal</span><span class="btn">Preview room</span><span class="btn">Copy link</span></div>
 </div>
 
 <div class="card">
-<div class="top"><span class="nm">Stage Management</span><span class="stk"><span class="b rm">DR</span></span></div>
+<div class="top"><span class="nm">Stage Management</span><span class="ow k" title="Owner">KW</span></div>
 <div class="status idle"><span class="dot g"></span>Last visit 2 h ago · M. Patel</div>
 <div class="ppl"><span class="faces"><span class="face fo">MP</span></span><small>1 person · opened</small></div>
 <div class="meta"><span>Shared</span><span>Expires</span><b>Nov 28 · deal room only</b><b>Dec 28</b><span>Visits</span><span>Last visit</span><b>3 this week</b><b>2 h ago</b></div>
@@ -65,32 +67,32 @@
 </div>
 
 <div class="card">
-<div class="top"><span class="nm">Heritage Communities</span><span class="stk"><span class="b p">P2</span></span></div>
+<div class="top"><span class="nm">Heritage Communities</span><span class="ow k" title="Owner">KW</span></div>
 <div class="status warn"><span class="dot a"></span>Not opened yet · sent 3 days ago</div>
 <div class="ppl"><span class="faces"><span class="face fn">SR</span><span class="face fn">DW</span></span><small>2 people · none opened</small></div>
-<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 27 · by KW</b><b>Dec 27</b><span>Visits</span><span>Last visit</span><b>—</b><b>—</b></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 27</b><b>Dec 27</b><span>Visits</span><span>Last visit</span><b>—</b><b>—</b></div>
 <div class="acts"><span class="btn dark">Open deal</span><span class="btn">Resend</span><span class="btn">Copy link</span></div>
 </div>
 
 <div class="card">
-<div class="top"><span class="nm">Autumn Glen Management</span><span class="stk"><span class="b p">P5</span><span class="b ag">AG</span></span></div>
+<div class="top"><span class="nm">Autumn Glen Management</span><span class="ow m" title="Owner">MV</span></div>
 <div class="status idle"><span class="dot g"></span>Last visit Nov 22 · S. Kim</div>
 <div class="ppl"><span class="faces"><span class="face fo">SK</span><span class="face fn">DW</span></span><small>2 people · 1 opened</small></div>
-<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 08 · by MV</b><b class="warn">in 2 days</b><span>Visits</span><span>Last visit</span><b>0 this week</b><b>Nov 22</b></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 08</b><b class="warn">in 2 days</b><span>Visits</span><span>Last visit</span><b>0 this week</b><b>Nov 22</b></div>
 <div class="acts"><span class="btn dark">Open deal</span><span class="btn">Extend</span><span class="btn">Copy link</span></div>
 </div>
 </aside>
 </div>
 
 <div>
-<p class="cap">Hover on a card</p>
+<p class="cap">Hover on the owner badge</p>
 <aside class="panel">
 <div class="ph"><div class="seg"><span>Activity</span><span class="on">Active rooms <b style="color:#2f9e62">4</b></span></div><small>shared now</small></div>
 <div class="card hov">
-<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="stk" style="gap:4px"><span class="b p" style="width:auto;padding:0 8px;border-radius:99px">Proposal v15</span><span class="b rm" style="width:auto;padding:0 8px;border-radius:99px;margin-left:4px">Deal room</span></span></div>
+<div class="top"><span class="nm">Triple Crown Senior Living</span><span class="tip"><span class="ow k">KW</span><span class="tt">Kevin Winn<small>Owner</small></span></span></div>
 <div class="status live"><span class="dot"></span>Viewing now · J. Rivera on The investment</div>
 <div class="ppl"><span class="faces"><span class="face fo">JR</span><span class="face fo">AL</span><span class="face fn">CF</span></span><small>Jane Rivera, Ana Lopez · CFO (not opened)</small></div>
-<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19 · by KW</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
+<div class="meta"><span>Shared</span><span>Expires</span><b>Nov 19</b><b>Dec 19</b><span>Visits</span><span>Last visit</span><b>9 this week</b><b>Now</b></div>
 <div class="acts"><span class="btn dark">Open deal</span><span class="btn">Preview room</span><span class="btn">Copy link</span></div>
 </div>
 <p class="cap" style="padding:8px 14px 0">Nothing shared</p>
@@ -104,10 +106,10 @@
 <li><b>Order:</b> viewing now first, then most recent visit, then not opened yet. Expired and revoked links drop off.</li>
 <li><b>Each card shows:</b>
   <ul>
-  <li>the deal and what's shared, as the same overlapping badges as the table: proposal version, deal room, agreement, signatures. They open into pills on hover.</li>
+  <li>the deal, with the owner's initials in a badge on the right (the full name on hover, same colours as the Owner column).</li>
   <li>a status line: viewing now (green), last visit (grey), or not opened yet (amber, with when it was sent).</li>
   <li>who it's shared with, as faces. Solid faces have opened it; dashed ones haven't. Hover lists the names.</li>
-  <li>when it was shared and by whom, when it expires (red when it's within 3 days), visits this week, and the last visit.</li>
+  <li>when it was shared, when it expires (red when it's within 3 days), visits this week, and the last visit.</li>
   </ul></li>
 <li><b>Actions:</b> Open deal, Copy link, and a third button that fits the card's state: Preview room, Resend (not opened), or Extend (expiring soon). Resend and Extend open the deal's Share dialog with that step ready.</li>
 <li><b>Header:</b> how many rooms are shared, how many people are viewing now, and how many rooms haven't been opened. Filters: All, Opened, Not opened, Expiring soon, Mine only.</li>
