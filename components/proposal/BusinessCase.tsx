@@ -1681,7 +1681,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
               </div>
             </Collapse>
           )}
-          <div className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
+          {/* Its own key: switching tables replaces the table instead of reusing the other one's cells (which left stale headings). */}
+          <div key="site-comm" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
             <RTable>
               <thead>
                 <tr>
@@ -1910,7 +1911,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
             {scopeStamp && <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect className="mb-3 break-inside-avoid" />}
             {byComm ? commTable() : (<>
             {totalsOut && totalsStrip()}
-            <div className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
+            <div key="site-type" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
               <RTable>
                 <thead>
                   <tr>
