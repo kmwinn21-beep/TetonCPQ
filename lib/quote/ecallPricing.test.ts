@@ -80,4 +80,13 @@ describe('E-Call pricing (Commercial Overview)', () => {
     a.commercial.ecallCovers = d.commercial.ecallCovers;
     expect(buildPriceLines(a, toModelInputs(a), b).some((l) => l.description.startsWith('Additional E-Call devices'))).toBe(false);
   });
+
+  it('a room type can have no wearables (pull-cords only): they are not counted or bought', () => {
+    const d = apartments({ presentation: 'capex' });
+    d.communities[0].roomTypes = [{ ...d.communities[0].roomTypes![0], pendants: 0, wall: 1 }];
+    const n = normalizeDraft(d);
+    expect(n.communities[0].roomTypes?.[0].pendants).toBe(0);
+    expect(pendantScope(n.communities[0], true)).toMatchObject({ roomPendants: 0, roomWall: 100 });
+    expect(computeCapex(n).communities[0].ecallDeviceSplit).toMatchObject({ wear: 0, wall: 100 });
+  });
 });

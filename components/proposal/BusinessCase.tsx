@@ -28,7 +28,7 @@ import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
-import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
+import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
@@ -1940,7 +1940,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       )}
                       {x.types.map((t) => {
                         const sp = x.p[bedKeyOf(t)].monitoring ? t.sensors : 0;
-                        const dp = pendantsPerRoom(t, x.p, ecallDeal);
+                        // E-Call devices per room: wearables + wall devices.
+                        const ecHere = ecallDeal && x.p[bedKeyOf(t)].ecall;
+                        const dp = ecHere ? pendantsPerRoom(t, x.p, ecallDeal) + wallPerRoom(t, x.p) : 0;
                         return (
                           <tr key={t.id}>
                             <td className="bc-m">
@@ -1951,7 +1953,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                             </td>
                             <td><span className={`bc-care bc-care-${t.care}`}>{careText(t)}</span></td>
                             <td className="bc-r">{count(t.rooms)}</td>
-                            {cells({ sp, dp, s: sp ? typeSensors(t) : null, e: sp ? typeEdges(t) : null, dv: dp ? (t.pendants != null ? t.rooms * dp : typeResidents(t)) : null })}
+                            {cells({ sp, dp, s: sp ? typeSensors(t) : null, e: sp ? typeEdges(t) : null, dv: ecHere ? (t.pendants != null ? t.rooms * pendantsPerRoom(t, x.p, ecallDeal) : typeResidents(t)) + t.rooms * wallPerRoom(t, x.p) : null })}
                           </tr>
                         );
                       })}
@@ -1960,7 +1962,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                           <td className="bc-m"><T k="bc.site.allBeds" d="All E-Call beds" /></td>
                           <td />
                           <td className="bc-r">{count(x.pend.rooms)}</td>
-                          {cells({ dp: 1, dv: x.pend.roomPendants })}
+                          {cells({ dp: 1, dv: x.pend.roomPendants + x.pend.roomWall })}
                         </tr>
                       )}
                       {areasShown(x) &&

@@ -235,7 +235,7 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
                           size="sm"
                           value={value}
                           onChange={(v) => patch(t.id, kind === 'wear' ? { pendants: v === residentsOf(t) ? undefined : v } : { wall: v === 1 ? undefined : v })}
-                          min={kind === 'wear' ? 1 : 0}
+                          min={0}
                           max={20}
                           aria-label={`Community ${position} room type ${k + 1} ${name.toLowerCase()} per room`}
                         />

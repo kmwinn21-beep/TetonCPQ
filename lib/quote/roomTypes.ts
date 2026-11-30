@@ -207,7 +207,7 @@ export function normalizeRoomTypes(v: unknown): RoomType[] {
       ...(edgesOf(r) > 1 ? { edges: edgesOf(r) } : {}),
       ...(sqftOf(r.sqft) != null ? { sqft: sqftOf(r.sqft)! } : {}),
       sensors: Math.max(1, int(r.sensors ?? 1, 20)),
-      ...(r.pendants != null && Math.max(1, int(r.pendants, 20)) !== residentsOf(r) ? { pendants: Math.max(1, int(r.pendants, 20)) } : {}),
+      ...(r.pendants != null && Math.max(0, int(r.pendants, 20)) !== residentsOf(r) ? { pendants: Math.max(0, int(r.pendants, 20)) } : {}),
       ...(r.wall != null && int(r.wall, 20) !== 1 ? { wall: int(r.wall, 20) } : {}),
       ...(r.care === 'custom' ? { customCare: String(r.customCare ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) } : {}),
       ...(typeof r.color === 'string' && (BADGE_COLORS as readonly string[]).includes(r.color) ? { color: r.color } : {}),
@@ -331,7 +331,7 @@ export const wallPerRoom = (t: Pick<RoomType, 'care' | 'wall'>, p?: CareProducts
   ecallOn && (!p || p[bedKeyOf(t)].ecall) ? Math.max(0, t.wall ?? 1) : 0;
 
 export const pendantsPerRoom = (t: Pick<RoomType, 'care' | 'pendants' | 'residents'>, p?: CareProducts | null, ecallOn = true) =>
-  ecallOn && (!p || p[bedKeyOf(t)].ecall) ? Math.max(1, Number(t.pendants) || residentsOf(t)) : 0;
+  ecallOn && (!p || p[bedKeyOf(t)].ecall) ? (t.pendants != null && Number.isFinite(Number(t.pendants)) ? Math.max(0, Math.round(Number(t.pendants))) : residentsOf(t)) : 0;
 
 /**
  * A community's Edge units: its monitored room types' rooms × Edge units per room (with per-room overrides); without
@@ -469,8 +469,9 @@ export function pendantScope(c: Partial<DraftCommunity> | null | undefined, ecal
   const only = noGroup();
   if (types.length) {
     for (const t of types) {
+      // A room type with E-Call counts even with no wearables (wall devices only).
+      if (!p[bedKeyOf(t)].ecall) continue;
       const n = pendantsPerRoom(t, p);
-      if (!n) continue;
       const g = p[bedKeyOf(t)].monitoring ? mon : only;
       g.rooms += t.rooms;
       g.residents += typeResidents(t);
