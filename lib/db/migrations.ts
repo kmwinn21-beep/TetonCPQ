@@ -1351,4 +1351,25 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 51,
+    name: 'e-call pricing (commercial overview)',
+    sql: [
+      // The devices each E-Call price includes ({"wear":n,"wall":n}): wearables and wall-mounted devices.
+      `ALTER TABLE products ADD COLUMN covers TEXT`,
+      `UPDATE products SET covers = '{"wear":1,"wall":1}' WHERE sku IN ('ECALL-BLE', 'ECALL-INOVONICS', 'CAPEX-BASE-ECALL-BLE', 'CAPEX-BASE-ECALL-INOVONICS')`,
+      `UPDATE products SET covers = '{"wear":0,"wall":0}' WHERE sku IN ('CAPEX-ECALL-INSTALL-BLE', 'CAPEX-ECALL-INSTALL-INOVONICS')`,
+      // Prices from the Commercial Overview, where nobody has changed them since.
+      `UPDATE products SET list_price = 115, updated_at = datetime('now') WHERE sku = 'CAPEX-ECALL-INSTALL-BLE' AND list_price IN (165, 240)`,
+      `UPDATE products SET list_price = 170, updated_at = datetime('now') WHERE sku = 'CAPEX-ECALL-INSTALL-INOVONICS' AND list_price = 480`,
+      `UPDATE products SET list_price = 75, updated_at = datetime('now') WHERE sku = 'ECALL-BLE-BUTTON' AND list_price = 100`,
+      `UPDATE products SET list_price = 150, updated_at = datetime('now') WHERE sku = 'ECALL-INOVONICS-PENDANT' AND list_price = 160`,
+      `UPDATE products SET name = 'Bluetooth wall button' WHERE sku = 'ECALL-BLE-BUTTON' AND name = 'Bluetooth wearable or wall button'`,
+      `UPDATE products SET name = 'E-Call infrastructure and installation (Bluetooth/WiFi)', description = 'Buying E-Call: network, head end, install and onboarding, per bed, one-time. No devices: each is bought at its own price (then E-Call software per bed per month).' WHERE sku = 'CAPEX-ECALL-INSTALL-BLE'`,
+      `UPDATE products SET name = 'E-Call infrastructure and installation (Inovonics)', description = 'Buying E-Call: network, head end, install and onboarding, per bed, one-time. No devices: each is bought at its own price (then E-Call software per bed per month).' WHERE sku = 'CAPEX-ECALL-INSTALL-INOVONICS'`,
+      `UPDATE products SET description = 'E-Call device, each, one-time: additional on the subscription, or bought with E-Call (new or replacement).' WHERE sku IN ('ECALL-BLE-BUTTON', 'ECALL-INOVONICS-PENDANT', 'ECALL-INOVONICS-PULLCORD')`,
+      // The purchase "E-Call device" item stays as the line-up's switch: devices are now priced by the device items.
+      `UPDATE products SET name = 'E-Call devices (equipment purchase)', description = 'Devices bought with E-Call, each at its device item’s price (Bluetooth wearable or wall button, Inovonics pendant or pull-cord). This item’s own price isn’t used.' WHERE sku = 'CAPEX-ECALL-DEVICE'`,
+    ],
+  },
 ];

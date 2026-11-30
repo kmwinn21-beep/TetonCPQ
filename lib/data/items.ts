@@ -6,6 +6,8 @@
  * Whenever a generic item changes, the line-up's copy of it is refreshed as a new line-up version (new deals use
  * it; open deals show "Update this deal"), so a deal always prices with the version it was built with.
  */
+import { COVER_DEFAULTS, coversOf } from '@/lib/pricing/catalog';
+import { normalizeCover } from '@/lib/quote/roomTypes';
 import { PACK_IDS, TINT_IDS, TINTS, packIcon } from '@/lib/resources/iconPack';
 import type { Client } from '@libsql/client';
 import { BUILTIN_DETAILS, COUNT_BASES, deletableItem, pricingModelFor, type Billing, type CountBasis, type PerUnit, type PilotRule } from '@/lib/pricing/catalog';
@@ -179,6 +181,8 @@ export interface DetailsPatch {
   description?: unknown;
   /** Built-in items in CONVERTIBLE: true = priced from these details from now on; false = back to built-in rules. */
   generic?: unknown;
+  /** E-Call items (COVER_DEFAULTS): the devices the price includes per unit, { wear, wall }. */
+  covers?: unknown;
 }
 
 /** Edit an item's details. Built-in items: wording and description, or switching a convertible one (see CONVERTIBLE). */
@@ -220,6 +224,12 @@ export async function updateItemDetails(db: Client, sku: string, p: DetailsPatch
   set('sub', 'group', cur.sub ?? null, d.sub);
   set('description', 'description', cur.description, d.description);
   if (generic !== !!cur.generic) changes.push(['generic', 'priced by', cur.generic ? 1 : 0, generic ? 1 : 0]);
+  if (p.covers !== undefined) {
+    if (!COVER_DEFAULTS[sku]) throw bad('Only E-Call items say which devices their price includes.');
+    const was = JSON.stringify(coversOf(cur, sku));
+    const next = JSON.stringify(normalizeCover(p.covers, COVER_DEFAULTS[sku]));
+    if (was !== next) changes.push(['covers', 'devices included', was, next]);
+  }
   // Back to built-in rules: its built-in billing again (its other details are left as they were, unused).
   if (p.generic === false && BUILTIN_DETAILS[sku]) set('billing', 'billing', d.billing ?? cur.billing ?? null, BUILTIN_DETAILS[sku].billing);
   if (changes.length) {

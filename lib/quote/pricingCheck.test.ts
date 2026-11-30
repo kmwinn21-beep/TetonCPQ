@@ -61,26 +61,33 @@ describe('pricing check', () => {
     const { check } = build(draft());
     const ec = check.groups.find((g) => g.key === 'ecall')!;
     const dev = ec.rows.find((r) => r.key === 'ec.dev')!;
-    // 100 rooms + 3 bath pendants, 80, and 40 at the E-Call-only community.
-    expect(dev.result).toBe(103 + 80 + 40);
-    expect(check.scope.map((s) => s.devices)).toEqual([103, 80, 40]);
+    // A wearable and a wall button per E-Call bed (100 + 100 + 3 bath devices, 80 + 80, and 40 + 40 at the E-Call-only community).
+    expect(dev.result).toBe(203 + 160 + 80);
+    expect(check.scope.map((s) => s.devices)).toEqual([203, 160, 80]);
     expect(check.scope[2].ecallOnly).toBe(true);
+    // Each bed's two devices are covered: only the common area devices are additional.
+    expect(check.scope.map((s) => s.extraDevices)).toEqual([3, 0, 0]);
   });
 
-  it('per room: bills rooms + common areas monthly and the devices beyond them once', () => {
+  it('per bed: bills beds + common areas monthly; devices beyond a bed’s two, and every common area device, once', () => {
     const d = draft();
     d.communities[0].commonAreas = [{ id: 'a', name: 'Bath', kind: 'bathroom', count: 3, pendants: 2 }];
+    d.communities[0].roomTypes = undefined;
     const { check } = build(d);
     const ec = check.groups.find((g) => g.key === 'ecall')!;
-    // Pilot: 100 rooms + 3 areas billed, 106 devices → 3 extra.
+    // 100 beds + 3 areas billed; the 6 bath devices are additional (wall devices).
     expect(ec.rows.find((r) => r.key === 'ec.rooms.c0')!.result).toBe(103);
-    expect(ec.rows.find((r) => r.key === 'ec.extra.c0')!.result).toBe(3);
-    expect(check.scope[0]).toMatchObject({ devices: 106, ecallUnits: 103, extraDevices: 3 });
+    expect(ec.rows.find((r) => r.key === 'ec.extra.c0')!.result).toBe(0);
+    expect(ec.rows.find((r) => r.key === 'ec.extraw.c0')!.result).toBe(6);
+    expect(check.scope[0]).toMatchObject({ devices: 206, ecallUnits: 103, extraDevices: 6 });
+    expect(check.inputs.find((r) => r.key === 'ecallCovers')!.deal).toBe('1 wearable + 1 wall button');
     expect(check.checks.every((c) => c.ok || c.warn)).toBe(true);
+    // Per device: in sets of the 2 devices a bed covers (200 ÷ 2) + the 3 areas; common area devices still additional.
     d.commercial.ecallBilling = 'device';
     const dev = build(d).check;
-    expect(dev.scope[0]).toMatchObject({ ecallUnits: 106, extraDevices: 0 });
-    expect(dev.groups.find((g) => g.key === 'ecall')!.rows.some((r) => r.key === 'ec.rooms')).toBe(false);
+    expect(dev.scope[0]).toMatchObject({ ecallUnits: 103, extraDevices: 6 });
+    expect(dev.groups.find((g) => g.key === 'ecall')!.rows.find((r) => r.key === 'ec.rooms')!.label).toBe('Device sets billed monthly');
+    expect(dev.checks.every((c) => c.ok || c.warn)).toBe(true);
   });
 
   it('flags a saved version whose equipment figures no longer match its inputs', () => {

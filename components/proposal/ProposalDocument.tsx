@@ -12,7 +12,7 @@
 import { TetonMark } from '@/components/AppShell';
 import type { StoredOutputs } from '@/lib/data/quotes';
 import type { PriceLine } from '@/lib/pricing/lines';
-import { basePackageRows, conversionCreditOf, sensorRows, unitPriceText } from '@/lib/pricing/capex';
+import { basePackageRows, conversionCreditOf, ecallDeviceNote, sensorRows, unitPriceText } from '@/lib/pricing/capex';
 import { rangeText } from '@/lib/pricing/finish';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, usd } from '@/lib/format';
@@ -278,12 +278,12 @@ export function ProposalDocument({ draft, outputs, lines, versionNo, savedAt }: 
               {(capex.ecallDevices ?? 0) > 0 && (
                 <tr className="border-b border-teton-off-white">
                   <td className="py-1">
-                    <T k="capex.ecallDevices" d="Extra E-Call devices" />
+                    <T k="capex.ecallDevices" d="E-Call devices" />
                     <span className="block text-[11px] text-teton-dark-gray">
-                      {count(capex.ecallDevices ?? 0)} × {usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} · beyond one per room or common area
+                      {ecallDeviceNote(capex, draft.commercial.ecall)}
                     </span>
                   </td>
-                  <td className="py-1 text-right"><V k="capex.ecallDevices.value" label="Extra E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
+                  <td className="py-1 text-right"><V k="capex.ecallDevices.value" label="E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
                 </tr>
               )}
               {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => (

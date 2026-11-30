@@ -22,7 +22,9 @@ import { SEED_PRODUCTS, SKU, POLICY } from './catalog';
 import { derived, input, type Trace } from '@/lib/model/trace';
 import type { EcallOption, QuoteDraft } from '@/lib/quote/draft';
 import { scopeOf } from '@/lib/quote/draft';
-import { ecallBilled, pendantScope, sharedResidents } from '@/lib/quote/roomTypes';
+import { pendantScope, purchaseExtras, sharedResidents } from '@/lib/quote/roomTypes';
+import { bundleCover } from '@/lib/quote/draft';
+import { devicePricesOf } from '@/lib/quote/devicePrices';
 import { pricedDraft } from './lineup';
 import { itemPrice, itemQty, itemsOn } from './items';
 import { communitySchedule, monthlyFee } from '@/lib/model/cashflow';
@@ -45,7 +47,12 @@ export interface CapexPricing {
   /** Buying E-Call (beds with E-Call only): per bed installed by system, then software per bed per month. Device: each, shown only. */
   ecallInstallBle?: number;
   ecallInstallInovonics?: number;
+  /** Legacy single device price; now the line-up switch: 0 makes bought E-Call devices free (each is priced by its own device item). */
   ecallDevice?: number;
+  /** Inovonics only: the community already has an Inovonics system, so E-Call-only rooms buy the takeover (per room) instead of the installation. */
+  ecallExisting?: boolean;
+  /** Takeover of an existing Inovonics system, per room, one-time. */
+  ecallTakeover?: number;
   ecallSoftware?: number;
   /** How software & services are billed: monthly (the rates above), or once upfront (the upfront prices). Missing: monthly. */
   softwareBilling?: 'monthly' | 'upfront';
@@ -67,8 +74,9 @@ export function capexPricingFrom(list: (sku: string) => number | undefined): Cap
     softwareRate: get(SKU.capexSoftware, 10),
     bleRenewal: get(SKU.capexBleRenewal, 480),
     inovonicsRenewal: get(SKU.capexInovonicsRenewal, 400),
-    ecallInstallBle: get(SKU.capexEcallInstallBle, 240),
-    ecallInstallInovonics: get(SKU.capexEcallInstallInovonics, 480),
+    ecallInstallBle: get(SKU.capexEcallInstallBle, 115),
+    ecallInstallInovonics: get(SKU.capexEcallInstallInovonics, 170),
+    ecallTakeover: get(SKU.capexEcallTakeover, 100),
     ecallDevice: get(SKU.capexEcallDevice, 150),
     ecallSoftware: get(SKU.capexEcallSoftware, 5),
     softwareUpfront: get(SKU.capexSoftwareUpfront, 480),
@@ -108,9 +116,10 @@ export interface CapexCommunity {
   itemsRenewals?: number;
   /** Pilot communities: what the pilot is billed before the purchase (pilot rate, E-Call during the pilot, …). */
   pilotFees?: number;
-  /** E-Call devices beyond one per room or common area (bought with the equipment, in `equipment`). */
+  /** E-Call devices bought with the equipment (in `equipment`): how many, what they cost, and by kind. */
   ecallDevices?: number;
   ecallDeviceCost?: number;
+  ecallDeviceSplit?: { wear: number; wall: number; areas: number; wearPrice: number; wallPrice: number };
 }
 
 /** A generic item at one community (or, in CapexResult.items, across the deal). */
@@ -138,6 +147,8 @@ export interface CapexPart {
   credit: number;
   total: number;
   renewals: number;
+  /** E-Call only, Inovonics: the takeover of an existing system, priced per room (instead of the installation). */
+  takeover?: { rooms: number; perRoom: number };
 }
 
 /**
@@ -189,9 +200,10 @@ export interface CapexResult {
   itemsRenewals?: number;
   /** Pilot fees billed before the purchase at pilot communities (pilot rate, E-Call during the pilot, …). */
   pilotFees?: number;
-  /** Extra E-Call devices across the deal (beyond one per room or common area) and what they cost, in `equipment`. */
+  /** E-Call devices bought across the deal (beyond what the base packages include) and what they cost, in `equipment`. */
   ecallDevices?: number;
   ecallDeviceCost?: number;
+  ecallDeviceSplit?: { wear: number; wall: number; wearPrice: number; wallPrice: number };
   /** Equipment + software + renewals (+ generic items, + pilot fees) over the ownership period. */
   ownershipTotal: number;
   /** Equipment ÷ cost of ownership. */
@@ -220,10 +232,14 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
   const pilotBills = pilotFeesOf(draft);
   const communities: CapexCommunity[] = draft.communities.map((c, ci) => {
     const sc = scopeOf(c, option !== 'none');
-    // E-Call devices beyond one per room or common area (pendants / pull-cords per room, devices in common areas),
-    // bought with the equipment at the E-Call device price.
-    const extraDevices = option !== 'none' ? ecallBilled(pendantScope(c, true), 'room', true).extra : 0;
-    const deviceCost = extraDevices * Math.max(0, Number(pricing.ecallDevice) || 0);
+    // E-Call devices bought with the equipment, each at its own price: beyond what each base package + E-Call
+    // includes (one wearable and one wall device by default), every device in E-Call-only rooms, and every common
+    // area device. The line-up can make them free (ecallDevice 0).
+    const ps = pendantScope(c, option !== 'none');
+    const ex = option !== 'none' ? purchaseExtras(ps, bundleCover(draft.commercial)) : { wear: 0, wall: 0, areas: 0 };
+    const devPrice = Number(pricing.ecallDevice) === 0 ? { wear: 0, wall: 0 } : devicePricesOf(draft.commercial);
+    const extraDevices = ex.wear + ex.wall;
+    const deviceCost = ex.wear * devPrice.wear + ex.wall * devPrice.wall;
     // Generic items bought with the equipment: one-time ones are paid with it at install.
     const items: CapexItem[] = [];
     for (const it of generic) {
@@ -250,8 +266,17 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
     pkg(option, sc.monitoredEcall - sh.monitoredEcall);
     pkg('none', sc.monitored - sc.monitoredEcall - (sh.monitored - sh.monitoredEcall));
     if (sc.ecallOnly > 0) {
-      const per = Math.max(0, Number((option === 'inovonics' ? pricing.ecallInstallInovonics : pricing.ecallInstallBle) ?? (option === 'inovonics' ? 480 : 165)));
-      parts.push({ monitoring: false, ecall: option, beds: sc.ecallOnly, perBed: per, listPerBed: per, credit: 0, total: sc.ecallOnly * per, renewals: 0 });
+      // Inovonics where the community already has a system: the takeover, per room, instead of the installation.
+      const takeover = option === 'inovonics' && pricing.ecallExisting === true;
+      if (takeover) {
+        const rooms = ps.only.rooms || sc.ecallOnly;
+        const perRoom = Math.max(0, Number(pricing.ecallTakeover ?? 100));
+        const total = rooms * perRoom;
+        parts.push({ monitoring: false, ecall: option, beds: sc.ecallOnly, perBed: total / sc.ecallOnly, listPerBed: total / sc.ecallOnly, credit: 0, total, renewals: 0, takeover: { rooms, perRoom } });
+      } else {
+        const per = Math.max(0, Number((option === 'inovonics' ? pricing.ecallInstallInovonics : pricing.ecallInstallBle) ?? (option === 'inovonics' ? 170 : 115)));
+        parts.push({ monitoring: false, ecall: option, beds: sc.ecallOnly, perBed: per, listPerBed: per, credit: 0, total: sc.ecallOnly * per, renewals: 0 });
+      }
     }
     const monitored = sc.monitored > 0 || (sc.priced === 0 && sc.uniform?.monitoring !== false);
     // The community's headline price: its first part (or what a monitored bed would cost here).
@@ -285,7 +310,7 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
       parts,
       ...(items.length ? { items, itemsMonthly, itemsRenewals } : {}),
       ...(pilotBills[ci] ? { pilotFees: pilotBills[ci] } : {}),
-      ...(extraDevices ? { ecallDevices: extraDevices, ecallDeviceCost: deviceCost } : {}),
+      ...(extraDevices ? { ecallDevices: extraDevices, ecallDeviceCost: deviceCost, ecallDeviceSplit: { wear: ex.wear, wall: ex.wall, areas: ex.areas, wearPrice: devPrice.wear, wallPrice: devPrice.wall } } : {}),
     };
   });
   const sum = (k: 'beds' | 'sensors' | 'basePackages' | 'sensorCost' | 'equipment' | 'softwareMonthly' | 'renewals') => communities.reduce((s, c) => s + c[k], 0);
@@ -307,9 +332,13 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
   const pilotFees = communities.reduce((t, c) => t + (c.pilotFees ?? 0), 0);
   const ecallDevices = communities.reduce((t, c) => t + (c.ecallDevices ?? 0), 0);
   const ecallDeviceCost = communities.reduce((t, c) => t + (c.ecallDeviceCost ?? 0), 0);
+  const splits = communities.map((c) => c.ecallDeviceSplit).filter((x): x is NonNullable<typeof x> => !!x);
+  const ecallDeviceSplit = splits.length
+    ? { wear: splits.reduce((t, x) => t + x.wear, 0), wall: splits.reduce((t, x) => t + x.wall + x.areas, 0), wearPrice: splits[0].wearPrice, wallPrice: splits[0].wallPrice }
+    : undefined;
   const ownershipTotal = equipment + software + renewals + itemsMonthly * ownershipMonths + itemsRenewals + pilotFees;
 
-  const trace = derived('capex.total', 'One-time equipment cost', equipment, 'usd', `Base packages + Additional sensors${itemRows.size ? ' + one-time items' : ''}${ecallDevices ? ' + extra E-Call devices' : ''}`, [
+  const trace = derived('capex.total', 'One-time equipment cost', equipment, 'usd', `Base packages + Additional sensors${itemRows.size ? ' + one-time items' : ''}${ecallDevices ? ' + E-Call devices' : ''}`, [
     derived('capex.base', 'Base packages', sum('basePackages'), 'usd', 'Σ beds × base package price (by E-Call option)', communities.map((c, i) =>
       derived(`capex.base.c${i}`, `Base packages — ${c.name}`, c.basePackages, 'usd', 'Beds × price per bed', partsOf(c).flatMap((p, j) => {
         const what = !p.monitoring ? ' (E-Call only units)' : p.ecall === 'ble' ? ' (with E-Call)' : p.ecall === 'inovonics' ? ' (with Inovonics E-Call)' : '';
@@ -329,7 +358,12 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
       ...(conversion ? [input('capex.conversionCredit', 'Conversion credit per bed and sensor (pilot communities)', conversion, 'usd')] : []),
     ]),
     ...(ecallDevices
-      ? [derived('capex.ecallDevices', 'Extra E-Call devices', ecallDeviceCost, 'usd', 'Devices beyond one per room or common area × device price', [input('capex.ecallDeviceCount', 'Extra E-Call devices', ecallDevices, 'count'), input('capex.ecallDevicePrice', 'Price per device', Math.max(0, Number(pricing.ecallDevice) || 0), 'usd')])]
+      ? [derived('capex.ecallDevices', 'E-Call devices', ecallDeviceCost, 'usd', 'Wearables × wearable price + wall devices × wall device price (beyond what the base packages include)', [
+          input('capex.ecallDeviceWear', 'Wearables (pendants)', ecallDeviceSplit?.wear ?? 0, 'count'),
+          input('capex.ecallDeviceWearPrice', 'Price per wearable', ecallDeviceSplit?.wearPrice ?? 0, 'usd'),
+          input('capex.ecallDeviceWall', 'Wall devices (incl. common areas)', ecallDeviceSplit?.wall ?? 0, 'count'),
+          input('capex.ecallDeviceWallPrice', 'Price per wall device', ecallDeviceSplit?.wallPrice ?? 0, 'usd'),
+        ])]
       : []),
   ]);
 
@@ -350,7 +384,7 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
     renewals,
     ...(itemRows.size ? { items: Array.from(itemRows.values()), itemsMonthly, itemsRenewals } : {}),
     ...(pilotFees ? { pilotFees } : {}),
-    ...(ecallDevices ? { ecallDevices, ecallDeviceCost } : {}),
+    ...(ecallDevices ? { ecallDevices, ecallDeviceCost, ...(ecallDeviceSplit ? { ecallDeviceSplit } : {}) } : {}),
     ownershipTotal,
     equipmentShare: ownershipTotal > 0 ? equipment / ownershipTotal : 0,
     trace,
@@ -444,3 +478,13 @@ export const grossBaseRows = (c: Pick<CapexResult, 'communities'>) =>
 /** Additional sensors for the whole deal: one line (or none). */
 export const grossSensorRow = (c: Pick<CapexResult, 'communities' | 'pricing'>): GrossRow | null =>
   gross(c.communities.map((x) => ({ key: 'sensors' as const, units: x.sensors, per: x.sensorPrice ?? c.pricing.sensorPrice, total: x.sensorCost })))[0] ?? null;
+
+/** The E-Call devices bought, said by kind: "100 pendants × $150 + 200 pull-cords × $150". */
+export function ecallDeviceNote(c: Pick<CapexResult, 'ecallDevices' | 'ecallDeviceSplit' | 'pricing'>, ecall: string | undefined): string {
+  const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+  const sp = c.ecallDeviceSplit;
+  if (!sp) return `${(c.ecallDevices ?? 0).toLocaleString('en-US')} × ${usd(Math.max(0, Number(c.pricing.ecallDevice) || 0))}`;
+  const ino = ecall === 'inovonics';
+  const part = (n: number, one: string, many: string, price: number) => (n > 0 ? `${n.toLocaleString('en-US')} ${n === 1 ? one : many} × ${usd(price)}` : '');
+  return [part(sp.wear, ino ? 'pendant' : 'wearable', ino ? 'pendants' : 'wearables', sp.wearPrice), part(sp.wall, ino ? 'pull-cord' : 'wall button', ino ? 'pull-cords' : 'wall buttons', sp.wallPrice)].filter(Boolean).join(' + ');
+}

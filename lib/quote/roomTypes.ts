@@ -36,8 +36,10 @@ export interface RoomType {
   sqft?: number;
   /** Sensors in each room of this type (one per room or living area a resident uses). */
   sensors: number;
-  /** E-Call pendants / pull-cords in each room of this type (the residents when missing). Billing is per resident. */
+  /** E-Call wearables (Bluetooth wearables / Inovonics pendants) in each room of this type (the residents when missing). */
   pendants?: number;
+  /** E-Call wall-mounted devices (Bluetooth wall buttons / Inovonics pull-cord stations) in each room (1 when missing). */
+  wall?: number;
   /** The care type's name when care is 'custom' (its rooms count as assisted living beds). */
   customCare?: string;
   /** Badge color (one of BADGE_COLORS) and initials (up to 3 characters) for its badges on the floor plans. */
@@ -206,6 +208,7 @@ export function normalizeRoomTypes(v: unknown): RoomType[] {
       ...(sqftOf(r.sqft) != null ? { sqft: sqftOf(r.sqft)! } : {}),
       sensors: Math.max(1, int(r.sensors ?? 1, 20)),
       ...(r.pendants != null && Math.max(1, int(r.pendants, 20)) !== residentsOf(r) ? { pendants: Math.max(1, int(r.pendants, 20)) } : {}),
+      ...(r.wall != null && int(r.wall, 20) !== 1 ? { wall: int(r.wall, 20) } : {}),
       ...(r.care === 'custom' ? { customCare: String(r.customCare ?? '').replace(/\s+/g, ' ').trim().slice(0, 40) } : {}),
       ...(typeof r.color === 'string' && (BADGE_COLORS as readonly string[]).includes(r.color) ? { color: r.color } : {}),
       ...(initials ? { initials } : {}),
@@ -319,7 +322,13 @@ export function applyRoomTypes(c: DraftCommunity): DraftCommunity {
 
 /** E-Call pendants / pull-cords in each room of this type: none when its care setting has no E-Call (or the deal has none). */
 /** What an E-Call device is called on a deal: pendants (Bluetooth) or pull-cords (Inovonics). */
-export const devicesLabel = (ecall: 'none' | 'ble' | 'inovonics') => (ecall === 'inovonics' ? 'Pull-cords' : 'Pendants');
+export const devicesLabel = (_ecall?: 'none' | 'ble' | 'inovonics') => 'Devices';
+/** The two kinds of E-Call device on a system: worn by a resident, and mounted on a wall. */
+export const deviceNames = (ecall: 'none' | 'ble' | 'inovonics') =>
+  ecall === 'inovonics' ? { wear: 'Pendants', wall: 'Pull-cords', wearOne: 'pendant', wallOne: 'pull-cord' } : { wear: 'Wearables', wall: 'Wall buttons', wearOne: 'wearable', wallOne: 'wall button' };
+/** Wall-mounted E-Call devices in each room of this type: none without E-Call there, else 1 unless set. */
+export const wallPerRoom = (t: Pick<RoomType, 'care' | 'wall'>, p?: CareProducts | null, ecallOn = true) =>
+  ecallOn && (!p || p[bedKeyOf(t)].ecall) ? Math.max(0, t.wall ?? 1) : 0;
 
 export const pendantsPerRoom = (t: Pick<RoomType, 'care' | 'pendants' | 'residents'>, p?: CareProducts | null, ecallOn = true) =>
   ecallOn && (!p || p[bedKeyOf(t)].ecall) ? Math.max(1, Number(t.pendants) || residentsOf(t)) : 0;
@@ -418,13 +427,27 @@ export function normalizeCommonAreas(v: unknown): CommonArea[] {
 export const DEFAULT_PENDANT_ALLOWANCE = 0.05;
 export const normalizePendantAllowance = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 0.5 ? v : DEFAULT_PENDANT_ALLOWANCE);
 
+/** Rooms, residents and devices in one group of a community's E-Call rooms. */
+export interface DeviceGroup {
+  rooms: number;
+  residents: number;
+  wear: number;
+  wall: number;
+}
+const noGroup = (): DeviceGroup => ({ rooms: 0, residents: 0, wear: 0, wall: 0 });
 /** A community's E-Call devices: in its rooms, in its common areas, and the contingency on both. */
 export interface PendantScope {
   /** Rooms with E-Call. */
   rooms: number;
   /** Residents in those rooms (billed per resident; the rooms when every room has one). */
   residents: number;
+  /** Wearables in those rooms (pendants on Inovonics). */
   roomPendants: number;
+  /** Wall-mounted devices in those rooms (pull-cords on Inovonics). */
+  roomWall: number;
+  /** The same counts for rooms with resident monitoring too (buying base packages) and with E-Call only. */
+  mon: DeviceGroup;
+  only: DeviceGroup;
   /** Common areas with pull-cords (each billed per month). */
   areas: number;
   areaPendants: number;
@@ -438,50 +461,109 @@ export interface PendantScope {
  * deal has no E-Call or the community has none.
  */
 export function pendantScope(c: Partial<DraftCommunity> | null | undefined, ecallOn: boolean): PendantScope {
-  const zero = { rooms: 0, residents: 0, roomPendants: 0, areas: 0, areaPendants: 0, plan: 0, allowance: 0, total: 0 };
+  const zero = { rooms: 0, residents: 0, roomPendants: 0, roomWall: 0, mon: noGroup(), only: noGroup(), areas: 0, areaPendants: 0, plan: 0, allowance: 0, total: 0 };
   if (!ecallOn || !c) return zero;
   const p = productsOf(c);
   const types = normalizeRoomTypes(c.roomTypes);
-  let rooms = 0;
-  let residents = 0;
-  let roomPendants = 0;
+  const mon = noGroup();
+  const only = noGroup();
   if (types.length) {
     for (const t of types) {
       const n = pendantsPerRoom(t, p);
       if (!n) continue;
-      rooms += t.rooms;
-      residents += typeResidents(t);
-      // Devices follow each room's residents unless the room type sets its own number.
-      roomPendants += t.pendants != null ? t.rooms * n : typeResidents(t);
+      const g = p[bedKeyOf(t)].monitoring ? mon : only;
+      g.rooms += t.rooms;
+      g.residents += typeResidents(t);
+      // Wearables follow each room's residents unless the room type sets its own number; one wall device per room.
+      g.wear += t.pendants != null ? t.rooms * n : typeResidents(t);
+      g.wall += t.rooms * wallPerRoom(t, p);
     }
   } else {
+    // Beds typed in: one wearable and one wall device per E-Call bed (a bed stands in for a room).
     const beds = { il: Number(c.ilBeds) || 0, al: Number(c.alBeds) || 0, mc: Number(c.mcBeds) || 0, snf: Number(c.snfBeds) || 0 };
-    rooms = (['il', 'al', 'mc', 'snf'] as const).reduce((s, k) => s + (p[k].ecall ? beds[k] : 0), 0);
-    roomPendants = rooms;
-    residents = rooms;
+    for (const k of ['il', 'al', 'mc', 'snf'] as const) {
+      if (!p[k].ecall || !beds[k]) continue;
+      const g = p[k].monitoring ? mon : only;
+      g.rooms += beds[k];
+      g.residents += beds[k];
+      g.wear += beds[k];
+      g.wall += beds[k];
+    }
   }
+  const rooms = mon.rooms + only.rooms;
   if (!rooms && !(['il', 'al', 'mc', 'snf'] as const).some((k) => p[k].ecall)) return zero;
   const live = normalizeCommonAreas(c.commonAreas).filter((a) => a.count > 0 && a.pendants > 0);
   const areas = live.reduce((s, a) => s + a.count, 0);
   const areaPendants = live.reduce((s, a) => s + a.count * a.pendants, 0);
-  const plan = roomPendants + areaPendants;
+  const roomPendants = mon.wear + only.wear;
+  const roomWall = mon.wall + only.wall;
+  const plan = roomPendants + roomWall + areaPendants;
   const allowance = Math.ceil(Math.round(plan * normalizePendantAllowance(c.pendantAllowancePct) * 1e4) / 1e4);
-  return { rooms, residents, roomPendants, areas, areaPendants, plan, allowance, total: plan + allowance };
+  return { rooms, residents: mon.residents + only.residents, roomPendants, roomWall, mon, only, areas, areaPendants, plan, allowance, total: plan + allowance };
 }
 
 /** How E-Call is billed monthly: per room (each common area with a device counts as a room) or per device. */
 export type EcallBilling = 'room' | 'device';
 
+/** How many of each kind of E-Call device a price covers, per bed (or per package / room). */
+export interface DeviceCover {
+  wear: number;
+  wall: number;
+}
+export const NO_COVER: DeviceCover = { wear: 0, wall: 0 };
+/** The E-Call subscription and the base package + E-Call bundles: one wearable and one wall device per bed. */
+export const DEFAULT_COVER: DeviceCover = { wear: 1, wall: 1 };
+export function normalizeCover(v: unknown, fallback: DeviceCover = DEFAULT_COVER): DeviceCover {
+  if (!v || typeof v !== 'object') return { ...fallback };
+  const x = v as Partial<DeviceCover>;
+  const n = (k: unknown, f: number) => (typeof k === 'number' && Number.isFinite(k) && k >= 0 ? Math.min(20, Math.round(k)) : f);
+  return { wear: n(x.wear, fallback.wear), wall: n(x.wall, fallback.wall) };
+}
+
+/** E-Call devices beyond what the price covers: wearables, wall devices (common area devices are always extra). */
+export interface EcallExtras {
+  wear: number;
+  wall: number;
+  /** Of `wall`: the common areas' devices. */
+  areas: number;
+}
+export const extrasTotal = (x: EcallExtras) => x.wear + x.wall;
+
 /**
- * E-Call units billed for a community: per room, each resident in a room with E-Call (one per room unless rooms are
- * shared) plus the common areas with devices, and every device beyond that count as a one-time additional device; per
- * device, every device (before the contingency). `perRoom`: count rooms, not residents (equipment purchase, where each
- * room's base package includes one device).
+ * E-Call on the subscription for a community. Monthly units: per bed (default, "room"), each resident in a room with
+ * E-Call plus each common area with devices; per device, the room devices in sets of what one bed's price covers,
+ * plus the common areas. Each billed unit covers `cover` devices; room devices beyond that, and every common area
+ * device, are one-time additional devices.
  */
-export function ecallBilled(ps: Pick<PendantScope, 'rooms' | 'areas' | 'plan'> & { residents?: number }, billing: EcallBilling = 'room', perRoom = false): { monthly: number; extra: number } {
-  if (billing === 'device') return { monthly: ps.plan, extra: 0 };
-  const monthly = ps.plan > 0 ? (perRoom ? ps.rooms : (ps.residents ?? ps.rooms)) + ps.areas : 0;
-  return { monthly, extra: Math.max(0, ps.plan - monthly) };
+export function ecallUnits(ps: Pick<PendantScope, 'residents' | 'rooms' | 'roomPendants' | 'roomWall' | 'areas' | 'areaPendants' | 'plan'>, billing: EcallBilling = 'room', cover: DeviceCover = DEFAULT_COVER): { monthly: number; extra: EcallExtras } {
+  if (ps.plan <= 0) return { monthly: 0, extra: { wear: 0, wall: 0, areas: 0 } };
+  const set = cover.wear + cover.wall;
+  const sets = billing === 'device' ? (set > 0 ? Math.ceil((ps.roomPendants + ps.roomWall) / set) : ps.roomPendants + ps.roomWall) : ps.residents;
+  const covered = billing === 'device' && set <= 0 ? { wear: ps.roomPendants, wall: ps.roomWall } : { wear: sets * cover.wear, wall: sets * cover.wall };
+  return {
+    monthly: sets + ps.areas,
+    extra: { wear: Math.max(0, ps.roomPendants - covered.wear), wall: Math.max(0, ps.roomWall - covered.wall) + ps.areaPendants, areas: ps.areaPendants },
+  };
+}
+
+/**
+ * E-Call devices bought with an equipment purchase: rooms with resident monitoring buy one base package + E-Call per
+ * room, covering `bundle` devices each; rooms with E-Call only buy every device (`install` covers none by default,
+ * per bed); common area devices are always bought.
+ */
+export function purchaseExtras(ps: Pick<PendantScope, 'mon' | 'only' | 'areaPendants'>, bundle: DeviceCover = DEFAULT_COVER, install: DeviceCover = NO_COVER): EcallExtras {
+  const over = (have: number, covered: number) => Math.max(0, have - covered);
+  return {
+    wear: over(ps.mon.wear, ps.mon.rooms * bundle.wear) + over(ps.only.wear, ps.only.residents * install.wear),
+    wall: over(ps.mon.wall, ps.mon.rooms * bundle.wall) + over(ps.only.wall, ps.only.residents * install.wall) + ps.areaPendants,
+    areas: ps.areaPendants,
+  };
+}
+
+/** Back-compat summary for readers that show one number: monthly units and every additional device. */
+export function ecallBilled(ps: Pick<PendantScope, 'residents' | 'rooms' | 'roomPendants' | 'roomWall' | 'areas' | 'areaPendants' | 'plan'>, billing: EcallBilling = 'room', cover: DeviceCover = DEFAULT_COVER): { monthly: number; extra: number } {
+  const u = ecallUnits(ps, billing, cover);
+  return { monthly: u.monthly, extra: extrasTotal(u.extra) };
 }
 
 export const newRoomType = (): RoomType => ({ id: `rt-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, name: '', care: 'al', rooms: 0, sensors: 1 });

@@ -178,7 +178,9 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
   const sensors = sensorSites.reduce((s, x) => s + x.sensors, 0);
   const sensorPer = sensorSites.map((x) => x.sensorPrice ?? c.pricing.sensorPrice);
   const devSites = c.communities.filter((x) => (x.ecallDevices ?? 0) > 0);
-  const devPrice = Math.max(0, Number(c.pricing.ecallDevice) || 0);
+  const devPrices = devSites.flatMap((x) => (x.ecallDeviceSplit ? [...(x.ecallDeviceSplit.wear ? [x.ecallDeviceSplit.wearPrice] : []), ...(x.ecallDeviceSplit.wall + x.ecallDeviceSplit.areas ? [x.ecallDeviceSplit.wallPrice] : [])] : [Math.max(0, Number(c.pricing.ecallDevice) || 0)]));
+  const devMin = devPrices.length ? Math.min(...devPrices) : 0;
+  const devMax = devPrices.length ? Math.max(...devPrices) : 0;
   const ecallOn = d.commercial.ecall !== 'none';
   const monBeds = d.communities.reduce((s, x) => s + scopeOf(x, ecallOn).monitored, 0);
   const ecOnly = d.communities.reduce((s, x) => s + scopeOf(x, ecallOn).ecallOnly, 0);
@@ -190,7 +192,7 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
       pkg('baseec', 'Base package + E-Call, per room', parts.filter((p) => p.monitoring && p.ecall !== 'none')),
       pkg('ecunit', 'E-Call infrastructure and installation, per bed', parts.filter((p) => !p.monitoring)),
       { key: 'sensors', label: 'Additional sensors', qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
-      { key: 'devices', label: 'Additional E-Call devices', qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devPrice, max: devPrice, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
+      { key: 'devices', label: 'E-Call devices', qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devMin, max: devMax, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
       // Generic one-time items, with the equipment (at the deal's price).
       ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name, qty: x.qty, min: x.perUnit, max: x.perUnit, total: x.total, kind: 'once' as const })),
       ...(c.pricing.softwareBilling === 'upfront'

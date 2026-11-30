@@ -5,7 +5,7 @@ import { computeCapex } from '@/lib/pricing/capex';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { computeFinish } from '@/lib/pricing/finish';
 import { allProducts, defaultDraft, newCommunity, normalizeDraft, type QuoteDraft } from './draft';
-import { ecallBilled, normalizeRoomTypes, pendantScope, roomScope, sharedResidents, type RoomType } from './roomTypes';
+import { ecallBilled, purchaseExtras, normalizeRoomTypes, pendantScope, roomScope, sharedResidents, type RoomType } from './roomTypes';
 import { toModelInputs } from './toModelInputs';
 
 // 90 single studios + 8 companion suites (2 residents, 2 sensors each).
@@ -75,9 +75,11 @@ describe('rooms with more than one resident', () => {
   it('E-Call: billed per resident; equipment purchase buys the 2nd device as an extra', () => {
     const d = deal(TYPES, 'ble');
     const ps = pendantScope(d.communities[0], true);
-    expect(ps).toMatchObject({ rooms: 98, residents: 106, roomPendants: 106 });
+    expect(ps).toMatchObject({ rooms: 98, residents: 106, roomPendants: 106, roomWall: 98 });
+    // Each bed covers a wearable and a wall device: nothing extra on the subscription.
     expect(ecallBilled(ps, 'room')).toEqual({ monthly: 106, extra: 0 });
-    expect(ecallBilled(ps, 'room', true)).toEqual({ monthly: 98, extra: 8 });
+    // Equipment purchase: one base package + E-Call per room covers one of each, so the 2nd resident's wearable is extra.
+    expect(purchaseExtras(ps)).toEqual({ wear: 8, wall: 0, areas: 0 });
   });
 
   it('one installation finish per room', () => {

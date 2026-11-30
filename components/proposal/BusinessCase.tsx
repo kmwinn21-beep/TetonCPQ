@@ -17,7 +17,7 @@ import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { basePackageRows, conversionCreditOf, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
+import { basePackageRows, conversionCreditOf, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
 import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
 import { SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
@@ -2648,17 +2648,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
     // The unit price cards, or (switch) the extras: extra or replacement devices and buying E-Call instead (shown only).
     type CmpCard = readonly [string, string, (sys: 'ble' | 'inov') => { value: string; sub?: string; none?: boolean }, string];
     const extrasView = layout.bcCmpCards === 'extras';
-    const devs = draft.commercial.ecallDevices ?? { bleButton: 100, inoPendant: 160, inoPullcord: 150 };
+    const devs = { bleWearable: 75, bleButton: 75, inoPendant: 150, inoPullcord: 150, ...draft.commercial.ecallDevices };
     const unitCards: CmpCard[] = [
-      ['recurring', 'Recurring costs', (sys) => ({ value: money(rateFor(sys)) }), ecPerRoom ? 'per room · per month (each common area counts as a room)' : 'per device · per month'],
+      ['recurring', 'Recurring costs', (sys) => ({ value: money(rateFor(sys)) }), ecPerRoom ? 'per bed · per month (covers a wearable and a wall device; each common area counts as a bed)' : 'per device set · per month'],
       ['install', 'Installation', () => ({ value: money(Number(draft.commercial.ecallInstallRate) || 0) }), 'per bed · one-time'],
-      ['devices', 'Additional devices', (sys) => ({ value: money(devFor(sys)), sub: sys === 'ble' ? 'button' : 'pull-cord' }), ecPerRoom ? 'per device beyond the rooms · one-time' : 'per device · one-time'],
+      ['devices', 'Additional devices', (sys) => ({ value: money(devFor(sys)), sub: sys === 'ble' ? 'button' : 'pull-cord' }), ecPerRoom ? 'per device beyond what each bed covers · one-time' : 'per device · one-time'],
     ];
     const ecSoftware = money(capex.pricing.ecallSoftware ?? 5);
     const extraCards: CmpCard[] = [
-      ['button', 'Wearable button / pendant', (sys) => (sys === 'ble' ? { value: money(devs.bleButton), sub: 'wearable or wall button' } : { value: money(devs.inoPendant), sub: 'pendant' }), 'each · one-time · extra or replacement'],
-      ['pullcord', 'Wall pull-cord station', (sys) => (sys === 'ble' ? { value: '—', sub: 'wall button covers it', none: true } : { value: money(devs.inoPullcord), sub: 'pull-cord station' }), 'each · one-time · extra or replacement'],
-      ['buy', 'Buy instead (per bed)', (sys) => ({ value: money((sys === 'ble' ? capex.pricing.ecallInstallBle : capex.pricing.ecallInstallInovonics) ?? (sys === 'ble' ? 165 : 480)), sub: `+ ${ecSoftware} / bed / mo` }), 'equipment purchase · upfront, then software and services'],
+      ['button', 'Wearable button / pendant', (sys) => (sys === 'ble' ? { value: money(devs.bleWearable), sub: 'wearable' } : { value: money(devs.inoPendant), sub: 'pendant' }), 'each · one-time · extra or replacement'],
+      ['pullcord', 'Wall button / pull-cord', (sys) => (sys === 'ble' ? { value: money(devs.bleButton), sub: 'wall button' } : { value: money(devs.inoPullcord), sub: 'pull-cord station' }), 'each · one-time · extra or replacement'],
+      ['buy', 'Buy instead (per bed)', (sys) => ({ value: money((sys === 'ble' ? capex.pricing.ecallInstallBle : capex.pricing.ecallInstallInovonics) ?? (sys === 'ble' ? 115 : 170)), sub: `+ ${ecSoftware} / bed / mo` }), 'equipment purchase · upfront, then software and services'],
     ];
     const compareBlocks = () => (
       <Blocks page="scope-compare">
@@ -3000,7 +3000,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                   ))}
                   {(capex.ecallDevices ?? 0) > 0 && (
                     <tr>
-                      <td className="bc-m"><T k="bc.capex.ecallDevices" d="Extra E-Call devices" /><small><T k="bc.capex.ecallDevicesNote" d="Beyond one per room or common area · one-time" /></small></td>
+                      <td className="bc-m"><T k="bc.capex.ecallDevices" d="E-Call devices" /><small><T k="bc.capex.ecallDevicesNote" d={`${ecallDeviceNote(capex, draft.commercial.ecall)} · one-time`} /></small></td>
                       <td>{usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} each</td>
                       <td>{count(capex.ecallDevices ?? 0)}</td>
                       <td className="bc-hl bc-big"><V k="capex.ecallDevices.value" label="Extra E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
@@ -4807,7 +4807,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt }: BcProps
                       <>
                         {basePackageRows(capex).map((r) => row(`${r.label} · ${count(r.beds)} beds × ${unitPriceText(r, (n) => usd(n))}${r.credit ? '*' : ''}`, usd(r.total)))}
                         {sensorRows(capex).map((r) => row(`Additional sensors · ${count(r.units)} × ${unitPriceText(r, (n) => usd(n))}${r.credit ? '*' : ''}`, usd(r.total)))}
-                        {(capex.ecallDevices ?? 0) > 0 && row(`Extra E-Call devices · ${count(capex.ecallDevices ?? 0)} × ${usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))}`, usd(capex.ecallDeviceCost ?? 0))}
+                        {(capex.ecallDevices ?? 0) > 0 && row(`E-Call devices · ${ecallDeviceNote(capex, draft.commercial.ecall)}`, usd(capex.ecallDeviceCost ?? 0))}
                         {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => row(`${x.name} · ${count(x.qty)} × ${usd(x.perUnit)}`, usd(x.total)))}
                         {row('One-time equipment, paid at install', usd(capex.equipment), 'bc-exec-tot')}
                         {row(capex.softwareBilling === 'upfront' ? 'Software & services, paid upfront' : 'Software & services', capex.softwareBilling === 'upfront' ? usd(capex.softwareUpfront ?? 0) : `${usd(capex.softwareMonthly)} / mo`)}

@@ -69,14 +69,26 @@ export function defaultListPrice(sku: string): number | null {
 }
 
 /** The item-detail columns, for SELECTs (see productDetails). */
-export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint';
+export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint, covers';
 
 const BILLINGS = ['monthly', 'once', 'years'];
 const PERS = ['bed', 'room', 'sensor', 'device', 'community', 'flat'];
 const PILOTS = ['free', 'charged', 'credited', 'none'];
 
+/** The devices an E-Call item's price includes (a JSON column; unset or unreadable: null, the item's default). */
+function coversCol(v: unknown): Product['covers'] {
+  if (v == null) return null;
+  try {
+    const x = JSON.parse(String(v)) as { wear?: unknown; wall?: unknown };
+    const n = (k: unknown) => (typeof k === 'number' && k >= 0 ? Math.min(20, Math.round(k)) : 0);
+    return { wear: n(x.wear), wall: n(x.wall) };
+  } catch {
+    return null;
+  }
+}
+
 /** A product row's item details (missing columns before the migration read as unset). */
-export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint'> {
+export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint' | 'covers'> {
   const s = (v: unknown) => (v == null ? null : String(v));
   const billing = s(r.billing);
   return {
@@ -90,6 +102,7 @@ export function productDetails(r: Record<string, unknown>): Pick<Product, 'billi
     generic: Number(r.generic) === 1,
     icon: PACK_IDS.has(s(r.icon) ?? '') ? s(r.icon) : null,
     iconTint: TINT_IDS.has(s(r.icon_tint) ?? '') ? s(r.icon_tint) : null,
+    covers: coversCol(r.covers),
   };
 }
 

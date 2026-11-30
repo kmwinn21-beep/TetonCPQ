@@ -9,6 +9,7 @@
  * combination) for that way to buy; take it out of every list and it is free on deals that use that line-up. Items
  * with no role (added in the price book) are priced generically and only when their core product is on the deal.
  */
+import { DEFAULT_DEVICE_PRICES } from '@/lib/quote/devicePrices';
 import type { Commercial } from '@/lib/quote/draft';
 import { SKU, COUNT_BASES, type Billing, type CountBasis, type PilotRule } from './catalog';
 
@@ -129,13 +130,13 @@ const set = <T extends object>(o: T, patch: Partial<T>): T => ({ ...o, ...patch 
 const capex = (k: Commercial, patch: Partial<Commercial['capex']>): Commercial => ({ ...k, capex: { ...k.capex, ...patch } });
 
 export const ROLES: Record<RoleId, Role> = {
-  capexEcallDevice: { id: 'capexEcallDevice', side: 'capex', counted: 'E-Call devices beyond one per room or common area, one-time (with the equipment)', removed: 'Extra E-Call devices are free with equipment purchase.', remove: (k) => capex(k, { ecallDevice: 0 }) },
+  capexEcallDevice: { id: 'capexEcallDevice', side: 'capex', counted: 'E-Call devices bought with the equipment (beyond what a base package + E-Call includes), each at its device price', removed: 'E-Call devices are free with equipment purchase.', remove: (k) => capex(k, { ecallDevice: 0 }) },
   platform: { id: 'platform', side: 'subscription', counted: 'per monitored bed, per month (pilot and introductory rates apply)', removed: 'The subscription is free (pilot and intro rates too).', remove: (k) => set(k, { platformRate: 0, pilotRate: 0, specialRate: k.specialRate == null ? null : 0 }) },
   install: { id: 'install', side: 'subscription', counted: 'per monitored bed, one-time (credited on pilot sites)', removed: 'Installation is free.', remove: (k) => set(k, { installRate: 0 }) },
   snf: { id: 'snf', side: 'subscription', counted: 'per skilled nursing bed, per month (only when there are SNF beds)', removed: 'Skilled nursing beds are billed at the subscription rate.', remove: (k) => set(k, { snfRate: null }) },
   sensor: { id: 'sensor', side: 'subscription', counted: 'additional sensors from the scope, one-time', removed: 'Additional sensors are free.', remove: (k) => set(k, { sensorPrice: 0 }) },
   ecallFee: { id: 'ecallFee', side: 'subscription', counted: 'per E-Call room or device, per month', removed: 'E-Call is free (also during the pilot).', remove: (k) => set(k, { ecallRate: 0, ecallPilotRate: 0 }) },
-  ecallDevice: { id: 'ecallDevice', side: 'subscription', counted: 'E-Call devices beyond the rooms, one-time', removed: 'Extra E-Call devices are free.', remove: (k, s) => set(k, { ecallDevices: { ...(k.ecallDevices ?? { bleButton: 100, inoPendant: 160, inoPullcord: 150 }), ...(s === 'inovonics' ? { inoPullcord: 0 } : { bleButton: 0 }) } }) },
+  ecallDevice: { id: 'ecallDevice', side: 'subscription', counted: 'E-Call devices beyond the two per bed the subscription includes, one-time', removed: 'Additional E-Call devices are free.', remove: (k, s) => set(k, { ecallDevices: { ...(k.ecallDevices ?? DEFAULT_DEVICE_PRICES), ...(s === 'inovonics' ? { inoPendant: 0, inoPullcord: 0 } : { bleButton: 0, bleWearable: 0 }) } }) },
   ecallInstall: { id: 'ecallInstall', side: 'subscription', counted: 'per E-Call-only bed, one-time', removed: 'E-Call installation is free.', remove: (k) => set(k, { ecallInstallRate: 0 }) },
   bundle: { id: 'bundle', side: 'subscription', counted: 'per bed with both, per month (subscription + E-Call less the saving)', removed: 'No bundle saving: the subscription and E-Call are billed separately.', remove: (k, s) => set(k, { bundleDiscount: { ...(k.bundleDiscount ?? { ble: 0, inovonics: 0 }), [s === 'inovonics' ? 'inovonics' : 'ble']: 0 } }) },
   commonAreaMonthly: { id: 'commonAreaMonthly', side: 'subscription', counted: 'per common-area sensor, per month (after the pilot)', removed: 'Common-area sensors have no monthly fee.', remove: (k) => set(k, { commonArea: { setup: k.commonArea?.setup ?? 0, monthly: 0 } }) },
@@ -145,7 +146,7 @@ export const ROLES: Record<RoleId, Role> = {
   capexSoftware: { id: 'capexSoftware', side: 'capex', counted: 'per monitored bed, per month (when software bills monthly)', removed: 'Software & services are free (monthly).', remove: (k) => capex(k, { softwareRate: 0 }) },
   capexSoftwareUpfront: { id: 'capexSoftwareUpfront', side: 'capex', counted: 'per monitored bed, one-time (when software bills upfront)', removed: 'Software & services are free (upfront).', remove: (k) => capex(k, { softwareUpfront: 0 }) },
   capexSensor: { id: 'capexSensor', side: 'capex', counted: 'additional sensors from the scope, one-time', removed: 'Additional sensors are free.', remove: (k) => capex(k, { sensorPrice: 0 }) },
-  capexEcallInstall: { id: 'capexEcallInstall', side: 'capex', counted: 'per E-Call-only bed, one-time', removed: 'E-Call-only installation is free.', remove: (k, s) => capex(k, s === 'inovonics' ? { ecallInstallInovonics: 0 } : { ecallInstallBle: 0 }) },
+  capexEcallInstall: { id: 'capexEcallInstall', side: 'capex', counted: 'per E-Call-only bed, one-time', removed: 'E-Call-only installation is free.', remove: (k, s) => capex(k, s === 'inovonics' ? { ecallInstallInovonics: 0, ecallTakeover: 0 } : { ecallInstallBle: 0 }) },
   capexEcallSoftware: { id: 'capexEcallSoftware', side: 'capex', counted: 'per E-Call-only bed, per month (when software bills monthly)', removed: 'E-Call software is free (monthly).', remove: (k) => capex(k, { ecallSoftware: 0 }) },
   capexEcallSoftwareUpfront: { id: 'capexEcallSoftwareUpfront', side: 'capex', counted: 'per E-Call-only bed, one-time (when software bills upfront)', removed: 'E-Call software is free (upfront).', remove: (k) => capex(k, { ecallSoftwareUpfront: 0 }) },
   capexRenewal: { id: 'capexRenewal', side: 'capex', counted: 'per E-Call bed, at each renewal (Bluetooth every 4 years, Inovonics every 3)', removed: 'E-Call renewals are free.', remove: (k, s) => capex(k, s === 'inovonics' ? { inovonicsRenewal: 0 } : { bleRenewal: 0 }) },
@@ -163,6 +164,8 @@ export const ROLE_BY_SKU: Record<string, RoleId> = {
   [SKU.ecallBle]: 'ecallFee',
   [SKU.ecallInovonics]: 'ecallFee',
   [SKU.ecallBleButton]: 'ecallDevice',
+  [SKU.ecallBleWearable]: 'ecallDevice',
+  [SKU.ecallInoPendant]: 'ecallDevice',
   [SKU.ecallInoPullcord]: 'ecallDevice',
   [SKU.bundleBle]: 'bundle',
   [SKU.bundleInovonics]: 'bundle',
@@ -176,6 +179,7 @@ export const ROLE_BY_SKU: Record<string, RoleId> = {
   [SKU.capexSensor]: 'capexSensor',
   [SKU.capexEcallInstallBle]: 'capexEcallInstall',
   [SKU.capexEcallInstallInovonics]: 'capexEcallInstall',
+  [SKU.capexEcallTakeover]: 'capexEcallInstall',
   [SKU.capexEcallSoftware]: 'capexEcallSoftware',
   [SKU.capexEcallSoftwareUpfront]: 'capexEcallSoftwareUpfront',
   [SKU.capexBleRenewal]: 'capexRenewal',
@@ -191,6 +195,8 @@ export const SYSTEM_OF: Record<string, 'ble' | 'inovonics'> = {
   [SKU.ecallBle]: 'ble',
   [SKU.ecallInovonics]: 'inovonics',
   [SKU.ecallBleButton]: 'ble',
+  [SKU.ecallBleWearable]: 'ble',
+  [SKU.ecallInoPendant]: 'inovonics',
   [SKU.ecallInoPullcord]: 'inovonics',
   [SKU.bundleBle]: 'ble',
   [SKU.bundleInovonics]: 'inovonics',
@@ -198,6 +204,7 @@ export const SYSTEM_OF: Record<string, 'ble' | 'inovonics'> = {
   [SKU.capexBaseInovonics]: 'inovonics',
   [SKU.capexEcallInstallBle]: 'ble',
   [SKU.capexEcallInstallInovonics]: 'inovonics',
+  [SKU.capexEcallTakeover]: 'inovonics',
   [SKU.capexBleRenewal]: 'ble',
   [SKU.capexInovonicsRenewal]: 'inovonics',
 };

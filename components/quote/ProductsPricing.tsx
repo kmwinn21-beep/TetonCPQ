@@ -161,9 +161,10 @@ function linesOf(d: QuoteDraft, ps: DealProduct[], book: PriceBook): Line[] {
     }
     if (cx && (!ec || (any && monOnly > 0))) out.push({ key: 'capex', sku: SKU.capexBase, name: name(SKU.capexBase, 'Base package'), unit: 'per bed, one-time · edge unit + sensor, installed', once: true, list: list(SKU.capexBase), field: 'commercial.capex.basePrice', applies: ec ? `${roomsOf(monOnly, n.shared - n.sharedEcall)} without E-Call` : roomsOf(n.monitored, n.shared) });
     if (ec && (!cx || (any && n.ecallOnly > 0))) {
-      const sku = ino ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle;
+      const takeover = ino && k.capex?.ecallExisting === true;
+      const sku = takeover ? SKU.capexEcallTakeover : ino ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle;
       const applies = cx ? `${beds(n.ecallOnly)} without monitoring` : beds(n.ecallOnly);
-      out.push({ key: 'capexEo', sku, name: name(sku, 'E-Call only installation'), unit: 'per bed, one-time · installed', once: true, list: list(sku), field: ino ? 'commercial.capex.ecallInstallInovonics' : 'commercial.capex.ecallInstallBle', applies });
+      out.push({ key: 'capexEo', sku, name: name(sku, takeover ? 'Inovonics takeover' : 'E-Call installation'), unit: takeover ? 'per room, one-time · existing system' : 'per bed, one-time · installed', once: true, list: list(sku), field: takeover ? 'commercial.capex.ecallTakeover' : ino ? 'commercial.capex.ecallInstallInovonics' : 'commercial.capex.ecallInstallBle', applies });
       const swSku = up ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware;
       out.push({ key: 'capexEoSw', sku: swSku, name: name(swSku, 'E-Call software'), unit: up ? 'per bed, upfront (4 years)' : 'per bed / month', once: up, list: list(swSku), field: up ? 'commercial.capex.ecallSoftwareUpfront' : 'commercial.capex.ecallSoftware', suffix: up ? undefined : '/bed', applies });
     }
@@ -685,7 +686,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
             </Group>
           )}
           {vis.ecall && <EcallSettings book={book} opex={d.presentation !== 'capex'} />}
-          {vis.capex && <CapexSettings />}
+          {vis.capex && <CapexSettings book={book} />}
           {d.communities?.some((c) => c.coverage === 'full_facility') && (
             <Group title="Older deal">
               <SettingRow label="Full-facility multiplier" hint="Communities still on full facility">
@@ -818,15 +819,21 @@ function EcallSettings({ book, opex }: { book: PriceBook; opex: boolean }) {
   return (
     <Group title="E-Call">
       {opex && (
-        <SettingRow label="Monthly fee counted" hint={perRoom ? 'Rate × rooms (a common area with a device counts as a room); devices beyond the rooms are one-time extras.' : 'Rate × every E-Call device; no separate charge for extra devices.'}>
-          <Seg name="commercial.ecallBilling" label="E-Call pricing" options={[['room', 'Per room / mo'], ['device', 'Per device / mo']]} />
+        <SettingRow label="Monthly fee counted" hint={perRoom ? 'Rate × beds (each covers a wearable and a wall device) + common areas; devices beyond that are one-time extras.' : 'Rate × each covered device set; no separate charge for extra devices.'}>
+          <Seg name="commercial.ecallBilling" label="E-Call pricing" options={[['room', 'Per bed / mo'], ['device', 'Per device set / mo']]} />
         </SettingRow>
       )}
-      {opex && perRoom && (
-        <SettingRow label={`Additional ${k.ecall === 'inovonics' ? 'pull-cord' : 'button'}`} hint="Each, one-time · devices beyond the rooms">
-          <Price name={k.ecall === 'inovonics' ? 'commercial.ecallDevices.inoPullcord' : 'commercial.ecallDevices.bleButton'} label="Additional device price" list={book[k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton]?.list ?? null} />
-        </SettingRow>
-      )}
+      {(['wear', 'wall'] as const).map((kind) => {
+        const ino = k.ecall === 'inovonics';
+        const sku = ino ? (kind === 'wear' ? SKU.ecallInoPendant : SKU.ecallInoPullcord) : kind === 'wear' ? SKU.ecallBleWearable : SKU.ecallBleButton;
+        const field = (ino ? (kind === 'wear' ? 'commercial.ecallDevices.inoPendant' : 'commercial.ecallDevices.inoPullcord') : kind === 'wear' ? 'commercial.ecallDevices.bleWearable' : 'commercial.ecallDevices.bleButton') as FieldName;
+        const one = ino ? (kind === 'wear' ? 'Pendant' : 'Pull-cord') : kind === 'wear' ? 'Wearable' : 'Wall button';
+        return (
+          <SettingRow key={kind} label={`${one} price`} hint={opex ? 'Each, one-time · devices beyond what each bed’s price covers, and common area devices' : 'Each, one-time · every device is bought'}>
+            <Price name={field} label={`${one} price`} list={book[sku]?.list ?? null} />
+          </SettingRow>
+        );
+      })}
       {opex && (products ?? []).includes('subscription') && (
         <SettingRow label="E-Call installation per bed" hint="One-time, on beds with E-Call only">
           <Price name="commercial.ecallInstallRate" label="E-Call installation per bed" nullable placeholder="0" />
@@ -844,9 +851,37 @@ function EcallSettings({ book, opex }: { book: PriceBook; opex: boolean }) {
   );
 }
 
-function CapexSettings() {
+function CapexSettings({ book }: { book: PriceBook }) {
+  const { control, setValue } = useFormContext<QuoteDraft>();
+  const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
+  const existing = k.capex?.ecallExisting === true;
+  const install = k.capex?.ecallInstallInovonics ?? book[SKU.capexEcallInstallInovonics]?.list ?? 170;
+  const takeover = k.capex?.ecallTakeover ?? book[SKU.capexEcallTakeover]?.list ?? 100;
   return (
     <Group title="Equipment purchase">
+      {k.ecall === 'inovonics' && (
+        <SettingRow label="Inovonics system" hint={existing ? 'Teton takes over the system already in the building: priced per room, devices bought as needed' : 'A new system: infrastructure and installation per bed'}>
+          <SegGroup label="Inovonics system" className="inline-flex max-w-full rounded-lg bg-teton-off-white p-0.5">
+            {(
+              [
+                [false, `New system · $${install}/bed`],
+                [true, `Existing (takeover) · $${takeover}/room`],
+              ] as const
+            ).map(([v, text]) => (
+              <button
+                key={String(v)}
+                type="button"
+                role="radio"
+                aria-checked={existing === v}
+                onClick={() => setValue('commercial.capex.ecallExisting', v || undefined, { shouldDirty: true })}
+                className={`px-3 py-1.5 sm:px-2.5 sm:py-1 text-[13px] rounded-md whitespace-nowrap transition-colors duration-200 ${existing === v ? 'text-white font-medium' : 'text-teton-dark-gray hover:bg-white/70'}`}
+              >
+                {text}
+              </button>
+            ))}
+          </SegGroup>
+        </SettingRow>
+      )}
       <SettingRow label="Software & services billed" hint="Title passes at install; no install charge or license fee">
         <Seg name="commercial.capex.softwareBilling" label="Software & services billed" options={[['monthly', 'Monthly'], ['upfront', 'Upfront']]} />
       </SettingRow>

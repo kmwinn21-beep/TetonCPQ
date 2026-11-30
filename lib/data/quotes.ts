@@ -92,7 +92,10 @@ import type { Lineup } from '@/lib/pricing/lineup';
 const json = (v: unknown) => JSON.stringify(v);
 
 export async function loadPriceBook(db: Client): Promise<{ products: Product[]; book: PriceBook }> {
-  const rs = await db.execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS} FROM products WHERE active = 1 ORDER BY rowid`);
+  // A database not migrated yet (a cold start racing the migration) has no covers column: read without it.
+  const rs = await db
+    .execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS} FROM products WHERE active = 1 ORDER BY rowid`)
+    .catch(() => db.execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS.replace(', covers', '')} FROM products WHERE active = 1 ORDER BY rowid`));
   const products = rs.rows.map((r) => ({
     sku: String(r.sku),
     name: String(r.name),

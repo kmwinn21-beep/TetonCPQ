@@ -21,12 +21,12 @@ afterAll(() => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-const base = { name: 'Wall-mount sensor kit', itemCode: 'TT-CAP-015', category: 'Capital purchase', sub: 'Components', billing: 'once', per: 'sensor', counted: 'commonAreaSensors', list: 450, description: 'Bought outright and installed.' };
+const base = { name: 'Wall-mount sensor kit', itemCode: 'TT-CAP-016', category: 'Capital purchase', sub: 'Components', billing: 'once', per: 'sensor', counted: 'commonAreaSensors', list: 450, description: 'Bought outright and installed.' };
 
 describe('adding items', () => {
   it('suggests the next free SKU in a series', async () => {
-    expect(await nextFreeCode(db, 'TT-CAP')).toBe('TT-CAP-015');
-    expect(await nextFreeCode(db, 'TT-ADD-')).toBe('TT-ADD-010');
+    expect(await nextFreeCode(db, 'TT-CAP')).toBe('TT-CAP-016');
+    expect(await nextFreeCode(db, 'TT-ADD-')).toBe('TT-ADD-011');
     expect(await nextFreeCode(db, 'TT-NEW')).toBe('TT-NEW-001');
   });
   it('ships the equipment-purchase common area sensor, in no core product yet', async () => {
@@ -43,10 +43,10 @@ describe('adding items', () => {
   });
   it('adds an item straight into a core product, turning that way to buy on', async () => {
     const { item, lineup } = await createItem(db, { ...base, addTo: { core: 'commonArea', side: 'capex' } }, null);
-    expect(item).toMatchObject({ name: base.name, itemCode: 'TT-CAP-015', generic: true, billing: 'once', counted: 'commonAreaSensors', pilotRule: 'credited', category: 'Capital purchase', pricingModel: 'per_unit_once' });
+    expect(item).toMatchObject({ name: base.name, itemCode: 'TT-CAP-016', generic: true, billing: 'once', counted: 'commonAreaSensors', pilotRule: 'credited', category: 'Capital purchase', pricingModel: 'per_unit_once' });
     const ca = lineup!.lineup.cores.find((c) => c.id === 'commonArea')!;
     expect(ca.sides.capex.offered).toBe(true);
-    expect(ca.sides.capex.items).toEqual([{ sku: item.sku, item: { name: base.name, code: 'TT-CAP-015', list: 450, billing: 'once', counted: 'commonAreaSensors', pilot: 'credited' } }]);
+    expect(ca.sides.capex.items).toEqual([{ sku: item.sku, item: { name: base.name, code: 'TT-CAP-016', list: 450, billing: 'once', counted: 'commonAreaSensors', pilot: 'credited' } }]);
     expect(lineup!.lineup.version).toBe(1);
   });
 });
