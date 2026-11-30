@@ -378,6 +378,9 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
   html:has(.bc-doc), html:has(.bc-doc) body { background: #FBF8F3 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   :has(> .bc-doc), :has(> * > .bc-doc), :has(> * > * > .bc-doc) { background: transparent !important; }
   .bc-last .bc-page:last-child { break-after: auto; }
+  /* One page only (the page panel's print / PDF): the other pages stay off the paper, and no blank sheet follows. */
+  html[data-print-page] [data-bc-page]:not([data-print-only]) { display: none !important; }
+  html[data-print-page] [data-print-only] .bc-page:last-child { break-after: auto; }
   .bc-card, .bc-dark, .bc-callout, .bc-phase, .bc-tbl tr { break-inside: avoid; }
   /* Long tables split between rows (the header repeats) instead of jumping whole to the next sheet. */
   .bc-card.bc-tbl { break-inside: auto; }

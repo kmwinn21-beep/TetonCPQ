@@ -28,6 +28,8 @@ interface Ctx {
   replace: (doc: { edits: TextEdits; layout: ProposalLayout }, save?: boolean) => void;
   state: SaveState;
   error: string | null;
+  /** The saved version these words belong to (0: none, e.g. a template preview). */
+  versionId: number;
 }
 
 const ProposalTextContext = createContext<Ctx>({
@@ -41,6 +43,7 @@ const ProposalTextContext = createContext<Ctx>({
   replace: () => {},
   state: 'saved',
   error: null,
+  versionId: 0,
 });
 export const useProposalText = () => useContext(ProposalTextContext);
 
@@ -148,8 +151,8 @@ export function ProposalTextProvider({
   }, [state]);
 
   const value = useMemo(
-    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error }),
-    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error],
+    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error, versionId }),
+    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId],
   );
   return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
 }

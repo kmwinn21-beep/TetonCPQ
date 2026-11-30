@@ -424,7 +424,8 @@ export function normalizeCommonAreas(v: unknown): CommonArea[] {
   });
 }
 
-export const DEFAULT_PENDANT_ALLOWANCE = 0.05;
+/** E-Call device contingency for site conditions: none by default (a rep can add one per community). */
+export const DEFAULT_PENDANT_ALLOWANCE = 0;
 export const normalizePendantAllowance = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 0.5 ? v : DEFAULT_PENDANT_ALLOWANCE);
 
 /** Rooms, residents and devices in one group of a community's E-Call rooms. */

@@ -19,6 +19,7 @@ import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEff
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
 import { MixContext, useMix } from './mixContext';
+import { downloadPagePdf, printPage } from '@/lib/client/pagePdf';
 import { cardName, displayName, familyName } from '@/lib/proposal/names';
 import { computeOutputs } from '@/lib/quote/outputs';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
@@ -862,7 +863,12 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
     });
   };
   for (const [page, def] of Object.entries(defs)) {
-    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) continue;
+    // One pagers keep their sections inside their own component (not read here); sections from other pages and added
+    // text still go on them, in their own section area (named after the page).
+    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) {
+      blocksOf[page] = [page];
+      continue;
+    }
     try {
       walk(def(0), page, 0);
     } catch {
@@ -874,8 +880,29 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
 }
 
 function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
-  const { editable, layout, setLayout } = useProposalText();
+  const { editable, layout, setLayout, versionId, saveNow, state: textState } = useProposalText();
   const mixInfo = useMix();
+  // This page on its own: printed, or a PDF file (after any wording still being saved, so the file matches the screen).
+  const whatIfDirty = !!useWhatIf()?.dirty;
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [pdfError, setPdfError] = useState<string | null>(null);
+  const textStateRef = useRef(textState);
+  textStateRef.current = textState;
+  const pagePdf = async () => {
+    setPdfBusy(true);
+    setPdfError(null);
+    try {
+      if (textStateRef.current !== 'saved') {
+        saveNow();
+        for (let i = 0; i < 40 && (textStateRef.current as string) !== 'saved'; i++) await new Promise((r) => setTimeout(r, 100));
+      }
+      await downloadPagePdf(versionId, id, `Teton proposal - ${bcPageTitle(id)}.pdf`);
+    } catch (e) {
+      setPdfError(e instanceof Error ? e.message : 'Couldn’t make the PDF');
+    } finally {
+      setPdfBusy(false);
+    }
+  };
   const custom = layout.bcCustom?.[id];
   const title = custom ? custom.title || 'Added page' : bcPageTitle(id);
   const move = (dir: -1 | 1) => setLayout((l) => ({ ...l, bcPages: moveBcPage(bcPagesOf(l), id, dir, order) }));
@@ -975,6 +1002,14 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
             </InspRow>
             <InspRow label="Add a page after this one">
               <button type="button" className={inspBtn} onClick={addAfter}>+ Add page</button>
+            </InspRow>
+            <InspRow label="This page only" sub={whatIfDirty ? 'Save or discard the input changes first' : pdfError ?? 'Print it, or download it as a PDF'}>
+              <button type="button" className={inspBtn} disabled={whatIfDirty} onClick={() => printPage(id)} title="Print or save as PDF, just this page">
+                Print
+              </button>
+              <button type="button" className={inspBtn} disabled={whatIfDirty || pdfBusy || !versionId} onClick={() => void pagePdf()} title="A PDF file of just this page">
+                {pdfBusy ? 'Making…' : '⤓ PDF'}
+              </button>
             </InspRow>
             {!custom && mixInfo && (
               mixInfo.views.length > 1 ? (
@@ -4127,6 +4162,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </RTbody>
           </RTable>
         </div>
+        {/* Room for sections copied from other pages and added text. */}
+        <Blocks page="resources">{null}</Blocks>
       </Page>
     );
   }
@@ -4137,6 +4174,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       <p className="bc-eyebrow"><T k="bc.toc.eyebrow" d="Contents" /></p>
       <h1 className="bc-h1"><T k="bc.toc.title" d="Proposal Contents" /></h1>
       <ContentsList />
+      {/* Room for sections copied from other pages and added text. */}
+      <Blocks page="contents">{null}</Blocks>
     </Page>
   );
 
@@ -4196,6 +4235,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   </RTbody>
                 </RTable>
               </div>
+              {/* Room for sections copied from other pages and added text (after the last sheet). */}
+              {ci === chunks.length - 1 && <Blocks page="roledesc">{null}</Blocks>}
             </Page>
           ))}
         </>

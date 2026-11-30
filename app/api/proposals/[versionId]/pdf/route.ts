@@ -30,8 +30,21 @@ export async function GET(req: Request, { params }: { params: { versionId: strin
     const res = await page.goto(`${origin}/proposal/${id}`, { waitUntil: 'networkidle0', timeout: 45000 });
     if (!res || !res.ok()) throw Object.assign(new Error('The proposal page could not be opened'), { status: 502 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
+    // One page only (?page=<id>, the page panel): the others are left off the paper (print CSS).
+    const only = new URL(req.url).searchParams.get('page');
+    let onlyTitle: string | null = null;
+    if (only) {
+      onlyTitle = await page.evaluate((p) => {
+        const el = Array.from(document.querySelectorAll<HTMLElement>('[data-bc-page]')).find((x) => x.dataset.bcPage === p);
+        if (!el) return null;
+        document.documentElement.dataset.printPage = p;
+        el.setAttribute('data-print-only', '');
+        return el.dataset.bcTitle ?? p;
+      }, only);
+      if (onlyTitle == null) throw Object.assign(new Error('That page isn’t in this proposal'), { status: 404 });
+    }
     const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true, format: 'letter', margin: { top: 0, right: 0, bottom: 0, left: 0 } });
-    const name = `Teton proposal - ${v.inputs.customerName || 'Customer'} (v${v.versionNo}).pdf`;
+    const name = `Teton proposal - ${v.inputs.customerName || 'Customer'} (v${v.versionNo})${onlyTitle ? ` - ${onlyTitle.replace(/[\\/:*?"<>|]+/g, '-')}` : ''}.pdf`;
     const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'");
     return new Response(Buffer.from(pdf), {
       headers: {
