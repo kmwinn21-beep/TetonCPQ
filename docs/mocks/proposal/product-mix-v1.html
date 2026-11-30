@@ -96,7 +96,7 @@
   <p class="eb">Mock · no app changes · New E Call Test (Inovonics, E-Call only, equipment purchase)</p>
   <h1>Proposal pages follow the deal's products</h1>
   <p class="lede">
-    <b>Recommendation:</b> work out the product mix (Resident Monitoring, E-Call, or both) <b>once</b>, from the deal inputs, and have every page draw from that one answer. The proposal picks it automatically. The rep can narrow it with one <b>“Products shown”</b> control for the whole proposal, and override it on a single page from the options panel if needed. A <b>Proposal check</b> flags any page that disagrees with the deal.
+    <b>Recommendation:</b> work out the product mix (Resident Monitoring, E-Call, or both) <b>once</b>, from the deal inputs, and have every page draw from that one answer. The proposal picks it automatically. One <b>“Products shown”</b> control for the whole proposal (offering only what the deal prices) can be overridden on a single page from the options panel if needed. A <b>Proposal check</b> flags any page that disagrees with the deal.
   </p>
 
   <!-- 1. Diagnosis -->
@@ -166,7 +166,7 @@
       <div class="card">
         <span class="pill p-amber">Layer 3</span>
         <h3 style="margin-top:8px">One control + a check</h3>
-        <p style="margin:0"><b>Products shown</b> in the proposal toolbar: <i>Auto</i> (follows the inputs) by default. It can narrow a bundle deal to one product, and any page can be overridden in the options panel, with a badge on that page. The <b>Proposal check</b> lists pages that don't match the deal.</p>
+        <p style="margin:0"><b>Products shown</b> in the proposal toolbar: <i>Auto</i> (follows the inputs) by default. On a bundle deal it stays on Both (one bundle price); any page can be overridden in the options panel, with a badge on that page. The <b>Proposal check</b> lists pages that don't match the deal.</p>
       </div>
     </div>
     <div class="card" style="margin-top:14px">
@@ -179,7 +179,7 @@
   <!-- 4. Interactive mock -->
   <section>
     <p class="eb">4 · Try it: the Post-Pilot Overview with “Products shown”</p>
-    <p style="margin:2px 0 10px;font-size:13px">Switch the <b>deal</b> to see what Auto picks, then switch <b>Products shown</b>. Numbers are from New E Call Test; the bundle and monitoring-only deals are example figures.</p>
+    <p style="margin:2px 0 10px;font-size:13px">Switch the <b>deal</b> to see what Auto picks, then switch <b>Products shown</b>. Numbers are from New E Call Test; the bundle and monitoring-only deals are example figures. Each deal only offers what it prices.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:10px">
       <span class="eb" style="margin:0">Pretend the deal sells</span>
       <div class="seg light" id="dealSeg" role="radiogroup" aria-label="Deal products (for the demo)">
@@ -245,9 +245,9 @@
         <tbody>
           <tr><td><b>Executive summary</b></td><td>Falls, staffing, ROI story</td><td>Nurse call story, devices, response; no ROI claims</td><td>Both stories; E-Call as add-on</td></tr>
           <tr><td><b>Post-Pilot Overview: unit cards</b></td><td>Base package · Sensors · Software</td><td>E-Call installation · Devices (pendant / pull-cord) · E-Call software</td><td>Base package + E-Call · Sensors · Software (covers E-Call)</td></tr>
-          <tr><td><b>Post-Pilot Overview: table & split</b></td><td>No split</td><td>No split (100% E-Call)</td><td>Split by product, devices and software included</td></tr>
+          <tr><td><b>Post-Pilot Overview: table & split</b></td><td>No split</td><td>No split (100% E-Call)</td><td>One bundle price, no split</td></tr>
           <tr><td><b>Scope (rooms by type)</b></td><td>Sensors, Edge units</td><td>Pendants / pull-cords per room</td><td>Per-room dots for both</td></tr>
-          <tr><td><b>ROI / Cash flow / Four cases</b></td><td>Shown</td><td>Hidden by default (no ROI benefits); cost-only view</td><td>Shown; E-Call cost included</td></tr>
+          <tr><td><b>ROI / Cash flow / Four cases</b></td><td>Shown</td><td>Hidden (no ROI benefits)</td><td>Shown; E-Call cost included</td></tr>
           <tr><td><b>Hardware cards</b></td><td>Sensor + Edge</td><td>App + pendant + pull-cord</td><td>All</td></tr>
           <tr><td><b>Standard proposal & one-pager</b></td><td colspan="3">Same Offer, same mix: no separate rules</td></tr>
         </tbody>
@@ -259,18 +259,18 @@
   <section>
     <p class="eb">6 · How I'd build it</p>
     <div class="grid3">
-      <div class="card"><span class="pill p-red">Phase 1 · fixes</span><h3 style="margin-top:8px">Correct numbers now</h3><p style="margin:0">Build the Offer layer and move the price-showing elements onto it: unit cards, investment table, split, device names. Fixes all five issues above. Tests compare an E-Call-only, a bundle and a monitoring-only deal page by page.</p></div>
+      <div class="card"><span class="pill p-red">Phase 1 · fixes</span><h3 style="margin-top:8px">Correct numbers now</h3><p style="margin:0">Build the Offer layer and move the price-showing elements onto it: unit cards, investment table, device names, and the split bar removed. Fixes all five issues above. Tests compare an E-Call-only, a bundle and a monitoring-only deal page by page.</p></div>
       <div class="card"><span class="pill p-green">Phase 2 · wording</span><h3 style="margin-top:8px">Text per mix</h3><p style="margin:0">Default wording variants for every page; rep edits saved per mix; pages that make no sense for a mix (ROI on E-Call only) hidden by default.</p></div>
       <div class="card"><span class="pill p-amber">Phase 3 · control</span><h3 style="margin-top:8px">Products shown + check</h3><p style="margin:0">Toolbar control (Auto by default), per-page override with badge, Proposal check panel. The standard proposal and one-pager read from the same Offer.</p></div>
     </div>
   </section>
 
   <section>
-    <p class="eb">Questions for you</p>
+    <p class="eb">Decided</p>
     <div class="card">
-      <div class="q"><b>1.</b> Should the control only offer mixes the deal prices (my recommendation), or also let a rep show a product that isn't in the pricing, as a “for comparison” example?</div>
-      <div class="q"><b>2.</b> E-Call-only deals: hide the ROI / cash flow / four-cases pages by default, or keep them and show a cost-only version?</div>
-      <div class="q"><b>3.</b> Bundle deals: should the split show “Resident Monitoring vs E-Call”, or a single bundle price with no split?</div>
+      <div class="q"><b>1.</b> The switch only offers mixes the deal prices. To show a product, add it in Products &amp; pricing.</div>
+      <div class="q"><b>2.</b> E-Call-only deals hide ROI, Cash flow and Four cases (they can be added back from Add page).</div>
+      <div class="q"><b>3.</b> Bundle deals show one bundle price, with no Resident Monitoring / E-Call split.</div>
     </div>
   </section>
 </div>
@@ -304,7 +304,7 @@
         ['E-Call devices', '100 pull-cords × $150 (beyond what the base package includes)', '$150 each', '100', 15000],
       ],
       equipment: 569000, swLabel: 'Software & services', swUnit: '$10 per bed, per month', swMonthly: 1000, total: 617000,
-      split: [['AI Resident Monitoring & Fall Prevention/Detection', 0.79], ['E-Call', 0.21]],
+      split: null,
     },
     // The parts of the bundle example, when a rep narrows it.
     bothEcall: {
@@ -349,7 +349,7 @@
   };
   const NAME = { mon: 'Monitoring', ecall: 'E-Call', both: 'Both' };
   // What a deal prices: the mixes it can show.
-  const PRICED = { ecall: ['ecall'], mon: ['mon'], both: ['both', 'mon', 'ecall'] };
+  const PRICED = { ecall: ['ecall'], mon: ['mon'], both: ['both'] };
   const state = { deal: 'ecall', show: 'auto', page: 'inherit' };
 
   function segInit(el, onPick) {
@@ -407,7 +407,7 @@
       // Proposal check.
       const checks = [];
       if (state.page !== 'inherit' && mix !== proposalMix) checks.push(['var(--violet)', `Page 5 shows <b>${NAME[mix]}</b>; the rest of the proposal shows <b>${NAME[proposalMix]}</b>.`]);
-      if (state.deal === 'ecall') checks.push(['var(--amber)', 'ROI, Cash flow and Four cases are hidden: E-Call only has no ROI benefits. <u>Show anyway</u>']);
+      if (state.deal === 'ecall') checks.push(['var(--amber)', 'ROI, Cash flow and Four cases are hidden: E-Call only has no ROI benefits. They can be added back from Add page.']);
       checks.push(['var(--green)', `Prices match the deal: every figure comes from the ${NAME[state.deal]} pricing.`]);
       checks.push(['var(--green)', 'Device names: pendants and pull-cords named separately.']);
       document.getElementById('checks').innerHTML = checks.map(([c, t]) => `<div class="chk"><span class="dot" style="background:${c}"></span><span>${t}</span></div>`).join('');
