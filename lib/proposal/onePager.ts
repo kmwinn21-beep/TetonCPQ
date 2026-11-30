@@ -6,12 +6,12 @@
  *
  * The pricing is the scope's standard pricing (no pilot credits: a pilot's costs show in its own bar).
  */
-import { displayName } from './names';
+import { displayName, itemName } from './names';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
 import { computeCapex, partsOf } from '@/lib/pricing/capex';
 import { SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
-import { monitors, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { monitors, scopeOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
 import { caSensorScope, communityEdges, pendantScope, sharedResidents } from '@/lib/quote/roomTypes';
 import { itemsOn } from '@/lib/pricing/items';
 import { ONE_PAGERS } from './layout';
@@ -87,15 +87,32 @@ export interface OpRow {
   kind: 'once' | 'monthly' | 'total';
   /** Under the label: the credit already taken off the unit price (e.g. "After 50% pilot credit"). */
   note?: string;
+  /** Device rows (each type shown): the price book item this system's column prices, by its item name. */
+  item?: string;
 }
+/** Pricing table options: E-Call devices as one row, or a row per type (worn, wall-mounted). */
+export interface OpTableOpts {
+  splitDevices?: boolean;
+}
+/** Each device type's price book item, by system: worn, wall-mounted. */
+export const DEVICE_SKUS = {
+  ble: { wear: SKU.ecallBleWearable, wall: SKU.ecallBleButton },
+  inovonics: { wear: SKU.ecallInoPendant, wall: SKU.ecallInoPullcord },
+} as const;
+const devSkus = (d: Pick<QuoteDraft, 'commercial'>) => DEVICE_SKUS[d.commercial.ecall === 'inovonics' ? 'inovonics' : 'ble'];
 export interface OpTable {
   rows: OpRow[];
   /** One-time, and per month. */
   upfront: number;
   monthly: number;
+  /** Subscriptions priced per room: the devices each room's price includes (worn, wall-mounted). */
+  cover?: { wear: number; wall: number };
 }
 
-const finish = (rows: OpRow[], totalRow: boolean): OpTable => {
+const DEVICE_SKU_SET = new Set<string>([SKU.ecallBleWearable, SKU.ecallBleButton, SKU.ecallInoPendant, SKU.ecallInoPullcord]);
+const SEED_NAME: Record<string, string> = Object.fromEntries(SEED_PRODUCTS.map((p) => [p.sku, p.name]));
+
+const finish = (rows: OpRow[], totalRow: boolean, cover?: { wear: number; wall: number }): OpTable => {
   const upfront = rows.filter((r) => r.kind === 'once').reduce((s, r) => s + r.total, 0);
   const monthly = rows.filter((r) => r.kind === 'monthly').reduce((s, r) => s + r.total, 0);
   const out = rows.filter((r) => r.qty !== 0 && r.total !== 0);
@@ -104,7 +121,7 @@ const finish = (rows: OpRow[], totalRow: boolean): OpTable => {
     const tot: OpRow = { key: 'total', label: 'Total upfront', qty: null, min: 0, max: 0, total: upfront, kind: 'total' };
     out.splice(at < 0 ? out.length : at, 0, tot);
   }
-  return { rows: out, upfront, monthly };
+  return { rows: out, upfront, monthly, ...(cover ? { cover } : {}) };
 };
 
 /** Group price lines into one row: units, the price range per unit, and the total (one-time, or per month). */
@@ -127,7 +144,7 @@ function onceGroup(key: string, label: string, rows: ReturnType<typeof netOneTim
 }
 
 /** Subscription: monthly fees after any pilot (standard rates, not introductory) and the one-time charges, net of pilot credits. */
-export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
+export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null, opts: OpTableOpts = {}): OpTable {
   const d = sys ? draftForSystem(draft, sys) : draft;
   const lines = buildPriceLines(d, toModelInputs(d), {});
   const pilotish = (l: PriceLine) => l.description.includes('pilot') || l.description.includes('introductory');
@@ -146,7 +163,13 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable
       onceGroup('ecinstall', 'E-Call installation, per bed', onceOf((l) => l.description === 'E-Call installation')),
       onceGroup('sensors', displayName(d, SKU.sensor, 'Additional sensors'), onceOf((l) => l.sku === SKU.sensor)),
       onceGroup('casetup', displayName(d, SKU.commonAreaSetup, 'Common area sensor setup'), onceOf((l) => l.sku === SKU.commonAreaSetup)),
-      onceGroup('devices', displayName(d, d.commercial.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton, perRoom ? 'Additional E-Call devices' : 'E-Call devices'), onceOf((l) => l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord)),
+      // E-Call devices (worn and wall-mounted): one row, or a row per type priced by its own price book item.
+      ...(opts.splitDevices
+        ? (['wear', 'wall'] as const).map((t) => ({
+            ...onceGroup(`dev${t}`, `${perRoom ? 'Additional ' : ''}${t === 'wear' ? 'wearable' : 'wall-mounted'} devices`.replace(/^./, (x) => x.toUpperCase()), onceOf((l) => l.sku === devSkus(d)[t])),
+            item: itemName(d, devSkus(d)[t], SEED_NAME[devSkus(d)[t]] ?? ''),
+          }))
+        : [onceGroup('devices', displayName(d, devSkus(d).wall, perRoom ? 'Additional E-Call devices' : 'E-Call devices'), onceOf((l) => DEVICE_SKU_SET.has(l.sku)))]),
       // Generic items (added in the price book): monthly after any pilot, or their first one-time charge.
       ...itemsOn(d, 'subscription').map((it) =>
         it.spec.billing === 'monthly'
@@ -155,11 +178,12 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable
       ),
     ],
     false,
+    perRoom && d.commercial.ecall !== 'none' ? subscriptionCover(d.commercial) : undefined,
   );
 }
 
 /** Purchase: the equipment (after any conversion credit at pilot communities), then software and services per month. */
-export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
+export function purchaseTable(draft: QuoteDraft, sys: OpSys | null, opts: OpTableOpts = {}): OpTable {
   const d = sys ? draftForSystem(draft, sys) : draft;
   const c = computeCapex(d);
   const parts = c.communities.flatMap(partsOf).filter((p) => p.beds > 0);
@@ -193,7 +217,14 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
       pkg('baseec', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base package + E-Call')}, per room`, parts.filter((p) => p.monitoring && p.ecall !== 'none')),
       pkg('ecunit', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure and installation')}, per bed`, parts.filter((p) => !p.monitoring)),
       { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
-      { key: 'devices', label: displayName(d, SKU.capexEcallDevice, 'E-Call devices'), qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devMin, max: devMax, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
+      ...(opts.splitDevices
+        ? (['wear', 'wall'] as const).map((t): OpRow => {
+            // Each type at its own price (the deal's device prices, seeded from these price book items).
+            const ss = devSites.map((x) => x.ecallDeviceSplit).filter((x): x is NonNullable<typeof x> => !!x && x[t] > 0);
+            const per = ss.map((x) => (t === 'wear' ? x.wearPrice : x.wallPrice));
+            return { key: `dev${t}`, label: t === 'wear' ? 'Wearable devices' : 'Wall-mounted devices', item: itemName(d, devSkus(d)[t], SEED_NAME[devSkus(d)[t]] ?? ''), qty: ss.reduce((s, x) => s + x[t], 0), min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total: ss.reduce((s, x) => s + x[t] * (t === 'wear' ? x.wearPrice : x.wallPrice), 0), kind: 'once' };
+          })
+        : [{ key: 'devices', label: displayName(d, SKU.capexEcallDevice, 'E-Call devices'), qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devMin, max: devMax, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' as const }]),
       // Generic one-time items, with the equipment (at the deal's price).
       ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${displayName(d, x.sku, x.name)} (every ${x.everyYears ?? 1} years)` : displayName(d, x.sku, x.name), qty: x.qty, min: x.perUnit, max: x.perUnit, total: x.total, kind: 'once' as const })),
       ...(c.pricing.softwareBilling === 'upfront'

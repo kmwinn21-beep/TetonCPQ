@@ -102,6 +102,11 @@ export interface ProposalLayout {
   bcOpPilotTable?: string[];
   /** One pagers: "What gets installed" pictures condensed or large, by page id (unset = what fits the page). */
   bcOpHw?: Record<string, 'condensed' | 'large'>;
+  /** One pagers with E-Call: page ids showing a row per device type (one "E-Call devices" row by default). */
+  bcOpDevices?: string[];
+  /** ...of those, pages hiding the price book item names under the device rows / the room coverage note. */
+  bcOpDevNames?: string[];
+  bcOpDevCover?: string[];
   /** Business case pilot page: the 'Measuring pilot success' element in its light style (dark by default). */
   bcPilotMeasure?: 'light';
   /** Business case scope table (Resident Monitoring deals): totals as a strip above the table, condensed or expanded (unset = in the table). */
@@ -290,6 +295,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       return Object.keys(out).length ? out : undefined;
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevices: raw.bcOpDevices == null ? undefined : ids(raw.bcOpDevices, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevNames: raw.bcOpDevNames == null ? undefined : ids(raw.bcOpDevNames, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcOpDevCover: raw.bcOpDevCover == null ? undefined : ids(raw.bcOpDevCover, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcPilotMeasure: raw.bcPilotMeasure === 'light' ? 'light' : undefined,
     bcSiteTotals: raw.bcSiteTotals === 'condensed' || raw.bcSiteTotals === 'expanded' ? raw.bcSiteTotals : undefined,
     bcSiteCards: raw.bcSiteCards === 'sensors' || raw.bcSiteCards === 'ecall' ? raw.bcSiteCards : undefined,

@@ -92,6 +92,30 @@ describe('one pagers', () => {
     expect(t.monthly).toBe(100 * c.pricing.softwareRate);
   });
 
+  it('E-Call devices: a row per type, priced by each system’s own price book item; totals unchanged', () => {
+    const d = draft();
+    d.commercial.ecall = 'ble';
+    d.commercial.installCreditPct = 0;
+    for (const sys of ['ble', 'inov'] as const) {
+      for (const make of [purchaseTable, subscriptionTable]) {
+        const one = make(d, sys);
+        const each = make(d, sys, { splitDevices: true });
+        const dev = one.rows.find((r) => r.key === 'devices');
+        const parts = each.rows.filter((r) => r.key === 'devwear' || r.key === 'devwall');
+        expect(dev, `${sys} ${make.name}`).toBeTruthy();
+        expect(parts.reduce((t, r) => t + r.total, 0)).toBeCloseTo(dev!.total, 6);
+        expect(parts.reduce((t, r) => t + (r.qty ?? 0), 0)).toBe(dev!.qty);
+        expect([each.upfront, each.monthly]).toEqual([one.upfront, one.monthly]);
+        expect(each.rows.some((r) => r.key === 'devices')).toBe(false);
+        // The common-area devices are wall-mounted.
+        const wall = parts.find((r) => r.key === 'devwall')!;
+        expect(wall.item).toBe(sys === 'ble' ? 'Bluetooth wall button' : 'Inovonics pull-cord station');
+      }
+    }
+    // Per-room subscriptions say what each room includes.
+    expect(subscriptionTable(d, 'ble').cover).toEqual({ wear: 1, wall: 1 });
+  });
+
   it('purchase with E-Call uses each system’s base package', () => {
     const d = draft();
     const ble = purchaseTable(d, 'ble').rows.find((r) => r.key === 'baseec')!;

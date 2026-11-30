@@ -42,6 +42,11 @@ export function displayName(d: WithNames, sku: string, fallback: string): string
   return x ? x.display || x.name || fallback : fallback;
 }
 
+/** An item's own name in the price book (as saved with this proposal); no snapshot: the fallback. */
+export function itemName(d: WithNames, sku: string, fallback: string): string {
+  return d?.names?.items?.[sku]?.name || fallback;
+}
+
 /** The card name of an item on this proposal: its card name, else its item name; no snapshot: the fallback. */
 export function cardName(d: WithNames, sku: string, fallback: string): string {
   const x = d?.names?.items?.[sku];
