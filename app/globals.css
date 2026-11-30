@@ -735,6 +735,8 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-pilot-tbl.bc-site-8 td.bc-big { font-size: 14px; }
 /* Investment page, equipment purchase: unit price cards (price, how it's billed, what it covers). */
 .bc-unit-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.bc-unit-cards.bc-unit-cards-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.bc-unit-cards-4 .bc-dark > b { font-size: 24px; }
 .bc-unit-cards .bc-dark { padding: 12px 16px 13px; }
 .bc-unit-cards .bc-dark > b { font-size: 28px; line-height: 1.05; margin-top: 5px; }
 .bc-unit-k { display: block; font-size: 9px; letter-spacing: 1.6px; font-weight: 800; color: #9AA3AE; text-transform: uppercase; }

@@ -13,6 +13,7 @@ import { BED_KEYS, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draf
 import { pendantScope } from '@/lib/quote/roomTypes';
 import { grossBaseRows, grossSensorRow, type CapexResult } from '@/lib/pricing/capex';
 import { SKU } from '@/lib/pricing/catalog';
+import { capexDeviceRows, deviceSkus } from './devices';
 import { cardName, displayName, type ProposalNames } from './names';
 
 export type Mix = 'mon' | 'ecall' | 'both';
@@ -115,7 +116,7 @@ export interface UnitCard {
  * installation (or the Inovonics takeover), additional sensors, E-Call devices and software, whichever the deal has.
  * Three at most, the most telling first.
  */
-export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }): UnitCard[] {
+export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }, opts: { splitDevices?: boolean } = {}): UnitCard[] {
   const ino = d.commercial.ecall === 'inovonics';
   // Card names from the price book (the version's snapshot); no snapshot: the standard wording.
   const cn = (sku: string, fallback: string) => cardName(d, sku, fallback);
@@ -153,6 +154,18 @@ export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteD
   const devices: UnitCard | null = devPrices.length
     ? { k: 'devices', name: cn(SKU.capexEcallDevice, 'E-Call devices'), min: Math.min(...devPrices), max: Math.max(...devPrices), freq: 'each · one-time', desc: ino ? 'Pendants and pull-cords, beyond what the packages include' : 'Wearables and wall buttons, beyond what the packages include' }
     : null;
+  // Each device type on its own card (its price book item's card name), when the rep shows them apart.
+  const devCards: UnitCard[] = opts.splitDevices && devices
+    ? capexDeviceRows(capex).map((r) => ({
+        k: `dev${r.t}`,
+        name: cn(deviceSkus(d.commercial.ecall)[r.t], r.t === 'wear' ? (ino ? 'Pendants' : 'Wearables') : ino ? 'Pull-cords' : 'Wall buttons'),
+        min: r.min,
+        max: r.max,
+        freq: 'each · one-time',
+        desc: r.t === 'wear' ? 'Worn by residents, beyond what the packages include' : 'Mounted in rooms and common areas, beyond what the packages include',
+      }))
+    : devices ? [devices] : [];
+  const most = devCards.length > 1 ? 4 : 3;
   const sensors: UnitCard | null = sensor ? { k: 'sensors', name: cn(SKU.capexSensor, 'Additional sensors'), min: sensor.minPer, max: sensor.maxPer, freq: 'per sensor · one-time', desc: 'For rooms that need more than one sensor (bedrooms, living areas)' } : null;
   const monSw = parts.mon + parts.both > 0;
   const ecSw = parts.ecall > 0;
@@ -163,14 +176,14 @@ export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteD
   const swEc: UnitCard = { k: 'ecsoftware', name: cn(upfront ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware, 'E-Call software'), min: ecPrice, max: ecPrice, freq: upfront ? `per bed · one-time, ${years} years` : 'per bed · per month', desc: 'Teton E-Call app, alerts, reporting and support' };
   // Monitoring in the mix: packages, sensors, software. E-Call only: installation, devices, E-Call software.
   if (monSw) {
-    const rest = [sensors, devices, swMon, ecSw ? swEc : null].filter((x): x is UnitCard => !!x);
+    const rest = [sensors, ...devCards, swMon, ecSw ? swEc : null].filter((x): x is UnitCard => !!x);
     // Always keep the software card: it's the recurring price.
     const out = [...cards, ...rest];
-    if (out.length <= 3) return out;
-    const keep = out.slice(0, 2);
-    return [...keep, out.includes(swMon) && !keep.includes(swMon) ? swMon : out[2]];
+    if (out.length <= most) return out;
+    const keep = out.slice(0, most - 1);
+    return [...keep, out.includes(swMon) && !keep.includes(swMon) ? swMon : out[most - 1]];
   }
-  return [...cards, ...(devices ? [devices] : []), swEc].slice(0, 3);
+  return [...cards, ...devCards, swEc].slice(0, most);
 }
 
 export interface SoftwareRow {
