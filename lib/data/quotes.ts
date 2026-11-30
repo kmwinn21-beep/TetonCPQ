@@ -85,8 +85,9 @@ export interface QuoteEditorData {
 /** What a frozen version stores as outputs: everything except traces, which are rebuilt from inputs on demand. */
 export { computeOutputs, type StoredOutputs } from '@/lib/quote/outputs';
 import { computeOutputs, type StoredOutputs } from '@/lib/quote/outputs';
-import { DETAIL_COLS, getPriceBookSettings, productDetails } from './priceBook';
+import { DETAIL_COLS, DETAIL_COLS_BASIC, getPriceBookSettings, productDetails } from './priceBook';
 import { assertKnownLineup, getLineup } from './lineup';
+import { namesFromBook } from '@/lib/proposal/names';
 import type { Lineup } from '@/lib/pricing/lineup';
 
 const json = (v: unknown) => JSON.stringify(v);
@@ -95,7 +96,7 @@ export async function loadPriceBook(db: Client): Promise<{ products: Product[]; 
   // A database not migrated yet (a cold start racing the migration) has no covers column: read without it.
   const rs = await db
     .execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS} FROM products WHERE active = 1 ORDER BY rowid`)
-    .catch(() => db.execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS.replace(', covers', '')} FROM products WHERE active = 1 ORDER BY rowid`));
+    .catch(() => db.execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS_BASIC} FROM products WHERE active = 1 ORDER BY rowid`));
   const products = rs.rows.map((r) => ({
     sku: String(r.sku),
     name: String(r.name),
@@ -314,7 +315,7 @@ export async function saveDraft(db: Client, quoteId: number, draft: QuoteDraft, 
  */
 export async function saveVersion(db: Client, quoteId: number, changeNote: string | null, userId: number | null = null): Promise<{ versionId: number; versionNo: number }> {
   const { book } = await loadPriceBook(db);
-  const { softwareBilling } = await getPriceBookSettings(db);
+  const { softwareBilling, families } = await getPriceBookSettings(db);
   const tx = await db.transaction('write');
   try {
     const d = await tx.execute({ sql: "SELECT id, version_no, inputs_json FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] });
@@ -322,7 +323,9 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
     const versionId = Number(d.rows[0].id);
     const versionNo = Number(d.rows[0].version_no);
     const inputsJson = String(d.rows[0].inputs_json);
-    const draft = normalizeDraft(JSON.parse(inputsJson) as QuoteDraft);
+    // The version keeps the proposal names as they are now (price book display and card names, product families):
+    // a saved or sent proposal never changes when the price book does; the next version picks changes up.
+    const draft = { ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) };
     const { outputs, guardrails, lines } = computeOutputs(draft, book);
     // What changed from the version this draft was based on.
     const baseId = await activeVersionId(tx, quoteId);
@@ -330,9 +333,9 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
     const changes = base?.rows.length ? changeLines(diffDrafts(normalizeDraft(JSON.parse(String(base.rows[0].inputs_json))), draft)) : [];
 
     await tx.execute({
-      sql: `UPDATE quote_versions SET status = 'saved', engine_version = ?, outputs_json = ?, guardrail_json = ?, inputs_hash = ?,
+      sql: `UPDATE quote_versions SET status = 'saved', inputs_json = ?, engine_version = ?, outputs_json = ?, guardrail_json = ?, inputs_hash = ?,
               change_note = ?, roi_case = ?, saved_by = ?, saved_at = datetime('now'), updated_at = datetime('now'), changes_json = ? WHERE id = ?`,
-      args: [ENGINE_VERSION, json(outputs), json(guardrails), createHash('sha256').update(inputsJson).digest('hex'), changeNote?.trim() || null, draft.roiCase, userId, json(changes), versionId],
+      args: [json(draft), ENGINE_VERSION, json(outputs), json(guardrails), createHash('sha256').update(inputsJson).digest('hex'), changeNote?.trim() || null, draft.roiCase, userId, json(changes), versionId],
     });
     await tx.execute({ sql: 'UPDATE quotes SET active_version_id = ? WHERE id = ?', args: [versionId, quoteId] });
     // The proposal's wording and layout (both formats) carry over from the version this draft was based on,

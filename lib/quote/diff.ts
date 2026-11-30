@@ -230,8 +230,9 @@ const METRIC_LABEL: Record<string, string> = {
 /** Changes from `before` to `after`. Communities are matched by their id, so a rename is a change, not a remove + add. */
 export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
   const changes: Change[] = [];
-  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, ...ra } = before;
-  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, ...rb } = after;
+  // (Proposal names are a saved version's snapshot of the price book, not an input: never a change.)
+  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, ...ra } = before;
+  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, names: _nmb, ...rb } = after;
 
   // The core products line-up: one line (its version in the price book), not every item in it.
   const la0 = lineupOf({ lineup: lla });

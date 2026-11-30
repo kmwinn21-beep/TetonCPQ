@@ -41,7 +41,12 @@ export async function duplicateInfo(db: Client, quoteId: number): Promise<Duplic
   let draftChanged = !!draft && !activeRow;
   if (draft && activeRow) {
     try {
-      draftChanged = stable(normalizeDraft(JSON.parse(String(draft.inputs_json)))) !== stable(normalizeDraft(JSON.parse(String(activeRow.inputs_json))));
+      // (A saved version's proposal names are a snapshot of the price book, not an input.)
+      const inputsOf = (j: unknown) => {
+        const { names: _names, ...rest } = normalizeDraft(JSON.parse(String(j)));
+        return stable(rest);
+      };
+      draftChanged = inputsOf(draft.inputs_json) !== inputsOf(activeRow.inputs_json);
     } catch {
       draftChanged = true;
     }

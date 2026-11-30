@@ -19,6 +19,7 @@ import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEff
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
 import { MixContext, useMix } from './mixContext';
+import { cardName, displayName, familyName } from '@/lib/proposal/names';
 import { computeOutputs } from '@/lib/quote/outputs';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
 import { basePackageRows, conversionCreditOf, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
@@ -1093,15 +1094,16 @@ function PilotMeasures({ light, switcher }: { light: boolean; switcher: React.Re
 
 /** What's in scope, as pills: filled when included, dimmed when not. */
 function ScopePills({ ecall, rates, monitoring = true }: { ecall: boolean; rates?: { monitoring: string; ecall: string; ecallUnit?: string }; monitoring?: boolean }) {
+  const names = useMix()?.original?.draft;
   return (
     <div className="bc-pills">
       <span className="bc-pill-col">
-        <span className={monitoring ? 'bc-pill-on bc-pill-lav' : 'bc-pill-off'}><T k="bc.scope.pill.monitoring" d="AI Resident Monitoring & Fall Prevention/Detection" /></span>
+        <span className={monitoring ? 'bc-pill-on bc-pill-lav' : 'bc-pill-off'}><T k="bc.scope.pill.monitoring" d={familyName(names, 'mon')} /></span>
         {rates && monitoring && <span className="bc-pill-rate"><T k="bc.scope.pill.monitoringRate" d="({rate} per bed, per month)" v={{ rate: rates.monitoring }} /></span>}
       </span>
       <span className="bc-pill-col">
         <span className={ecall ? 'bc-pill-on bc-pill-coral' : 'bc-pill-off'}>
-          <T k="bc.scope.pill.ecall" d="Teton E-Call / Nurse Call" />
+          <T k="bc.scope.pill.ecall" d={familyName(names, 'ecall')} />
         </span>
         {rates && ecall && <span className="bc-pill-rate"><T k="bc.scope.pill.ecallRate" d="({rate} per {unit}, per month)" v={{ rate: rates.ecall, unit: rates.ecallUnit ?? 'room' }} /></span>}
       </span>
@@ -1386,6 +1388,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // ---------- E-Call devices: pendants (Bluetooth) or pull-cords (Inovonics), in rooms and in common areas ----------
   const ecallDeal = draft.commercial.ecall !== 'none';
   const inov = draft.commercial.ecall === 'inovonics';
+  // Proposal names from the price book (the version's snapshot); no snapshot: the standard wording.
+  const dn = (sku: string, fallback: string) => displayName(draft, sku, fallback);
+  const cn = (sku: string, fallback: string) => cardName(draft, sku, fallback);
+  const wallSku = inov ? SKU.ecallInoPullcord : SKU.ecallBleButton;
   const pendBy = draft.communities.map((c) => pendantScope(c, ecallDeal));
   // E-Call priced per room (default) or per device: the unit the proposal quotes.
   const ecPerRoom = draft.commercial.ecallBilling !== 'device';
@@ -2251,7 +2257,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             )}
             <ScopeRow ecall={pilotEcall} monitoring={pilotSites.some((x) => monitors(x.dc))} />
             <CostRow
-              name={<T k="bc.pilot.install" d="Installation" />}
+              name={<T k="bc.pilot.install" d={dn(SKU.install, 'Installation')} />}
               sub={<T k="bc.oneTime" d="(one-time)" />}
               desc={<T k="bc.pilot.free.install" d="Installation + Additional Sensors" />}
               amount={<V k="bc.pilot.install.value" label="Pilot installation amount">{usd(install + pSen.total)}</V>}
@@ -2259,7 +2265,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             />
             {pCa.units > 0 && (
               <CostRow
-                name={<T k="bc.pilot.caSetup" d="Common-area setup" />}
+                name={<T k="bc.pilot.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} />}
                 sub={<T k="bc.oneTime" d="(one-time)" />}
                 desc={<T k="bc.pilot.caSetup.desc" d={pCa.creditUnits > 0 ? '{units} common-area sensors × {price}, less the pilot credit' : '{units} common-area sensors × {price}'} v={{ units: count(pCa.units), price: usd(pCa.maxPer) }} />}
                 amount={<V k="bc.pilot.caSetup.value" label="Pilot common-area setup amount">{usd(pCa.total)}</V>}
@@ -2314,7 +2320,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       <th className="bc-hl"><T k="bc.inv.total" d="Total" /></th>
                     </tr>
                     <tr>
-                      <td className="bc-m"><T k="bc.pilot.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                      <td className="bc-m"><T k="bc.pilot.install" d={dn(SKU.install, 'Installation')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                       <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                       <td>{count(ins.units)}</td>
                       {credit(ins, 'beds')}
@@ -2322,7 +2328,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     </tr>
                     {sen.units > 0 && (
                       <tr>
-                        <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.sensors" d={dn(SKU.sensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{range(sen.minPer, sen.maxPer)} per sensor, one-time</td>
                         <td>{count(sen.units)}</td>
                         {credit(sen, 'sensors')}
@@ -2331,7 +2337,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     )}
                     {pCa.units > 0 && (
                       <tr>
-                        <td className="bc-m"><T k="bc.pilot.caSetup" d="Common-area setup" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.pilot.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{range(pCa.minPer, pCa.maxPer)} per sensor, one-time</td>
                         <td>{count(pCa.units)}</td>
                         {credit(pCa, 'sensors')}
@@ -2342,7 +2348,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       const dv = deviceColumns(siteLines);
                       return dv.units > 0 ? (
                         <tr>
-                          <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.devices" d={dn(wallSku, 'Extra E-Call devices')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
                           <td>{count(dv.units)}</td>
                           {credit(dv, 'devices')}
@@ -3022,7 +3028,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     return (
                     <tr key={r.key}>
                       <td className="bc-m">
-                        <T k={`bc.capex.base.${r.key}.v3`} d={r.key === 'ecallonly' ? (takeover ? 'Inovonics takeover' : 'E-Call infrastructure & installation') : r.key === 'none' ? 'Base packages' : 'Base packages + E-Call'} />
+                        <T k={`bc.capex.base.${r.key}.v3`} d={r.key === 'ecallonly' ? (takeover ? dn(SKU.capexEcallTakeover, 'Inovonics takeover') : dn(inov ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure & installation')) : r.key === 'none' ? dn(SKU.capexBase, 'Base packages') : dn(r.key === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base packages + E-Call')} />
                         <small>
                           <T
                             k={`bc.capex.base.${r.key}.desc.v3`}
@@ -3040,7 +3046,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     const r = grossSensorRow(capex)!;
                     return (
                       <tr>
-                        <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                        <td className="bc-m"><T k="bc.sensors" d={dn(SKU.capexSensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                         <td>{perUnitText(r, (n) => usd(n))} per sensor, one-time</td>
                         <td>{count(r.units)}</td>
                         <td className="bc-hl bc-big"><V k="capex.sensors.value" label="Additional sensors amount">{usd(r.total)}</V></td>
@@ -3049,7 +3055,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   })()}
                   {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => (
                     <tr key={x.sku}>
-                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={x.name} /><small>{x.billing === 'years' ? <T k={`bc.capex.item.${x.sku}.desc`} d="One-time, then every {years} years" v={{ years: String(x.everyYears ?? 1) }} /> : <T k="bc.inv.oneTime" d="One-time" />}</small></td>
+                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={dn(x.sku, x.name)} /><small>{x.billing === 'years' ? <T k={`bc.capex.item.${x.sku}.desc`} d="One-time, then every {years} years" v={{ years: String(x.everyYears ?? 1) }} /> : <T k="bc.inv.oneTime" d="One-time" />}</small></td>
                       <td>{usd(x.perUnit, { cents: !Number.isInteger(x.perUnit) })} each</td>
                       <td>{count(x.qty)}</td>
                       <td className="bc-hl bc-big"><V k={`capex.item.${x.sku}.value`} label={`${x.name} amount`}>{usd(x.total)}</V></td>
@@ -3057,7 +3063,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   ))}
                   {(capex.ecallDevices ?? 0) > 0 && (
                     <tr>
-                      <td className="bc-m"><T k="bc.capex.ecallDevices" d="E-Call devices" /><small><T k="bc.capex.ecallDevicesNote" d={`${ecallDeviceNote(capex, draft.commercial.ecall)} · one-time`} /></small></td>
+                      <td className="bc-m"><T k="bc.capex.ecallDevices" d={dn(SKU.capexEcallDevice, 'E-Call devices')} /><small><T k="bc.capex.ecallDevicesNote" d={`${ecallDeviceNote(capex, draft.commercial.ecall)} · one-time`} /></small></td>
                       <td>{capex.ecallDeviceSplit ? perUnitText({ minPer: Math.min(...[capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : Infinity, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : Infinity]), maxPer: Math.max(capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : 0, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : 0) }, (n) => usd(n)) : usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} each</td>
                       <td>{count(capex.ecallDevices ?? 0)}</td>
                       <td className="bc-hl bc-big"><V k="capex.ecallDevices.value" label="E-Call devices amount">{usd(capex.ecallDeviceCost ?? 0)}</V></td>
@@ -3079,7 +3085,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   ))}
                   {(capex.items ?? []).filter((x) => x.billing === 'monthly').map((x) => (
                     <tr key={x.sku}>
-                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={x.name} /><small><T k="bc.inv.billedMonthly" d="Billed monthly" /></small></td>
+                      <td className="bc-m"><T k={`bc.capex.item.${x.sku}`} d={dn(x.sku, x.name)} /><small><T k="bc.inv.billedMonthly" d="Billed monthly" /></small></td>
                       <td>{usd(x.perUnit, { cents: !Number.isInteger(x.perUnit) })} each, per month</td>
                       <td>{count(x.qty)}</td>
                       <td className="bc-hl bc-big"><V k={`capex.item.${x.sku}.value`} label={`${x.name} per month`}>{usd(x.total)} / mo</V></td>
@@ -3087,7 +3093,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   ))}
                   {capex.renewals > 0 && (
                     <tr>
-                      <td className="bc-m"><T k="capex.renewals" d="E-Call renewals" /><small><T k="bc.capex.renewalsNote" d="Renewals that fall within the {years} years." v={{ years: String(capex.ownershipMonths / 12) }} /></small></td>
+                      <td className="bc-m"><T k="capex.renewals" d={dn(inov ? SKU.capexInovonicsRenewal : SKU.capexBleRenewal, 'E-Call renewals')} /><small><T k="bc.capex.renewalsNote" d="Renewals that fall within the {years} years." v={{ years: String(capex.ownershipMonths / 12) }} /></small></td>
                       <td />
                       <td />
                       <td className="bc-hl bc-big"><V k="capex.renewals.value" label="E-Call renewals amount">{usd(capex.renewals)}</V></td>
@@ -3196,19 +3202,19 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       </div>
                     );
                     // The products in scope, by name.
-                    const products = [...(anyMonitoring ? ['Teton AI Resident Monitoring & Fall Prevention/Detection'] : []), ...(anyEcall ? ['Teton Nurse / E-Call'] : [])].join(' and ');
+                    const products = [...(anyMonitoring ? [familyName(draft, 'mon')] : []), ...(anyEcall ? [familyName(draft, 'ecall')] : [])].join(' and ');
                     const k = draft.commercial;
                     return [
                       card('recurring', 'Recurring Costs', <V k="bc.overview.perBed.value" label="Total cost per bed per month">{perBedMonthly}</V>, 'per bed · per month', 'Monthly Costs for {products}', { products }),
                       ...(anyMonitoring
                         ? [
-                            <UnitCard key="install" k="bc.opunit.install" ck="unit.install" name="Installation" figure="Installation per bed" price={invUnit.install} freq="per bed · one-time" desc="Edge unit and a sensor for each resident, installed in each resident room" showDiscount={!!layout.bcUnitDisc} />,
-                            <UnitCard key="sensors" k="bc.opunit.sensors" ck="unit.sensors" name="Additional Sensors" figure="Price per additional sensor" price={invUnit.sensors} freq="per sensor · one-time" desc="For rooms that need more sensors than residents (multiple bedrooms, living areas)" showDiscount={!!layout.bcUnitDisc} />,
+                            <UnitCard key="install" k="bc.opunit.install" ck="unit.install" name={cn(SKU.install, 'Installation')} figure="Installation per bed" price={invUnit.install} freq="per bed · one-time" desc="Edge unit and a sensor for each resident, installed in each resident room" showDiscount={!!layout.bcUnitDisc} />,
+                            <UnitCard key="sensors" k="bc.opunit.sensors" ck="unit.sensors" name={cn(SKU.sensor, 'Additional Sensors')} figure="Price per additional sensor" price={invUnit.sensors} freq="per sensor · one-time" desc="For rooms that need more sensors than residents (multiple bedrooms, living areas)" showDiscount={!!layout.bcUnitDisc} />,
                           ]
                         : [
                             // E-Call only: its installation, and devices beyond what each bed's price covers.
                             <UnitCard key="ecinstall" k="bc.opunit.ecinstall" ck="unit.ecinstall" name="E-Call installation" figure="E-Call installation per bed" price={unitPriceOf(lines, (l) => l.description === 'E-Call installation', unitMoney, Number(k.ecallInstallRate) || 0)} freq="per bed · one-time" desc="E-Call set up and installed in each room" showDiscount={!!layout.bcUnitDisc} />,
-                            <UnitCard key="ecdevices" k="bc.opunit.ecdevices" ck="unit.ecdevices" name="Additional E-Call devices" figure="Price per additional E-Call device" price={unitPriceOf(lines, (l) => l.description.startsWith('Additional E-Call devices'), unitMoney, devicePricesOf(k).wall)} freq="each · one-time" desc={`Each bed's price covers a ${inov ? 'pendant and a pull-cord' : 'wearable and a wall button'}; more are charged once`} showDiscount={!!layout.bcUnitDisc} />,
+                            <UnitCard key="ecdevices" k="bc.opunit.ecdevices" ck="unit.ecdevices" name={cn(wallSku, 'Additional E-Call devices')} figure="Price per additional E-Call device" price={unitPriceOf(lines, (l) => l.description.startsWith('Additional E-Call devices'), unitMoney, devicePricesOf(k).wall)} freq="each · one-time" desc={`Each bed's price covers a ${inov ? 'pendant and a pull-cord' : 'wearable and a wall button'}; more are charged once`} showDiscount={!!layout.bcUnitDisc} />,
                           ]),
                     ];
                   })()}
@@ -3265,14 +3271,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                           <th className="bc-hl"><T k="bc.inv.total" d="Total" /></th>
                         </tr>
                         <tr>
-                          <td className="bc-m"><T k="bc.scope.install" d="Installation" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.scope.install" d={dn(SKU.install, 'Installation')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{range(ins.minPer, ins.maxPer)} per bed, one-time</td>
                           <td>{count(ins.units)}</td>
                           {credit(ins, 'beds')}
                           <td className="bc-hl bc-big"><V k="scope.install.value" label="Installation amount">{usd(ins.total)}</V></td>
                         </tr>
                         <tr>
-                          <td className="bc-m"><T k="bc.sensors" d="Additional Sensors" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                          <td className="bc-m"><T k="bc.sensors" d={dn(SKU.sensor, 'Additional Sensors')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                           <td>{sen.units ? range(sen.minPer, sen.maxPer) : money(draft.commercial.sensorPrice)} per sensor, one-time</td>
                           <td>{count(sen.units)}</td>
                           {credit(sen, 'sensors')}
@@ -3280,7 +3286,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                         </tr>
                         {ca.units > 0 && (
                           <tr>
-                            <td className="bc-m"><T k="bc.scope.caSetup" d="Common-area setup" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                            <td className="bc-m"><T k="bc.scope.caSetup" d={dn(SKU.commonAreaSetup, 'Common-area setup')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                             <td>{range(ca.minPer, ca.maxPer)} per sensor, one-time</td>
                             <td>{count(ca.units)}</td>
                             {credit(ca, 'sensors')}
@@ -3291,7 +3297,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                           const dv = deviceColumns(lines);
                           return dv.units > 0 ? (
                             <tr>
-                              <td className="bc-m"><T k="bc.devices" d="Extra E-Call devices" /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
+                              <td className="bc-m"><T k="bc.devices" d={dn(wallSku, 'Extra E-Call devices')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
                               <td>{range(dv.minPer, dv.maxPer)} per device, one-time</td>
                               <td>{count(dv.units)}</td>
                               {credit(dv, 'devices')}
@@ -4644,12 +4650,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       const k = unitsFor === 'all' ? 'all' : 'only';
       const rm = [
         row(<T k="bc.exec.unit.install" d="Installation" />, <T k="bc.exec.unit.install.v" d="{price} per bed, one-time" v={{ price: unit.install }} />),
-        row(<T k="bc.exec.unit.sensors" d="Additional Sensors" />, <T k="bc.exec.unit.sensors.v" d="{price} per sensor, one-time" v={{ price: unit.sensor }} />),
+        row(<T k="bc.exec.unit.sensors" d={dn(capexShown ? SKU.capexSensor : SKU.sensor, 'Additional Sensors')} />, <T k="bc.exec.unit.sensors.v" d="{price} per sensor, one-time" v={{ price: unit.sensor }} />),
         row(<T k="bc.exec.unit.monthly" d="Monthly Subscription" />, <T k="bc.exec.unit.monthly.v" d="{price} per bed, per month" v={{ price: unit.monthly }} />),
       ];
       const ecInstall = row(<T k={`bc.exec.unit.ec.${k}.install`} d={`${pre}Installation`.replace('E-Call Installation', 'E-Call installation')} />, <T k="bc.exec.unit.ec.install.v" d="{price} per bed, one-time" v={{ price: ecUnit.install }} />);
       const ecMonthly = row(<T k={`bc.exec.unit.ec.${k}.monthly`} d={unitsFor === 'all' ? 'E-Call subscription' : 'Monthly Subscription'} />, <T k="bc.exec.unit.ec.monthly.v" d={capexShown ? '{price} per bed, per month' : '{price} per {unit}, per month'} v={{ price: ecUnit.monthly, unit: ecUnitWord }} />);
-      const ecDevice = row(<T k={`bc.exec.unit.ec.${k}.device`} d={unitsFor === 'all' ? 'E-Call devices' : 'Per Device'} />, <T k="bc.exec.unit.ec.device.v" d="{price} per device, one-time" v={{ price: ecUnit.device }} />);
+      const ecDevice = row(<T k={`bc.exec.unit.ec.${k}.device`} d={dn(capexShown ? SKU.capexEcallDevice : wallSku, unitsFor === 'all' ? 'E-Call devices' : 'Per Device')} />, <T k="bc.exec.unit.ec.device.v" d="{price} per device, one-time" v={{ price: ecUnit.device }} />);
       // Subscription: installation, monthly, then devices. Equipment purchase: installation, devices, then software.
       const ec: Array<[string, React.ReactNode]> = capexShown ? [['ecinstall', ecInstall], ['ecdevice', ecDevice], ['ecmonthly', ecMonthly]] : [['ecinstall', ecInstall], ['ecmonthly', ecMonthly], ['ecdevice', ecDevice]];
       const volume = row(<T k="bc.exec.unit.volume" d="Volume Pricing" />, <T k="bc.exec.unit.volume.v" d="Available" />);

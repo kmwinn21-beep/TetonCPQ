@@ -19,5 +19,5 @@ export default async function CatalogPage() {
   const settings = await getPriceBookSettings(db);
   // Core products.
   const lineup = canLineup ? await getLineup(db) : null;
-  return <PriceBookModule rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} lineup={lineup} archived={archived} />;
+  return <PriceBookModule rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} />;
 }

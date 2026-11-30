@@ -6,6 +6,7 @@
  *
  * The pricing is the scope's standard pricing (no pilot credits: a pilot's costs show in its own bar).
  */
+import { displayName } from './names';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
 import { computeCapex, partsOf } from '@/lib/pricing/capex';
 import { SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
@@ -139,13 +140,13 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null): OpTable
   const ecWhat = perRoom ? `per room${areas ? ` (incl. ${areas} common area${areas === 1 ? '' : 's'})` : ''}` : 'per device';
   return finish(
     [
-      group('sub', 'Resident Monitoring subscription, per bed', monthly.filter((l) => l.sku === SKU.platform), 'monthly'),
-      group('ecall', `E-Call, ${ecWhat}`, monthly.filter(isEc), 'monthly'),
-      onceGroup('install', 'Installation, per bed', onceOf((l) => l.sku === SKU.install && l.description !== 'E-Call installation')),
+      group('sub', `${displayName(d, SKU.platform, 'Resident Monitoring subscription')}, per bed`, monthly.filter((l) => l.sku === SKU.platform), 'monthly'),
+      group('ecall', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.ecallInovonics : SKU.ecallBle, 'E-Call')}, ${ecWhat}`, monthly.filter(isEc), 'monthly'),
+      onceGroup('install', `${displayName(d, SKU.install, 'Installation')}, per bed`, onceOf((l) => l.sku === SKU.install && l.description !== 'E-Call installation')),
       onceGroup('ecinstall', 'E-Call installation, per bed', onceOf((l) => l.description === 'E-Call installation')),
-      onceGroup('sensors', 'Additional sensors', onceOf((l) => l.sku === SKU.sensor)),
-      onceGroup('casetup', 'Common area sensor setup', onceOf((l) => l.sku === SKU.commonAreaSetup)),
-      onceGroup('devices', perRoom ? 'Additional E-Call devices' : 'E-Call devices', onceOf((l) => l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord)),
+      onceGroup('sensors', displayName(d, SKU.sensor, 'Additional sensors'), onceOf((l) => l.sku === SKU.sensor)),
+      onceGroup('casetup', displayName(d, SKU.commonAreaSetup, 'Common area sensor setup'), onceOf((l) => l.sku === SKU.commonAreaSetup)),
+      onceGroup('devices', displayName(d, d.commercial.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton, perRoom ? 'Additional E-Call devices' : 'E-Call devices'), onceOf((l) => l.sku === SKU.ecallBleButton || l.sku === SKU.ecallInoPullcord)),
       // Generic items (added in the price book): monthly after any pilot, or their first one-time charge.
       ...itemsOn(d, 'subscription').map((it) =>
         it.spec.billing === 'monthly'
@@ -188,26 +189,26 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null): OpTable {
   return finish(
     [
       // One base package per room (residents sharing a room share its Edge unit).
-      pkg('base', 'Base package (edge unit + sensor), per room', parts.filter((p) => p.monitoring && p.ecall === 'none')),
-      pkg('baseec', 'Base package + E-Call, per room', parts.filter((p) => p.monitoring && p.ecall !== 'none')),
-      pkg('ecunit', 'E-Call infrastructure and installation, per bed', parts.filter((p) => !p.monitoring)),
-      { key: 'sensors', label: 'Additional sensors', qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
-      { key: 'devices', label: 'E-Call devices', qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devMin, max: devMax, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
+      pkg('base', `${displayName(d, SKU.capexBase, 'Base package (edge unit + sensor)')}, per room`, parts.filter((p) => p.monitoring && p.ecall === 'none')),
+      pkg('baseec', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base package + E-Call')}, per room`, parts.filter((p) => p.monitoring && p.ecall !== 'none')),
+      pkg('ecunit', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure and installation')}, per bed`, parts.filter((p) => !p.monitoring)),
+      { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
+      { key: 'devices', label: displayName(d, SKU.capexEcallDevice, 'E-Call devices'), qty: devSites.reduce((s, x) => s + (x.ecallDevices ?? 0), 0), min: devMin, max: devMax, total: devSites.reduce((s, x) => s + (x.ecallDeviceCost ?? 0), 0), kind: 'once' },
       // Generic one-time items, with the equipment (at the deal's price).
-      ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name, qty: x.qty, min: x.perUnit, max: x.perUnit, total: x.total, kind: 'once' as const })),
+      ...(c.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => ({ key: `item.${x.sku}`, label: x.billing === 'years' ? `${displayName(d, x.sku, x.name)} (every ${x.everyYears ?? 1} years)` : displayName(d, x.sku, x.name), qty: x.qty, min: x.perUnit, max: x.perUnit, total: x.total, kind: 'once' as const })),
       ...(c.pricing.softwareBilling === 'upfront'
         ? [
-            { key: 'software', label: 'Software & services, upfront, per bed', qty: monBeds, min: c.pricing.softwareUpfront ?? 480, max: c.pricing.softwareUpfront ?? 480, total: monBeds * (c.pricing.softwareUpfront ?? 480), kind: 'once' as const },
-            { key: 'ecsoftware', label: 'E-Call software, upfront, per bed', qty: ecOnly, min: c.pricing.ecallSoftwareUpfront ?? 240, max: c.pricing.ecallSoftwareUpfront ?? 240, total: ecOnly * (c.pricing.ecallSoftwareUpfront ?? 240), kind: 'once' as const },
+            { key: 'software', label: `${displayName(d, SKU.capexSoftwareUpfront, 'Software & services')}, upfront, per bed`, qty: monBeds, min: c.pricing.softwareUpfront ?? 480, max: c.pricing.softwareUpfront ?? 480, total: monBeds * (c.pricing.softwareUpfront ?? 480), kind: 'once' as const },
+            { key: 'ecsoftware', label: `${displayName(d, SKU.capexEcallSoftwareUpfront, 'E-Call software')}, upfront, per bed`, qty: ecOnly, min: c.pricing.ecallSoftwareUpfront ?? 240, max: c.pricing.ecallSoftwareUpfront ?? 240, total: ecOnly * (c.pricing.ecallSoftwareUpfront ?? 240), kind: 'once' as const },
           ]
         : [
-            { key: 'software', label: 'Plus software & services, per bed', qty: monBeds, min: c.pricing.softwareRate, max: c.pricing.softwareRate, total: monBeds * c.pricing.softwareRate, kind: 'monthly' as const },
-            { key: 'ecsoftware', label: 'Plus E-Call software, per bed', qty: ecOnly, min: ecSw, max: ecSw, total: ecOnly * ecSw, kind: 'monthly' as const },
+            { key: 'software', label: `Plus ${displayName(d, SKU.capexSoftware, 'software & services')}, per bed`, qty: monBeds, min: c.pricing.softwareRate, max: c.pricing.softwareRate, total: monBeds * c.pricing.softwareRate, kind: 'monthly' as const },
+            { key: 'ecsoftware', label: `Plus ${displayName(d, SKU.capexEcallSoftware, 'E-Call software')}, per bed`, qty: ecOnly, min: ecSw, max: ecSw, total: ecOnly * ecSw, kind: 'monthly' as const },
           ]),
       // Generic items billed monthly, after software.
       ...(c.items ?? []).filter((x) => x.billing === 'monthly').map((x) => ({
         key: `item.${x.sku}`,
-        label: x.billing === 'monthly' ? `Plus ${x.name}` : x.billing === 'years' ? `${x.name} (every ${x.everyYears ?? 1} years)` : x.name,
+        label: x.billing === 'monthly' ? `Plus ${displayName(d, x.sku, x.name)}` : x.billing === 'years' ? `${displayName(d, x.sku, x.name)} (every ${x.everyYears ?? 1} years)` : displayName(d, x.sku, x.name),
         qty: x.qty,
         min: x.perUnit,
         max: x.perUnit,

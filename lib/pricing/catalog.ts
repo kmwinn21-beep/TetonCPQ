@@ -33,6 +33,10 @@ export interface Product {
   generic?: boolean;
   /** E-Call items: the devices the price includes, per unit (a wearable and a wall-mounted device per bed). */
   covers?: { wear: number; wall: number } | null;
+  /** The name customers see in proposals (tables, line items, quotes); unset: the item name. */
+  displayName?: string | null;
+  /** A shorter name for proposal unit price cards; unset: the item name. */
+  cardName?: string | null;
 }
 
 export type Billing = 'monthly' | 'once' | 'years';
@@ -146,8 +150,10 @@ export const productGroup = (sku: string): 'subscription' | 'capex' | 'finish' =
 /** List prices keyed by SKU, as the app reads them. */
 export type PriceBook = Record<string, Product>;
 
-export function priceBook(products: Product[] = SEED_PRODUCTS): PriceBook {
-  return Object.fromEntries(products.map((p) => [p.sku, p]));
+export function priceBook(products?: Product[]): PriceBook {
+  // The built-in items alone: with their standard proposal names.
+  const list = products ?? SEED_PRODUCTS.map((p) => (PROPOSAL_NAME_DEFAULTS[p.sku] ? { ...p, displayName: PROPOSAL_NAME_DEFAULTS[p.sku].display, cardName: PROPOSAL_NAME_DEFAULTS[p.sku].card } : p));
+  return Object.fromEntries(list.map((p) => [p.sku, p]));
 }
 
 /** Pricing policy (US). Rules, not prices — change here and in the tests together. */
@@ -213,3 +219,32 @@ export const COVER_DEFAULTS: Record<string, { wear: number; wall: number }> = {
 };
 /** An E-Call item's devices (its own setting, else the default). */
 export const coversOf = (p: Pick<Product, 'sku' | 'covers'> | undefined, sku: string) => p?.covers ?? COVER_DEFAULTS[sku] ?? null;
+
+/** Proposal names for built-in items: today's proposal wording, filled in once (a name someone clears stays cleared). */
+export const PROPOSAL_NAME_DEFAULTS: Record<string, { display: string; card: string | null }> = {
+  'TETON-PLATFORM': { display: 'Resident Monitoring subscription', card: null },
+  'ECALL-BLE': { display: 'E-Call', card: null },
+  'ECALL-INOVONICS': { display: 'E-Call', card: null },
+  'TETON-INSTALL': { display: 'Installation', card: 'Installation' },
+  'SENSOR-ADDITIONAL': { display: 'Additional Sensors', card: 'Additional Sensors' },
+  'COMMON-AREA-SETUP': { display: 'Common-area setup', card: null },
+  'COMMON-AREA-MONTHLY': { display: 'Common-area sensors', card: null },
+  'ECALL-BLE-WEARABLE': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-BLE-BUTTON': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-INOVONICS-PENDANT': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'ECALL-INOVONICS-PULLCORD': { display: 'Additional E-Call devices', card: 'Additional E-Call devices' },
+  'CAPEX-BASE': { display: 'Base packages', card: 'Base package' },
+  'CAPEX-BASE-ECALL-BLE': { display: 'Base packages + E-Call', card: 'Base package + E-Call' },
+  'CAPEX-BASE-ECALL-INOVONICS': { display: 'Base packages + E-Call', card: 'Base package + E-Call' },
+  'CAPEX-SENSOR': { display: 'Additional Sensors', card: 'Additional sensors' },
+  'CAPEX-SOFTWARE': { display: 'Software & services', card: 'Software & services' },
+  'CAPEX-SOFTWARE-UPFRONT': { display: 'Software & services', card: 'Software & services' },
+  'CAPEX-ECALL-INSTALL-BLE': { display: 'E-Call infrastructure & installation', card: 'E-Call infrastructure & installation' },
+  'CAPEX-ECALL-INSTALL-INOVONICS': { display: 'E-Call infrastructure & installation', card: 'E-Call infrastructure & installation' },
+  'CAPEX-ECALL-TAKEOVER-INOVONICS': { display: 'Inovonics takeover', card: 'Inovonics takeover' },
+  'CAPEX-ECALL-SOFTWARE': { display: 'E-Call software', card: 'E-Call software' },
+  'CAPEX-ECALL-SOFTWARE-UPFRONT': { display: 'E-Call software', card: 'E-Call software' },
+  'CAPEX-ECALL-DEVICE': { display: 'E-Call devices', card: 'E-Call devices' },
+  'CAPEX-ECALL-BLE-RENEWAL': { display: 'E-Call renewals', card: null },
+  'CAPEX-ECALL-INOVONICS-RENEWAL': { display: 'E-Call renewals', card: null },
+};

@@ -12,6 +12,8 @@
 import { BED_KEYS, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { pendantScope } from '@/lib/quote/roomTypes';
 import { grossBaseRows, grossSensorRow, type CapexResult } from '@/lib/pricing/capex';
+import { SKU } from '@/lib/pricing/catalog';
+import { cardName, displayName, type ProposalNames } from './names';
 
 export type Mix = 'mon' | 'ecall' | 'both';
 export const MIXES: readonly Mix[] = ['mon', 'ecall', 'both'];
@@ -113,8 +115,10 @@ export interface UnitCard {
  * installation (or the Inovonics takeover), additional sensors, E-Call devices and software, whichever the deal has.
  * Three at most, the most telling first.
  */
-export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'>): UnitCard[] {
+export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }): UnitCard[] {
   const ino = d.commercial.ecall === 'inovonics';
+  // Card names from the price book (the version's snapshot); no snapshot: the standard wording.
+  const cn = (sku: string, fallback: string) => cardName(d, sku, fallback);
   const rows = grossBaseRows(capex);
   const row = (k: string) => rows.find((r) => r.key === k);
   const bundle = rows.filter((r) => r.key === 'ble' || r.key === 'inovonics');
@@ -129,34 +133,34 @@ export function capexUnitCards(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteD
   if (bundle.length) {
     cards.push({
       k: 'bundle',
-      name: 'Base package + E-Call',
+      name: cn(ino ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base package + E-Call'),
       min: Math.min(...bundle.map((r) => r.minPer)),
       max: Math.max(...bundle.map((r) => r.maxPer)),
       freq: 'per room · one-time',
       desc: `Edge unit and a sensor, with a ${ino ? 'pendant and a pull-cord' : 'wearable and a wall button'}, installed in each room`,
     });
   }
-  if (base) cards.push({ k: 'base', name: 'Base package', min: base.minPer, max: base.maxPer, freq: 'per room · one-time', desc: 'Edge unit and a sensor for each resident, installed in each resident room' });
+  if (base) cards.push({ k: 'base', name: cn(SKU.capexBase, 'Base package'), min: base.minPer, max: base.maxPer, freq: 'per room · one-time', desc: 'Edge unit and a sensor for each resident, installed in each resident room' });
   if (only) {
     cards.push(
       takeover
-        ? { k: 'takeover', name: 'Inovonics takeover', min: only.minPer, max: only.maxPer, freq: 'per bed · one-time', desc: 'Teton takes over the Inovonics system already in the building' }
-        : { k: 'ecinstall', name: 'E-Call infrastructure & installation', min: only.minPer, max: only.maxPer, freq: 'per bed · one-time', desc: `${ino ? 'Inovonics' : 'Bluetooth'} E-Call network and installation in each room` },
+        ? { k: 'takeover', name: cn(SKU.capexEcallTakeover, 'Inovonics takeover'), min: only.minPer, max: only.maxPer, freq: 'per bed · one-time', desc: 'Teton takes over the Inovonics system already in the building' }
+        : { k: 'ecinstall', name: cn(ino ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure & installation'), min: only.minPer, max: only.maxPer, freq: 'per bed · one-time', desc: `${ino ? 'Inovonics' : 'Bluetooth'} E-Call network and installation in each room` },
     );
   }
   const sp = capex.ecallDeviceSplit;
   const devPrices = sp ? [...(sp.wear ? [sp.wearPrice] : []), ...(sp.wall ? [sp.wallPrice] : [])] : [];
   const devices: UnitCard | null = devPrices.length
-    ? { k: 'devices', name: 'E-Call devices', min: Math.min(...devPrices), max: Math.max(...devPrices), freq: 'each · one-time', desc: ino ? 'Pendants and pull-cords, beyond what the packages include' : 'Wearables and wall buttons, beyond what the packages include' }
+    ? { k: 'devices', name: cn(SKU.capexEcallDevice, 'E-Call devices'), min: Math.min(...devPrices), max: Math.max(...devPrices), freq: 'each · one-time', desc: ino ? 'Pendants and pull-cords, beyond what the packages include' : 'Wearables and wall buttons, beyond what the packages include' }
     : null;
-  const sensors: UnitCard | null = sensor ? { k: 'sensors', name: 'Additional sensors', min: sensor.minPer, max: sensor.maxPer, freq: 'per sensor · one-time', desc: 'For rooms that need more than one sensor (bedrooms, living areas)' } : null;
+  const sensors: UnitCard | null = sensor ? { k: 'sensors', name: cn(SKU.capexSensor, 'Additional sensors'), min: sensor.minPer, max: sensor.maxPer, freq: 'per sensor · one-time', desc: 'For rooms that need more than one sensor (bedrooms, living areas)' } : null;
   const monSw = parts.mon + parts.both > 0;
   const ecSw = parts.ecall > 0;
   const swMon: UnitCard = upfront
-    ? { k: 'software', name: 'Software & services', min: capex.pricing.softwareUpfront ?? 480, max: capex.pricing.softwareUpfront ?? 480, freq: `per bed · one-time, ${years} years`, desc: `Platform, staff app${parts.both ? ', E-Call' : ''}, updates and support, paid upfront` }
-    : { k: 'software', name: 'Software & services', min: capex.pricing.softwareRate, max: capex.pricing.softwareRate, freq: 'per bed · per month', desc: `Platform, staff app${parts.both ? ', E-Call' : ''}, updates and support` };
+    ? { k: 'software', name: cn(SKU.capexSoftwareUpfront, 'Software & services'), min: capex.pricing.softwareUpfront ?? 480, max: capex.pricing.softwareUpfront ?? 480, freq: `per bed · one-time, ${years} years`, desc: `Platform, staff app${parts.both ? ', E-Call' : ''}, updates and support, paid upfront` }
+    : { k: 'software', name: cn(SKU.capexSoftware, 'Software & services'), min: capex.pricing.softwareRate, max: capex.pricing.softwareRate, freq: 'per bed · per month', desc: `Platform, staff app${parts.both ? ', E-Call' : ''}, updates and support` };
   const ecPrice = upfront ? capex.pricing.ecallSoftwareUpfront ?? 240 : capex.pricing.ecallSoftware ?? 5;
-  const swEc: UnitCard = { k: 'ecsoftware', name: 'E-Call software', min: ecPrice, max: ecPrice, freq: upfront ? `per bed · one-time, ${years} years` : 'per bed · per month', desc: 'Teton E-Call app, alerts, reporting and support' };
+  const swEc: UnitCard = { k: 'ecsoftware', name: cn(upfront ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware, 'E-Call software'), min: ecPrice, max: ecPrice, freq: upfront ? `per bed · one-time, ${years} years` : 'per bed · per month', desc: 'Teton E-Call app, alerts, reporting and support' };
   // Monitoring in the mix: packages, sensors, software. E-Call only: installation, devices, E-Call software.
   if (monSw) {
     const rest = [sensors, devices, swMon, ecSw ? swEc : null].filter((x): x is UnitCard => !!x);
@@ -178,23 +182,25 @@ export interface SoftwareRow {
 }
 
 /** The equipment purchase's software rows: Software & services for monitored beds, E-Call software for E-Call-only beds. */
-export function capexSoftwareRows(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'>): SoftwareRow[] {
+export function capexSoftwareRows(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }): SoftwareRow[] {
   const parts = bedParts(d);
   const monBeds = parts.mon + parts.both;
   const upfront = capex.softwareBilling === 'upfront';
   const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
   const rows: SoftwareRow[] = [];
+  const monName = displayName(d, upfront ? SKU.capexSoftwareUpfront : SKU.capexSoftware, 'Software & services');
+  const ecName = displayName(d, upfront ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware, 'E-Call software');
   const mon = upfront ? capex.pricing.softwareUpfront ?? 480 : capex.pricing.softwareRate;
   const ec = upfront ? capex.pricing.ecallSoftwareUpfront ?? 240 : capex.pricing.ecallSoftware ?? 5;
   const total = upfront ? capex.softwareUpfront : capex.softwareMonthly;
   if (monBeds > 0 && parts.ecall > 0) {
     const ecAmount = parts.ecall * ec;
-    rows.push({ k: 'software', name: 'Software & services', unit: `${money(mon)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total - ecAmount });
-    rows.push({ k: 'ecsoftware', name: 'E-Call software', unit: `${money(ec)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: ecAmount });
+    rows.push({ k: 'software', name: monName, unit: `${money(mon)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total - ecAmount });
+    rows.push({ k: 'ecsoftware', name: ecName, unit: `${money(ec)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: ecAmount });
   } else if (parts.ecall > 0) {
-    rows.push({ k: 'ecsoftware', name: 'E-Call software', unit: `${money(ec)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total });
+    rows.push({ k: 'ecsoftware', name: ecName, unit: `${money(ec)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total });
   } else {
-    rows.push({ k: 'software', name: 'Software & services', unit: `${money(mon)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total });
+    rows.push({ k: 'software', name: monName, unit: `${money(mon)} per bed, ${upfront ? 'one-time' : 'per month'}`, amount: total });
   }
   return rows;
 }

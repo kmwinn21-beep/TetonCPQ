@@ -1,5 +1,5 @@
 import type { Client } from '@libsql/client';
-import { BUILTIN_DETAILS, GENERIC_SEED, SEED_PRODUCTS } from '@/lib/pricing/catalog';
+import { BUILTIN_DETAILS, GENERIC_SEED, PROPOSAL_NAME_DEFAULTS, SEED_PRODUCTS } from '@/lib/pricing/catalog';
 import { ITEM_CODES, MARKET_SEED } from '@/lib/pricing/markets';
 import { MIGRATIONS } from './migrations';
 
@@ -50,6 +50,16 @@ export async function migrate(db: Client): Promise<void> {
     })),
     'write',
   );
+  // Proposal names of the built-in items: today's wording, where none was ever set (a cleared name is '' and stays).
+  await db
+    .batch(
+      Object.entries(PROPOSAL_NAME_DEFAULTS).map(([sku, n]) => ({
+        sql: 'UPDATE products SET display_name = ?, card_name = ? WHERE sku = ? AND display_name IS NULL AND card_name IS NULL',
+        args: [n.display, n.card ?? '', sku],
+      })),
+      'write',
+    )
+    .catch(() => {});
   // Item details of the built-in items: filled in where a product has none (edits are kept).
   await db.batch(
     Object.entries(BUILTIN_DETAILS).map(([sku, d]) => ({

@@ -1372,4 +1372,16 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `UPDATE products SET name = 'E-Call devices (equipment purchase)', description = 'Devices bought with E-Call, each at its device item’s price (Bluetooth wearable or wall button, Inovonics pendant or pull-cord). This item’s own price isn’t used.' WHERE sku = 'CAPEX-ECALL-DEVICE'`,
     ],
   },
+  {
+    id: 52,
+    name: 'proposal display names',
+    sql: [
+      // The names customers see in proposals: display name (tables, line items) and card name (unit price cards).
+      `ALTER TABLE products ADD COLUMN display_name TEXT`,
+      `ALTER TABLE products ADD COLUMN card_name TEXT`,
+      // Today's proposal wording is filled in after the products are seeded (PROPOSAL_NAME_DEFAULTS, migrate.ts).
+      `INSERT OR IGNORE INTO price_book_settings (key, value) VALUES ('family.mon', 'AI Resident Monitoring & Fall Prevention/Detection')`,
+      `INSERT OR IGNORE INTO price_book_settings (key, value) VALUES ('family.ecall', 'Teton E-Call / Nurse Call')`,
+    ],
+  },
 ];

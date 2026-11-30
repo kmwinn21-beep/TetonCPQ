@@ -3,6 +3,7 @@
  * holds, what a quote version stores (inputs_json), and what toModelInputs()
  * turns into engine inputs. Rates are fractions; money is dollars.
  */
+import type { ProposalNames } from '@/lib/proposal/names';
 import { normalizeCover, type DeviceCover } from './roomTypes';
 import { devicePricesOf, type DevicePrices } from './devicePrices';
 import { applyRoomTypes, type CommonArea, type EcallBilling, type RoomType } from './roomTypes';
@@ -154,6 +155,8 @@ export interface Commercial {
 export type Presentation = 'opex' | 'capex' | 'both';
 
 export interface QuoteDraft {
+  /** Saved versions: the proposal names (price book display/card names, product families) when it was saved. */
+  names?: ProposalNames;
   customerName: string;
   roiCase: RoiCase;
   components: ComponentToggles;
