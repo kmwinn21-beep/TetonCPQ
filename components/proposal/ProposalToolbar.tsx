@@ -8,14 +8,13 @@
 import { QuestionsButton } from './QuestionsPanel';
 import { ShareButton } from '@/components/share/ShareDialog';
 import type { OnePagerInfo } from '@/lib/proposal/onePager';
-import { SegGroup } from '@/components/form/SegGroup';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PagePlanner } from './PagePlanner';
 import { dateLabel } from '@/lib/format';
 import { useProposalText } from './EditableText';
 import { RemovedSheetButton } from './ProposalSections';
+import { ProductsShown, type MixSummary } from './ProductsShown';
 import { CommentsButton } from './Comments';
 import { TemplateMenu } from './TemplateMenu';
 import { useWhatIf } from './WhatIf';
@@ -85,11 +84,10 @@ function useFitRow() {
   return ref;
 }
 
-export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null }) {
+export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null, mix = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null; /** The deal's product mix and the mixes it may show (Products shown). */ mix?: MixSummary | null }) {
   const router = useRouter();
   const fitRow = useFitRow();
   const [open, setOpen] = useState(false);
-  const [pagesOpen, setPagesOpen] = useState(false);
   // Phones: the bar's buttons are folded away until opened.
   // Expanded to start on desktop, collapsed on phones (set before the first paint, without animating).
   const [barOpen, setBarOpen] = useState(false);
@@ -251,45 +249,8 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
               {/* Back to the deal: its inputs, or the results of this version. */}
               <Link href={`/quotes/${quoteId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Inputs</Link>
               <Link href={`/quotes/${quoteId}/results?v=${versionId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Results</Link>
-              {text.editable && (
-                <SegGroup role="group" label="Proposal format" thumbClass="bg-white" className="flex flex-1 sm:flex-none rounded-lg border border-white/30 p-0.5 text-sm">
-                  {(
-                    [
-                      ['standard', 'Standard'],
-                      ['businessCase', 'Business case'],
-                    ] as const
-                  ).map(([f, label]) => {
-                    const on = (text.layout.format ?? 'standard') === f;
-                    return (
-                      <button
-                        key={f}
-                        type="button"
-                        aria-pressed={on}
-                        className={`flex-1 sm:flex-none px-2.5 py-1.5 rounded-md font-medium whitespace-nowrap transition-colors duration-200 ${on ? 'text-teton-ink' : 'text-sidebar-font/80 hover:text-sidebar-font'}`}
-                        onClick={() => {
-                          if (f === 'businessCase') setPagesOpen(false);
-                          text.setLayout((l) => ({ ...l, format: f }));
-                        }}
-                        title={f === 'businessCase' ? 'A cover page and full-page sections, like a business case' : 'The standard proposal'}
-                      >
-                        {label}
-                      </button>
-                    );
-                  })}
-                </SegGroup>
-              )}
-              {text.editable && text.layout.format === 'businessCase' && <TemplateMenu versionId={versionId} />}
-              {text.editable && text.layout.format !== 'businessCase' && (
-                <button
-                  type="button"
-                  aria-expanded={pagesOpen}
-                  className={`px-3 py-2 rounded-lg text-sm font-medium border ${pagesOpen ? 'bg-white text-teton-ink border-white' : 'border-white/30 hover:bg-white/10'}`}
-                  onClick={() => setPagesOpen((o) => !o)}
-                  title="Choose which sections print on which page"
-                >
-                  ▤ Pages{text.layout.pageStarts ? ' · custom' : ''}
-                </button>
-              )}
+              {text.editable && <TemplateMenu versionId={versionId} />}
+              {text.editable && mix && <ProductsShown mix={mix} />}
               <RemovedSheetButton bothPricing={bothPricing} ecallOnly={ecallOnly} onePagers={onePagers} />
               <CommentsButton />
               {text.editable && <ShareButton quoteId={quoteId} versionId={versionId} versionNo={versionNo} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10" />}
@@ -323,7 +284,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
         <p className="w-full text-xs text-sidebar-font/70 flex flex-wrap items-center gap-x-3 gap-y-1 lg:hidden">
           {/* Touch screens have no hover: a shorter hint, and the move / remove controls are always shown there. */}
           <span className="sm:hidden">Tap text to reword it, or a figure to change its inputs.</span>
-          <span className="hidden sm:inline">{text.layout.format === 'businessCase' ? 'Click text to reword it · click a figure to see and change its inputs · hover a page to move or remove it · hover between pages to add one.' : 'Click text to reword it · click a figure to see and change its inputs · hover a section to remove or drag it · hover between sections to add one.'}</span>
+          <span className="hidden sm:inline">Click text to reword it · click a figure to see and change its inputs · hover a page to move or remove it · hover between pages to add one.</span>
           {editCount > 0 && (
             <span>
               {editCount} {editCount === 1 ? 'change' : 'changes'} to this proposal ·{' '}
@@ -365,7 +326,6 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
         )}
       </div>
     </div>
-    {pagesOpen && text.editable && text.layout.format !== 'businessCase' && <PagePlanner onClose={() => setPagesOpen(false)} />}
     {banner}
     </div>
   );

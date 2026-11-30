@@ -7,6 +7,7 @@
  * but not retyped. Edits save for this version a moment after typing stops.
  */
 import { scoped } from '@/lib/proposal/bcCopies';
+import { MixContext } from './mixContext';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fillTemplate, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
@@ -171,9 +172,13 @@ export function serialize(el: HTMLElement): string {
  * Editable text. `d` is the default wording; `v` holds the values for its
  * {tokens}. Without a provider (or when not editable) it renders plain text.
  */
-export function T({ k, d, v, placeholder = 'Add text' }: { k: string; d: string; v?: Record<string, string>; placeholder?: string }) {
-  const { editable, edits, set } = useProposalText();
+export function T({ k: k0, d, v, placeholder = 'Add text', mix: perMix = false }: { k: string; d: string; v?: Record<string, string>; placeholder?: string; /** Worded per product mix: its edits are kept for the mix on screen (an older edit still shows on the deal's own mix). */ mix?: boolean }) {
+  const { editable, edits: edits0, set } = useProposalText();
   const deal = useContext(DealVarsContext);
+  const mixInfo = useContext(MixContext);
+  const k = perMix && mixInfo ? `${k0}@${mixInfo.mix}` : k0;
+  // An edit made before wording was kept per mix belongs to the deal's own mix.
+  const edits = perMix && mixInfo && mixInfo.mix === mixInfo.own && edits0[k] == null && edits0[k0] != null ? { ...edits0, [k]: edits0[k0] } : edits0;
   // Bumped to throw away typing (Escape) by remounting the element.
   const [rev, setRev] = useState(0);
   // A copied section: its own wording, else the original's (live), else the default.

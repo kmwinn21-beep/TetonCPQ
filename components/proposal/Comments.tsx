@@ -70,7 +70,7 @@ function showTarget(page: string | null, block: string | null) {
 
 export function CommentsProvider({ versionId, versionNo, quoteId, prospect = null, children }: { versionId: number; versionNo: number; quoteId: number; /** A prospect on a shared link: their API (by the link's token), and whether they may comment. */ prospect?: { token: string; allowComments: boolean } | null; children: React.ReactNode }) {
   const { layout } = useProposalText();
-  const enabled = prospect ? prospect.allowComments : layout.format === 'businessCase';
+  const enabled = prospect ? prospect.allowComments : true;
   const base = prospect ? `/api/share/${prospect.token}/comments` : `/api/versions/${versionId}/comments`;
   const [threads, setThreads] = useState<CommentThread[]>([]);
   const [people, setPeople] = useState<Person[]>([]);

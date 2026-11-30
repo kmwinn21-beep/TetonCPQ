@@ -306,7 +306,7 @@ function TableOptions({ page, table, name }: { page: string; table: string; name
   const hiddenRows = Object.entries(layout.hiddenRows ?? {}).filter(([k]) => k.startsWith(prefix));
   const hiddenCols = Object.entries(hiddenColsOf(layout)).filter(([k]) => k.startsWith(prefix));
   const press = (sel: string) => el.current?.querySelector<HTMLButtonElement>(sel)?.click();
-  const compactable = layout.format === 'businessCase' && table !== 'site';
+  const compactable = table !== 'site';
   const compact = !!layout.bcCompact?.[table];
   const stripName = (label: string) => label.replace(/\s·\s.*$/, '');
   return (
