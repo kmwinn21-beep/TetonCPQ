@@ -4,7 +4,9 @@
  * The Deals page in the price book's layout: views and groups on the left, the deals in collapsible groups in the
  * middle (scrolling without a scrollbar, with section dots), and a collapsible quick-look panel on the right. Deal and
  * owner show as initials (the owner's name on hover, or tap on phones); a blue bubble on the deal's initials counts
- * comments by others since you last opened it. Phones get chips and cards instead of the side panels.
+ * comments by others since you last opened it. Each deal shows its stage, what's shared with the prospect (overlapping
+ * badges that open on hover) and the prospect's last activity; beside the deals, a panel of prospect activity across
+ * them (Activity, or Active rooms). Phones get chips and cards instead of the side panels, and the activity folds.
  */
 import Link from 'next/link';
 import { useEffect, useMemo, useState } from 'react';
@@ -18,6 +20,8 @@ import { NewDealButton } from '@/components/quote/NewDealButton';
 import { DuplicateDealDialog } from '@/components/quote/DuplicateDeal';
 import { ArchivedToast } from '@/components/quote/ArchivedToast';
 import { REASON_LABELS, REASON_TONE, reasonLabel } from '@/components/quote/archiveReasons';
+import type { DealPulse } from '@/lib/data/dealPulse';
+import { ActivityPanel, LastActivityCell, SharedCell, StageCell, ago, useDealPulse } from './DealActivity';
 
 type Group = 'mine' | 'shared' | 'others';
 const TINTS = ['bg-[#EEEBFB] text-[#6E5BD0]', 'bg-[#E4F4EC] text-[#2F8F5B]', 'bg-[#E6F1FC] text-[#2F78C8]', 'bg-[#F7EEDC] text-[#A7741E]', 'bg-[#FDECE8] text-[#D0563D]', 'bg-[#E0F3F2] text-[#23847E]', 'bg-[#FCE7F0] text-[#B8457A]'];
@@ -44,8 +48,6 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   // Starts collapsed on every visit; picking a deal opens it.
   const [panelOpen, setPanelOpen] = useState(false);
   const [shut, setShut] = useState<Set<Group>>(new Set());
-  // Phones: the summary cards start folded.
-  const [tilesOpen, setTilesOpen] = useState(false);
   const active = deals.filter((d) => !d.archived);
   const archived = deals.filter((d) => d.archived);
   const groupOf = (d: DealSummary): Group => (d.ownerId === userId ? 'mine' : d.myPerms ? 'shared' : 'others');
@@ -60,44 +62,11 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
     .filter((g) => (group === 'all' ? g.deals.length || g.key === 'mine' : g.key === group));
   const selected = deals.find((d) => d.quoteId === sel) ?? null;
   const counts = { mine: active.filter((d) => groupOf(d) === 'mine').length, shared: active.filter((d) => groupOf(d) === 'shared').length, others: active.filter((d) => groupOf(d) === 'others').length };
-  const newTotal = active.reduce((s, d) => s + d.newComments.count, 0);
-  const newDeals = active.filter((d) => d.newComments.count).length;
-  const agreements = active.filter((d) => d.agreementRequested);
+  const { data: pulse, byQuote } = useDealPulse(!archivedView);
+  const mine = useMemo(() => new Set(active.filter((d) => groupOf(d) !== 'others').map((d) => d.quoteId)), [active]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [actOpen, setActOpen] = useState(false);
 
-  const beds = active.reduce((s, d) => s + d.beds, 0);
-  const grid = (
-    <div className={`grid grid-cols-2 lg:grid-cols-4 gap-3 ${phone ? 'pt-3' : 'mt-4 mb-5'}`}>
-      <Tile label="Active deals" value={String(active.length)} note={`${counts.mine} yours · ${counts.shared} shared · ${counts.others} other`} />
-      <Tile label="Beds in play" value={count(beds)} note={`across ${count(active.reduce((s, d) => s + d.communities, 0))} communities`} />
-      <Tile label="New comments" value={String(newTotal)} note={newTotal ? `on ${newDeals} ${newDeals === 1 ? 'deal' : 'deals'}` : 'you’re caught up'} />
-      <Tile label="Agreements requested" value={String(agreements.length)} note={agreements.length ? agreements.map((d) => d.customerName).slice(0, 2).join(', ') : 'none open'} tone={agreements.length ? 'red' : undefined} />
-    </div>
-  );
-  // Phones: the cards fold behind one row (closed to start) that still gives the gist.
-  const tiles = phone ? (
-    <div className="mt-3 mb-4 rounded-[12px] border border-[#ECE8DF] bg-white px-3.5">
-      <button type="button" aria-expanded={tilesOpen} aria-controls="deal-tiles" onClick={() => setTilesOpen((o) => !o)} className="flex w-full min-h-[48px] items-center gap-2 text-left">
-        <svg className={`h-3.5 w-3.5 shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${tilesOpen ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-          <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
-        </svg>
-        <span className="text-[11.5px] font-bold uppercase tracking-[.14em] text-[#3F4753]">At a glance</span>
-        <span className="ml-auto truncate text-[12.5px] text-[#6B7380]">
-          {active.length} active · {count(beds)} beds
-          {newTotal ? ` · ${newTotal} new` : ''}
-          {agreements.length ? <span className="font-semibold text-[#B23A26]"> · {agreements.length} requested</span> : null}
-        </span>
-      </button>
-      <Collapse open={tilesOpen} id="deal-tiles">
-        <div className="pb-3.5">{grid}</div>
-      </Collapse>
-    </div>
-  ) : (
-    grid
-  );
-
-  const body = archivedView ? (
-    <ArchivedTable deals={list} reason={reason} />
-  ) : (
+  const dealGroups = (
     <>
       {groups.map((g) => {
         const open = !shut.has(g.key);
@@ -119,14 +88,14 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
               {g.deals.length === 0 ? (
                 <p className="px-4 py-4 text-[13px] text-[#6B7380]">{g.key === 'mine' ? 'You haven’t created a deal yet. Start one with New deal.' : 'None.'}</p>
               ) : phone ? (
-                <ul>{g.deals.map((d) => <DealCard key={d.dealId} d={d} />)}</ul>
+                <ul>{g.deals.map((d) => <DealCard key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} />)}</ul>
               ) : (
                 <div role="table" aria-label={g.title}>
-                  <div role="row" className="grid grid-cols-[36px_minmax(0,1fr)_64px_80px_96px_56px] gap-3.5 items-center px-4 h-9 border-b border-[#F1EEE7] text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]">
-                    <span /><span>Deal</span><span>Owner</span><span className="text-right">Beds</span><span>Last change</span><span className="text-center">Tasks</span>
+                  <div role="row" className={`grid ${ROW_COLS} gap-2.5 items-center px-3.5 h-9 border-b border-[#F1EEE7] text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]`}>
+                    <span /><span>Deal</span><span>Owner</span><span>Stage</span><span>Shared</span><span>Last activity</span><span className="leading-tight">Last change</span><span className="text-center">Tasks</span>
                   </div>
                   {g.deals.map((d) => (
-                    <DealRow key={d.dealId} d={d} selected={sel === d.quoteId} onSelect={() => (setSel(d.quoteId), setPanelOpen(true))} />
+                    <DealRow key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} selected={sel === d.quoteId} onSelect={() => (setSel(d.quoteId), setPanelOpen(true))} />
                   ))}
                 </div>
               )}
@@ -137,12 +106,36 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
       {!list.length && q && <p className="text-[13px] text-[#6B7380]">No deals match “{q}”.</p>}
     </>
   );
+  // Phones: the activity folds above the deals. Desktop: beside them (hidden while the quick look is open, so the
+  // table keeps its width), its top edge level with the first group's.
+  const liveN = pulse?.rooms.filter((r) => r.live).length ?? 0;
+  const body = archivedView ? (
+    <ArchivedTable deals={list} reason={reason} />
+  ) : phone ? (
+    <>
+      <div className="mb-3.5 rounded-[14px] border border-[#ECE8DF] bg-white overflow-hidden">
+        <button type="button" aria-expanded={actOpen} onClick={() => setActOpen((o) => !o)} className="flex w-full min-h-[48px] items-center gap-2 px-4 text-left">
+          <svg className={`h-3 w-3 shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${actOpen ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M7 4l7 6-7 6z" /></svg>
+          <span className="text-[11px] font-bold uppercase tracking-[.14em] text-[#4E5562]">Prospect activity</span>
+          <span className="ml-auto text-[12px] text-[#6B7380]">{pulse ? `${liveN ? `${liveN} viewing now · ` : ''}${pulse.feed.filter((e) => !e.live).length} recent` : ''}</span>
+        </button>
+        <Collapse open={actOpen}>
+          <ActivityPanel data={pulse} mine={mine} className="!rounded-none !border-x-0 !border-b-0" />
+        </Collapse>
+      </div>
+      {dealGroups}
+    </>
+  ) : (
+    <div className={panelOpen ? '' : 'grid grid-cols-[minmax(0,1fr)_330px] gap-3.5 items-start'}>
+      <div className="min-w-0">{dealGroups}</div>
+      {!panelOpen && <ActivityPanel data={pulse} mine={mine} className="sticky top-0 max-h-[calc(100vh-150px)] overflow-y-auto no-scrollbar" />}
+    </div>
+  );
 
   const header = (
     <div data-nv-sec>
       <h1 className="text-[22px] font-bold tracking-tight">{archivedView ? 'Archived deals' : 'Active deals'}</h1>
-      <p className="text-[13px] text-[#6B7380] mt-0.5">{archivedView ? 'Read-only, with why and when they were archived.' : 'Every proposal, with every version that was saved. Most recently changed first.'}</p>
-      {!archivedView && tiles}
+      <p className="text-[13px] text-[#6B7380] mt-0.5 mb-4">{archivedView ? 'Read-only, with why and when they were archived.' : 'Every proposal, with every version that was saved. Most recently changed first.'}</p>
     </div>
   );
 
@@ -235,15 +228,6 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   );
 }
 
-function Tile({ label, value, note, tone }: { label: string; value: string; note: string; tone?: 'red' }) {
-  return (
-    <div className="rounded-[14px] border border-[#ECE8DF] bg-white px-3.5 py-3">
-      <p className="text-[11.5px] text-[#6B7380]">{label}</p>
-      <b className="block text-[20px] font-bold mt-1.5 tabular-nums">{value}</b>
-      <small className={`block text-[11.5px] mt-0.5 truncate ${tone === 'red' ? 'text-[#B4442C]' : 'text-[#8A919C]'}`}>{note}</small>
-    </div>
-  );
-}
 const NavTile = ({ cls, children }: { cls: string; children: React.ReactNode }) => <span className={`w-6 h-6 rounded-[7px] grid place-items-center text-[10px] font-bold flex-shrink-0 ${cls}`} aria-hidden="true">{children}</span>;
 const Count = ({ dark, children }: { dark?: boolean; children: React.ReactNode }) => <span className={`min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold grid place-items-center ${dark ? 'bg-teton-ink text-white' : 'bg-[#E9E5DC] text-[#4E5562]'}`}>{children}</span>;
 
@@ -312,7 +296,10 @@ const TaskBadge = ({ d }: { d: DealSummary }) => (
   </span>
 );
 
-function DealRow({ d, selected, onSelect }: { d: DealSummary; selected: boolean; onSelect: () => void }) {
+/** Deal, owner, stage, shared, last activity, last change, tasks. */
+const ROW_COLS = 'grid-cols-[32px_minmax(140px,1fr)_46px_100px_96px_minmax(140px,190px)_62px_36px]';
+
+function DealRow({ d, p, now, selected, onSelect }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined; selected: boolean; onSelect: () => void }) {
   return (
     <div
       role="row"
@@ -320,7 +307,7 @@ function DealRow({ d, selected, onSelect }: { d: DealSummary; selected: boolean;
       aria-selected={selected}
       onClick={onSelect}
       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect())}
-      className={`grid grid-cols-[36px_minmax(0,1fr)_64px_80px_96px_56px] gap-3.5 items-center px-4 min-h-[56px] py-2 border-b border-[#F1EEE7] last:border-b-0 cursor-pointer transition-colors ${selected ? 'bg-[#F3F8FE] shadow-[inset_3px_0_0_#3F8CEA]' : 'hover:bg-[#FBFAF7]'}`}
+      className={`grid ${ROW_COLS} gap-2.5 items-center px-3.5 min-h-[56px] py-2 border-b border-[#F1EEE7] last:border-b-0 cursor-pointer transition-colors ${selected ? 'bg-[#F3F8FE] shadow-[inset_3px_0_0_#3F8CEA]' : p?.live ? 'shadow-[inset_3px_0_0_#2F9E62] hover:bg-[#FBFAF7]' : 'hover:bg-[#FBFAF7]'}`}
     >
       <DealAvatar d={d} />
       <span className="min-w-0 flex flex-wrap items-center gap-x-2 gap-y-1">
@@ -330,21 +317,28 @@ function DealRow({ d, selected, onSelect }: { d: DealSummary; selected: boolean;
         {d.agreementRequested && <AgreementPill />}
       </span>
       <span><OwnerBadge name={d.ownerName} /></span>
-      <span className="text-right text-[13px] font-semibold tabular-nums">{count(d.beds)}</span>
+      <StageCell p={p} />
+      <span><SharedCell p={p} /></span>
+      <LastActivityCell p={p} now={now} />
       <span className="text-[12px] text-[#6B7380]">{when(d.updatedAt)}</span>
       <TaskBadge d={d} />
     </div>
   );
 }
 
-function DealCard({ d }: { d: DealSummary }) {
+function DealCard({ d, p, now }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined }) {
   return (
     <li className="relative border-b border-[#F1EEE7] last:border-b-0">
       <Link href={`/quotes/${d.quoteId}`} className="flex items-center gap-3 px-4 py-3 pr-14 active:bg-[#FBFAF7]">
         <DealAvatar d={d} />
         <span className="min-w-0 flex-1">
           <b className="block text-[14px] font-semibold leading-snug">{d.customerName}</b>
-          <small className="block text-[12px] text-[#6B7380] mt-0.5">{count(d.beds)} beds · {when(d.updatedAt)}{d.openTasks ? ` · ${d.openTasks} open ${d.openTasks === 1 ? 'task' : 'tasks'}` : ''}</small>
+          <small className="block text-[12px] text-[#6B7380] mt-0.5">{[p?.stage?.label, when(d.updatedAt), d.openTasks ? `${d.openTasks} open ${d.openTasks === 1 ? 'task' : 'tasks'}` : ''].filter(Boolean).join(' · ')}</small>
+          {p?.live ? (
+            <small className="block text-[12px] font-semibold text-[#23774A] mt-0.5">● Viewing now · {p.live.who}</small>
+          ) : p?.last && now ? (
+            <small className="block text-[12px] text-[#6B7380] mt-0.5 truncate">{ago(p.last.at, now, true)} · {p.last.who} {p.last.text}</small>
+          ) : null}
           {d.agreementRequested && <span className="block mt-1.5"><AgreementPill /></span>}
         </span>
       </Link>

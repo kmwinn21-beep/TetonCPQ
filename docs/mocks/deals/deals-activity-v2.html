@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deals — activity v2</title>
+<style>
+:root{--ink:#15181d;--muted:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--soft:#FBFAF7;--bg:#F7F5F0;--green:#2f9e62;--coral:#e0452b;--blue:#2F78C8;--violet:#6E5BD0;--amber:#b7790c}
+*{box-sizing:border-box}body{margin:0;font:13px/1.4 Inter,system-ui,sans-serif;color:var(--ink);background:#e9e7e2}
+.app{display:grid;grid-template-columns:68px 244px minmax(0,1fr) 44px;min-height:100vh;width:1600px;margin:auto;background:var(--bg)}
+.rail{background:#1c1d1f;display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:22px}
+.rail i{width:20px;height:20px;border-radius:5px;background:#3a3c40;display:block}.rail i.on{background:#55585e;outline:8px solid #2e3033}
+.nav{border-right:1px solid var(--line);padding:22px 14px;background:#F9F8F4}
+.nav h1{font-size:18px;margin:0}.nav small{color:var(--muted)}
+.search{border:1px solid var(--line);background:#fff;border-radius:10px;padding:9px 12px;color:var(--mut2);margin:16px 0 22px}
+.nh{font-size:10.5px;letter-spacing:1.6px;color:var(--mut2);font-weight:700;margin:16px 6px 8px}
+.ni{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;font-size:13.5px}
+.ni.on{background:#fff;border:1px solid var(--line);font-weight:600}
+.ni .ic{width:22px;height:22px;border-radius:6px;background:#EEF0F3;display:grid;place-items:center;font-size:10px;font-weight:700}
+.ni .ct{margin-left:auto;min-width:22px;height:20px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 6px}
+.ni.on .ct{background:var(--ink);color:#fff}
+main{min-width:0}
+.crumb{height:60px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;padding:0 24px;color:var(--muted)}
+.crumb b{color:var(--ink)}
+.btn{background:var(--ink);color:#fff;border-radius:10px;padding:9px 16px;font-weight:600}
+.body{padding:26px 24px}
+.body h2{font-size:22px;margin:0}.body p.l{margin:4px 0 18px;color:var(--muted)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+.sec{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.sh{height:42px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+.sh b{font-size:11px;letter-spacing:1.7px;text-transform:uppercase;color:#4E5562}.sh .c{min-width:22px;height:20px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:600;display:grid;place-items:center}.sh small{color:var(--muted);font-size:12px}
+.row{display:grid;grid-template-columns:30px minmax(140px,1fr) 30px 46px 98px 112px 150px 58px 34px;gap:8px;align-items:center;padding:0 14px;min-height:58px;border-bottom:1px solid var(--line2)}
+.row:last-child{border-bottom:0}
+.row.hd{min-height:36px;font-size:10px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut2)}
+.av{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:11px;font-weight:700}
+.n{font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ow{width:26px;height:26px;border-radius:50%;background:#FCE7F0;color:#B8457A;font-size:9.5px;font-weight:700;display:grid;place-items:center}
+.r{text-align:right}.beds{font-weight:600;text-align:right}
+.lc{font-size:12px;color:var(--muted)}
+.tk{width:24px;height:24px;border-radius:50%;background:#EFEDE8;color:#6B6458;font-size:11px;font-weight:700;display:grid;place-items:center;margin:auto}
+.stage{display:flex;gap:3px;margin-bottom:3px}.stage i{width:15px;height:5px;border-radius:3px;background:#e1e4e8}.stage i.on{background:var(--ink)}
+.sm{font-size:11px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.chip{font-size:10.5px;font-weight:600;border-radius:99px;padding:2px 7px;background:#f1f2f4;color:#4a5058;white-space:nowrap}
+.chip.p{background:#e9f0fc;color:var(--blue)}.chip.rm{background:#efeafc;color:var(--violet)}.chip.s{background:#e3f4ea;color:#23774a}.chip.w{background:#fdf1dc;color:#93620a}
+.la{font-size:12.5px;white-space:nowrap}
+.dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(47,158,98,.18);margin-right:6px;vertical-align:1px}
+.live{color:var(--green);font-weight:600}
+.new{box-shadow:inset 3px 0 0 #2f9e62}
+.hdr-new{color:var(--green)}
+/* panel */
+.panel{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ph{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 10px 0 14px;height:42px;background:var(--soft);border-bottom:1px solid var(--line)}
+.seg{position:relative;display:flex;background:#EFEDE8;border-radius:9px;padding:3px}
+.seg span{position:relative;z-index:1;padding:4px 11px;font-size:12px;font-weight:600;color:var(--muted)}
+.seg span.on{color:var(--ink)}
+.seg .pill{position:absolute;top:3px;bottom:3px;border-radius:7px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.ph small{color:var(--mut2);font-size:11px;display:flex;align-items:center;gap:5px}
+.filters{display:flex;gap:5px;flex-wrap:wrap;padding:10px 14px;border-bottom:1px solid var(--line2)}
+.f{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:3px 9px;color:#4a5058}.f.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.fd{font-size:10px;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut2);font-weight:700;padding:10px 14px 4px}
+.ev{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;padding:8px 14px;align-items:start}
+.ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:13px}
+.ic.v{background:#e9f0fc;color:var(--blue)}.ic.c{background:#efeafc;color:var(--violet)}.ic.s{background:#e3f4ea;color:#23774a}.ic.q{background:#fdf1dc;color:#93620a}.ic.d{background:#fde9e5;color:var(--coral)}
+.ev p{margin:0;font-size:12.5px}.ev small{color:var(--muted);font-size:11px;display:block}
+.ev time{color:var(--mut2);font-size:11px;white-space:nowrap}
+.act{font-size:11px;font-weight:700;color:var(--blue);margin-top:3px;display:inline-block}
+.room{margin:10px 12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.room .nm{font-weight:700;font-size:13.5px}.room .sub{color:var(--muted);font-size:11.5px}
+.faces{display:flex;margin:7px 0 5px}.face{width:24px;height:24px;border-radius:50%;background:#dfe6f3;color:#2f4f86;font-size:10px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;margin-left:-6px}
+.face:first-child{margin-left:0}.face.g{background:#dff1e7;color:#23774a}.face.a{background:#fbeedd;color:#9a650c}
+.where{font-size:11.5px}.where em{font-style:normal;color:var(--muted)}
+.idle{display:inline-block;width:7px;height:7px;border-radius:50%;background:#c3c7cc;margin-right:6px}
+.qrail{border-left:1px solid var(--line);display:flex;justify-content:center;padding-top:16px;background:#fff}
+.qrail span{width:28px;height:28px;border:1px solid var(--line);border-radius:8px;display:grid;place-items:center;color:var(--muted)}
+.align{position:absolute;left:0;right:0;border-top:1.5px dashed #2f9e62}
+.notes{width:1600px;margin:18px auto;background:#fff;border-radius:12px;padding:14px 20px}.notes li{margin:4px 0}
+.rooms-only{width:344px;margin:20px auto}
+</style></head><body>
+
+<div class="app">
+<div class="rail"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+<aside class="nav">
+<h1>Deals</h1><small>18 active · 0 archived</small>
+<div class="search">Search deals...</div>
+<div class="nh">VIEW</div>
+<div class="ni on"><span class="ic">≡</span>Active<span class="ct">18</span></div>
+<div class="ni"><span class="ic">⌫</span>Archived<span class="ct">0</span></div>
+<div class="nh">GROUPS</div>
+<div class="ni"><span class="ic" style="background:#EEEBFB;color:#6E5BD0">Me</span>Your deals<span class="ct">17</span></div>
+<div class="ni"><span class="ic" style="background:#E0F3F2;color:#23847E">⇄</span>Shared with you<span class="ct">0</span></div>
+<div class="ni"><span class="ic" style="background:#FCF1DF;color:#B7790C">◎</span>All deals<span class="ct">1</span></div>
+</aside>
+<main>
+<div class="crumb"><span>Sales / <b>Deals</b></span><span class="btn">New deal</span></div>
+<div class="body">
+<h2>Active deals</h2>
+<p class="l">Every proposal, with every version that was saved. Most recently changed first.</p>
+<div class="cols" style="position:relative">
+<div>
+<section class="sec">
+<div class="sh"><span style="color:var(--mut2)">▾</span><b>Your deals</b><span class="c">17</span><small>you own these</small></div>
+<div class="row hd"><span></span><span>Deal</span><span>Owner</span><span class="r">Beds</span><span class="hdr-new">Stage</span><span class="hdr-new">Shared</span><span class="hdr-new">Last activity</span><span>Last change</span><span style="text-align:center">Tasks</span></div>
+<div class="row new"><span class="av" style="background:#E6F1FC;color:#2F78C8">MG</span><span class="n">Maple Grove Senior Living</span><span class="ow">K</span><span class="beds">312</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="chips"><span class="chip p">Proposal v3</span><span class="chip rm">Room</span></span><span><span class="la live"><span class="dot"></span>Viewing now</span><span class="sm">J. Rivera · Investment page</span></span><span class="lc">Today</span><span class="tk">2</span></div>
+<div class="row new"><span class="av" style="background:#E4F4EC;color:#2F8F5B">SC</span><span class="n">Stage Community</span><span class="ow">K</span><span class="beds">83</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sm">Signatures</span></span><span class="chips"><span class="chip s">Agreement</span></span><span><span class="la live"><span class="dot"></span>Signing now</span><span class="sm">M. Patel · 1 of 2 signed</span></span><span class="lc">Today</span><span class="tk">0</span></div>
+<div class="row"><span class="av" style="background:#FDECE6;color:#C8502F">AG</span><span class="n">Autumn Glen Management</span><span class="ow">K</span><span class="beds">210</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="chips"><span class="chip p">Proposal v5</span></span><span><span class="la">2 h ago</span><span class="sm">S. Kim · asked a question</span></span><span class="lc">Nov 28</span><span class="tk">1</span></div>
+<div class="row"><span class="av" style="background:#EEEBFB;color:#6E5BD0">HV</span><span class="n">Harbor View SL</span><span class="ow">K</span><span class="beds">96</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Teton Review</span></span><span class="chips"><span class="chip p">Proposal v2</span><span class="chip rm">Room</span></span><span><span class="la">Yesterday</span><span class="sm">L. Nguyen · requested agreement</span></span><span class="lc">Nov 27</span><span class="tk">0</span></div>
+<div class="row"><span class="av" style="background:#E0F3F2;color:#23847E">CR</span><span class="n">Cedar Ridge Communities</span><span class="ow">K</span><span class="beds">0</span><span><span class="stage"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="sm">Discovery</span></span><span class="chips"><span class="chip rm">Room only</span></span><span><span class="la live"><span class="dot"></span>Viewing now</span><span class="sm">T. Brooks · floor plans</span></span><span class="lc">Nov 26</span><span class="tk">0</span></div>
+<div class="row"><span class="av" style="background:#FCE7F0;color:#B8457A">PH</span><span class="n">Pine Hollow Living</span><span class="ow">K</span><span class="beds">169</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="chips"><span class="chip p">Proposal v1</span></span><span><span class="la">3 days ago</span><span class="sm">R. Cole · downloaded PDF</span></span><span class="lc">Nov 25</span><span class="tk">0</span></div>
+<div class="row"><span class="av" style="background:#E6F1FC;color:#2F78C8">TC</span><span class="n">Triple Crown SL</span><span class="ow">K</span><span class="beds">1,082</span><span><span class="stage"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sm">Proposal</span></span><span class="chips"><span class="chip">Not shared</span></span><span class="sm">—</span><span class="lc">Nov 24</span><span class="tk">0</span></div>
+<div class="row"><span class="av" style="background:#E4F4EC;color:#2F8F5B">LP</span><span class="n">List Panel SL</span><span class="ow">K</span><span class="beds">1,101</span><span><span class="stage"><i class="on"></i><i></i><i></i><i></i><i></i></span><span class="sm">Discovery</span></span><span class="chips"><span class="chip">Not shared</span></span><span class="sm">—</span><span class="lc">Nov 12</span><span class="tk">0</span></div>
+</section>
+<section class="sec">
+<div class="sh"><span style="color:var(--mut2)">▾</span><b>Shared with you</b><span class="c">1</span><small>you’re a collaborator</small></div>
+<div class="row hd"><span></span><span>Deal</span><span>Owner</span><span class="r">Beds</span><span class="hdr-new">Stage</span><span class="hdr-new">Shared</span><span class="hdr-new">Last activity</span><span>Last change</span><span style="text-align:center">Tasks</span></div>
+<div class="row"><span class="av" style="background:#FCF1DF;color:#B7790C">WB</span><span class="n">Willow Bend Care</span><span class="ow" style="background:#E6F1FC;color:#2F78C8">A</span><span class="beds">140</span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="chips"><span class="chip p">Proposal v4</span></span><span><span class="la">5 h ago</span><span class="sm">D. Hart · opened Scope</span></span><span class="lc">Nov 22</span><span class="tk">0</span></div>
+</section>
+</div>
+
+<aside class="panel">
+<div class="ph"><div class="seg"><span class="pill" style="left:3px;width:68px"></span><span class="on">Activity</span><span>Active rooms <b style="color:var(--green);font-weight:700">3</b></span></div><small><span class="dot" style="margin:0"></span>live</small></div>
+<div class="filters"><span class="f on">All</span><span class="f">Visits</span><span class="f">Clicks</span><span class="f">Comments</span><span class="f">Agreement</span><span class="f">Signatures</span><span class="f">Mine only</span></div>
+<div class="fd">Today</div>
+<div class="ev"><span class="ic s">✍</span><div><p><b>M. Patel</b> signed the agreement</p><small>Stage Community · 1 of 2 signers</small><span class="act">Open signatures →</span></div><time>2 min</time></div>
+<div class="ev"><span class="ic v">👁</span><div><p><b>J. Rivera</b> is viewing the proposal</p><small>Maple Grove · Investment page · 4 min</small></div><time>now</time></div>
+<div class="ev"><span class="ic c">↗</span><div><p><b>T. Brooks</b> opened a floor plan</p><small>Cedar Ridge · deal room · Bldg A</small></div><time>12 min</time></div>
+<div class="ev"><span class="ic q">?</span><div><p><b>S. Kim</b> asked a question</p><small>Autumn Glen · “Can the pull-cords go in the dining room too?”</small><span class="act">Reply →</span></div><time>2 h</time></div>
+<div class="ev"><span class="ic c">⤓</span><div><p><b>D. Wells</b> downloaded the PDF</p><small>Autumn Glen · Proposal v5</small></div><time>3 h</time></div>
+<div class="ev"><span class="ic v">👁</span><div><p><b>D. Hart</b> opened Scope</p><small>Willow Bend · Proposal v4</small></div><time>5 h</time></div>
+<div class="fd">Yesterday</div>
+<div class="ev"><span class="ic d">✉</span><div><p><b>L. Nguyen</b> requested an agreement</p><small>Harbor View SL · Proposal v2</small><span class="act">Start agreement →</span></div><time>Mon</time></div>
+<div class="ev"><span class="ic c">💬</span><div><p><b>A. Lopez</b> commented on Scope</p><small>Maple Grove · “Memory care rooms need 2 wearables”</small></div><time>Mon</time></div>
+<div class="ev"><span class="ic c">▶</span><div><p><b>J. Rivera</b> watched the demo video</p><small>Maple Grove · deal room · 3:12 of 3:40</small></div><time>Mon</time></div>
+</aside>
+<div class="align" style="top:0"></div>
+</div>
+</div>
+</main>
+<div class="qrail"><span>«</span></div>
+</div>
+
+<div class="rooms-only" id="rooms">
+<aside class="panel">
+<div class="ph"><div class="seg"><span class="pill" style="left:74px;width:110px"></span><span>Activity</span><span class="on">Active rooms <b style="color:var(--green);font-weight:700">3</b></span></div><small>last 7 days</small></div>
+<div class="room"><div class="live" style="font-size:11px"><span class="dot"></span>Viewing now</div><div class="nm">Maple Grove Senior Living</div><div class="sub">Proposal v3 + Deal room · Prospect Review</div><div class="faces"><span class="face">JR</span><span class="face g">AL</span></div><div class="where">J. Rivera on <b>Investment</b> <em>· 4 min</em></div></div>
+<div class="room"><div class="live" style="font-size:11px"><span class="dot"></span>Viewing now</div><div class="nm">Stage Community</div><div class="sub">Agreement · Signatures</div><div class="faces"><span class="face a">MP</span></div><div class="where">M. Patel in <b>Agreement</b> <em>· signing</em></div></div>
+<div class="room"><div class="live" style="font-size:11px"><span class="dot"></span>Viewing now</div><div class="nm">Cedar Ridge Communities</div><div class="sub">Deal room only · Discovery</div><div class="faces"><span class="face">TB</span></div><div class="where">T. Brooks opened <b>Floor plan · Bldg A</b></div></div>
+<div class="room"><div style="font-size:11px;color:var(--muted)"><span class="idle"></span>2 h ago</div><div class="nm">Autumn Glen Management</div><div class="sub">Proposal v5 · Prospect Review</div><div class="faces"><span class="face g">SK</span><span class="face">DW</span><span class="face a">+2</span></div><div class="where">4 people · 11 visits this week <span class="chip w">2 questions</span></div></div>
+<div class="room"><div style="font-size:11px;color:var(--muted)"><span class="idle"></span>Yesterday</div><div class="nm">Harbor View SL</div><div class="sub">Proposal v2 + Deal room · Teton Review</div><div class="where">Requested an agreement</div></div>
+</aside>
+</div>
+
+<div class="notes"><b>Changes from v1</b>
+<ul>
+<li><b>One panel, two views:</b> "Activity" (the default) and "Active rooms", switched with a sliding toggle. The Active rooms tab shows how many rooms are live right now. The panel's top edge lines up with the Your deals section (dashed green line).</li>
+<li><b>Header cards removed.</b> The deal sections are the same as today: Your deals, Shared with you, All deals, each collapsible, with the left Groups and View nav unchanged.</li>
+<li><b>Three new columns in each section</b> (green headers): <b>Stage</b> (progress bar and stage name), <b>Shared</b> (proposal version, deal room, agreement, or "Not shared"), and <b>Last activity</b> (when, and who did what). Owner, Beds, Last change and Tasks stay.</li>
+<li>Rows still sort by last change, as today. A green edge marks a deal with a prospect in it right now.</li>
+<li>The quick-look panel on the far right is unchanged. When it's open, the Activity panel folds into a tab so the table keeps its width.</li>
+<li><b>Phone:</b> the panel becomes an "Activity" button at the top that opens it as a sheet. Each deal row shows the stage and last activity under the name.</li>
+</ul></div>
+</body></html>
