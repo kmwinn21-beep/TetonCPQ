@@ -17,6 +17,7 @@ import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
+import { capexDeviceRows, deviceSkus } from '@/lib/proposal/devices';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
 import { MixContext, useMix } from './mixContext';
 import { downloadPagePdf, printPage } from '@/lib/client/pagePdf';
@@ -1629,8 +1630,15 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     // sit in the table (default) or in a strip above it, condensed or expanded (split by community).
     const perRoomOne = hasMon;
     const totalsOut = hasMon && !!layout.bcSiteTotals;
-    const nCols = 3 + (perRoomOne ? 1 : (hasMon ? 1 : 0) + (hasEc ? 1 : 0)) + (totalsOut ? 0 : (hasMon ? 2 : 0) + (hasEc ? 1 : 0));
-    type Cells = { sp?: number; dp?: number; s?: number | null; e?: number | null; dv?: number | null };
+    // E-Call devices by type: a column each (headed with the item's card name), in place of the devices-per-room column.
+    const devSplit = hasEc && !!layout.bcSiteDevices;
+    const devSku = deviceSkus(draft.commercial.ecall);
+    const devCol = { wear: cn(devSku.wear, inov ? 'Pendants' : 'Wearables'), wall: cn(devSku.wall, inov ? 'Pull-cords' : 'Wall buttons') };
+    const nCols = 3 + (perRoomOne ? 1 : (hasMon ? 1 : 0) + (hasEc && !devSplit ? 1 : 0)) + (devSplit ? 2 : 0) + (totalsOut ? 0 : (hasMon ? 2 : 0) + (hasEc ? 1 : 0));
+    type Cells = { sp?: number; dp?: number; s?: number | null; e?: number | null; dv?: number | null; wr?: number | null; wl?: number | null; wpr?: number; lpr?: number; per?: string };
+    const devCell = (n: number | null | undefined, each?: number, per = 'rm') => (
+      <td className="bc-r">{n != null && n > 0 ? <>{count(n)}{each ? <small className="bc-quiet"> ({each}/{per})</small> : null}</> : '–'}</td>
+    );
     const dots = (n: number, co = false) => (
       <>
         <span className={`bc-dots ${co ? 'bc-dots-co' : ''}`} aria-hidden="true">{'●'.repeat(Math.min(n, 6))}</span> {n}
@@ -1655,7 +1663,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         ) : (
           <>
             {hasMon && <td className="bc-r">{r.sp ? dots(r.sp) : '–'}</td>}
-            {hasEc && <td className="bc-r">{r.dp ? dots(r.dp, true) : '–'}</td>}
+            {hasEc && !devSplit && <td className="bc-r">{r.dp ? dots(r.dp, true) : '–'}</td>}
+          </>
+        )}
+        {devSplit && (
+          <>
+            {devCell(r.wr, r.wpr, r.per)}
+            {devCell(r.wl, r.lpr, r.per)}
           </>
         )}
         {!totalsOut && (
@@ -1668,7 +1682,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       </>
     );
     // Totals of what the table lists.
-    const tot = { rooms: 0, s: 0, e: 0, dv: 0 };
+    const tot = { rooms: 0, s: 0, e: 0, dv: 0, wr: 0, wl: 0 };
     // And by community, for the expanded totals strip.
     const siteTot = scopeSites.map((x) => {
       const st = { name: d.perCommunity[x.i]?.name || x.c.name, s: 0, e: 0, dv: 0 };
@@ -1682,6 +1696,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       if (!x.types.length) tot.rooms += x.pend.rooms;
       st.s += x.mon.allowance + x.ca.total;
       st.dv += x.pend.total;
+      tot.wr += x.pend.roomPendants;
+      tot.wl += x.pend.roomWall + x.pend.areaPendants;
       tot.s += st.s;
       tot.e += st.e;
       tot.dv += st.dv;
@@ -1991,6 +2007,16 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     onChange={(v) => setLayout((l) => ({ ...l, bcSiteTotals: v === 'table' ? undefined : v }))}
                   />
                 )}
+                {hasEc && !byComm && (
+                  <ViewSwitch
+                    field="bcSiteDevices"
+                    position="relative"
+                    label="E-Call devices"
+                    options={[['one', 'One column'], ['each', 'Each type']] as const}
+                    value={devSplit ? 'each' : 'one'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteDevices: v === 'each' ? true : undefined }))}
+                  />
+                )}
                 {(byComm ? !!comm?.anyCommonArea || (foldAreas && anyAreas) : anyAreas) && (
                   <ViewSwitch
                     field="bcSiteAreas"
@@ -2027,9 +2053,11 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     ) : (
                       <>
                         {hasMon && <th className="bc-r">Sensors/rm</th>}
-                        {hasEc && <th className="bc-r">{DEV.rm}</th>}
+                        {hasEc && !devSplit && <th className="bc-r">{DEV.rm}</th>}
                       </>
                     )}
+                    {devSplit && <th className="bc-r">{devCol.wear}</th>}
+                    {devSplit && <th className="bc-r">{devCol.wall}</th>}
                     {!totalsOut && hasMon && <th className="bc-hl bc-r">Sensors</th>}
                     {!totalsOut && hasMon && <th className="bc-hl2 bc-r">Edge units</th>}
                     {!totalsOut && hasEc && <th className="bc-hl3 bc-r">{DEV.Many}</th>}
@@ -2058,7 +2086,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                             </td>
                             <td><span className={`bc-care bc-care-${t.care}`}>{careText(t)}</span></td>
                             <td className="bc-r">{count(t.rooms)}</td>
-                            {cells({ sp, dp, s: sp ? typeSensors(t) : null, e: sp ? typeEdges(t) : null, dv: ecHere ? (t.pendants != null ? t.rooms * pendantsPerRoom(t, x.p, ecallDeal) : typeResidents(t)) + t.rooms * wallPerRoom(t, x.p) : null })}
+                            {cells({
+                              sp,
+                              dp,
+                              s: sp ? typeSensors(t) : null,
+                              e: sp ? typeEdges(t) : null,
+                              dv: ecHere ? (t.pendants != null ? t.rooms * pendantsPerRoom(t, x.p, ecallDeal) : typeResidents(t)) + t.rooms * wallPerRoom(t, x.p) : null,
+                              wr: ecHere ? (t.pendants != null ? t.rooms * pendantsPerRoom(t, x.p, ecallDeal) : typeResidents(t)) : null,
+                              wl: ecHere ? t.rooms * wallPerRoom(t, x.p) : null,
+                              wpr: ecHere ? pendantsPerRoom(t, x.p, ecallDeal) : undefined,
+                              lpr: ecHere ? wallPerRoom(t, x.p) : undefined,
+                            })}
                           </tr>
                         );
                       })}
@@ -2067,7 +2105,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                           <td className="bc-m"><T k="bc.site.allBeds" d="All E-Call beds" /></td>
                           <td />
                           <td className="bc-r">{count(x.pend.rooms)}</td>
-                          {cells({ dp: 1, dv: x.pend.roomPendants + x.pend.roomWall })}
+                          {cells({ dp: 1, dv: x.pend.roomPendants + x.pend.roomWall, wr: x.pend.roomPendants, wl: x.pend.roomWall })}
                         </tr>
                       )}
                       {areasShown(x) &&
@@ -2077,7 +2115,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                                 <td className="bc-m"><T k="bc.site.areas" d="Common areas" /></td>
                                 <td>{x.areas.length > 0 && <small>{count(x.areas.length)} area{x.areas.length === 1 ? '' : 's'}</small>}</td>
                                 <td className="bc-r">–</td>
-                                {cells({ s: x.ca.total > 0 ? x.ca.total : null, dv: x.pend.areaPendants > 0 ? x.pend.areaPendants : null })}
+                                {cells({ s: x.ca.total > 0 ? x.ca.total : null, dv: x.pend.areaPendants > 0 ? x.pend.areaPendants : null, wl: x.pend.areaPendants > 0 ? x.pend.areaPendants : null })}
                               </tr>,
                             ]
                           : [
@@ -2092,7 +2130,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                                     <td className="bc-m">{a.name || AREA_KINDS[a.kind]}</td>
                                     <td><span className="bc-care bc-care-common">{careShort ? 'CA' : 'Common'}</span></td>
                                     <td className="bc-r">{count(a.count)}</td>
-                                    {cells({ sp, dp, s: sp ? a.count * sp : null, dv: dp ? a.count * dp : null })}
+                                    {cells({ sp, dp, s: sp ? a.count * sp : null, dv: dp ? a.count * dp : null, wl: dp ? a.count * dp : null, lpr: dp || undefined, per: 'area' })}
                                   </tr>
                                 );
                               }),
@@ -2151,9 +2189,11 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     {perRoomOne ? <td /> : (
                       <>
                         {hasMon && <td />}
-                        {hasEc && <td />}
+                        {hasEc && !devSplit && <td />}
                       </>
                     )}
+                    {devSplit && <td className="bc-r bc-big">{count(tot.wr)}</td>}
+                    {devSplit && <td className="bc-r bc-big">{count(tot.wl)}</td>}
                     {!totalsOut && hasMon && <td className="bc-hl bc-big bc-r">{count(tot.s)}</td>}
                     {!totalsOut && hasMon && <td className="bc-hl2 bc-big bc-r">{count(tot.e)}</td>}
                     {!totalsOut && hasEc && <td className="bc-hl3 bc-big bc-r">{count(tot.dv)}</td>}
@@ -3001,7 +3041,11 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </p>
           </>
         )}
-        {capexShown ? (
+        {capexShown ? (() => {
+          // E-Call devices: one row and card, or one per type (named from each type's price book item).
+          const invDevices = !!layout.bcInvDevices && (capex.ecallDevices ?? 0) > 0;
+          const invCards = capexUnitCards(capex, draft, { splitDevices: invDevices && !!layout.bcInvDevCards });
+          return (
           <Blocks page="scope-capex">
             <B id="overview" label="Overview">
             <div className="relative group/view">
@@ -3018,8 +3062,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
               {layout.bcInvCards === 'units' ? (
                 <>
                   <p className="bc-eyebrow bc-gray"><T k="bc.scope.unitPrices" d="Unit prices" /></p>
-                  <div className="bc-unit-cards">
-                    {capexUnitCards(capex, draft).map((u) => (
+                  <div className={`bc-unit-cards ${invCards.length === 4 ? 'bc-unit-cards-4' : ''}`}>
+                    {invCards.map((u) => (
                       <div className="bc-dark" key={u.k}>
                         <span className="bc-unit-k"><T k={`bc.unit.${u.k}`} d={u.name} /></span>
                         <b><CallOut k={`bc.unit.${u.k}`}><V k={`bc.unit.${u.k}.value`} label={`${u.name} unit price`}>{u.text ?? perUnitText({ minPer: u.min, maxPer: u.max }, (n) => usd(n, { cents: !Number.isInteger(n) }))}</V></CallOut></b>
@@ -3044,7 +3088,18 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
               )}
             </div>
             </B>
-            <B id="costs" label="Equipment purchase">
+            <B
+              id="costs"
+              label="Equipment purchase"
+              view={
+                editable && (capex.ecallDevices ?? 0) > 0 ? (
+                  <>
+                    <ViewSwitch field="bcInvDevices" position="relative mx-0.5" hover="!opacity-100" label="E-Call devices" options={[['one', 'One row'], ['each', 'Each type']] as const} value={invDevices ? 'each' : 'one'} onChange={(v) => setLayout((l) => ({ ...l, bcInvDevices: v === 'each' ? true : undefined }))} />
+                    {invDevices && <ViewSwitch field="bcInvDevCards" position="relative mx-0.5" hover="!opacity-100" label="Unit price cards" options={[['one', 'One device card'], ['each', 'A card per type']] as const} value={layout.bcInvDevCards ? 'each' : 'one'} onChange={(v) => setLayout((l) => ({ ...l, bcInvDevCards: v === 'each' ? true : undefined }))} />}
+                  </>
+                ) : null
+              }
+            >
             <div className="bc-card bc-tbl bc-hrs bc-inv">
               <RTable>
                 <RTbody id="inv" name="The investment">
@@ -3096,7 +3151,15 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       <td className="bc-hl bc-big"><V k={`capex.item.${x.sku}.value`} label={`${x.name} amount`}>{usd(x.total)}</V></td>
                     </tr>
                   ))}
-                  {(capex.ecallDevices ?? 0) > 0 && (
+                  {invDevices && capexDeviceRows(capex).map((r) => (
+                    <tr key={`dev-${r.t}`}>
+                      <td className="bc-m"><T k={`bc.capex.dev.${r.t}`} d={dn(deviceSkus(draft.commercial.ecall)[r.t], r.t === 'wear' ? (inov ? 'Pendants' : 'Wearables') : inov ? 'Pull-cords' : 'Wall buttons')} /><small><T k={`bc.capex.dev.${r.t}.note`} d={r.t === 'wear' ? 'One-time · worn by residents' : 'One-time · in rooms and common areas'} /></small></td>
+                      <td>{perUnitText({ minPer: r.min, maxPer: r.max }, (n) => usd(n))} each</td>
+                      <td>{count(r.qty)}</td>
+                      <td className="bc-hl bc-big"><V k={`capex.dev.${r.t}.value`} label="E-Call devices amount">{usd(r.total)}</V></td>
+                    </tr>
+                  ))}
+                  {!invDevices && (capex.ecallDevices ?? 0) > 0 && (
                     <tr>
                       <td className="bc-m"><T k="bc.capex.ecallDevices" d={dn(SKU.capexEcallDevice, 'E-Call devices')} /><small><T k="bc.capex.ecallDevicesNote" d={`${ecallDeviceNote(capex, draft.commercial.ecall)} · one-time`} /></small></td>
                       <td>{capex.ecallDeviceSplit ? perUnitText({ minPer: Math.min(...[capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : Infinity, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : Infinity]), maxPer: Math.max(capex.ecallDeviceSplit.wear ? capex.ecallDeviceSplit.wearPrice : 0, capex.ecallDeviceSplit.wall ? capex.ecallDeviceSplit.wallPrice : 0) }, (n) => usd(n)) : usd(Math.max(0, Number(capex.pricing.ecallDevice) || 0))} each</td>
@@ -3195,7 +3258,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </B>
             {ecDashBlock()}
           </Blocks>
-        ) : compareOn ? (
+          );
+        })() : compareOn ? (
           compareBlocks()
         ) : (
           <Blocks page="scope">

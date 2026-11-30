@@ -10,4 +10,5 @@
 
 ## Product names (always apply)
 
-- Any new element with a label that refers to a product uses that SKU's **display name** from the price book (`displayName(draft, sku, fallback)` in `lib/proposal/names.ts`), never hard-coded wording. Card-sized labels may use the card name (`cardName`).
+- Any new element with a label that refers to a product uses that SKU's **display name** from the price book (`displayName(draft, sku, fallback)` in `lib/proposal/names.ts`), never hard-coded wording.
+- Card-sized labels (unit price cards) and **table column headers** that refer to a price book SKU use that SKU's **card name** (`cardName(draft, sku, fallback)`, which falls back to the item name).

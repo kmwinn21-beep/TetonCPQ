@@ -107,6 +107,10 @@ export interface ProposalLayout {
   /** ...of those, pages hiding the price book item names under the device rows / the room coverage note. */
   bcOpDevNames?: string[];
   bcOpDevCover?: string[];
+  /** Business case scope table (rooms by type) / equipment purchase table / its unit price cards: a column, row or card per E-Call device type. */
+  bcSiteDevices?: true;
+  bcInvDevices?: true;
+  bcInvDevCards?: true;
   /** Business case pilot page: the 'Measuring pilot success' element in its light style (dark by default). */
   bcPilotMeasure?: 'light';
   /** Business case scope table (Resident Monitoring deals): totals as a strip above the table, condensed or expanded (unset = in the table). */
@@ -295,6 +299,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       return Object.keys(out).length ? out : undefined;
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
+    bcSiteDevices: raw.bcSiteDevices === true ? true : undefined,
+    bcInvDevices: raw.bcInvDevices === true ? true : undefined,
+    bcInvDevCards: raw.bcInvDevCards === true ? true : undefined,
     bcOpDevices: raw.bcOpDevices == null ? undefined : ids(raw.bcOpDevices, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcOpDevNames: raw.bcOpDevNames == null ? undefined : ids(raw.bcOpDevNames, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcOpDevCover: raw.bcOpDevCover == null ? undefined : ids(raw.bcOpDevCover, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
