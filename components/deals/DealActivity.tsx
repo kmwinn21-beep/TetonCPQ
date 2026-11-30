@@ -10,6 +10,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ActiveRoom, BadgeTone, DealPulse, FeedEvent, FeedKind, PulseData, SharedBadge } from '@/lib/data/dealPulse';
 import { SegGroup } from '@/components/form/SegGroup';
 import { OverlappingBadges, type BadgeItem } from './OverlappingBadges';
+import { initials, tint } from './tint';
 
 const FAST_MS = 20_000;
 const STAGE_MS = 180_000;
@@ -157,7 +158,10 @@ function dayOf(at: string, now: string) {
 export function ActivityPanel({ data, mine, className = '' }: { data: PulseData | null; /** Quote ids the person owns or collaborates on. */ mine: Set<number>; className?: string }) {
   const [view, setView] = useState<'activity' | 'rooms'>('activity');
   const [filter, setFilter] = useState<FeedKind | 'all' | 'mine'>('all');
+  const [roomFilter, setRoomFilter] = useState<RoomFilter>('all');
   const liveRooms = data?.rooms.filter((r) => r.live).length ?? 0;
+  const rooms = (data?.rooms ?? []).filter((r) => (roomFilter === 'all' ? true : roomFilter === 'opened' ? r.people.some((p) => p.opened) : roomFilter === 'unopened' ? !r.people.some((p) => p.opened) : roomFilter === 'expiring' ? r.expiringSoon : mine.has(r.quoteId)));
+  const unopened = (data?.rooms ?? []).filter((r) => !r.people.some((p) => p.opened)).length;
   const feed = (data?.feed ?? []).filter((e) => (filter === 'all' ? true : filter === 'mine' ? mine.has(e.quoteId) : e.kind === filter));
   let lastDay = '';
   return (
@@ -183,7 +187,7 @@ export function ActivityPanel({ data, mine, className = '' }: { data: PulseData 
               live
             </>
           ) : (
-            'last 7 days'
+            'shared now'
           )}
         </span>
       </div>
@@ -236,11 +240,25 @@ export function ActivityPanel({ data, mine, className = '' }: { data: PulseData 
           )}
         </div>
       ) : (
-        <div className="py-1 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+        <div className="pb-1 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
           {data.rooms.length === 0 ? (
-            <p className="px-4 py-6 text-[12.5px] text-[#8A919C]">No prospect has opened a proposal or deal room in the last 7 days.</p>
+            <p className="px-4 py-6 text-[12.5px] text-[#8A919C]">No deal rooms are shared right now. Share a proposal or deal room from a deal and it shows here.</p>
           ) : (
-            data.rooms.map((r) => <RoomCard key={r.quoteId} r={r} now={data.now} />)
+            <>
+              <p className="px-3.5 pt-2.5 text-[12px] text-[#6B7380]">
+                <b className="text-teton-ink">{data.rooms.length} {data.rooms.length === 1 ? 'room' : 'rooms'} shared</b>
+                {liveRooms ? ` · ${liveRooms} viewing now` : ''}
+                {unopened ? ` · ${unopened} not opened yet` : ''}
+              </p>
+              <div className="flex flex-wrap gap-1.5 px-3.5 pt-2 pb-2.5 border-b border-[#F1EEE7]" role="group" aria-label="Filter rooms">
+                {ROOM_FILTERS.map(([k, l]) => (
+                  <button key={k} type="button" aria-pressed={roomFilter === k} onClick={() => setRoomFilter(k)} className={`h-[24px] px-2.5 rounded-full border text-[11px] font-semibold transition-colors duration-200 ${roomFilter === k ? 'bg-teton-ink border-teton-ink text-white' : 'border-[#ECE8DF] text-[#4A5058] hover:bg-[#FBFAF7]'}`}>
+                    {l}
+                  </button>
+                ))}
+              </div>
+              {rooms.length ? rooms.map((r) => <RoomCard key={r.quoteId} r={r} now={data.now} />) : <p className="px-4 py-5 text-[12.5px] text-[#8A919C]">No rooms match.</p>}
+            </>
           )}
         </div>
       )}
@@ -248,25 +266,98 @@ export function ActivityPanel({ data, mine, className = '' }: { data: PulseData 
   );
 }
 
+type RoomFilter = 'all' | 'opened' | 'unopened' | 'expiring' | 'mine';
+const ROOM_FILTERS: Array<[RoomFilter, string]> = [
+  ['all', 'All'],
+  ['opened', 'Opened'],
+  ['unopened', 'Not opened'],
+  ['expiring', 'Expiring soon'],
+  ['mine', 'Mine only'],
+];
+
+/** "Dec 19", or "in 2 days" when it's close. */
+function expiry(r: ActiveRoom, now: string) {
+  if (!r.expiresOn) return r.expiryDays ? `${r.expiryDays} days after first visit` : '—';
+  const days = Math.round((Date.parse(`${r.expiresOn}T00:00:00Z`) - Date.parse(`${now.slice(0, 10)}T00:00:00Z`)) / 86400000);
+  if (days <= 0) return 'today';
+  if (days <= 3) return `in ${days} day${days === 1 ? '' : 's'}`;
+  return new Date(`${r.expiresOn}T00:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+}
+/** ago() for inside a sentence: "2 h ago", "yesterday", but "Nov 22" keeps its capital. */
+const agoIn = (at: string, now: string) => {
+  const a = ago(at, now, true);
+  return /^[A-Z][a-z]{2} \d/.test(a) ? a : a.toLowerCase();
+};
+const shortDate = (t: string) => (Number.isFinite(ms(t)) ? new Date(ms(t)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' }) : '');
+
+/** One shared room: owner, status (viewing now / last visit / not opened), people, dates, actions. */
 function RoomCard({ r, now }: { r: ActiveRoom; now: string }) {
-  const FACES = ['bg-[#DFE6F3] text-[#2F4F86]', 'bg-[#DFF1E7] text-[#23774A]', 'bg-[#FBEEDD] text-[#9A650C]'];
+  const [copied, setCopied] = useState(false);
+  const opened = r.people.filter((p) => p.opened).length;
+  const url = typeof window === 'undefined' ? `/p/${r.token}` : `${window.location.origin}/p/${r.token}`;
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 1500);
+    } catch {
+      window.prompt('Copy the link', url);
+    }
+  };
+  // The third action fits the room: resend when nobody's opened it, extend when it's about to close.
+  const third = !opened && r.sentAt ? { label: 'Resend', href: `/quotes/${r.quoteId}?share=1` } : r.expiringSoon ? { label: 'Extend', href: `/quotes/${r.quoteId}?share=1` } : { label: 'Preview room', href: url, blank: true };
+  const btn = 'flex-1 h-[30px] inline-flex items-center justify-center rounded-[8px] border text-[11.5px] font-semibold transition-colors';
+  const meta = 'text-[10px] font-bold uppercase tracking-[.12em] text-[#8A919C]';
   return (
-    <Link href={`/quotes/${r.quoteId}`} className="block mx-3 my-2 rounded-[12px] border border-[#ECE8DF] px-3 py-2.5 hover:bg-[#FBFAF7] transition-colors">
-      <p className={`flex items-center gap-1.5 text-[11px] font-semibold ${r.live ? 'text-[#23774A]' : 'text-[#8A919C]'}`}>
-        {r.live ? <LiveDot /> : <span className="w-[7px] h-[7px] rounded-full bg-[#C3C7CC]" aria-hidden="true" />}
-        {r.live ? 'Viewing now' : ago(r.lastAt, now, true)}
-      </p>
-      <p className="text-[13.5px] font-bold mt-0.5">{r.dealName}</p>
-      <p className="text-[11.5px] text-[#6B7380]">{[r.shared.map((b) => b.label).join(' + '), r.stage].filter(Boolean).join(' · ') || 'Shared'}</p>
-      <span className="flex items-center gap-2 mt-1.5">
-        <span className="flex">
-          {r.people.map((p, i) => (
-            <span key={i} title={p.name} className={`w-6 h-6 rounded-full grid place-items-center text-[9.5px] font-bold ring-2 ring-white ${i ? '-ml-1.5' : ''} ${FACES[i % FACES.length]}`}>{p.initials}</span>
-          ))}
+    <div className="mx-3 my-2.5 rounded-[12px] border border-[#ECE8DF] px-3 py-2.5">
+      <div className="flex items-start justify-between gap-2">
+        <Link href={`/quotes/${r.quoteId}`} className="text-[13.5px] font-bold leading-snug hover:underline">{r.dealName}</Link>
+        <span className="group/ro relative flex-shrink-0">
+          <span className={`w-[26px] h-[26px] rounded-full grid place-items-center text-[9.5px] font-bold ${tint(r.ownerName ?? '?')}`} aria-label={`Owner: ${r.ownerName ?? 'nobody'}`}>{initials(r.ownerName)}</span>
+          <span role="tooltip" className="pointer-events-none absolute right-0 bottom-full mb-1.5 z-20 whitespace-nowrap rounded-[7px] bg-teton-ink px-2.5 py-1.5 text-[11.5px] font-medium text-white opacity-0 transition-opacity duration-150 group-hover/ro:opacity-100">
+            {r.ownerName ?? 'No owner'}
+            <span className="block text-[10.5px] text-[#AEB4BD]">Owner</span>
+          </span>
         </span>
-        <span className="text-[11px] text-[#6B7380]">{r.visitsWeek} visit{r.visitsWeek === 1 ? '' : 's'} this week</span>
-      </span>
-      <p className="text-[11.5px] mt-1 truncate">{r.where}</p>
-    </Link>
+      </div>
+      <p className={`flex items-center gap-1.5 text-[11px] font-semibold mt-0.5 ${r.live ? 'text-[#23774A]' : opened ? 'text-[#8A919C]' : 'text-[#93620A]'}`}>
+        {r.live ? <LiveDot /> : <span className={`w-[7px] h-[7px] rounded-full ${opened ? 'bg-[#C3C7CC]' : 'bg-[#E2A13B]'}`} aria-hidden="true" />}
+        <span className="truncate">
+          {r.live ? `Viewing now · ${r.live.who} on ${r.live.where}` : r.lastVisit ? `Last visit ${agoIn(r.lastVisit.at, now)} · ${r.lastVisit.who}` : r.sentAt ? `Not opened yet · sent ${agoIn(r.sentAt, now)}` : 'Not opened yet'}
+        </span>
+      </p>
+      {r.people.length > 0 && (
+        <div className="flex items-center gap-2 mt-2" title={r.people.map((p) => `${p.full}${p.opened ? '' : ' (not opened)'}`).join(', ')}>
+          <span className="flex">
+            {r.people.slice(0, 4).map((p, i) => (
+              <span key={i} className={`w-6 h-6 rounded-full grid place-items-center text-[9.5px] font-bold ${i ? '-ml-1.5' : ''} ${p.opened ? 'bg-[#DFF1E7] text-[#23774A] ring-2 ring-white' : 'bg-[#F1F2F4] text-[#8A919C] border border-dashed border-[#C9CDD2]'}`}>{p.initials}</span>
+            ))}
+            {r.people.length > 4 && <span className="-ml-1.5 w-6 h-6 rounded-full grid place-items-center text-[9.5px] font-bold bg-[#EFEDE8] text-[#6B6458] ring-2 ring-white">+{r.people.length - 4}</span>}
+          </span>
+          <span className="text-[11.5px] text-[#6B7380]">
+            {r.people.length} {r.people.length === 1 ? 'person' : 'people'} · {opened === r.people.length ? (r.people.length === 1 ? 'opened' : 'all opened') : opened ? `${opened} opened` : 'none opened'}
+          </span>
+        </div>
+      )}
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-0.5 mt-2.5 pt-2.5 border-t border-[#F1EEE7]">
+        <span className={meta}>Shared</span>
+        <span className={meta}>Expires</span>
+        <b className="text-[12px] font-semibold">{shortDate(r.sharedAt)}{r.content === 'room' ? ' · deal room only' : ''}</b>
+        <b className={`text-[12px] font-semibold ${r.expiringSoon ? 'text-[#B4442C]' : ''}`}>{expiry(r, now)}</b>
+        <span className={`${meta} mt-1`}>Visits</span>
+        <span className={`${meta} mt-1`}>Last visit</span>
+        <b className="text-[12px] font-semibold">{r.visitsWeek ? `${r.visitsWeek} this week` : r.lastVisit ? '0 this week' : '—'}</b>
+        <b className="text-[12px] font-semibold">{r.live ? 'Now' : r.lastVisit ? ago(r.lastVisit.at, now, true) : '—'}</b>
+      </div>
+      <div className="flex gap-1.5 mt-2.5">
+        <Link href={`/quotes/${r.quoteId}`} className={`${btn} bg-teton-ink border-teton-ink text-white hover:opacity-90`}>Open deal</Link>
+        {third.blank ? (
+          <a href={third.href} target="_blank" rel="noreferrer" className={`${btn} border-[#ECE8DF] hover:bg-[#FBFAF7]`}>{third.label}</a>
+        ) : (
+          <Link href={third.href} className={`${btn} border-[#ECE8DF] hover:bg-[#FBFAF7]`}>{third.label}</Link>
+        )}
+        <button type="button" onClick={copy} className={`${btn} border-[#ECE8DF] hover:bg-[#FBFAF7]`}>{copied ? 'Copied ✓' : 'Copy link'}</button>
+      </div>
+    </div>
   );
 }

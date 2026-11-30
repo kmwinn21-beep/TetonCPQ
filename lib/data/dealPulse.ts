@@ -40,17 +40,28 @@ export interface DealPulse {
   last: { at: string; who: string; text: string } | null;
   live: { who: string; where: string } | null;
 }
+/** A room shared with the prospect now: a live link (not revoked, not expired), opened or not. */
 export interface ActiveRoom {
   quoteId: number;
   dealName: string;
-  stage: string | null;
-  shared: SharedBadge[];
-  live: boolean;
-  lastAt: string;
-  people: Array<{ name: string; initials: string }>;
-  /** Live: who's where; otherwise the last thing that happened. */
-  where: string;
+  ownerName: string | null;
+  /** Someone on the link right now, and where. */
+  live: { who: string; where: string } | null;
+  lastVisit: { at: string; who: string } | null;
+  /** Everyone it's shared with (opened = has visited). */
+  people: Array<{ name: string; full: string; initials: string; opened: boolean }>;
+  sharedAt: string;
+  /** When it was first emailed (null: the link was copied, not emailed). */
+  sentAt: string | null;
+  /** The last day it opens (null: its clock starts on the first visit). */
+  expiresOn: string | null;
+  expiryDays: number | null;
+  /** Expires within 3 days. */
+  expiringSoon: boolean;
   visitsWeek: number;
+  content: 'both' | 'room';
+  /** The link's token (the rep can copy or preview it). */
+  token: string;
 }
 export interface PulseData {
   deals: DealPulse[];
@@ -101,7 +112,7 @@ const pageTitle = (id: string | null) => {
 };
 
 /** Activity for these deals (the ones the person sees on the page). `withStage` off skips the stage (the costly part). */
-export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quoteId: number; customerName: string }>, opts: { withStage?: boolean } = {}): Promise<PulseData> {
+export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quoteId: number; customerName: string; ownerName?: string | null }>, opts: { withStage?: boolean } = {}): Promise<PulseData> {
   const now = String((await db.execute("SELECT datetime('now') AS t")).rows[0]!.t);
   if (!deals.length) return { deals: [], feed: [], rooms: [], now };
   const ids = deals.map((d) => d.dealId);
@@ -260,35 +271,54 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
   for (const [dealId, list] of live) for (const l of list) push(dealId, { id: `live-${dealId}-${l.who}`, at: l.at, who: l.who, text: 'is viewing now', detail: l.where, kind: 'visits', icon: 'visit', action: null, live: true });
   feed.sort((a, b) => Number(!!b.live) - Number(!!a.live) || b.at.localeCompare(a.at));
 
-  // Rooms a prospect opened in the last 7 days, live first.
-  const week = await q("SELECT deal_id, email, created_at FROM resource_events WHERE deal_id IN (:ids) AND created_at >= datetime('now', '-7 days') AND kind IN ('page', 'open', 'click', 'download', 'time') ORDER BY id");
-  const opened = await q("SELECT l.deal_id, e.email, e.first_opened_at FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id IN (:ids) AND (e.first_opened_at >= datetime('now', '-7 days') OR e.last_seen_at >= datetime('now', '-7 days'))");
+  // Rooms shared now: each deal's live link (not revoked, not past its last day), opened or not. Live first, then the
+  // latest visit, then the ones nobody has opened (newest share first).
+  const linkRows = await q(
+    "SELECT l.id, l.deal_id, l.token, l.content, l.created_at, l.expires_on, l.expiry_days FROM share_links l WHERE l.deal_id IN (:ids) AND l.revoked_at IS NULL AND (l.expiry_days IS NOT NULL OR l.expires_on >= date('now')) AND l.id = (SELECT MAX(id) FROM share_links x WHERE x.deal_id = l.deal_id AND x.revoked_at IS NULL)",
+  );
+  const linkIds = linkRows.map((r) => Number(r.id));
+  const lin = linkIds.map(() => '?').join(',') || 'NULL';
+  const emailsOf = linkIds.length ? (await db.execute({ sql: `SELECT link_id, email, name, emailed_at, first_opened_at, last_seen_at FROM share_link_emails WHERE link_id IN (${lin}) ORDER BY id`, args: linkIds })).rows : [];
+  const evRows = linkIds.length ? (await db.execute({ sql: `SELECT link_id, email, created_at FROM resource_events WHERE link_id IN (${lin}) AND kind IN ('page', 'open', 'click', 'download', 'time') AND created_at >= datetime('now', '-7 days') ORDER BY id`, args: linkIds })).rows : [];
+  const lastEv = linkIds.length ? (await db.execute({ sql: `SELECT link_id, email, MAX(created_at) AS at FROM resource_events WHERE link_id IN (${lin}) GROUP BY link_id, email`, args: linkIds })).rows : [];
+  const soon = new Date(Date.parse(`${now.slice(0, 10)}T00:00:00Z`) + 3 * 86400000).toISOString().slice(0, 10);
   const rooms: ActiveRoom[] = [];
-  for (const d of deals) {
-    const evs = week.filter((x) => Number(x.deal_id) === d.dealId);
-    const ops = opened.filter((x) => Number(x.deal_id) === d.dealId);
-    if (!evs.length && !ops.length) continue;
-    const emails = Array.from(new Set([...evs.map((x) => String(x.email)), ...ops.map((x) => String(x.email))]));
-    const sessions = new Set(evs.map((x) => `${x.email}:${String(x.created_at).slice(0, 13)}`));
-    const l = live.get(d.dealId);
-    const last = lastBy.get(d.dealId);
-    const lastAt = [l?.[0]?.at, last?.at, ...evs.map((x) => String(x.created_at))].filter((x): x is string => !!x).sort().pop() ?? now;
+  for (const r of linkRows) {
+    const dealId = Number(r.deal_id);
+    const d = byDeal.get(dealId)!;
+    const lid = Number(r.id);
+    const em = emailsOf.filter((x) => Number(x.link_id) === lid);
+    // The last visit: the latest of each person's last seen and last event.
+    let lastVisit: { at: string; who: string } | null = null;
+    for (const x of em) for (const at of [x.last_seen_at, x.first_opened_at]) if (at && (!lastVisit || normTime(at) > lastVisit.at)) lastVisit = { at: normTime(at), who: who(dealId, x.email, x.name) };
+    for (const x of lastEv.filter((y) => Number(y.link_id) === lid)) if (x.at && (!lastVisit || normTime(x.at) > lastVisit.at)) lastVisit = { at: normTime(x.at), who: who(dealId, x.email) };
+    const visited = new Set(lastEv.filter((y) => Number(y.link_id) === lid).map((y) => String(y.email).toLowerCase()));
+    const people = em.map((x) => {
+      const full = String(x.name || x.email);
+      return { name: shortName(full), full, initials: initialsOf(full), opened: x.first_opened_at != null || visited.has(String(x.email).toLowerCase()) };
+    });
+    const sessions = new Set(evRows.filter((y) => Number(y.link_id) === lid).map((y) => `${y.email}:${String(y.created_at).slice(0, 13)}`));
+    const l = live.get(dealId)?.[0];
+    const sent = em.map((x) => x.emailed_at).filter(Boolean).map((x) => normTime(x)).sort()[0] ?? null;
+    const expiresOn = r.expiry_days == null ? String(r.expires_on) : null;
     rooms.push({
       quoteId: d.quoteId,
       dealName: d.customerName,
-      stage: stages.get(d.dealId)?.label ?? null,
-      shared: shared.get(d.dealId) ?? [],
-      live: !!l,
-      lastAt,
-      people: emails.slice(0, 4).map((e) => {
-        const n = names.get(`${d.dealId}:${e.toLowerCase()}`) ?? e;
-        return { name: shortName(n), initials: initialsOf(n) };
-      }),
-      where: l ? `${l[0]!.who} on ${l[0]!.where}` : last ? `${last.who} ${last.text}` : `${emails.length} ${emails.length === 1 ? 'person' : 'people'}`,
-      visitsWeek: Math.max(sessions.size, ops.length ? 1 : 0),
+      ownerName: d.ownerName ?? null,
+      live: l ? { who: l.who, where: l.where } : null,
+      lastVisit,
+      people,
+      sharedAt: normTime(r.created_at),
+      sentAt: sent,
+      expiresOn,
+      expiryDays: r.expiry_days == null ? null : Number(r.expiry_days),
+      expiringSoon: !!expiresOn && expiresOn <= soon,
+      visitsWeek: sessions.size,
+      content: String(r.content) === 'room' ? 'room' : 'both',
+      token: String(r.token),
     });
   }
-  rooms.sort((a, b) => Number(b.live) - Number(a.live) || b.lastAt.localeCompare(a.lastAt));
+  rooms.sort((a, b) => Number(!!b.live) - Number(!!a.live) || (b.lastVisit?.at ?? '').localeCompare(a.lastVisit?.at ?? '') || b.sharedAt.localeCompare(a.sharedAt));
 
   return { deals: out, feed: feed.slice(0, 80), rooms, now };
 }

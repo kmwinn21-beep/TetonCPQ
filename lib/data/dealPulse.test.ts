@@ -63,9 +63,31 @@ describe('deals pulse', () => {
     expect(texts).toEqual(expect.arrayContaining(['commented on Scope', 'downloaded the proposal PDF', 'viewed the proposal', 'opened the proposal']));
     expect(p.feed.find((e) => e.kind === 'comments')?.action?.label).toBe('Reply');
     expect(p.feed.find((e) => e.text === 'viewed the proposal')?.detail).toBe('2 pages · last: The investment');
-    // Active rooms: only the deal a prospect opened, live.
-    expect(p.rooms.map((r) => [r.dealName, r.live])).toEqual([['Maple Grove', true]]);
-    expect(p.rooms[0]!.people[0]).toEqual({ name: 'J. Rivera', initials: 'JR' });
+    // Active rooms: the deals with a live link (the quiet one has none), with the owner, who's on it and when.
+    expect(p.rooms.map((r) => r.dealName)).toEqual(['Maple Grove']);
+    const room = p.rooms[0]!;
+    expect(room.live).toEqual({ who: 'J. Rivera', where: 'The investment' });
+    expect(room.ownerName).toBe('Kevin Winn');
+    expect(room.people).toEqual([{ name: 'J. Rivera', full: 'Jane Rivera', initials: 'JR', opened: true }]);
+    expect(room.lastVisit?.who).toBe('J. Rivera');
+    expect(room.visitsWeek).toBe(1);
+    expect(room.token).toBe(l.token);
+    expect(room.expiringSoon).toBe(false);
+  });
+
+  it('lists a room nobody has opened, and drops revoked links', async () => {
+    const d = await createDeal(db, 'Unopened SL', { userId: kw });
+    const v = await saveVersion(db, d.quoteId, 'one');
+    await saveShareLink(db, d.quoteId, { versionId: v.versionId, emails: ['Sam Reed <sam@u.com>'] }, kw);
+    await db.execute({ sql: "UPDATE share_link_emails SET emailed_at = datetime('now', '-3 days') WHERE email = 'sam@u.com'", args: [] });
+    let p = await dealsPulse(db, (await listDeals(db, kw)).filter((x) => !x.archived));
+    const r = p.rooms.find((x) => x.dealName === 'Unopened SL')!;
+    expect([r.live, r.lastVisit, r.people[0]!.opened, !!r.sentAt]).toEqual([null, null, false, true]);
+    // Live first, so the unopened room comes after Maple Grove.
+    expect(p.rooms.map((x) => x.dealName)).toEqual(['Maple Grove', 'Unopened SL']);
+    await db.execute({ sql: "UPDATE share_links SET revoked_at = datetime('now') WHERE deal_id = ?", args: [d.dealId] });
+    p = await dealsPulse(db, (await listDeals(db, kw)).filter((x) => !x.archived));
+    expect(p.rooms.some((x) => x.dealName === 'Unopened SL')).toBe(false);
   });
 
   it('skips the stage on the light refresh', async () => {
