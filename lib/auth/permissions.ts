@@ -65,6 +65,8 @@ export const CAPABILITIES: Capability[] = [
   { key: 'deal.create', group: 'deals', label: 'Create deals', kind: 'flag', defaults: every('on'), shipped: true },
   { key: 'deal.inputs', group: 'deals', label: 'Edit deal inputs', sub: 'Terms, products, pricing, communities', kind: 'reach', defaults: every('collab'), shipped: true },
   { key: 'deal.scope', group: 'deals', label: 'Scope floor plans', sub: 'Scope Mode, room types, common areas', kind: 'reach', defaults: { ...every('collab'), deal_desk: 'all' }, shipped: true },
+  { key: 'deal.approveScope', group: 'deals', label: 'Approve scope', sub: 'Mark scoping complete (their name goes on the scope stamp), or withdraw an approval', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'deal.logSteps', group: 'deals', label: 'Log steps done outside the app', sub: 'Mark the proposal sent, agreement rounds sent or received by email', kind: 'reach', defaults: { rep: 'own', deal_desk: 'all', vp_sales: 'off', ceo: 'off' }, shipped: true },
   { key: 'deal.proposal', group: 'deals', label: 'Format the proposal', sub: 'Wording, layout, business case, templates applied', kind: 'reach', defaults: every('collab'), shipped: true },
   { key: 'deal.versions', group: 'deals', label: 'Save versions, make one active', sub: 'Deleting a version also needs Edit deal inputs', kind: 'reach', defaults: every('collab'), shipped: true },
   { key: 'deal.duplicate', group: 'deals', label: 'Duplicate deals', sub: 'Make a copy they own (also needs Create deals)', kind: 'reach', defaults: every('all'), shipped: true },

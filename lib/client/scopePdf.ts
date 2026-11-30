@@ -5,6 +5,7 @@
  * original (kept as vector, turned upright), a legend band under it, and a
  * summary page at the end. Images become one page each.
  */
+import { stampText } from '@/lib/quote/scopeStamp';
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage, type PDFImage } from 'pdf-lib';
 import { AREA_ABBR, AREA_KINDS, areaSensors, badgeOf, CARE_LABEL, isPriced, markEdges, markOverridden, markResidents, markSensors, roomScope, typeEdges, typeResidents, typeSensors, sensorsPerRoom, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import type { PlanNote } from '@/lib/data/planNotes';
@@ -28,6 +29,33 @@ interface Args {
   areas?: CommonArea[];
   /** What E-Call devices are called on the deal ("pendants" / "pull-cords"); none: no E-Call. */
   devices?: string | null;
+  /** Scope approved: "Scoped and approved by …" on every page. */
+  stamp?: { approvedAt: string; approvedBy: string } | null;
+}
+
+/** The scope stamp: a white box with a green border and seal, its bottom-right corner at (right, bottom). */
+function drawStamp(p: PDFPage, bold: PDFFont, reg: PDFFont, stamp: NonNullable<Args['stamp']>, right: number, bottom: number, fs: number) {
+  const t = stampText(stamp);
+  const l1 = safe(bold, t.line1);
+  const l2 = safe(reg, t.line2);
+  const seal = fs * 2.3;
+  const pad = fs * 0.75;
+  const w = pad + seal + pad * 0.9 + Math.max(bold.widthOfTextAtSize(l1, fs), reg.widthOfTextAtSize(l2, fs * 0.95)) + pad * 1.2;
+  const h = Math.max(seal, fs * 2.5) + pad * 1.4;
+  const x = right - w;
+  const y = bottom;
+  const GREEN = rgb(0.12, 0.42, 0.23);
+  p.drawRectangle({ x, y, width: w, height: h, color: rgb(1, 1, 1), opacity: 0.96, borderColor: GREEN, borderWidth: Math.max(1, fs * 0.16) });
+  const cx = x + pad + seal / 2;
+  const cy = y + h / 2;
+  p.drawCircle({ x: cx, y: cy, size: seal / 2 + fs * 0.22, color: rgb(0.81, 0.91, 0.84) });
+  p.drawCircle({ x: cx, y: cy, size: seal / 2, color: GREEN });
+  const k = seal * 0.22;
+  p.drawLine({ start: { x: cx - k, y: cy }, end: { x: cx - k * 0.2, y: cy - k * 0.8 }, thickness: Math.max(1, fs * 0.22), color: rgb(1, 1, 1) });
+  p.drawLine({ start: { x: cx - k * 0.2, y: cy - k * 0.8 }, end: { x: cx + k * 1.1, y: cy + k * 0.8 }, thickness: Math.max(1, fs * 0.22), color: rgb(1, 1, 1) });
+  const tx = x + pad + seal + pad * 0.9;
+  p.drawText(l1, { x: tx, y: cy + fs * 0.15, size: fs, font: bold, color: INK });
+  p.drawText(l2, { x: tx, y: cy - fs * 1.05, size: fs * 0.95, font: reg, color: GREEN });
 }
 
 const AREA = '#0F7C80';
@@ -256,6 +284,7 @@ export async function scopePdf(a: Args): Promise<Blob> {
       }
       y -= line;
     }
+    if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - pad, pad, Math.max(7.5, Math.min(12, s.w / 60)));
   });
 
   // Summary page.
@@ -291,6 +320,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
   text(a.communityName, M, 20, bold);
   y -= 18;
   text(`${a.planName} · ${new Date().toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`, M, 10, reg, MUTED);
+  if (a.stamp) drawStamp(p, bold, reg, a.stamp, W - M, y - 6, 8.5);
   y -= 22;
 
   // Two cards: sensors (with how many are additional) and Edge units, for the whole community (what gets priced).

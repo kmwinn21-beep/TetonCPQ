@@ -21,7 +21,7 @@ describe('agreement document emails', () => {
       kind: 'responded',
       docs: [
         { name: 'Master Services Agreement', round: null, detail: 'Still with Teton', answered: false },
-        { name: 'Order Form', round: 3, detail: 'Round 3', pill: { text: 'Your turn again', tone: 'turn' }, tally: { accepted: 3, rejected: 1, edits: 1 }, notAccepted: [{ text: 'sixty (60)', note: 'We can do net 45.' }], answered: true },
+        { name: 'Order Form', round: 3, detail: 'Round 3', pill: { text: 'Prospect Review', tone: 'turn' }, tally: { accepted: 3, rejected: 1, edits: 1 }, notAccepted: [{ text: 'sixty (60)', note: 'We can do net 45.' }], answered: true },
       ],
     });
     expect(m.subject).toBe('Teton responded to your Order Form changes');

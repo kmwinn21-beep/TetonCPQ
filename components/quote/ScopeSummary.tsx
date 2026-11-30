@@ -22,6 +22,7 @@ export function ScopeSummary({
   products,
   areas,
   devices,
+  stamp,
 }: {
   planId: number;
   planName: string;
@@ -33,18 +34,19 @@ export function ScopeSummary({
   products: CareProducts;
   areas?: CommonArea[];
   devices?: string | null;
+  stamp?: { approvedAt: string; approvedBy: string } | null;
 }) {
   const [withNotes, setWithNotes] = useState(true);
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading');
   const box = useRef<HTMLDivElement>(null);
-  const key = JSON.stringify([planId, planName, communityName, types, withNotes ? notes : [], withNotes ? tagNotes : [], allowancePct, products, areas, devices]);
+  const key = JSON.stringify([planId, planName, communityName, types, withNotes ? notes : [], withNotes ? tagNotes : [], allowancePct, products, areas, devices, stamp]);
   useEffect(() => {
     let live = true;
     // Typing in a room type redraws once it settles.
     const t = setTimeout(async () => {
       try {
         const { scopeSummaryPdf } = await import('@/lib/client/scopePdf');
-        const blob = await scopeSummaryPdf({ planId, planName, communityName, types, notes: withNotes ? notes : [], tagNotes: withNotes ? tagNotes : [], allowancePct, products, areas, devices });
+        const blob = await scopeSummaryPdf({ planId, planName, communityName, types, notes: withNotes ? notes : [], tagNotes: withNotes ? tagNotes : [], allowancePct, products, areas, devices, stamp });
         const url = URL.createObjectURL(blob);
         try {
           const pdf = await openPdf(url);

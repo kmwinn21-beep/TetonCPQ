@@ -78,8 +78,8 @@ export function StagesEditor({ plan: rawPlan, onChange, compact = false }: { pla
           // Text as typed (not tidied), so spaces survive while typing; tidied on blur.
           const typed = rawPlan.stages?.[id] ?? s;
           return (
-            <li key={id} className={`py-2 ${compact ? 'space-y-1.5' : 'grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-1.5'}`} data-stage={id}>
-              <div className="flex items-start gap-2 min-w-0">
+            <li key={id} className={`py-2 ${compact ? 'space-y-1.5' : 'flex flex-wrap items-center gap-x-4 gap-y-1.5'}`} data-stage={id}>
+              <div className={`flex items-start gap-2 min-w-0 ${compact ? '' : 'flex-1 basis-[14rem]'}`}>
                 <button
                   type="button"
                   className="mt-[3px] -ml-1 w-5 h-5 flex-shrink-0 flex items-center justify-center rounded text-teton-ui-gray hover:bg-teton-off-white hover:text-teton-ink"
@@ -134,18 +134,6 @@ export function StagesEditor({ plan: rawPlan, onChange, compact = false }: { pla
                   </span>
                 )}
                 <span className="text-xs text-teton-dark-gray whitespace-nowrap min-w-[9.5rem]">{weekLabel(sched.stages[i])}</span>
-                {!compact && (() => {
-                  // Where this stage sits in the whole timeline (a mini gantt row).
-                  const lo = Math.min(...sched.stages.map((x) => x.fromWeek));
-                  const hi = Math.max(...sched.stages.map((x) => x.toWeek));
-                  const span = Math.max(1, hi - lo + 1);
-                  const st = sched.stages[i];
-                  return (
-                    <span className="hidden 2xl:block relative w-[150px] h-[14px] rounded-[4px] bg-[#F3F0EA]" title={`${weekLabel(st)} of ${span} weeks`} aria-hidden="true">
-                      <i className="absolute top-[2px] bottom-[2px] rounded-[3px]" style={{ left: `${((st.fromWeek - lo) / span) * 100}%`, width: `${Math.max(3, (st.weeks / span) * 100)}%`, background: stageColor(id, plan.order) }} />
-                    </span>
-                  );
-                })()}
                 <span className="flex items-center">
                   <button type="button" className={iconBtn} disabled={i === 0} onClick={() => onChange(moveStage(plan, id, -1))} aria-label={`Move ${label} earlier`} title="Move earlier">
                     ↑
@@ -165,7 +153,7 @@ export function StagesEditor({ plan: rawPlan, onChange, compact = false }: { pla
                   </button>
                 </span>
               </div>
-              <Collapse open={openIds.has(id)} id={`stage-${id}-desc`} className={compact ? '' : 'col-span-2'}>
+              <Collapse open={openIds.has(id)} id={`stage-${id}-desc`} className={compact ? '' : 'basis-full'}>
                 <div className="pl-[46px] pt-1 pb-1">
                   <label className="eyebrow" htmlFor={`stage-${id}-desc-text`}>Description</label>
                   <textarea

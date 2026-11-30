@@ -91,6 +91,9 @@ export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen,
     </div>
   );
 }
+/** Ask the deal room tile to open the Share dialog. */
+export const OPEN_SHARE = 'teton:open-share';
+export const openShare = () => window.dispatchEvent(new CustomEvent(OPEN_SHARE));
 export const tileLink = 'min-h-[28px] text-[11.5px] font-semibold text-[#1F5FB5] hover:underline';
 
 const HouseIcon = () => (
@@ -108,6 +111,12 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
   const [copied, setCopied] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [editing, setEditing] = useState(false);
+  // The stage stepper's "Share proposal" opens this dialog.
+  useEffect(() => {
+    const on = () => canShare && setSharing(true);
+    window.addEventListener(OPEN_SHARE, on);
+    return () => window.removeEventListener(OPEN_SHARE, on);
+  }, [canShare]);
   const [roomVersion, setRoomVersion] = useState<number | null>(null);
   const load = useCallback(() => {
     void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })

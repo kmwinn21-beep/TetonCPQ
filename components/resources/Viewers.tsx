@@ -70,7 +70,7 @@ export function FloorPlanView({ info, url, allowDownload, onDownload }: { info: 
     setPdf(null);
     setError(null);
     void import('@/lib/client/scopePdf')
-      .then(({ scopePdf }) => scopePdf({ url, mime: info.mime, planId: info.planId, planName: info.name, communityName: info.communityName, types: info.types, allowancePct: info.allowancePct, products: info.products }))
+      .then(({ scopePdf }) => scopePdf({ url, mime: info.mime, planId: info.planId, planName: info.name, communityName: info.communityName, types: info.types, allowancePct: info.allowancePct, products: info.products, stamp: info.stamp }))
       .then((b) => {
         made = URL.createObjectURL(b);
         if (!gone) setPdf(made);

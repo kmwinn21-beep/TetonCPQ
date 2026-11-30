@@ -50,6 +50,8 @@ import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
 import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
+import { DealStages, useDealStage } from './DealStages';
+import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
 
@@ -371,6 +373,29 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   // Bumped when the final PDFs banner marks a document final, so the header's Agreement pill re-reads.
   const [agreementRefresh, setAgreementRefresh] = useState(0);
   const openAgreement = () => router.replace(`/quotes/${initial.quoteId}?agreement=1`, { scroll: false });
+  // The deal's stage: re-read after each save (counts), and when the agreement or signing changes.
+  const [saveCount, setSaveCount] = useState(0);
+  useEffect(() => {
+    if (saveState === 'saved') setSaveCount((n) => n + 1);
+  }, [saveState]);
+  const stage = useDealStage(initial.quoteId, `${saveCount}:${agreementRefresh}:${signing.data?.request?.status ?? ''}`);
+  const [approveOpen, setApproveOpen] = useState(false);
+  const rawApproval = stage.data?.detail.scoping.approval ?? null;
+  const scopeState = useMemo(
+    () => scopeApprovalState(rawApproval, normalizeDraft(values), !!stage.data?.caps.approveScope, () => setApproveOpen(true)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [rawApproval, JSON.stringify(values.communities), values.commercial?.ecall, stage.data?.caps.approveScope],
+  );
+  // The stepper folds away once the header sticks (scrolled down), so the sticky bar stays short.
+  const stuckRef = useRef<HTMLDivElement>(null);
+  const [stuck, setStuck] = useState(false);
+  useEffect(() => {
+    const el = stuckRef.current;
+    if (!el) return;
+    const o = new IntersectionObserver(([e]) => setStuck(!e.isIntersecting), { threshold: 0 });
+    o.observe(el);
+    return () => o.disconnect();
+  }, []);
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
     if (snapshot !== lastSaved.current && !conflicted.current) {
@@ -385,11 +410,13 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
 
   return (
     <FormProvider {...methods}>
+      <ScopeApprovalContext.Provider value={scopeState}>
       <FloorPlansProvider quoteId={initial.quoteId} onScopeChange={(t) => access.versions && setScopePrompt(t)}>
       <ReadOnlyContext.Provider value={!access.inputs}>
       <LineupContext.Provider value={initial.lineup}>
       <InputCommentsProvider quoteId={initial.quoteId} activeVersionId={activeVersion?.id ?? null} activeVersionNo={activeVersion?.versionNo ?? null} draft={!activeVersion || pending.length > 0}>
       <form ref={formRef} onSubmit={(e) => e.preventDefault()} className="max-w-[1600px] mx-auto [&_section[id]]:scroll-mt-[calc(var(--hdr-h,0px)+16px)]" noValidate>
+        <div ref={stuckRef} className="h-px -mb-px" aria-hidden="true" />
         {/* Always in view: the page scrolls behind it. Its height feeds --hdr-h, so the menus and panel stick below it. */}
         <header
           ref={headerRef}
@@ -415,6 +442,10 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </div>
             )}
           </div>
+          {/* The deal's stage, above the buttons (folds away while the header is stuck). */}
+          <Collapse open={!stuck} className="w-full basis-full">
+            <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
+          </Collapse>
           {/* Phones: the buttons scroll sideways (with ‹ › when there are more) instead of widening the page. */}
           <ScrollRow className="w-full sm:w-auto" label="Deal actions">
             <InputCommentsButton />
@@ -644,6 +675,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
           </aside>
         </div>
       </form>
+      <ApproveScopeDialog open={approveOpen} onClose={() => setApproveOpen(false)} quoteId={initial.quoteId} draft={normalizeDraft(values)} saved={saveState === 'saved'} onDone={() => void stage.reload()} />
       </InputCommentsProvider>
       {/* After scoping: save it as a version so the proposal includes it. */}
       {scopePrompt && pending.length > 0 && (
@@ -690,6 +722,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
       </LineupContext.Provider>
       </ReadOnlyContext.Provider>
       </FloorPlansProvider>
+      </ScopeApprovalContext.Provider>
     </FormProvider>
   );
 }

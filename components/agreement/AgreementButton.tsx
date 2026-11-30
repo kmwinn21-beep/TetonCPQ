@@ -46,7 +46,7 @@ export function AgreementButton({ quoteId, dealName, signing, onClosed, refresh 
   const signed = g.view.status === 'signed';
   const tone: TileTone = signed || (docs.length > 0 && finals === docs.length) ? 'green' : mine.length ? 'coral' : started ? 'blue' : 'grey';
   const names = (xs: typeof states) => xs.map((x) => shortName(x.d)).join(' + ');
-  const status = !started ? 'Not started' : signed ? 'Signed' : mine.length ? `Your turn · ${names(mine)}` : theirs.length ? `With the prospect · ${names(theirs)}` : finals === docs.length ? 'Final: ready to sign' : `${finals} of ${docs.length} final`;
+  const status = !started ? 'Not started' : signed ? 'Signed' : mine.length ? `Teton Review · ${names(mine)}` : theirs.length ? `Prospect Review · ${names(theirs)}` : finals === docs.length ? 'Final: ready to sign' : `${finals} of ${docs.length} final`;
   // While signing is underway (or once it's done electronically), its state leads.
   const sp = signingPill(signing ?? null);
   const r = signing?.request;

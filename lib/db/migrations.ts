@@ -1314,4 +1314,41 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_signature_signers ON signature_signers(request_id)`,
     ],
   },
+  {
+    id: 50,
+    name: 'deal stages',
+    sql: [
+      // Scope approved (RevOps / admins): the counts it covers (scope_key; edits that change them void it) and the
+      // table as approved. Withdrawn approvals stay for the history.
+      `CREATE TABLE scope_approvals (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        approved_by INTEGER NOT NULL REFERENCES users(id),
+        approved_at TEXT NOT NULL DEFAULT (datetime('now')),
+        note TEXT,
+        scope_key TEXT NOT NULL,
+        summary TEXT NOT NULL DEFAULT '{}',
+        withdrawn_at TEXT,
+        withdrawn_by INTEGER REFERENCES users(id)
+      )`,
+      `CREATE INDEX idx_scope_approvals ON scope_approvals(deal_id, id)`,
+      // Steps done outside the app and logged by hand (e.g. the proposal emailed directly).
+      `CREATE TABLE deal_stage_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        kind TEXT NOT NULL,
+        note TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_deal_stage_events ON deal_stage_events(deal_id, kind)`,
+      // When the deal first reached each stage (stages only move forward).
+      `CREATE TABLE deal_stage_reached (
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        stage TEXT NOT NULL,
+        reached_at TEXT NOT NULL,
+        PRIMARY KEY (deal_id, stage)
+      )`,
+    ],
+  },
 ];

@@ -26,7 +26,7 @@ let dealId: number;
 let quoteId: number;
 let owner: number;
 let ceo: number;
-const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true };
+const full = { view: true, upload: true, review: true, people: true, finish: true, sign: true, log: true };
 let team: Extract<Actor, { kind: 'team' }>;
 const base = 'https://cpq.test';
 const prospect: Extract<Actor, { kind: 'prospect' }> = { kind: 'prospect', email: 'jordan@maple.test', name: 'Jordan Ortiz', level: 'lead', signatory: true };

@@ -158,7 +158,7 @@ async function docRows(db: Client, dealId: number): Promise<NoticeDoc[]> {
     .map((x) => {
       const s = String(x.status);
       if (String(x.deal) === 'signed') return { name: String(x.name), detail: 'Signed', tone: 'final' as const };
-      return s === 'final' ? { name: String(x.name), detail: 'Final · clean Word file', tone: 'final' as const } : s === 'with_prospect' ? { name: String(x.name), detail: 'Your turn', tone: 'turn' as const } : s === 'with_teton' ? { name: String(x.name), detail: 'With Teton', tone: 'teton' as const } : { name: String(x.name), detail: 'Coming', tone: 'idle' as const };
+      return s === 'final' ? { name: String(x.name), detail: 'Final · clean Word file', tone: 'final' as const } : s === 'with_prospect' ? { name: String(x.name), detail: 'Prospect Review', tone: 'turn' as const } : s === 'with_teton' ? { name: String(x.name), detail: 'Teton Review', tone: 'teton' as const } : { name: String(x.name), detail: 'Coming', tone: 'idle' as const };
     });
 }
 

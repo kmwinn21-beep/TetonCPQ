@@ -363,7 +363,7 @@ async function applyState(db: Client, r: Row, state: EnvelopeState, baseUrl: str
       sql: 'UPDATE signature_signers SET status = ?, viewed_at = COALESCE(viewed_at, ?), signed_at = COALESCE(signed_at, ?) WHERE id = ?',
       args: [next, st.viewedAt ?? (next !== 'waiting' ? sqlNow() : null), next === 'signed' ? st.signedAt ?? sqlNow() : null, Number(s.id)],
     });
-    const actor: Actor = s.side === 'teton' && s.user_id != null ? { kind: 'team', id: Number(s.user_id), name: String(s.name), caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } } : { kind: 'prospect', email: String(s.email), name: String(s.name), level: 'view', signatory: true };
+    const actor: Actor = s.side === 'teton' && s.user_id != null ? { kind: 'team', id: Number(s.user_id), name: String(s.name), caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false } } : { kind: 'prospect', email: String(s.email), name: String(s.name), level: 'view', signatory: true };
     if (next === 'viewed' && was === 'waiting') await agreementLog(db, dealId, 'prospect_view', 'opened the documents to sign', actor);
     if (next === 'signed' && was !== 'signed') await agreementLog(db, dealId, 'sign_signed', s.side === 'teton' ? 'countersigned the agreement for Teton' : 'signed the agreement', actor);
     if (next === 'declined' && was !== 'declined') await agreementLog(db, dealId, 'sign_declined', `declined to sign${state.reason ? `: “${state.reason}”` : ''}`, actor);
@@ -374,7 +374,7 @@ async function applyState(db: Client, r: Row, state: EnvelopeState, baseUrl: str
   if (state.status === 'completed') await complete(db, r, baseUrl);
   else if (state.status !== 'sent') {
     await db.execute({ sql: "UPDATE signature_requests SET status = ?, reason = COALESCE(?, reason), synced_at = datetime('now') WHERE id = ?", args: [state.status, state.reason, requestId] });
-    if (state.status === 'expired') await agreementLog(db, dealId, 'sign_expired', 'The signing request expired', { kind: 'team', id: Number(r.created_by ?? 0), name: 'Teton Agreements', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } });
+    if (state.status === 'expired') await agreementLog(db, dealId, 'sign_expired', 'The signing request expired', { kind: 'team', id: Number(r.created_by ?? 0), name: 'Teton Agreements', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false } });
   } else await db.execute({ sql: "UPDATE signature_requests SET synced_at = datetime('now') WHERE id = ?", args: [requestId] });
 }
 
@@ -382,7 +382,7 @@ async function tellCountersigner(db: Client, r: Row, signers: Row[], baseUrl: st
   const dealId = Number(r.deal_id);
   const t = signers.find((s) => s.side === 'teton');
   if (!t || t.user_id == null) return;
-  const ev = await agreementLog(db, dealId, 'sign_turn', `${listOf(signers.filter((s) => s.side === 'prospect').map((s) => String(s.name)))} signed: Teton countersigns next`, { kind: 'team', id: Number(t.user_id), name: 'Teton Agreements', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } });
+  const ev = await agreementLog(db, dealId, 'sign_turn', `${listOf(signers.filter((s) => s.side === 'prospect').map((s) => String(s.name)))} signed: Teton countersigns next`, { kind: 'team', id: Number(t.user_id), name: 'Teton Agreements', caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false } });
   if (ev) await db.execute({ sql: "INSERT OR IGNORE INTO user_notifications (user_id, deal_id, kind, task_id, step) VALUES (?, ?, 'agreement_event', ?, 0)", args: [Number(t.user_id), dealId, ev] });
   const q = (await db.execute({ sql: 'SELECT id FROM quotes WHERE deal_id = ? ORDER BY id LIMIT 1', args: [dealId] })).rows[0];
   const c = await linkCtx(db, dealId);
@@ -418,7 +418,7 @@ async function complete(db: Client, r: Row, baseUrl: string) {
   // Everyone with agreement access (and the signers) hears it's signed.
   const { notifySigned } = await import('@/lib/agreement/notify');
   const cs = signers.find((s) => s.side === 'teton');
-  await notifySigned(db, dealId, baseUrl, { kind: 'team', id: Number(cs?.user_id ?? r.created_by ?? 0), name: String(cs?.name ?? 'Teton'), caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false } }).catch((e) => console.error('[esign] signed email', e));
+  await notifySigned(db, dealId, baseUrl, { kind: 'team', id: Number(cs?.user_id ?? r.created_by ?? 0), name: String(cs?.name ?? 'Teton'), caps: { view: true, upload: false, review: false, people: false, finish: false, sign: false, log: false } }).catch((e) => console.error('[esign] signed email', e));
 }
 
 // ---------------------------------------------------------------- the rep's actions
