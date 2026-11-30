@@ -7,3 +7,7 @@
 - **Every toggle animates.** Switches slide their knob (`transition-transform duration-200`); button groups use `SegGroup` (`components/form/SegGroup.tsx`), whose selection pill slides to the chosen option.
 - Respect `prefers-reduced-motion` (Tailwind `motion-reduce:` or a media query).
 - Mobile matters: check new UI at phone width (no sideways scroll, comfortable tap targets).
+
+## Product names (always apply)
+
+- Any new element with a label that refers to a product uses that SKU's **display name** from the price book (`displayName(draft, sku, fallback)` in `lib/proposal/names.ts`), never hard-coded wording. Card-sized labels may use the card name (`cardName`).
