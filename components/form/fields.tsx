@@ -246,6 +246,11 @@ export function SheetOrCollapse({ open, onClose, id, title, subtitle, headerExtr
   );
 }
 
+/** Sections inside are always open: no chevron, nothing to collapse (the deal page's single-section tabs). */
+export const SectionFixedContext = createContext(false);
+/** False while the section's tab isn't the one showing (always-open sections use it in place of open/closed). */
+export const PaneVisibleContext = createContext(true);
+
 export function Section({
   id,
   title,
@@ -270,6 +275,7 @@ export function Section({
   const { isOpen, setOpen, openOnly } = useSections();
   const readOnly = useContext(ReadOnlyContext);
   const extra = useContext(SectionExtraContext);
+  const fixed = useContext(SectionFixedContext);
   const open = isOpen(id);
   const bodyId = `${id}-body`;
   // Phones: the contents slide up in a sheet (they stay mounted in the page either way, so fields keep validating).
@@ -277,6 +283,31 @@ export function Section({
   const toggle = () => (open ? setOpen(id, false) : phone ? openOnly(id) : setOpen(id, true));
   // In the page, a phone's section always looks closed (its contents are in the sheet).
   const inlineOpen = open && !phone;
+  if (fixed) {
+    const body = readOnly && !interactive ? <fieldset disabled className="px-4 sm:px-5 py-4 min-w-0">{children}</fieldset> : (
+      <div className="px-4 sm:px-5 py-4">
+        {reset && <div className="-mt-1 mb-3">{reset}</div>}
+        {children}
+      </div>
+    );
+    return (
+      <section id={id} data-title={title} className="scroll-mt-4 rounded-[14px] border border-[#ECE8DF] bg-white">
+        <div className="flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 min-h-[56px] bg-[#FBFAF7] border-b border-[#ECE8DF] rounded-t-[14px]">
+          <div className="flex-1 min-w-0 sm:min-w-[14rem]">
+            <h2 className="text-[14px] font-semibold text-teton-ink">{title}</h2>
+            {(summary || description) && <p className="text-[12.5px] text-[#6B7380] mt-0.5 line-clamp-2">{summary || description}</p>}
+          </div>
+          {((aside && !readOnly) || extra) && (
+            <div className="flex items-stretch justify-end gap-1.5 flex-shrink-0">
+              {aside && !readOnly && aside}
+              {extra?.(id, title)}
+            </div>
+          )}
+        </div>
+        {body}
+      </section>
+    );
+  }
   return (
     <section id={id} data-title={title} className="scroll-mt-4 rounded-[14px] border border-[#ECE8DF] bg-white overflow-hidden">
       <div className={`flex flex-wrap items-center justify-between gap-3 px-4 sm:px-5 py-3 min-h-[56px] bg-[#FBFAF7] transition-colors duration-300 ${inlineOpen ? 'border-b border-[#ECE8DF]' : ''}`}>

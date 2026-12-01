@@ -1482,3 +1482,7 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 @keyframes skeletonIn { from { opacity: 0; } to { opacity: 1; } }
 .skeleton-in { opacity: 0; animation: skeletonIn .25s ease-out .15s forwards; }
 @media (prefers-reduced-motion: reduce) { .skeleton-in { animation: none; opacity: 1; } }
+
+/* The deal page's input tabs: the chosen tab's contents rise in. */
+.tab-pane-in:not([hidden]) { animation: fadeUp .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .tab-pane-in { animation: none !important; } }

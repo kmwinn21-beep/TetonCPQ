@@ -27,7 +27,7 @@ function Avatar({ id, initials, className = '' }: { id: number; initials: string
 
 function Tick({ on, onChange, label, children }: { on: boolean; onChange: (v: boolean) => void; label: string; children?: React.ReactNode }) {
   return (
-    <label className="flex items-start gap-2.5 cursor-pointer select-none">
+    <label className="relative flex items-start gap-2.5 cursor-pointer select-none">
       <input type="checkbox" className="peer sr-only" checked={on} onChange={(e) => onChange(e.target.checked)} aria-label={label} />
       <span aria-hidden="true" className="mt-0.5 relative w-[18px] h-[18px] flex-shrink-0 rounded-[5px] border-[1.5px] border-teton-pale-gray bg-white transition-colors duration-200 peer-checked:bg-teton-near-black peer-checked:border-teton-near-black peer-focus-visible:ring-2 peer-focus-visible:ring-brand-accent after:absolute after:left-[5px] after:top-[1.5px] after:w-[5px] after:h-[9px] after:border-white after:border-r-2 after:border-b-2 after:rotate-45 after:opacity-0 peer-checked:after:opacity-100" />
       <span className="min-w-0">{children ?? label}</span>

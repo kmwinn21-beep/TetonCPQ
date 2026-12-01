@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal page — card header v2</title>
+<style>
+:root{--ink:#15181d;--mut:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--bg:#F6F4F0;--blue:#2F78C8;--green:#2f9e62}
+*{box-sizing:border-box}
+body{margin:0;font:13.5px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.variant{display:flex;min-height:0}
+.rail{width:68px;background:#1c1d1f;flex:none}
+.rail i{display:block;width:22px;height:22px;border-radius:6px;background:#3a3c40;margin:20px auto}
+main{flex:1;min-width:0;padding-bottom:20px}
+.label{max-width:1372px;margin:0 0 0 68px;padding:22px 24px 6px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E}
+.top{padding:18px 24px 0}
+.back{font-size:12px;color:var(--mut2)}
+.titlerow{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:4px}
+.titlerow h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.3px}
+.titlerow .sub{font-size:13px;color:var(--mut);margin-top:3px}
+.sp{flex:1}
+.btn{border:1px solid #D5D9DE;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:9px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+/* ===== stage row (thin) ===== */
+.stage{margin:14px 24px 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 14px;display:flex;align-items:center;gap:16px}
+.stage .nm{display:flex;align-items:center;gap:8px;flex:none}
+.stage .nm b{font-size:14px}
+.trk{flex:1;display:flex;align-items:center;min-width:0}
+.st{display:flex;align-items:center;gap:7px;flex:none;font-size:12px;font-weight:600;color:var(--mut2);white-space:nowrap}
+.st .d{width:18px;height:18px;border-radius:99px;border:2px solid #D5D1C7;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--mut2);background:#fff}
+.st.done{color:#2f5d43}.st.done .d{background:var(--green);border-color:var(--green);color:#fff}
+.st.cur{color:var(--ink)}.st.cur .d{background:var(--ink);border-color:var(--ink);color:#fff}
+.st small{font-weight:500;color:var(--mut2)}
+.bar{flex:1;height:3px;border-radius:99px;background:#ECE8DF;margin:0 10px;min-width:18px}
+.bar.done{background:var(--green)}.bar.half{background:linear-gradient(90deg,var(--ink) 50%,#ECE8DF 50%)}
+.nxt{flex:none;display:flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--line2);font-size:12.5px}
+.nxt span{color:#7A4B00}.nxt b{color:var(--ink)}
+/* ===== card row ===== */
+.cards{display:grid;grid-template-columns:minmax(0,3.1fr) minmax(0,5.6fr) minmax(0,3.3fr);gap:12px;padding:12px 24px 0;align-items:stretch}
+.c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;min-width:0;transition:box-shadow .2s,transform .2s}
+.c:hover{box-shadow:0 6px 18px rgba(21,24,29,.07);transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.c{transition:none}.c:hover{transform:none}}
+.eb{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2)}
+.eb .ic{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;letter-spacing:0}
+.eb .r{margin-left:auto;letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:600;color:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.p-amber{background:#FFF4D6;color:#8A5A00}.p-green{background:#E3F4EA;color:#23774A}.p-blue{background:#E9F0FC;color:var(--blue)}.p-grey{background:#F1EEE8;color:#4E5562}
+.sec{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);margin:12px 0 6px}
+/* deal details */
+.cust{display:flex;gap:11px;align-items:center;margin-top:10px}
+.logo{width:40px;height:40px;border-radius:12px;background:#E9F0FC;color:#24589A;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.cust b{font-size:15px;display:block;line-height:1.2}.cust span{font-size:12px;color:var(--mut)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px;font-size:12.5px}
+.facts > div > span{color:var(--mut);display:block;font-size:11px}
+.facts b{font-weight:700}
+.chipv{display:inline-flex;align-items:center;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;margin-top:2px}
+.sig{display:flex;flex-wrap:wrap;gap:6px}
+.sgp{display:inline-flex;align-items:center;gap:7px;border:1px solid #E4E0D6;border-radius:99px;padding:3px 10px 3px 3px;font-size:12px;background:#FBFAF7}
+.sgp i{width:22px;height:22px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#3A506B}
+.sgp b{font-weight:700}.sgp em{font-style:normal;color:var(--mut)}
+.sgp.add{background:#fff;border-style:dashed;color:var(--mut);padding:3px 10px;font-weight:600}
+.team{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:12px;font-size:12px;color:var(--mut)}
+.av{display:inline-flex}.av b{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:9.5px;color:#fff;border:2px solid #fff;margin-left:-6px}
+.av b:first-child{margin-left:0}
+/* products */
+.val{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:10px}
+.val .big{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.val .big small{font-size:12.5px;font-weight:600;color:var(--mut);letter-spacing:0}
+.val .rec{font-size:12.5px;color:#4a5058;padding-bottom:2px}
+.split{display:flex;height:8px;border-radius:99px;overflow:hidden;gap:2px;margin-top:10px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.legend b{color:var(--ink);font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
+th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:700;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+th.r,td.r{text-align:right}
+td.nm{white-space:normal}
+td.nm b{font-weight:700}
+.bill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.b-m{background:#E9F0FC;color:#2F78C8}.b-o{background:#F1EEE8;color:#4E5562}
+.mo{color:var(--mut2)}
+.note{display:block;font-size:10.5px;color:var(--mut2);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:10px}
+/* scope */
+.sc-hd{display:flex;align-items:center;gap:8px;margin-top:10px}
+.sc-hd .big{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.stat div{background:#FBFAF7;border:1px solid var(--line2);border-radius:10px;padding:6px 9px}
+.stat b{display:block;font-size:16px;font-weight:800}.stat span{font-size:11px;color:var(--mut)}
+.prog{margin-top:10px;font-size:12px;color:var(--mut)}
+.prog .pb{height:6px;border-radius:99px;background:#ECE8DF;overflow:hidden;margin-top:5px}.prog .pb i{display:block;height:100%;background:var(--green)}
+.cert{margin-top:10px;display:flex;align-items:center;gap:9px;border:1.5px dashed #E2A23B;background:#FFFAEE;border-radius:12px;padding:8px 10px;font-size:12px;color:#7A4B00}
+.cert b{display:block;color:#5c3a00;font-size:12.5px}
+.cert.ok{border:1px solid #BFE3CC;background:#F2FAF5;color:#23774A}.cert.ok b{color:#1d5f3b}
+.seal{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;flex:none;font-size:14px;font-weight:800}
+.empty{margin-top:10px;flex:1;border:1.5px dashed #E4C98F;background:repeating-linear-gradient(135deg,#FFFBF2 0 10px,#FFF7E8 10px 20px);border-radius:12px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:#7A4B00;font-size:12.5px}
+.empty .ico{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid #F3DFB3;display:grid;place-items:center;font-size:18px}
+.empty b{color:#5c3a00;font-size:13.5px}
+/* unsaved + today */
+.unsaved{margin:12px 24px 0;display:flex;align-items:center;gap:10px;background:#FFFBD9;border:1px solid #F2E6A0;border-radius:12px;padding:8px 12px;font-size:13px}
+.unsaved .dot{width:8px;height:8px;border-radius:99px;background:#E2A23B}
+.link{font-size:12px;font-weight:700;color:var(--blue)}
+.today{margin-top:8px;border-top:1px solid var(--line);position:relative;max-height:250px;overflow:hidden}
+.today img{display:block;width:100%;height:auto;opacity:.55}
+.today:after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,var(--bg))}
+.today .tag{position:absolute;right:24px;top:10px;background:rgba(21,24,29,.75);color:#fff;font-size:11px;font-weight:600;border-radius:99px;padding:3px 10px;z-index:1}
+/* scope states strip */
+.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:6px 24px 30px}
+.states .cap{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px}
+/* phone */
+@media (max-width:767px){
+  .rail{display:none}.label{margin:0;padding:16px 14px 4px}.top{padding:12px 14px 0}.titlerow h1{font-size:21px}
+  .btns .hide{display:none}
+  .stage{margin:10px 14px 0;flex-wrap:wrap;gap:8px 10px}
+  .trk{flex:1}.st:not(.cur){font-size:0;gap:0}.st small,.st .pill{display:none}.bar{margin:0 4px}
+  .nxt{flex-basis:100%;border-left:0;border-top:1px solid var(--line2);padding:8px 0 0;justify-content:space-between}
+  .cards{align-items:flex-start}
+  .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 14px 4px;gap:10px;scrollbar-width:none}
+  .cards::-webkit-scrollbar{display:none}
+  .c{flex:0 0 88%;scroll-snap-align:start}
+  .unsaved{margin:10px 14px 0}.today{display:none}
+  .states{grid-template-columns:1fr;padding:6px 14px 24px}
+}
+.notes{max-width:1100px;margin:10px auto 30px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:13px}
+.notes li{margin:5px 0}
+</style></head><body>
+
+<!-- ============== shared pieces (stamped into both variants by the script) ============== -->
+<template id="head">
+  <div class="top">
+    <div class="back">← Deals</div>
+    <div class="titlerow">
+      <div><h1>Triple Crown SL</h1><div class="sub">Draft v3 · All changes saved</div></div>
+      <span class="sp"></span>
+      <div class="btns">
+        <span class="btn hide">💬 Comments</span>
+        <span class="btn hide">View results</span>
+        <span class="btn hide">View proposal</span>
+        <span class="btn hide">🔒 Internal Cost Analysis</span>
+        <span class="btn">View changes (12)</span>
+        <span class="btn dark">Save version</span>
+        <span class="btn">⋮</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="stage">
+  <div class="stage">
+    <div class="nm"><span class="eb" style="letter-spacing:1.2px">Stage</span></div>
+    <div class="trk">
+      <span class="st done"><span class="d">✓</span>Quote <small>Nov 12</small></span><span class="bar done"></span>
+      <span class="st cur"><span class="d">2</span>Scoping <span class="pill p-blue">Teton Review</span> <small>1 day</small></span><span class="bar half"></span>
+      <span class="st"><span class="d">3</span>Proposal</span><span class="bar"></span>
+      <span class="st"><span class="d">4</span>Agreement</span><span class="bar"></span>
+      <span class="st"><span class="d">5</span>Closed Won</span>
+    </div>
+    <div class="nxt"><span>⚠ <b>Next:</b> re-approve the scope</span><span class="btn sm dark">Approve scope</span></div>
+  </div>
+</template>
+
+<template id="cards">
+  <div class="cards">
+    <!-- Deal details -->
+    <div class="c">
+      <div class="eb"><span class="ic" style="background:#F1EEE8;color:#4E5562">▤</span>Deal details<span class="r">Edit</span></div>
+      <div class="cust"><div class="logo">TC</div><div><b>Triple Crown SL</b><span>Houston, TX · US market · HubSpot ↗</span></div></div>
+      <div class="facts">
+        <div><span>Proposal shows</span><span class="chipv" style="background:#E9F0FC;color:#2F78C8">Subscription</span></div>
+        <div><span>ROI case</span><span class="chipv" style="background:#FFF4D6;color:#8A5A00">Target</span></div>
+        <div><span>Communities</span><b>12</b> · 1,082 beds</div>
+        <div><span>Term</span><b>36 mo</b> · pilot 3 mo</div>
+      </div>
+      <div class="sec">Signatories</div>
+      <div class="sig">
+        <span class="sgp"><i>JB</i><b>Jordan Blake</b><em>CEO</em></span>
+        <span class="sgp"><i style="background:#6E5BD0">PS</i><b>Priya Shah</b><em>CFO</em></span>
+        <span class="sgp add">+ Signatory</span>
+      </div>
+      <div class="team"><span class="av"><b style="background:var(--ink)">KW</b><b style="background:#3A506B">DL</b><b style="background:#6E5BD0">MR</b></span>Kevin (owner) + 2 collaborators</div>
+    </div>
+
+    <!-- Products (with the contract value) -->
+    <div class="c">
+      <div class="eb"><span class="ic" style="background:#EFEAFC;color:#6E5BD0">▦</span>Products on this proposal<span class="r">Pricing →</span></div>
+      <div class="val">
+        <div class="big">$4,596,879 <small>over the pilot and term</small></div>
+        <div class="rec">$116K / month recurring · $449K one-time</div>
+      </div>
+      <div class="split"><i style="flex:90.2;background:#3F8CEA"></i><i style="flex:9.8;background:#F2A93B"></i></div>
+      <div class="legend"><span><i style="background:#3F8CEA"></i>Recurring <b>$4.15M</b> · 90%</span><span><i style="background:#F2A93B"></i>One-time <b>$449K</b> · 10%</span></div>
+      <table>
+        <tr><th>Product</th><th>Billing</th><th class="r">Bldgs</th><th class="r">Qty</th><th class="r">Unit price</th></tr>
+        <tr><td class="nm"><b>Teton subscription</b></td><td><span class="bill b-m">Monthly</span></td><td class="r">12</td><td class="r">1,082</td><td class="r">$89–$123.50<span class="mo"> / mo</span><span class="note">pilot and term rates</span></td></tr>
+        <tr><td class="nm"><b>E-Call (Bluetooth)</b></td><td><span class="bill b-m">Monthly</span></td><td class="r">11</td><td class="r">983</td><td class="r">$10<span class="mo"> / mo</span></td></tr>
+        <tr><td class="nm"><b>Installation &amp; implementation</b></td><td><span class="bill b-o">One-time</span></td><td class="r">12</td><td class="r">1,082</td><td class="r">$400–$520<span class="note">pilot sites credited</span></td></tr>
+      </table>
+      <div class="chips"><span class="pill p-green">✓ Checks pass</span><span class="pill p-amber">3 prices off book</span><span class="pill p-grey">Pilot 3 mo · $75 / bed</span></div>
+    </div>
+
+    <!-- Scope (in progress, not certified) -->
+    <div class="c" data-scope>
+      <div class="eb"><span class="ic" style="background:#E3F4EA;color:var(--green)">⌗</span>Scope<span class="r">Scope Mode →</span></div>
+      <div class="sc-hd"><span class="big">1,082 rooms</span><span class="pill p-amber">Not certified</span></div>
+      <div class="stat">
+        <div><b>1,082</b><span>Sensors</span></div>
+        <div><b>983</b><span>E-Call units</span></div>
+        <div><b>24</b><span>Common areas</span></div>
+        <div><b>1,082</b><span>Edge units</span></div>
+      </div>
+      <div class="prog">Floor plans tagged · <b style="color:var(--ink)">10 of 12</b> communities<div class="pb"><i style="width:83%"></i></div></div>
+      <div class="cert"><span class="seal" style="background:#fff;border:1.5px dashed #E2A23B;color:#C27A12">?</span><div><b>Scope not certified</b>Counts changed after it was approved. Proposal figures use them, unapproved.</div></div>
+    </div>
+  </div>
+</template>
+
+<template id="tail">
+  <div class="unsaved"><span class="dot"></span><span><b>12 unsaved changes</b> since Pilot + options. Save a version to keep them, or they'll be discarded.</span><span class="sp"></span><span class="link">View changes</span></div>
+  <div class="today"><span class="tag">Today's inputs, unchanged</span><img src="img/deal-inputs-today.png" alt=""></div>
+</template>
+
+<!-- ============== Variant A: stage row above the cards ============== -->
+<div class="label" id="a">A · Stage row above the cards</div>
+<div class="variant"><div class="rail"><i></i><i></i><i></i><i></i><i></i></div><main data-order="head stage cards tail"></main></div>
+
+<!-- ============== Variant B: stage row below the cards ============== -->
+<div class="label" id="b">B · Stage row below the cards</div>
+<div class="variant"><div class="rail"><i></i><i></i><i></i><i></i><i></i></div><main data-order="head cards stage tail"></main></div>
+
+<!-- ============== The scope card's three states ============== -->
+<div class="label" id="s" style="margin-left:0">Scope card · its three states</div>
+<div class="states">
+  <div>
+    <div class="cap">Not started</div>
+    <div class="c" style="height:100%">
+      <div class="eb"><span class="ic" style="background:#E3F4EA;color:var(--green)">⌗</span>Scope<span class="r">Scope Mode →</span></div>
+      <div class="empty"><span class="ico">🗺</span><b>Scoping hasn't started</b>Rooms, sensors and E-Call units come from the deal inputs until the floor plans are scoped.<span class="btn sm dark" style="margin-top:4px">Start scoping</span></div>
+    </div>
+  </div>
+  <div>
+    <div class="cap">In progress · not certified</div>
+    <div class="c" id="mid" style="height:100%"></div>
+  </div>
+  <div>
+    <div class="cap">Approved · certified</div>
+    <div class="c" style="height:100%">
+      <div class="eb"><span class="ic" style="background:#E3F4EA;color:var(--green)">⌗</span>Scope<span class="r">Scope Mode →</span></div>
+      <div class="sc-hd"><span class="big">1,082 rooms</span><span class="pill p-green">✓ Certified</span></div>
+      <div class="stat">
+        <div><b>1,082</b><span>Sensors</span></div>
+        <div><b>983</b><span>E-Call units</span></div>
+        <div><b>24</b><span>Common areas</span></div>
+        <div><b>1,082</b><span>Edge units</span></div>
+      </div>
+      <div class="prog">Floor plans tagged · <b style="color:var(--ink)">12 of 12</b> communities<div class="pb"><i style="width:100%"></i></div></div>
+      <div class="cert ok"><span class="seal" style="background:var(--green);color:#fff">✓</span><div><b>Approved by Dana Lee (prospect) · Nov 28</b>The proposal's counts match this scope.</div></div>
+    </div>
+  </div>
+</div>
+
+<div class="notes"><b>v2 changes</b>
+<ul>
+<li><b>One row of three cards</b>, sized to their content: Deal details (narrow), Products (widest), Scope.</li>
+<li><b>Deal details first</b>, with Proposal shows and ROI case as value chips, communities and term, and a <b>Signatories</b> section: each signer as a pill with name and title, plus "+ Signatory". Team avatars sit at the foot.</li>
+<li><b>Products</b> takes the Products on this proposal table from the Internal Cost Analysis, trimmed to Product · Billing · Bldgs · Qty · Unit price. The contract value card is gone; its total and recurring / one-time split bar sit at the top of this card, with the pricing-check chips at the foot.</li>
+<li><b>Scope</b> summarises rooms, sensors, E-Call units, common areas, Edge units and floor plans tagged. Three states (bottom of the page): <i>not started</i> is a soft, striped placeholder with Start scoping; <i>in progress</i> shows the summary with a dashed amber "Not certified" notice; <i>approved</i> shows a green certified seal with who approved it and when.</li>
+<li><b>Stage</b> is now a thin full-width row: the five steps on one line, the current one with its sub-status and days, and the next step with its button on the right. A puts it above the cards (reads first, like a breadcrumb of the deal); B puts it below (the cards lead, the stage sits right above the inputs).</li>
+</ul></div>
+
+<script>
+const T = (id) => document.getElementById(id).innerHTML;
+document.querySelectorAll('main[data-order]').forEach((m) => { m.innerHTML = m.dataset.order.split(' ').map(T).join(''); });
+document.getElementById('mid').innerHTML = document.querySelector('#cards').content.querySelector('[data-scope]').innerHTML;
+</script>
+</body></html>

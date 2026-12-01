@@ -5,7 +5,7 @@
  * collapsed; a section can be opened individually, or all at once.
  * Without a provider, sections render open.
  */
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 
 interface SectionsState {
   isOpen: (id: string) => boolean;
@@ -19,21 +19,37 @@ interface SectionsState {
 
 const Ctx = createContext<SectionsState | null>(null);
 
-export function SectionsProvider({ children, defaultOpen = false }: { children: React.ReactNode; defaultOpen?: boolean }) {
-  const [state, setState] = useState<{ base: boolean; overrides: Record<string, boolean> }>({ base: defaultOpen, overrides: {} });
+export function SectionsProvider({
+  children,
+  defaultOpen = false,
+  initialOpen = [],
+  onOpen,
+}: {
+  children: React.ReactNode;
+  defaultOpen?: boolean;
+  /** Sections that start open. */
+  initialOpen?: string[];
+  /** Called when a section is opened (e.g. the deal page switches to the tab that holds it). */
+  onOpen?: (id: string) => void;
+}) {
+  const [state, setState] = useState<{ base: boolean; overrides: Record<string, boolean> }>(() => ({ base: defaultOpen, overrides: Object.fromEntries(initialOpen.map((id) => [id, true])) }));
+  const opened = useRef(onOpen);
+  opened.current = onOpen;
   const isOpen = useCallback((id: string) => state.overrides[id] ?? state.base, [state]);
-  const setOpen = useCallback((id: string, open: boolean) => setState((s) => ({ ...s, overrides: { ...s.overrides, [id]: open } })), []);
+  const setOpen = useCallback((id: string, open: boolean) => {
+    setState((s) => ({ ...s, overrides: { ...s.overrides, [id]: open } }));
+    if (open) opened.current?.(id);
+  }, []);
   const setAll = useCallback((open: boolean) => setState({ base: open, overrides: {} }), []);
-  const openOnly = useCallback(
-    (id: string) =>
-      setState((s) => {
-        const overrides: Record<string, boolean> = {};
-        for (const [k, v] of Object.entries(s.overrides)) if (v && document.getElementById(k)?.hasAttribute('data-group')) overrides[k] = true;
-        overrides[id] = true;
-        return { base: false, overrides };
-      }),
-    [],
-  );
+  const openOnly = useCallback((id: string) => {
+    setState((s) => {
+      const overrides: Record<string, boolean> = {};
+      for (const [k, v] of Object.entries(s.overrides)) if (v && document.getElementById(k)?.hasAttribute('data-group')) overrides[k] = true;
+      overrides[id] = true;
+      return { base: false, overrides };
+    });
+    opened.current?.(id);
+  }, []);
   const allOpen = state.base && Object.values(state.overrides).every(Boolean);
   const value = useMemo(() => ({ isOpen, setOpen, setAll, openOnly, allOpen }), [isOpen, setOpen, setAll, openOnly, allOpen]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
@@ -66,7 +82,8 @@ export function revealInvalidSections(setOpen: (id: string, open: boolean) => vo
     if (ids[0]) setOpen(ids[0], true);
     return;
   }
-  ids.forEach((id) => setOpen(id, true));
+  // The first one is opened last, so a page with tabs ends up showing it.
+  [...ids.slice(1), ...ids.slice(0, 1)].forEach((id) => setOpen(id, true));
   // Wait for a group's open animation before scrolling, so the target is where it'll end up.
   if (ids[0]) setTimeout(() => document.getElementById(ids[0])?.scrollIntoView({ behavior: 'smooth', block: 'start' }), groups.size ? 320 : 16);
 }

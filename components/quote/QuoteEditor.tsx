@@ -30,10 +30,9 @@ import { FloorPlansProvider } from './FloorPlans';
 import { KpiPreview, VersionsPanel } from './ResultsRail';
 import { carryScope, describeScope, scopeChanges } from '@/lib/quote/scopeWork';
 import { NotificationsPanel } from './NotificationsPanel';
-import { InputCommentsButton, InputCommentsProvider } from './InputComments';
+import { InputCommentsButton, InputCommentsProvider, SHOW_SECTION } from './InputComments';
 import { TasksPanel } from './TasksPanel';
 import { ScrollRow } from '@/components/form/ScrollRow';
-import { SectionsMenu } from './SectionsMenu';
 import { AccessContext, useAccess } from './AccessContext';
 import { CollaboratorsPanel } from './CollaboratorsPanel';
 import { FloorPlansPanel } from './FloorPlansPanel';
@@ -41,57 +40,102 @@ import { DealDetailsPanel } from './DealDetailsPanel';
 import type { DealAccess } from '@/lib/data/access';
 import { CaseSetupSection, CfoSection, ClientSection, MetricsSection, PricingSection, ScheduleSection, ValuationSection } from './sections';
 import { revealInvalidSections, SectionsProvider, useSections } from '@/components/form/SectionsContext';
-import { Collapse, ReadOnlyContext, SectionGroup } from '@/components/form/fields';
-import { usePersistedOpen } from '@/components/Sidebar';
+import { Collapse, PaneVisibleContext, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
 import { canAutoFocus } from '@/lib/client/focus';
 import { DealRoomTile } from './DealLinkButtons';
-import { DealNavigator, PageDots } from './DealNavigator';
+import { DealTabs, ReadinessPanel, TAB_SECTIONS, tabOfSection, type DealTab } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
 import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
 import { DealStages, useDealStage } from './DealStages';
+import { DealHeaderCards, StageRow } from './DealHeaderCards';
 import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
 
-const NAV = [
-  ['pricing', 'Products & Pricing'],
-  ['communities', 'Communities'],
-  ['implplan', 'Implementation'],
-  ['resources', 'Resource allocation'],
-  ['terms', 'Terms / Notes'],
-] as const;
+/** Scroll the input tabs' contents to just under the pinned tabs (only the page's own scroller moves). */
+function scrollToInputs() {
+  setTimeout(() => {
+    const g = document.getElementById('deal-inputs');
+    const bar = document.querySelector<HTMLElement>('[role="tablist"][aria-label="Deal inputs"]')?.parentElement;
+    if (!g || !bar) return;
+    let sc = g.parentElement;
+    while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+    const el = sc ?? document.scrollingElement;
+    if (!el) return;
+    const top = sc ? sc.getBoundingClientRect().top : 0;
+    const delta = g.getBoundingClientRect().top - (top + (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight);
+    el.scrollBy({ top: delta, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, 30);
+}
 
-/** Sections inside the collapsible Assumptions group. */
-const ASSUMPTIONS_NAV = [
-  ['case', 'ROI Case Setup'],
-  ['schedule', 'ROI Timeline / Ramp'],
-  ['valuation', 'Valuation & margin'],
-  ['metrics', 'Improvement metrics'],
-  ['revenue', 'Revenue'],
-  ['movein', 'Move-in impact'],
-  ['falls', 'Falls'],
-  ['staffing', 'Night staffing'],
-  ['cfo', 'CFO inputs'],
-] as const;
+/** One input tab's contents. Single-section tabs are always open; Implementation and Assumptions keep collapsible sections. */
+function TabPane({ id, tab, fixed = false, group, children }: { id: DealTab; tab: DealTab; fixed?: boolean; /** Its sections count as one for comments (Assumptions). */ group?: string; children: React.ReactNode }) {
+  const sections = useSections();
+  const ids = TAB_SECTIONS[id];
+  const allOpen = ids.every((i) => sections.isOpen(i));
+  return (
+    <PaneVisibleContext.Provider value={id === tab}>
+    <div role="tabpanel" id={`tabpanel-${id}`} aria-labelledby={`tab-${id}`} hidden={id !== tab} className="tab-pane-in space-y-4">
+      {!fixed && (
+        <div className="max-sm:hidden flex justify-end -mt-1 -mb-2">
+          <button type="button" className="btn-ghost py-1" onClick={() => ids.forEach((i) => sections.setOpen(i, !allOpen))}>
+            {allOpen ? 'Collapse all' : 'Expand all'}
+          </button>
+        </div>
+      )}
+      {fixed ? (
+        <SectionFixedContext.Provider value={true}>{children}</SectionFixedContext.Provider>
+      ) : group ? (
+        <div id={id} data-group={id} data-title={group} className="space-y-4">
+          {children}
+        </div>
+      ) : (
+        children
+      )}
+    </div>
+    </PaneVisibleContext.Provider>
+  );
+}
 
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 
 /** Sections start collapsed; each header shows a one-line summary. */
 export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; access: DealAccess }) {
+  // The input tab showing; opening a section anywhere (a link, a check that failed) switches to the tab that holds it.
+  const [tab, setTab] = useState<DealTab>('pricing');
+  const onOpen = useCallback((id: string) => {
+    const t = tabOfSection(id);
+    if (t) setTab(t);
+  }, []);
+  useEffect(() => {
+    const on = (e: Event) => onOpen(String((e as CustomEvent).detail));
+    window.addEventListener(SHOW_SECTION, on);
+    return () => window.removeEventListener(SHOW_SECTION, on);
+  }, [onOpen]);
   return (
-    <SectionsProvider defaultOpen={false}>
+    <SectionsProvider defaultOpen={false} onOpen={onOpen}>
       <AccessContext.Provider value={access}>
-        <QuoteEditorBody initial={initial} />
+        <QuoteEditorBody initial={initial} tab={tab} setTab={setTab} />
       </AccessContext.Provider>
     </SectionsProvider>
   );
 }
 
-function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
+function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; tab: DealTab; setTab: (t: DealTab) => void }) {
   const sections = useSections();
-  const assumptionsOpen = sections.isOpen('assumptions');
+  // Switching tabs while scrolled down a long one: bring the new tab's top up under the pinned tabs.
+  const firstTab = useRef(true);
+  useEffect(() => {
+    if (firstTab.current) {
+      firstTab.current = false;
+      return;
+    }
+    const g = document.getElementById('deal-inputs');
+    const tabs = document.querySelector('[role="tablist"][aria-label="Deal inputs"]');
+    if (g && tabs && g.getBoundingClientRect().top < tabs.getBoundingClientRect().bottom) scrollToInputs();
+  }, [tab]);
   // The sticky header's height, as --hdr-h on the form (it grows with the unsaved-changes bar).
   const headerRef = useRef<HTMLElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -105,8 +149,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
     ro.observe(h);
     return () => ro.disconnect();
   }, []);
-  // The section menu beside the form: collapsed by default, remembered per browser.
-  const [navOpen, setNavOpen] = usePersistedOpen('teton.sectionNav.open', true);
   // The rail column can host the Communities editor panel (wide screens only; below xl the rail sits under the form).
   const [railEl, setRailEl] = useState<HTMLDivElement | null>(null);
   const [railActive, setRailActive] = useState(false);
@@ -118,6 +160,18 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  // The community drawer: full height at the right of the window, its left edge in line with the Scope card.
+  const [drawerLeft, setDrawerLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!railActive) return;
+    const measure = () => {
+      const sc = document.querySelector('[data-card="scope"]');
+      setDrawerLeft(sc ? Math.round(sc.getBoundingClientRect().left) : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [railActive]);
   const railSlot = useMemo<RailSlot>(() => ({ el: railBeside ? railEl : null, setActive: setRailActive }), [railBeside, railEl]);
   const methods = useForm<QuoteDraft>({ defaultValues: initial.draft, mode: 'onChange' });
   const { control, getValues, register, trigger, formState } = methods;
@@ -380,6 +434,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   }, [saveState]);
   const stage = useDealStage(initial.quoteId, `${saveCount}:${agreementRefresh}:${signing.data?.request?.status ?? ''}`);
   const [approveOpen, setApproveOpen] = useState(false);
+  // The header cards follow the inputs (deferred, so typing stays quick).
+  const headerDraft = useMemo(() => normalizeDraft(deferred), [deferred]);
   const rawApproval = stage.data?.detail.scoping.approval ?? null;
   const scopeState = useMemo(
     () => scopeApprovalState(rawApproval, normalizeDraft(values), !!stage.data?.caps.approveScope, () => setApproveOpen(true)),
@@ -469,10 +525,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </div>
             )}
           </div>
-          {/* The deal's stage, above the buttons (folds away while the header is stuck). */}
-          <Collapse open={!stuck} className="w-full basis-full">
-            <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
-          </Collapse>
           {noteOpen && (
             <div className="flex w-full sm:w-auto flex-wrap items-start gap-2 drawer-in">
               <input autoFocus={canAutoFocus()} className="input-field w-full sm:w-72" placeholder={`Proposal name (optional) — v${draftNo}`} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Proposal name" maxLength={80} />
@@ -495,9 +547,40 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </span>
             </div>
           )}
+          {Object.keys(formState.errors).length > 0 && !versionError && (
+            <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
+          )}
+        </header>
+        {/* The stage row, then the header cards (deal details, products, scope), then the unsaved changes. */}
+        <div className="mb-4 space-y-3">
+          <StageRow
+            st={stage.data}
+            onApprove={() => setApproveOpen(true)}
+            openAgreement={openAgreement}
+            details={<DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />}
+          />
+          <DealHeaderCards
+            quoteId={initial.quoteId}
+            name={values.customerName ?? ''}
+            draft={headerDraft}
+            book={book}
+            stage={stage.data}
+            canApprove={!!stage.data?.caps.approveScope}
+            onApprove={() => setApproveOpen(true)}
+            onPricing={() => {
+              setTab('pricing');
+              scrollToInputs();
+            }}
+            tiles={
+              <>
+                <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
+                <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
+              </>
+            }
+          />
           {/* Unsaved changes since the active version, like the proposal's change bar. */}
           {pending.length > 0 && (
-            <div className="w-full rounded-lg bg-teton-pale-yellow px-3 py-2 text-sm drawer-in" role="status">
+            <div className="mt-3 w-full rounded-lg bg-teton-pale-yellow px-3 py-2 text-sm drawer-in" role="status">
               <p>
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E2A72B] mr-2 align-middle" aria-hidden="true" />
                 <b>{pending.length} unsaved {pending.length === 1 ? 'change' : 'changes'}</b> since {activeVersion ? (activeVersion.changeNote || `v${activeVersion.versionNo}`) : 'the last version'}. {pending.length === 1 ? 'Save a version to keep it, or it’ll be discarded.' : 'Save a version to keep them, or they’ll be discarded.'}
@@ -509,118 +592,55 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </Collapse>
             </div>
           )}
-          {Object.keys(formState.errors).length > 0 && !versionError && (
-            <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
-          )}
-        </header>
+        </div>
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
         <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
         <FinalPdfsBanner sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} place="deal" onChanged={() => setAgreementRefresh((n) => n + 1)} />
 
-        {/* The inputs and the right panel share the room 1.75 : 1, so both widen when the menus collapse. */}
-        <div
-          className={`grid gap-6 grid-cols-1 transition-[grid-template-columns] duration-300 ease-out motion-reduce:transition-none ${
-            navOpen ? 'xl:grid-cols-[230px_minmax(0,1.75fr)_minmax(300px,1fr)]' : 'xl:grid-cols-[32px_minmax(0,1.75fr)_minmax(300px,1fr)]'
-          }`}
-        >
-          <nav className="hidden xl:block min-w-0" aria-label="Form sections">
-            <div className="sticky top-[calc(var(--hdr-h,0px)+8px)] text-sm">
-              <button
-                type="button"
-                onClick={() => setNavOpen(!navOpen)}
-                aria-expanded={navOpen}
-                aria-controls="form-section-menu"
-                aria-label={navOpen ? 'Collapse the section menu' : 'Expand the section menu'}
-                title={navOpen ? 'Collapse the menu' : 'Sections'}
-                className="mb-1 flex items-center gap-2 h-8 px-2 rounded-md text-teton-ui-gray hover:bg-teton-off-white hover:text-teton-ink"
-              >
-                <svg className="w-4 h-4 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d={navOpen ? 'M11 19l-7-7 7-7m8 14l-7-7 7-7' : 'M4 6h16M4 12h16M4 18h10'} />
-                </svg>
-                <span className={`text-xs font-medium whitespace-nowrap overflow-hidden transition-[opacity,max-width] duration-300 ${navOpen ? 'opacity-100 max-w-[8rem]' : 'opacity-0 max-w-0'}`}>Sections</span>
-              </button>
-              <div
-                id="form-section-menu"
-                className={`transition-[opacity,transform] duration-300 ease-out ${navOpen ? 'opacity-100 translate-x-0' : 'opacity-0 -translate-x-2 pointer-events-none'}`}
-                {...((navOpen ? {} : { inert: '' }) as Record<string, string>)}
-              >
-              <DealNavigator
-                isOpen={sections.isOpen}
-                onGo={(id) => {
-                  sections.setOpen(id, true);
-                  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
-                }}
-                assumptions={ASSUMPTIONS_NAV}
-                assumptionsOpen={assumptionsOpen}
-                onToggleAssumptions={() => sections.setOpen('assumptions', !assumptionsOpen)}
-                onGoAssumption={(id) => {
-                  sections.setOpen(id, true);
-                  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: 'smooth', block: 'start' }), assumptionsOpen ? 16 : 320);
-                  sections.setOpen('assumptions', true);
-                }}
-              />
-              </div>
-            </div>
-          </nav>
+        {/* The input tabs: one row, pinned under the header while a long tab scrolls. */}
+        <div className="sticky top-[calc(var(--hdr-h,0px)-1rem)] lg:top-[calc(var(--hdr-h,0px)-1.5rem)] z-20 -mx-1 px-1 pt-1.5 pb-3 bg-teton-almost-white/95 backdrop-blur-sm">
+          <DealTabs tab={tab} onTab={setTab} />
+        </div>
 
-          <div className="relative space-y-4 min-w-0">
+        {/* The chosen tab's inputs and the right panel share the room 1.75 : 1. */}
+        <div id="deal-inputs" className="grid gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(300px,1fr)]">
+          <div className="relative min-w-0">
             {/* Narrower screens (the right panel sits below the inputs): the signed agreement comes first. */}
             {signing.data?.request?.status === 'completed' && (
-              <div className="xl:hidden">
+              <div className="xl:hidden mb-4">
                 <SignedAgreementCard sg={signing} quoteId={initial.quoteId} where="top" />
               </div>
             )}
-            {/* Phones: Expand all on the left, and ☰ (jump to a section or panel card) on the right. */}
-            <div className="flex items-center justify-end -mb-1">
-              {/* Phones open one section at a time (as a sheet), so there's no Expand all there. */}
-              <button type="button" className="btn-ghost max-sm:hidden" onClick={() => sections.setAll(!sections.allOpen)} aria-label={sections.allOpen ? 'Collapse all sections' : 'Expand all sections'}>
-                {sections.allOpen ? 'Collapse all' : 'Expand all'}
-              </button>
-              <SectionsMenu
-                inputs={NAV}
-                assumptions={ASSUMPTIONS_NAV}
-                onInput={(id, inGroup) => {
-                  // Phones: the section opens as a sheet, so there's nothing to scroll to.
-                  if (window.matchMedia('(max-width: 639px)').matches) {
-                    if (inGroup) sections.setOpen('assumptions', true);
-                    sections.openOnly(id);
-                    return;
-                  }
-                  sections.setOpen(id, true);
-                  if (inGroup) sections.setOpen('assumptions', true);
-                  // Wait for the Assumptions group to expand when it was closed.
-                  setTimeout(() => document.getElementById(id)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), inGroup && !assumptionsOpen ? 340 : 60);
-                }}
-              />
-            </div>
-            <PricingSection inputs={computed.inputs} result={computed.result} book={book} />
-            <RailSlotContext.Provider value={railSlot}>
-              <CommunitiesSection inputs={computed.inputs} result={computed.result} book={book} />
-            </RailSlotContext.Provider>
-            <ImplementationSection inputs={computed.inputs} result={computed.result} book={book} />
-            <ResourcesSection inputs={computed.inputs} result={computed.result} book={book} />
-            <TermsSection inputs={computed.inputs} result={computed.result} book={book} />
-            <SectionGroup id="assumptions" title="Assumptions" summary="ROI case, ROI timeline, valuation, improvement metrics, client revenue, move-in, falls, night staffing and CFO inputs">
+            {/* Every tab stays mounted (its fields keep validating); only the chosen one shows. */}
+            <TabPane id="pricing" tab={tab} fixed>
+              <PricingSection inputs={computed.inputs} result={computed.result} book={book} />
+            </TabPane>
+            <TabPane id="communities" tab={tab} fixed>
+              <RailSlotContext.Provider value={railSlot}>
+                <CommunitiesSection inputs={computed.inputs} result={computed.result} book={book} />
+              </RailSlotContext.Provider>
+            </TabPane>
+            <TabPane id="implementation" tab={tab}>
+              <ImplementationSection inputs={computed.inputs} result={computed.result} book={book} />
+              <ResourcesSection inputs={computed.inputs} result={computed.result} book={book} />
+            </TabPane>
+            <TabPane id="terms" tab={tab} fixed>
+              <TermsSection inputs={computed.inputs} result={computed.result} book={book} />
+            </TabPane>
+            <TabPane id="assumptions" tab={tab} group="Assumptions">
               <CaseSetupSection />
               <ScheduleSection inputs={computed.inputs} result={computed.result} book={book} />
               <ValuationSection />
               <MetricsSection inputs={computed.inputs} result={computed.result} book={book} />
               <ClientSection inputs={computed.inputs} result={computed.result} book={book} />
               <CfoSection inputs={computed.inputs} result={computed.result} book={book} />
-            </SectionGroup>
-            <PageDots ids={[...NAV, ['assumptions', 'Assumptions']]} />
+            </TabPane>
           </div>
 
-          <aside className="space-y-4 min-w-0">
-            {/* The panel scrolls with the page. This spacer is the "Expand all" row over the form (same element and size),
-                so Collaborators' top edge lines up with the first section's. */}
-            <div className="hidden xl:flex justify-end -mb-1 invisible" aria-hidden="true">
-              <button type="button" tabIndex={-1} className="btn-ghost">Expand all</button>
-            </div>
+          <aside className={`space-y-4 min-w-0 ${TAB_SECTIONS[tab].length > 1 ? 'xl:pt-8' : ''}`}>
             {/* The Communities editor panel renders here on wide screens, in place of the results. */}
-            <div ref={setRailEl} className={railActive && railBeside ? '' : 'hidden'} />
-            <div className={railActive && railBeside ? 'hidden' : 'space-y-4 rail-back'}>
+            <div className="space-y-4">
               {signing.data?.request?.status === 'completed' && (
                 <div className="hidden xl:block">
                   <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
@@ -629,13 +649,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               {/* One card: a row per panel, Deal first (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
               <DealDetailsPanel
-                tiles={
-                  <>
-                    <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
-                    <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
-                  </>
-                }
                 signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
+              <ReadinessPanel onTab={setTab} />
               <SigningCard sg={signing} onOpen={openAgreement} />
               <CollaboratorsPanel />
               <FloorPlansPanel />
@@ -673,6 +688,13 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
           </aside>
         </div>
       </form>
+      {railBeside && (
+        <div
+          ref={setRailEl}
+          className={`fixed inset-y-0 right-0 z-40 pointer-events-none ${railActive ? '' : 'invisible'}`}
+          style={{ left: drawerLeft ?? undefined, width: drawerLeft == null ? 480 : undefined }}
+        />
+      )}
       <ApproveScopeDialog open={approveOpen} onClose={() => setApproveOpen(false)} quoteId={initial.quoteId} draft={normalizeDraft(values)} saved={saveState === 'saved'} onDone={() => void stage.reload()} />
       </InputCommentsProvider>
       {/* After scoping: save it as a version so the proposal includes it. */}
