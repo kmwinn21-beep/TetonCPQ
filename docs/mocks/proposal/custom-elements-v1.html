@@ -85,6 +85,28 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
 .vi:hover,.vi.h{background:#F3F6FC}
 .vi .nm{flex:1}.vi .val{font-variant-numeric:tabular-nums;font-weight:700}
 .vi .fmt{font-size:10px;color:#8A919C}
+.hws{display:grid;grid-template-columns:1fr 1fr auto 1fr;gap:8px;align-items:center}
+.hw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-columns:38% minmax(0,1fr);align-items:center;height:74px;position:relative}
+.hw .im{height:74px;background:#EDEAE4 center/cover no-repeat}
+.hw .cap{padding:6px 10px}.hw b{display:block;font-size:12px}.hw small{display:block;font-size:9.5px;color:var(--muted)}
+.hw.blank{outline:2px dashed #E8A13A;outline-offset:2px}
+.drop{height:74px;display:grid;place-items:center;text-align:center;font-size:9.5px;color:#6B7380;background:repeating-linear-gradient(45deg,#F6F4EF,#F6F4EF 6px,#EFECE5 6px,#EFECE5 12px)}
+.drop b{font-size:11px;color:#18181B}
+.dlg{width:560px;background:#fff;border-radius:16px;box-shadow:0 18px 48px rgba(15,23,32,.22);padding:16px 18px}
+.crop{position:relative;height:300px;background:#22252B;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+.crop .img{position:absolute;inset:-40px -60px;background:linear-gradient(135deg,#C9CCD1,#8E949C);}
+.crop .img:after{content:"";position:absolute;left:44%;top:38%;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,#D9DCE0 55%,#9AA0A8)}
+.crop .mask{position:absolute;inset:0;background:rgba(0,0,0,.55);-webkit-mask:linear-gradient(#000 0 0) top/100% 70px no-repeat,linear-gradient(#000 0 0) bottom/100% 70px no-repeat,linear-gradient(#000 0 0) left/120px 100% no-repeat,linear-gradient(#000 0 0) right/120px 100% no-repeat}
+.crop .frame{position:absolute;left:120px;right:120px;top:70px;bottom:70px;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.crop .frame:before,.crop .frame:after{content:"";position:absolute;inset:33.3% 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35)}
+.crop .hint2{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#E4E6EA;font-size:11px}
+.slider{display:flex;align-items:center;gap:10px;margin:12px 0}
+.slider .tr{flex:1;height:4px;border-radius:9px;background:#E4E4E7;position:relative}
+.slider .tr:before{content:"";position:absolute;left:0;top:0;bottom:0;width:42%;background:#18181B;border-radius:9px}
+.slider .tr:after{content:"";position:absolute;left:42%;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #18181B;transform:translateX(-50%)}
+.lib{display:flex;gap:8px;margin-top:6px}
+.lib i{width:64px;height:44px;border-radius:8px;border:1px solid #E4E4E7;background:#EDEAE4 center/cover;display:block}
+.lib i.on{outline:2px solid #3F8CEA;outline-offset:1px}
 .notes{max-width:1500px;margin:22px auto 40px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 20px;font-size:13px}
 .notes li{margin:5px 0}
 .callout{border-radius:12px;background:#EEF8F1;border:1px solid #D2ECDC;padding:12px 14px;margin-top:10px}
@@ -236,6 +258,38 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
 </div>
 </div>
 
+<p class="lbl">5 · What gets installed — your own cards: upload a picture, crop it to the card's picture area</p>
+<div class="wrap">
+<div class="pg" style="min-height:0;width:720px;padding:28px 40px">
+  <p class="ebg" style="margin-top:0">What gets installed</p>
+  <div class="hws">
+    <div class="hw"><div class="im" style="background-image:url(img/Teton_Sensor.png)"></div><div class="cap"><b>Teton Sensor</b><small>Ceiling, one per room</small></div></div>
+    <div class="hw"><div class="im" style="background-image:url(img/Teton_ComputeUnit.png)"></div><div class="cap"><b>Teton Edge Unit</b><small>Wall, one per room</small></div></div>
+    <span style="font-size:16px;color:var(--muted)">+</span>
+    <div class="hw blank"><div class="drop"><div><b>⤒ Add a picture</b><br>Drop, upload or pick</div></div><div class="cap"><b class="ph">Name</b><small class="ph">Description</small></div><span class="edit-add" style="right:-12px;top:50%">+</span></div>
+  </div>
+  <p class="note">A blank hardware card: the same card as the built-in ones (picture on the left, name and description). Click the picture area to add one; “+” adds another card. Condensed / Large sizes apply as they do today.</p>
+  <p class="ebg">After the picture is added</p>
+  <div class="hws" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="hw"><div class="im" style="background:linear-gradient(135deg,#C9CCD1,#8E949C)"></div><div class="cap"><b>Hallway motion sensor</b><small>Corridors, one per 40 ft</small></div></div>
+  </div>
+  <p class="note">Hover the picture while editing: <b>Replace · Crop · Fit / Fill · Remove</b>. The original upload is kept, so it can be re-cropped later.</p>
+</div>
+
+<div class="dlg">
+  <h3 style="margin:0 0 4px">Crop picture</h3>
+  <p style="margin:0 0 10px;color:#71717A;font-size:12px">Drag to position, zoom to frame. The frame is the card's picture area, so what you see is what prints.</p>
+  <div class="crop"><div class="img"></div><div class="mask"></div><div class="frame"></div><div class="hint2">Drag the picture · scroll or pinch to zoom</div></div>
+  <div class="slider"><span style="font-size:12px;color:#71717A">−</span><div class="tr"></div><span style="font-size:12px;color:#71717A">+</span><span class="btn">⟲ Rotate</span></div>
+  <div class="row" style="border:0"><span class="nm">Fit</span><span class="seg"><span class="on">Fill the area (crop)</span><span>Show whole picture</span></span></div>
+  <div class="row" style="border:0"><span class="nm">Background (whole picture)</span><span class="seg"><span class="on">White</span><span>Card cream</span></span></div>
+  <div class="q">Or pick one already used</div>
+  <div class="lib"><i style="background-image:url(img/Teton_Sensor.png)"></i><i style="background-image:url(img/Teton_ComputeUnit.png)"></i><i class="on" style="background-image:url(img/Bluetooth_Pendant.png)"></i><i style="background:#EDEAE4;display:grid;place-items:center;font-size:10px;color:#6B7380">Library…</i></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><span class="btn">Cancel</span><span class="btn dark">Use picture</span></div>
+  <p class="hint">PNG, JPG or HEIC up to 10 MB. Images from the Content library (and the built-in Teton product photos) can be picked too. The crop frame is locked to the card's shape (Condensed or Large), so it never squashes or overflows.</p>
+</div>
+</div>
+
 <div class="notes"><b>Blank elements and variables · v1 (mock)</b>
 <ul>
 <li><b>Any page:</b> the Add menu's new "Blank elements" group adds to the page in view; the element is then a normal section (move it up/down or to another page in the comparison, remove it, space above).</li>
@@ -243,6 +297,7 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
 <li><b>Tables:</b> + Column / + Row (and + Row with sub-text) in the drawer and on the table's edge; each column and row has a fill from the tints already in use on the proposal (plus none); a total row that sums or is typed; optional product-pill header.</li>
 <li><b>Variables:</b> any number the proposal knows (inputs, quantities, unit prices, totals, credits, returns, dates, each scenario's figures) can be dropped into any custom text or cell, and stays live.</li>
 <li><b>Comparison elements included:</b> the pill tables (line items, at a glance, year by year), the What's included check-mark table, project scope count cards, the pilot cost strip, What gets installed, option cards, the prepared-for box and the “or” divider all have blank versions.</li>
+<li><b>What gets installed:</b> blank hardware cards take an uploaded picture (or one from the library / built-in product photos), cropped in a frame locked to the card's picture area; Fill (crop) or Show whole picture; re-crop any time from the original.</li>
 <li><b>Not in v1:</b> blank charts, timelines and dashboards (copy them from other pages instead).</li>
 </ul></div>
 </body></html>
