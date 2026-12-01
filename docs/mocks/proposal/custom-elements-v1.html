@@ -97,17 +97,20 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
 <tr><th>Element</th><th>Where it appears now</th><th>Blank version</th><th>What you fill in</th><th>Variables</th></tr>
 <tr><td>Unit price cards (dark)</td><td>The investment · Pilot unit prices · Exec summary</td><td class="y">Yes</td><td>Card title, price, unit line, description, green footnote; 1–4 cards per row</td><td class="y">Price, footnote</td></tr>
 <tr><td>Figure tiles (dark stat)</td><td>Overview, Returns, Payback, Exec summary key figures</td><td class="y">Yes</td><td>Big figure + caption; 2–4 per row</td><td class="y">Figure</td></tr>
-<tr><td>Count cards (gradient)</td><td>Scope figures, Project scope strip, Totals</td><td class="y">Yes</td><td>Icon (from the set in use), count, label, sub-label</td><td class="y">Count</td></tr>
-<tr><td>Table</td><td>Line items, Scope, Communities, Pilot communities, Year 1, Cash flow, Assumptions…</td><td class="y">Yes</td><td>Section heading, column headers, rows, sub-text, total row; + rows / + columns; fills</td><td class="y">Any cell</td></tr>
-<tr><td>Table with product pills</td><td>One pagers, Options comparison</td><td class="y">Yes</td><td>As Table, plus a pill over a run of columns (pill colors in use)</td><td class="y">Any cell</td></tr>
+<tr><td>Count cards (gradient)</td><td>Scope figures, Project scope strip, Totals · Comparison: Project scope</td><td class="y">Yes</td><td>Icon (from the set in use), count, label, sub-label</td><td class="y">Count</td></tr>
+<tr><td>Table</td><td>Line items, Scope, Communities, Pilot communities, Year 1, Cash flow, Assumptions… · Comparison: At a glance, Year by year</td><td class="y">Yes</td><td>Section heading, column headers, rows, sub-text, total row; + rows / + columns; fills</td><td class="y">Any cell</td></tr>
+<tr><td>Table with product pills</td><td>One pagers · Comparison: Line items (subscription, purchase), At a glance, Year by year</td><td class="y">Yes</td><td>As Table, plus a pill over a run of columns (pill colors in use); pill wording editable; columns grouped under their pill and movable with ‹ ›</td><td class="y">Any cell</td></tr>
+<tr><td>Check-mark table</td><td>Comparison: What's included</td><td class="y">Yes</td><td>Pills + column headings, rows of text, a ✓ / – per cell (click to switch, red dash), + Add a row</td><td class="y">In row text</td></tr>
+<tr><td>Prepared-for box</td><td>One pagers, Comparison page 1 / one page</td><td class="y">Yes</td><td>Box title + label / value rows</td><td class="y">Values</td></tr>
+<tr><td>“or” divider</td><td>Between the subscription and purchase tables (one pagers, comparison)</td><td class="y">Yes</td><td>The word in the pill</td><td>—</td></tr>
 <tr><td>Scope header row</td><td>“Scope” table header with product family pills</td><td class="n">Part of Table</td><td>Table option: “Header with product pills”</td><td>—</td></tr>
 <tr><td>Callout box</td><td>Total value callout, Stabilized benefit callout</td><td class="y">Yes</td><td>Figure + sentence; tint from those in use</td><td class="y">Figure, sentence</td></tr>
 <tr><td>Bulleted list</td><td>Already addable (Text → Bulleted list)</td><td class="n">Exists</td><td>—</td><td class="y">In bullets</td></tr>
 <tr><td>Text block</td><td>Eyebrow + heading + paragraph on every page</td><td class="y">Yes</td><td>Eyebrow (coral or gray), heading, paragraph</td><td class="y">In text</td></tr>
 <tr><td>Note / fine print</td><td>Pricing note, Disclaimer, Fine print, conversion note</td><td class="y">Yes</td><td>One small muted paragraph</td><td class="y">In text</td></tr>
-<tr><td>Cost strip (3-part)</td><td>The pilot (Installation / Monthly fees / Total pilot cost)</td><td class="y">Yes</td><td>2–4 parts, label + figure + sub; last part can be tinted</td><td class="y">Figures</td></tr>
-<tr><td>Option cards</td><td>Select an option</td><td class="y">Yes</td><td>Title, 2 figure lines, footer; tint per card</td><td class="y">Figures</td></tr>
-<tr><td>Hardware cards</td><td>What gets installed</td><td class="y">Yes</td><td>Picture (library or upload), name, description</td><td>—</td></tr>
+<tr><td>Cost strip (3-part)</td><td>The pilot (Installation / Monthly fees / Total pilot cost) · One pagers · Comparison: The pilot</td><td class="y">Yes</td><td>2–4 parts, label + figure + sub; last part can be tinted</td><td class="y">Figures</td></tr>
+<tr><td>Option cards</td><td>Select an option (one pagers, Comparison)</td><td class="y">Yes</td><td>Tick box + title (product pill name · how they buy), 2 figure lines, footer; tint per card (from those in use)</td><td class="y">Figures</td></tr>
+<tr><td>Hardware cards</td><td>What gets installed (Scope, one pagers, Comparison)</td><td class="y">Yes</td><td>Picture (library or upload), name, description</td><td>—</td></tr>
 <tr><td>Quote</td><td>Returns page testimonial</td><td class="y">Yes</td><td>Quote, name, role, photo</td><td>—</td></tr>
 <tr><td>Charts, timeline, dashboard</td><td>Compare chart, waterfall, Gantt, Four cases, E-Call dashboard, Impacts</td><td class="n">No (v1)</td><td>Built from the deal; copy them with “Sections from other pages”</td><td>—</td></tr>
 <tr><td>Free page / rich text</td><td>Added pages</td><td class="n">Exists</td><td>—</td><td class="y">In text</td></tr>
@@ -125,10 +128,11 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
   <div class="ai"><span class="ic" style="background:#EEF8F1;color:#1F6B3A">◎</span><div><b>Count cards</b><small>Gradient strip, icon + count</small></div><span class="ab">+ Add</span></div>
   <div class="ai"><span class="ic" style="background:#F1F0FC;color:#3F3A8A">▦</span><div><b>Table</b><small>3 columns × 3 rows, header + total row</small></div><span class="ab">+ Add</span></div>
   <div class="ai"><span class="ic" style="background:#DCE8FB;color:#24589A">▤</span><div><b>Table with product pills</b><small>Pill over each group of columns</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#FEF7F2;color:#9A4A14">✓</span><div><b>Check-mark table</b><small>Like What's included: ✓ / – per option</small></div><span class="ab">+ Add</span></div>
   <div class="ai"><span class="ic" style="background:#EEF8F1;color:#1F6B3A">❝</span><div><b>Callout box</b><small>Figure + sentence</small></div><span class="ab">+ Add</span></div>
   <div class="ai"><span class="ic" style="background:#FFF6DE;color:#8A5A00">≡</span><div><b>Cost strip</b><small>2–4 parts, like the pilot costs</small></div><span class="ab">+ Add</span></div>
   <div class="ai"><span class="ic" style="background:#FDF0EE;color:#A63A22">T</span><div><b>Text block</b><small>Eyebrow, heading, paragraph</small></div><span class="ab">+ Add</span></div>
-  <div class="hint">Also: Note, Option cards, Hardware cards, Quote. Bulleted list stays under Text.</div>
+  <div class="hint">Also: Note, Option cards, Hardware cards, Prepared-for box, “or” divider, Quote. Bulleted list stays under Text.</div>
 </div>
 
 <!-- example page -->
@@ -238,6 +242,7 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
 <li><b>Same formatting as built-in:</b> unit price cards, figure tiles, count cards, tables, callouts, cost strips, option cards, hardware cards, notes and text blocks reuse the existing styles. Only the content is yours.</li>
 <li><b>Tables:</b> + Column / + Row (and + Row with sub-text) in the drawer and on the table's edge; each column and row has a fill from the tints already in use on the proposal (plus none); a total row that sums or is typed; optional product-pill header.</li>
 <li><b>Variables:</b> any number the proposal knows (inputs, quantities, unit prices, totals, credits, returns, dates, each scenario's figures) can be dropped into any custom text or cell, and stays live.</li>
+<li><b>Comparison elements included:</b> the pill tables (line items, at a glance, year by year), the What's included check-mark table, project scope count cards, the pilot cost strip, What gets installed, option cards, the prepared-for box and the “or” divider all have blank versions.</li>
 <li><b>Not in v1:</b> blank charts, timelines and dashboards (copy them from other pages instead).</li>
 </ul></div>
 </body></html>
