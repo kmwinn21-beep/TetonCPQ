@@ -182,7 +182,7 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
 /** Phones: opens the sections sheet. Looks like the proposal's Contents button beside the same switch. */
-export function SectionsButton({ rt }: { rt: ResourcesTab }) {
+export function SectionsButton({ rt, label }: { rt: ResourcesTab; /** Shown beside the icon (else icon only). */ label?: string }) {
   return (
     <button
       type="button"
@@ -190,11 +190,12 @@ export function SectionsButton({ rt }: { rt: ResourcesTab }) {
       aria-expanded={rt.menu}
       onClick={() => rt.setMenu(true)}
       title="Sections"
-      className={`inline-flex flex-shrink-0 w-10 h-10 items-center justify-center rounded-[10px] border transition-colors duration-200 ${rt.menu ? 'bg-teton-ink border-teton-ink text-white' : 'bg-white border-[#D5D9DE] text-teton-ink hover:bg-teton-almost-white'}`}
+      className={`inline-flex flex-shrink-0 h-10 items-center justify-center gap-1.5 rounded-[10px] border text-[13px] font-semibold transition-colors duration-200 ${label ? 'px-3' : 'w-10'} ${rt.menu ? 'bg-teton-ink border-teton-ink text-white' : 'bg-white border-[#D5D9DE] text-teton-ink hover:bg-teton-almost-white'}`}
     >
       <svg className="w-4 h-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" aria-hidden="true">
         <path d="M2.5 4h11M2.5 8h11M2.5 12h7" />
       </svg>
+      {label}
     </button>
   );
 }

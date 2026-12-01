@@ -167,11 +167,26 @@ function Body(p: Props) {
           </p>
         )}
         {/* Phones: the Proposal / Resources switch, with the menu beside it: the proposal's contents, or the Resources sections. */}
-        {tabs.length > 1 && (
+        {tabs.length > 1 ? (
           <div className="sm:hidden flex items-center gap-2.5 px-3 pb-2 pt-0.5">
             <TabSwitch rt={rt} tabs={tabs} className="flex flex-1 min-w-0" agreementCount={reviewCount} />
             {onProposal ? <ContentsButton c={contents} className="inline-flex flex-shrink-0 w-10 h-10" /> : rt.tab === 'resources' ? <SectionsButton rt={rt} /> : null}
           </div>
+        ) : (
+          // A deal room on its own (no proposal or agreement tab): still a way to the rest of it on phones.
+          rt.tab === 'resources' &&
+          rt.room && (
+            <div className="sm:hidden flex items-center gap-2.5 px-3 pb-2 pt-1">
+              <span className="flex-1 min-w-0">
+                <b className="block truncate text-[14px] font-semibold">{rt.room.tabName}</b>
+                <small className="block text-[11.5px] text-[#6B7380]">
+                  {rt.room.resources.length} item{rt.room.resources.length === 1 ? '' : 's'}
+                  {rt.newCount ? ` · ${rt.newCount} new` : ''}
+                </small>
+              </span>
+              <SectionsButton rt={rt} label="Sections" />
+            </div>
+          )
         )}
         {commenting && (
           <p className="border-t border-[#D6E6FB] bg-[#EEF5FE] px-4 py-1.5 text-center text-[12.5px] text-[#1F4F96] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
