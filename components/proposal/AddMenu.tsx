@@ -15,6 +15,7 @@ import type { OnePagerInfo } from '@/lib/proposal/onePager';
 import { useBcRegistry, type BcRegistry } from './bcRegistry';
 import { addCopy, copyBlockId, hasCopy, newCopyKey } from '@/lib/proposal/bcCopies';
 import { addList, listBlockId, newListKey } from '@/lib/proposal/bcLists';
+import { addElem, elemBlockId, ELEM_KINDS, ELEM_NAMES, MAX_ELEMS_PER_PAGE, newElemKey } from '@/lib/proposal/elems';
 import type { ProposalLayout } from '@/lib/proposal/layout';
 
 /** The page "here" is: the one selected in the options panel, else the one in the middle of the screen. */
@@ -63,10 +64,21 @@ export function textAddables(reg: BcRegistry, here: string): Addable[] {
   return [{ key: 'text-list', group: 'text', name: 'Bulleted list', sub: `Adds to ${reg.titleOf(here)}`, add: (l) => addList(l, bp, key), go: { page: here, blocksPage: bp, block: listBlockId(key) } }];
 }
 
+/** Blank elements for `here` (the page in view): added at the end of the page, then moved like any section. */
+export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcElems'>, here: string): Addable[] {
+  const bp = reg.blocksOf[here]?.[0];
+  if (!bp || (layout.bcElems?.[bp]?.length ?? 0) >= MAX_ELEMS_PER_PAGE) return [];
+  return ELEM_KINDS.map((kind) => {
+    const key = newElemKey();
+    return { key: `blank-${kind}`, group: 'blank' as const, name: ELEM_NAMES[kind].name, sub: ELEM_NAMES[kind].sub, add: (l: ProposalLayout) => addElem(l, bp, kind, key), go: { page: here, blocksPage: bp, block: elemBlockId(key) } };
+  });
+}
+
 const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip: string; icon: string; tone: string }> = [
   { key: 'onepager', title: 'One pagers', note: 'budgetary quotes', chip: 'One pagers', icon: '$', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'page', title: 'Pages', chip: 'Pages', icon: '▤', tone: 'bg-[#EEF5FE] text-[#1F5FB5]' },
   { key: 'section', title: 'Sections', chip: 'Sections', icon: '▦', tone: 'bg-[#EEF8F1] text-[#1F6B3A]' },
+  { key: 'blank', title: 'Blank elements', note: 'your own cards, tables, boxes', chip: 'Blank', icon: '▢', tone: 'bg-[#FFF4D6] text-[#8A5A00]' },
   { key: 'copy', title: 'Sections from other pages', chip: 'From other pages', icon: '⧉', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
   { key: 'text', title: 'Text', chip: 'Text', icon: '•', tone: 'bg-[#EEF4FD] text-[#1F5FB5]' },
   { key: 'row', title: 'Table rows & columns', chip: 'Rows', icon: '≡', tone: 'bg-[#F1F0FC] text-[#3F3A8A]' },
@@ -85,7 +97,8 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
   const [here, setHere] = useState<string | null>(null);
   const copies = useMemo(() => (reg && here ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
   const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
-  const items = useMemo(() => [...base, ...texts, ...copies], [base, texts, copies]);
+  const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here) : []), [reg, here, layout]);
+  const items = useMemo(() => [...base, ...blanks, ...texts, ...copies], [base, blanks, texts, copies]);
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);
   const [q, setQ] = useState('');
@@ -193,6 +206,7 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
                   <button type="button" className="w-full flex items-center gap-1.5 text-left text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray" aria-expanded={!isFolded} onClick={() => setFolded((f) => ({ ...f, [g.key]: !isFolded }))}>
                     {g.title}
                     {g.note && <span className="normal-case tracking-normal font-semibold text-teton-light-gray">{g.note}</span>}
+                    {g.key === 'blank' && here && reg && <span className="normal-case tracking-normal font-semibold text-teton-light-gray truncate">adds to {reg.titleOf(here)}</span>}
                     {g.key === 'copy' && here && reg && <span className="normal-case tracking-normal font-semibold text-teton-light-gray truncate">adds to {reg.titleOf(here)}</span>}
                     <svg className={`ml-auto w-3 h-3 text-teton-light-gray transition-transform duration-300 motion-reduce:transition-none ${isFolded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 12.8a.75.75 0 001.06 0L10 9.06l3.74 3.74a.75.75 0 101.06-1.06l-4.27-4.27a.75.75 0 00-1.06 0L5.2 11.74a.75.75 0 000 1.06z" /></svg>
                   </button>

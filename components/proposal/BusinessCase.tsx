@@ -40,6 +40,10 @@ import { DealVarsContext, KeyScopeContext, T, useProposalText } from './Editable
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
+import { dropElems, elemBlockId, elemLabel, removeElem } from '@/lib/proposal/elems';
+import { ElemBody, ElemOptions, ValuePicker } from './CustomElems';
+import { proposalVariables, variableValues } from '@/lib/proposal/variables';
+import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
@@ -281,7 +285,13 @@ function Blocks({ page, children, edge }: { page: string; children: React.ReactN
       </B>
     );
   });
-  const items = [...own, ...copies, ...lists];
+  // Blank elements added to this page (Add → Blank elements).
+  const elems = (layout.bcElems?.[page] ?? []).map((el) => (
+    <B key={elemBlockId(el.key)} id={elemBlockId(el.key)} label={elemLabel(el)} view={<ElemOptions page={page} el={el} />} onRemove={() => setLayout((l) => removeElem(l, page, el.key))}>
+      <ElemBody page={page} el={el} />
+    </B>
+  ));
+  const items = [...own, ...copies, ...lists, ...elems];
   const ids = items.map((c) => c.props.id);
   const hidden = layout.bcHiddenBlocks?.[page] ?? {};
   const saved = (layout.bcBlocks?.[page] ?? []).filter((id) => ids.includes(id));
@@ -925,7 +935,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const bcCustom = { ...(l.bcCustom ?? {}) };
       delete bcCustom[id];
       // An added page's copied sections go with it (a standard page keeps them, for when it comes back).
-      return { ...(custom ? dropLists(dropCopies(l, (p) => p === id), (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
+      return { ...(custom ? dropElems(dropLists(dropCopies(l, (p) => p === id), (p) => p === id), (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
     });
   };
   const btn = 'w-7 h-7 flex items-center justify-center rounded-md hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-transparent';
@@ -942,7 +952,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const n = Object.fromEntries(Object.entries(m).filter(([k]) => !mine(k)));
       return Object.keys(n).length ? n : undefined;
     };
-    setLayout((l) => ({ ...dropLists(dropCopies(resetLayoutParts(l, parts), mine), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
+    setLayout((l) => ({ ...dropElems(dropLists(dropCopies(resetLayoutParts(l, parts), mine), mine), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
     // Sections that were removed are back now: reset what's inside them too (their wording, tables and switches).
     setTimeout(() => {
       const again = customisedIn(el);
@@ -1325,14 +1335,21 @@ export function BusinessCaseDocument(props: BcProps) {
   const views = useMemo(() => viewsOf(props.draft), [props.draft]);
   const view = viewOrOwn(props.draft, layout.bcMix);
   const shown = useNarrowed(props, view);
-  const vars = useMemo(() => dealVars(shown.draft), [shown.draft]);
   // Shown as the deal prices: items its line-up takes away are free (display only; never edited from here).
   const draft = useMemo(() => pricedDraft(shown.draft), [shown.draft]);
+  // Every number the proposal knows, as {variables} for any wording or custom element (live with the deal).
+  const book = useBook();
+  const scenarios = scenariosOf(draft, layout);
+  const varList = useMemo(() => proposalVariables(draft, shown.outputs, book, scenarios), [draft, shown.outputs, book, scenarios]);
+  const vars = useMemo(() => ({ ...dealVars(shown.draft), ...variableValues(varList) }), [shown.draft, varList]);
+  const entries = useMemo(() => varList.map((v) => ({ key: v.key, label: v.label, group: v.group, money: v.fmt === 'usd' || v.fmt === 'usd2' })), [varList]);
+  const { editable: canEdit } = useProposalText();
   const mixInfo = useMemo(() => ({ mix: view, own, views, original: props }), [view, own, views, props]);
   return (
     <MixContext.Provider value={mixInfo}>
       <DealVarsContext.Provider value={vars}>
         <BusinessCaseBody {...shown} draft={draft} />
+        {canEdit && <ValuePicker entries={entries} />}
       </DealVarsContext.Provider>
     </MixContext.Provider>
   );

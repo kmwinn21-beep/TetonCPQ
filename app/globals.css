@@ -109,7 +109,7 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 :is(small, p, div, .bc-req-sub) > .proposal-editable:empty:only-child::before { position: absolute; left: 0; top: -1px; white-space: nowrap; font-size: 11px; opacity: 0; transition: opacity .15s; pointer-events: none; }
 :is(small, p, div, .bc-req-sub):hover > .proposal-editable:empty:only-child::before,
 :is(small, p, div, .bc-req-sub) > .proposal-editable:empty:only-child:focus::before { opacity: 1; }
-:is(small, p, div, .bc-req-sub):has(> .proposal-editable:empty:only-child) { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
+:is(small, p, div, .bc-req-sub):not(.bc-x > .bc-eyebrow):has(> .proposal-editable:empty:only-child) { margin-top: 0 !important; margin-bottom: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; }
 .bc-page small:empty, .bc-page .bc-lede:empty, .bc-page .bc-req-sub:empty { display: none; }
 @media print {
   :is(small, p, div, .bc-req-sub):has(> .proposal-editable:empty:only-child) { display: none; }
@@ -1448,13 +1448,61 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   .bc-opt-addrow { flex-wrap: wrap; }
 }
 
+/* Blank elements (CustomElems): the built-in styles, plus what's only theirs. */
+.bc-x { position: relative; margin-top: 18px; }
+.bc-doc .bc-x > .bc-eyebrow { display: block; margin: 0 0 8px !important; line-height: 1.5; min-height: 15px; }
+.bc-x.bc-op-or { margin: 12px 0; }
+.bc-x-row { position: relative; }
+.bc-x-plus { position: absolute; right: -12px; top: 50%; transform: translateY(-50%); width: 22px; height: 22px; border-radius: 99px; background: var(--bc-ink); color: #fff; font: 700 14px/1 Inter, system-ui, sans-serif; display: grid; place-items: center; border: 0; cursor: pointer; opacity: 0; transition: opacity .15s; z-index: 2; }
+.bc-x:hover .bc-x-plus, .bc-x-plus:focus-visible { opacity: 1; }
+@media (hover: none) { .bc-x-plus { opacity: 1; } }
+.bc-x-foot { display: block; font-size: 10px; color: var(--bc-mint); margin-top: 8px; }
+.bc-x-mint { background: var(--bc-mint-bg) !important; }
+.bc-x-lav { background: #F3F0FD !important; }
+.bc-x-coral { background: #FDF0EC !important; }
+.bc-x-blue { background: #F5F8FE !important; }
+.bc-x-peach { background: #FEF7F2 !important; }
+.bc-x-nofill { background: repeating-linear-gradient(45deg, #fff, #fff 3px, #E4E4E7 3px, #E4E4E7 5px); }
+.bc-x-tbl { margin-top: 0; break-inside: avoid; }
+.bc-x-tbl table { width: 100%; }
+.bc-x-tbl th.bc-ctr, .bc-x-tbl td.bc-ctr { text-align: center; }
+.bc-doc .bc-x-tbl tr.bc-op-tot td { background: #fff; }
+.bc-doc .bc-x-tbl tr.bc-op-pills td { padding: 11px 6px 7px; vertical-align: bottom; background: transparent !important; }
+.bc-doc .bc-x-tbl tr.bc-op-pills .bc-sys { white-space: normal; line-height: 1.3; }
+.bc-x-compact td { padding-top: 2px !important; padding-bottom: 2px !important; }
+.bc-x-tbl td.bc-m small.bc-op-note { display: block; font-weight: 400; color: var(--bc-muted); font-size: 10px; }
+.bc-x-h2 { font-size: 22px; font-weight: 500; letter-spacing: -.4px; line-height: 1.2; margin: 0 0 4px; color: var(--bc-ink); }
+.bc-x-p { margin-top: 4px; }
+.bc-x-note { margin-top: 4px; }
+.bc-x-quote { margin-top: 0; }
+.bc-x-quote .bc-quote { margin-top: 0; padding-top: 0; border-top: 0; }
+.bc-x-pf { max-width: 340px; }
+.bc-x-pf .bc-op-pf { margin-top: 0; }
+.bc-x-hws .bc-op-hw { height: 74px; }
+.bc-x-hws.bc-x-hw-large .bc-op-hw { height: 112px; }
+.bc-x-pic { position: relative; height: 100%; overflow: hidden; background: #EDEAE4; }
+.bc-x-pic.bc-x-white { background: #fff; }
+.bc-x-pic.bc-x-cream { background: var(--bc-cream); }
+.bc-x-picbtn { display: block; width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; position: relative; }
+.bc-x-pichint { position: absolute; inset: auto 4px 4px 4px; text-align: center; font: 600 9.5px/1.6 Inter, system-ui, sans-serif; color: #fff; background: rgba(22,24,29,.7); border-radius: 6px; opacity: 0; transition: opacity .15s; }
+.bc-x-picbtn:hover .bc-x-pichint, .bc-x-picbtn:focus-visible .bc-x-pichint { opacity: 1; }
+.bc-x-drop { display: grid; place-content: center; height: 100%; text-align: center; font: 500 9.5px/1.35 Inter, system-ui, sans-serif; color: #6B7380; background: repeating-linear-gradient(45deg, #F6F4EF, #F6F4EF 6px, #EFECE5 6px, #EFECE5 12px); }
+.bc-x-drop b { font-size: 11px; color: var(--bc-ink); }
+.bc-x-drop small { display: block; }
+@media (prefers-reduced-motion: reduce) { .bc-x-plus, .bc-x-pichint { transition: none; } }
+@media screen and (max-width: 639px) {
+  .bc-x-row { grid-template-columns: minmax(0, 1fr) !important; }
+  .bc-x-row > .bc-sitetot, .bc-x-row > .bc-op-pcost, .bc-x-row > .bc-op-hws { grid-template-columns: minmax(0, 1fr) !important; }
+  .bc-x-tbl { overflow-x: auto; }
+}
+
 /* Business case options panel (click to select): the selection's outline, a light outline on hover, the row /
    column hover buttons gone (the panel has them), and the document moved left so the panel doesn't cover it. */
 .bc-doc[data-insp] .bc-block:hover:not([data-insp-sel]) { outline: 1px dashed rgba(63,140,234,.5); outline-offset: 6px; border-radius: 4px; }
 .bc-doc[data-insp] .bc-block[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 6px; border-radius: 4px; }
 .bc-doc[data-insp] table[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: -2px; }
 .bc-doc[data-insp] .bc-page[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 4px; }
-.bc-doc[data-insp] table[data-rtable] button[data-edit-ui], .bc-doc[data-insp] table[data-rtable] th span[data-edit-ui] { display: none !important; }
+.bc-doc[data-insp] table[data-rtable] button[data-edit-ui]:not(.bc-imp-add), .bc-doc[data-insp] table[data-rtable] th span[data-edit-ui] { display: none !important; }
 .insp-hide-empty:has(.insp-slot:empty) { display: none; }
 .proposal-doc { transition: margin .3s ease-out; }
 @media (min-width: 1024px) {

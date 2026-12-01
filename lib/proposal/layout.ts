@@ -6,6 +6,7 @@
 import { normalizeScenarios } from '@/lib/quote/scenarios';
 import { sanitizeCopies, type BcCopy } from './bcCopies';
 import { sanitizeLists, type BcList } from './bcLists';
+import { sanitizeElems, type Elem } from './elems';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
 
 
@@ -61,6 +62,8 @@ export interface ProposalLayout {
   bcCopies?: Record<string, BcCopy[]>;
   /** Business-case format: bulleted list boxes added to pages, by page (see bcLists.ts). */
   bcLists?: Record<string, BcList[]>;
+  /** Blank elements the rep added (Add → Blank elements), by page; their content lives with them. */
+  bcElems?: Record<string, Elem[]>;
   /** Business-case format: extra space above sections, in px (page → section id → px). The standard spacing is the minimum. */
   bcGaps?: Record<string, Record<string, number>>;
   /** Business-case format: the cash flow chart's style (standard bars by default). */
@@ -409,6 +412,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     })(),
     bcCopies: sanitizeCopies(raw.bcCopies, (id) => ID.test(id)),
     bcLists: sanitizeLists(raw.bcLists, (id) => ID.test(id)),
+    bcElems: sanitizeElems(raw.bcElems, (id) => ID.test(id)),
     bcHiddenBlocks: (() => {
       const v = raw.bcHiddenBlocks;
       if (v == null) return {};
@@ -487,7 +491,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
 /** Number of ways a layout differs from the standard one (for the toolbar). */
 export function layoutChanges(l: ProposalLayout): number {
   const reordered = l.order.filter((id) => !isCustomId(id)).join() !== STANDARD_SECTIONS.join() ? 1 : 0;
-  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
+  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
 }
 
 /** Table columns that start out removed (table id + heading key → their name in the Removed list). */
