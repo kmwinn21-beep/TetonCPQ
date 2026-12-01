@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal margin (internal)</title>
+<style>
+:root{--ink:#191919;--muted:#666;--mut2:#8A919C;--line:#E6E3DC;--line2:#F1EEE7;--bg:#F7F5F0;--card:#fff;
+--s1:#257de0;--s2:#f47230;--s3:#00b894;--s4:#f2a600;--s5:#ee7fac;--s6:#008a17;--good:#0aac23;--crit:#dc3c3d;--warn:#fbb315}
+*{box-sizing:border-box}body{margin:0;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.wrap{width:1240px;margin:0 auto;padding:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px 20px}
+.top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.top h2{margin:0;font-size:16px}
+.badge{background:#FFF4D6;color:#8A5A00;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}
+.sub{color:var(--muted);font-size:12px;margin:4px 0 0}
+.seg{margin-left:auto;display:flex;background:#F1EEE8;border-radius:9px;padding:3px}
+.seg span{padding:4px 11px;border-radius:7px;font-size:12px;font-weight:600;color:var(--muted)}.seg .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.kpis{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;margin:16px 0}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px 14px;background:#fff}
+.kpi p{margin:0;font-size:11.5px;color:var(--muted)}
+.kpi b{display:block;font-size:24px;font-weight:700;margin:4px 0 2px;letter-spacing:-.4px}
+.kpi small{display:block;font-size:11.5px;color:var(--muted)}
+.kpi small i{font-style:normal;font-weight:600;color:var(--ink)}
+.kpi.dark{background:#15181d;border-color:#15181d;color:#fff}.kpi.dark p,.kpi.dark small{color:#B9BEC6}.kpi.dark small i{color:#fff}.kpi.dark b{color:#5fe0a0}
+.grid2{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:12px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:12px}
+.panel{border:1px solid var(--line);border-radius:12px;padding:14px 16px;background:#fff;position:relative}
+.panel h3{margin:0;font-size:13.5px}.panel .ps{margin:2px 0 10px;font-size:11.5px;color:var(--muted)}
+.legend{display:flex;gap:14px;font-size:11.5px;color:var(--muted);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+svg text{font-family:Inter,system-ui,sans-serif}
+.tip{position:absolute;pointer-events:none;background:#191919;color:#fff;border-radius:8px;padding:6px 9px;font-size:11.5px;white-space:nowrap;opacity:0;transition:opacity .12s;z-index:5}
+.tip b{display:block;font-size:12.5px}
+.row{display:grid;grid-template-columns:150px minmax(0,1fr) 84px;gap:8px;align-items:center;margin:7px 0;font-size:12px}
+.row .lab{color:var(--ink)}.row .v{text-align:right;font-variant-numeric:tabular-nums;font-weight:600}
+.bar{height:16px;border-radius:0 4px 4px 0;display:block}
+.track{background:#F3F1EC;border-radius:4px;height:16px;position:relative;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);text-align:right;font-weight:700;padding:8px 8px;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+td{padding:8px;border-bottom:1px solid var(--line2);text-align:right;font-variant-numeric:tabular-nums}
+tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
+.mini{display:inline-block;height:8px;border-radius:0 3px 3px 0;background:var(--s1);vertical-align:middle;margin-right:6px}
+.chip{display:inline-block;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:700}
+.c-m{background:#E3F4EA;color:#23774A}.c-p{background:#E9F0FC;color:#2F78C8}.c-d{background:#EFEAFC;color:#6E5BD0}.c-a{background:#FDF1DC;color:#8A5A00}
+.inputs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px 18px;margin-top:8px}
+.inp{display:flex;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid var(--line2);font-size:12px}
+.inp span:first-child{color:var(--muted)}.inp b{font-weight:600;white-space:nowrap}
+.note{font-size:11.5px;color:var(--muted);margin:10px 0 0}
+.warnbox{display:flex;gap:8px;align-items:flex-start;background:#FFF6F3;border:1px solid #F5D3CA;border-radius:10px;padding:8px 10px;font-size:12px;margin-top:10px}
+.okbox{display:flex;gap:8px;align-items:flex-start;background:#F0FAF4;border:1px solid #CBEBD7;border-radius:10px;padding:8px 10px;font-size:12px;margin-top:10px}
+.mocknote{background:#fff;border-radius:12px;padding:14px 18px;margin-top:16px}
+.mocknote li{margin:4px 0}
+</style></head><body>
+<div class="wrap">
+<div class="card">
+  <div class="top">
+    <h2>Teton internal — deal margin</h2><span class="badge">never shown to the customer</span>
+    <div class="seg"><span class="on">All 6 communities</span><span>By community</span></div>
+  </div>
+  <p class="sub">Heritage Communities · 6 communities · 413 apartments · 421 beds · 753 sensors. Estimate from the cost book (Oct 2026 unit economics pack); hover any figure for how it's worked out.</p>
+
+  <div class="kpis">
+    <div class="kpi dark"><p>Margin over the pilot and term</p><b>$1.07M</b><small><i>60.8%</i> of $1.76M revenue · cost $690K</small></div>
+    <div class="kpi"><p>Net upfront investment</p><b>$387.7K</b><small>$521.7K to deliver − <i>$134.0K</i> one-time fees</small></div>
+    <div class="kpi"><p>Contribution per month</p><b>$37.7K</b><small>$41.7K fees − <i>$4.0K</i> cloud &amp; support</small></div>
+    <div class="kpi"><p>Time to recoup</p><b>10.3 mo</b><small>13.8 with no one-time fees · <i>7.4</i> at target install rates</small></div>
+    <div class="kpi"><p>Cash break-even</p><b>Month 12</b><small>after signing · lowest cash <i>−$387.7K</i> (month 2)</small></div>
+  </div>
+
+  <div class="grid2">
+    <div class="panel" id="cashPanel">
+      <h3>Cumulative cash, all six communities</h3>
+      <p class="ps">Month after signing. Install completes in month 2; fees are billed quarterly in advance.</p>
+      <svg id="cash" width="100%" viewBox="0 0 700 260" role="img" aria-label="Cumulative cash by month"></svg>
+      <div class="legend"><span><i style="background:var(--crit)"></i>Below zero (cash out)</span><span><i style="background:var(--good)"></i>Above zero</span><span>Break-even: month 12 · Term ends: month 41</span></div>
+      <div class="tip" id="cashTip"></div>
+    </div>
+    <div class="panel">
+      <h3>What it costs to deliver</h3>
+      <p class="ps">Upfront cost $521.7K · $1,239 per bed</p>
+      <svg id="stack" width="100%" viewBox="0 0 420 46" role="img" aria-label="Upfront cost by part"></svg>
+      <div id="costRows"></div>
+      <div style="border-top:1px solid var(--line);margin-top:8px;padding-top:6px">
+        <div class="row"><span class="lab">Upfront cost</span><span></span><span class="v">$521.7K</span></div>
+        <div class="row"><span class="lab" style="color:var(--good)">− One-time fees received</span><span></span><span class="v" style="color:var(--good)">−$134.0K</span></div>
+        <div class="row"><span class="lab"><b>Net upfront investment</b></span><span></span><span class="v">$387.7K</span></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid3">
+    <div class="panel">
+      <h3>Revenue and cost over the term</h3>
+      <p class="ps">Pilot period plus the term</p>
+      <div class="row" style="grid-template-columns:70px minmax(0,1fr) 64px"><span class="lab">Revenue</span><span class="track"><span class="bar" style="width:100%;background:var(--s1)"></span></span><span class="v">$1.76M</span></div>
+      <div class="row" style="grid-template-columns:70px minmax(0,1fr) 64px"><span class="lab">Cost</span><span class="track"><span class="bar" style="width:39.2%;background:var(--s2)"></span></span><span class="v">$690K</span></div>
+      <div class="row" style="grid-template-columns:70px minmax(0,1fr) 64px"><span class="lab"><b>Margin</b></span><span class="track"><span class="bar" style="width:60.8%;background:var(--good)"></span></span><span class="v">$1.07M</span></div>
+      <div class="okbox">✓ <span><b>60.8% margin.</b> Each community lands between 59.9% (Olathe) and 61.3% (Raymore).</span></div>
+    </div>
+    <div class="panel">
+      <h3>If a community ends in the pilot</h3>
+      <p class="ps">All six ending at the end of the pilot period</p>
+      <svg id="downside" width="100%" viewBox="0 0 330 170" role="img" aria-label="Downside if communities end in the pilot"></svg>
+      <div class="warnbox">⚠ <span><b>−$128.2K</b> if all six end · about <b>−$19K to −$24K</b> per community. Fees kept and reusable hardware cover 78% of the sunk cost and removal.</span></div>
+    </div>
+    <div class="panel">
+      <h3>At Teton's target install rates</h3>
+      <p class="ps">$250 per room and $40 per extra sensor, against the IHS list ($395 / $185)</p>
+      <div class="row" style="grid-template-columns:86px minmax(0,1fr) 64px"><span class="lab">IHS list</span><span class="track"><span class="bar" style="width:100%;background:var(--s2)"></span></span><span class="v">$226.0K</span></div>
+      <div class="row" style="grid-template-columns:86px minmax(0,1fr) 64px"><span class="lab">Target rates</span><span class="track"><span class="bar" style="width:51.7%;background:var(--s1)"></span></span><span class="v">$116.9K</span></div>
+      <div class="row" style="grid-template-columns:86px minmax(0,1fr) 64px"><span class="lab">Time to recoup</span><span class="track" style="background:none"><span style="font-size:12px">10.3 → <b>7.4 months</b></span></span><span class="v" style="color:var(--good)">−2.9 mo</span></div>
+      <div class="okbox">↗ <span>Saves <b>$109.2K</b> of installation. No Kansas City quote exists yet; the list price is what Powder Mill (the pilot) was invoiced.</span></div>
+    </div>
+  </div>
+
+  <div class="panel" style="margin-top:12px">
+    <h3>By community</h3>
+    <p class="ps">Bars: time to recoup (months of service), on one scale.</p>
+    <table>
+      <tr><th>Community</th><th>Apts</th><th>Beds</th><th>Sensors</th><th>Upfront cost</th><th>Per bed</th><th>Net upfront</th><th>Contribution / mo</th><th style="text-align:left;padding-left:16px">Time to recoup</th><th>Margin</th><th>If it ends in pilot</th></tr>
+      <tbody id="comm"></tbody>
+    </table>
+  </div>
+
+  <details class="panel" style="margin-top:12px" open>
+    <summary style="cursor:pointer;font-weight:700;font-size:13.5px">Inputs and where they come from</summary>
+    <p class="ps" style="margin-top:6px"><span class="chip c-m">Measured</span> <span class="chip c-p">Partner list</span> <span class="chip c-d">Derived</span> <span class="chip c-a">Assumption</span> · 6 of 16 inputs are assumptions. They're the ones to firm up before the price is final.</p>
+    <div class="inputs" id="inputs"></div>
+  </details>
+</div>
+
+<div class="mocknote"><b>How this works</b>
+<ul>
+<li><b>Where it goes:</b> it replaces today's six numbers in the results page's "Teton internal — deal margin" section. It's still collapsed by default and still marked "never shown to the customer".</li>
+<li><b>Top cards:</b> the five numbers that decide a deal. The margin card is dark so it reads first. Each card's small line shows how its number is worked out, and the time-to-recoup card also gives the "no one-time fees" and "target install rates" versions.</li>
+<li><b>Cash curve:</b> the month-by-month table from the sheet. It's red below zero and green above, with markers at the lowest point and at break-even, and quarterly billing shows as the steps. Hover for any month's cash out, cash in and running total.</li>
+<li><b>Cost to deliver:</b> one stacked bar that adds up to the upfront cost, with each part labelled and its share. Under it, the step from upfront cost to net upfront investment.</li>
+<li><b>Three side panels:</b> revenue and cost over the term, the downside if communities end in the pilot (a waterfall from sunk cost to net result), and the upside at target install rates.</li>
+<li><b>By community:</b> the sheet's per-community columns, with recoup bars on one shared scale. "All 6 / By community" at the top lets the cards and charts show a single community.</li>
+<li><b>Inputs:</b> every cost input with its source tag. Assumptions are flagged so it's clear which numbers are guesses.</li>
+<li><b>Data source:</b> the numbers come from the deal (scope and fees) and from a cost book of the inputs, kept in the price book by admins with a source on each. That replaces today's placeholder costs ($300 hardware, $50 install, $10 a month to run).</li>
+</ul></div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const k = (n) => (Math.abs(n) >= 1e6 ? `${n < 0 ? '−' : ''}$${(Math.abs(n) / 1e6).toFixed(2)}M` : `${n < 0 ? '−' : ''}$${(Math.abs(n) / 1e3).toFixed(1)}K`);
+const usd = (n) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+
+// ---- Cumulative cash (Cost analysis rows 70–119)
+const out = [0,0,521681.88,...Array(39).fill(3999.5),...Array(8).fill(0)];
+const inn = Array(50).fill(0); inn[1] = 134000; for (let m = 3; m <= 39; m += 3) inn[m] = 125037;
+const cum = []; out.reduce((c, o, i) => (cum.push(c + inn[i] - o), c + inn[i] - o), 0);
+(function () {
+  const svg = $('cash'), W = 700, H = 260, L = 58, R = 12, T = 12, B = 30;
+  const min = -400000, max = 1200000;
+  const x = (m) => L + (m / 49) * (W - L - R), y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
+  let g = '';
+  for (let v = -400000; v <= 1200000; v += 400000) g += `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="${v === 0 ? '#9AA0A6' : '#EEECE6'}" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 4}" text-anchor="end" font-size="10.5" fill="#666">${v === 0 ? '$0' : k(v).replace('.0K', 'K').replace('.00M', 'M')}</text>`;
+  for (let m = 0; m <= 48; m += 6) g += `<text x="${x(m)}" y="${H - 10}" text-anchor="middle" font-size="10.5" fill="#666">${m}</text>`;
+  // step line (cash moves at month ends)
+  let d = `M${x(0)},${y(0)}`; cum.forEach((v, i) => { if (i) d += ` H${x(i)} V${y(v)}`; else d += ` V${y(v)}`; });
+  const area = d + ` H${x(49)} V${y(0)} H${x(0)} Z`;
+  g += `<defs><clipPath id="neg"><rect x="0" y="${y(0)}" width="${W}" height="${H}"/></clipPath><clipPath id="pos"><rect x="0" y="0" width="${W}" height="${y(0)}"/></clipPath></defs>`;
+  g += `<path d="${area}" fill="#dc3c3d" opacity=".12" clip-path="url(#neg)"/><path d="${area}" fill="#0aac23" opacity=".12" clip-path="url(#pos)"/>`;
+  g += `<path d="${d}" fill="none" stroke="#dc3c3d" stroke-width="2" clip-path="url(#neg)"/><path d="${d}" fill="none" stroke="#0aac23" stroke-width="2" clip-path="url(#pos)"/>`;
+  // markers
+  g += `<circle cx="${x(2)}" cy="${y(cum[2])}" r="5" fill="#dc3c3d" stroke="#fff" stroke-width="2"/><text x="${x(2) + 9}" y="${y(cum[2]) + 4}" font-size="11" fill="#191919" font-weight="600">Lowest −$387.7K · month 2</text>`;
+  g += `<line x1="${x(12)}" x2="${x(12)}" y1="${T}" y2="${H - B}" stroke="#191919" stroke-dasharray="3 3" opacity=".5"/><circle cx="${x(12)}" cy="${y(cum[12])}" r="5" fill="#0aac23" stroke="#fff" stroke-width="2"/><text x="${x(12) + 7}" y="${T + 12}" font-size="11" fill="#191919" font-weight="600">Break-even · month 12</text>`;
+  g += `<line x1="${x(41)}" x2="${x(41)}" y1="${T}" y2="${H - B}" stroke="#191919" stroke-dasharray="3 3" opacity=".3"/><text x="${x(41) - 6}" y="${T + 12}" text-anchor="end" font-size="11" fill="#666">Term ends · $1.08M</text>`;
+  g += `<line id="xh" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#191919" opacity="0"/><rect id="hit" x="${L}" y="${T}" width="${W - L - R}" height="${H - T - B}" fill="transparent"/>`;
+  svg.innerHTML = g;
+  const tip = $('cashTip'), xh = svg.querySelector('#xh');
+  svg.querySelector('#hit').addEventListener('mousemove', (e) => {
+    const r = svg.getBoundingClientRect(); const px = ((e.clientX - r.left) / r.width) * W;
+    const m = Math.max(0, Math.min(49, Math.round(((px - L) / (W - L - R)) * 49)));
+    xh.setAttribute('x1', x(m)); xh.setAttribute('x2', x(m)); xh.setAttribute('opacity', '.35');
+    tip.innerHTML = `<b>Month ${m}</b>Cash out ${usd(out[m])} · in ${usd(inn[m])}<br>Running total ${usd(cum[m])}`;
+    tip.style.left = `${(x(m) / W) * r.width + 24}px`; tip.style.top = `${60}px`; tip.style.opacity = 1;
+  });
+  svg.querySelector('#hit').addEventListener('mouseleave', () => ((tip.style.opacity = 0), xh.setAttribute('opacity', '0')));
+})();
+
+// ---- Cost to deliver (row 27–32)
+const parts = [['Installation labour', 226035, 'var(--s1)'], ['Compute units', 175487.83, 'var(--s2)'], ['Sensors', 78199.05, 'var(--s3)'], ['Walkthrough & survey', 15300, 'var(--s4)'], ['Teton on-site travel', 15000, 'var(--s5)'], ['Freight', 11660, 'var(--s6)']];
+const total = parts.reduce((s, p) => s + p[1], 0);
+(function () {
+  let xx = 0, s = '';
+  parts.forEach(([n, v, c], i) => { const w = (v / total) * 420; s += `<rect x="${xx}" y="8" width="${Math.max(0, w - 2)}" height="22" rx="${i === parts.length - 1 ? 4 : 0}" fill="${c}"><title>${n}: ${usd(v)} (${((v / total) * 100).toFixed(1)}%)</title></rect>`; xx += w; });
+  $('stack').innerHTML = s;
+  $('costRows').innerHTML = parts.map(([n, v, c]) => `<div class="row"><span class="lab"><i style="display:inline-block;width:9px;height:9px;border-radius:2px;background:${c};margin-right:6px"></i>${n}</span><span class="track"><span class="bar" style="width:${(v / parts[0][1]) * 100}%;background:${c}"></span></span><span class="v">${k(v)} <span style="color:#8A919C;font-weight:500">${Math.round((v / total) * 100)}%</span></span></div>`).join('');
+})();
+
+// ---- Downside waterfall (rows 48–52)
+(function () {
+  const steps = [['Sunk', -533680.38], ['Removal', -56508.75], ['Fees kept', 259037], ['Hardware back', 202949.504]];
+  const W = 330, H = 170, T = 10, B = 34, min = -600000, max = 0;
+  const y = (v) => T + ((max - v) / (max - min)) * (H - T - B);
+  const bw = 46, gap = 18; let run = 0, s = `<line x1="0" x2="${W}" y1="${y(0)}" y2="${y(0)}" stroke="#9AA0A6"/>`;
+  steps.forEach(([n, v], i) => {
+    const a = run, b = run + v; run = b; const xx = 6 + i * (bw + gap);
+    s += `<rect x="${xx}" y="${Math.min(y(a), y(b))}" width="${bw}" height="${Math.abs(y(a) - y(b))}" rx="3" fill="${v < 0 ? '#dc3c3d' : '#0aac23'}" opacity="${v < 0 ? 1 : .85}"><title>${n}: ${usd(v)}</title></rect>`;
+    s += `<text x="${xx + bw / 2}" y="${H - 18}" text-anchor="middle" font-size="10" fill="#666">${n}</text><text x="${xx + bw / 2}" y="${Math.max(y(a), y(b)) + 12 > H - B ? Math.min(y(a), y(b)) - 4 : Math.max(y(a), y(b)) + 12}" text-anchor="middle" font-size="10" font-weight="600" fill="#191919">${k(v)}</text>`;
+  });
+  const xx = 6 + 4 * (bw + gap);
+  s += `<rect x="${xx}" y="${y(0)}" width="${bw}" height="${y(run) - y(0)}" rx="3" fill="#191919"><title>Net result: ${usd(run)}</title></rect><text x="${xx + bw / 2}" y="${H - 18}" text-anchor="middle" font-size="10" fill="#666">Net</text><text x="${xx + bw / 2}" y="${y(run) + 12}" text-anchor="middle" font-size="10" font-weight="700" fill="#191919">${k(run)}</text>`;
+  $('downside').innerHTML = s;
+})();
+
+// ---- By community (rows 23–52)
+const C = [['Blue Springs', 73, 75, 132, 91576.63, 1221.02, 68026.63, 6712.5, 10.13, 0.6117, -22045.33], ['Lenexa', 73, 73, 125, 89484.68, 1225.82, 67084.68, 6533.5, 10.27, 0.6098, -21898.19], ['Olathe', 76, 76, 145, 97396.41, 1281.53, 71846.41, 6802, 10.56, 0.599, -24255.53], ['Raymore', 73, 75, 130, 90978.93, 1213.05, 67728.93, 6712.5, 10.09, 0.6132, -21821.29], ['Staley Hills', 59, 61, 110, 75973.19, 1245.46, 56423.19, 5459.5, 10.33, 0.6064, -19035.14], ['Tiffany Springs', 59, 61, 111, 76272.04, 1250.36, 56572.04, 5459.5, 10.36, 0.6054, -19147.16]];
+$('comm').innerHTML = C.map((r) => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${usd(r[4])}</td><td>${usd(r[5])}</td><td>${usd(r[6])}</td><td>${usd(r[7])}</td><td style="text-align:left;padding-left:16px"><span class="mini" style="width:${r[8] * 9}px"></span>${r[8].toFixed(1)} mo</td><td>${(r[9] * 100).toFixed(1)}%</td><td style="color:#B4442C">${usd(r[10])}</td></tr>`).join('') +
+  `<tr class="tot"><td>Total</td><td>413</td><td>421</td><td>753</td><td>$521,682</td><td>$1,239</td><td>$387,682</td><td>$37,680</td><td style="text-align:left;padding-left:16px"><span class="mini" style="width:${10.29 * 9}px;background:#191919"></span>10.3 mo</td><td>60.8%</td><td style="color:#B4442C">−$128,203</td></tr>`;
+
+// ---- Inputs (rows 6–21)
+const I = [['Compute unit (Edge II)', '$424.91 / unit', 'm'], ['Sensor', '$103.85 / sensor', 'm'], ['Outbound freight', '$10 / unit', 'm'], ['Install, room + first sensor', '$395 / room', 'p'], ['Install, each further sensor', '$185 / sensor', 'p'], ['Walkthrough & Wi-Fi survey', '$2,550 / community', 'p'], ['Teton on-site travel', '$2,500 / community', 'a'], ['Cloud', '$4.50 / bed / mo', 'd'], ['Support & customer success', '$5 / bed / mo', 'a'], ['Hardware replaced over the term', '5% of hardware', 'a'], ['Signing to install complete', '2 months', 'm'], ['Payment terms', '1 month', 'a'], ['Removal if a community stops', '25% of install labour', 'a'], ['Hardware reusable after removal', '80% of hardware', 'a'], ['Target install, room + first sensor', '$250 / room', 'p'], ['Target install, each further sensor', '$40 / sensor', 'p']];
+const TAG = { m: ['c-m', 'Measured'], p: ['c-p', 'Partner list'], d: ['c-d', 'Derived'], a: ['c-a', 'Assumption'] };
+$('inputs').innerHTML = I.map(([n, v, t]) => `<div class="inp"><span>${n} <span class="chip ${TAG[t][0]}">${TAG[t][1]}</span></span><b>${v}</b></div>`).join('');
+</script>
+</body></html>
