@@ -26,7 +26,8 @@ export const BC_PAGE_TITLES: Record<(typeof BC_PAGES)[number], string> = {
 };
 
 /** A built-in page's name (or a one pager's). */
-export const bcPageTitle = (id: string): string => (BC_PAGE_TITLES as Record<string, string>)[id] ?? (isOnePager(id) ? onePagerTitle(id) : id);
+const CMP_TITLES: Record<string, string> = { 'cmp-1': 'Options · scope and what’s included', 'cmp-2': 'Options · line items', 'cmp-3': 'Options · four-year comparison', 'cmp-one': 'Options · one page' };
+export const bcPageTitle = (id: string): string => (BC_PAGE_TITLES as Record<string, string>)[id] ?? CMP_TITLES[id] ?? (isOnePager(id) ? onePagerTitle(id) : id);
 
 /** Add a one pager after the investment page (or the last of the pages before it that's present), else at the end. */
 export function addOnePager(pages: string[], id: string): string[] {

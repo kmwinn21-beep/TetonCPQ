@@ -7,6 +7,7 @@
  * Everything here is screen-only chrome (data-edit-ui): it never prints and
  * is stripped from the copy kept when a proposal is recorded as sent.
  */
+import { ONE_PAGE_INCLUDED, cmpMode, withCmpPages } from '@/lib/proposal/comparison';
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
@@ -156,7 +157,7 @@ function editableCell(node: React.ReactNode, path: string): React.ReactNode {
  * (a subtotal, a group heading) stays as it is. Removed columns are listed to
  * add back. The id comes from the table's RTbody.
  */
-export function RTable({ className, children }: { className?: string; children: React.ReactNode }) {
+export function RTable({ className, children, lockColumns = false }: { className?: string; children: React.ReactNode; /** Columns can't be moved or removed here (the table orders its own, e.g. under pills spanning columns). */ lockColumns?: boolean }) {
   const { editable, layout, setLayout } = useProposalText();
   const parts = Children.toArray(children);
   const body = parts.find((c) => isValidElement(c) && c.type === RTbody) as React.ReactElement<{ id: string; name: string }> | undefined;
@@ -183,6 +184,7 @@ export function RTable({ className, children }: { className?: string; children: 
   // Column order: the first column stays put; the rest follow the saved order (new columns keep their place at the end).
   const allRows = parts.flatMap(rowsIn);
   const canMove =
+    !lockColumns &&
     !!head && columns.length > 2 && columns.every((c) => c.span === 1) && !allRows.some((r) => cellsOf(r).some((c) => isCell(c) && Number((c.props as { rowSpan?: number }).rowSpan) > 1));
   // A saved order that doesn't cover every column (the table changed since) gives way to the standard order.
   const savedRaw = layout.colOrder?.[id] ?? [];
@@ -196,7 +198,7 @@ export function RTable({ className, children }: { className?: string; children: 
   const hiddenCols = hiddenColsOf(layout);
   const hidden = new Set<number>();
   columns.forEach((c, i) => {
-    if (i > 0 && c.key in hiddenCols) for (let x = c.start; x < c.start + c.span; x++) hidden.add(x);
+    if (!lockColumns && i > 0 && c.key in hiddenCols) for (let x = c.start; x < c.start + c.span; x++) hidden.add(x);
   });
   // Totals columns (highlighted, or headed "Total") keep their width when other columns go; the rest share the room.
   const isTotal = (c: Cell) => /\bbc-hl2?\b/.test(c.props.className ?? '') || /total/i.test(headingKey(c.props.children));
@@ -270,9 +272,9 @@ export function RTable({ className, children }: { className?: string; children: 
       const w = {
         ...(isHead && col && hidden.size && widths[col.key] ? { style: { width: widths[col.key], minWidth: widths[col.key] } } : {}),
         // The options panel lists the columns by these.
-        ...(isHead && col ? { 'data-col': col.key } : {}),
+        ...(isHead && col && !lockColumns ? { 'data-col': col.key } : {}),
       };
-      if (isHead && editable && col && ci > 1) {
+      if (isHead && editable && col && ci > 1 && !lockColumns) {
         out.push(
           cloneElement(c, {
             ...w,
@@ -597,7 +599,7 @@ export function CustomTitle({ id, title, store = 'custom' }: { id: string; title
 /** Something that can be added to the business case (the floating Add menu): what it is, where it goes, how. */
 export interface Addable {
   key: string;
-  group: 'onepager' | 'page' | 'section' | 'copy' | 'text' | 'row' | 'figure';
+  group: 'onepager' | 'page' | 'section' | 'blank' | 'copy' | 'text' | 'row' | 'figure';
   name: string;
   sub: string;
   add: (l: ProposalLayout) => ProposalLayout;
@@ -645,6 +647,10 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
       const after = ['scope', 'pilot', 'sitescope', 'contents', 'execsum', 'cover'].find((x) => pages.includes(x));
       out.push({ key: `op-${id}`, group: 'onepager', name: OP_LABEL[m], sub: `${SCOPE[opScope]} · adds a page${after ? ` after ${bcPageTitle(after)}` : ''}`, add: (l) => ({ ...l, bcPages: addOnePager(bcPagesOf(l), id) }), go: { page: id } });
     }
+  // The options comparison (the deal and its scenarios): three pages, or one, until one is in.
+  if (!cmpMode(pages))
+    for (const [m, name, sub] of [['full', 'Options comparison · 3 pages', 'Scope and what’s included, line items, four-year comparison'], ['one', 'Options comparison · one page', 'Scope, what gets installed, the pilot and both pricing tables']] as const)
+      out.push({ key: `cmp-${m}`, group: 'page', name, sub, add: (l) => ({ ...l, bcPages: withCmpPages(bcPagesOf(l), m) }), go: { page: m === 'one' ? 'cmp-one' : 'cmp-1' } });
   // Removed pages: they go back after the nearest standard page before them.
   for (const id of removedBcPages(pages)) {
     const k = (BC_PAGES as readonly string[]).indexOf(id);
@@ -684,6 +690,9 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
           .filter((id) => pages.includes(id) && !(layout.bcOpPilotTable ?? []).includes(id))
           .map((id) => [`opPilot-${id}`, 'Pilot community table', id, (l: ProposalLayout) => ({ ...l, bcOpPilotTable: [...(l.bcOpPilotTable ?? []), id] })] as [string, string, string, (l: ProposalLayout) => ProposalLayout])
       : []),
+    // The options comparison: option cards (either version) and What's included on the one page, off until added.
+    ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => pages.includes(p)).map((p) => ['cmpSelect', 'Select an option', p, (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]) : []),
+    ...(!layout.bcCmpInclOne ? [['cmpInclOne', "What's included", 'cmp-one', (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
   ];
   for (const [key, name, page, add] of opt) if (pages.includes(page)) out.push({ key: `opt-${key}`, group: 'section', name, sub: where(page), add, go: { page } });
   // Removed table rows and columns.
@@ -798,6 +807,8 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
         ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [{ key: 'ecRoi', label: 'ROI pages · return, four cases, cash flow (E-Call only has no ROI benefits)', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const }) }] : []),
         ...(!layout.bcCases ? [{ key: 'cases', label: 'All four cases · What the program returns', page: 'roi', add: (l: ProposalLayout) => ({ ...l, bcCases: true as const }) }] : []),
         ...(layout.bcExecNoPageRefs ? [{ key: 'execPageRefs', label: 'Page numbers · Executive summary', page: 'execsum', add: (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined }) }] : []),
+        ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => bcPagesOf(layout).includes(p)).map((p) => ({ key: 'cmpSelect', label: `Select an option · ${bcPageTitle(p)}`, page: p, add: (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const }) })) : []),
+        ...(!layout.bcCmpInclOne && bcPagesOf(layout).includes('cmp-one') ? [{ key: 'cmpInclOne', label: "What's included · Options · one page", page: 'cmp-one', add: (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) }) }] : []),
         // Resident Monitoring one pagers on a pilot deal: the pilot community table (off by default).
         ...(onePagers?.scope === 'rm' && onePagers.pilot
           ? OP_MODES.map((m) => onePagerId('rm', m))

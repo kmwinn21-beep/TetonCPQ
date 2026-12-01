@@ -10,6 +10,7 @@ const base = () => {
   d.commercial.ecall = 'none';
   d.commercial.sensorPrice = 300;
   d.commercial.installCreditPct = 0.5;
+  d.commercial.sensorCreditSame = false;
   d.schedule.withPilot = true;
   d.communities = [{ ...newCommunity(0), name: 'A', alBeds: 40, mcBeds: 0, additionalSensors: 10, products: allProducts({ monitoring: true, ecall: false }), pilot: true }];
   return normalizeDraft(d);
@@ -43,4 +44,16 @@ describe('additional sensor credit (its own setting)', () => {
     d.commercial.sensorCreditPct = 0.5;
     expect(termTexts(d).join(' ')).toContain('50% on pilot beds and their additional sensors');
   });
+
+  it('new deals: the sensor credit follows the installation credit until it gets its own', () => {
+    const d = defaultDraft('New', priceBook(), new Date(Date.UTC(2026, 10, 12)));
+    expect(d.commercial.sensorCreditSame).toBe(true);
+    const x = { ...base(), commercial: { ...base().commercial, sensorCreditSame: true, sensorCreditPct: 0 } };
+    expect(credits(x)[0]?.unitNet).toBeCloseTo(-150, 2);
+    // Its own: none, while installation stays credited.
+    const own = { ...x, commercial: { ...x.commercial, sensorCreditSame: false } };
+    expect(credits(own)).toHaveLength(0);
+    expect(buildPriceLines(own, toModelInputs(own), priceBook()).some((l) => l.concessionCode?.startsWith('INSTALL_CREDIT'))).toBe(true);
+  });
 });
+

@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposal — blank elements & variables (v1)</title>
+<style>
+:root{--cream:#FBF8F3;--ink:#16181D;--body:#3A3F47;--muted:#6E737B;--line:#ECE7DF;--line2:#F1EEE7;--coral:#D9553F;--mint:#EEF8F1;--mintk:#1F6B3A;--blue:#F5F8FE;--bluep:#DCE8FB;--bluek:#24589A;--peach:#FEF7F2;--peachp:#FBE3D2;--peachk:#9A4A14;--lav:#E7E2FB;--lavk:#5B48B8;--night:#16181D;--green:#7FD8A6}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E7E2;font:12px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.lbl{max-width:1500px;margin:28px auto 10px;padding:0 24px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E}
+.wrap{max-width:1500px;margin:0 auto;padding:0 24px;display:flex;gap:18px;align-items:flex-start;flex-wrap:wrap}
+.box{background:#fff;border:1px solid #E4E4E7;border-radius:14px;padding:14px 16px}
+h3{margin:0 0 8px;font-size:15px}
+.inv{border-collapse:collapse;width:100%;font-size:12px}
+.inv th{text-align:left;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C;padding:6px 8px;border-bottom:1px solid #ECE8DF}
+.inv td{padding:6px 8px;border-bottom:1px solid #F3F0EA;vertical-align:top}
+.inv td:first-child{font-weight:700;white-space:nowrap}
+.y{color:#23774A;font-weight:700}.n{color:#A1A1AA}
+.tag{display:inline-block;border-radius:99px;padding:0 7px;font-size:10.5px;font-weight:700;margin-right:4px;background:#F1F0EC;color:#52525B}
+/* page */
+.pg{width:816px;min-height:1056px;background:var(--cream);box-shadow:0 4px 18px rgba(0,0,0,.12);padding:40px 56px;position:relative}
+.top{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:22px}
+.logo{font-weight:800;font-size:20px}.crumb{font-size:10px;letter-spacing:2.4px;color:var(--muted);text-transform:uppercase}
+.eb{font-size:10px;letter-spacing:3.2px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:0 0 6px}
+.ebg{font-size:9.5px;letter-spacing:3px;font-weight:800;color:var(--muted);text-transform:uppercase;margin:18px 0 7px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px;font-weight:500;letter-spacing:-.6px}
+.lede{font-size:13px;color:var(--body);margin:0 0 6px}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.dc{background:var(--night);color:#fff;border-radius:14px;padding:14px 14px 12px;min-height:150px;position:relative}
+.dc .k{font-size:10.5px;letter-spacing:1.8px;font-weight:800;text-transform:uppercase}
+.dc .v{font-size:26px;font-weight:600;color:var(--green);margin:6px 0 2px}
+.dc .u{font-size:11px;font-weight:700}
+.dc .d{font-size:10px;color:#C9CDD3;margin-top:3px}
+.dc .f{font-size:10px;color:var(--green);margin-top:12px}
+.ph{color:#7D838C!important;font-style:italic}
+.dc.blank{outline:2px dashed #E8A13A;outline-offset:2px}
+.chip{display:inline-flex;align-items:center;gap:3px;border-radius:6px;background:#2B3A55;color:#BFD7FF;padding:0 6px;font-size:inherit;font-weight:inherit;border:1px solid #3D5C8E}
+.chipl{background:#E8F0FD;color:#1F4F96;border-color:#BFD3F5}
+.chip i{font-style:normal;opacity:.7;font-size:.75em}
+.dc .v .chip i,.callout b .chip i{display:none}
+.dc .v .chip{padding:0 6px;border-radius:8px}
+.tw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+table.t{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+table.t th{padding:8px 10px 6px;font-size:8.5px;letter-spacing:1.6px;font-weight:700;color:var(--muted);text-transform:uppercase;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+table.t th:first-child{text-align:left}
+table.t td{padding:6px 10px;font-size:11.5px;text-align:right;border-bottom:1px solid var(--line2)}
+table.t td:first-child{text-align:left;font-weight:600}
+table.t td small{display:block;color:var(--muted);font-weight:400;font-size:10px}
+.c-mint{background:var(--mint)}.c-blue{background:var(--blue)}.c-peach{background:var(--peach)}.c-lav{background:#F3F0FD}.c-gray{background:#F6F5F2}
+tr.tot td{font-weight:700;border-top:1.5px solid var(--ink)}
+.sel{outline:2px solid #3F8CEA;outline-offset:-2px}
+.edit-add{position:absolute;display:grid;place-items:center;width:20px;height:20px;border-radius:99px;background:#18181B;color:#fff;font-size:13px;font-weight:700}
+.note{font-size:10px;color:var(--muted);margin-top:6px}
+.dashed{color:#A1A1AA}
+/* add menu */
+.am{width:360px}
+.am .s{border:1px solid #E4E4E7;border-radius:9px;padding:6px 10px;color:#A1A1AA;margin:8px 0}
+.gh{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;font-weight:700;margin:10px 0 6px}
+.ai{display:flex;align-items:center;gap:10px;border:1px solid #EEEBE5;border-radius:10px;padding:7px 9px;margin-bottom:5px}
+.ai .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex:none}
+.ai b{display:block;font-size:12.5px}.ai small{color:#71717A;font-size:11px}
+.ai .ab{margin-left:auto;background:#18181B;color:#fff;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:700;white-space:nowrap}
+/* drawer */
+.dr{width:330px;font-size:12.5px}
+.dr .crumbs{font-size:11px;color:#71717A}
+.dr .tabs{display:flex;background:#F1EEE8;border-radius:9px;padding:3px;margin:10px 0}
+.dr .tabs span{flex:1;text-align:center;padding:5px;border-radius:7px;color:#52525B}
+.dr .tabs .on{background:#fff;font-weight:700;color:#18181B;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.q{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;font-weight:700;margin:14px 0 6px}
+.row{display:flex;align-items:center;gap:8px;padding:6px 0;border-bottom:1px solid #F3F0EA}
+.row .nm{flex:1}
+.btn{border:1px solid #DDD8CE;border-radius:8px;padding:4px 9px;font-size:11.5px;font-weight:600;background:#fff;white-space:nowrap}
+.btn.dark{background:#18181B;color:#fff;border-color:#18181B}
+.sw{display:inline-flex;gap:4px;align-items:center}
+.sw i{width:18px;height:18px;border-radius:5px;border:1px solid rgba(0,0,0,.12);display:inline-block}
+.sw i.on{outline:2px solid #18181B;outline-offset:1px}
+.sw .none{background:repeating-linear-gradient(45deg,#fff,#fff 3px,#E4E4E7 3px,#E4E4E7 5px)}
+.seg{display:inline-flex;background:#F0EEE9;border-radius:8px;padding:2px}
+.seg span{padding:3px 9px;border-radius:6px;font-size:11.5px;color:#52525B}
+.seg .on{background:#18181B;color:#fff;font-weight:600}
+.hint{font-size:11px;color:#8A919C;margin:6px 0 0}
+/* variables */
+.vp{width:380px}
+.vp .s{border:1px solid #3F8CEA;border-radius:9px;padding:6px 10px;color:#18181B;margin:8px 0}
+.vg{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C;font-weight:700;margin:10px 0 4px}
+.vi{display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:7px}
+.vi:hover,.vi.h{background:#F3F6FC}
+.vi .nm{flex:1}.vi .val{font-variant-numeric:tabular-nums;font-weight:700}
+.vi .fmt{font-size:10px;color:#8A919C}
+.hws{display:grid;grid-template-columns:1fr 1fr auto 1fr;gap:8px;align-items:center}
+.hw{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;display:grid;grid-template-columns:38% minmax(0,1fr);align-items:center;height:74px;position:relative}
+.hw .im{height:74px;background:#EDEAE4 center/cover no-repeat}
+.hw .cap{padding:6px 10px}.hw b{display:block;font-size:12px}.hw small{display:block;font-size:9.5px;color:var(--muted)}
+.hw.blank{outline:2px dashed #E8A13A;outline-offset:2px}
+.drop{height:74px;display:grid;place-items:center;text-align:center;font-size:9.5px;color:#6B7380;background:repeating-linear-gradient(45deg,#F6F4EF,#F6F4EF 6px,#EFECE5 6px,#EFECE5 12px)}
+.drop b{font-size:11px;color:#18181B}
+.dlg{width:560px;background:#fff;border-radius:16px;box-shadow:0 18px 48px rgba(15,23,32,.22);padding:16px 18px}
+.crop{position:relative;height:300px;background:#22252B;border-radius:10px;overflow:hidden;display:grid;place-items:center}
+.crop .img{position:absolute;inset:-40px -60px;background:linear-gradient(135deg,#C9CCD1,#8E949C);}
+.crop .img:after{content:"";position:absolute;left:44%;top:38%;width:120px;height:120px;border-radius:50%;background:radial-gradient(circle at 40% 40%,#fff,#D9DCE0 55%,#9AA0A8)}
+.crop .mask{position:absolute;inset:0;background:rgba(0,0,0,.55);-webkit-mask:linear-gradient(#000 0 0) top/100% 70px no-repeat,linear-gradient(#000 0 0) bottom/100% 70px no-repeat,linear-gradient(#000 0 0) left/120px 100% no-repeat,linear-gradient(#000 0 0) right/120px 100% no-repeat}
+.crop .frame{position:absolute;left:120px;right:120px;top:70px;bottom:70px;border:2px solid #fff;border-radius:8px;box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.crop .frame:before,.crop .frame:after{content:"";position:absolute;inset:33.3% 0;border-top:1px solid rgba(255,255,255,.35);border-bottom:1px solid rgba(255,255,255,.35)}
+.crop .hint2{position:absolute;bottom:10px;left:0;right:0;text-align:center;color:#E4E6EA;font-size:11px}
+.slider{display:flex;align-items:center;gap:10px;margin:12px 0}
+.slider .tr{flex:1;height:4px;border-radius:9px;background:#E4E4E7;position:relative}
+.slider .tr:before{content:"";position:absolute;left:0;top:0;bottom:0;width:42%;background:#18181B;border-radius:9px}
+.slider .tr:after{content:"";position:absolute;left:42%;top:-6px;width:16px;height:16px;border-radius:50%;background:#fff;border:2px solid #18181B;transform:translateX(-50%)}
+.lib{display:flex;gap:8px;margin-top:6px}
+.lib i{width:64px;height:44px;border-radius:8px;border:1px solid #E4E4E7;background:#EDEAE4 center/cover;display:block}
+.lib i.on{outline:2px solid #3F8CEA;outline-offset:1px}
+.notes{max-width:1500px;margin:22px auto 40px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 20px;font-size:13px}
+.notes li{margin:5px 0}
+.callout{border-radius:12px;background:#EEF8F1;border:1px solid #D2ECDC;padding:12px 14px;margin-top:10px}
+.callout b{font-size:18px}
+</style></head><body>
+
+<p class="lbl">1 · Inventory — every element on the proposal pages today, and which get a blank version</p>
+<div class="wrap"><div class="box" style="flex:1;min-width:900px">
+<table class="inv">
+<tr><th>Element</th><th>Where it appears now</th><th>Blank version</th><th>What you fill in</th><th>Variables</th></tr>
+<tr><td>Unit price cards (dark)</td><td>The investment · Pilot unit prices · Exec summary</td><td class="y">Yes</td><td>Card title, price, unit line, description, green footnote; 1–4 cards per row</td><td class="y">Price, footnote</td></tr>
+<tr><td>Figure tiles (dark stat)</td><td>Overview, Returns, Payback, Exec summary key figures</td><td class="y">Yes</td><td>Big figure + caption; 2–4 per row</td><td class="y">Figure</td></tr>
+<tr><td>Count cards (gradient)</td><td>Scope figures, Project scope strip, Totals · Comparison: Project scope</td><td class="y">Yes</td><td>Icon (from the set in use), count, label, sub-label</td><td class="y">Count</td></tr>
+<tr><td>Table</td><td>Line items, Scope, Communities, Pilot communities, Year 1, Cash flow, Assumptions… · Comparison: At a glance, Year by year</td><td class="y">Yes</td><td>Section heading, column headers, rows, sub-text, total row; + rows / + columns; fills</td><td class="y">Any cell</td></tr>
+<tr><td>Table with product pills</td><td>One pagers · Comparison: Line items (subscription, purchase), At a glance, Year by year</td><td class="y">Yes</td><td>As Table, plus a pill over a run of columns (pill colors in use); pill wording editable; columns grouped under their pill and movable with ‹ ›</td><td class="y">Any cell</td></tr>
+<tr><td>Check-mark table</td><td>Comparison: What's included</td><td class="y">Yes</td><td>Pills + column headings, rows of text, a ✓ / – per cell (click to switch, red dash), + Add a row</td><td class="y">In row text</td></tr>
+<tr><td>Prepared-for box</td><td>One pagers, Comparison page 1 / one page</td><td class="y">Yes</td><td>Box title + label / value rows</td><td class="y">Values</td></tr>
+<tr><td>“or” divider</td><td>Between the subscription and purchase tables (one pagers, comparison)</td><td class="y">Yes</td><td>The word in the pill</td><td>—</td></tr>
+<tr><td>Scope header row</td><td>“Scope” table header with product family pills</td><td class="n">Part of Table</td><td>Table option: “Header with product pills”</td><td>—</td></tr>
+<tr><td>Callout box</td><td>Total value callout, Stabilized benefit callout</td><td class="y">Yes</td><td>Figure + sentence; tint from those in use</td><td class="y">Figure, sentence</td></tr>
+<tr><td>Bulleted list</td><td>Already addable (Text → Bulleted list)</td><td class="n">Exists</td><td>—</td><td class="y">In bullets</td></tr>
+<tr><td>Text block</td><td>Eyebrow + heading + paragraph on every page</td><td class="y">Yes</td><td>Eyebrow (coral or gray), heading, paragraph</td><td class="y">In text</td></tr>
+<tr><td>Note / fine print</td><td>Pricing note, Disclaimer, Fine print, conversion note</td><td class="y">Yes</td><td>One small muted paragraph</td><td class="y">In text</td></tr>
+<tr><td>Cost strip (3-part)</td><td>The pilot (Installation / Monthly fees / Total pilot cost) · One pagers · Comparison: The pilot</td><td class="y">Yes</td><td>2–4 parts, label + figure + sub; last part can be tinted</td><td class="y">Figures</td></tr>
+<tr><td>Option cards</td><td>Select an option (one pagers, Comparison)</td><td class="y">Yes</td><td>Tick box + title (product pill name · how they buy), 2 figure lines, footer; tint per card (from those in use)</td><td class="y">Figures</td></tr>
+<tr><td>Hardware cards</td><td>What gets installed (Scope, one pagers, Comparison)</td><td class="y">Yes</td><td>Picture (library or upload), name, description</td><td>—</td></tr>
+<tr><td>Quote</td><td>Returns page testimonial</td><td class="y">Yes</td><td>Quote, name, role, photo</td><td>—</td></tr>
+<tr><td>Charts, timeline, dashboard</td><td>Compare chart, waterfall, Gantt, Four cases, E-Call dashboard, Impacts</td><td class="n">No (v1)</td><td>Built from the deal; copy them with “Sections from other pages”</td><td>—</td></tr>
+<tr><td>Free page / rich text</td><td>Added pages</td><td class="n">Exists</td><td>—</td><td class="y">In text</td></tr>
+</table>
+<p class="hint">Blank elements use the same styles as the built-in ones (card header caps, table header caps, sub-text, totals rule), so a card or table you add looks exactly like the pre-filled ones. Each is a section: it moves, has its own space above, can be removed, and its words are editable in place.</p>
+</div></div>
+
+<p class="lbl">2 · Add menu — a "Blank elements" group (adds to the page in view, at the end; then move it)</p>
+<div class="wrap">
+<div class="box am"><h3>Add to this proposal</h3>
+  <div class="s">Search pages, sections, rows…</div>
+  <div class="gh">Blank elements · adds to The investment</div>
+  <div class="ai"><span class="ic" style="background:#16181D;color:#7FD8A6">$</span><div><b>Unit price cards</b><small>Dark cards, 3 in a row</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#16181D;color:#fff">#</span><div><b>Figure tiles</b><small>Big figure + caption</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#EEF8F1;color:#1F6B3A">◎</span><div><b>Count cards</b><small>Gradient strip, icon + count</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#F1F0FC;color:#3F3A8A">▦</span><div><b>Table</b><small>3 columns × 3 rows, header + total row</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#DCE8FB;color:#24589A">▤</span><div><b>Table with product pills</b><small>Pill over each group of columns</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#FEF7F2;color:#9A4A14">✓</span><div><b>Check-mark table</b><small>Like What's included: ✓ / – per option</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#EEF8F1;color:#1F6B3A">❝</span><div><b>Callout box</b><small>Figure + sentence</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#FFF6DE;color:#8A5A00">≡</span><div><b>Cost strip</b><small>2–4 parts, like the pilot costs</small></div><span class="ab">+ Add</span></div>
+  <div class="ai"><span class="ic" style="background:#FDF0EE;color:#A63A22">T</span><div><b>Text block</b><small>Eyebrow, heading, paragraph</small></div><span class="ab">+ Add</span></div>
+  <div class="hint">Also: Note, Option cards, Hardware cards, Prepared-for box, “or” divider, Quote. Bulleted list stays under Text.</div>
+</div>
+
+<!-- example page -->
+<div class="pg">
+  <div class="top"><span class="logo">● Teton</span><span class="crumb">Test deal · proposal</span></div>
+  <p class="eb">The investment</p>
+  <h1>Post-Pilot Overview</h1>
+  <p class="lede">Cost breakdown of Teton post-pilot</p>
+  <p class="ebg">Unit prices</p>
+  <div class="cards">
+    <div class="dc"><div class="k">Recurring costs</div><div class="v">$0</div><div class="u">per bed · per month</div><div class="d">Monthly Costs for AI Resident Monitoring &amp; Fall Prevention/Detection</div></div>
+    <div class="dc"><div class="k">Installation</div><div class="v">$0</div><div class="u">per bed · one-time</div><div class="d">Edge unit and a sensor for each resident, installed in each resident room</div><div class="f">After the 100% pilot credit</div></div>
+    <div class="dc"><div class="k">Additional sensors</div><div class="v">$150</div><div class="u">per sensor · one-time</div><div class="d">For rooms that need more sensors than residents</div><div class="f">After the 50% pilot credit</div></div>
+  </div>
+  <p class="ebg">Your own cards <span style="letter-spacing:0;font-weight:600;color:#8A5A00;background:#FFF4D6;border-radius:99px;padding:0 6px;font-size:9px">added · blank</span></p>
+  <div class="cards">
+    <div class="dc blank"><div class="k">Concealed finish</div><div class="v"><span class="chip" title="Concealed finish, per room">$1,250 <i>Concealed finish, per room</i></span></div><div class="u">per room · one-time</div><div class="d">Cables behind the wall, quoted after the survey</div><div class="f ph">Footnote</div></div>
+    <div class="dc blank"><div class="k ph">Card title</div><div class="v ph">$—</div><div class="u ph">per unit · one-time</div><div class="d ph">Description</div><div class="f ph">Footnote</div><span class="edit-add" style="right:-12px;top:50%">+</span></div>
+  </div>
+  <p class="note">Blank cards show grey placeholders while editing; empty lines are left out of the PDF. “+” at the edge adds a card (up to 4 in a row).</p>
+
+  <p class="ebg">Training plan <span style="letter-spacing:0;font-weight:600;color:#8A5A00;background:#FFF4D6;border-radius:99px;padding:0 6px;font-size:9px">added · blank table</span></p>
+  <div class="tw sel">
+    <table class="t">
+      <tr><th>Item</th><th class="c-mint">Unit price</th><th>Quantity</th><th class="c-mint">Total</th></tr>
+      <tr><td>On-site training <small>Night shift included</small></td><td class="c-mint"><span class="chip chipl">$400 <i>Installation, per bed</i></span></td><td>2 <small>days</small></td><td class="c-mint">$800</td></tr>
+      <tr class="c-blue"><td>Super-user sessions <small>Sub-text</small></td><td>$150</td><td><span class="chip chipl">36 <i>Beds</i></span></td><td>$5,400</td></tr>
+      <tr><td class="dashed">Row</td><td class="c-mint dashed">—</td><td class="dashed">—</td><td class="c-mint dashed">—</td></tr>
+      <tr class="tot"><td>Total</td><td class="c-mint"></td><td></td><td class="c-mint">$6,200</td></tr>
+    </table>
+    <span class="edit-add" style="right:-10px;top:40%">+</span><span class="edit-add" style="left:50%;bottom:-2px">+</span>
+  </div>
+  <p class="note">Column headers use the same caps style as every table; the first column is bold with optional sub-text; the total row has the same rule. A total cell can sum its column automatically.</p>
+  <div class="callout"><b><span class="chip chipl">$128,304 <i>Total over the pilot and term</i></span></b> &nbsp;over the pilot and the 36-month term, or <span class="chip chipl">$99 <i>Platform rate</i></span> per bed per month.</div>
+  <p class="note">A callout box with two variables in its sentence. In big figures the chip shows the value only; its name shows on hover.</p>
+</div>
+</div>
+
+<p class="lbl">3 · Table options (the drawer) · + rows / + columns, row and column fills from the colors already in use</p>
+<div class="wrap">
+<div class="box dr">
+  <div class="crumbs">Page 4 · The investment › Training plan</div>
+  <h3 style="margin-top:4px">Training plan</h3>
+  <div class="tabs"><span class="on">Table</span><span>Section</span><span>Page</span></div>
+  <div class="q">Columns · 4</div>
+  <div class="row"><span class="nm">Item</span><span class="dashed">first column</span></div>
+  <div class="row"><span class="nm">Unit price</span><span class="sw"><i class="none"></i><i class="on" style="background:#EEF8F1"></i><i style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div class="row"><span class="nm">Quantity</span><span class="sw"><i class="none on"></i><i style="background:#EEF8F1"></i><i style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div class="row"><span class="nm">Total</span><span class="sw"><i class="none"></i><i class="on" style="background:#EEF8F1"></i><i style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div style="margin-top:8px;display:flex;gap:6px"><span class="btn dark">+ Column</span><span class="hint" style="margin:0">⋯ : move, align, number format, remove</span></div>
+  <div class="q">Rows · 3 + total</div>
+  <div class="row"><span class="nm">On-site training</span><span class="sw"><i class="none on"></i><i style="background:#EEF8F1"></i><i style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div class="row"><span class="nm">Super-user sessions</span><span class="sw"><i class="none"></i><i style="background:#EEF8F1"></i><i class="on" style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div class="row"><span class="nm dashed">Row 3</span><span class="sw"><i class="none on"></i><i style="background:#EEF8F1"></i><i style="background:#F5F8FE"></i><i style="background:#FEF7F2"></i></span><span class="btn">⋯</span></div>
+  <div style="margin-top:8px;display:flex;gap:6px"><span class="btn dark">+ Row</span><span class="btn">+ Row with sub-text</span></div>
+  <div class="q">Display</div>
+  <div class="row"><span class="nm">Total row</span><span class="seg"><span>Off</span><span class="on">Sum columns</span><span>Typed</span></span></div>
+  <div class="row"><span class="nm">Header</span><span class="seg"><span class="on">Columns</span><span>+ product pills</span></span></div>
+  <div class="row"><span class="nm">Row height</span><span class="seg"><span class="on">Full</span><span>Compact</span></span></div>
+  <p class="hint">Fills offered: only the column tints the proposal already uses (here mint, blue, peach) plus none. No custom colors. Pills (when on) use the same product pill colors.</p>
+</div>
+
+<div class="box" style="width:420px">
+  <h3>How a fill choice is limited</h3>
+  <p style="margin:0 0 8px;color:#52525B">The swatches come from the tints on the proposal's own tables, so a custom table always matches the rest:</p>
+  <div class="row"><span class="nm">Mint · totals, Teton One columns</span><span class="sw"><i style="background:#EEF8F1"></i></span></div>
+  <div class="row"><span class="nm">Blue · Bluetooth / + E-Call columns</span><span class="sw"><i style="background:#F5F8FE"></i></span></div>
+  <div class="row"><span class="nm">Peach · Inovonics columns</span><span class="sw"><i style="background:#FEF7F2"></i></span></div>
+  <div class="row"><span class="nm">Lavender · only if a lavender table is on the proposal</span><span class="sw"><i style="background:#F3F0FD;opacity:.35"></i></span></div>
+  <p class="hint">A color that no built-in table on this proposal uses isn't offered. Row fill wins over column fill where they cross.</p>
+</div>
+</div>
+
+<p class="lbl">4 · Variables — type “{” or click ⧉ in any text you're editing; the value stays live with the deal</p>
+<div class="wrap">
+<div class="box vp">
+  <h3>Insert a value</h3>
+  <div class="s">{ install|</div>
+  <div class="vg">Unit prices</div>
+  <div class="vi h"><span class="nm">Installation, per bed</span><span class="fmt">list $400</span><span class="val">$400</span></div>
+  <div class="vi"><span class="nm">Installation at pilot sites, per bed</span><span class="fmt">after credit</span><span class="val">$0</span></div>
+  <div class="vi"><span class="nm">Concealed finish install, per room</span><span class="val">$1,250</span></div>
+  <div class="vg">Totals</div>
+  <div class="vi"><span class="nm">Installation total</span><span class="fmt">36 beds</span><span class="val">$14,400</span></div>
+  <div class="vi"><span class="nm">Installation credit (pilot)</span><span class="val">−$14,400</span></div>
+  <div class="vg">Credits</div>
+  <div class="vi"><span class="nm">Install credit on pilot sites</span><span class="val">100%</span></div>
+  <p class="hint">Groups when nothing is typed: Unit prices · Quantities (beds, rooms, sensors, Edge units, devices, communities) · Totals (one-time, monthly, year 1, term, pilot) · Pilot · Credits · Returns (ROI, payback) · Dates · Scenarios (each option's figures). Every input and every figure the proposal shows is in the list, by the name it has in Inputs / Results.</p>
+</div>
+
+<div class="box" style="width:430px">
+  <h3>A variable in place</h3>
+  <p style="margin:0 0 8px">Shown as a chip while editing (name on hover), plain text in the PDF:</p>
+  <p style="font-size:14px">Installation is <span class="chip chipl">$400 <i>Installation, per bed</i></span> per bed, <span class="chip chipl">$0 <i>after the pilot credit</i></span> at pilot sites.</p>
+  <div class="q">Chip menu</div>
+  <div class="row"><span class="nm">Format</span><span class="seg"><span class="on">$1,250</span><span>$1.3K</span><span>$1,250.00</span></span></div>
+  <div class="row"><span class="nm">Suffix</span><span class="seg"><span class="on">none</span><span>/ mo</span><span>/ bed</span></span></div>
+  <div class="row"><span class="nm">Option</span><span class="seg"><span class="on">The deal</span><span>Scenario…</span></span></div>
+  <div class="row"><span class="nm">Replace · Remove</span><span></span></div>
+  <p class="hint">Variables are the same live figures the built-in elements use, so they follow every change to inputs (and what-if). Typing over a chip turns it into plain text.</p>
+</div>
+</div>
+
+<p class="lbl">5 · What gets installed — your own cards: upload a picture, crop it to the card's picture area</p>
+<div class="wrap">
+<div class="pg" style="min-height:0;width:720px;padding:28px 40px">
+  <p class="ebg" style="margin-top:0">What gets installed</p>
+  <div class="hws">
+    <div class="hw"><div class="im" style="background-image:url(img/Teton_Sensor.png)"></div><div class="cap"><b>Teton Sensor</b><small>Ceiling, one per room</small></div></div>
+    <div class="hw"><div class="im" style="background-image:url(img/Teton_ComputeUnit.png)"></div><div class="cap"><b>Teton Edge Unit</b><small>Wall, one per room</small></div></div>
+    <span style="font-size:16px;color:var(--muted)">+</span>
+    <div class="hw blank"><div class="drop"><div><b>⤒ Add a picture</b><br>Drop, upload or pick</div></div><div class="cap"><b class="ph">Name</b><small class="ph">Description</small></div><span class="edit-add" style="right:-12px;top:50%">+</span></div>
+  </div>
+  <p class="note">A blank hardware card: the same card as the built-in ones (picture on the left, name and description). Click the picture area to add one; “+” adds another card. Condensed / Large sizes apply as they do today.</p>
+  <p class="ebg">After the picture is added</p>
+  <div class="hws" style="grid-template-columns:1fr 1fr 1fr">
+    <div class="hw"><div class="im" style="background:linear-gradient(135deg,#C9CCD1,#8E949C)"></div><div class="cap"><b>Hallway motion sensor</b><small>Corridors, one per 40 ft</small></div></div>
+  </div>
+  <p class="note">Hover the picture while editing: <b>Replace · Crop · Fit / Fill · Remove</b>. The original upload is kept, so it can be re-cropped later.</p>
+</div>
+
+<div class="dlg">
+  <h3 style="margin:0 0 4px">Crop picture</h3>
+  <p style="margin:0 0 10px;color:#71717A;font-size:12px">Drag to position, zoom to frame. The frame is the card's picture area, so what you see is what prints.</p>
+  <div class="crop"><div class="img"></div><div class="mask"></div><div class="frame"></div><div class="hint2">Drag the picture · scroll or pinch to zoom</div></div>
+  <div class="slider"><span style="font-size:12px;color:#71717A">−</span><div class="tr"></div><span style="font-size:12px;color:#71717A">+</span><span class="btn">⟲ Rotate</span></div>
+  <div class="row" style="border:0"><span class="nm">Fit</span><span class="seg"><span class="on">Fill the area (crop)</span><span>Show whole picture</span></span></div>
+  <div class="row" style="border:0"><span class="nm">Background (whole picture)</span><span class="seg"><span class="on">White</span><span>Card cream</span></span></div>
+  <div class="q">Or pick one already used</div>
+  <div class="lib"><i style="background-image:url(img/Teton_Sensor.png)"></i><i style="background-image:url(img/Teton_ComputeUnit.png)"></i><i class="on" style="background-image:url(img/Bluetooth_Pendant.png)"></i><i style="background:#EDEAE4;display:grid;place-items:center;font-size:10px;color:#6B7380">Library…</i></div>
+  <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:14px"><span class="btn">Cancel</span><span class="btn dark">Use picture</span></div>
+  <p class="hint">PNG, JPG or HEIC up to 10 MB. Images from the Content library (and the built-in Teton product photos) can be picked too. The crop frame is locked to the card's shape (Condensed or Large), so it never squashes or overflows.</p>
+</div>
+</div>
+
+<div class="notes"><b>Blank elements and variables · v1 (mock)</b>
+<ul>
+<li><b>Any page:</b> the Add menu's new "Blank elements" group adds to the page in view; the element is then a normal section (move it up/down or to another page in the comparison, remove it, space above).</li>
+<li><b>Same formatting as built-in:</b> unit price cards, figure tiles, count cards, tables, callouts, cost strips, option cards, hardware cards, notes and text blocks reuse the existing styles. Only the content is yours.</li>
+<li><b>Tables:</b> + Column / + Row (and + Row with sub-text) in the drawer and on the table's edge; each column and row has a fill from the tints already in use on the proposal (plus none); a total row that sums or is typed; optional product-pill header.</li>
+<li><b>Variables:</b> any number the proposal knows (inputs, quantities, unit prices, totals, credits, returns, dates, each scenario's figures) can be dropped into any custom text or cell, and stays live.</li>
+<li><b>Comparison elements included:</b> the pill tables (line items, at a glance, year by year), the What's included check-mark table, project scope count cards, the pilot cost strip, What gets installed, option cards, the prepared-for box and the “or” divider all have blank versions.</li>
+<li><b>What gets installed:</b> blank hardware cards take an uploaded picture (or one from the library / built-in product photos), cropped in a frame locked to the card's picture area; Fill (crop) or Show whole picture; re-crop any time from the original.</li>
+<li><b>Not in v1:</b> blank charts, timelines and dashboards (copy them from other pages instead).</li>
+</ul></div>
+</body></html>

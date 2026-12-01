@@ -12,7 +12,7 @@ import { pricedDraft } from '@/lib/pricing/lineup';
 import { POLICY } from '@/lib/pricing/catalog';
 import { usd } from '@/lib/format';
 import { renderText } from '@/lib/proposal/text';
-import type { QuoteDraft } from './draft';
+import { sensorCreditPctOf, type QuoteDraft } from './draft';
 
 export const STANDARD_TERM_IDS = ['pilot', 'service', 'credit', 'intro', 'billing'] as const;
 export type StandardTermId = (typeof STANDARD_TERM_IDS)[number];
@@ -105,7 +105,7 @@ export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ 
     vars: { termMonths: `${term} months` },
   });
   const pilotSensors = (d.communities ?? []).some((c) => c?.pilot && Number(c.additionalSensors) > 0);
-  const sensorPct = pilotSensors ? k.sensorCreditPct ?? 0 : 0;
+  const sensorPct = pilotSensors ? sensorCreditPctOf(k) : 0;
   const repay = k.installClawback ? ', repayable if the pilot does not convert to the service term' : '';
   if (pilot && (k.installCreditPct > 0 || sensorPct > 0)) {
     const pct = (n: number) => `${Math.round(n * 100)}%`;

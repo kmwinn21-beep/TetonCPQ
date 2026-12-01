@@ -6,6 +6,7 @@
  * autosaves the draft, and freezes it as a version on demand — the server
  * recomputes outputs from the stored inputs when it freezes.
  */
+import { leavingOnPurpose } from '@/lib/client/leave';
 import { LineupContext } from './LineupContext';
 import Link from 'next/link';
 import { AgreementButton } from '@/components/agreement/AgreementButton';
@@ -38,6 +39,7 @@ import { CollaboratorsPanel } from './CollaboratorsPanel';
 import { FloorPlansPanel } from './FloorPlansPanel';
 import { DealDetailsPanel } from './DealDetailsPanel';
 import type { DealAccess } from '@/lib/data/access';
+import { ScenariosSection } from './ScenariosSection';
 import { CaseSetupSection, CfoSection, ClientSection, MetricsSection, PricingSection, ScheduleSection, ValuationSection } from './sections';
 import { revealInvalidSections, SectionsProvider, useSections } from '@/components/form/SectionsContext';
 import { Collapse, PaneVisibleContext, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
@@ -272,7 +274,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (saveState !== 'saved') e.preventDefault();
+      if (saveState !== 'saved' && !leavingOnPurpose()) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
@@ -615,6 +617,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             {/* Every tab stays mounted (its fields keep validating); only the chosen one shows. */}
             <TabPane id="pricing" tab={tab} fixed>
               <PricingSection inputs={computed.inputs} result={computed.result} book={book} />
+              <ScenariosSection book={book} />
             </TabPane>
             <TabPane id="communities" tab={tab} fixed>
               <RailSlotContext.Provider value={railSlot}>
@@ -638,7 +641,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             </TabPane>
           </div>
 
-          <aside className={`space-y-4 min-w-0 ${TAB_SECTIONS[tab].length > 1 ? 'xl:pt-8' : ''}`}>
+          <aside className={`space-y-4 min-w-0 ${tab === 'implementation' || tab === 'assumptions' ? 'xl:pt-8' : ''}`}>
             {/* The Communities editor panel renders here on wide screens, in place of the results. */}
             <div className="space-y-4">
               {signing.data?.request?.status === 'completed' && (

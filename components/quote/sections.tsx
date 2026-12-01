@@ -63,7 +63,10 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
   const value = (kind === 'install' ? k.installCreditPct : k.sensorCreditPct) ?? 0;
   const custom = !!(kind === 'install' ? k.installCreditCustom : k.sensorCreditCustom);
   const customPct = kind === 'install' ? k.installCreditCustomPct : k.sensorCreditCustomPct;
-  const pick = (v: number | 'custom') => {
+  const same = kind === 'sensor' && !!k.sensorCreditSame;
+  const pick = (v: number | 'custom' | 'same') => {
+    if (kind === 'sensor') setValue('commercial.sensorCreditSame', v === 'same', { shouldDirty: true });
+    if (v === 'same') return;
     if (v === 'custom') {
       setValue(f.custom, true, { shouldDirty: true });
       setValue(f.pct, customPct ?? 0, { shouldDirty: true });
@@ -72,12 +75,12 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
       setValue(f.pct, v, { shouldDirty: true });
     }
   };
-  const opts: Array<[number | 'custom', string]> = [[0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
+  const opts: Array<[number | 'custom' | 'same', string]> = [...(kind === 'sensor' ? [['same', 'Same as installation'] as [ 'same', string ]] : []), [0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SegGroup label={f.label} className="inline-flex rounded-lg bg-teton-off-white p-0.5">
         {opts.map(([v, text]) => {
-          const on = v === 'custom' ? custom : !custom && value === v;
+          const on = v === 'same' ? same : !same && (v === 'custom' ? custom : !custom && value === v);
           return (
             <button
               key={String(v)}
@@ -92,7 +95,7 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
           );
         })}
       </SegGroup>
-      {custom && (
+      {custom && !same && (
         <Controller
           control={control}
           name={f.customPct}
@@ -211,6 +214,19 @@ function PriceGroup({ title, tag, tone, note, children }: { title: string; tag?:
   );
 }
 
+/** Scroll the inputs to a section, just under the sticky tab bar (the inputs scroll inside their own panel). */
+function scrollToSection(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let sc = el.parentElement;
+  while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+  const scroller = sc ?? document.scrollingElement;
+  if (!scroller) return;
+  const bar = document.querySelector<HTMLElement>('[role="tablist"][aria-label="Deal inputs"]')?.parentElement;
+  const barBottom = bar ? bar.getBoundingClientRect().bottom : sc ? sc.getBoundingClientRect().top : 0;
+  scroller.scrollBy({ top: el.getBoundingClientRect().top - barBottom - 12, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 export function PricingSection({ book }: SectionProps) {
   const { control, setValue } = useFormContext<QuoteDraft>();
   const d = useWatch({ control }) as QuoteDraft;
@@ -249,6 +265,11 @@ export function PricingSection({ book }: SectionProps) {
         d.presentation === 'capex' ? 'equipment purchase' : d.presentation === 'both' ? 'subscription + equipment purchase' : false,
         k.finish?.concealed ? 'concealed finish offered' : false,
       ) : 'No products yet'}
+      aside={
+        <button type="button" className="h-9 px-3 rounded-lg border border-teton-pale-gray bg-white text-[12.5px] font-semibold hover:bg-teton-almost-white inline-flex items-center gap-1.5" onClick={() => scrollToSection('scenarios')} title="Go to the Scenarios section">
+          <span aria-hidden="true">⇄</span> Scenarios
+        </button>
+      }
     >
       <div className="space-y-6">
         <ProductsPricing book={book} />

@@ -80,8 +80,8 @@ export function TemplatesList({ initial }: { initial: BcTemplate[] }) {
       ) : (
         <ul className="grid gap-4 grid-cols-1 sm:grid-cols-2 lg:grid-cols-3">
           {list.map((t) => (
-            <li key={t.id} className="rounded-xl border border-teton-off-white bg-white shadow-sm overflow-hidden flex flex-col drawer-in">
-              <Link href={`/templates/${t.id}`} className="block hover:opacity-90">
+            <li key={t.id} className="relative rounded-xl border border-teton-off-white bg-white shadow-sm flex flex-col drawer-in focus-within:z-10 has-[[aria-expanded=true]]:z-10">
+              <Link href={`/templates/${t.id}`} className="block overflow-hidden rounded-t-xl hover:opacity-90">
                 <PageStrip t={t} />
               </Link>
               <div className="p-3 flex-1 flex flex-col">

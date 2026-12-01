@@ -4,7 +4,7 @@
  */
 import { addMonths, firstOfMonth } from '@/lib/model/excel';
 import { uniformCaseMetrics, type CommunityExtra, type CommunityRates, type ModelInputs } from '@/lib/model';
-import { scopeOf, subscriptionCover, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
+import { scopeOf, sensorCreditPctOf, subscriptionCover, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
 import { communityEdges, ecallUnits, pendantScope, roomDerived, sharedResidents } from './roomTypes';
 import { pricedDraft } from '@/lib/pricing/lineup';
@@ -220,7 +220,7 @@ export function toModelInputs(d: QuoteDraft): ModelInputs {
         };
       })(),
       // Pilot sites' additional sensors carry the sensor credit (they keep it after converting).
-      pilotSensorPrice: d.commercial.sensorPrice * (1 - (d.commercial.sensorCreditPct ?? 0)),
+      pilotSensorPrice: d.commercial.sensorPrice * (1 - sensorCreditPctOf(d.commercial)),
       postPilotSensorPrice: d.commercial.sensorPrice,
       specialTermMonths: d.commercial.specialRate != null ? d.commercial.specialTermMonths : 0,
     },

@@ -95,6 +95,8 @@ const FIELDS: Record<string, Field> = {
   'commercial.capex.ecallSoftware': { label: 'E-Call software / bed / mo', fmt: 'usd' },
   'commercial.installClawback': { label: 'Install credit clawback', fmt: 'bool' },
   'commercial.sensorCreditPct': { label: 'Credit on additional sensors', fmt: 'pct' },
+  'commercial.sensorCreditSame': { label: 'Sensor credit same as installation', fmt: 'bool' },
+  'commercial.capex.sensorConversionCredit': { label: 'Equipment: conversion credit per additional sensor', fmt: 'usd' },
   'commercial.sensorCreditCustom': { label: 'Custom sensor credit', fmt: 'bool' },
   'commercial.sensorCreditCustomPct': { label: 'Custom sensor credit %', fmt: 'pct' },
   'commercial.specialRate': { label: 'Intro rate / bed / mo', fmt: 'usd' },

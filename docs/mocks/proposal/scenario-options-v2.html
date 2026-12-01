@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposal scenarios — compare options (v2)</title>
+<style>
+:root{--cream:#FBF8F3;--ink:#16181D;--body:#3A3F47;--muted:#6E737B;--line:#ECE7DF;--line2:#F1EEE7;--coral:#E0573A;--blue:#2F78C8;--z:#E4E4E7}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E7E2;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.lbl{max-width:1320px;margin:30px auto 12px;padding:0 20px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E}
+.frame{max-width:1320px;margin:0 auto;padding:0 20px}
+.win{border-radius:14px;overflow:hidden;box-shadow:0 10px 40px rgba(0,0,0,.14);background:#fff;display:grid;grid-template-columns:64px 1fr}
+.side{background:#1c1d1f}
+.side i{display:block;width:20px;height:20px;border-radius:6px;background:#3a3c40;margin:18px auto}
+.main{min-width:0}
+/* proposal toolbar */
+.tb{background:#16181D;color:#fff;padding:10px 18px 8px}
+.tbr{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.tbb{border:1px solid #3A3D44;border-radius:8px;padding:5px 11px;font-size:12px;color:#E4E6EA;white-space:nowrap;position:relative}
+.tbb.hot{background:#fff;color:var(--ink);border-color:#fff;font-weight:700}
+.tbb.opt{border-color:#E8A13A;color:#FFD48A}
+.tbb .n{display:inline-grid;place-items:center;min-width:18px;height:18px;border-radius:99px;background:var(--coral);color:#fff;font-size:10.5px;font-weight:800;margin-left:5px;padding:0 5px}
+.tbs{font-size:11px;color:#9AA0A8;margin-top:6px}
+/* body: page + panel */
+.body{display:grid;grid-template-columns:1fr 380px;background:#fff;min-height:720px}
+.canvas{background:#EDEBE6;padding:22px;display:flex;justify-content:center;overflow:hidden}
+.pg{width:680px;background:var(--cream);box-shadow:0 4px 18px rgba(0,0,0,.12);padding:36px 40px;transform-origin:top center}
+.eb{font-size:9.5px;letter-spacing:3px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:0 0 6px}
+.pg h1{font-size:22px;line-height:1.15;margin:0 0 8px;letter-spacing:-.3px}
+.pg .lede{font-size:11.5px;color:var(--body);margin:0}
+.mx{display:grid;grid-template-columns:90px 1fr 1fr;gap:8px;margin-top:16px}
+.mx .hd{font-size:8.5px;letter-spacing:1.8px;font-weight:800;text-transform:uppercase;color:var(--muted);align-self:end}
+.mx .rh{font-weight:800;font-size:11.5px;align-self:center}
+.o{border-radius:12px;padding:11px 12px;background:#fff;border:1px solid var(--line);position:relative}
+.o.rec{border:2px solid var(--coral)}
+.o .tag{position:absolute;top:-8px;left:10px;background:var(--coral);color:#fff;font-size:7.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;border-radius:99px;padding:2px 7px}
+.o .main-tag{position:absolute;top:-8px;right:10px;background:var(--ink);color:#fff;font-size:7.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;border-radius:99px;padding:2px 7px}
+.o .big{font-size:19px;font-weight:800;letter-spacing:-.4px}
+.o .big small{font-size:10px;color:var(--muted);font-weight:600}
+.o .r{display:flex;justify-content:space-between;font-size:10px;color:var(--body);margin-top:3px}
+.o .r b{color:var(--ink)}
+.o.sel{outline:2px solid #3B82F6;outline-offset:3px}
+/* panel */
+.panel{border-left:1px solid var(--z);padding:14px 16px;font-size:12.5px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:8px}
+.ph h3{margin:0;font-size:15px}
+.ph .x{margin-left:auto;width:28px;height:28px;border:1px solid var(--z);border-radius:8px;display:grid;place-items:center;font-size:12px}
+.crumb{font-size:11px;color:#71717A;margin-bottom:4px}
+.q{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;font-weight:700;margin:14px 0 6px}
+.list{display:flex;flex-direction:column;gap:6px}
+.sc{display:flex;align-items:center;gap:9px;border:1px solid var(--z);border-radius:10px;padding:8px 10px;background:#fff}
+.sc.on{border-color:#18181B;box-shadow:0 0 0 1px #18181B inset}
+.sc .k{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:10.5px;font-weight:800;flex:none}
+.sc b{display:block;font-size:12.5px}.sc small{color:#71717A;font-size:11px}
+.sc .meta{margin-left:auto;text-align:right;font-size:11px;color:#52525B;white-space:nowrap}
+.sw{display:inline-block;width:30px;height:17px;border-radius:99px;background:#18181B;position:relative;flex:none}
+.sw:after{content:"";position:absolute;right:2px;top:2px;width:13px;height:13px;border-radius:99px;background:#fff}
+.sw.off{background:#D4D4D8}.sw.off:after{right:auto;left:2px}
+.chg{border:1px solid var(--z);border-radius:10px;padding:10px;background:#FAFAFA}
+.chg .row{display:flex;align-items:center;gap:8px;margin:4px 0;font-size:12px}
+.chg .row span.l{width:92px;color:#71717A;flex:none}
+.seg{display:inline-flex;background:#F0EEE9;border-radius:8px;padding:2px;gap:2px}
+.seg span{padding:3px 9px;border-radius:6px;font-size:11.5px;color:#52525B}
+.seg span.on{background:#fff;color:#18181B;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+table.pr{width:100%;border-collapse:collapse;font-size:11.5px}
+table.pr td{padding:5px 4px;border-bottom:1px solid #F4F4F5}
+table.pr td.r{text-align:right}
+.inp{display:inline-block;border:1px dashed #C9C9CF;border-radius:6px;padding:1px 7px;min-width:56px;text-align:right;font-variant-numeric:tabular-nums}
+.inp.set{border:1px solid #18181B;font-weight:700}
+.lst{color:#A1A1AA;text-decoration:line-through;margin-right:4px}
+.fig{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.fig div{border:1px solid var(--z);border-radius:9px;padding:6px 8px}
+.fig span{display:block;font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:#8A919C;font-weight:700}
+.fig b{font-size:15px}
+.btn{border:1px solid #D4D4D8;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;background:#fff;display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
+.btn.dark{background:#18181B;color:#fff;border-color:#18181B}
+.btns{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.hint{font-size:11.5px;color:#71717A;margin:6px 0 0}
+/* popover */
+.pop{position:absolute;z-index:5;top:34px;left:0;width:330px;background:#fff;color:var(--ink);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.25);padding:14px;font-size:12.5px;font-weight:400;white-space:normal}
+.pop h4{margin:0 0 2px;font-size:14px}
+.pop .s{color:#71717A;font-size:11.5px;margin:0 0 10px}
+.ck{display:flex;gap:9px;align-items:flex-start;border:1px solid var(--z);border-radius:10px;padding:8px 10px;margin-bottom:6px}
+.ck i{width:16px;height:16px;border-radius:4px;background:#18181B;color:#fff;display:grid;place-items:center;font-style:normal;font-size:11px;flex:none;margin-top:1px}
+.ck i.off{background:#fff;border:1.5px solid #A1A1AA}
+.ck b{display:block}.ck small{color:#71717A}
+.mini{display:grid;grid-template-columns:repeat(2,1fr);gap:4px;margin:8px 0 10px}
+.mini span{border:1px dashed #D4D4D8;border-radius:7px;padding:5px 7px;font-size:11px;color:#52525B}
+.mini span.m{border:1.5px solid #18181B;color:#18181B;font-weight:700}
+/* deal inputs section */
+.app{background:#fff;border-radius:14px;box-shadow:0 10px 40px rgba(0,0,0,.1);padding:18px 20px}
+.tabs{display:flex;gap:4px;border:1px solid var(--line);border-radius:14px;padding:5px;margin-bottom:12px;background:#fff}
+.tabs span{flex:1;text-align:center;padding:9px;border-radius:10px;font-size:13px;color:#4E5562}
+.tabs span.on{background:#F6F4F0;box-shadow:inset 0 0 0 1px #E4E0D6;color:var(--ink);font-weight:700}
+.sec{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sech{display:flex;align-items:center;gap:10px;padding:12px 18px;background:#FBFAF7;border-bottom:1px solid var(--line)}
+.sech h3{margin:0;font-size:14px}.sech p{margin:0;font-size:12.5px;color:#6B7380}
+.secb{padding:14px 18px}
+.mainopt{display:flex;align-items:center;gap:12px;border:1px solid var(--line2);background:#FBFAF7;border-radius:12px;padding:10px 12px;margin-bottom:12px}
+.mainopt .k{width:28px;height:28px;border-radius:8px;background:#18181B;color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px}
+table.sct{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+table.sct th{font-size:9.5px;letter-spacing:1px;text-transform:uppercase;color:#8A919C;font-weight:700;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+table.sct td{padding:9px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+table.sct .r{text-align:right}
+.chip{display:inline-block;border-radius:99px;padding:1px 8px;font-size:11px;font-weight:600;margin:1px 2px 1px 0}
+.c-ec{background:#FDF0EE;color:#A63A22}.c-cx{background:#F3EEFD;color:#5B48B8}.c-pr{background:#FFF4D6;color:#8A5A00}.c-main{background:#18181B;color:#fff}
+.star{color:var(--coral);font-weight:800}
+/* dialog */
+.dlg{max-width:560px;margin:0 auto;background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.2);padding:20px 22px}
+.dlg h3{margin:0 0 4px;font-size:17px}
+.dlg ul{margin:10px 0;padding-left:18px;font-size:13px}.dlg li{margin:5px 0}
+.dlg .warn{background:#FFFAEE;border:1px solid #F2DDA8;border-radius:10px;padding:8px 10px;font-size:12px;color:#7A4B00}
+.notes{max-width:1280px;margin:24px auto 40px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 20px;font-size:13px}
+.notes li{margin:5px 0}
+.grid2{max-width:1320px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:start}
+@media (max-width:1000px){.body{grid-template-columns:1fr}.grid2{grid-template-columns:1fr}}
+</style></head><body>
+
+<!-- ============ A: proposal view, Compare options popover ============ -->
+<p class="lbl">A · Proposal view · "Compare options" builds the other scenarios from the deal (one click)</p>
+<div class="frame"><div class="win"><div class="side"><i></i><i></i><i></i><i></i><i></i></div><div class="main">
+  <div class="tb"><div class="tbr">
+    <span class="tbb">Inputs</span><span class="tbb">Results</span><span class="tbb">Template: Standard ▾</span><span class="tbb">Products: Teton One ▾</span>
+    <span class="tbb hot">⇄ Compare options
+      <div class="pop"><h4>Compare options</h4><p class="s">The deal is <b>Teton One, subscription</b>. Add the options they asked about; each is worked out from the same deal and price book.</p>
+        <div class="ck"><i>✓</i><div><b>With E-Call</b><small>Bluetooth, every monitored bed (22) · change in the scenario</small></div></div>
+        <div class="ck"><i>✓</i><div><b>As an equipment purchase</b><small>Base package, software billed monthly</small></div></div>
+        <div class="mini"><span class="m">Teton One · Subscription (deal)</span><span>Teton One · Purchase</span><span>+ E-Call · Subscription</span><span>+ E-Call · Purchase</span></div>
+        <div style="display:flex;gap:6px;justify-content:flex-end"><span class="btn">Cancel</span><span class="btn dark">Add 3 options</span></div>
+      </div></span>
+    <span class="tbb">💬 Comments</span><span class="tbb">↗ Share</span><span class="tbb">Print</span><span class="tbb">⤓ PDF</span>
+  </div><div class="tbs">Proposal v3 · not sent yet</div></div>
+  <div class="body">
+    <div class="canvas"><div class="pg" style="opacity:.55">
+      <p class="eb">The proposal in one page</p><h1>A free three-month pilot, then one monthly price per bed</h1>
+      <p class="lede">Teton installs a ceiling sensor and a compute unit in each of the 22 rooms. The pilot runs for three months at no charge…</p>
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:16px">
+        <div class="o" style="background:#16181D;color:#fff;border:0"><div class="big" style="color:#7ED6A0">$0</div><div class="r" style="color:#B9BEC6">pilot, three months</div></div>
+        <div class="o" style="background:#16181D;color:#fff;border:0"><div class="big">22</div><div class="r" style="color:#B9BEC6">memory care rooms</div></div>
+        <div class="o" style="background:#16181D;color:#fff;border:0"><div class="big" style="color:#FF8A6B">$2,178</div><div class="r" style="color:#B9BEC6">per month, $99 per bed</div></div>
+      </div></div></div>
+    <div class="panel" style="background:#FAFAFA"><p class="crumb">Nothing selected</p><p class="hint">Click a section of the proposal to change it, or use <b>Compare options</b> to add scenarios.</p></div>
+  </div>
+</div></div></div>
+
+<!-- ============ B: proposal view with scenarios, drawer editing one ============ -->
+<p class="lbl">B · After adding: an "Options" page in the proposal, and the Scenarios drawer to edit them (same editor as in the deal inputs)</p>
+<div class="frame"><div class="win"><div class="side"><i></i><i></i><i></i><i></i><i></i></div><div class="main">
+  <div class="tb"><div class="tbr">
+    <span class="tbb">Inputs</span><span class="tbb">Results ▾</span><span class="tbb">Template: Standard ▾</span>
+    <span class="tbb opt hot" style="background:#FFF7E8;color:#16181D;border-color:#E8A13A">⇄ Options <span class="n">4</span></span>
+    <span class="tbb">💬 Comments</span><span class="tbb">↗ Share</span><span class="tbb">Print</span><span class="tbb">⤓ PDF</span>
+  </div><div class="tbs">Proposal v3 · not sent yet · 4 options, recommended: Teton One · Subscription</div></div>
+  <div class="body">
+    <div class="canvas"><div class="pg">
+      <p class="eb">Your options</p><h1>Four ways to start: with or without E-Call, as a subscription or a purchase</h1>
+      <p class="lede">Every option starts with the same free three-month pilot in your 22 memory care rooms.</p>
+      <div class="mx">
+        <span></span><span class="hd">Subscription</span><span class="hd">Equipment purchase</span>
+        <div class="rh">Teton One</div>
+        <div class="o rec"><span class="tag">Recommended</span><div class="big">$99 <small>/ bed / mo</small></div><div class="r">Upfront<b>$0</b></div><div class="r">Per month<b>$2,178</b></div><div class="r">Over 4 years<b>$98,010</b></div></div>
+        <div class="o"><div class="big">$100,540 <small>once</small></div><div class="r">Software / month<b>$220</b></div><div class="r">&nbsp;<b></b></div><div class="r">Over 4 years<b>$110,440</b></div></div>
+        <div class="rh">+ E-Call</div>
+        <div class="o sel"><div class="big">$105 <small>/ bed / mo</small></div><div class="r">Upfront<b>$0</b></div><div class="r">Per month<b>$2,310</b></div><div class="r">Over 4 years<b>$103,950</b></div></div>
+        <div class="o"><div class="big">$116,600 <small>once</small></div><div class="r">Software / month<b>$220</b></div><div class="r">&nbsp;<b></b></div><div class="r">Over 4 years<b>$126,500</b></div></div>
+      </div>
+      <p class="lede" style="margin-top:12px;font-size:10px;color:#6E737B">Then: one page per way of buying, the comparison over the same 4 years, and terms with the choice list.</p>
+    </div></div>
+    <div class="panel">
+      <p class="crumb">Proposal · Options</p>
+      <div class="ph"><h3>Scenarios</h3><span class="x">✕</span></div>
+      <div class="q">In this proposal</div>
+      <div class="list">
+        <div class="sc"><span class="k" style="background:#18181B;color:#fff">A1</span><div><b>Teton One · Subscription</b><small>The deal · <span class="star">★ recommended</span></small></div><span class="meta">$2,178/mo</span><span class="sw"></span></div>
+        <div class="sc on"><span class="k" style="background:#FDF0EE;color:#A63A22">A2</span><div><b>+ E-Call · Subscription</b><small>E-Call added · own price</small></div><span class="meta">$2,310/mo</span><span class="sw"></span></div>
+        <div class="sc"><span class="k" style="background:#F3EEFD;color:#5B48B8">B1</span><div><b>Teton One · Purchase</b><small>Bought outright</small></div><span class="meta">$100,540</span><span class="sw"></span></div>
+        <div class="sc"><span class="k" style="background:#F3EEFD;color:#5B48B8">B2</span><div><b>+ E-Call · Purchase</b><small>E-Call added, bought</small></div><span class="meta">$116,600</span><span class="sw"></span></div>
+      </div>
+      <div class="q">A2 · what's different from the deal</div>
+      <div class="chg">
+        <div class="row"><span class="l">Products</span><span class="seg"><span>Teton One</span><span class="on">+ E-Call</span></span></div>
+        <div class="row"><span class="l">E-Call system</span><span class="seg"><span class="on">Bluetooth</span><span>Inovonics</span></span></div>
+        <div class="row"><span class="l">E-Call beds</span><span>All 22 monitored beds <a style="color:var(--blue)">change</a></span></div>
+        <div class="row"><span class="l">How they buy</span><span class="seg"><span class="on">Subscription</span><span>Purchase</span></span></div>
+      </div>
+      <div class="q">Prices for this scenario</div>
+      <table class="pr">
+        <tr><td>Teton One + E-Call bundle</td><td class="r"><span class="lst">$109</span><span class="inp set">$105</span> /bed</td></tr>
+        <tr><td>Installation &amp; implementation</td><td class="r"><span class="inp">$400</span> credited</td></tr>
+        <tr><td>Pilot rate</td><td class="r"><span class="inp">$0</span> /bed</td></tr>
+      </table>
+      <p class="hint">Blank prices follow the deal. A price set here applies to this scenario only.</p>
+      <div class="q">Figures</div>
+      <div class="fig"><div><span>Upfront</span><b>$0</b></div><div><span>Per month</span><b>$2,310</b></div><div><span>Over 4 yrs</span><b>$103,950</b></div></div>
+      <div class="btns"><span class="btn">★ Recommend</span><span class="btn">Rename</span><span class="btn">Remove</span><span class="btn dark">Make this the deal…</span></div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- ============ C: deal inputs, Scenarios section in Products & pricing ============ -->
+<p class="lbl">C · Deal inputs · Products &amp; pricing tab · the Scenarios section (same scenarios, same editor)</p>
+<div class="grid2">
+  <div class="app">
+    <div class="tabs"><span class="on" style="white-space:nowrap">$ Products &amp; pricing <b style="background:#18181B;color:#fff;border-radius:99px;padding:0 6px;font-size:11px">5</b></span><span>Communities</span><span>Implementation</span><span>Terms / notes</span><span>Assumptions</span></div>
+    <div style="opacity:.45;border:1px solid var(--line);border-radius:14px;padding:12px 16px;margin-bottom:12px;font-size:12px">1 · How do they buy? <b>Subscription</b> · 2 · What are they getting? <b>Resident monitoring</b> · On the deal: 6 items · Pilot · Introductory rate · E-Call…</div>
+    <div class="sec">
+      <div class="sech"><div><h3>Scenarios</h3><p>Other options to show alongside the deal: worked out from it, so they follow every change to communities, beds and the pilot.</p></div><span style="margin-left:auto" class="btn">+ Add scenario</span></div>
+      <div class="secb">
+        <div class="mainopt"><span class="k">A1</span><div><b>The deal: Teton One · Subscription</b><br><small style="color:#6B7380">What they're most likely to buy. Results, ROI and the agreement use this.</small></div><span style="margin-left:auto" class="star">★ recommended</span></div>
+        <table class="sct">
+          <tr><th></th><th>Scenario</th><th>Different from the deal</th><th class="r">Upfront</th><th class="r">Per month</th><th class="r">Over 4 years</th><th>In proposal</th><th></th></tr>
+          <tr><td><b>A2</b></td><td><b>+ E-Call · Subscription</b></td><td><span class="chip c-ec">+ E-Call (Bluetooth)</span><span class="chip c-pr">1 price</span></td><td class="r">$0</td><td class="r">$2,310</td><td class="r">$103,950</td><td><span class="sw"></span></td><td><span class="btn">Edit</span></td></tr>
+          <tr><td><b>B1</b></td><td><b>Teton One · Purchase</b></td><td><span class="chip c-cx">Purchase</span></td><td class="r">$100,540</td><td class="r">$220</td><td class="r">$110,440</td><td><span class="sw"></span></td><td><span class="btn">Edit</span></td></tr>
+          <tr><td><b>B2</b></td><td><b>+ E-Call · Purchase</b></td><td><span class="chip c-ec">+ E-Call (Bluetooth)</span><span class="chip c-cx">Purchase</span></td><td class="r">$116,600</td><td class="r">$220</td><td class="r">$126,500</td><td><span class="sw"></span></td><td><span class="btn">Edit</span></td></tr>
+        </table>
+        <p class="hint" style="margin-top:10px">Edit opens the same Scenarios drawer as the proposal view. Scenarios are saved with each version, so a sent proposal keeps its figures.</p>
+      </div>
+    </div>
+  </div>
+  <div>
+    <p class="lbl" style="margin:0 0 10px;padding:0">D · "Make this the deal" (when they choose)</p>
+    <div class="dlg"><h3>Make A2 the deal?</h3><p style="margin:0;color:#6B7380;font-size:13px">The deal inputs change to <b>+ E-Call · Subscription</b>:</p>
+      <ul><li>E-Call (Bluetooth) added for all 22 monitored beds</li><li>Teton One + E-Call bundle at <b>$105</b> per bed per month (list $109)</li></ul>
+      <div class="warn">The old deal (Teton One · Subscription) stays as scenario A1, so the comparison still works. Results, ROI, scope and the agreement follow the new deal. Shows in the unsaved changes; save a version to keep it.</div>
+      <div class="btns" style="justify-content:flex-end"><span class="btn">Cancel</span><span class="btn dark">Make A2 the deal</span></div>
+    </div>
+    <p class="lbl" style="margin:22px 0 10px;padding:0">E · Results page</p>
+    <div class="app" style="padding:12px 14px"><span class="seg"><span class="on">A1 · The deal</span><span>A2</span><span>B1</span><span>B2</span></span><p class="hint">Results for any scenario; the deal by default.</p></div>
+  </div>
+</div>
+
+<div class="notes"><b>Proposal scenarios · v2 (the combined approach)</b>
+<ul>
+<li><b>The deal stays one option.</b> The deal inputs are what they're most likely to buy (here Teton One, subscription). Results, ROI, scope approval, the stage and the agreement keep using it, unchanged.</li>
+<li><b>Scenarios are differences from the deal, not copies:</b> products (+ E-Call, which system, which beds), how they buy (subscription or purchase), and any prices of their own. Everything else comes from the deal, so a change to communities, beds or the pilot updates every scenario.</li>
+<li><b>Fast path (A):</b> on the proposal view, <b>Compare options</b> adds the standard ones in one click (with E-Call, as a purchase, or both for the 2×2) from the price book.</li>
+<li><b>Editing (B and C):</b> one Scenarios editor, opened as a drawer from the proposal's Options button or from the Scenarios section in Products &amp; pricing: what's different, prices for that scenario (blank follows the deal), live figures, in/out of the proposal, recommended, rename, remove.</li>
+<li><b>Proposal pages:</b> as in v1 (Your options, a page per way of buying, comparison, terms with the choice list), built from the scenarios that are on. The recommended one is highlighted.</li>
+<li><b>When they choose (D):</b> <b>Make this the deal</b> moves that scenario into the deal inputs (listed in the unsaved changes; the old deal stays as a scenario). The agreement then follows it.</li>
+<li><b>Saved with versions:</b> a sent proposal always shows the scenarios and figures it was sent with.</li>
+<li>Figures are illustrative; A2 shows a scenario-only price ($105 instead of $109) to show per-scenario pricing.</li>
+</ul></div>
+</body></html>

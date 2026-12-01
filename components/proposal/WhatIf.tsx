@@ -8,6 +8,7 @@
  * wording and layout) and opens that version's proposal. Until then an amber
  * bar stays up, printing and "Record as sent" are off, and leaving asks first.
  */
+import { leaveOnPurpose, leavingOnPurpose } from '@/lib/client/leave';
 import { SegGroup } from '@/components/form/SegGroup';
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { runModel, type Trace } from '@/lib/model';
@@ -202,6 +203,7 @@ export function WhatIfWorkspace({
   useEffect(() => {
     if (!dirty) return;
     const beforeUnload = (e: BeforeUnloadEvent) => {
+      if (leavingOnPurpose() || !dirtyRef.current) return;
       e.preventDefault();
       e.returnValue = '';
     };
@@ -246,7 +248,10 @@ export function WhatIfWorkspace({
 
   const go = (target: { href: string } | { back: true }) => {
     dirtyRef.current = false;
-    if ('href' in target) window.location.assign(target.href);
+    if ('href' in target) {
+      leaveOnPurpose();
+      window.location.assign(target.href);
+    }
     else window.history.back(); // leaves the placeholder; the popstate handler then takes the real step back
   };
 
@@ -332,6 +337,7 @@ export function WhatIfWorkspace({
                 const r = await saveAll();
                 if (r) {
                   dirtyRef.current = false;
+                  leaveOnPurpose();
                   window.location.assign(`/proposal/${r.versionId}`);
                 }
               }}

@@ -15,7 +15,7 @@ import { subscriptionTotals } from '@/lib/model';
 import { basePackageRows, renewalsWithin, sensorRows, type CapexResult } from '@/lib/pricing/capex';
 import { COUNT_LABEL, POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { bedsByCare, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
+import { bedsByCare, sensorCreditPctOf, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
 import { deviceNames, ecallUnits, extrasTotal, pendantScope } from './roomTypes';
 
@@ -160,7 +160,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
     if (k.specialRate != null && k.specialTermMonths > 0) inRows.push({ key: 'intro', label: 'Introductory rate per bed / month', product: 'subscription', deal: `${cents(k.specialRate)} × ${k.specialTermMonths} mo`, book: '—', differs: false });
     price('install', 'Installation per bed', 'subscription', k.installRate, list(SKU.install));
     if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: `${Math.round(k.installCreditPct * 100)}%`, book: '—', differs: false });
-    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: `${Math.round((k.sensorCreditPct ?? 0) * 100)}%`, book: '—', differs: false });
+    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: `${Math.round(sensorCreditPctOf(k) * 100)}%`, book: '—', differs: false });
     price('sensor', 'Additional sensor, each', 'subscription', k.sensorPrice, list(SKU.sensor));
     if (anyFull) price('full', 'Full-facility coverage multiplier (older deals)', 'subscription', k.fullFacilityMultiplier, list(SKU.fullFacility), (n) => `${n}×`);
     const anySnf = draft.communities.some((c) => scopeOf(c, ecallOn).monitoredByCare.snf > 0);

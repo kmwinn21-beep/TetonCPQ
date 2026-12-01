@@ -24,12 +24,12 @@ import { downloadPagePdf, printPage } from '@/lib/client/pagePdf';
 import { cardName, displayName, familyName } from '@/lib/proposal/names';
 import { computeOutputs } from '@/lib/quote/outputs';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
-import { basePackageRows, conversionCreditOf, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
+import { basePackageRows, conversionCreditOf, conversionNoteParts, sensorConversionCreditOf, sensorCreditDiffers, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
 import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
 import { priceBook, SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import type { StoredOutputs } from '@/lib/data/quotes';
-import { extraDevicePrice, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { extraDevicePrice, sensorCreditPctOf, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, multiple, usd } from '@/lib/format';
 import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
@@ -40,6 +40,10 @@ import { DealVarsContext, KeyScopeContext, T, useProposalText } from './Editable
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
+import { dropElems, elemBlockId, elemLabel, removeElem } from '@/lib/proposal/elems';
+import { ElemBody, ElemOptions, ValuePicker } from './CustomElems';
+import { proposalVariables, variableValues } from '@/lib/proposal/variables';
+import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
@@ -72,6 +76,9 @@ import { canAutoFocus } from '@/lib/client/focus';
 import { createPortal } from 'react-dom';
 import { BlockDisplayCtx, InPanelCtx, InspectorProvider, InspGroup, InspRow, InspSeg, InspStepper, InspToggle, inspBtn, inspDanger, inspFootBtn, inspIconBtn, useInspector } from './Inspector';
 import { OnePagerBody } from './OnePager';
+import { ComparisonPage } from './ComparisonPages';
+import { useBook } from './bookContext';
+import { CMP_PAGES, isCmpPage } from '@/lib/proposal/layout';
 import { AddMenu } from './AddMenu';
 import { ONE_PAGERS, onePagerInfo, onePagerParts } from '@/lib/proposal/onePager';
 
@@ -213,7 +220,13 @@ function B(_props: BProps): null {
  * The sections of one page, in the order the rep chose (new sections go after the saved ones, in their
  * default order). Hover a section for ↑ / ↓ to move it within the page.
  */
-function Blocks({ page, children }: { page: string; children: React.ReactNode }) {
+/** At the first or last section of a page: carry it onto the page before or after (pages that share their sections). */
+export interface BlocksEdge {
+  up?: (id: string) => void;
+  down?: (id: string) => void;
+}
+
+function Blocks({ page, children, edge }: { page: string; children: React.ReactNode; edge?: BlocksEdge }) {
   const { editable, layout, setLayout, set, edits } = useProposalText();
   const slot = useContext(CommentPageContext);
   const comments = useComments();
@@ -272,7 +285,13 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
       </B>
     );
   });
-  const items = [...own, ...copies, ...lists];
+  // Blank elements added to this page (Add → Blank elements).
+  const elems = (layout.bcElems?.[page] ?? []).map((el) => (
+    <B key={elemBlockId(el.key)} id={elemBlockId(el.key)} label={elemLabel(el)} view={<ElemOptions page={page} el={el} />} onRemove={() => setLayout((l) => removeElem(l, page, el.key))}>
+      <ElemBody page={page} el={el} />
+    </B>
+  ));
+  const items = [...own, ...copies, ...lists, ...elems];
   const ids = items.map((c) => c.props.id);
   const hidden = layout.bcHiddenBlocks?.[page] ?? {};
   const saved = (layout.bcBlocks?.[page] ?? []).filter((id) => ids.includes(id));
@@ -295,7 +314,8 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
   const move = (id: string, dir: -1 | 1) => {
     const i = order.indexOf(id);
     const j = i + dir;
-    if (j < 0 || j >= order.length) return;
+    if (j < 0) return edge?.up?.(id);
+    if (j >= order.length) return edge?.down?.(id);
     const next = [...order];
     [next[i], next[j]] = [next[j], next[i]];
     setLayout((l) => ({ ...l, bcBlocks: { ...(l.bcBlocks ?? {}), [page]: next } }));
@@ -435,10 +455,10 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
                     +
                   </button>
                 )}
-                <button type="button" className={btn} disabled={i === 0} onClick={() => move(id, -1)} aria-label={`Move ${c.props.label} up`} title={`Move ${c.props.label} up`}>
+                <button type="button" className={btn} disabled={i === 0 && !edge?.up} onClick={() => move(id, -1)} aria-label={`Move ${c.props.label} up`} title={`Move ${c.props.label} up`}>
                   ↑
                 </button>
-                <button type="button" className={btn} disabled={i === order.length - 1} onClick={() => move(id, 1)} aria-label={`Move ${c.props.label} down`} title={`Move ${c.props.label} down`}>
+                <button type="button" className={btn} disabled={i === order.length - 1 && !edge?.down} onClick={() => move(id, 1)} aria-label={`Move ${c.props.label} down`} title={`Move ${c.props.label} down`}>
                   ↓
                 </button>
                 <CompactRowsButton className={btn} />
@@ -481,6 +501,8 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
               c={byId.get(selId)!.props}
               index={order.indexOf(selId)}
               count={order.length}
+              canUp={order.indexOf(selId) > 0 || !!edge?.up}
+              canDown={order.indexOf(selId) < order.length - 1 || !!edge?.down}
               gap={page === 'execsum' ? null : gaps[selId] ?? 0}
               el={blockEl(selId)}
               setDisplayEl={setDisplayEl}
@@ -566,7 +588,7 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
 }
 
 /** A selected section's options: its display switches, place on the page, comments. */
-function BlockOptions({ c, index, count, gap, el, setDisplayEl, onMove, onGap, comment, list }: { c: BProps; index: number; count: number; gap: number | null; el: HTMLElement | null; setDisplayEl: (e: HTMLElement | null) => void; onMove: (dir: -1 | 1) => void; onGap: (px: number) => void; comment: { page: string; block: string; label: string } | null; list: React.ReactNode }) {
+function BlockOptions({ c, index, count, canUp, canDown, gap, el, setDisplayEl, onMove, onGap, comment, list }: { c: BProps; index: number; count: number; canUp: boolean; canDown: boolean; gap: number | null; el: HTMLElement | null; setDisplayEl: (e: HTMLElement | null) => void; onMove: (dir: -1 | 1) => void; onGap: (px: number) => void; comment: { page: string; block: string; label: string } | null; list: React.ReactNode }) {
   const { layout, setLayout } = useProposalText();
   // Tables in the section (for their row height), and the room left on the page (for more space above).
   const [tables, setTables] = useState<string[]>([]);
@@ -619,8 +641,8 @@ function BlockOptions({ c, index, count, gap, el, setDisplayEl, onMove, onGap, c
       </InspGroup>
       <InspGroup title="Position on the page">
         <InspRow label="Order" sub={`${index + 1} of ${count} sections`}>
-          <button type="button" className={inspIconBtn} disabled={index <= 0} onClick={() => onMove(-1)} aria-label={`Move ${c.label} up`} title="Move up">↑</button>
-          <button type="button" className={inspIconBtn} disabled={index >= count - 1} onClick={() => onMove(1)} aria-label={`Move ${c.label} down`} title="Move down">↓</button>
+          <button type="button" className={inspIconBtn} disabled={!canUp} onClick={() => onMove(-1)} aria-label={`Move ${c.label} up`} title="Move up">↑</button>
+          <button type="button" className={inspIconBtn} disabled={!canDown} onClick={() => onMove(1)} aria-label={`Move ${c.label} down`} title="Move down">↓</button>
         </InspRow>
         {gap != null && (
           <InspRow label="Space above">
@@ -866,7 +888,7 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
   for (const [page, def] of Object.entries(defs)) {
     // One pagers keep their sections inside their own component (not read here); sections from other pages and added
     // text still go on them, in their own section area (named after the page).
-    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) {
+    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number]) || isCmpPage(page)) {
       blocksOf[page] = [page];
       continue;
     }
@@ -913,7 +935,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const bcCustom = { ...(l.bcCustom ?? {}) };
       delete bcCustom[id];
       // An added page's copied sections go with it (a standard page keeps them, for when it comes back).
-      return { ...(custom ? dropLists(dropCopies(l, (p) => p === id), (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
+      return { ...(custom ? dropElems(dropLists(dropCopies(l, (p) => p === id), (p) => p === id), (p) => p === id) : l), bcPages: removeBcPage(bcPagesOf(l), id), bcCustom };
     });
   };
   const btn = 'w-7 h-7 flex items-center justify-center rounded-md hover:bg-white/15 disabled:opacity-30 disabled:hover:bg-transparent';
@@ -930,7 +952,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
       const n = Object.fromEntries(Object.entries(m).filter(([k]) => !mine(k)));
       return Object.keys(n).length ? n : undefined;
     };
-    setLayout((l) => ({ ...dropLists(dropCopies(resetLayoutParts(l, parts), mine), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
+    setLayout((l) => ({ ...dropElems(dropLists(dropCopies(resetLayoutParts(l, parts), mine), mine), mine), bcHiddenBlocks: keep(l.bcHiddenBlocks) ?? {}, bcBlocks: keep(l.bcBlocks), bcGaps: keep(l.bcGaps) }));
     // Sections that were removed are back now: reset what's inside them too (their wording, tables and switches).
     setTimeout(() => {
       const again = customisedIn(el);
@@ -1313,14 +1335,21 @@ export function BusinessCaseDocument(props: BcProps) {
   const views = useMemo(() => viewsOf(props.draft), [props.draft]);
   const view = viewOrOwn(props.draft, layout.bcMix);
   const shown = useNarrowed(props, view);
-  const vars = useMemo(() => dealVars(shown.draft), [shown.draft]);
   // Shown as the deal prices: items its line-up takes away are free (display only; never edited from here).
   const draft = useMemo(() => pricedDraft(shown.draft), [shown.draft]);
+  // Every number the proposal knows, as {variables} for any wording or custom element (live with the deal).
+  const book = useBook();
+  const scenarios = scenariosOf(draft, layout);
+  const varList = useMemo(() => proposalVariables(draft, shown.outputs, book, scenarios), [draft, shown.outputs, book, scenarios]);
+  const vars = useMemo(() => ({ ...dealVars(shown.draft), ...variableValues(varList) }), [shown.draft, varList]);
+  const entries = useMemo(() => varList.map((v) => ({ key: v.key, label: v.label, group: v.group, money: v.fmt === 'usd' || v.fmt === 'usd2' })), [varList]);
+  const { editable: canEdit } = useProposalText();
   const mixInfo = useMemo(() => ({ mix: view, own, views, original: props }), [view, own, views, props]);
   return (
     <MixContext.Provider value={mixInfo}>
       <DealVarsContext.Provider value={vars}>
         <BusinessCaseBody {...shown} draft={draft} />
+        {canEdit && <ValuePicker entries={entries} />}
       </DealVarsContext.Provider>
     </MixContext.Provider>
   );
@@ -1358,6 +1387,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
   const { layout, editable, setLayout } = useProposalText();
+  const book = useBook();
+  // The options comparison works from the deal as priced (not narrowed to the products shown).
+  const cmpDraft = useMemo(() => (mixInfo?.original ? pricedDraft(mixInfo.original.draft) : draft), [mixInfo?.original, draft]);
   const whatIf = useWhatIf();
   // "+" on the community tables: add a community in the drawer (a pilot site from the pilot table).
   const addCommunity = whatIf && editable ? (pilot: boolean) => () => whatIf.addCommunity(pilot) : null;
@@ -3295,9 +3327,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 </RTbody>
               </RTable>
             </div>
-            {conversionCreditOf(capex) > 0 && (
+            {(conversionCreditOf(capex) > 0 || sensorConversionCreditOf(capex) > 0) && (
               <p className="bc-note bc-conv-note">
-                <T k="bc.inv.conversionNote" d="Unit prices are after a {credit} conversion credit on each base package and additional sensor at pilot communities." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                {sensorCreditDiffers(capex) ? (
+                  <T k="bc.inv.conversionNote2" d="Unit prices are after a {credit} conversion credit on each base package{sensors} at pilot communities." v={conversionNoteParts(capex, (n) => usd(n))} />
+                ) : (
+                  <T k="bc.inv.conversionNote" d="Unit prices are after a {credit} conversion credit on each base package and additional sensor at pilot communities." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                )}
               </p>
             )}
             {draft.presentation === 'both' && (
@@ -5069,8 +5105,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     )}
                   </RTbody>
                 </RTable>
-                {capexShown && conversionCreditOf(capex) > 0 && (
-                  <p className="bc-exec-foot"><T k="bc.exec.conversionNote" d="*Includes a {credit} conversion credit per pilot bed and sensor." v={{ credit: usd(conversionCreditOf(capex)) }} /></p>
+                {capexShown && (conversionCreditOf(capex) > 0 || sensorConversionCreditOf(capex) > 0) && (
+                  <p className="bc-exec-foot">
+                    {sensorCreditDiffers(capex) ? (
+                      <T k="bc.exec.conversionNote2" d="*Includes a {credit} conversion credit per pilot bed{sensors}." v={conversionNoteParts(capex, (n) => usd(n))} />
+                    ) : (
+                      <T k="bc.exec.conversionNote" d="*Includes a {credit} conversion credit per pilot bed and sensor." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                    )}
+                  </p>
                 )}
               </div>
               )}
@@ -5163,7 +5205,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     // The pilot's one-time charges: say how they're credited (installation and additional sensors have their own credits).
     const pilotNote = (() => {
       const ip = draft.commercial.installCreditPct;
-      const sp = draft.commercial.sensorCreditPct ?? 0;
+      const sp = sensorCreditPctOf(draft.commercial);
       const pilotSensors = pilotSites.some((x) => (Number(x.dc.additionalSensors) || 0) > 0);
       if (pilotSensors && sp !== ip && (ip > 0 || sp > 0)) return 'one-time, after pilot credits';
       return ip > 0 ? `one-time, ${Math.round(ip * 100)}% credited` : 'one-time';
@@ -5184,6 +5226,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             Blocks={Blocks}
             B={B}
           />
+        </Page>
+      );
+    }
+    // The options comparison (the deal and its scenarios): three pages, or one, once the rep adds it.
+    for (const id of CMP_PAGES) {
+      defs[id] = (no) => (
+        <Page key={id} no={no} crumb={<T k="bc.cmp.crumb" d="Options" />}>
+          <ComparisonPage id={id} draft={cmpDraft} book={book} customer={customer} community={sites} quoteDate={quoteDate} pilot={opPilot} Blocks={Blocks} B={B} />
         </Page>
       );
     }

@@ -156,6 +156,9 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null, opts: Op
     [
       group('sub', `${displayName(d, SKU.platform, 'Resident Monitoring subscription')}, per bed`, monthly.filter((l) => l.sku === SKU.platform), 'monthly'),
       group('ecall', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.ecallInovonics : SKU.ecallBle, 'E-Call')}, ${ecWhat}`, monthly.filter(isEc), 'monthly'),
+      // The bundle's saving (Teton One + E-Call on the same bed) and common-area sensors, billed with the subscription.
+      group('bundle', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.bundleInovonics : SKU.bundleBle, 'Teton One + E-Call bundle')} discount, per bed`, monthly.filter((l) => l.sku === SKU.bundleBle || l.sku === SKU.bundleInovonics), 'monthly'),
+      group('camonthly', displayName(d, SKU.commonAreaMonthly, 'Common-area sensors'), monthly.filter((l) => l.sku === SKU.commonAreaMonthly), 'monthly'),
       onceGroup('install', `${displayName(d, SKU.install, 'Installation')}, per bed`, onceOf((l) => l.sku === SKU.install && l.description !== 'E-Call installation')),
       onceGroup('ecinstall', 'E-Call installation, per bed', onceOf((l) => l.description === 'E-Call installation')),
       onceGroup('sensors', displayName(d, SKU.sensor, 'Additional sensors'), onceOf((l) => l.sku === SKU.sensor)),
@@ -213,7 +216,7 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null, opts: OpTabl
       pkg('base', `${displayName(d, SKU.capexBase, 'Base package (edge unit + sensor)')}, per room`, parts.filter((p) => p.monitoring && p.ecall === 'none')),
       pkg('baseec', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base package + E-Call')}, per room`, parts.filter((p) => p.monitoring && p.ecall !== 'none')),
       pkg('ecunit', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure and installation')}, per bed`, parts.filter((p) => !p.monitoring)),
-      { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
+      { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.sensorCredit ?? x.credit ?? 0)) },
       ...(opts.splitDevices
         ? (['wear', 'wall'] as const).map((t): OpRow => {
             // Each type at its own price (the deal's device prices, seeded from these price book items).

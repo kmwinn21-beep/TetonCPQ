@@ -8,7 +8,9 @@ import { isEcallOnlyDeal } from '@/lib/quote/draft';
 import { mixOf, viewsOf } from '@/lib/proposal/offer';
 import { onePagerInfo } from '@/lib/proposal/onePager';
 import type { PriceLine } from '@/lib/pricing/lines';
-import type { Product } from '@/lib/pricing/catalog';
+import { priceBook, type Product } from '@/lib/pricing/catalog';
+import { useMemo } from 'react';
+import { BookContext } from './bookContext';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { BusinessCaseDocument, type BcProps } from './BusinessCase';
@@ -37,7 +39,9 @@ export function ProposalView(p: {
   /** Edit Inputs: figures open their inputs (what-if). */
   canEditInputs?: boolean;
 }) {
+  const book = useMemo(() => priceBook(p.products), [p.products]);
   return (
+    <BookContext.Provider value={book}>
     <WhatIfWorkspace
       versionId={p.versionId}
       versionNo={p.versionNo}
@@ -67,6 +71,7 @@ export function ProposalView(p: {
             ecallOnly={isEcallOnlyDeal(data.draft)}
             onePagers={onePagerInfo(data.draft)}
             mix={{ own: mixOf(data.draft), views: viewsOf(data.draft) }}
+            options={{ draft: data.draft, book }}
           />
           <div className="proposal-doc relative max-w-[8.5in] mx-auto">
             {/* Removed sections and figures, to add back: beside the page on wide screens, above it otherwise. */}
@@ -80,6 +85,7 @@ export function ProposalView(p: {
         </CommentsProvider>
       )}
     </WhatIfWorkspace>
+    </BookContext.Provider>
   );
 }
 

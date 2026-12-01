@@ -42,6 +42,8 @@ export interface CapexPricing {
   inovonicsRenewal: number;
   /** Per bed and per additional sensor, off the price at pilot communities (0 or blank = none). Not in the price book. */
   conversionCredit?: number | null;
+  /** Per additional sensor at pilot communities, when it differs from the conversion credit (blank: the same). */
+  sensorConversionCredit?: number | null;
   /** @deprecated Replaced by ecallInstallBle / ecallInstallInovonics (+ ecallSoftware monthly). Kept for older saved deals. */
   ecallOnlyPrice?: number;
   /** Buying E-Call (beds with E-Call only): per bed installed by system, then software per bed per month. Device: each, shown only. */
@@ -97,8 +99,10 @@ export interface CapexCommunity {
   /** Price per additional sensor after any conversion credit, and before it. */
   sensorPrice?: number;
   listSensorPrice?: number;
-  /** The conversion credit applied to each bed and sensor here (pilot communities only). */
+  /** The conversion credit applied to each bed here (pilot communities only). */
   credit?: number;
+  /** The credit applied to each additional sensor here (unset: the same as each bed's). */
+  sensorCredit?: number;
   /** False at an E-Call-only community: E-Call equipment instead of base packages, no sensors or software. */
   monitoring?: boolean;
   sensorCost: number;
@@ -286,7 +290,9 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
       Object.assign(head, { listPerBed: list, perBed: Math.max(0, list - credit) });
     }
     const sensors = monitored ? Math.max(0, Number(c.additionalSensors) || 0) : 0;
-    const sensorPrice = monitored ? Math.max(0, pricing.sensorPrice - credit) : 0;
+    // Additional sensors: their own conversion credit where the deal sets one, else the base package's.
+    const sensorCredit = draft.schedule?.withPilot && c.pilot ? (pricing.sensorConversionCredit == null ? conversion : Math.max(0, Number(pricing.sensorConversionCredit) || 0)) : 0;
+    const sensorPrice = monitored ? Math.max(0, pricing.sensorPrice - sensorCredit) : 0;
     const basePackages = parts.reduce((s, p) => s + p.total, 0);
     return {
       name: c.name,
@@ -299,6 +305,7 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
       sensorPrice,
       listSensorPrice: pricing.sensorPrice,
       credit: monitored ? credit : 0,
+      sensorCredit: monitored ? Math.min(sensorCredit, pricing.sensorPrice) : 0,
       sensorCost: sensors * sensorPrice,
       equipment: basePackages + sensors * sensorPrice + itemsOnce + deviceCost,
       // Software: monitored beds at the software rate; E-Call-only beds at the E-Call software rate. Billed monthly,
@@ -355,7 +362,7 @@ export function computeCapex(draft: QuoteDraft, ownershipMonths: number = POLICY
     derived('capex.sensors', 'Additional sensors', sum('sensorCost'), 'usd', conversion ? 'Sensors × sensor price (less the conversion credit at pilot communities)' : 'Sensors × sensor price', [
       input('capex.sensorCount', 'Additional sensors', sum('sensors'), 'count'),
       input('capex.sensorPrice', 'Price per sensor', pricing.sensorPrice, 'usd'),
-      ...(conversion ? [input('capex.conversionCredit', 'Conversion credit per bed and sensor (pilot communities)', conversion, 'usd')] : []),
+      ...(conversion || pricing.sensorConversionCredit ? [input('capex.conversionCredit', pricing.sensorConversionCredit == null ? 'Conversion credit per bed and sensor (pilot communities)' : 'Conversion credit per sensor (pilot communities)', pricing.sensorConversionCredit == null ? conversion : Math.max(0, Number(pricing.sensorConversionCredit) || 0), 'usd')] : []),
     ]),
     ...(ecallDevices
       ? [derived('capex.ecallDevices', 'E-Call devices', ecallDeviceCost, 'usd', 'Wearables × wearable price + wall devices × wall device price (beyond what the base packages include)', [
@@ -409,6 +416,16 @@ export const unitPriceText = (r: Pick<PriceRow, 'list' | 'credit'>, money: (n: n
 
 /** The conversion credit in this result, if any community has one. */
 export const conversionCreditOf = (c: Pick<CapexResult, 'communities'>) => Math.max(0, ...c.communities.map((x) => (x.credit ?? 0)));
+/** The credit on each additional sensor at pilot communities (the base package's unless the deal sets its own). */
+export const sensorConversionCreditOf = (c: Pick<CapexResult, 'communities'>) => Math.max(0, ...c.communities.filter((x) => x.sensors > 0).map((x) => x.sensorCredit ?? x.credit ?? 0));
+/** Whether the deal's additional sensors get a different conversion credit from its base packages. */
+export const sensorCreditDiffers = (c: Pick<CapexResult, 'communities'>) => c.communities.some((x) => x.sensors > 0 && (x.sensorCredit ?? x.credit ?? 0) !== (x.credit ?? 0));
+/** How the conversion credit reads under the prices: one credit for both, or each said on its own. */
+export function conversionNoteParts(c: Pick<CapexResult, 'communities'>, money: (n: number) => string): { credit: string; sensors: string } {
+  const s = sensorConversionCreditOf(c);
+  const sensors = !sensorCreditDiffers(c) ? ' and additional sensor' : s > 0 ? ` and ${money(s)} on each additional sensor` : '; additional sensors are at full price';
+  return { credit: money(conversionCreditOf(c)), sensors };
+}
 
 /** Base packages grouped by price: one row per E-Call option in use, split where a conversion credit applies. */
 export function basePackageRows(c: Pick<CapexResult, 'communities'>): Array<PriceRow & { ecall: EcallOption; label: string; perBed: number; beds: number }> {
@@ -432,7 +449,7 @@ export function sensorRows(c: Pick<CapexResult, 'communities' | 'pricing'>): Pri
   const rows = new Map<string, PriceRow>();
   for (const x of c.communities) {
     if (!x.sensors) continue;
-    const credit = x.credit ?? 0;
+    const credit = x.sensorCredit ?? x.credit ?? 0;
     const list = x.listSensorPrice ?? c.pricing.sensorPrice;
     const per = x.sensorPrice ?? list;
     const k = `${per}:${credit}`;

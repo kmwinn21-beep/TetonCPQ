@@ -3,8 +3,10 @@
  * standard sections, removed figures, and added free-form sections. Stored
  * next to the wording edits; the numbers themselves never change.
  */
+import { normalizeScenarios } from '@/lib/quote/scenarios';
 import { sanitizeCopies, type BcCopy } from './bcCopies';
 import { sanitizeLists, type BcList } from './bcLists';
+import { sanitizeElems, type Elem } from './elems';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
 
 
@@ -60,6 +62,8 @@ export interface ProposalLayout {
   bcCopies?: Record<string, BcCopy[]>;
   /** Business-case format: bulleted list boxes added to pages, by page (see bcLists.ts). */
   bcLists?: Record<string, BcList[]>;
+  /** Blank elements the rep added (Add → Blank elements), by page; their content lives with them. */
+  bcElems?: Record<string, Elem[]>;
   /** Business-case format: extra space above sections, in px (page → section id → px). The standard spacing is the minimum. */
   bcGaps?: Record<string, Record<string, number>>;
   /** Business-case format: the cash flow chart's style (standard bars by default). */
@@ -102,6 +106,17 @@ export interface ProposalLayout {
   bcSiteTypeCards?: 'expanded' | 'off';
   /** Scope page total cards: the E-Call device types as chips in the card (default) or a card each. */
   bcSiteDevTypes?: 'each';
+  /** The options comparison: this proposal's own scenarios once edited here (unset: the version's). */
+  bcScenarios?: import('@/lib/quote/scenarios').Scenario[];
+  /** The options comparison: option cards to choose from (off by default), What's included on the one-page version (off by default). */
+  bcCmpSelect?: true;
+  /** The options comparison's column order (option ids: "deal" and scenario ids); each product's columns stay together. */
+  bcCmpOrder?: string[];
+  /** The full comparison: the page each section was moved to (unset: its standard page). */
+  bcCmpPlace?: Record<string, (typeof CMP_FULL)[number]>;
+  bcCmpInclOne?: true;
+  /** The options comparison's What's included rows (unset: the standard ones): order, marks by option column, rows the rep added. */
+  bcCmpIncl?: Array<{ id: string; marks?: Record<string, boolean>; added?: true }>;
   /** One pagers (Resident Monitoring) showing the pilot community table: their page ids (off by default). */
   bcOpPilotTable?: string[];
   /** One pagers: "What gets installed" pictures condensed or large, by page id (unset = what fits the page). */
@@ -188,6 +203,12 @@ export const DEFAULT_LAYOUT: ProposalLayout = { order: [...STANDARD_SECTIONS], h
 /** One pagers (budgetary quotes): off until added; "op-{rm|ec|both}-{both|opex|capex}". */
 export const ONE_PAGERS = (['rm', 'ec', 'both'] as const).flatMap((s) => (['both', 'opex', 'capex'] as const).map((m) => `op-${s}-${m}` as const));
 
+/** The options comparison: three pages, or one. */
+export const CMP_FULL = ['cmp-1', 'cmp-2', 'cmp-3'] as const;
+export const CMP_ONE = 'cmp-one';
+export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
+export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
+
 export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
@@ -229,7 +250,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
   };
   const custom = parseCustom(raw.custom, isCustomId);
   const bcCustom = parseCustom(raw.bcCustom, isBcCustomId);
-  const bcKnown = new Set<string>([...BC_PAGES, ...ONE_PAGERS, ...Object.keys(bcCustom)]);
+  const bcKnown = new Set<string>([...BC_PAGES, ...ONE_PAGERS, ...CMP_PAGES, ...Object.keys(bcCustom)]);
 
   // Order: keep known ids once and drop unknown ones. A standard section missing from a saved order (e.g. one
   // added to the template later) goes in after the standard section it normally follows; custom ones go last.
@@ -304,6 +325,31 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) if ((ONE_PAGERS as readonly string[]).includes(k) && (x === 'condensed' || x === 'large')) out[k] = x;
       return Object.keys(out).length ? out : undefined;
     })(),
+    bcScenarios: raw.bcScenarios == null ? undefined : normalizeScenarios(raw.bcScenarios),
+    bcCmpSelect: raw.bcCmpSelect === true ? true : undefined,
+    bcCmpOrder: raw.bcCmpOrder == null ? undefined : ids(raw.bcCmpOrder, 13),
+    bcCmpPlace: (() => {
+      const v = raw.bcCmpPlace;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const out: Record<string, (typeof CMP_FULL)[number]> = {};
+      for (const [k, p] of Object.entries(v as Record<string, unknown>)) if (ID.test(k) && (CMP_FULL as readonly unknown[]).includes(p)) out[k] = p as (typeof CMP_FULL)[number];
+      return Object.keys(out).length ? out : undefined;
+    })(),
+    bcCmpInclOne: raw.bcCmpInclOne === true ? true : undefined,
+    bcCmpIncl: (() => {
+      const v = raw.bcCmpIncl;
+      if (!Array.isArray(v)) return undefined;
+      const KEYS = ['mon-subscription', 'mon-capex', 'ec-subscription', 'ec-capex'];
+      const out: NonNullable<ProposalLayout['bcCmpIncl']> = [];
+      for (const r of v.slice(0, 40)) {
+        if (!r || typeof r !== 'object' || typeof (r as { id?: unknown }).id !== 'string' || !ID.test((r as { id: string }).id) || out.some((x) => x.id === (r as { id: string }).id)) continue;
+        const x = r as { id: string; marks?: unknown; added?: unknown };
+        const marks: Record<string, boolean> = {};
+        if (x.marks && typeof x.marks === 'object') for (const k of KEYS) if (typeof (x.marks as Record<string, unknown>)[k] === 'boolean') marks[k] = (x.marks as Record<string, boolean>)[k];
+        out.push({ id: x.id, ...(Object.keys(marks).length ? { marks } : {}), ...(x.added === true ? { added: true as const } : {}) });
+      }
+      return out;
+    })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcSiteDevices: raw.bcSiteDevices === true ? true : undefined,
     bcInvDevices: raw.bcInvDevices === true ? true : undefined,
@@ -366,6 +412,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     })(),
     bcCopies: sanitizeCopies(raw.bcCopies, (id) => ID.test(id)),
     bcLists: sanitizeLists(raw.bcLists, (id) => ID.test(id)),
+    bcElems: sanitizeElems(raw.bcElems, (id) => ID.test(id)),
     bcHiddenBlocks: (() => {
       const v = raw.bcHiddenBlocks;
       if (v == null) return {};
@@ -444,7 +491,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
 /** Number of ways a layout differs from the standard one (for the toolbar). */
 export function layoutChanges(l: ProposalLayout): number {
   const reordered = l.order.filter((id) => !isCustomId(id)).join() !== STANDARD_SECTIONS.join() ? 1 : 0;
-  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
+  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
 }
 
 /** Table columns that start out removed (table id + heading key → their name in the Removed list). */

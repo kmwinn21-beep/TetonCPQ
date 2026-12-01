@@ -11,6 +11,7 @@ function draft(): QuoteDraft {
   const d = defaultDraft('Lines SL', book, new Date(Date.UTC(2026, 10, 12)));
   d.implementation.desiredGoLive = '2027-03-01';
   d.commercial.installCreditPct = 1;
+  d.commercial.sensorCreditSame = false;
   d.commercial.installClawback = true;
   d.commercial.specialRate = 89;
   d.commercial.specialTermMonths = 6;

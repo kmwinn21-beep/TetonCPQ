@@ -25,7 +25,7 @@ type TabItem = { id: DealTab; label: string; icon: string; tint: string; count?:
 
 /** The sections each tab holds (the first is where a jump to the tab lands). */
 export const TAB_SECTIONS: Record<DealTab, readonly string[]> = {
-  pricing: ['pricing'],
+  pricing: ['pricing', 'scenarios'],
   communities: ['communities'],
   implementation: ['implplan', 'resources'],
   terms: ['terms'],
