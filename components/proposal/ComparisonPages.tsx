@@ -77,7 +77,10 @@ export function ComparisonPage({
       {Array.from({ length: lead }, (_, i) => <td key={i} />)}
       {groupsOf(list).map((g, i) => (
         <td key={i} colSpan={g.span * span} className={col(g)}>
-          <span className={`bc-sys bc-sys-${tone(g)}`}>{g.product}</span>
+          <span className={`bc-sys bc-sys-${tone(g)}`}>
+            {/* One wording per product, shared by every table and the option cards. */}
+            <T k={`bc.cmp.pill.${g.ecall}`} d={g.product} />
+          </span>
         </td>
       ))}
     </tr>
@@ -307,7 +310,7 @@ export function ComparisonPage({
     );
     const heading = kind === 's' ? 'Subscription (OpEx)' : 'Purchase (CapEx)';
     return (
-      <div className="bc-card bc-tbl bc-op-tbl bc-opt-tbl">
+      <div className={`bc-card bc-tbl bc-op-tbl bc-opt-tbl ${list.length >= 3 ? 'bc-opt-many' : ''}`}>
         <RTable>
           <thead>
             {pillRow(list, 2, 2)}
@@ -417,7 +420,7 @@ export function ComparisonPage({
           <div key={o.id} className={`bc-opt-card bc-opt-card-${tone(o)}`}>
             <p className="bc-op-ot">
               <span className="bc-op-cb" aria-hidden="true" />
-              <span className="min-w-0">{o.product}<span className="bc-opt-buy"> · {BUY[o.buy]}</span></span>
+              <span className="min-w-0"><T k={`bc.cmp.pill.${o.ecall}`} d={o.product} /><span className="bc-opt-buy"> · {BUY[o.buy]}</span></span>
             </p>
             <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.up`}>{usd(o.fig.upfront)}</CallOut></b><small><T k="bc.op.upfront" d="upfront" /></small></div>
             <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.mo`}>{money(o.fig.monthly)}</CallOut></b><small><T k="bc.op.permonth" d="per month" /></small></div>

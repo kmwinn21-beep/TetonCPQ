@@ -1384,6 +1384,15 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-opt-cr small { font-size: 10px; color: var(--bc-muted); }
 .bc-opt-cf { border-top: 1px solid rgba(0,0,0,.06); margin-top: 6px; padding-top: 5px; font-size: 10px; color: var(--bc-muted); display: flex; justify-content: space-between; gap: 6px; }
 .bc-opt-cf b { color: var(--bc-ink); font-size: 11px; }
+/* Pills over the option columns: their wording wraps rather than widening the table past the page. */
+.bc-doc .bc-opt .bc-op-tbl tr.bc-op-pills .bc-sys { white-space: normal; line-height: 1.3; max-width: 100%; }
+.bc-doc .bc-opt .bc-op-tbl table { width: 100%; }
+/* Line items with three or more options (two columns each): narrower cells so the table stays inside the page. */
+.bc-doc .bc-opt .bc-opt-many td, .bc-doc .bc-opt .bc-opt-many th { padding-left: 6px; padding-right: 6px; }
+.bc-doc .bc-opt .bc-opt-many td { font-size: 10px; }
+.bc-doc .bc-opt .bc-opt-many td.bc-op-big { font-size: 12px; }
+.bc-doc .bc-opt .bc-opt-many th:first-child, .bc-doc .bc-opt .bc-opt-many td:first-child { padding-left: 12px; }
+.bc-doc .bc-opt .bc-opt-many th:last-child, .bc-doc .bc-opt .bc-opt-many td:last-child { padding-right: 12px; }
 /* The one page with What's included or the option cards added: tighter, so it stays on one sheet. */
 .bc-doc .bc-op.bc-opt-tight .bc-h1 { font-size: 24px; }
 .bc-doc .bc-op.bc-opt-tight .bc-lede { font-size: 11px; margin-top: 4px; }
