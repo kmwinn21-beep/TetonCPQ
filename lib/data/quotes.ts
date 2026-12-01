@@ -189,8 +189,10 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
 }
 
 function versionSummary(r: Row): VersionSummary {
+  // Either the whole stored JSON, or just the figures the list shows (k_… / g_… columns).
   const out = r.outputs_json ? (JSON.parse(String(r.outputs_json)) as StoredOutputs) : null;
   const g = r.guardrail_json ? (JSON.parse(String(r.guardrail_json)) as GuardrailResult) : null;
+  const num = (x: unknown) => (x == null ? null : Number(x));
   return {
     id: Number(r.id),
     versionNo: Number(r.version_no),
@@ -199,10 +201,10 @@ function versionSummary(r: Row): VersionSummary {
     sentAt: r.sent_at ? String(r.sent_at) : null,
     changeNote: r.change_note ? String(r.change_note) : null,
     engineVersion: r.engine_version ? String(r.engine_version) : null,
-    totalInvestment12: out?.kpis.totalInvestment12 ?? null,
-    netBenefit12: out?.kpis.netBenefit12 ?? null,
-    rung: g?.rung ?? null,
-    requiredApprover: g?.requiredApprover ?? null,
+    totalInvestment12: out ? out.kpis.totalInvestment12 ?? null : num(r.k_investment12),
+    netBenefit12: out ? out.kpis.netBenefit12 ?? null : num(r.k_net12),
+    rung: g ? g.rung ?? null : num(r.g_rung) as GuardrailResult['rung'] | null,
+    requiredApprover: g ? g.requiredApprover ?? null : ((r.g_approver ?? null) as GuardrailResult['requiredApprover'] | null),
     savedByName: r.saved_by_name ? String(r.saved_by_name) : null,
     sentByName: r.sent_by_name ? String(r.sent_by_name) : null,
     changes: r.changes_json ? (JSON.parse(String(r.changes_json)) as string[]) : [],
@@ -224,7 +226,16 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
   const q = await db.execute({ sql: 'SELECT id, deal_id, name FROM quotes WHERE id = ?', args: [quoteId] });
   if (!q.rows.length) return null;
   const vs = await db.execute({
-    sql: `SELECT v.id, v.version_no, v.status, v.saved_at, v.sent_at, v.change_note, v.engine_version, v.outputs_json, v.guardrail_json, v.inputs_json, v.updated_at, v.changes_json,
+    // Only what the version list shows (not each version's full inputs and results, which can run to megabytes):
+    // the inputs of the draft and the active version alone.
+    sql: `SELECT v.id, v.version_no, v.status, v.saved_at, v.sent_at, v.change_note, v.engine_version, v.updated_at, v.changes_json,
+                 json_extract(v.outputs_json, '$.kpis.totalInvestment12') AS k_investment12,
+                 json_extract(v.outputs_json, '$.kpis.netBenefit12') AS k_net12,
+                 json_extract(v.guardrail_json, '$.rung') AS g_rung,
+                 json_extract(v.guardrail_json, '$.requiredApprover') AS g_approver,
+                 CASE WHEN v.status = 'draft' OR v.id = COALESCE((SELECT active_version_id FROM quotes WHERE id = v.quote_id),
+                   (SELECT id FROM quote_versions x WHERE x.quote_id = v.quote_id AND x.status <> 'draft' ORDER BY x.version_no DESC LIMIT 1))
+                   THEN v.inputs_json END AS inputs_json,
                  (SELECT name FROM users u WHERE u.id = v.saved_by) AS saved_by_name,
                  (SELECT name FROM users u WHERE u.id = v.sent_by) AS sent_by_name
           FROM quote_versions v WHERE v.quote_id = ? ORDER BY v.version_no DESC`,
@@ -250,6 +261,12 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
     lineup: (await getLineup(db)).lineup,
     duplicatedFrom: await duplicatedFrom(db, Number(q.rows[0].deal_id)),
   };
+}
+
+/** Just the deal's draft (for checks on save, without loading the whole editor). */
+export async function getDraftInputs(db: Pick<Client, 'execute'>, quoteId: number): Promise<QuoteDraft | null> {
+  const r = await db.execute({ sql: "SELECT inputs_json FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] });
+  return r.rows.length ? normalizeDraft(JSON.parse(String(r.rows[0].inputs_json))) : null;
 }
 
 async function duplicatedFrom(db: Client, dealId: number): Promise<QuoteEditorData['duplicatedFrom']> {

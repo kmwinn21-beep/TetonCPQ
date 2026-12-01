@@ -1477,3 +1477,8 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .ica-out { animation: icaSheetOut .2s ease-in forwards; }
 @media (min-width: 768px) { .ica-in { animation: icaIn .25s ease-out; } .ica-out { animation: icaOut .2s ease-in forwards; } }
 @media (prefers-reduced-motion: reduce) { .ica-fade-in, .ica-fade-out, .ica-in, .ica-out { animation: none; } }
+
+/* Loading screens (loading.tsx): appear after a moment, so a fast page never flashes them. */
+@keyframes skeletonIn { from { opacity: 0; } to { opacity: 1; } }
+.skeleton-in { opacity: 0; animation: skeletonIn .25s ease-out .15s forwards; }
+@media (prefers-reduced-motion: reduce) { .skeleton-in { animation: none; opacity: 1; } }

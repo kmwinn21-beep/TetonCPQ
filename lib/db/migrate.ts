@@ -17,13 +17,24 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * Otherwise retry briefly, then fail with the migration named.
  */
 export async function migrate(db: Client): Promise<void> {
-  await db.execute(`CREATE TABLE IF NOT EXISTS _migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT (datetime('now')))`);
-  let done = await appliedIds(db);
+  // One round trip when the database is up to date: the bookkeeping tables, what's applied, and which seed is in.
+  const [, , applied, seeded] = await db.batch(
+    [
+      `CREATE TABLE IF NOT EXISTS _migrations (id INTEGER PRIMARY KEY, name TEXT NOT NULL, applied_at TEXT NOT NULL DEFAULT (datetime('now')))`,
+      'CREATE TABLE IF NOT EXISTS _meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+      'SELECT id FROM _migrations',
+      { sql: 'SELECT value FROM _meta WHERE key = ?', args: [SEED_KEY] },
+    ],
+    'write',
+  );
+  let done = new Set(applied.rows.map((r) => Number(r.id)));
+  let ranAny = false;
   for (const m of MIGRATIONS) {
     for (let attempt = 1; !done.has(m.id); attempt++) {
       try {
         await db.batch([...m.sql, { sql: 'INSERT INTO _migrations (id, name) VALUES (?, ?)', args: [m.id, m.name] }], 'write');
         done.add(m.id);
+        ranAny = true;
       } catch (e) {
         done = await appliedIds(db);
         if (done.has(m.id)) break; // another instance applied it first
@@ -35,6 +46,25 @@ export async function migrate(db: Client): Promise<void> {
       }
     }
   }
+  // The price book seed (insert-only, edits kept) runs only when it changed or a migration ran: not on every cold
+  // start, where it was six write batches before any request could be answered.
+  const print = seedFingerprint();
+  if (!ranAny && seeded.rows[0]?.value === print) return;
+  await seed(db);
+  await db.execute({ sql: 'INSERT INTO _meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', args: [SEED_KEY, print] });
+}
+
+const SEED_KEY = 'seed';
+/** A fingerprint of everything the seed writes, so a release that changes it seeds again. */
+function seedFingerprint(): string {
+  const text = JSON.stringify([SEED_PRODUCTS, ITEM_CODES, PROPOSAL_NAME_DEFAULTS, BUILTIN_DETAILS, GENERIC_SEED, MARKET_SEED]);
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return `${text.length}:${(h >>> 0).toString(36)}`;
+}
+
+/** Seed the price book (insert-only: existing prices are never overwritten). */
+async function seed(db: Client): Promise<void> {
   await db.batch(
     SEED_PRODUCTS.map((p) => ({
       sql: 'INSERT OR IGNORE INTO products (sku, name, pricing_model, list_price, description) VALUES (?, ?, ?, ?, ?)',
