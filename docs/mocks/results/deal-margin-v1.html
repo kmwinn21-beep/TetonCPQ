@@ -47,6 +47,11 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
 .note{font-size:11.5px;color:var(--muted);margin:10px 0 0}
 .warnbox{display:flex;gap:8px;align-items:flex-start;background:#FFF6F3;border:1px solid #F5D3CA;border-radius:10px;padding:8px 10px;font-size:12px;margin-top:10px}
 .okbox{display:flex;gap:8px;align-items:flex-start;background:#F0FAF4;border:1px solid #CBEBD7;border-radius:10px;padding:8px 10px;font-size:12px;margin-top:10px}
+.hbtn{border:1px solid var(--line);border-radius:9px;padding:5px 11px;font-size:12px;font-weight:600;background:#fff}
+.book{margin:6px 0 0;font-size:11.5px;color:var(--muted);display:inline-flex;gap:6px;align-items:center;background:#F7F5F0;border-radius:99px;padding:3px 10px}.book a{color:#2F78C8;font-weight:600}
+.torn{display:grid;grid-template-columns:150px minmax(0,1fr) 92px;gap:8px;align-items:center;font-size:12px;margin:6px 0}
+.tt{position:relative;height:18px}.tt .mid{position:absolute;top:-4px;bottom:-4px;width:1.5px;background:#191919}
+.tt .lo,.tt .hi{position:absolute;top:0;height:18px}.tt .lo{background:#0aac23;border-radius:4px 0 0 4px}.tt .hi{background:#dc3c3d;border-radius:0 4px 4px 0}
 .mocknote{background:#fff;border-radius:12px;padding:14px 18px;margin-top:16px}
 .mocknote li{margin:4px 0}
 </style></head><body>
@@ -55,8 +60,10 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
   <div class="top">
     <h2>Teton internal — deal margin</h2><span class="badge">never shown to the customer</span>
     <div class="seg"><span class="on">All 6 communities</span><span>By community</span></div>
+    <span class="hbtn">⤓ PDF report</span>
   </div>
-  <p class="sub">Heritage Communities · 6 communities · 413 apartments · 421 beds · 753 sensors. Estimate from the cost book (Oct 2026 unit economics pack); hover any figure for how it's worked out.</p>
+  <p class="sub">Heritage Communities · 6 communities · 413 apartments · 421 beds · 753 sensors · hover any figure for how it's worked out.</p>
+  <p class="book">Costs from <b>Cost book v3</b> · effective Oct 30, 2026 · 6 assumptions <a>Open in price book →</a></p>
 
   <div class="kpis">
     <div class="kpi dark"><p>Margin over the pilot and term</p><b>$1.07M</b><small><i>60.8%</i> of $1.76M revenue · cost $690K</small></div>
@@ -112,6 +119,22 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
     </div>
   </div>
 
+  <div class="grid2" style="margin-top:12px;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr)">
+    <div class="panel">
+      <h3>What moves time to recoup</h3>
+      <p class="ps">Each cost or price 20% lower / higher, the rest unchanged. Base: 10.3 months. Longest bars matter most.</p>
+      <div id="torn"></div>
+      <div class="legend" style="margin-top:8px"><span><i style="background:var(--good)"></i>Recoups sooner</span><span><i style="background:var(--crit)"></i>Recoups later</span><span>Scale 8–14 months</span></div>
+    </div>
+    <div class="panel">
+      <h3>Reading it</h3>
+      <p class="ps">What matters most for this deal</p>
+      <div class="okbox" style="margin-top:0"><b>1</b> <span><b>The monthly price matters most.</b> A 20% move in recurring fees shifts recoup by about 2 to 3 months.</span></div>
+      <div class="okbox"><b>2</b> <span><b>Installation is the biggest cost to manage.</b> It's 43% of upfront cost, and target rates alone take recoup to 7.4 months.</span></div>
+      <div class="warnbox"><b>3</b> <span><b>Cloud and support barely move it</b> (±0.1 mo), but support is an assumption. Firm it up before quoting at scale.</span></div>
+    </div>
+  </div>
+
   <div class="panel" style="margin-top:12px">
     <h3>By community</h3>
     <p class="ps">Bars: time to recoup (months of service), on one scale.</p>
@@ -137,6 +160,8 @@ tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
 <li><b>Three side panels:</b> revenue and cost over the term, the downside if communities end in the pilot (a waterfall from sunk cost to net result), and the upside at target install rates.</li>
 <li><b>By community:</b> the sheet's per-community columns, with recoup bars on one shared scale. "All 6 / By community" at the top lets the cards and charts show a single community.</li>
 <li><b>Inputs:</b> every cost input with its source tag. Assumptions are flagged so it's clear which numbers are guesses.</li>
+<li><b>What moves time to recoup (new):</b> a sensitivity chart that moves each cost and price ±20%, longest bar first, with a short reading beside it. Here, the monthly price matters most and installation is the biggest cost to manage.</li>
+<li><b>Header (new):</b> "PDF report" makes the 2-page summary, and a chip names the cost book version the numbers use, with a link to it in the price book.</li>
 <li><b>Data source:</b> the numbers come from the deal (scope and fees) and from a cost book of the inputs, kept in the price book by admins with a source on each. That replaces today's placeholder costs ($300 hardware, $50 install, $10 a month to run).</li>
 </ul></div>
 </div>
@@ -210,6 +235,13 @@ const total = parts.reduce((s, p) => s + p[1], 0);
 const C = [['Blue Springs', 73, 75, 132, 91576.63, 1221.02, 68026.63, 6712.5, 10.13, 0.6117, -22045.33], ['Lenexa', 73, 73, 125, 89484.68, 1225.82, 67084.68, 6533.5, 10.27, 0.6098, -21898.19], ['Olathe', 76, 76, 145, 97396.41, 1281.53, 71846.41, 6802, 10.56, 0.599, -24255.53], ['Raymore', 73, 75, 130, 90978.93, 1213.05, 67728.93, 6712.5, 10.09, 0.6132, -21821.29], ['Staley Hills', 59, 61, 110, 75973.19, 1245.46, 56423.19, 5459.5, 10.33, 0.6064, -19035.14], ['Tiffany Springs', 59, 61, 111, 76272.04, 1250.36, 56572.04, 5459.5, 10.36, 0.6054, -19147.16]];
 $('comm').innerHTML = C.map((r) => `<tr><td><b>${r[0]}</b></td><td>${r[1]}</td><td>${r[2]}</td><td>${r[3]}</td><td>${usd(r[4])}</td><td>${usd(r[5])}</td><td>${usd(r[6])}</td><td>${usd(r[7])}</td><td style="text-align:left;padding-left:16px"><span class="mini" style="width:${r[8] * 9}px"></span>${r[8].toFixed(1)} mo</td><td>${(r[9] * 100).toFixed(1)}%</td><td style="color:#B4442C">${usd(r[10])}</td></tr>`).join('') +
   `<tr class="tot"><td>Total</td><td>413</td><td>421</td><td>753</td><td>$521,682</td><td>$1,239</td><td>$387,682</td><td>$37,680</td><td style="text-align:left;padding-left:16px"><span class="mini" style="width:${10.29 * 9}px;background:#191919"></span>10.3 mo</td><td>60.8%</td><td style="color:#B4442C">−$128,203</td></tr>`;
+
+// ---- Sensitivity (±20%, time to recoup)
+(function () {
+  const T = [['Recurring fees', 8.43, 13.21], ['Installation labour', 9.09, 11.49], ['Compute unit cost', 9.36, 11.22], ['One-time fees', 9.58, 11.0], ['Sensor cost', 9.87, 10.70], ['Support', 10.18, 10.41], ['Cloud', 10.19, 10.39]];
+  const lo = 8, hi = 14, pc = (v) => ((v - lo) / (hi - lo)) * 100, base = 10.29;
+  $('torn').innerHTML = T.map(([n, a, b]) => `<div class="torn"><span>${n}</span><span class="tt"><span class="lo" style="left:${pc(a)}%;width:${pc(base) - pc(a)}%" title="${n}: ${a} months"></span><span class="hi" style="left:${pc(base)}%;width:${pc(b) - pc(base)}%" title="${n}: ${b} months"></span><span class="mid" style="left:${pc(base)}%"></span></span><span style="text-align:right;font-variant-numeric:tabular-nums">${a.toFixed(1)} – ${b.toFixed(1)} mo</span></div>`).join('');
+})();
 
 // ---- Inputs (rows 6–21)
 const I = [['Compute unit (Edge II)', '$424.91 / unit', 'm'], ['Sensor', '$103.85 / sensor', 'm'], ['Outbound freight', '$10 / unit', 'm'], ['Install, room + first sensor', '$395 / room', 'p'], ['Install, each further sensor', '$185 / sensor', 'p'], ['Walkthrough & Wi-Fi survey', '$2,550 / community', 'p'], ['Teton on-site travel', '$2,500 / community', 'a'], ['Cloud', '$4.50 / bed / mo', 'd'], ['Support & customer success', '$5 / bed / mo', 'a'], ['Hardware replaced over the term', '5% of hardware', 'a'], ['Signing to install complete', '2 months', 'm'], ['Payment terms', '1 month', 'a'], ['Removal if a community stops', '25% of install labour', 'a'], ['Hardware reusable after removal', '80% of hardware', 'a'], ['Target install, room + first sensor', '$250 / room', 'p'], ['Target install, each further sensor', '$40 / sensor', 'p']];

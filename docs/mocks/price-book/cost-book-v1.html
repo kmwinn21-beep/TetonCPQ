@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Price book — Cost book</title>
+<style>
+:root{--ink:#15181d;--muted:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--soft:#FBFAF7;--bg:#FBF8F3}
+*{box-sizing:border-box}body{margin:0;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#e9e7e2}
+.app{display:grid;grid-template-columns:64px 236px minmax(0,1fr) 390px;width:1640px;min-height:1000px;margin:auto;background:var(--bg)}
+.rail{background:#1c1d1f}
+.nav{border-right:1px solid var(--line);background:#F6F3EE;padding:20px 14px}
+.nav h1{font-size:17px;margin:0}.nav small{color:var(--muted);font-size:12px}
+.nh{font-size:10.5px;letter-spacing:1.6px;color:var(--mut2);font-weight:700;margin:20px 6px 8px}
+.ni{display:flex;align-items:center;gap:9px;padding:7px 9px;border-radius:9px;font-size:13px}
+.ni.on{background:#fff;box-shadow:0 0 0 1px #E4E0D6;font-weight:600}
+.ni .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:10px;font-weight:700;background:#EEF0F3}
+.ni .ct{margin-left:auto;min-width:22px;height:20px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 6px}
+.new{font-size:9px;font-weight:800;color:#fff;background:#2f9e62;border-radius:99px;padding:1px 6px;margin-left:4px}
+main{padding:0 24px 30px;min-width:0}
+.bar{height:58px;display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);margin:0 -24px 18px;padding:0 24px}
+.tabs{display:flex;background:#F1EEE8;border-radius:10px;padding:3px}
+.tabs span{padding:5px 12px;border-radius:8px;font-size:12.5px;font-weight:600;color:var(--muted)}.tabs .on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.btn{border:1px solid #E4E0D6;background:#fff;border-radius:9px;padding:7px 12px;font-size:12.5px;font-weight:600}.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.hd{display:flex;align-items:flex-end;justify-content:space-between;gap:14px}
+.hd h2{margin:0;font-size:22px}.hd p{margin:3px 0 0;color:var(--muted)}
+.lock{display:inline-flex;align-items:center;gap:6px;background:#FFF4D6;color:#8A5A00;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;margin-left:8px;vertical-align:4px}
+.strip{display:grid;grid-template-columns:1.3fr repeat(4,minmax(0,1fr));gap:10px;margin:16px 0}
+.st{background:#fff;border:1px solid var(--line);border-radius:12px;padding:11px 14px}
+.st p{margin:0;font-size:11.5px;color:var(--muted)}.st b{display:block;font-size:20px;margin-top:3px}
+.st .meter{display:flex;height:8px;border-radius:99px;overflow:hidden;margin-top:8px;gap:2px}
+.chip{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.c-m{background:#E3F4EA;color:#23774A}.c-p{background:#E9F0FC;color:#2F78C8}.c-d{background:#EFEAFC;color:#6E5BD0}.c-a{background:#FDF1DC;color:#8A5A00}
+.filters{display:flex;gap:6px;align-items:center;margin-bottom:12px}
+.search{flex:1;max-width:320px;border:1px solid #E4E0D6;background:#fff;border-radius:10px;padding:8px 12px;color:var(--mut2)}
+.f{font-size:11.5px;font-weight:600;border:1px solid var(--line);border-radius:99px;padding:4px 10px;background:#fff;color:#4a5058}.f.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.sec{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:12px}
+.sh{height:40px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+.sh b{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#4E5562}.sh .c{min-width:22px;height:20px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:600;display:grid;place-items:center}.sh small{color:var(--muted);font-size:12px}
+.row{display:grid;grid-template-columns:minmax(0,1.2fr) 110px 150px 108px minmax(0,1.6fr) 92px;gap:12px;align-items:center;padding:9px 16px;border-bottom:1px solid var(--line2);font-size:12.5px}
+.row:last-child{border-bottom:0}
+.row.h{font-size:10px;font-weight:700;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut2);padding-top:7px;padding-bottom:7px}
+.row .v{font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.row .u{color:var(--muted)}.row .b{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row .d{color:var(--mut2);font-size:11.5px}
+.row.sel{background:#F3F8FE;box-shadow:inset 3px 0 0 #3F8CEA}
+.row.tgt .v{color:#2f9e62}
+/* drawer */
+.dr{border-left:1px solid var(--line);background:#fff;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.dr .top{display:flex;justify-content:space-between;align-items:flex-start}
+.dr h3{margin:4px 0 0;font-size:17px}.dr .x{width:30px;height:30px;border:1px solid #E4E0D6;border-radius:9px;display:grid;place-items:center;color:var(--muted)}
+.lab{font-size:10.5px;font-weight:700;letter-spacing:1.4px;text-transform:uppercase;color:var(--mut2);margin-bottom:5px}
+.in{border:1px solid #E4E0D6;border-radius:10px;padding:9px 12px;font-size:14px;font-weight:600;display:flex;justify-content:space-between}
+.in span{color:var(--muted);font-weight:500;font-size:12.5px}
+.seg{display:flex;background:#F1EEE8;border-radius:10px;padding:3px;gap:2px}
+.seg span{flex:1;text-align:center;padding:5px 0;border-radius:8px;font-size:12px;font-weight:600;color:var(--muted)}.seg .on{background:#fff;color:#8A5A00;box-shadow:0 1px 3px rgba(0,0,0,.1)}
+.ta{border:1px solid #E4E0D6;border-radius:10px;padding:9px 12px;font-size:12.5px;min-height:60px;color:var(--ink)}
+.warn{background:#FFF6E5;border:1px solid #F5D9A8;border-radius:10px;padding:9px 12px;font-size:12px;color:#7A4B00}
+.hist div{display:grid;grid-template-columns:60px 1fr auto;gap:8px;padding:7px 0;border-bottom:1px solid var(--line2);font-size:12px}
+.hist span{color:var(--muted)}
+.used{display:flex;flex-wrap:wrap;gap:6px}.used span{font-size:11.5px;border:1px solid var(--line);border-radius:99px;padding:3px 9px}
+.foot{margin-top:auto;display:flex;gap:8px}.foot .btn{flex:1;text-align:center}
+.notes{width:1640px;margin:18px auto;background:#fff;border-radius:12px;padding:14px 20px}.notes li{margin:4px 0}
+</style></head><body>
+<div class="app">
+<div class="rail"></div>
+<aside class="nav">
+<h1>Price Book</h1><small>US prices deals · 8 markets for reference</small>
+<div class="nh">CATALOG</div>
+<div class="ni"><span class="ic">≡</span>All items<span class="ct">33</span></div>
+<div class="ni"><span class="ic">▸</span>Platform<span class="ct">5</span></div>
+<div class="ni"><span class="ic">▸</span>Add-ons<span class="ct">10</span></div>
+<div class="ni"><span class="ic">▸</span>Capital purchase<span class="ct">15</span></div>
+<div class="ni"><span class="ic">▸</span>Installation finish<span class="ct">3</span></div>
+<div class="nh">INTERNAL</div>
+<div class="ni on"><span class="ic" style="background:#FFF4D6;color:#8A5A00">$</span>Cost book<span class="new">NEW</span><span class="ct" style="background:#15181d;color:#fff">16</span></div>
+<div class="nh">COST GROUPS</div>
+<div class="ni"><span class="ic" style="background:#E6F1FC;color:#2F78C8">H</span>Hardware<span class="ct">3</span></div>
+<div class="ni"><span class="ic" style="background:#E4F4EC;color:#2F8F5B">I</span>Installation<span class="ct">5</span></div>
+<div class="ni"><span class="ic" style="background:#EEEBFB;color:#6E5BD0">D</span>Delivery &amp; timing<span class="ct">3</span></div>
+<div class="ni"><span class="ic" style="background:#FDECE8;color:#D0563D">R</span>Running costs<span class="ct">3</span></div>
+<div class="ni"><span class="ic" style="background:#F7EEDC;color:#A7741E">X</span>If a community stops<span class="ct">2</span></div>
+</aside>
+<main>
+<div class="bar"><div class="tabs"><span>Items</span><span>Core products</span><span class="on">Cost book</span></div><span style="flex:1"></span><span class="btn">History</span><span class="btn">⤓ Export</span><span class="btn dark">+ New version</span></div>
+<div class="hd"><div><h2>Cost book <span class="lock">🔒 Internal · never shown to customers</span></h2><p>What it costs Teton to deliver. Used only for the internal deal margin on each deal's results. <b>v3</b>, in effect since Oct 30, 2026, edited by Kevin Winn.</p></div></div>
+
+<div class="strip">
+  <div class="st"><p>Where the numbers come from</p><b>16 inputs</b>
+    <div class="meter"><i style="flex:4;background:#2f9e62"></i><i style="flex:5;background:#2F78C8"></i><i style="flex:1;background:#6E5BD0"></i><i style="flex:6;background:#E2A13B"></i></div></div>
+  <div class="st"><p><span class="chip c-m">Measured</span></p><b>4</b></div>
+  <div class="st"><p><span class="chip c-p">Partner list</span></p><b>5</b></div>
+  <div class="st"><p><span class="chip c-d">Derived</span></p><b>1</b></div>
+  <div class="st" style="border-color:#F5D9A8;background:#FFFBF1"><p><span class="chip c-a">Assumption</span> to firm up</p><b>6</b></div>
+</div>
+
+<div class="filters"><span class="search">Search cost inputs…</span><span class="f on">All</span><span class="f">Measured</span><span class="f">Partner list</span><span class="f">Derived</span><span class="f">Assumptions</span></div>
+
+<section class="sec"><div class="sh"><b>Hardware</b><span class="c">3</span><small>per unit, landed</small></div>
+<div class="row h"><span>Input</span><span style="text-align:right">Value</span><span>Unit</span><span>Source</span><span>Basis</span><span>Updated</span></div>
+<div class="row"><span>Compute unit (Edge II)</span><span class="v">$424.91</span><span class="u">per unit</span><span><span class="chip c-m">Measured</span></span><span class="b">Core BOM + accessories, 21 Sep 2026 (Oct 2026 unit economics pack)</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Sensor</span><span class="v">$103.85</span><span class="u">per sensor, DDP</span><span><span class="chip c-m">Measured</span></span><span class="b">Same source</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Outbound freight</span><span class="v">$10</span><span class="u">per unit</span><span><span class="chip c-m">Measured</span></span><span class="b">US freight per unit, Oct 2026 unit economics pack</span><span class="d">Oct 30</span></div>
+</section>
+
+<section class="sec"><div class="sh"><b>Installation</b><span class="c">5</span><small>partner rates, and Teton's targets for comparison</small></div>
+<div class="row h"><span>Input</span><span style="text-align:right">Value</span><span>Unit</span><span>Source</span><span>Basis</span><span>Updated</span></div>
+<div class="row"><span>Room with compute unit + first sensor</span><span class="v">$395</span><span class="u">per room</span><span><span class="chip c-p">Partner list</span></span><span class="b">IHS standard list, as invoiced at Powder Mill (Heritage / AHR pilot)</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Each further sensor</span><span class="v">$185</span><span class="u">per sensor</span><span><span class="chip c-p">Partner list</span></span><span class="b">IHS standard list</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Walkthrough and Wi-Fi survey</span><span class="v">$2,550</span><span class="u">per community</span><span><span class="chip c-p">Partner list</span></span><span class="b">IHS Pilot Deployment Program, June 2026</span><span class="d">Oct 30</span></div>
+<div class="row tgt"><span>Target: room + first sensor <span class="chip" style="background:#E3F4EA;color:#23774A">Target</span></span><span class="v">$250</span><span class="u">per room</span><span><span class="chip c-p">Partner list</span></span><span class="b">Teton's target rate (install partner book, 30 Oct 2026)</span><span class="d">Oct 30</span></div>
+<div class="row tgt"><span>Target: each further sensor <span class="chip" style="background:#E3F4EA;color:#23774A">Target</span></span><span class="v">$40</span><span class="u">per sensor</span><span><span class="chip c-p">Partner list</span></span><span class="b">Teton's target rate</span><span class="d">Oct 30</span></div>
+</section>
+
+<section class="sec"><div class="sh"><b>Delivery &amp; timing</b><span class="c">3</span></div>
+<div class="row h"><span>Input</span><span style="text-align:right">Value</span><span>Unit</span><span>Source</span><span>Basis</span><span>Updated</span></div>
+<div class="row"><span>Teton on-site travel</span><span class="v">$2,500</span><span class="u">per community</span><span><span class="chip c-a">Assumption</span></span><span class="b">Not measured</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Signing to install complete</span><span class="v">2</span><span class="u">months</span><span><span class="chip c-m">Measured</span></span><span class="b">61 days weighted, Oct 2026 pack. Six in parallel is an assumption</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Payment terms</span><span class="v">1</span><span class="u">month</span><span><span class="chip c-a">Assumption</span></span><span class="b">30 days</span><span class="d">Oct 30</span></div>
+</section>
+
+<section class="sec"><div class="sh"><b>Running costs</b><span class="c">3</span><small>per bed, each month or over the term</small></div>
+<div class="row h"><span>Input</span><span style="text-align:right">Value</span><span>Unit</span><span>Source</span><span>Basis</span><span>Updated</span></div>
+<div class="row"><span>Cloud</span><span class="v">$4.50</span><span class="u">per bed per month</span><span><span class="chip c-d">Derived</span></span><span class="b">AWS about $18.8k in Oct 2026 over about 4,141 live beds</span><span class="d">Oct 30</span></div>
+<div class="row sel"><span>Support and customer success</span><span class="v">$5.00</span><span class="u">per bed per month</span><span><span class="chip c-a">Assumption</span></span><span class="b">Cost to serve per account is not measured</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Hardware replaced over the term</span><span class="v">5%</span><span class="u">of hardware cost</span><span><span class="chip c-a">Assumption</span></span><span class="b">Not measured</span><span class="d">Oct 30</span></div>
+</section>
+
+<section class="sec"><div class="sh"><b>If a community stops</b><span class="c">2</span></div>
+<div class="row h"><span>Input</span><span style="text-align:right">Value</span><span>Unit</span><span>Source</span><span>Basis</span><span>Updated</span></div>
+<div class="row"><span>Removal</span><span class="v">25%</span><span class="u">of installation labour</span><span><span class="chip c-a">Assumption</span></span><span class="b">Not measured</span><span class="d">Oct 30</span></div>
+<div class="row"><span>Hardware reusable after removal</span><span class="v">80%</span><span class="u">of hardware cost</span><span><span class="chip c-a">Assumption</span></span><span class="b">Not measured</span><span class="d">Oct 30</span></div>
+</section>
+</main>
+
+<aside class="dr">
+  <div class="top"><div><span class="chip c-a">Assumption</span> <span class="chip" style="background:#F1F2F4;color:#4a5058">Running costs</span><h3>Support and customer success</h3></div><span class="x">✕</span></div>
+  <div><div class="lab">Value</div><div class="in">$5.00 <span>per bed per month</span></div></div>
+  <div><div class="lab">Where it comes from</div><div class="seg"><span>Measured</span><span>Partner list</span><span>Derived</span><span class="on">Assumption</span></div></div>
+  <div><div class="lab">Basis</div><div class="ta">Assumption. Cost to serve per account is not measured.</div></div>
+  <div class="warn">⚠ <b>Assumption.</b> Deal margins using this cost show it as an assumption. Mark it Measured once finance has the cost to serve.</div>
+  <div><div class="lab">Used in</div><div class="used"><span>Heritage Communities</span><span>Triple Crown SL</span><span>Maple Grove</span><span>+ 11 deals</span></div>
+    <p style="font-size:11.5px;color:var(--muted);margin:6px 0 0">Changing it changes those deals' internal margins. Their proposals and prices don't change.</p></div>
+  <div class="hist"><div class="lab">History</div>
+    <div><b>v3</b><span>$4.00 → $5.00 · Kevin Winn</span><span>Oct 30</span></div>
+    <div><b>v2</b><span>$4.00 · added</span><span>Sep 12</span></div>
+  </div>
+  <div class="foot"><span class="btn">Cancel</span><span class="btn dark">Save to v3 draft</span></div>
+</aside>
+</div>
+
+<div class="notes"><b>How the cost book works</b>
+<ul>
+<li><b>Where it lives:</b> a new internal tab in the price book, next to Items and Core products. Only admins can open it. The 16 inputs come straight from your Cost analysis sheet, grouped as Hardware, Installation, Delivery &amp; timing, Running costs and If a community stops.</li>
+<li><b>Every input carries:</b> its value, unit, source (Measured, Partner list, Derived or Assumption) and the basis text from column J. The strip at the top counts each source, so the 6 assumptions stand out.</li>
+<li><b>Target rates</b> are marked Target. They feed the "At target install rates" comparison, not the base case.</li>
+<li><b>Versions:</b> edits go into a draft, and "New version" puts it into effect. Each deal's margin names the version it used (the "Costs from Cost book v3" chip), and History shows what changed and who changed it.</li>
+<li><b>Editing an input</b> opens a drawer with its value, source, basis, the deals it affects and its history. An assumption carries a reminder to firm it up.</li>
+<li><b>Deal values:</b> the per-deal quantities (apartments, beds, sensors, fees) come from each deal's own scope and pricing, as the sheet's Scope and Fees tabs do. So the cost book only holds the unit costs.</li>
+</ul></div>
+</body></html>
