@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
 import { idParam, jsonError } from '@/lib/db/server';
-import { assertDraft, getQuoteEditor, saveDraft, saveVersion } from '@/lib/data/quotes';
+import { assertDraft, getDraftInputs, getQuoteEditor, saveDraft, saveVersion } from '@/lib/data/quotes';
 import { requireApiUser } from '@/lib/auth/server';
 import { accessForQuote, need, needDraftEdit } from '@/lib/data/access';
 
@@ -20,7 +20,7 @@ export async function POST(req: Request, { params }: { params: { id: string } })
     need(a, 'versions');
     if (draft) {
       assertDraft(draft);
-      needDraftEdit(a, (await getQuoteEditor(db, quoteId))?.draft ?? null, draft);
+      needDraftEdit(a, await getDraftInputs(db, quoteId), draft);
       await saveDraft(db, quoteId, draft, baseUpdatedAt ?? null, tab ?? null);
     }
     const saved = await saveVersion(db, quoteId, note ?? null, user.id);
