@@ -141,6 +141,8 @@ export function OnePagerBody({
     const itemsOf = (rk: string) => Array.from(new Set(keys.map((sk) => rowOf(sk, rk)?.item).filter((x): x is string => !!x))).join(' · ') || null;
     const heading = kind === 'p' ? (two ? 'Purchase (CapEx)' : 'Purchase') : two ? 'Subscription (OpEx)' : 'Subscription';
     const col = (s: OpSys | null) => (s ? `bc-op-col-${s}` : 'bc-op-col-rm');
+    // One system: only the Total column is tinted (two systems: each system's pair of columns, to tell them apart).
+    const ucol = (s: OpSys | null) => (s ? col(s) : '');
     return (
       <div className={`bc-card bc-tbl bc-op-tbl ${two ? 'bc-op-two' : ''}`}>
         <RTable>
@@ -159,7 +161,7 @@ export function OnePagerBody({
               <th className="bc-r"><T k="bc.op.qty" d="Qty" /></th>
               {systems.map((s) => (
                 <Fragment key={s ?? 'rm'}>
-                  <th className={`bc-r ${col(s)}`}><T k={`bc.op.unit${s ? `.${s}` : ''}`} d="Unit" /></th>
+                  <th className={`bc-r ${ucol(s)}`}><T k={`bc.op.unit${s ? `.${s}` : ''}`} d="Unit" /></th>
                   <th className={`bc-r ${col(s)}`}><T k={`bc.op.total${s ? `.${s}` : ''}`} d="Total" /></th>
                 </Fragment>
               ))}
@@ -180,15 +182,16 @@ export function OnePagerBody({
                   {systems.map((s) => {
                     const r = rowOf(s ?? 'rm', rk);
                     const c = col(s);
-                    if (!r) return <Fragment key={s ?? 'rm'}><td className={`bc-r ${c}`}>–</td><td className={`bc-r ${c}`}>–</td></Fragment>;
+                    const u = ucol(s);
+                    if (!r) return <Fragment key={s ?? 'rm'}><td className={`bc-r ${u}`}>–</td><td className={`bc-r ${c}`}>–</td></Fragment>;
                     return tot ? (
                       <Fragment key={s ?? 'rm'}>
-                        <td className={c} />
+                        <td className={u} />
                         <td className={`bc-r bc-op-big ${c}`}>{usd(r.total)}</td>
                       </Fragment>
                     ) : (
                       <Fragment key={s ?? 'rm'}>
-                        <td className={`bc-r ${c}`}>{per(r)}</td>
+                        <td className={`bc-r ${u}`}>{per(r)}</td>
                         <td className={`bc-r bc-op-strong ${c}`}>
                           {money(r.total)}
                           {r.kind === 'monthly' && <small> / mo</small>}
