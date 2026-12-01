@@ -1,0 +1,274 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal inputs — conference-details layout</title>
+<style>
+:root{--ink:#15181d;--mut:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--bg:#F6F4F0;--blue:#2F78C8;--green:#2f9e62}
+*{box-sizing:border-box}
+body{margin:0;font:13.5px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:flex;min-height:100vh}
+.rail{width:64px;background:#1c1d1f;flex:none}
+.rail i{display:block;width:22px;height:22px;border-radius:6px;background:#3a3c40;margin:18px auto}
+main{flex:1;min-width:0;padding:20px 24px 60px}
+.wrap{max-width:1280px;margin:0 auto}
+.back{font-size:12px;color:var(--mut2);margin-bottom:10px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 1px 2px rgba(0,0,0,.03)}
+/* ---- header card ---- */
+.head{padding:18px 22px 16px}
+.toprow{display:flex;align-items:center;position:relative}
+.acts{display:flex;gap:20px;overflow-x:auto;padding-right:44px;scrollbar-width:none;flex:1;min-width:0}
+.acts::-webkit-scrollbar{display:none}
+.act{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--mut);white-space:nowrap;cursor:pointer}
+.act:hover{color:var(--green)}
+.act svg{width:16px;height:16px}
+.act.primary{color:var(--ink)}
+.kebab{position:absolute;right:0;top:-2px;box-shadow:-14px 0 0 0 #fff,-28px 0 10px -4px #fff;width:34px;height:34px;border-radius:99px;border:1px solid #E4E0D6;display:grid;place-items:center;background:#fff;color:var(--mut)}
+.title{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:18px}
+.title h1{margin:0;font:700 26px/1.15 Georgia,"Times New Roman",serif;letter-spacing:-.2px}
+.stage{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:700;background:#E9F0FC;color:var(--blue)}
+.stage .dots{display:inline-flex;gap:3px}.stage .dots i{width:14px;height:3px;border-radius:2px;background:#9fc0ea}.stage .dots i.on{background:var(--blue)}
+.draft{display:inline-flex;border-radius:99px;padding:3px 10px;font-size:12px;font-weight:600;background:#F1EEE8;color:#4E5562}
+.saved{font-size:12px;color:var(--green);font-weight:600}
+.info{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:8px;color:#4a5058;font-size:13px}
+.info span{display:flex;align-items:center;gap:7px}
+.info svg{width:16px;height:16px;color:#3A506B;flex:none}
+.info a{color:var(--blue);text-decoration:none;font-weight:600}
+.people{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+.pp{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:3px 10px 3px 3px;font-size:12px;font-weight:600;background:#F3F6FB;border:1px solid #D9E3F2;color:#3A506B}
+.pp b{width:20px;height:20px;border-radius:99px;display:grid;place-items:center;font-size:9.5px;color:#fff;background:#3A506B}
+.pp.own b{background:var(--ink)}.pp small{font-weight:500;color:var(--mut2)}
+.pp.add{background:#fff;border-style:dashed;color:var(--mut);padding:3px 10px}
+.rule{height:1px;background:var(--line2);margin:14px 0 10px}
+.meta{display:flex;flex-wrap:wrap;align-items:flex-end;gap:22px}
+.meta .lab{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--mut2);margin-bottom:6px;white-space:nowrap}
+.mp{display:inline-flex;align-items:center;gap:6px;border-radius:99px;padding:5px 11px;font-size:12px;font-weight:700;white-space:nowrap;border:1px solid}
+.mp+.mp{margin-left:4px}
+.m-prod{background:#EEF6FF;border-color:#C9DEF7;color:#24589A}
+.m-ec{background:#F3EEFD;border-color:#DCD1F7;color:#5B48B8}
+.m-case{background:#FFF7E6;border-color:#F3D9A1;color:#8A5A00}
+.m-term{background:#F1F4F2;border-color:#D7E2DA;color:#2F5D43}
+.m-kpi{background:#fff;border-color:#E4E0D6;color:var(--ink)}
+.m-kpi em{font-style:normal;color:var(--green)}
+.banner{margin-top:12px;border-radius:10px;padding:9px 12px;font-size:12.5px;display:flex;gap:8px;align-items:flex-start}
+.b-amber{background:#FFF6E5;border:1px solid #F5D9A8;color:#7A4B00}
+.banner a{color:inherit;font-weight:700;text-decoration:underline}
+/* ---- sticky tabs ---- */
+.tabs{position:sticky;top:0;z-index:20;background:var(--bg);margin-top:22px;border-bottom:1px solid #E2DED5;box-shadow:0 -20px 0 0 var(--bg)}
+.tabs nav{display:flex;gap:26px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+.tab{padding:12px 2px;font-size:13.5px;font-weight:600;color:var(--mut);border-bottom:2px solid transparent;cursor:pointer;display:flex;align-items:center;gap:6px}
+.tab .n{font-weight:500;color:var(--mut2)}
+.tab .warn{width:7px;height:7px;border-radius:99px;background:#E2A23B}
+.tab.on{color:var(--ink);border-color:var(--ink)}.tab.on .n{color:var(--ink)}
+.tab:hover{color:var(--ink)}
+.panel{display:none;margin-top:16px}.panel.on{display:block}
+/* ---- tab contents ---- */
+.body{padding:16px 18px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:12px}
+.search{flex:1;min-width:200px;max-width:320px;border:1px solid #E4E0D6;border-radius:10px;padding:8px 12px;color:var(--mut2);background:#fff}
+.chip{border:1px solid var(--line);border-radius:99px;padding:5px 11px;font-size:12px;font-weight:600;color:#4a5058;background:#fff;white-space:nowrap}
+.chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.chip .c{opacity:.6;margin-left:3px}
+.sp{flex:1}
+.btn{border:1px solid #D5D9DE;border-radius:10px;padding:7px 12px;font-size:12.5px;font-weight:600;background:#fff;white-space:nowrap}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.count{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--mut);margin:2px 0 8px}
+table{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:700;text-align:left;padding:7px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line2);vertical-align:middle}
+th.r,td.r{text-align:right}
+tr:hover td{background:#FBFAF7}
+.av{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:8px;font-size:10.5px;font-weight:800;margin-right:8px;vertical-align:middle}
+.nm{font-weight:700}
+.tag{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.t-pilot{background:#FFF1E8;color:#B55A1E}.t-ec{background:#F3EEFD;color:#5B48B8}.t-scope{background:#E3F4EA;color:#23774A}.t-need{background:#FDF1DC;color:#8A5A00}
+.cb{width:15px;height:15px;border:1.5px solid #C9CDD3;border-radius:4px;display:inline-block;vertical-align:middle}
+.kebab-s{color:var(--mut2);font-weight:800;letter-spacing:1px}
+.foot{display:flex;justify-content:space-between;align-items:center;padding-top:12px;font-size:12px;color:var(--mut)}
+/* products tab */
+.prod{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px}
+.pl{display:grid;grid-template-columns:36px minmax(0,1fr) 130px 120px 110px 26px;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line2)}
+.pl .ic{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:13px}
+.pl .sku{font:600 11px ui-monospace,Menlo,monospace;color:var(--mut2)}
+.pl .pr{font-weight:700;text-align:right}
+.side h3{margin:0 0 4px;font-size:14px}.side p{margin:0 0 10px;color:var(--mut);font-size:12px}
+.kv{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px solid var(--line2);font-size:12.5px}.kv b{font-weight:700}
+.sec{font-size:10.5px;letter-spacing:1.5px;text-transform:uppercase;font-weight:700;color:var(--mut2);margin:0 0 8px}
+/* phone tiles */
+.tiles{display:none}
+@media (max-width:767px){
+  .rail{display:none} main{padding:12px 12px 40px}
+  .head{padding:14px 14px 12px}
+  .title h1{font-size:21px}
+  .info{gap:4px 14px;font-size:12.5px}
+  .meta{flex-wrap:nowrap;overflow-x:auto;gap:16px;padding-bottom:2px;scrollbar-width:none}
+  .meta>div{flex:none;white-space:nowrap}
+  .tabs{display:none}
+  .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:14px}
+  .tile{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 6px 8px;text-align:center;position:relative}
+  .tile .g{width:30px;height:30px;border-radius:9px;margin:0 auto 5px;display:grid;place-items:center;font-size:14px}
+  .tile span{display:block;font-size:10.5px;font-weight:600;color:#4a5058;line-height:1.2}
+  .tile em{position:absolute;top:5px;right:6px;font-style:normal;font-size:9.5px;font-weight:800;background:var(--ink);color:#fff;border-radius:99px;padding:0 5px}
+  .tile.w em{background:#E2A23B}
+  .panel{display:none!important}
+  .prod{grid-template-columns:1fr}
+}
+.notes{max-width:1280px;margin:30px auto 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:13px}
+.notes li{margin:5px 0}
+</style></head><body>
+<div class="app">
+<div class="rail"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main><div class="wrap">
+<div class="back">← Deals</div>
+
+<!-- ================= Header card (the conference info card) ================= -->
+<div class="card head">
+  <div class="toprow">
+    <div class="acts">
+      <span class="act primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18M7 15l4-4 3 3 5-6"/></svg>Results</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 3h7l5 5v13H7zM14 3v5h5"/></svg>Proposal v2</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>Deal room</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 5h16v14H4zM4 10h16M10 10v9"/></svg>Scope Mode</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M8 3h8l3 3v15H5V3zM9 13h6M9 17h6"/></svg>Agreement</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>Download workbook</span>
+      <span class="act"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg>Save version</span>
+    </div>
+    <span class="kebab">⋮</span>
+  </div>
+
+  <div class="title">
+    <h1>Triple Crown SL</h1>
+    <span class="stage"><span class="dots"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span>Scoping · Teton Review</span>
+    <span class="draft">Current draft · v3</span>
+    <span class="saved">✓ Saved</span>
+  </div>
+  <div class="info">
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V8l7-4 7 4v13M9 21v-6h6v6"/></svg>12 communities · 1,082 beds</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 0114 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>Houston, TX · US market</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>First go-live Feb 2027 · pilot 90 days</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>Edited 4 min ago by Kevin</span>
+    <span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 4h6v6M20 4l-9 9M18 14v5H5V6h5"/></svg><a>HubSpot deal</a></span>
+  </div>
+  <div class="people">
+    <span class="pp own"><b>KW</b>Kevin Winn <small>owner</small></span>
+    <span class="pp"><b>DL</b>Dana Lee <small>scope</small></span>
+    <span class="pp"><b>MR</b>Marco Ruiz <small>inputs</small></span>
+    <span class="pp add">+ Collaborator</span>
+  </div>
+  <div class="rule"></div>
+  <div class="meta">
+    <div><div class="lab">Products</div><span class="mp m-prod">● Teton subscription</span><span class="mp m-ec">● E-Call (Bluetooth)</span></div>
+    <div><div class="lab">Proposal shows</div><span class="mp m-term">Subscription</span></div>
+    <div><div class="lab">ROI case</div><span class="mp m-case">Target</span></div>
+    <div><div class="lab">Term</div><span class="mp m-term">36 months · billed monthly</span></div>
+    <div><div class="lab">Year-1 net benefit</div><span class="mp m-kpi"><em>$1.42M</em></span></div>
+    <div><div class="lab">Payback</div><span class="mp m-kpi">4.2 months</span></div>
+  </div>
+  <div class="banner b-amber">⚠ <span><b>2 communities have no scope yet</b> (Unnamed community, New Place). Their beds come from the deal inputs until they're scoped. <a>Open Scope Mode</a></span></div>
+</div>
+
+<!-- ================= Sticky tab row ================= -->
+<div class="tabs"><nav>
+  <span class="tab" data-t="client">Client &amp; case</span>
+  <span class="tab on" data-t="comm">Communities <span class="n">(12)</span><i class="warn"></i></span>
+  <span class="tab" data-t="prod">Products &amp; pricing <span class="n">(3)</span></span>
+  <span class="tab" data-t="sched">Schedule</span>
+  <span class="tab" data-t="impl">Implementation <span class="n">(6)</span></span>
+  <span class="tab" data-t="terms">Terms &amp; notes</span>
+  <span class="tab" data-t="res">Deal room <span class="n">(4)</span></span>
+  <span class="tab" data-t="tasks">Tasks <span class="n">(2)</span></span>
+  <span class="tab" data-t="vers">Versions <span class="n">(3)</span></span>
+</nav></div>
+
+<!-- Phone: the tabs as tiles with counts (the conference page's tab strip) -->
+<div class="tiles">
+  <div class="tile"><div class="g" style="background:#EEF6FF">👤</div><span>Client &amp; case</span></div>
+  <div class="tile w"><div class="g" style="background:#E3F4EA">🏢</div><span>Communities</span><em>12</em></div>
+  <div class="tile"><div class="g" style="background:#FFF7E6">$</div><span>Products</span><em>3</em></div>
+  <div class="tile"><div class="g" style="background:#F3EEFD">📅</div><span>Schedule</span></div>
+  <div class="tile"><div class="g" style="background:#FFF1E8">🛠</div><span>Implement.</span><em>6</em></div>
+  <div class="tile"><div class="g" style="background:#F1F4F2">📝</div><span>Terms</span></div>
+  <div class="tile"><div class="g" style="background:#EEF6FF">🚪</div><span>Deal room</span><em>4</em></div>
+  <div class="tile"><div class="g" style="background:#F1EEE8">✓</div><span>Tasks</span><em>2</em></div>
+</div>
+
+<!-- ================= Communities tab ================= -->
+<div class="panel on" id="p-comm"><div class="card body">
+  <div class="bar">
+    <span class="search">Search communities…</span>
+    <span class="chip on">All <span class="c">12</span></span>
+    <span class="chip">Pilot <span class="c">3</span></span>
+    <span class="chip">E-Call only <span class="c">1</span></span>
+    <span class="chip">Needs scope <span class="c">2</span></span>
+    <span class="sp"></span>
+    <span class="btn">Paste from NIC MAP</span>
+    <span class="btn">Stagger go-lives</span>
+    <span class="btn dark">+ Community</span>
+  </div>
+  <div class="count"><span><b style="color:var(--ink)">12 communities</b> · 1,082 beds · 1,082 sensors · 983 E-Call units</span><span>Sorted by go-live ▾</span></div>
+  <table>
+    <tr><th style="width:28px"><span class="cb"></span></th><th>Community</th><th>Care types</th><th class="r">Beds</th><th class="r">Sensors</th><th>E-Call</th><th>Go-live</th><th>Scope</th><th class="r">Monthly</th><th></th></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#E3F4EA;color:#23774A">AS</span><span class="nm">Avalon Senior Living</span> <span class="tag t-pilot">Pilot</span></td><td>AL · MC</td><td class="r">131</td><td class="r">131</td><td>Bluetooth</td><td>Feb 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$16,179</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#EEF6FF;color:#24589A">FH</span><span class="nm">Forest Hills Commons</span> <span class="tag t-pilot">Pilot</span></td><td>AL</td><td class="r">140</td><td class="r">140</td><td>Bluetooth</td><td>Feb 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$13,300</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#FFF1E8;color:#B55A1E">TM</span><span class="nm">The Mansion on Main</span> <span class="tag t-pilot">Pilot</span></td><td>AL · IL</td><td class="r">108</td><td class="r">108</td><td>Bluetooth</td><td>Mar 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$10,260</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#F3EEFD;color:#5B48B8">TS</span><span class="nm">Trinity Shores of Port Lavaca</span></td><td>AL</td><td class="r">100</td><td class="r">100</td><td>Bluetooth</td><td>May 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$9,500</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#F1F4F2;color:#2F5D43">WT</span><span class="nm">Warrick Trail Apartments</span></td><td>IL</td><td class="r">99</td><td class="r">99</td><td>Bluetooth</td><td>May 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$8,415</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#FFF7E6;color:#8A5A00">SE</span><span class="nm">The Summit of Edgewood</span></td><td>AL · MC</td><td class="r">96</td><td class="r">96</td><td>Bluetooth</td><td>Jun 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$9,120</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#E3F4EA;color:#23774A">LC</span><span class="nm">The Landing of Long Cove</span></td><td>AL</td><td class="r">82</td><td class="r">82</td><td>Bluetooth</td><td>Jun 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$7,790</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#EEF6FF;color:#24589A">TO</span><span class="nm">Trinity Oaks of Pearland</span></td><td>AL</td><td class="r">80</td><td class="r">80</td><td>Bluetooth</td><td>Jul 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$7,600</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#FFF1E8;color:#B55A1E">KR</span><span class="nm">Kingwood Ranch Senior Living</span></td><td>AL</td><td class="r">74</td><td class="r">74</td><td>—</td><td>Jul 2027</td><td><span class="tag t-scope">Scoped ✓</span></td><td class="r">$7,030</td><td class="kebab-s">⋯</td></tr>
+    <tr><td><span class="cb"></span></td><td><span class="av" style="background:#F3EEFD;color:#5B48B8">NP</span><span class="nm">New Place</span></td><td>AL</td><td class="r">50</td><td class="r">50</td><td>Bluetooth</td><td>Aug 2027</td><td><span class="tag t-need">Needs scope</span></td><td class="r">$4,750</td><td class="kebab-s">⋯</td></tr>
+  </table>
+  <div class="foot"><span>Showing 10 of 12 · click a community to open its drawer</span><span>‹ 1 2 ›</span></div>
+</div></div>
+
+<!-- ================= Products & pricing tab ================= -->
+<div class="panel" id="p-prod"><div class="prod">
+  <div class="card body">
+    <div class="bar"><span class="search">Search products…</span><span class="chip on">On this deal <span class="c">3</span></span><span class="chip">Monthly</span><span class="chip">One-time</span><span class="sp"></span><span class="btn dark">+ Product</span></div>
+    <div class="sec">Product lines</div>
+    <div class="pl" style="font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:700;border-bottom:1px solid var(--line)"><span></span><span>Product</span><span>Billing</span><span style="text-align:right">List</span><span style="text-align:right">Deal price</span><span></span></div>
+    <div class="pl"><span class="ic" style="background:#EEF6FF">◉</span><span><b>Teton subscription</b><br><span class="sku">TETON-PLATFORM · TT-PLT-ONE</span></span><span>Monthly per bed</span><span class="pr" style="color:var(--mut2);font-weight:500">$95</span><span class="pr">$89 <span class="tag t-pilot">−6%</span></span><span class="kebab-s">⋯</span></div>
+    <div class="pl"><span class="ic" style="background:#F3EEFD">🔔</span><span><b>E-Call (Bluetooth)</b><br><span class="sku">ECALL-BLE · TT-ADD-001</span></span><span>Monthly per unit</span><span class="pr" style="color:var(--mut2);font-weight:500">$10</span><span class="pr">$10</span><span class="kebab-s">⋯</span></div>
+    <div class="pl"><span class="ic" style="background:#FFF7E6">🛠</span><span><b>Installation &amp; implementation</b><br><span class="sku">TETON-INSTALL · TT-PLT-SET</span></span><span>One-time per bed</span><span class="pr" style="color:var(--mut2);font-weight:500">$520</span><span class="pr">$400–$520</span><span class="kebab-s">⋯</span></div>
+    <div class="sec" style="margin-top:18px">Commercial settings</div>
+    <div class="meta" style="gap:18px">
+      <div><div class="lab">Pilot</div><span class="mp m-case">90 days · $75 / bed</span></div>
+      <div><div class="lab">Install credit</div><span class="mp m-term">Pilot sites · 100%</span></div>
+      <div><div class="lab">Software billing</div><span class="mp m-term">Monthly</span></div>
+      <div><div class="lab">Contingency</div><span class="mp m-term">5%</span></div>
+    </div>
+  </div>
+  <div class="card body side">
+    <h3>Pricing check</h3><p>Against the price book and the guardrails</p>
+    <div class="kv"><span>Checks</span><b style="color:var(--green)">✓ All pass</b></div>
+    <div class="kv"><span>Prices differing from the book</span><b style="color:#8A5A00">3</b></div>
+    <div class="kv"><span>Ladder rung</span><b>3 · manager approves</b></div>
+    <div class="kv"><span>36-month contract value</span><b>$4.60M</b></div>
+    <div class="kv"><span>Year-1 investment</span><b>$1.18M</b></div>
+    <p style="margin-top:10px"><a style="color:var(--blue);font-weight:700">Open results →</a></p>
+  </div>
+</div></div>
+
+</div></main>
+</div>
+
+<div class="notes"><b>How this borrows the conference details layout</b>
+<ul>
+<li><b>One wide column, no side rails.</b> Today's deal page has a navigator panel on the left and a results rail on the right. Here everything sits in one centred column (max 1280px), like the conference page.</li>
+<li><b>Header card = the conference info card.</b> Top row: the deal's actions as icon links (Results, Proposal, Deal room, Scope Mode, Agreement, Download workbook, Save version), scrolling sideways when they don't fit, with a ⋮ menu pinned right for the rest (Version history, Duplicate, Archive, Start over, Delete).</li>
+<li><b>Title row:</b> deal name in the heading face, then the stage badge (with its 5-step dots), the draft version and the save state — in the place the conference stage badge sits.</li>
+<li><b>Info row:</b> icon + text facts (communities and beds, market, first go-live and pilot, last edit, CRM link), like dates · location · website.</li>
+<li><b>People pills:</b> owner and collaborators with their access, like the internal attendee pills; “+ Collaborator” on the end.</li>
+<li><b>Labelled detail pills under a hairline:</b> Products (display names from the price book), Proposal shows, ROI case, Term, and two live figures (Year-1 net benefit, Payback) — these replace today's right-hand KPI preview.</li>
+<li><b>Banners</b> under the pills for what needs attention (scope missing, agreement requested, scope approval), as the conference page shows its stage banners.</li>
+<li><b>Sticky tab row with counts</b> replaces today's section menu: Client &amp; case · Communities (12) · Products &amp; pricing (3) · Schedule · Implementation (6) · Terms &amp; notes · Deal room (4) · Tasks (2) · Versions (3). A dot flags a tab that needs attention. The row pins to the top while you scroll its contents.</li>
+<li><b>Tab contents read like the Attendees tab:</b> search, filter chips with counts, the tab's actions on the right, a count line, then a table. Communities become a table (click a row for today's community drawer); products become product lines with SKU and price, plus a pricing-check card beside them.</li>
+<li><b>Phone:</b> the tabs become a grid of tiles with counts (the conference page's mobile tab strip); tapping one opens that tab as a full-height drawer with the chip row pinned at its top.</li>
+</ul></div>
+
+<script>
+document.querySelectorAll('.tab').forEach((t) => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach((x) => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === 'p-' + t.dataset.t));
+}));
+</script>
+</body></html>
