@@ -109,6 +109,8 @@ export interface ProposalLayout {
   bcCmpSelect?: true;
   /** The options comparison's column order (option ids: "deal" and scenario ids); each product's columns stay together. */
   bcCmpOrder?: string[];
+  /** The full comparison: the page each section was moved to (unset: its standard page). */
+  bcCmpPlace?: Record<string, (typeof CMP_FULL)[number]>;
   bcCmpInclOne?: true;
   /** The options comparison's What's included rows (unset: the standard ones): order, marks by option column, rows the rep added. */
   bcCmpIncl?: Array<{ id: string; marks?: Record<string, boolean>; added?: true }>;
@@ -323,6 +325,13 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcScenarios: raw.bcScenarios == null ? undefined : normalizeScenarios(raw.bcScenarios),
     bcCmpSelect: raw.bcCmpSelect === true ? true : undefined,
     bcCmpOrder: raw.bcCmpOrder == null ? undefined : ids(raw.bcCmpOrder, 13),
+    bcCmpPlace: (() => {
+      const v = raw.bcCmpPlace;
+      if (!v || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const out: Record<string, (typeof CMP_FULL)[number]> = {};
+      for (const [k, p] of Object.entries(v as Record<string, unknown>)) if (ID.test(k) && (CMP_FULL as readonly unknown[]).includes(p)) out[k] = p as (typeof CMP_FULL)[number];
+      return Object.keys(out).length ? out : undefined;
+    })(),
     bcCmpInclOne: raw.bcCmpInclOne === true ? true : undefined,
     bcCmpIncl: (() => {
       const v = raw.bcCmpIncl;

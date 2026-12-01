@@ -5,7 +5,7 @@ import { applyChoices, choicesOf } from '@/lib/quote/products';
 import { generateScenarios } from '@/lib/quote/scenarios';
 import { namesFromBook } from './names';
 import { DEFAULT_LAYOUT, sanitizeLayout } from './layout';
-import { moveOption, moveProduct, orderOptions } from './comparison';
+import { cmpPageOf, cmpPageOrder, moveCmpSection, moveOption, moveProduct, orderOptions } from './comparison';
 import { addIncluded, cmpMode, comparisonOptions, groupsOf, includedRows, mergedRows, removeIncluded, toggleMark, withCmpPages } from './comparison';
 
 const book = priceBook();
@@ -97,5 +97,22 @@ describe('options comparison', () => {
     const kept = orderOptions(more, o2.map((o) => o.id));
     const runs = kept.map((o) => o.ecall).filter((e, i, a) => e !== a[i - 1]);
     expect(new Set(runs).size).toBe(runs.length);
+  });
+
+  it('the full comparison: sections move between its pages', () => {
+    const present = ['scope', 'installed', 'pilot', 'included', 'pricing', 'glance', 'years', 'fine'];
+    let l = { ...DEFAULT_LAYOUT };
+    // Line items up to page 1 (last there), then What's included down past it, onto page 2, then page 3 (first there).
+    l = moveCmpSection(l, 'pricing', -1, present);
+    expect(cmpPageOrder(l, 'cmp-1', present)).toEqual(['scope', 'installed', 'pilot', 'included', 'pricing']);
+    l = { ...l, bcBlocks: { ...l.bcBlocks, 'cmp-1': ['scope', 'installed', 'pilot', 'pricing', 'included'] } };
+    l = moveCmpSection(l, 'included', 1, present);
+    l = moveCmpSection(l, 'included', 1, present);
+    expect(cmpPageOf(l, 'included')).toBe('cmp-3');
+    expect(cmpPageOrder(l, 'cmp-3', present)).toEqual(['included', 'glance', 'years', 'fine']);
+    expect(cmpPageOrder(l, 'cmp-2', present)).toEqual([]);
+    // Not past the first or last page; stored and read back.
+    expect(moveCmpSection(l, 'scope', -1, present)).toBe(l);
+    expect(sanitizeLayout(JSON.parse(JSON.stringify(l)), (h) => h).bcCmpPlace).toEqual(l.bcCmpPlace);
   });
 });

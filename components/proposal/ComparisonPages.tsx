@@ -13,14 +13,14 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { COMPARE_YEARS } from '@/lib/quote/scenarios';
 import { onePagerCounts, type OpRow } from '@/lib/proposal/onePager';
 import { displayName } from '@/lib/proposal/names';
-import { addIncluded, comparisonOptions, groupsOf, moveOption, moveProduct, orderOptions, includedRows, mergedRows, removeIncluded, scenariosOf, toggleMark, type CmpOption } from '@/lib/proposal/comparison';
-import { CMP_ONE } from '@/lib/proposal/layout';
+import { CMP_SECTIONS, cmpPageOf, moveCmpSection, addIncluded, comparisonOptions, groupsOf, moveOption, moveProduct, orderOptions, includedRows, mergedRows, removeIncluded, scenariosOf, toggleMark, type CmpOption } from '@/lib/proposal/comparison';
+import { CMP_FULL, CMP_ONE } from '@/lib/proposal/layout';
 import { T, useProposalText } from './EditableText';
 import { RTable, RTbody } from './ProposalSections';
 import { CallOut } from './CallOut';
 import type { OnePagerPilot } from './OnePager';
 
-type BlocksT = (p: { page: string; children: React.ReactNode }) => React.ReactNode;
+type BlocksT = (p: { page: string; children: React.ReactNode; edge?: { up?: (id: string) => void; down?: (id: string) => void } }) => React.ReactNode;
 type BT = (p: { id: string; label: string; onRemove?: () => void; view?: React.ReactNode; children: React.ReactNode }) => null;
 
 const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
@@ -466,7 +466,7 @@ export function ComparisonPage({
   const [over, setOver] = useState(false);
   useEffect(() => {
     const page = root.current?.closest<HTMLElement>('.bc-page');
-    if (!one || !editable || !page || typeof ResizeObserver === 'undefined') return;
+    if (!editable || !page || typeof ResizeObserver === 'undefined') return;
     const check = () => {
       // Editing controls don't print: leave them out of the height.
       const ui = [...page.querySelectorAll<HTMLElement>('.bc-opt-addrow, .bc-opt-over')].reduce((s, e) => s + e.getBoundingClientRect().height + 6, 0);
@@ -485,41 +485,53 @@ export function ComparisonPage({
       <p data-edit-ui className="no-print bc-opt-hint">Only the deal is shown. Add scenarios from Options in the toolbar to compare.</p>
     ) : null;
 
-  if (id === 'cmp-2')
+  // ---------- The full comparison: each section on the page it's placed on (moved between pages with ↑ / ↓) ----------
+  const lineItems = (
+    <B id="pricing" label="Line items">
+      <p className="bc-eyebrow bc-gray"><T k={k('p2.section')} d="Line items" /></p>
+      {pricingTables}
+      <p className="bc-op-fn"><T k={k('p2.fn')} d="Subscription: the equipment stays Teton's, billed after the pilot. Purchase: title passes at installation, with software and services each month for the ownership period." /></p>
+    </B>
+  );
+  const fullSections: Record<string, React.ReactNode> = { scope, installed, pilot: pilotBlock, included: included(), pricing: lineItems, glance, years, select, fine };
+  const present = CMP_SECTIONS.map((x) => x.id).filter((x) => fullSections[x]);
+  const at = (CMP_FULL as readonly string[]).indexOf(id);
+  const edge = {
+    ...(at > 0 ? { up: (sec: string) => setLayout((l) => moveCmpSection(l, sec, -1, present)) } : {}),
+    ...(at >= 0 && at < CMP_FULL.length - 1 ? { down: (sec: string) => setLayout((l) => moveCmpSection(l, sec, 1, present)) } : {}),
+  };
+  const overNote = editable && over ? <p data-edit-ui className="no-print bc-opt-over">This page runs over one sheet. Move or remove a section{one ? ', or a few rows of What’s included,' : ''} to keep it on one page.</p> : null;
+  if (!one) {
+    const mine = present.filter((x) => cmpPageOf(layout, x) === id).map((x) => fullSections[x]);
+    const head =
+      id === 'cmp-1' ? top : id === 'cmp-2' ? (
+        <>
+          <p className="bc-eyebrow"><T k={k('p2.eyebrow')} d={pilot ? 'Pricing after the pilot' : 'Pricing'} /></p>
+          <h1 className="bc-h1 bc-opt-h1"><T k={k('p2.title')} d="The line items behind each option" /></h1>
+        </>
+      ) : (
+        <>
+          <p className="bc-eyebrow"><T k={k('p3.eyebrow')} d="Comparing the options" /></p>
+          <h1 className="bc-h1 bc-opt-h1"><T k={k('p3.title')} d="What each option costs over the same {years} years" v={{ years: String(COMPARE_YEARS) }} /></h1>
+        </>
+      );
     return (
-      <div className="bc-op bc-opt">
-        <p className="bc-eyebrow"><T k={k('p2.eyebrow')} d={pilot ? 'Pricing after the pilot' : 'Pricing'} /></p>
-        <h1 className="bc-h1 bc-opt-h1"><T k={k('p2.title')} d="The line items behind each option" /></h1>
+      <div ref={root} className={`bc-op bc-opt ${pilot ? 'bc-op-withpilot' : ''}`}>
+        {head}
         {hint}
-        <Blocks page={id}>
-          <B id="pricing" label="Line items">
-            <div className="bc-opt-gap" />
-            {pricingTables}
-            <p className="bc-op-fn"><T k={k('p2.fn')} d="Subscription: the equipment stays Teton's, billed after the pilot. Purchase: title passes at installation, with software and services each month for the ownership period." /></p>
-          </B>
+        {overNote}
+        <Blocks page={id} edge={edge}>
+          {mine}
         </Blocks>
       </div>
     );
-  if (id === 'cmp-3')
-    return (
-      <div className="bc-op bc-opt">
-        <p className="bc-eyebrow"><T k={k('p3.eyebrow')} d="Comparing the options" /></p>
-        <h1 className="bc-h1 bc-opt-h1"><T k={k('p3.title')} d="What each option costs over the same {years} years" v={{ years: String(COMPARE_YEARS) }} /></h1>
-        {hint}
-        <Blocks page={id}>
-          {glance}
-          {years}
-          {select}
-          {fine}
-        </Blocks>
-      </div>
-    );
+  }
   // Page 1 of the full version, or the one page.
   return (
     <div ref={root} className={`bc-op bc-opt ${one ? 'bc-op-dense' : ''} ${one && (layout.bcCmpInclOne || layout.bcCmpSelect) ? 'bc-opt-tight' : ''} ${pilot ? 'bc-op-withpilot' : ''}`}>
       {top}
       {hint}
-      {one && editable && over && <p data-edit-ui className="no-print bc-opt-over">This page runs over one sheet. Remove a section or a few rows of What’s included to keep it on one page.</p>}
+      {overNote}
       <Blocks page={id}>
         {scope}
         {installed}

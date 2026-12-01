@@ -216,7 +216,13 @@ function B(_props: BProps): null {
  * The sections of one page, in the order the rep chose (new sections go after the saved ones, in their
  * default order). Hover a section for ↑ / ↓ to move it within the page.
  */
-function Blocks({ page, children }: { page: string; children: React.ReactNode }) {
+/** At the first or last section of a page: carry it onto the page before or after (pages that share their sections). */
+export interface BlocksEdge {
+  up?: (id: string) => void;
+  down?: (id: string) => void;
+}
+
+function Blocks({ page, children, edge }: { page: string; children: React.ReactNode; edge?: BlocksEdge }) {
   const { editable, layout, setLayout, set, edits } = useProposalText();
   const slot = useContext(CommentPageContext);
   const comments = useComments();
@@ -298,7 +304,8 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
   const move = (id: string, dir: -1 | 1) => {
     const i = order.indexOf(id);
     const j = i + dir;
-    if (j < 0 || j >= order.length) return;
+    if (j < 0) return edge?.up?.(id);
+    if (j >= order.length) return edge?.down?.(id);
     const next = [...order];
     [next[i], next[j]] = [next[j], next[i]];
     setLayout((l) => ({ ...l, bcBlocks: { ...(l.bcBlocks ?? {}), [page]: next } }));
@@ -438,10 +445,10 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
                     +
                   </button>
                 )}
-                <button type="button" className={btn} disabled={i === 0} onClick={() => move(id, -1)} aria-label={`Move ${c.props.label} up`} title={`Move ${c.props.label} up`}>
+                <button type="button" className={btn} disabled={i === 0 && !edge?.up} onClick={() => move(id, -1)} aria-label={`Move ${c.props.label} up`} title={`Move ${c.props.label} up`}>
                   ↑
                 </button>
-                <button type="button" className={btn} disabled={i === order.length - 1} onClick={() => move(id, 1)} aria-label={`Move ${c.props.label} down`} title={`Move ${c.props.label} down`}>
+                <button type="button" className={btn} disabled={i === order.length - 1 && !edge?.down} onClick={() => move(id, 1)} aria-label={`Move ${c.props.label} down`} title={`Move ${c.props.label} down`}>
                   ↓
                 </button>
                 <CompactRowsButton className={btn} />
@@ -484,6 +491,8 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
               c={byId.get(selId)!.props}
               index={order.indexOf(selId)}
               count={order.length}
+              canUp={order.indexOf(selId) > 0 || !!edge?.up}
+              canDown={order.indexOf(selId) < order.length - 1 || !!edge?.down}
               gap={page === 'execsum' ? null : gaps[selId] ?? 0}
               el={blockEl(selId)}
               setDisplayEl={setDisplayEl}
@@ -569,7 +578,7 @@ function Blocks({ page, children }: { page: string; children: React.ReactNode })
 }
 
 /** A selected section's options: its display switches, place on the page, comments. */
-function BlockOptions({ c, index, count, gap, el, setDisplayEl, onMove, onGap, comment, list }: { c: BProps; index: number; count: number; gap: number | null; el: HTMLElement | null; setDisplayEl: (e: HTMLElement | null) => void; onMove: (dir: -1 | 1) => void; onGap: (px: number) => void; comment: { page: string; block: string; label: string } | null; list: React.ReactNode }) {
+function BlockOptions({ c, index, count, canUp, canDown, gap, el, setDisplayEl, onMove, onGap, comment, list }: { c: BProps; index: number; count: number; canUp: boolean; canDown: boolean; gap: number | null; el: HTMLElement | null; setDisplayEl: (e: HTMLElement | null) => void; onMove: (dir: -1 | 1) => void; onGap: (px: number) => void; comment: { page: string; block: string; label: string } | null; list: React.ReactNode }) {
   const { layout, setLayout } = useProposalText();
   // Tables in the section (for their row height), and the room left on the page (for more space above).
   const [tables, setTables] = useState<string[]>([]);
@@ -622,8 +631,8 @@ function BlockOptions({ c, index, count, gap, el, setDisplayEl, onMove, onGap, c
       </InspGroup>
       <InspGroup title="Position on the page">
         <InspRow label="Order" sub={`${index + 1} of ${count} sections`}>
-          <button type="button" className={inspIconBtn} disabled={index <= 0} onClick={() => onMove(-1)} aria-label={`Move ${c.label} up`} title="Move up">↑</button>
-          <button type="button" className={inspIconBtn} disabled={index >= count - 1} onClick={() => onMove(1)} aria-label={`Move ${c.label} down`} title="Move down">↓</button>
+          <button type="button" className={inspIconBtn} disabled={!canUp} onClick={() => onMove(-1)} aria-label={`Move ${c.label} up`} title="Move up">↑</button>
+          <button type="button" className={inspIconBtn} disabled={!canDown} onClick={() => onMove(1)} aria-label={`Move ${c.label} down`} title="Move down">↓</button>
         </InspRow>
         {gap != null && (
           <InspRow label="Space above">

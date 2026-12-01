@@ -181,3 +181,50 @@ export function withCmpPages(pages: string[], mode: 'full' | 'one' | null): stri
   }
   return [...rest.slice(0, at), ...ids, ...rest.slice(at)];
 }
+
+/** The full comparison's sections in their standard order, and the page each is on until moved. */
+export const CMP_SECTIONS: Array<{ id: string; page: (typeof CMP_FULL)[number] }> = [
+  { id: 'scope', page: 'cmp-1' },
+  { id: 'installed', page: 'cmp-1' },
+  { id: 'pilot', page: 'cmp-1' },
+  { id: 'included', page: 'cmp-1' },
+  { id: 'pricing', page: 'cmp-2' },
+  { id: 'glance', page: 'cmp-3' },
+  { id: 'years', page: 'cmp-3' },
+  { id: 'select', page: 'cmp-3' },
+  { id: 'fine', page: 'cmp-3' },
+];
+export const cmpPageOf = (l: Pick<ProposalLayout, 'bcCmpPlace'>, id: string) => l.bcCmpPlace?.[id] ?? CMP_SECTIONS.find((x) => x.id === id)?.page ?? 'cmp-1';
+
+/** A page's sections in the order shown: the rep's order for the page, others after the nearest section before them. */
+export function cmpPageOrder(l: Pick<ProposalLayout, 'bcCmpPlace' | 'bcBlocks'>, page: string, present: string[]): string[] {
+  const ids = CMP_SECTIONS.map((x) => x.id).filter((id) => present.includes(id) && cmpPageOf(l, id) === page);
+  const merged = (l.bcBlocks?.[page] ?? []).filter((id) => ids.includes(id));
+  ids.forEach((id, k) => {
+    if (merged.includes(id)) return;
+    let at = 0;
+    for (let j = k - 1; j >= 0; j--) {
+      const i = merged.indexOf(ids[j]);
+      if (i >= 0) {
+        at = i + 1;
+        break;
+      }
+    }
+    merged.splice(at, 0, id);
+  });
+  return merged;
+}
+
+/** Carry a section onto the page before (it goes last there) or after (first there). */
+export function moveCmpSection(l: ProposalLayout, id: string, dir: -1 | 1, present: string[]): ProposalLayout {
+  const from = cmpPageOf(l, id);
+  const to = CMP_FULL[CMP_FULL.indexOf(from) + dir];
+  if (!to) return l;
+  const there = cmpPageOrder(l, to, present).filter((x) => x !== id);
+  const here = cmpPageOrder(l, from, present).filter((x) => x !== id);
+  return {
+    ...l,
+    bcCmpPlace: { ...(l.bcCmpPlace ?? {}), [id]: to },
+    bcBlocks: { ...(l.bcBlocks ?? {}), [from]: here, [to]: dir < 0 ? [...there, id] : [id, ...there] },
+  };
+}
