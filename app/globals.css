@@ -1396,6 +1396,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-doc .bc-op.bc-opt .bc-op-tbl tr.bc-op-pills td { padding: 11px 6px 7px; vertical-align: bottom; }
 .bc-doc .bc-op.bc-opt.bc-op-dense .bc-op-tbl tr.bc-op-pills td { padding: 9px 6px 5px; }
 .bc-doc .bc-op.bc-opt.bc-opt-tight .bc-op-tbl tr.bc-op-pills td { padding: 7px 6px 4px; }
+/* Totals rows: each option's cells keep its column's tint (the label cell stays white), not the one pagers' green row. */
+.bc-doc .bc-opt .bc-op-tbl tr.bc-op-tot td { background: #fff; }
+.bc-doc .bc-opt .bc-op-tbl tr.bc-op-tot td.bc-op-col-rm { background: var(--bc-mint-bg); }
+.bc-doc .bc-opt .bc-op-tbl tr.bc-op-tot td.bc-op-col-ble { background: #F5F8FE; }
+.bc-doc .bc-opt .bc-op-tbl tr.bc-op-tot td.bc-op-col-inov { background: #FEF7F2; }
 /* Moving the option columns (editing only): small arrows beside a pill or a column heading, shown on hover. */
 .bc-opt th:has(> .bc-opt-mv), .bc-opt td:has(> .bc-opt-mv) { position: relative; }
 .bc-opt-mv { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; gap: 2px; opacity: 0; transition: opacity .15s; font-family: Inter, system-ui, sans-serif; }
