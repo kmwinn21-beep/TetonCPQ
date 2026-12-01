@@ -156,7 +156,14 @@ function dayOf(at: string, now: string) {
 
 /** The right panel: Activity (default) and Active rooms, switched with a sliding toggle. */
 export function ActivityPanel({ data, mine, className = '' }: { data: PulseData | null; /** Quote ids the person owns or collaborates on. */ mine: Set<number>; className?: string }) {
-  const [view, setView] = useState<'activity' | 'rooms'>('activity');
+  const [view, setViewState] = useState<'activity' | 'rooms'>('activity');
+  // Until the person picks a view: Activity when there's any, else Active rooms (an empty feed says nothing).
+  const picked = useRef(false);
+  const setView = (v: 'activity' | 'rooms') => ((picked.current = true), setViewState(v));
+  const hasFeed = !!data?.feed.length;
+  useEffect(() => {
+    if (data && !picked.current) setViewState(hasFeed ? 'activity' : 'rooms');
+  }, [data, hasFeed]);
   const [filter, setFilter] = useState<FeedKind | 'all' | 'mine'>('all');
   const [roomFilter, setRoomFilter] = useState<RoomFilter>('all');
   const liveRooms = data?.rooms.filter((r) => r.live).length ?? 0;
