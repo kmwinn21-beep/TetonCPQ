@@ -108,9 +108,7 @@ export function DealTabs({ tab, onTab }: { tab: DealTab; onTab: (t: DealTab) => 
           aria-hidden="true"
           className="absolute top-[5px] bottom-[5px] left-0 rounded-[10px] bg-[#F6F4F0] shadow-[inset_0_0_0_1px_#E4E0D6] transition-[transform,width] duration-300 ease-out motion-reduce:transition-none"
           style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
-        >
-          <span className="absolute left-4 right-4 -bottom-[5px] h-[3px] rounded-t-[3px] bg-teton-ink" />
-        </span>
+        />
       )}
       {tabs.map((t) => {
         const on = t.id === tab;

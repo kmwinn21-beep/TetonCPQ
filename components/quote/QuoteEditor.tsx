@@ -40,7 +40,7 @@ import { DealDetailsPanel } from './DealDetailsPanel';
 import type { DealAccess } from '@/lib/data/access';
 import { CaseSetupSection, CfoSection, ClientSection, MetricsSection, PricingSection, ScheduleSection, ValuationSection } from './sections';
 import { revealInvalidSections, SectionsProvider, useSections } from '@/components/form/SectionsContext';
-import { Collapse, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
+import { Collapse, PaneVisibleContext, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
 import { canAutoFocus } from '@/lib/client/focus';
 import { DealRoomTile } from './DealLinkButtons';
 import { DealTabs, ReadinessPanel, TAB_SECTIONS, tabOfSection, type DealTab } from './DealNavigator';
@@ -76,6 +76,7 @@ function TabPane({ id, tab, fixed = false, group, children }: { id: DealTab; tab
   const ids = TAB_SECTIONS[id];
   const allOpen = ids.every((i) => sections.isOpen(i));
   return (
+    <PaneVisibleContext.Provider value={id === tab}>
     <div role="tabpanel" id={`tabpanel-${id}`} aria-labelledby={`tab-${id}`} hidden={id !== tab} className="tab-pane-in space-y-4">
       {!fixed && (
         <div className="max-sm:hidden flex justify-end -mt-1 -mb-2">
@@ -94,6 +95,7 @@ function TabPane({ id, tab, fixed = false, group, children }: { id: DealTab; tab
         children
       )}
     </div>
+    </PaneVisibleContext.Provider>
   );
 }
 
@@ -163,6 +165,18 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
     mq.addEventListener('change', on);
     return () => mq.removeEventListener('change', on);
   }, []);
+  // The community drawer: full height at the right of the window, its left edge in line with the Scope card.
+  const [drawerLeft, setDrawerLeft] = useState<number | null>(null);
+  useEffect(() => {
+    if (!railActive) return;
+    const measure = () => {
+      const sc = document.querySelector('[data-card="scope"]');
+      setDrawerLeft(sc ? Math.round(sc.getBoundingClientRect().left) : null);
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [railActive]);
   const railSlot = useMemo<RailSlot>(() => ({ el: railBeside ? railEl : null, setActive: setRailActive }), [railBeside, railEl]);
   const methods = useForm<QuoteDraft>({ defaultValues: initial.draft, mode: 'onChange' });
   const { control, getValues, register, trigger, formState } = methods;
@@ -629,10 +643,9 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             </TabPane>
           </div>
 
-          <aside className="space-y-4 min-w-0">
+          <aside className={`space-y-4 min-w-0 ${TAB_SECTIONS[tab].length > 1 ? 'xl:pt-8' : ''}`}>
             {/* The Communities editor panel renders here on wide screens, in place of the results. */}
-            <div ref={setRailEl} className={railActive && railBeside ? '' : 'hidden'} />
-            <div className={railActive && railBeside ? 'hidden' : 'space-y-4 rail-back'}>
+            <div className="space-y-4">
               {signing.data?.request?.status === 'completed' && (
                 <div className="hidden xl:block">
                   <SignedAgreementCard sg={signing} quoteId={initial.quoteId} />
@@ -680,6 +693,13 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
           </aside>
         </div>
       </form>
+      {railBeside && (
+        <div
+          ref={setRailEl}
+          className={`fixed inset-y-0 right-0 z-40 pointer-events-none ${railActive ? '' : 'invisible'}`}
+          style={{ left: drawerLeft ?? undefined, width: drawerLeft == null ? 480 : undefined }}
+        />
+      )}
       <ApproveScopeDialog open={approveOpen} onClose={() => setApproveOpen(false)} quoteId={initial.quoteId} draft={normalizeDraft(values)} saved={saveState === 'saved'} onDone={() => void stage.reload()} />
       </InputCommentsProvider>
       {/* After scoping: save it as a version so the proposal includes it. */}

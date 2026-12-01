@@ -6,7 +6,7 @@
  * over the products table) and Scope (the summary and whether it's certified). Under them, a thin stage row with the
  * next step; Details opens the full stage stepper.
  */
-import { useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import type { PriceBook } from '@/lib/pricing/catalog';
@@ -18,6 +18,7 @@ import { useAccess } from './AccessContext';
 import { useFloorPlans } from './FloorPlans';
 import { openPanel } from './panelNav';
 import { openShare } from './DealLinkButtons';
+import { usePersistedOpen } from '@/components/Sidebar';
 import type { StageData } from './DealStages';
 
 /** Sent when the deal details are saved (the Deal panel), and to ask the panel to start editing. */
@@ -28,6 +29,38 @@ const usd0 = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
 const short = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd0(n));
 const initials = (s: string) => s.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '—';
+
+/** The three cards open and close together (closed by default, remembered per browser). */
+const CardsOpen = createContext<{ open: boolean; toggle: () => void }>({ open: true, toggle: () => {} });
+
+/** The chevron at the right of each card's title row: opens or closes all three. */
+function CardsToggle() {
+  const { open, toggle } = useContext(CardsOpen);
+  return (
+    <button
+      type="button"
+      onClick={toggle}
+      aria-expanded={open}
+      aria-label={open ? 'Collapse the deal cards' : 'Expand the deal cards'}
+      title={open ? 'Collapse the cards' : 'Expand the cards'}
+      className="-mr-1 grid h-6 w-6 flex-none place-items-center rounded-md text-[#8A919C] hover:bg-[#F1EEE8] hover:text-teton-ink"
+    >
+      <svg className={`h-3.5 w-3.5 transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+        <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+      </svg>
+    </button>
+  );
+}
+
+/** A card's contents under its title row. */
+function CardBody({ children }: { children: React.ReactNode }) {
+  const { open } = useContext(CardsOpen);
+  return (
+    <Collapse open={open} className="flex-1">
+      <div className="flex h-full flex-col">{children}</div>
+    </Collapse>
+  );
+}
 
 const card = 'flex min-w-0 flex-col rounded-2xl border border-[#ECE8DF] bg-white px-4 py-3.5 transition-shadow duration-200 hover:shadow-[0_6px_18px_rgba(21,24,29,.07)] motion-reduce:transition-none';
 const eyebrow = 'flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
@@ -79,7 +112,10 @@ function DealDetailsCard({ quoteId, name, tiles }: { quoteId: number; name: stri
             Edit
           </button>
         )}
+        {!acc.inputs && <span className="ml-auto" />}
+        <CardsToggle />
       </div>
+      <CardBody>
       <div className="mt-2.5 flex items-center gap-3">
         <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-[#E9F0FC] text-[14px] font-extrabold text-[#24589A]" aria-hidden="true">{initials(name)}</span>
         <div className="min-w-0">
@@ -143,6 +179,7 @@ function DealDetailsCard({ quoteId, name, tiles }: { quoteId: number; name: stri
           </button>
         </div>
       )}
+      </CardBody>
     </section>
   );
 }
@@ -182,7 +219,9 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
         <button type="button" className={linkBtn} onClick={onPricing}>
           Pricing →
         </button>
+        <CardsToggle />
       </div>
+      <CardBody>
       {f ? (
         <>
           <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -242,6 +281,7 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
       ) : (
         <p className="mt-3 text-[12.5px] text-[#8A919C]">The figures will show once the deal’s inputs are complete.</p>
       )}
+      </CardBody>
     </section>
   );
 }
@@ -262,13 +302,15 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
     </div>
   );
   return (
-    <section className={card} aria-label="Scope">
+    <section className={card} aria-label="Scope" data-card="scope">
       <div className={eyebrow}>
         <span className={`${icon} bg-[#E3F4EA] text-[#2f9e62]`} aria-hidden="true">⌗</span>Scope
         <button type="button" className={linkBtn} onClick={openScope}>
           Floor plans →
         </button>
+        <CardsToggle />
       </div>
+      <CardBody>
       {!started ? (
         <div className="mt-2.5 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#E4C98F] bg-[repeating-linear-gradient(135deg,#FFFBF2_0_10px,#FFF7E8_10px_20px)] px-3.5 py-4 text-center text-[12.5px] text-[#7A4B00]">
           <span className="grid h-9 w-9 place-items-center rounded-xl border border-[#F3DFB3] bg-white text-[17px]" aria-hidden="true">🗺</span>
@@ -322,6 +364,7 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
           )}
         </>
       )}
+      </CardBody>
     </section>
   );
 }
@@ -397,11 +440,15 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
 }
 
 export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, tiles }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; tiles: React.ReactNode }) {
+  const [open, setOpen] = usePersistedOpen('teton.dealCards.open', false);
+  const ctx = useMemo(() => ({ open, toggle: () => setOpen(!open) }), [open, setOpen]);
   return (
+    <CardsOpen.Provider value={ctx}>
     <div className="grid gap-3 max-md:-mx-4 max-md:flex max-md:items-start max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&>section]:w-[88%] max-md:[&>section]:flex-none max-md:[&>section]:snap-start md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
       <DealDetailsCard quoteId={quoteId} name={name} tiles={tiles} />
       <ProductsCard draft={draft} book={book} onPricing={onPricing} />
       <ScopeCard draft={draft} stage={stage} canApprove={canApprove} onApprove={onApprove} />
     </div>
+    </CardsOpen.Provider>
   );
 }

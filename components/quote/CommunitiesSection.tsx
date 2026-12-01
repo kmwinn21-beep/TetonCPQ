@@ -15,7 +15,7 @@ import { bedMix, communityChips, communityIsValid, MIXED, sharedValue, sortedInd
 import { monthLabel } from '@/lib/quote/toModelInputs';
 import { fitCommunity } from '@/lib/quote/products';
 import { count, pct } from '@/lib/format';
-import { ReadOnlyContext, Section } from '@/components/form/fields';
+import { PaneVisibleContext, ReadOnlyContext, Section, SectionFixedContext } from '@/components/form/fields';
 import type { SectionProps } from './sections';
 import { PasteDialog } from './PasteDialog';
 import { FloorPlanPill } from './FloorPlans';
@@ -85,7 +85,11 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
   // Where the details panel goes: the editor's right rail on wide screens, beside the list when the
   // section has room, otherwise a bottom sheet (phones).
   const rail = useRailSlot();
-  const sectionOpen = useSections().isOpen('communities');
+  const fixedSection = useContext(SectionFixedContext);
+  const paneVisible = useContext(PaneVisibleContext);
+  const openState = useSections().isOpen('communities');
+  // In an always-open tab, the drawer shows while the tab does.
+  const sectionOpen = fixedSection ? paneVisible : openState;
   const mode: 'rail' | 'split' | 'sheet' = rail.el ? 'rail' : wide ? 'split' : 'sheet';
 
   const start = inputs?.schedule.startDate;
@@ -318,6 +322,13 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
     const t = setTimeout(() => setRailShown(false), 200);
     return () => clearTimeout(t);
   }, [railActive]);
+  // Esc closes the drawer.
+  useEffect(() => {
+    if (!railActive) return;
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role="dialog"]') && setOpenKey(null);
+    document.addEventListener('keydown', esc);
+    return () => document.removeEventListener('keydown', esc);
+  }, [railActive]);
   const { setActive } = rail;
   useEffect(() => {
     setActive(railActive || railShown);
@@ -487,7 +498,11 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
         {mode === 'split' && <aside className="p-4 min-w-0" aria-label="Community details"><div className="sticky top-4">{panelContent}</div></aside>}
         {(railActive || railShown) && rail.el &&
           createPortal(
-            <div aria-label="Community details" role="region" className={`card p-4 ${railActive ? 'drawer-in' : 'drawer-out'}`}>
+            <div
+              aria-label="Community details"
+              role="region"
+              className={`pointer-events-auto h-full overflow-y-auto overscroll-contain rounded-l-2xl border-l border-[#ECE8DF] bg-white p-5 shadow-[-12px_0_32px_rgba(21,24,29,.12)] ${railActive ? 'drawer-in' : 'drawer-out'}`}
+            >
               {railActive ? panelContent : lastPanel.current}
             </div>,
             rail.el,

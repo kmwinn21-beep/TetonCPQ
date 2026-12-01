@@ -248,6 +248,8 @@ export function SheetOrCollapse({ open, onClose, id, title, subtitle, headerExtr
 
 /** Sections inside are always open: no chevron, nothing to collapse (the deal page's single-section tabs). */
 export const SectionFixedContext = createContext(false);
+/** False while the section's tab isn't the one showing (always-open sections use it in place of open/closed). */
+export const PaneVisibleContext = createContext(true);
 
 export function Section({
   id,
