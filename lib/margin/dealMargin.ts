@@ -120,7 +120,8 @@ export function communityMargin(d: CommunityDeal, k: Costs): CommunityMargin {
     ? (() => {
         const sunk = upfront + runningMonthly * L;
         const removal = labour * k.removal;
-        const kept = (d.oneTimeMonth < d.firstPostPilotMonth ? d.oneTime : 0) + months.filter((m) => m < d.firstPostPilotMonth).reduce((s, m) => s + d.revenueByMonth[m], 0);
+        // One-time fees are owed by the end of the pilot (billed then at pilot sites), so they're kept either way.
+        const kept = (d.oneTimeMonth <= d.firstPostPilotMonth ? d.oneTime : 0) + months.filter((m) => m < d.firstPostPilotMonth).reduce((s, m) => s + d.revenueByMonth[m], 0);
         const reusable = d.customerOwnsHardware ? 0 : (computeHw + sensorHw) * k.hwReusable;
         return { sunk, removal, kept, reusable, net: kept + reusable - sunk - removal };
       })()

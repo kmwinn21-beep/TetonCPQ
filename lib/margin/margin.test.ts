@@ -44,6 +44,8 @@ describe('deal margin (the Cost analysis formulas)', () => {
     expect(c.cost).toBeCloseTo(12250 + 100 * 39 + 5500 * 0.1, 6);
     // Ends in the pilot: sunk = upfront + 3 months running; fees kept = one-time + 3 months; half the hardware back.
     expect(c.exit).toEqual({ sunk: 12550, removal: 1750, kept: 5000, reusable: 2750, net: 5000 + 2750 - 12550 - 1750 });
+    // One-time fees billed at the end of the pilot (pilot sites) are still kept: the workbook's one-time fees + first invoice.
+    expect(communityMargin(deal({ oneTimeMonth: 4 }), K).exit?.kept).toBe(5000);
     // Target rates: 10×200 + 5×50.
     expect(c.target.labour).toBe(2250);
     expect(c.target.recoup).toBeCloseTo((10250 - 1250) / 900, 6);
