@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Proposal options — 2×2 scenarios (v1)</title>
+<style>
+:root{--cream:#FBF8F3;--ink:#16181D;--body:#3A3F47;--muted:#6E737B;--line:#ECE7DF;--line2:#F1EEE7;--coral:#E0573A;--green:#2f9e62;--blue:#2F78C8;--violet:#5B48B8}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E7E2;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.lbl{max-width:1180px;margin:30px auto 12px;padding:0 20px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E}
+.pages{display:flex;flex-wrap:wrap;justify-content:center;gap:26px;padding:0 20px}
+.pg{width:8.5in;min-height:11in;background:var(--cream);box-shadow:0 4px 18px rgba(0,0,0,.12);padding:.55in .6in .45in;display:flex;flex-direction:column;position:relative}
+.ph{display:flex;justify-content:space-between;align-items:center;margin-bottom:26px}
+.logo{font-weight:800;font-size:17px;display:flex;align-items:center;gap:6px}.logo i{width:16px;height:16px;border-radius:99px;background:var(--ink);display:inline-block}
+.crumb{font-size:9.5px;letter-spacing:2.5px;font-weight:700;color:var(--muted);text-transform:uppercase}
+.eb{font-size:10px;letter-spacing:3px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:0 0 8px}
+.eb.g{color:var(--muted);margin:20px 0 8px}
+h1{font-size:28px;line-height:1.12;margin:0 0 10px;letter-spacing:-.4px}
+.lede{font-size:12.5px;color:var(--body);margin:0 0 4px;max-width:6.4in}
+.pf{margin-top:auto;display:flex;justify-content:space-between;font-size:9px;color:var(--muted);letter-spacing:.6px;padding-top:14px}
+/* 2×2 matrix */
+.mx{display:grid;grid-template-columns:1.05in 1fr 1fr;gap:10px;margin-top:18px}
+.mx .hd{font-size:9.5px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:var(--muted);align-self:end;padding:0 4px 2px}
+.mx .hd b{display:block;font-size:13px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.mx .rh{font-weight:800;font-size:13px;align-self:center;line-height:1.25}
+.mx .rh small{display:block;font-weight:500;font-size:10.5px;color:var(--muted)}
+.opt{border-radius:14px;padding:14px 15px;background:#fff;border:1px solid var(--line);position:relative}
+.opt.rec{border:2px solid var(--coral)}
+.opt .tag{position:absolute;top:-9px;left:12px;background:var(--coral);color:#fff;font-size:8.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;border-radius:99px;padding:2px 8px}
+.opt .k{font-size:9px;letter-spacing:1.6px;font-weight:800;text-transform:uppercase;color:var(--muted)}
+.opt .big{font-size:24px;font-weight:800;letter-spacing:-.5px;line-height:1.1;margin-top:2px}
+.opt .big small{font-size:11px;font-weight:600;color:var(--muted);letter-spacing:0}
+.opt .rows{margin-top:9px;border-top:1px solid var(--line2);padding-top:7px;font-size:11px}
+.opt .rows div{display:flex;justify-content:space-between;padding:1.5px 0;color:var(--body)}
+.opt .rows b{color:var(--ink);font-variant-numeric:tabular-nums}
+.opt .rows .t{border-top:1px solid var(--line2);margin-top:4px;padding-top:5px;font-weight:700;color:var(--ink)}
+.opt.dark{background:#16181D;border-color:#16181D;color:#fff}.opt.dark .k,.opt.dark .big small,.opt.dark .rows div{color:#B9BEC6}.opt.dark .rows b{color:#fff}.opt.dark .rows{border-color:#2B2E35}.opt.dark .rows .t{border-color:#2B2E35;color:#fff}
+.note{font-size:10px;color:var(--muted);margin-top:10px}
+.cards4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.dk{background:#16181D;color:#fff;border-radius:12px;padding:12px}
+.dk b{display:block;font-size:22px;font-weight:800;letter-spacing:-.4px}.dk b.g{color:#7ED6A0}.dk b.c{color:#FF8A6B}.dk b.v{color:#B8A9FF}
+.dk span{font-size:10px;color:#B9BEC6;line-height:1.3;display:block;margin-top:2px}
+.dk em{font-style:normal;font-size:8.5px;letter-spacing:1.5px;font-weight:800;color:#8A919C;text-transform:uppercase}
+/* side by side product page */
+.pair{display:grid;grid-template-columns:1fr 34px 1fr;gap:8px;align-items:stretch;margin-top:14px}
+.pc{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px}
+.pc .price{font-size:34px;font-weight:800;letter-spacing:-.8px;line-height:1}
+.pc .price small{font-size:12px;font-weight:600;color:var(--muted);letter-spacing:0}
+.pc .nm{font-size:9.5px;letter-spacing:2px;font-weight:800;text-transform:uppercase;color:var(--muted);margin:6px 0 10px}
+.pc table{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums}
+.pc td{padding:4px 0;border-bottom:1px solid var(--line2)}.pc td.r{text-align:right;font-weight:700}
+.pc tr.t td{border-top:1.5px solid var(--ink);border-bottom:0;font-weight:800}
+.pc ul{margin:10px 0 0;padding-left:16px;font-size:10.5px;color:var(--body)}.pc li{margin:3px 0}
+.plus{display:grid;place-items:center;font-size:22px;font-weight:300;color:var(--muted);text-align:center}
+.plus small{display:block;font-size:9px;color:var(--coral);font-weight:700;line-height:1.2;margin-top:4px}
+/* comparison table */
+.cmp{width:100%;border-collapse:collapse;font-size:11px;font-variant-numeric:tabular-nums;background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;margin-top:10px}
+.cmp th{font-size:8.5px;letter-spacing:1.3px;text-transform:uppercase;color:var(--muted);font-weight:800;padding:9px 10px;text-align:right;border-bottom:1px solid var(--line);vertical-align:bottom}
+.cmp th:first-child{text-align:left}
+.cmp th span{display:block;font-size:10.5px;letter-spacing:0;text-transform:none;color:var(--ink)}
+.cmp td{padding:7px 10px;border-bottom:1px solid var(--line2);text-align:right}
+.cmp td:first-child{text-align:left;color:var(--body)}
+.cmp tr.sec td{background:var(--cream);font-size:8.5px;letter-spacing:1.5px;font-weight:800;color:var(--muted);text-transform:uppercase;text-align:left}
+.cmp tr.t td{border-top:2px solid var(--ink);font-weight:800;font-size:12px;color:var(--ink)}
+.cmp .rec{background:#FDF1EC}
+.bars{margin-top:12px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.bar{display:grid;grid-template-columns:1.9in 1fr 70px;gap:10px;align-items:center;font-size:10.5px;margin:6px 0}
+.bar .tr{height:14px;background:#F1EEE7;border-radius:99px;overflow:hidden;display:flex}
+.bar .tr i{display:block;height:100%}
+.bar b{text-align:right;font-variant-numeric:tabular-nums}
+.leg{display:flex;gap:14px;font-size:9.5px;color:var(--muted);margin-top:6px}.leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin-top:6px}
+.two ul{margin:0;padding-left:16px;font-size:11px;color:var(--body)}.two li{margin:4px 0}
+.choose{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-top:8px}
+.ch{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 10px;font-size:11px;display:flex;gap:8px;align-items:center}
+.ch i{width:14px;height:14px;border:1.5px solid #9AA0A8;border-radius:4px;flex:none}
+/* system panels */
+.sys{max-width:1180px;margin:0 auto;padding:0 20px;display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.app{background:#fff;border:1px solid #E4E4E7;border-radius:14px;padding:16px 18px;font-size:12.5px}
+.app h3{margin:0 0 4px;font-size:14px}.app p.s{margin:0 0 12px;color:#71717A;font-size:12px}
+.app .q{font-size:10px;letter-spacing:1.4px;font-weight:700;text-transform:uppercase;color:#8A919C;margin:12px 0 6px}
+.seg{display:inline-flex;background:#F0EEE9;border-radius:10px;padding:3px;gap:2px}
+.seg span{padding:5px 12px;border-radius:8px;font-size:12px;color:#52525B}
+.seg span.on{background:#fff;color:#18181B;font-weight:700;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.grid2x2{display:grid;grid-template-columns:120px 1fr 1fr;gap:6px;margin-top:6px;font-size:12px}
+.grid2x2 .h{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:#8A919C;font-weight:700;align-self:end}
+.cell{border:1px solid #E4E0D6;border-radius:10px;padding:8px 10px;display:flex;align-items:center;gap:8px;background:#FBFAF7}
+.cell.on{border-color:#18181B;background:#fff}
+.cb{width:16px;height:16px;border-radius:4px;border:1.5px solid #9AA0A8;display:grid;place-items:center;font-size:11px;color:#fff;flex:none}
+.cell.on .cb{background:#18181B;border-color:#18181B}
+.cell small{display:block;color:#71717A;font-size:11px}
+.star{margin-left:auto;font-size:11px;font-weight:700;color:var(--coral)}
+.pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;background:#E9F0FC;color:#24589A}
+.flow{max-width:1180px;margin:18px auto 0;padding:0 20px}
+.flow ol{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;list-style:none;padding:0;margin:0;counter-reset:s}
+.flow li{background:#fff;border:1px solid #E4E4E7;border-radius:12px;padding:12px;font-size:12px;counter-increment:s}
+.flow li:before{content:counter(s);display:inline-grid;place-items:center;width:20px;height:20px;border-radius:99px;background:#18181B;color:#fff;font-size:11px;font-weight:700;margin-bottom:6px}
+.flow li b{display:block;margin-bottom:3px}
+.notes{max-width:1140px;margin:22px auto 40px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 20px;font-size:13px}
+.notes li{margin:5px 0}
+@media (max-width:900px){.sys{grid-template-columns:1fr}.flow ol{grid-template-columns:1fr 1fr}}
+</style></head><body>
+
+<p class="lbl">Deliverables · the proposal with four options (Masonicare, 22 memory care beds; purchase figures from the price book, illustrative)</p>
+<div class="pages">
+
+<!-- PAGE: options at a glance -->
+<section class="pg">
+  <div class="ph"><span class="logo"><i></i>Teton</span><span class="crumb">Your options</span></div>
+  <p class="eb">The proposal in one page</p>
+  <h1>Four ways to start: with or without E-Call, as a subscription or a purchase</h1>
+  <p class="lede">Every option starts with the same free three-month pilot in your 22 memory care rooms. Choose the products, then how you'd like to pay for them.</p>
+  <div class="cards4">
+    <div class="dk"><em>Pilot</em><b class="g">$0</b><span>three months, installation included</span></div>
+    <div class="dk"><em>Scope</em><b>22</b><span>memory care rooms, one resident each</span></div>
+    <div class="dk"><em>Lowest monthly</em><b class="c">$220</b><span>purchase, after the pilot</span></div>
+    <div class="dk"><em>Nothing upfront</em><b class="v">$2,178</b><span>subscription, per month after the pilot</span></div>
+  </div>
+  <div class="mx">
+    <span></span>
+    <div class="hd">Subscription <b>Monthly service, nothing upfront</b></div>
+    <div class="hd">Equipment purchase <b>Buy the equipment, small monthly fee</b></div>
+    <div class="rh">Teton One<small>Resident monitoring</small></div>
+    <div class="opt rec"><span class="tag">Recommended</span><span class="k">Per bed per month</span><div class="big">$99 <small>/ bed / mo</small></div>
+      <div class="rows"><div>Upfront<b>$0</b></div><div>Per month, 22 beds<b>$2,178</b></div><div class="t">Over 4 years<b>$98,010</b></div></div></div>
+    <div class="opt"><span class="k">Upfront, then per month</span><div class="big">$100,540 <small>once</small></div>
+      <div class="rows"><div>Base package, 22 beds<b>$4,570 / bed</b></div><div>Software, per month<b>$220</b></div><div class="t">Over 4 years<b>$110,440</b></div></div></div>
+    <div class="rh">Teton One + E-Call<small>Monitoring and a resident call system</small></div>
+    <div class="opt"><span class="k">Per bed per month</span><div class="big">$109 <small>/ bed / mo</small></div>
+      <div class="rows"><div>Upfront<b>$0</b></div><div>Per month, 22 beds<b>$2,398</b></div><div class="t">Over 4 years<b>$107,910</b></div></div></div>
+    <div class="opt"><span class="k">Upfront, then per month</span><div class="big">$116,600 <small>once</small></div>
+      <div class="rows"><div>Base + E-Call, 22 beds<b>$5,300 / bed</b></div><div>Software, per month<b>$220</b></div><div class="t">Over 4 years<b>$126,500</b></div></div></div>
+  </div>
+  <p class="note">"Over 4 years" is the pilot plus 45 months, so subscription and purchase compare over the same period (the purchase's ownership period). Purchase E-Call devices renew after four years at $480 per bed.</p>
+  <div class="pf"><span>TETON.AI</span><span>Indicative pricing, 30 November 2026 · 02</span></div>
+</section>
+
+<!-- PAGE: subscription, with or without E-Call -->
+<section class="pg">
+  <div class="ph"><span class="logo"><i></i>Teton</span><span class="crumb">Option A · Subscription</span></div>
+  <p class="eb">After the pilot · subscription</p>
+  <h1>One monthly price per bed, with or without E-Call</h1>
+  <p class="lede">Everything is a monthly service. The equipment stays Teton's and is included; nothing is due upfront.</p>
+  <div class="pair">
+    <div class="pc"><div class="price">$99 <small>per bed per month</small></div><div class="nm">Teton One</div>
+      <table><tr><td>Per month, 22 beds</td><td class="r">$2,178</td></tr><tr><td>Per quarter</td><td class="r">$6,534</td></tr><tr class="t"><td>Over the 36-month term</td><td class="r">$78,408</td></tr></table>
+      <ul><li>Fall detection and alerts, day and night, in every room.</li><li>The Teton One platform and staff app.</li><li>One sensor and one compute unit per room, on lease.</li><li>Support, customer success and software updates.</li></ul></div>
+    <div class="plus">+<small>$10<br>per bed<br>per month</small></div>
+    <div class="pc"><div class="price">$109 <small>per bed per month</small></div><div class="nm">Teton One with E-Call</div>
+      <table><tr><td>Per month, 22 beds</td><td class="r">$2,398</td></tr><tr><td>Per quarter</td><td class="r">$7,194</td></tr><tr class="t"><td>Over the 36-month term</td><td class="r">$86,328</td></tr></table>
+      <ul><li>Everything in Teton One.</li><li>A resident call system on the same platform and app.</li><li>Two devices per bed: one wearable, one wall-mounted.</li><li>Network, installation, training and device monitoring.</li></ul></div>
+  </div>
+  <p class="eb g">The pilot, either way</p>
+  <table class="cmp"><tr><th>During the pilot</th><th>Quantity</th><th>Rate</th><th>Value</th><th>You pay</th></tr>
+    <tr><td>Installation, one sensor and one compute unit per bed</td><td>22</td><td>$400 per bed</td><td>$8,800</td><td>$0</td></tr>
+    <tr><td>Teton One, three months</td><td>22</td><td>$99 / bed / mo</td><td>$6,534</td><td>$0</td></tr>
+    <tr><td>E-Call, three months, if included</td><td>22</td><td>$10 / bed / mo</td><td>$660</td><td>$0</td></tr>
+    <tr class="t"><td>Provided during the pilot, with E-Call</td><td></td><td></td><td>$15,994</td><td>$0</td></tr></table>
+  <div class="pf"><span>TETON.AI</span><span>Indicative pricing, 30 November 2026 · 03</span></div>
+</section>
+
+<!-- PAGE: purchase, with or without E-Call -->
+<section class="pg">
+  <div class="ph"><span class="logo"><i></i>Teton</span><span class="crumb">Option B · Equipment purchase</span></div>
+  <p class="eb">After the pilot · equipment purchase</p>
+  <h1>Buy the equipment once, then a small monthly fee</h1>
+  <p class="lede">Title passes at installation. The base package includes the sensor and compute unit, installed; software and services are billed per bed per month for the four-year ownership period.</p>
+  <div class="pair">
+    <div class="pc"><div class="price">$4,570 <small>per bed, once</small></div><div class="nm">Teton One · base package</div>
+      <table><tr><td>Base package, 22 beds</td><td class="r">$100,540</td></tr><tr><td>Software and services, per month</td><td class="r">$220</td></tr><tr class="t"><td>Over 4 years</td><td class="r">$110,440</td></tr></table>
+      <ul><li>Edge unit and sensor, installed, in each room.</li><li>No separate installation charge and no license fee.</li><li>$10 per bed per month for software and services (or $480 per bed upfront).</li></ul></div>
+    <div class="plus">+<small>$730<br>per bed<br>once</small></div>
+    <div class="pc"><div class="price">$5,300 <small>per bed, once</small></div><div class="nm">Teton One + E-Call · base package</div>
+      <table><tr><td>Base package + E-Call, 22 beds</td><td class="r">$116,600</td></tr><tr><td>Software and services, per month</td><td class="r">$220</td></tr><tr class="t"><td>Over 4 years</td><td class="r">$126,500</td></tr></table>
+      <ul><li>Everything in the base package.</li><li>A wearable and a wall-mounted E-Call device per bed.</li><li>E-Call devices renew after four years, $480 per bed.</li></ul></div>
+  </div>
+  <p class="eb g">Paying for software upfront instead</p>
+  <table class="cmp"><tr><th>Software and services</th><th><span>Teton One</span></th><th><span>Teton One + E-Call</span></th></tr>
+    <tr><td>Monthly: $10 per bed, 45 months after the pilot</td><td>$9,900</td><td>$9,900</td></tr>
+    <tr><td>Upfront: $480 per bed, covers the four years</td><td>$10,560</td><td>$10,560</td></tr></table>
+  <div class="pf"><span>TETON.AI</span><span>Indicative pricing, 30 November 2026 · 04</span></div>
+</section>
+
+<!-- PAGE: comparison -->
+<section class="pg">
+  <div class="ph"><span class="logo"><i></i>Teton</span><span class="crumb">Comparing the options</span></div>
+  <p class="eb">Side by side</p>
+  <h1>What each option costs over the same four years</h1>
+  <table class="cmp">
+    <tr><th></th><th class="rec"><span>Subscription</span>Teton One</th><th><span>Subscription</span>+ E-Call</th><th><span>Purchase</span>Teton One</th><th><span>Purchase</span>+ E-Call</th></tr>
+    <tr class="sec"><td colspan="5">At signing</td></tr>
+    <tr><td>Pilot, three months</td><td class="rec">$0</td><td>$0</td><td>$0</td><td>$0</td></tr>
+    <tr><td>Due at installation</td><td class="rec">$0</td><td>$0</td><td>$100,540</td><td>$116,600</td></tr>
+    <tr class="sec"><td colspan="5">After the pilot</td></tr>
+    <tr><td>Per month, 22 beds</td><td class="rec">$2,178</td><td>$2,398</td><td>$220</td><td>$220</td></tr>
+    <tr><td>Per bed per month</td><td class="rec">$99</td><td>$109</td><td>$10</td><td>$10</td></tr>
+    <tr class="t"><td>Over 4 years</td><td class="rec">$98,010</td><td>$107,910</td><td>$110,440</td><td>$126,500</td></tr>
+    <tr><td>Per bed per month, over 4 years</td><td class="rec">$93</td><td>$102</td><td>$105</td><td>$120</td></tr>
+  </table>
+  <div class="bars">
+    <div class="bar"><span>Subscription · Teton One</span><span class="tr"><i style="width:77.5%;background:#E0573A"></i></span><b>$98,010</b></div>
+    <div class="bar"><span>Subscription · + E-Call</span><span class="tr"><i style="width:85.3%;background:#E0573A"></i></span><b>$107,910</b></div>
+    <div class="bar"><span>Purchase · Teton One</span><span class="tr"><i style="width:79.5%;background:#16181D"></i><i style="width:7.8%;background:#9AA0A8"></i></span><b>$110,440</b></div>
+    <div class="bar"><span>Purchase · + E-Call</span><span class="tr"><i style="width:92.2%;background:#16181D"></i><i style="width:7.8%;background:#9AA0A8"></i></span><b>$126,500</b></div>
+    <div class="leg"><span><i style="background:#E0573A"></i>Monthly service</span><span><i style="background:#16181D"></i>Equipment, upfront</span><span><i style="background:#9AA0A8"></i>Software, monthly</span></div>
+  </div>
+  <p class="note">Over a longer horizon the purchase options catch up: a subscription keeps its monthly price, while a purchase pays $220 per month after year four (plus E-Call device renewals).</p>
+  <div class="pf"><span>TETON.AI</span><span>Indicative pricing, 30 November 2026 · 05</span></div>
+</section>
+
+<!-- PAGE: terms and choosing -->
+<section class="pg">
+  <div class="ph"><span class="logo"><i></i>Teton</span><span class="crumb">Terms and next steps</span></div>
+  <p class="eb">What we need to turn this into an Order Form</p>
+  <h1>Choose one option, and we'll prepare the Order Form</h1>
+  <p class="eb g">Your choice</p>
+  <div class="choose">
+    <div class="ch"><i></i><div><b>A1 · Subscription, Teton One</b><br>$99 per bed per month</div></div>
+    <div class="ch"><i></i><div><b>A2 · Subscription, with E-Call</b><br>$109 per bed per month</div></div>
+    <div class="ch"><i></i><div><b>B1 · Purchase, Teton One</b><br>$4,570 per bed, then $10 per month</div></div>
+    <div class="ch"><i></i><div><b>B2 · Purchase, with E-Call</b><br>$5,300 per bed, then $10 per month</div></div>
+  </div>
+  <div class="two">
+    <div><p class="eb g">Key terms, every option</p><ul><li>Pilot: three months, free of charge, installation included.</li><li>Ending in the pilot: the installation fee becomes payable.</li><li>Subscription: 36 months after the pilot, billed quarterly in advance.</li><li>Purchase: title passes at installation; four-year ownership period for software.</li><li>Validity: Order Forms signed by 31 December 2026.</li></ul></div>
+    <div><p class="eb g">Next steps</p><ul><li>Choose an option (in the deal room, or reply to this proposal).</li><li>Send the floor plan and room list for the memory care community.</li><li>Tell us which call system the community has today.</li><li>Site survey, including a network check, before installation.</li><li>Order Form: legal entity, signatory and billing contact.</li></ul></div>
+  </div>
+  <div class="pf"><span>TETON.AI</span><span>Indicative pricing, 30 November 2026 · 06</span></div>
+</section>
+</div>
+
+<p class="lbl">How it's set up in the system</p>
+<div class="sys">
+  <div class="app">
+    <h3>Deal inputs · Products &amp; pricing</h3>
+    <p class="s">The rep sets up the deal once (products, communities, prices) and ticks which options the proposal shows.</p>
+    <div class="q">1 · How do they buy?</div><span class="seg"><span>Subscription</span><span>Equipment purchase</span><span class="on">Both</span></span>
+    <div class="q">2 · What are they getting?</div><span class="seg"><span>Resident monitoring</span><span>+ E-Call</span><span class="on">Show both</span></span>
+    <div class="q">3 · Options in the proposal <span class="pill">new</span></div>
+    <div class="grid2x2">
+      <span></span><span class="h">Subscription</span><span class="h">Equipment purchase</span>
+      <b style="align-self:center">Teton One</b>
+      <div class="cell on"><span class="cb">✓</span><div>A1<small>$99 / bed / mo</small></div><span class="star">★ Recommended</span></div>
+      <div class="cell on"><span class="cb">✓</span><div>B1<small>$4,570 / bed + $10 / mo</small></div></div>
+      <b style="align-self:center">+ E-Call</b>
+      <div class="cell on"><span class="cb">✓</span><div>A2<small>$109 / bed / mo</small></div></div>
+      <div class="cell on"><span class="cb">✓</span><div>B2<small>$5,300 / bed + $10 / mo</small></div></div>
+    </div>
+    <p class="s" style="margin-top:12px">Untick any cell to leave it out (two options, three, or one). ★ marks the recommended one: it's highlighted in the proposal and used for the headline figures and the results page.</p>
+  </div>
+  <div class="app">
+    <h3>Proposal view · toolbar and pages</h3>
+    <p class="s">The proposal builds its pages from the options ticked; each page keeps the usual switches.</p>
+    <div class="q">Toolbar</div>
+    <span class="seg"><span>Products: Auto</span><span class="on">Options: 4</span><span>Template: Standard</span></span>
+    <div class="q">Pages added</div>
+    <ul style="margin:0;padding-left:18px;font-size:12.5px;color:#3F3F46">
+      <li><b>Your options</b> (one page): the 2×2, or a row of cards when there are two or three.</li>
+      <li><b>One page per way of buying</b>, each with the products side by side (as in the Masonicare proposal).</li>
+      <li><b>Comparing the options</b>: same horizon for all, table and bars; the horizon is a switch (term, 4 years, 5 years).</li>
+      <li><b>Terms and next steps</b> with the choice list.</li>
+    </ul>
+    <div class="q">Elsewhere</div>
+    <ul style="margin:0;padding-left:18px;font-size:12.5px;color:#3F3F46">
+      <li><b>Results page:</b> a scenario switcher (A1 · A2 · B1 · B2), defaulting to the recommended one.</li>
+      <li><b>Deal room:</b> the prospect picks an option ("Choose this option"); the rep is notified.</li>
+      <li><b>Agreement:</b> the chosen option is what the Order Form uses; the others drop away.</li>
+      <li><b>ROI pages:</b> follow the recommended option, or one per product mix (switch).</li>
+    </ul>
+  </div>
+</div>
+<div class="flow"><ol>
+  <li><b>Set up once</b>Products, communities and prices in the deal inputs, as today.</li>
+  <li><b>Tick the options</b>Both ways to buy, both product mixes; untick any you don't want.</li>
+  <li><b>Pick a recommendation</b>Highlighted in the proposal; drives headline figures and results.</li>
+  <li><b>Send one proposal</b>Options page, a page per way of buying, comparison, terms.</li>
+  <li><b>They choose</b>In the deal room or by reply; the agreement uses that option.</li>
+</ol></div>
+
+<div class="notes"><b>Proposal options (2×2 scenarios) · v1</b>
+<ul>
+<li><b>The ask:</b> one proposal that shows resident monitoring alone and with E-Call, each as a subscription and as an equipment purchase, like the Masonicare proposal but with both ways to buy.</li>
+<li><b>Deliverable pages:</b> Your options (2×2 with the recommended option highlighted), Subscription (products side by side, the pilot table), Equipment purchase (products side by side, software monthly vs upfront), Comparing the options (same horizon, table and bars), Terms and next steps (choose one).</li>
+<li><b>In the system:</b> no second deal or copied versions. One deal holds the products and prices; "Show both" on products and "Both" on how they buy give a 2×2 of options, each ticked on or off, one marked recommended. Every figure comes from the same price lines, worked out per option.</li>
+<li><b>Builds on what's there:</b> the How do they buy "Both" switch and the Products shown control (Teton One, E-Call, both) already exist; this adds the options grid, the options and comparison pages, a results scenario switcher and the prospect's choice in the deal room.</li>
+<li>Subscription figures are from the Masonicare proposal; purchase figures use the current price book (base package $4,570, + Bluetooth E-Call $5,300, software $10 per bed per month) and are illustrative.</li>
+</ul></div>
+</body></html>
