@@ -15,6 +15,9 @@ import { dateLabel } from '@/lib/format';
 import { useProposalText } from './EditableText';
 import { RemovedSheetButton } from './ProposalSections';
 import { ProductsShown, type MixSummary } from './ProductsShown';
+import { ProposalOptions } from './ProposalOptions';
+import type { QuoteDraft } from '@/lib/quote/draft';
+import type { PriceBook } from '@/lib/pricing/catalog';
 import { CommentsButton } from './Comments';
 import { TemplateMenu } from './TemplateMenu';
 import { useWhatIf } from './WhatIf';
@@ -84,7 +87,7 @@ function useFitRow() {
   return ref;
 }
 
-export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null, mix = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null; /** The deal's product mix and the mixes it may show (Products shown). */ mix?: MixSummary | null }) {
+export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null, mix = null, options = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null; /** The deal's product mix and the mixes it may show (Products shown). */ mix?: MixSummary | null; /** The deal and price book, for Compare options / Options. */ options?: { draft: QuoteDraft; book: PriceBook } | null }) {
   const router = useRouter();
   const fitRow = useFitRow();
   const [open, setOpen] = useState(false);
@@ -251,6 +254,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
               <Link href={`/quotes/${quoteId}/results?v=${versionId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Results</Link>
               {text.editable && <TemplateMenu versionId={versionId} />}
               {text.editable && mix && <ProductsShown mix={mix} />}
+              {text.editable && options && <ProposalOptions draft={options.draft} book={options.book} />}
               <RemovedSheetButton bothPricing={bothPricing} ecallOnly={ecallOnly} onePagers={onePagers} />
               <CommentsButton />
               {text.editable && <ShareButton quoteId={quoteId} versionId={versionId} versionNo={versionNo} className="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10" />}

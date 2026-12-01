@@ -200,6 +200,8 @@ export interface QuoteDraft {
   lineup?: import('@/lib/pricing/lineup').Lineup;
   /** Core products added in the price book that the rep picked (built-in ones follow from products). */
   extraCores?: string[];
+  /** Other options shown alongside the deal (lib/quote/scenarios): each stores only what differs from it. */
+  scenarios?: import('./scenarios').Scenario[];
 }
 
 const { avgRevenuePerResident: _derived, ...clientDefaults } = DEFAULT_CLIENT;

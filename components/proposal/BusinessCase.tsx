@@ -72,6 +72,9 @@ import { canAutoFocus } from '@/lib/client/focus';
 import { createPortal } from 'react-dom';
 import { BlockDisplayCtx, InPanelCtx, InspectorProvider, InspGroup, InspRow, InspSeg, InspStepper, InspToggle, inspBtn, inspDanger, inspFootBtn, inspIconBtn, useInspector } from './Inspector';
 import { OnePagerBody } from './OnePager';
+import { ComparisonPage } from './ComparisonPages';
+import { useBook } from './bookContext';
+import { CMP_PAGES, isCmpPage } from '@/lib/proposal/layout';
 import { AddMenu } from './AddMenu';
 import { ONE_PAGERS, onePagerInfo, onePagerParts } from '@/lib/proposal/onePager';
 
@@ -866,7 +869,7 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
   for (const [page, def] of Object.entries(defs)) {
     // One pagers keep their sections inside their own component (not read here); sections from other pages and added
     // text still go on them, in their own section area (named after the page).
-    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number])) {
+    if (ONE_PAGERS.includes(page as (typeof ONE_PAGERS)[number]) || isCmpPage(page)) {
       blocksOf[page] = [page];
       continue;
     }
@@ -1358,6 +1361,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
   const { layout, editable, setLayout } = useProposalText();
+  const book = useBook();
+  // The options comparison works from the deal as priced (not narrowed to the products shown).
+  const cmpDraft = useMemo(() => (mixInfo?.original ? pricedDraft(mixInfo.original.draft) : draft), [mixInfo?.original, draft]);
   const whatIf = useWhatIf();
   // "+" on the community tables: add a community in the drawer (a pilot site from the pilot table).
   const addCommunity = whatIf && editable ? (pilot: boolean) => () => whatIf.addCommunity(pilot) : null;
@@ -5184,6 +5190,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             Blocks={Blocks}
             B={B}
           />
+        </Page>
+      );
+    }
+    // The options comparison (the deal and its scenarios): three pages, or one, once the rep adds it.
+    for (const id of CMP_PAGES) {
+      defs[id] = (no) => (
+        <Page key={id} no={no} crumb={<T k="bc.cmp.crumb" d="Options" />}>
+          <ComparisonPage id={id} draft={cmpDraft} book={book} customer={customer} community={sites} quoteDate={quoteDate} pilot={opPilot} Blocks={Blocks} B={B} />
         </Page>
       );
     }

@@ -1,0 +1,77 @@
+import { describe, expect, it } from 'vitest';
+import { priceBook, SKU } from '@/lib/pricing/catalog';
+import { defaultDraft, newCommunity, type QuoteDraft } from '@/lib/quote/draft';
+import { applyChoices, choicesOf } from '@/lib/quote/products';
+import { generateScenarios } from '@/lib/quote/scenarios';
+import { namesFromBook } from './names';
+import { DEFAULT_LAYOUT, sanitizeLayout } from './layout';
+import { addIncluded, cmpMode, comparisonOptions, groupsOf, includedRows, mergedRows, removeIncluded, toggleMark, withCmpPages } from './comparison';
+
+const book = priceBook();
+const deal = (): QuoteDraft => {
+  const d = defaultDraft('M', book, new Date(Date.UTC(2026, 10, 30)));
+  d.communities = [{ ...newCommunity(0), name: 'MC', mcBeds: 22, pilot: true }];
+  d.commercial.pilotRate = 0;
+  d.commercial.installCreditPct = 1;
+  return applyChoices(d, { ...choicesOf(d), ecall: 'none' }, book);
+};
+// A price book with its own card and display names (what the pills and rows must show).
+const named = (d: QuoteDraft) => ({
+  ...d,
+  names: namesFromBook({
+    ...book,
+    [SKU.platform]: { ...book[SKU.platform]!, cardName: 'Monitor Plus', displayName: 'Monitor Plus subscription' },
+    [SKU.bundleBle]: { ...book[SKU.bundleBle]!, cardName: 'Monitor Plus + Call' },
+    [SKU.capexBase]: { ...book[SKU.capexBase]!, displayName: 'Starter kit' },
+  }),
+});
+
+describe('options comparison', () => {
+  it('four options in a steady order; pills and rows named from the price book', () => {
+    const d = named(deal());
+    const opts = comparisonOptions(d, generateScenarios(d, [], { ecall: true, buy: true }), book);
+    expect(opts.map((o) => o.key)).toEqual(['mon-subscription', 'mon-capex', 'ec-subscription', 'ec-capex']);
+    expect(groupsOf(opts).map((g) => [g.product, g.span])).toEqual([['Monitor Plus', 2], ['Monitor Plus + Call', 2]]);
+    const subRows = mergedRows(opts.filter((o) => o.buy === 'subscription'));
+    expect(subRows.find((r) => r.key === 'sub')?.label).toContain('Monitor Plus subscription');
+    const capRows = mergedRows(opts.filter((o) => o.buy === 'capex'));
+    expect(capRows.find((r) => r.key === 'base')?.label).toContain('Starter kit');
+    // Each option's rows keep their order: the base package, then the base package with E-Call, then the rest.
+    expect(capRows.map((r) => r.key).slice(0, 2)).toEqual(['base', 'baseec']);
+    // What's included: the subscription row by its display name.
+    expect(includedRows(d, {}).find((r) => r.id === 'sub')?.text).toBe('Monitor Plus subscription');
+  });
+
+  it("the line items add up to each option's monthly figure (bundle discount included)", () => {
+    const d = deal();
+    const opts = comparisonOptions(d, generateScenarios(d, [], { ecall: true, buy: false }), book);
+    for (const o of opts) expect(o.table.monthly).toBeCloseTo(o.fig.monthly, 2);
+  });
+
+  it("What's included: marks switch on any row, rows are added and removed", () => {
+    const d = deal();
+    let l = { ...DEFAULT_LAYOUT };
+    expect(includedRows(d, l).find((r) => r.id === 'mon')?.marks['mon-capex']).toBe(true);
+    l = toggleMark(d, l, 'mon', 'mon-capex');
+    expect(includedRows(d, l).find((r) => r.id === 'mon')?.marks['mon-capex']).toBe(false);
+    l = addIncluded(d, l, 'add-x1');
+    expect(includedRows(d, l).at(-1)).toMatchObject({ id: 'add-x1', added: true });
+    l = removeIncluded(d, l, 'support');
+    expect(includedRows(d, l).some((r) => r.id === 'support')).toBe(false);
+    // Stored and read back.
+    const back = sanitizeLayout(JSON.parse(JSON.stringify(l)), (h) => h);
+    expect(includedRows(d, back).map((r) => r.id)).toEqual(includedRows(d, l).map((r) => r.id));
+    expect(includedRows(d, back).find((r) => r.id === 'mon')?.marks['mon-capex']).toBe(false);
+  });
+
+  it('the comparison pages: full or one page, in place of each other', () => {
+    const p = ['cover', 'execsum', 'scope', 'roi'];
+    const full = withCmpPages(p, 'full');
+    expect(full).toEqual(['cover', 'execsum', 'scope', 'cmp-1', 'cmp-2', 'cmp-3', 'roi']);
+    expect(cmpMode(full)).toBe('full');
+    const one = withCmpPages(full, 'one');
+    expect(one).toEqual(['cover', 'execsum', 'scope', 'cmp-one', 'roi']);
+    expect(withCmpPages(one, null)).toEqual(p);
+    expect(sanitizeLayout({ ...DEFAULT_LAYOUT, bcPages: one }, (h) => h).bcPages).toEqual(one);
+  });
+});

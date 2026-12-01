@@ -7,6 +7,7 @@
  * Everything here is screen-only chrome (data-edit-ui): it never prints and
  * is stripped from the copy kept when a proposal is recorded as sent.
  */
+import { ONE_PAGE_INCLUDED } from '@/lib/proposal/comparison';
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
@@ -684,6 +685,9 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
           .filter((id) => pages.includes(id) && !(layout.bcOpPilotTable ?? []).includes(id))
           .map((id) => [`opPilot-${id}`, 'Pilot community table', id, (l: ProposalLayout) => ({ ...l, bcOpPilotTable: [...(l.bcOpPilotTable ?? []), id] })] as [string, string, string, (l: ProposalLayout) => ProposalLayout])
       : []),
+    // The options comparison: option cards (either version) and What's included on the one page, off until added.
+    ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => pages.includes(p)).map((p) => ['cmpSelect', 'Select an option', p, (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]) : []),
+    ...(!layout.bcCmpInclOne ? [['cmpInclOne', "What's included", 'cmp-one', (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
   ];
   for (const [key, name, page, add] of opt) if (pages.includes(page)) out.push({ key: `opt-${key}`, group: 'section', name, sub: where(page), add, go: { page } });
   // Removed table rows and columns.
@@ -798,6 +802,8 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
         ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [{ key: 'ecRoi', label: 'ROI pages · return, four cases, cash flow (E-Call only has no ROI benefits)', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const }) }] : []),
         ...(!layout.bcCases ? [{ key: 'cases', label: 'All four cases · What the program returns', page: 'roi', add: (l: ProposalLayout) => ({ ...l, bcCases: true as const }) }] : []),
         ...(layout.bcExecNoPageRefs ? [{ key: 'execPageRefs', label: 'Page numbers · Executive summary', page: 'execsum', add: (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined }) }] : []),
+        ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => bcPagesOf(layout).includes(p)).map((p) => ({ key: 'cmpSelect', label: `Select an option · ${bcPageTitle(p)}`, page: p, add: (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const }) })) : []),
+        ...(!layout.bcCmpInclOne && bcPagesOf(layout).includes('cmp-one') ? [{ key: 'cmpInclOne', label: "What's included · Options · one page", page: 'cmp-one', add: (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) }) }] : []),
         // Resident Monitoring one pagers on a pilot deal: the pilot community table (off by default).
         ...(onePagers?.scope === 'rm' && onePagers.pilot
           ? OP_MODES.map((m) => onePagerId('rm', m))

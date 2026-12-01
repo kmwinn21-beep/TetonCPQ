@@ -1347,6 +1347,76 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
   .bc-op-tbl { overflow-x: auto; }
 }
 
+/* The options comparison (ComparisonPages): the one pagers' layout, a column per option, pills per product. */
+.bc-sys-rm { background: #DDF1E4; color: #1F6B3A; }
+.bc-opt .bc-opt-h1 { font-size: 24px; }
+.bc-opt .bc-ctr { text-align: center; }
+.bc-opt-hws { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto minmax(0, 1fr); }
+.bc-opt-hws .bc-op-hw { height: 62px; }
+.bc-opt-hws .bc-op-hw figcaption b { font-size: 11px; }
+.bc-opt .bc-op-hws-2 .bc-op-hw { height: 62px; }
+.bc-opt-sub { display: block; font-size: 9.5px; font-weight: 500; color: var(--bc-muted); }
+.bc-opt .bc-tbl { break-inside: avoid; }
+.bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-rm, .bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-ble, .bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-inov { background: transparent; }
+.bc-opt-incl td { padding-top: 4px; padding-bottom: 4px; }
+.bc-opt-mk { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 5px; color: #A1A1AA; font-weight: 700; line-height: 1; background: none; border: 0; padding: 0; font: inherit; }
+.bc-opt-mk.bc-opt-on { color: var(--bc-ink); }
+button.bc-opt-mk { cursor: pointer; transition: background-color .15s; }
+button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,.06); outline: 1px dashed #9AA0A8; }
+.bc-opt-rx { display: inline-grid; place-items: center; width: 15px; height: 15px; border-radius: 4px; color: #A1A1AA; font-size: 12px; line-height: 1; margin: 0 6px 0 -10px; border: 1px dashed #D4D4D8; background: #fff; vertical-align: 1px; cursor: pointer; }
+.bc-opt-rx:hover { color: var(--bc-coral); border-color: var(--bc-coral); }
+.bc-opt-added { display: inline-block; margin-left: 6px; border-radius: 99px; background: #FFF4D6; color: #8A5A00; font-size: 8.5px; font-weight: 700; padding: 0 6px; vertical-align: 1px; font-family: Inter, system-ui, sans-serif; }
+.bc-opt-addrow { margin-top: 6px; display: flex; gap: 10px; align-items: center; font-family: Inter, system-ui, sans-serif; }
+.bc-opt-addrow button { border: 1px dashed #B9B3A8; border-radius: 8px; padding: 4px 10px; font-size: 11px; font-weight: 600; color: #4E5562; background: #fff; white-space: nowrap; cursor: pointer; min-height: 28px; }
+.bc-opt-addrow button:hover { border-color: var(--bc-ink); color: var(--bc-ink); }
+.bc-opt-addrow small { font-size: 9.5px; color: #9AA0A8; }
+.bc-opt-hint { margin: 10px 0 0; padding: 8px 12px; border-radius: 10px; background: #FFF7E8; border: 1px solid #F3D9A6; font: 600 12px/1.4 Inter, system-ui, sans-serif; color: #8A5A00; }
+.bc-opt-gap { height: 8px; }
+.bc-opt-cards { display: grid; gap: 8px; }
+.bc-opt-card { border-radius: 12px; padding: 10px 12px; border: 1px solid var(--bc-line); min-width: 0; }
+.bc-opt-card .bc-op-ot { margin-bottom: 4px; letter-spacing: 1px; }
+.bc-opt-card-rm { background: #F4FBF6; border-color: #DCEFE2; } .bc-opt-card-rm .bc-op-ot { color: #1F6B3A; }
+.bc-opt-card-ble { background: #F5F8FE; border-color: #DCE6F7; } .bc-opt-card-ble .bc-op-ot { color: #1F4F96; }
+.bc-opt-card-inov { background: #FEF7F2; border-color: #FBE3D2; } .bc-opt-card-inov .bc-op-ot { color: #9A4A14; }
+.bc-opt-buy { font-weight: 600; }
+.bc-opt-cr { display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; align-items: baseline; margin-top: 2px; }
+.bc-opt-cr b { font-size: 16px; font-weight: 500; white-space: nowrap; }
+.bc-opt-cr small { font-size: 10px; color: var(--bc-muted); }
+.bc-opt-cf { border-top: 1px solid rgba(0,0,0,.06); margin-top: 6px; padding-top: 5px; font-size: 10px; color: var(--bc-muted); display: flex; justify-content: space-between; gap: 6px; }
+.bc-opt-cf b { color: var(--bc-ink); font-size: 11px; }
+/* The one page with What's included or the option cards added: tighter, so it stays on one sheet. */
+.bc-doc .bc-op.bc-opt-tight .bc-h1 { font-size: 24px; }
+.bc-doc .bc-op.bc-opt-tight .bc-lede { font-size: 11px; margin-top: 4px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-pf { margin-top: 6px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-pf td { padding: 2px 0 3px; }
+.bc-doc .bc-op.bc-opt-tight .bc-eyebrow.bc-gray { margin: 8px 0 3px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-strip .bc-sitetot-c { padding: 3px 12px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-hws .bc-op-hw, .bc-doc .bc-op.bc-opt-tight .bc-op-hws-2 .bc-op-hw { height: 40px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-hw figcaption > span { display: none; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-tbl td { padding: 1.5px 10px; font-size: 10.5px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-tbl th { padding: 4px 10px 2px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-tbl tr.bc-op-pills td { padding-top: 4px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-tbl td.bc-op-big { font-size: 12.5px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-or { margin: 3px 0; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-incl td { padding-top: 1px; padding-bottom: 1px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-mk { height: 15px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-card { padding: 6px 10px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-cr b { font-size: 14px; }
+.bc-doc .bc-op.bc-opt-tight .bc-op-fine { margin-top: 6px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-card { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 8px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-card .bc-op-ot { grid-column: 1 / -1; margin-bottom: 2px; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-cr { grid-template-columns: minmax(0, 1fr); margin: 0; }
+.bc-doc .bc-op.bc-opt-tight .bc-opt-cf { display: none; }
+.bc-pad:has(> .bc-opt-tight) { padding-bottom: 44px; }
+.bc-opt-over { margin: 8px 0 0; padding: 6px 10px; border-radius: 8px; background: #FDF0EE; border: 1px solid #F4C9C0; font: 600 11.5px/1.4 Inter, system-ui, sans-serif; color: #A63A22; }
+@media screen and (max-width: 639px) {
+  .bc-opt-hws { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .bc-opt-hws .bc-op-hwplus { display: none; }
+  .bc-opt-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .bc-opt .bc-op-tbl { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .bc-opt-addrow { flex-wrap: wrap; }
+}
+
 /* Business case options panel (click to select): the selection's outline, a light outline on hover, the row /
    column hover buttons gone (the panel has them), and the document moved left so the panel doesn't cover it. */
 .bc-doc[data-insp] .bc-block:hover:not([data-insp-sel]) { outline: 1px dashed rgba(63,140,234,.5); outline-offset: 6px; border-radius: 4px; }

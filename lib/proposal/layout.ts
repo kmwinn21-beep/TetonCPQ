@@ -3,6 +3,7 @@
  * standard sections, removed figures, and added free-form sections. Stored
  * next to the wording edits; the numbers themselves never change.
  */
+import { normalizeScenarios } from '@/lib/quote/scenarios';
 import { sanitizeCopies, type BcCopy } from './bcCopies';
 import { sanitizeLists, type BcList } from './bcLists';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
@@ -102,6 +103,13 @@ export interface ProposalLayout {
   bcSiteTypeCards?: 'expanded' | 'off';
   /** Scope page total cards: the E-Call device types as chips in the card (default) or a card each. */
   bcSiteDevTypes?: 'each';
+  /** The options comparison: this proposal's own scenarios once edited here (unset: the version's). */
+  bcScenarios?: import('@/lib/quote/scenarios').Scenario[];
+  /** The options comparison: option cards to choose from (off by default), What's included on the one-page version (off by default). */
+  bcCmpSelect?: true;
+  bcCmpInclOne?: true;
+  /** The options comparison's What's included rows (unset: the standard ones): order, marks by option column, rows the rep added. */
+  bcCmpIncl?: Array<{ id: string; marks?: Record<string, boolean>; added?: true }>;
   /** One pagers (Resident Monitoring) showing the pilot community table: their page ids (off by default). */
   bcOpPilotTable?: string[];
   /** One pagers: "What gets installed" pictures condensed or large, by page id (unset = what fits the page). */
@@ -188,6 +196,12 @@ export const DEFAULT_LAYOUT: ProposalLayout = { order: [...STANDARD_SECTIONS], h
 /** One pagers (budgetary quotes): off until added; "op-{rm|ec|both}-{both|opex|capex}". */
 export const ONE_PAGERS = (['rm', 'ec', 'both'] as const).flatMap((s) => (['both', 'opex', 'capex'] as const).map((m) => `op-${s}-${m}` as const));
 
+/** The options comparison: three pages, or one. */
+export const CMP_FULL = ['cmp-1', 'cmp-2', 'cmp-3'] as const;
+export const CMP_ONE = 'cmp-one';
+export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
+export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
+
 export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
@@ -229,7 +243,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
   };
   const custom = parseCustom(raw.custom, isCustomId);
   const bcCustom = parseCustom(raw.bcCustom, isBcCustomId);
-  const bcKnown = new Set<string>([...BC_PAGES, ...ONE_PAGERS, ...Object.keys(bcCustom)]);
+  const bcKnown = new Set<string>([...BC_PAGES, ...ONE_PAGERS, ...CMP_PAGES, ...Object.keys(bcCustom)]);
 
   // Order: keep known ids once and drop unknown ones. A standard section missing from a saved order (e.g. one
   // added to the template later) goes in after the standard section it normally follows; custom ones go last.
@@ -303,6 +317,23 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       const out: Record<string, 'condensed' | 'large'> = {};
       for (const [k, x] of Object.entries(v as Record<string, unknown>)) if ((ONE_PAGERS as readonly string[]).includes(k) && (x === 'condensed' || x === 'large')) out[k] = x;
       return Object.keys(out).length ? out : undefined;
+    })(),
+    bcScenarios: raw.bcScenarios == null ? undefined : normalizeScenarios(raw.bcScenarios),
+    bcCmpSelect: raw.bcCmpSelect === true ? true : undefined,
+    bcCmpInclOne: raw.bcCmpInclOne === true ? true : undefined,
+    bcCmpIncl: (() => {
+      const v = raw.bcCmpIncl;
+      if (!Array.isArray(v)) return undefined;
+      const KEYS = ['mon-subscription', 'mon-capex', 'ec-subscription', 'ec-capex'];
+      const out: NonNullable<ProposalLayout['bcCmpIncl']> = [];
+      for (const r of v.slice(0, 40)) {
+        if (!r || typeof r !== 'object' || typeof (r as { id?: unknown }).id !== 'string' || !ID.test((r as { id: string }).id) || out.some((x) => x.id === (r as { id: string }).id)) continue;
+        const x = r as { id: string; marks?: unknown; added?: unknown };
+        const marks: Record<string, boolean> = {};
+        if (x.marks && typeof x.marks === 'object') for (const k of KEYS) if (typeof (x.marks as Record<string, unknown>)[k] === 'boolean') marks[k] = (x.marks as Record<string, boolean>)[k];
+        out.push({ id: x.id, ...(Object.keys(marks).length ? { marks } : {}), ...(x.added === true ? { added: true as const } : {}) });
+      }
+      return out;
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcSiteDevices: raw.bcSiteDevices === true ? true : undefined,
