@@ -15,6 +15,8 @@ import { dealFigures, marginBases, marginOf, type DealMargin, type MarginBasis }
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { PriceBook } from '@/lib/pricing/catalog';
 import { proposalProducts, type ProductRow } from '@/lib/margin/products';
+import { NO_WHAT_IF, changeCount, cleanWhatIf, whatIfToQuery, type WhatIf } from '@/lib/margin/sensitivity';
+import { Sensitivity } from './Sensitivity';
 import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
 
 export interface MarginCostBook {
@@ -85,6 +87,10 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
   const bases = marginBases(draft);
   const [basis, setBasis] = useState<MarginBasis>(bases[0]);
   const [scope, setScope] = useState<'all' | number>('all');
+  // Sensitivity: a what-if on costs and deal terms, kept while switching back to the analysis (never saved).
+  const [mode, setMode] = useState<'analysis' | 'sens'>('analysis');
+  const [whatIf, setWhatIf] = useState<WhatIf>(NO_WHAT_IF);
+  const [printWhatIf, setPrintWhatIf] = useState(true);
   const r = useDealMargins(draft, book, shown ? cost?.inputs ?? null : null, basis);
   const products = useMemo(() => (shown ? proposalProducts(draft, book, basis) : []), [shown, draft, book, basis]);
   if (!shown) return null;
@@ -93,7 +99,10 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
   const m = all && scope !== 'all' ? r!.each[scope] ?? all : all;
   const t = m?.total;
   const n = all?.communities.length ?? 0;
-  const pdfHref = `/api/quotes/${quoteId}/margin-pdf?basis=${basis}${versionId ? `&v=${versionId}` : ''}`;
+  const kNow = cost && !missingCosts(cost.inputs).length ? costValues(cost.inputs) : null;
+  const wClean = kNow ? cleanWhatIf(whatIf, kNow, draft) : NO_WHAT_IF;
+  const nWhatIf = changeCount(wClean);
+  const pdfHref = `/api/quotes/${quoteId}/margin-pdf?basis=${basis}${versionId ? `&v=${versionId}` : ''}${printWhatIf && nWhatIf ? `&${whatIfToQuery(wClean)}` : ''}`;
   const assumptions = cost ? COST_KEYS.filter((k) => cost.inputs[k].source === 'assumption').length : 0;
   const pill = (on: boolean) => `relative z-[1] h-8 px-3 rounded-[8px] text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-200 ${on ? 'text-teton-ink' : 'text-teton-ui-gray'}`;
   const ready = !!(cost && !missing.length && all && m);
@@ -118,6 +127,17 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
             )}
           </div>
           <div className="order-3 flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto md:flex-nowrap">
+            {ready && (
+              <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="View">
+                <button type="button" role="radio" aria-checked={mode === 'analysis'} onClick={() => setMode('analysis')} className={pill(mode === 'analysis')}>
+                  Analysis
+                </button>
+                <button type="button" role="radio" aria-checked={mode === 'sens'} onClick={() => setMode('sens')} className={`${pill(mode === 'sens')} inline-flex items-center gap-1.5`}>
+                  Sensitivity
+                  {nWhatIf > 0 && <span className="h-[7px] w-[7px] rounded-full bg-[#F2A93B]" aria-label={`${nWhatIf} changed`} />}
+                </button>
+              </SegGroup>
+            )}
             {ready && n > 1 && (
               <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Communities">
                 <button type="button" role="radio" aria-checked={scope === 'all'} onClick={() => setScope('all')} className={pill(scope === 'all')}>
@@ -140,7 +160,7 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
             {bases.length > 1 && (
               <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Basis">
                 {bases.map((b) => (
-                  <button key={b} type="button" role="radio" aria-checked={basis === b} onClick={() => (setBasis(b), setScope('all'))} className={pill(basis === b)}>
+                  <button key={b} type="button" role="radio" aria-checked={basis === b} onClick={() => (setBasis(b), setScope('all'), setWhatIf(NO_WHAT_IF))} className={pill(basis === b)}>
                     {BASIS_LABEL[b]}
                   </button>
                 ))}
@@ -157,7 +177,7 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
           </button>
         </div>
         <div className="overflow-y-auto px-4 pb-6 pt-4 md:px-5">
-          <Products rows={products} basis={basis} />
+          {mode === 'analysis' && <Products rows={products} basis={basis} />}
           {!cost || missing.length ? (
             <div className="rounded-[12px] border border-[#F5D9A8] bg-[#FFF6E5] px-4 py-3 text-[13px] text-[#7A4B00]">
               <b>{cost ? `The cost book is missing ${missing.length} ${missing.length === 1 ? 'input' : 'inputs'}.` : 'The cost book isn’t set up yet.'}</b> The margin needs all {COST_KEYS.length} costs to deliver
@@ -169,7 +189,11 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
           ) : !all || !m ? (
             <p className="text-[13px] text-teton-dark-gray">No community has resident monitoring, so there’s no margin to show{r?.excluded.length ? ` (E-Call only: ${r.excluded.join(', ')})` : ''}.</p>
           ) : (
-            <Body m={m} all={all} scope={scope} setScope={setScope} cost={cost} assumptions={assumptions} />
+            mode === 'sens' ? (
+              <Sensitivity draft={draft} book={book} cost={cost} basis={basis} base={{ all, each: r!.each }} scope={scope} whatIf={whatIf} setWhatIf={setWhatIf} print={printWhatIf} setPrint={setPrintWhatIf} />
+            ) : (
+              <Body m={m} all={all} scope={scope} setScope={setScope} cost={cost} assumptions={assumptions} />
+            )
           )}
         </div>
       </div>

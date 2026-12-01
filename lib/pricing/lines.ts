@@ -34,7 +34,7 @@ const money = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDi
 
 export const lineTotal = (l: PriceLine) => l.qty * l.unitNet * (l.billing === 'monthly' ? (l.termMonths ?? 0) : 1);
 
-export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths = POLICY.serviceTermMonths): PriceLine[] {
+export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths: number = POLICY.serviceTermMonths): PriceLine[] {
   // Priced with the deal's line-up: items it takes away are free, and their lines are left out (not part of the offer).
   draft = pricedDraft(draft);
   const removed = removedRoles(draft.lineup);
