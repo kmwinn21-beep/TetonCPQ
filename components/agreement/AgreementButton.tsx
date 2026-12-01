@@ -54,10 +54,11 @@ export function AgreementButton({ quoteId, dealName, signing, onClosed, refresh 
   const docLine = states.map((x) => `${shortName(x.d)} ${x.s.label.replace(/^✓\s*/, '').toLowerCase()}`).join(' · ');
   const detail = sp && r
     ? r.status === 'completed' ? 'deal won' : r.status === 'sent' ? `sent ${new Date(`${r.sentAt.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}` : r.reason ?? ''
-    : signed ? 'deal won' : started ? docLine : 'no rounds yet';
+    : signed ? 'deal won' : started ? docLine : '';
   return (
     <>
       <DealTile
+        headRight
         icon={
           <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z" />

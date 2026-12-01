@@ -5,7 +5,7 @@
  * (it opens the deal room editor or the agreement workspace) with a status pill, a detail line, and small links
  * under it (here: Share… and Copy link, which used to be header buttons).
  *
- * Deal Room: "Not shared" (build it before anyone sees it), "Team only" (a link nobody outside Teton is on yet), or
+ * Deal Room: "Not shared" (nobody sees it until it's shared), "Team only" (a link nobody outside Teton is on yet), or
  * "Shared · N people", with how many items it holds and when the prospect last opened it. Share… opens the Share
  * dialog while there's no proposal on the link (the proposal is shared from the proposal page); Copy link copies the
  * public link once there is one.
@@ -170,7 +170,7 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
   const people = link?.people?.length ?? 0;
   const pill = !link ? 'Not shared' : !people ? 'Team only' : `Shared · ${people} ${people === 1 ? 'person' : 'people'}`;
   const itemsText = items ? `${items} item${items === 1 ? '' : 's'}` : 'No items yet';
-  const detail = !link ? 'build it before anyone sees it' : [itemsText, opened ? `opened ${sinceLabel(opened)}` : people ? 'not opened yet' : ''].filter(Boolean).join(' · ');
+  const detail = !link ? '' : [itemsText, opened ? `opened ${sinceLabel(opened)}` : people ? 'not opened yet' : ''].filter(Boolean).join(' · ');
   // Sharing the proposal happens on the proposal page; here only while there's no proposal on the link yet.
   const showShare = canShare && (!version || !link || roomOnly);
   return (
