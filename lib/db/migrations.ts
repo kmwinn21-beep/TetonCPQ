@@ -1384,4 +1384,19 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `INSERT OR IGNORE INTO price_book_settings (key, value) VALUES ('family.ecall', 'Teton E-Call / Nurse Call')`,
     ],
   },
+  {
+    id: 53,
+    name: 'cost book',
+    sql: [
+      // What it costs Teton to deliver (internal): published versions; the draft being edited lives in price_book_settings.
+      `CREATE TABLE cost_book_versions (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version_no INTEGER NOT NULL UNIQUE,
+        inputs_json TEXT NOT NULL,
+        note TEXT,
+        published_by INTEGER REFERENCES users(id),
+        published_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    ],
+  },
 ];

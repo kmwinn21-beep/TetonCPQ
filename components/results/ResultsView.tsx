@@ -1,4 +1,5 @@
 'use client';
+import { DealMarginView, type MarginCostBook } from '@/components/margin/DealMarginView';
 
 /**
  * Results for one quote, in two tabs: Summary (the numbers to tell the prospect) and Check the math (the pricing
@@ -18,7 +19,7 @@ import { year1Figures } from '@/lib/quote/year1';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState } from 'react';
-import { runModel, runVendorView, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
+import { runModel, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
 import { priceBook, SKU, type Product } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import type { QuoteDraft } from '@/lib/quote/draft';
@@ -62,9 +63,11 @@ interface Props {
   versions: VersionSummary[];
   draftVersionNo: number;
   products: Product[];
+  /** The cost book for the internal deal margin (null: not set up). Left out: this person can't see margins. */
+  margin?: MarginCostBook | null;
 }
 
-export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products }: Props) {
+export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products, margin }: Props) {
   const router = useRouter();
   const book = useMemo(() => priceBook(products), [products]);
   const [open, setOpen] = useState<Trace | null>(null);
@@ -131,7 +134,6 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
     cumulativeDiscounted: ccf ? ccf.cumulativeDiscountedNet[i] : cf.cumulativeDiscountedNet[i],
   }));
 
-  const vendor = useMemo(() => runVendorView(inputs), [inputs]);
   // Pricing check: the version's price lines and figures, rebuilt as inputs → formula → result.
   const priceLines = useMemo(() => buildPriceLines(draft, inputs, book), [draft, inputs, book]);
   const oneTime = useMemo(() => oneTimeTable(draft, priceLines), [draft, priceLines]);
@@ -532,25 +534,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
       </div>
           </Fold>
-      <details className="card">
-        <summary className="cursor-pointer text-base font-semibold">Teton internal — deal margin <span className="badge-yellow ml-2 align-middle">never shown to the customer</span></summary>
-        <div className="grid gap-4 sm:grid-cols-3 mt-4 text-sm">
-          {[
-            ['36-month revenue', usd(vendor.summary.totalRevenue36)],
-            ['Gross margin', pct(vendor.summary.grossMarginPct36)],
-            ['Net margin after CAC', pct(vendor.summary.netMarginPct36)],
-            ['Peak cash outlay', usd(vendor.summary.peakCashOutlay)],
-            ['Payback', vendor.summary.paybackMonth === 0 ? 'Immediate' : vendor.summary.paybackMonth ? `Month ${vendor.summary.paybackMonth}` : '> 36 months'],
-            ['NPV (36 months)', usd(vendor.summary.npv36)],
-          ].map(([l, v]) => (
-            <div key={l}>
-              <p className="text-xs text-teton-dark-gray">{l}</p>
-              <p className="font-semibold tabular-nums">{v}</p>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-teton-ui-gray mt-3">Cost-to-serve figures are the workbook’s placeholders ($300 hardware, $50 install labor, $50 CAC per bed; $10/billed bed/month to run) until finance supplies actuals. Always the current calculation.</p>
-      </details>
+      {margin !== undefined && <DealMarginView draft={draft} book={book} cost={margin} quoteId={quoteId} versionId={versionId} />}
         </div>
       )}
 

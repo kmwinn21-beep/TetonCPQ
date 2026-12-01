@@ -4,6 +4,7 @@ import { PriceBookModule } from "@/components/catalog/PriceBookModule";
 import { requirePageUser } from "@/lib/auth/server";
 import { getLineup } from "@/lib/data/lineup";
 import { allowed } from "@/lib/auth/permissions";
+import { costBookState } from "@/lib/data/costBook";
 
 export const dynamic = "force-dynamic";
 
@@ -19,5 +20,7 @@ export default async function CatalogPage() {
   const settings = await getPriceBookSettings(db);
   // Core products.
   const lineup = canLineup ? await getLineup(db) : null;
-  return <PriceBookModule rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} />;
+  // The cost book (internal): for people who can see deal margins.
+  const costBook = allowed(user, "margin.view") ? await costBookState(db) : null;
+  return <PriceBookModule rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} costBook={costBook} canCostEdit={allowed(user, "costbook.edit")} />;
 }
