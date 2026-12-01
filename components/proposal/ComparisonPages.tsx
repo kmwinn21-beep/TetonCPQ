@@ -171,13 +171,14 @@ export function ComparisonPage({
     const name = h === 'sensor' ? 'Teton Sensor' : h === 'edge' ? 'Teton Edge Unit' : displayName(draft, ino ? SKU.ecallInoPendant : SKU.ecallBleWearable, ino ? 'Teton Inovonics pendant' : 'Teton Bluetooth pendant');
     const desc = h === 'sensor' ? 'Ceiling, one per room' : h === 'edge' ? 'Wall, one per room' : mixedEc ? 'with E-Call only' : 'Worn or wall-mounted';
     return (
+      // Name and description are editable wording (the device's name starts as its price book display name).
       <figure key={h} className={`bc-op-hw ${h === 'dev' ? 'bc-op-hw-fit' : ''}`}>
         <div className="bc-op-hwi">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={src} alt={name} />
         </div>
         <figcaption>
-          <b>{h === 'dev' ? name : <T k={`bc.site.hw.${h}`} d={name} />}</b>
+          <b><T k={h === 'dev' ? `bc.cmp.hw.dev.${ino ? 'inov' : 'ble'}` : `bc.site.hw.${h}`} d={name} /></b>
           <span><T k={`bc.cmp.hw.${h}.desc`} d={desc} /></span>
         </figcaption>
       </figure>
