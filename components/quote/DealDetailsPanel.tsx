@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { TileCompactContext } from './DealLinkButtons';
+import { DEAL_DETAILS_EDIT, DEAL_DETAILS_SAVED } from './DealHeaderCards';
 import { defaultCloseDate, EMAIL, GEOGRAPHIES, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
@@ -68,6 +69,12 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
   const canEdit = acc.inputs;
   const [open, setOpen] = useState(false);
   usePanelOpener('deal-details', setOpen);
+  // The header card's Edit and + Signatory open the panel straight into editing.
+  useEffect(() => {
+    const on = () => (setOpen(true), canEdit && setEditing(true));
+    window.addEventListener(DEAL_DETAILS_EDIT, on);
+    return () => window.removeEventListener(DEAL_DETAILS_EDIT, on);
+  }, [canEdit]);
   const [details, setDetails] = useState<DealDetails | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -91,6 +98,8 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
         return false;
       }
       setDetails(b.details);
+      // The header's Deal details card shows them too.
+      window.dispatchEvent(new CustomEvent(DEAL_DETAILS_SAVED, { detail: b.details }));
       return true;
     },
     [quoteId],

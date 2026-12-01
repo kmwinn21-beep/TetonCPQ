@@ -51,6 +51,7 @@ import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
 import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
 import { DealStages, useDealStage } from './DealStages';
+import { DealHeaderCards, StageRow } from './DealHeaderCards';
 import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
@@ -380,6 +381,8 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
   }, [saveState]);
   const stage = useDealStage(initial.quoteId, `${saveCount}:${agreementRefresh}:${signing.data?.request?.status ?? ''}`);
   const [approveOpen, setApproveOpen] = useState(false);
+  // The header cards follow the inputs (deferred, so typing stays quick).
+  const headerDraft = useMemo(() => normalizeDraft(deferred), [deferred]);
   const rawApproval = stage.data?.detail.scoping.approval ?? null;
   const scopeState = useMemo(
     () => scopeApprovalState(rawApproval, normalizeDraft(values), !!stage.data?.caps.approveScope, () => setApproveOpen(true)),
@@ -469,10 +472,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </div>
             )}
           </div>
-          {/* The deal's stage, above the buttons (folds away while the header is stuck). */}
-          <Collapse open={!stuck} className="w-full basis-full">
-            <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
-          </Collapse>
           {noteOpen && (
             <div className="flex w-full sm:w-auto flex-wrap items-start gap-2 drawer-in">
               <input autoFocus={canAutoFocus()} className="input-field w-full sm:w-72" placeholder={`Proposal name (optional) — v${draftNo}`} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Proposal name" maxLength={80} />
@@ -495,9 +494,40 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </span>
             </div>
           )}
+          {Object.keys(formState.errors).length > 0 && !versionError && (
+            <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
+          )}
+        </header>
+        {/* The header cards: deal details, products, scope; then the stage row and the unsaved changes. */}
+        <div className="mb-4 space-y-3">
+          <DealHeaderCards
+            quoteId={initial.quoteId}
+            name={values.customerName ?? ''}
+            draft={headerDraft}
+            book={book}
+            stage={stage.data}
+            canApprove={!!stage.data?.caps.approveScope}
+            onApprove={() => setApproveOpen(true)}
+            onPricing={() => {
+              sections.setOpen('pricing', true);
+              setTimeout(() => document.getElementById('pricing')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 60);
+            }}
+            tiles={
+              <>
+                <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
+                <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
+              </>
+            }
+          />
+          <StageRow
+            st={stage.data}
+            onApprove={() => setApproveOpen(true)}
+            openAgreement={openAgreement}
+            details={<DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />}
+          />
           {/* Unsaved changes since the active version, like the proposal's change bar. */}
           {pending.length > 0 && (
-            <div className="w-full rounded-lg bg-teton-pale-yellow px-3 py-2 text-sm drawer-in" role="status">
+            <div className="mt-3 w-full rounded-lg bg-teton-pale-yellow px-3 py-2 text-sm drawer-in" role="status">
               <p>
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E2A72B] mr-2 align-middle" aria-hidden="true" />
                 <b>{pending.length} unsaved {pending.length === 1 ? 'change' : 'changes'}</b> since {activeVersion ? (activeVersion.changeNote || `v${activeVersion.versionNo}`) : 'the last version'}. {pending.length === 1 ? 'Save a version to keep it, or it’ll be discarded.' : 'Save a version to keep them, or they’ll be discarded.'}
@@ -509,10 +539,7 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               </Collapse>
             </div>
           )}
-          {Object.keys(formState.errors).length > 0 && !versionError && (
-            <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
-          )}
-        </header>
+        </div>
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />
         <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
@@ -629,12 +656,6 @@ function QuoteEditorBody({ initial }: { initial: QuoteEditorData }) {
               {/* One card: a row per panel, Deal first (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
               <DealDetailsPanel
-                tiles={
-                  <>
-                    <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
-                    <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
-                  </>
-                }
                 signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
               <SigningCard sg={signing} onOpen={openAgreement} />
               <CollaboratorsPanel />
