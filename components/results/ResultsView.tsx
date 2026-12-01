@@ -1,4 +1,5 @@
 'use client';
+import { InternalCostAnalysis, type MarginCostBook } from '@/components/margin/DealMarginView';
 
 /**
  * Results for one quote, in two tabs: Summary (the numbers to tell the prospect) and Check the math (the pricing
@@ -17,8 +18,8 @@ import { derived, input } from '@/lib/model/trace';
 import { year1Figures } from '@/lib/quote/year1';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
-import { runModel, runVendorView, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { runModel, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
 import { priceBook, SKU, type Product } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import type { QuoteDraft } from '@/lib/quote/draft';
@@ -62,15 +63,19 @@ interface Props {
   versions: VersionSummary[];
   draftVersionNo: number;
   products: Product[];
+  /** The cost book for the internal deal margin (null: not set up). Left out: this person can't see margins. */
+  margin?: MarginCostBook | null;
 }
 
-export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products }: Props) {
+export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products, margin }: Props) {
   const router = useRouter();
   const book = useMemo(() => priceBook(products), [products]);
   const [open, setOpen] = useState<Trace | null>(null);
   // Summary first, always; Compare versions opens from the header (or straight away when a comparison is picked).
   const [tab, setTab] = useState<'summary' | 'math'>('summary');
   const [compareOpen, setCompareOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
+  const closeCost = useCallback(() => setCostOpen(false), []);
   useEffect(() => {
     // A comparison picked from the list (or a shared link with one) opens the panel.
     if (new URLSearchParams(window.location.search).has('compare')) setCompareOpen(true);
@@ -131,7 +136,6 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
     cumulativeDiscounted: ccf ? ccf.cumulativeDiscountedNet[i] : cf.cumulativeDiscountedNet[i],
   }));
 
-  const vendor = useMemo(() => runVendorView(inputs), [inputs]);
   // Pricing check: the version's price lines and figures, rebuilt as inputs → formula → result.
   const priceLines = useMemo(() => buildPriceLines(draft, inputs, book), [draft, inputs, book]);
   const oneTime = useMemo(() => oneTimeTable(draft, priceLines), [draft, priceLines]);
@@ -219,6 +223,11 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn-secondary" aria-expanded={compareOpen} aria-controls="compare-panel" onClick={() => setCompareOpen((o) => !o)}>Compare versions</button>
             <button type="button" className="btn-secondary" onClick={() => downloadPricingCheck(pcheck, draft.customerName, stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`)}>Download workbook</button>
+            {margin !== undefined && (
+              <button type="button" className="btn-secondary inline-flex items-center gap-1.5 !border-[#F0D9A6] !bg-[#FFF9EC] !text-[#7A4B00] hover:!bg-[#FFF1D2]" aria-haspopup="dialog" onClick={() => setCostOpen(true)}>
+                <span aria-hidden="true">🔒</span> Internal Cost Analysis
+              </button>
+            )}
             {versionId ? (
               <Link href={`/proposal/${versionId}`} className="btn-primary">View proposal (v{stored?.versionNo})</Link>
             ) : versions.length ? (
@@ -532,29 +541,11 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
       </div>
           </Fold>
-      <details className="card">
-        <summary className="cursor-pointer text-base font-semibold">Teton internal — deal margin <span className="badge-yellow ml-2 align-middle">never shown to the customer</span></summary>
-        <div className="grid gap-4 sm:grid-cols-3 mt-4 text-sm">
-          {[
-            ['36-month revenue', usd(vendor.summary.totalRevenue36)],
-            ['Gross margin', pct(vendor.summary.grossMarginPct36)],
-            ['Net margin after CAC', pct(vendor.summary.netMarginPct36)],
-            ['Peak cash outlay', usd(vendor.summary.peakCashOutlay)],
-            ['Payback', vendor.summary.paybackMonth === 0 ? 'Immediate' : vendor.summary.paybackMonth ? `Month ${vendor.summary.paybackMonth}` : '> 36 months'],
-            ['NPV (36 months)', usd(vendor.summary.npv36)],
-          ].map(([l, v]) => (
-            <div key={l}>
-              <p className="text-xs text-teton-dark-gray">{l}</p>
-              <p className="font-semibold tabular-nums">{v}</p>
-            </div>
-          ))}
-        </div>
-        <p className="text-xs text-teton-ui-gray mt-3">Cost-to-serve figures are the workbook’s placeholders ($300 hardware, $50 install labor, $50 CAC per bed; $10/billed bed/month to run) until finance supplies actuals. Always the current calculation.</p>
-      </details>
         </div>
       )}
 
 <TraceDrawer trace={open} onClose={() => setOpen(null)} />
+      {margin !== undefined && <InternalCostAnalysis open={costOpen} onClose={closeCost} draft={draft} book={book} cost={margin} quoteId={quoteId} versionId={versionId} />}
     </div>
   );
 }

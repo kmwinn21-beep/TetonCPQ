@@ -1463,3 +1463,17 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-hrs:has(.bc-cs) th:last-child, .bc-hrs:has(.bc-cs) td:last-child { padding-right: 14px; }
 .bc-tbl:has(.bc-cs) td.bc-big { font-size: 15px; }
 .bc-hrs:has(.bc-cs) td:first-child .bc-fp-pill { white-space: normal; }
+
+/* Internal Cost Analysis pop-up: fades and lifts in (a bottom sheet on phones), and back out. */
+@keyframes icaFadeIn { from { opacity: 0; } }
+@keyframes icaFadeOut { to { opacity: 0; } }
+@keyframes icaIn { from { opacity: 0; transform: translateY(12px) scale(.985); } }
+@keyframes icaOut { to { opacity: 0; transform: translateY(12px) scale(.985); } }
+@keyframes icaSheetIn { from { transform: translateY(100%); } }
+@keyframes icaSheetOut { to { transform: translateY(100%); } }
+.ica-fade-in { animation: icaFadeIn .2s ease-out; }
+.ica-fade-out { animation: icaFadeOut .2s ease-in forwards; }
+.ica-in { animation: icaSheetIn .28s ease-out; }
+.ica-out { animation: icaSheetOut .2s ease-in forwards; }
+@media (min-width: 768px) { .ica-in { animation: icaIn .25s ease-out; } .ica-out { animation: icaOut .2s ease-in forwards; } }
+@media (prefers-reduced-motion: reduce) { .ica-fade-in, .ica-fade-out, .ica-in, .ica-out { animation: none; } }

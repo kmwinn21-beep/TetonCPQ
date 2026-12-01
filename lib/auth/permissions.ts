@@ -92,6 +92,8 @@ export const CAPABILITIES: Capability[] = [
   { key: 'pricebook.view', group: 'pricebook', label: 'See the price book', kind: 'flag', defaults: every('on'), shipped: true, fixed: true },
   { key: 'pricebook.edit', group: 'pricebook', label: 'Edit prices and items', sub: 'Add items, list and market prices, names, SKUs, details, icons', kind: 'flag', defaults: { ...every('off'), deal_desk: 'on' }, shipped: true },
   { key: 'pricebook.delete', group: 'pricebook', label: 'Delete and restore items', kind: 'flag', defaults: every('off'), shipped: true },
+  { key: 'margin.view', group: 'pricebook', label: 'See internal deal margins and the cost book', sub: 'The deal margin on results, its PDF report, and the cost book (read-only)', kind: 'flag', defaults: every('on'), shipped: true },
+  { key: 'costbook.edit', group: 'pricebook', label: 'Edit the cost book', sub: 'Teton’s delivery costs used by the internal deal margin', kind: 'flag', defaults: { ...every('off'), deal_desk: 'on' }, shipped: true },
   { key: 'pricebook.lineup', group: 'pricebook', label: 'Edit core products and price book settings', sub: 'The line-up and software billing default', kind: 'flag', defaults: every('off'), shipped: true },
   // Approvals (backlog: approval workflow)
   { key: 'approve.tier1', group: 'approvals', label: 'Approve tier 1', sub: 'e.g. price under 90% of list, term under 36 months', kind: 'reach', defaults: { rep: 'off', deal_desk: 'all', vp_sales: 'all', ceo: 'all' }, shipped: false },

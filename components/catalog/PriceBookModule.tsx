@@ -22,6 +22,8 @@ import { CoversBox } from './CoversBox';
 import { FamilyNames, ProposalNamesTab, ProposalNamesTable } from './ProposalNames';
 import type { ProductFamilies } from '@/lib/proposal/names';
 import type { LineupInfo } from '@/lib/data/lineup';
+import type { CostBookState } from '@/lib/data/costBook';
+import { CostBook } from './CostBook';
 import { SoftwareBillingDefault } from './SoftwareBillingDefault';
 import { TINTS, packIcon } from '@/lib/resources/iconPack';
 import { CATEGORIES, LIVE_MARKET, MARKETS, formatMarketPrice, placeFor } from '@/lib/pricing/markets';
@@ -101,9 +103,15 @@ function Dots({ r }: { r: PriceBookRow }) {
   );
 }
 
-export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [] }: { rows: PriceBookRow[]; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false }: { rows: PriceBookRow[]; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
   // Admins also see the Core products tab (what each card on the deal page adds).
-  const [area, setArea] = useState<'items' | 'cores'>('items');
+  const [area, setArea] = useState<'items' | 'cores' | 'costs'>('items');
+  // ?area=costs (links from a deal's margin) opens the cost book.
+  useEffect(() => {
+    const a = new URLSearchParams(window.location.search).get('area');
+    if (a === 'costs' && costBook) setArea('costs');
+    else if (a === 'cores' && lineup) setArea('cores');
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
   // The current core products line-up (refreshed when an item change makes a new version) and whether the Core
   // products tab has unsaved changes (then it keeps the admin's edits instead of reloading).
   const [lineupInfo, setLineupInfo] = useState<LineupInfo | null>(lineup ?? null);
@@ -615,14 +623,21 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
   const body = (
     <div className="flex-1 min-w-0 flex flex-col lg:overflow-hidden">
       <div className="flex flex-wrap items-center gap-2.5 px-4 lg:px-6 py-3 border-b border-[#ECE8DF] bg-white">
-        {lineup ? (
+        {lineup || costBook ? (
           <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Price book area">
             <button type="button" role="radio" aria-checked={area === 'items'} onClick={() => setArea('items')} className={pill(area === 'items')}>
               Items
             </button>
-            <button type="button" role="radio" aria-checked={area === 'cores'} onClick={() => (setArea('cores'), setSel(null))} className={pill(area === 'cores')}>
-              Core products
-            </button>
+            {lineup && (
+              <button type="button" role="radio" aria-checked={area === 'cores'} onClick={() => (setArea('cores'), setSel(null))} className={pill(area === 'cores')}>
+                Core products
+              </button>
+            )}
+            {costBook && (
+              <button type="button" role="radio" aria-checked={area === 'costs'} onClick={() => (setArea('costs'), setSel(null))} className={pill(area === 'costs')}>
+                Cost book
+              </button>
+            )}
           </SegGroup>
         ) : (
           <span className="text-[12px] text-[#8A919C] hidden sm:inline">
@@ -686,6 +701,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
           )}
         </div>
       )}
+      {costBook && <div className={area === 'costs' ? 'flex-1 min-h-0 flex' : 'hidden'}><CostBook initial={costBook} canEdit={canCostEdit} /></div>}
       <div className={area === 'items' ? 'contents' : 'hidden'}>
       {phone ? (
         <div className="flex-1 px-4 pt-5 pb-12">{content}</div>
