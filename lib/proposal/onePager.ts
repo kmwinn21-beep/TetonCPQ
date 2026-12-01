@@ -216,7 +216,7 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null, opts: OpTabl
       pkg('base', `${displayName(d, SKU.capexBase, 'Base package (edge unit + sensor)')}, per room`, parts.filter((p) => p.monitoring && p.ecall === 'none')),
       pkg('baseec', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle, 'Base package + E-Call')}, per room`, parts.filter((p) => p.monitoring && p.ecall !== 'none')),
       pkg('ecunit', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle, 'E-Call infrastructure and installation')}, per bed`, parts.filter((p) => !p.monitoring)),
-      { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.credit ?? 0)) },
+      { key: 'sensors', label: displayName(d, SKU.capexSensor, 'Additional sensors'), qty: sensors, min: sensorPer.length ? Math.min(...sensorPer) : c.pricing.sensorPrice, max: sensorPer.length ? Math.max(...sensorPer) : c.pricing.sensorPrice, total: sensorSites.reduce((s, x) => s + (x.sensorCost ?? x.sensors * c.pricing.sensorPrice), 0), kind: 'once', ...convNote(sensorSites.map((x) => x.sensorCredit ?? x.credit ?? 0)) },
       ...(opts.splitDevices
         ? (['wear', 'wall'] as const).map((t): OpRow => {
             // Each type at its own price (the deal's device prices, seeded from these price book items).

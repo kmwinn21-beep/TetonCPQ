@@ -63,7 +63,10 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
   const value = (kind === 'install' ? k.installCreditPct : k.sensorCreditPct) ?? 0;
   const custom = !!(kind === 'install' ? k.installCreditCustom : k.sensorCreditCustom);
   const customPct = kind === 'install' ? k.installCreditCustomPct : k.sensorCreditCustomPct;
-  const pick = (v: number | 'custom') => {
+  const same = kind === 'sensor' && !!k.sensorCreditSame;
+  const pick = (v: number | 'custom' | 'same') => {
+    if (kind === 'sensor') setValue('commercial.sensorCreditSame', v === 'same', { shouldDirty: true });
+    if (v === 'same') return;
     if (v === 'custom') {
       setValue(f.custom, true, { shouldDirty: true });
       setValue(f.pct, customPct ?? 0, { shouldDirty: true });
@@ -72,12 +75,12 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
       setValue(f.pct, v, { shouldDirty: true });
     }
   };
-  const opts: Array<[number | 'custom', string]> = [[0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
+  const opts: Array<[number | 'custom' | 'same', string]> = [...(kind === 'sensor' ? [['same', 'Same as installation'] as [ 'same', string ]] : []), [0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SegGroup label={f.label} className="inline-flex rounded-lg bg-teton-off-white p-0.5">
         {opts.map(([v, text]) => {
-          const on = v === 'custom' ? custom : !custom && value === v;
+          const on = v === 'same' ? same : !same && (v === 'custom' ? custom : !custom && value === v);
           return (
             <button
               key={String(v)}
@@ -92,7 +95,7 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
           );
         })}
       </SegGroup>
-      {custom && (
+      {custom && !same && (
         <Controller
           control={control}
           name={f.customPct}

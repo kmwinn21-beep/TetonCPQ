@@ -50,6 +50,7 @@ describe('install credit on additional sensors', () => {
     const d = forestHills();
     d.communities[0].pilot = true;
     d.commercial.installCreditPct = 1;
+    d.commercial.sensorCreditSame = false;
     d.commercial.sensorPrice = 300;
     const sensorTotal = (x: QuoteDraft) => buildPriceLines(x, toModelInputs(x), priceBook()).filter((l) => l.sku === 'SENSOR-ADDITIONAL').reduce((s, l) => s + lineTotal(l), 0);
     expect(sensorTotal(d)).toBe(82 * 300); // off by default

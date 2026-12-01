@@ -9,7 +9,7 @@
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
-import { scopeOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
+import { monitors, scopeOf, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonAreaOffered, dealProducts, hasImplementation, hasSensors, KITS, sensorCounts, visibleSettings, type Choices, type DealProduct, type Structure } from '@/lib/quote/products';
 import { usd } from '@/lib/format';
@@ -44,8 +44,38 @@ function counts(d: QuoteDraft) {
     sensors: sum((c) => Number(c.additionalSensors)),
     commonArea: sum((c) => Number(c.commonAreaSensors)),
     pilotBeds: sum((c) => (c.pilot ? c.pilotUnits ?? scopeOf(c, ecallOn).monitored : 0)),
+    pilotSensors: sum((c) => (c.pilot && monitors(c) ? Number(c.additionalSensors) : 0)),
     rooms: sum((c) => scopeOf(c, ecallOn).priced),
   };
+}
+
+/** The purchase sensors' conversion credit: the same as the base package's, or an amount of their own. */
+function SensorConversionCredit({ base }: { base: number }) {
+  const { control, setValue } = useFormContext<QuoteDraft>();
+  const v = useWatch({ control, name: 'commercial.capex.sensorConversionCredit' }) as number | null | undefined;
+  const same = v == null;
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <SegGroup label="Sensor conversion credit" className="inline-flex rounded-lg bg-teton-off-white p-0.5">
+        {([['same', `Same as base package${base ? ` (${money(base)})` : ''}`], ['own', 'Its own']] as const).map(([key, text]) => {
+          const on = (key === 'same') === same;
+          return (
+            <button
+              key={key}
+              type="button"
+              role="radio"
+              aria-checked={on}
+              onClick={() => setValue('commercial.capex.sensorConversionCredit', key === 'same' ? null : base, { shouldDirty: true })}
+              className={`px-3 py-1.5 sm:px-2.5 sm:py-1 text-[13px] rounded-md whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none ${on ? 'text-white font-medium' : 'text-teton-dark-gray hover:bg-white/70'}`}
+            >
+              {text}
+            </button>
+          );
+        })}
+      </SegGroup>
+      {!same && <Price name="commercial.capex.sensorConversionCredit" label="Conversion credit per additional sensor" placeholder="0" />}
+    </div>
+  );
 }
 
 /** A price on a line or a setting: "$ [ 99 ]". */
@@ -390,6 +420,12 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   const vis = visibleSettings(ps, d.presentation);
   const lines = linesOf(d, ps, book);
   const [implOpen, setImplOpen] = useState(false);
+  // The additional-sensor rows open the same way: their own credit at pilot sites.
+  const [sensorOpen, setSensorOpen] = useState<Record<string, boolean>>({});
+  const sensorPct = sensorCreditPctOf(d.commercial);
+  const cx = d.commercial.capex ?? ({} as NonNullable<QuoteDraft['commercial']['capex']>);
+  const convBase = Math.max(0, Number(cx.conversionCredit) || 0);
+  const convSensor = cx.sensorConversionCredit == null ? convBase : Math.max(0, Number(cx.sensorConversionCredit) || 0);
   const [err, setErr] = useState<string | null>(null);
   const k = d.commercial;
   const n = counts(d);
@@ -538,6 +574,10 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       <button type="button" onClick={() => setImplOpen(!implOpen)} aria-expanded={implOpen} aria-controls="impl-credit" className="text-left group">
                         <b className="text-[13px] font-semibold group-hover:underline underline-offset-2">{l.name}</b>
                       </button>
+                    ) : l.sensors && pilot ? (
+                      <button type="button" onClick={() => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] }))} aria-expanded={!!sensorOpen[l.key]} aria-controls={`${l.key}-credit`} className="text-left group">
+                        <b className="text-[13px] font-semibold group-hover:underline underline-offset-2">{l.name}</b>
+                      </button>
                     ) : (
                       <b className="block text-[13px] font-semibold">{l.name}</b>
                     )}
@@ -545,6 +585,8 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       <span className="font-mono">{book[l.sku]?.itemCode ?? l.code ?? l.sku}</span> · {l.unit}
                       {l.bundle && <> · subscription {money(k.platformRate)} + E-Call {money(k.ecallRate)} − saving</>}
                       {l.key === 'impl' && l.field && pilot && k.installCreditPct > 0 && <b className="text-[#2F8F5B] font-semibold"> · {Math.round(k.installCreditPct * 100)}% credit on pilot sites</b>}
+                      {l.key === 'sensor' && pilot && sensorPct > 0 && <b className="text-[#2F8F5B] font-semibold"> · {Math.round(sensorPct * 100)}% credit on pilot sites</b>}
+                      {l.key === 'sensorCx' && pilot && convSensor > 0 && <b className="text-[#2F8F5B] font-semibold"> · {money(convSensor)} credit on pilot sites</b>}
                     </small>
                   </div>
                   <span className="md:hidden col-start-3 row-start-1 justify-self-end">{action(l)}</span>
@@ -555,6 +597,18 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       <span className="text-[12.5px] text-[#4E5562]">{l.text}</span>
                     ) : l.bundle ? (
                       <BundlePrice sys={l.bundle} list={l.list} label={`${l.name} deal price`} />
+                    ) : l.key === 'sensor' && pilot && sensorPct > 0 && n.pilotSensors > 0 && !sensorOpen[l.key] ? (
+                      <button type="button" onClick={() => setSensorOpen((o) => ({ ...o, [l.key]: true }))} className="text-[13px] font-bold tabular-nums">
+                        <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(k.sensorPrice)}</span>
+                        <span className="text-[#2F8F5B]">{money(k.sensorPrice * (1 - sensorPct))}</span>
+                        <span className="ml-1 text-[11px] font-normal text-[#8A919C]">pilot sites</span>
+                      </button>
+                    ) : l.key === 'sensorCx' && pilot && convSensor > 0 && n.pilotSensors > 0 && !sensorOpen[l.key] ? (
+                      <button type="button" onClick={() => setSensorOpen((o) => ({ ...o, [l.key]: true }))} className="text-[13px] font-bold tabular-nums">
+                        <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(cx.sensorPrice ?? 0)}</span>
+                        <span className="text-[#2F8F5B]">{money(Math.max(0, (cx.sensorPrice ?? 0) - convSensor))}</span>
+                        <span className="ml-1 text-[11px] font-normal text-[#8A919C]">pilot sites</span>
+                      </button>
                     ) : l.key === 'impl' && pilot && k.installCreditPct > 0 && !implOpen ? (
                       <button type="button" onClick={() => setImplOpen(true)} className="text-[13px] font-bold tabular-nums">
                         <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(k.installRate)}</span>
@@ -569,6 +623,36 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                   <span className="max-md:hidden justify-self-end">{action(l)}</span>
                 </div>
                 {l.key === 'impl' && finishUpgrade}
+                {l.sensors && pilot && (
+                  <Collapse open={!!sensorOpen[l.key]} id={`${l.key}-credit`}>
+                    <div className="px-4 md:pl-[58px] pb-3 pt-1 bg-[#FCFBF8] border-b border-[#ECE8DF] space-y-2.5">
+                      {l.key === 'sensor' ? (
+                        <SettingRow label="Credit on pilot sites" hint="Additional sensors beyond the one per bed that installation includes">
+                          <InstallCreditChoice kind="sensor" />
+                        </SettingRow>
+                      ) : (
+                        <SettingRow label="Conversion credit" hint="Off each additional sensor at pilot sites">
+                          <SensorConversionCredit base={convBase} />
+                        </SettingRow>
+                      )}
+                      <SettingRow label="Price per sensor" hint={`List ${money(l.list ?? 0)}`}>
+                        <Price name={l.field!} label={`${l.name} deal price`} list={l.list ?? null} />
+                      </SettingRow>
+                      {n.pilotSensors > 0 && (() => {
+                        const price = l.key === 'sensor' ? k.sensorPrice : cx.sensorPrice ?? 0;
+                        const off = l.key === 'sensor' ? price * sensorPct : Math.min(price, convSensor);
+                        return (
+                          <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
+                            <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price)}</b></span>
+                            <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
+                            <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * (price - off))}</b></span>
+                            <span className="sm:ml-auto">{n.pilotSensors} pilot sensors × {money(price)}</span>
+                          </div>
+                        );
+                      })()}
+                    </div>
+                  </Collapse>
+                )}
                 {l.key === 'impl' && l.field === 'commercial.installRate' && (
                   <Collapse open={implOpen} id="impl-credit">
                     <div className="px-4 md:pl-[58px] pb-3 pt-1 bg-[#FCFBF8] border-b border-[#ECE8DF] space-y-2.5">
@@ -577,12 +661,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       </SettingRow>
                       {pilot && (
                         <SettingRow label="Clawback" hint="Charged if they don’t convert">
-                          <Switch name="commercial.installClawback" label="Clawback if they don’t convert" disabled={!k.installCreditPct && !(vis.sensor && k.sensorCreditPct)} />
-                        </SettingRow>
-                      )}
-                      {pilot && vis.sensor && (
-                        <SettingRow label="Credit on additional sensors" hint="Pilot sites only; set apart from installation">
-                          <InstallCreditChoice kind="sensor" />
+                          <Switch name="commercial.installClawback" label="Clawback if they don’t convert" disabled={!k.installCreditPct && !(hasSensors(d) && sensorPct)} />
                         </SettingRow>
                       )}
                       <SettingRow label="Price per bed" hint={`List ${money(book[SKU.install]?.list)}`}>
@@ -649,7 +728,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                 </SettingRow>
               )}
               {pilot && vis.capex && (
-                <SettingRow label="Conversion credit" hint="Off each base package & sensor at pilot sites">
+                <SettingRow label="Conversion credit" hint={cx.sensorConversionCredit == null ? 'Off each base package & additional sensor at pilot sites' : 'Off each base package at pilot sites (sensors: their own, in their row)'}>
                   <Price name="commercial.capex.conversionCredit" label="Conversion credit" nullable placeholder="0" />
                 </SettingRow>
               )}

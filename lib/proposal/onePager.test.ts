@@ -12,6 +12,7 @@ function draft(): QuoteDraft {
   const d = defaultDraft('One SL', book, new Date(Date.UTC(2026, 10, 12)));
   d.implementation.desiredGoLive = '2027-03-01';
   d.commercial.installCreditPct = 1;
+  d.commercial.sensorCreditSame = false;
   d.communities = [
     { ...newCommunity(0), name: 'Pilot', alBeds: 60, pilot: true, pilotUnits: 60, additionalSensors: 6, commonAreas: [{ id: 'a', name: 'Bath', kind: 'bathroom', count: 4, pendants: 1 }] },
     { ...newCommunity(1), name: 'Second', alBeds: 40, goLiveMonth: '2027-06' },
@@ -90,6 +91,18 @@ describe('one pagers', () => {
     expect(t.upfront).toBe(c.equipment);
     expect(t.rows.find((r) => r.key === 'total')!.total).toBe(t.upfront);
     expect(t.monthly).toBe(100 * c.pricing.softwareRate);
+  });
+
+  it('purchase: additional sensors can take their own conversion credit (or none) at pilot communities', () => {
+    const d = draft();
+    d.commercial.ecall = 'none';
+    d.commercial.capex = { ...(d.commercial.capex ?? {}), conversionCredit: 250, sensorConversionCredit: 0 } as typeof d.commercial.capex;
+    const c = computeCapex(d);
+    const t = purchaseTable(d, null);
+    expect(t.rows.find((r) => r.key === 'sensors')).toMatchObject({ qty: 6, min: c.pricing.sensorPrice, total: 6 * c.pricing.sensorPrice });
+    expect(t.rows.find((r) => r.key === 'base')?.min).toBe(c.pricing.basePrice - 250);
+    d.commercial.capex = { ...d.commercial.capex, sensorConversionCredit: 100 } as typeof d.commercial.capex;
+    expect(purchaseTable(d, null).rows.find((r) => r.key === 'sensors')).toMatchObject({ min: c.pricing.sensorPrice - 100, note: 'After $100 conversion credit' });
   });
 
   it('E-Call devices: a row per type, priced by each system’s own price book item; totals unchanged', () => {

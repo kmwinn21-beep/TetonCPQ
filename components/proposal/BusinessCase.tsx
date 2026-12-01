@@ -24,12 +24,12 @@ import { downloadPagePdf, printPage } from '@/lib/client/pagePdf';
 import { cardName, displayName, familyName } from '@/lib/proposal/names';
 import { computeOutputs } from '@/lib/quote/outputs';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
-import { basePackageRows, conversionCreditOf, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
+import { basePackageRows, conversionCreditOf, conversionNoteParts, sensorConversionCreditOf, sensorCreditDiffers, ecallDeviceNote, grossBaseRows, partsOf, grossSensorRow, perUnitText, sensorRows, unitPriceText } from '@/lib/pricing/capex';
 import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
 import { priceBook, SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import type { StoredOutputs } from '@/lib/data/quotes';
-import { extraDevicePrice, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { extraDevicePrice, sensorCreditPctOf, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, multiple, usd } from '@/lib/format';
 import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
@@ -3310,9 +3310,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 </RTbody>
               </RTable>
             </div>
-            {conversionCreditOf(capex) > 0 && (
+            {(conversionCreditOf(capex) > 0 || sensorConversionCreditOf(capex) > 0) && (
               <p className="bc-note bc-conv-note">
-                <T k="bc.inv.conversionNote" d="Unit prices are after a {credit} conversion credit on each base package and additional sensor at pilot communities." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                {sensorCreditDiffers(capex) ? (
+                  <T k="bc.inv.conversionNote2" d="Unit prices are after a {credit} conversion credit on each base package{sensors} at pilot communities." v={conversionNoteParts(capex, (n) => usd(n))} />
+                ) : (
+                  <T k="bc.inv.conversionNote" d="Unit prices are after a {credit} conversion credit on each base package and additional sensor at pilot communities." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                )}
               </p>
             )}
             {draft.presentation === 'both' && (
@@ -5084,8 +5088,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     )}
                   </RTbody>
                 </RTable>
-                {capexShown && conversionCreditOf(capex) > 0 && (
-                  <p className="bc-exec-foot"><T k="bc.exec.conversionNote" d="*Includes a {credit} conversion credit per pilot bed and sensor." v={{ credit: usd(conversionCreditOf(capex)) }} /></p>
+                {capexShown && (conversionCreditOf(capex) > 0 || sensorConversionCreditOf(capex) > 0) && (
+                  <p className="bc-exec-foot">
+                    {sensorCreditDiffers(capex) ? (
+                      <T k="bc.exec.conversionNote2" d="*Includes a {credit} conversion credit per pilot bed{sensors}." v={conversionNoteParts(capex, (n) => usd(n))} />
+                    ) : (
+                      <T k="bc.exec.conversionNote" d="*Includes a {credit} conversion credit per pilot bed and sensor." v={{ credit: usd(conversionCreditOf(capex)) }} />
+                    )}
+                  </p>
                 )}
               </div>
               )}
@@ -5178,7 +5188,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     // The pilot's one-time charges: say how they're credited (installation and additional sensors have their own credits).
     const pilotNote = (() => {
       const ip = draft.commercial.installCreditPct;
-      const sp = draft.commercial.sensorCreditPct ?? 0;
+      const sp = sensorCreditPctOf(draft.commercial);
       const pilotSensors = pilotSites.some((x) => (Number(x.dc.additionalSensors) || 0) > 0);
       if (pilotSensors && sp !== ip && (ip > 0 || sp > 0)) return 'one-time, after pilot credits';
       return ip > 0 ? `one-time, ${Math.round(ip * 100)}% credited` : 'one-time';

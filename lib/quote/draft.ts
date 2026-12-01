@@ -126,6 +126,8 @@ export interface Commercial {
   installClawback: boolean;
   /** Credit on pilot sites' additional sensors, 0–1 (its own setting, same choices as the install credit). */
   sensorCreditPct: number;
+  /** The additional-sensor credit follows the installation credit (sensorCreditPct is then ignored). */
+  sensorCreditSame?: boolean;
   /** The rep chose a custom sensor credit (sensorCreditPct then carries it). */
   sensorCreditCustom?: boolean;
   sensorCreditCustomPct?: number | null;
@@ -272,6 +274,7 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
       installCreditPct: 0,
       installClawback: false,
       sensorCreditPct: 0,
+      sensorCreditSame: true,
       specialRate: null,
       specialTermMonths: 0,
       fullFacilityMultiplier: book[SKU.fullFacility]?.list ?? 1.3,
@@ -293,6 +296,9 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
  * Fill fields added after a draft was saved, so older drafts and versions
  * still load. Only adds what's missing; never changes a value that's there.
  */
+/** The credit on pilot sites' additional sensors: the installation credit's when it follows it, else its own. */
+export const sensorCreditPctOf = (k: Pick<Commercial, 'installCreditPct' | 'sensorCreditPct' | 'sensorCreditSame'>) => (k.sensorCreditSame ? k.installCreditPct ?? 0 : k.sensorCreditPct ?? 0);
+
 export function normalizeDraft(d: QuoteDraft): QuoteDraft {
   return {
     ...d,
