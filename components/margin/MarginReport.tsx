@@ -4,9 +4,9 @@
  * The deal margin report: two letter-size pages (front: summary; back: detail), made to be scanned. Internal only.
  * The PDF route prints this page with headless Chrome; it also prints from the browser.
  */
-import { useMemo, useState } from 'react';
+import { Fragment, useMemo, useState } from 'react';
 import { SourceChip } from '@/components/catalog/CostBook';
-import { COST_DEF, COST_KEYS, formatCost } from '@/lib/margin/costBook';
+import { COST_DEF, COST_KEYS } from '@/lib/margin/costBook';
 import type { MarginBasis } from '@/lib/margin/dealMargin';
 import { priceBook } from '@/lib/pricing/catalog';
 import type { Product } from '@/lib/pricing/catalog';
@@ -26,8 +26,8 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
   const k = cost.inputs;
   const parts = costParts(t);
   const reading = readingOf(m, k);
-  const pcts = m.communities.map((c) => c.marginPct);
   const assumed = COST_KEYS.filter((x) => k[x].source === 'assumption');
+  const pcts = m.communities.map((c) => c.marginPct);
   const recoupMax = Math.max(1, ...m.communities.map((c) => c.recoup ?? 0), t.recoup ?? 0);
   const sti = k.signToInstall.value ?? 0;
   const ver = `${versionNo ? `Proposal v${versionNo}` : 'Current draft'} · Cost book v${cost.versionNo}`;
@@ -167,7 +167,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
             )}
           </div>
         </div>
-        <Foot left={`Estimate from Cost book v${cost.versionNo}: ${COST_KEYS.length - assumed.length} inputs measured, partner list or derived; ${assumed.length} assumptions (back page).`} page={1} />
+        <Foot left={`Estimate from Cost book v${cost.versionNo}: ${COST_KEYS.length - assumed.length} inputs measured, partner list or derived; ${assumed.length} assumptions (marked on the back page).`} page={1} />
       </div>
 
       {/* Back */}
@@ -217,7 +217,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
             })}
           </tbody>
         </table>
-        <div className={`mt-4 grid gap-3 ${t.exit ? 'grid-cols-2' : 'grid-cols-1'}`}>
+        <div className={`mt-4 grid gap-3 ${t.exit ? 'grid-cols-2' : 'grid-cols-1'} items-stretch`}>
           {t.exit && (
             <div className={box}>
               <h2 className={h2}>If {n > 1 ? 'communities end' : 'it ends'} in the pilot</h2>
@@ -226,32 +226,12 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
               <p className={ps}>Fees kept + hardware back cover {pct((t.exit.kept + t.exit.reusable) / (t.exit.sunk + t.exit.removal || 1))} of the sunk cost and removal.</p>
             </div>
           )}
+          {/* Beside the waterfall (or the whole row without it). */}
           <div className={box}>
-            <h2 className={h2}>At Teton’s target install rates</h2>
-            <p className={ps}>
-              {inputLine(k, 'targetInstallRoom')}, {inputLine(k, 'targetInstallSensor')} vs partner list {inputLine(k, 'installRoom')}, {inputLine(k, 'installSensor')}
-            </p>
-            <div className="[&_div]:text-[10px]">
-              <BarRow label="Partner list" value={t.labour} max={Math.max(t.labour, t.target.labour)} color={C.s1} />
-              <BarRow label="Target" value={t.target.labour} max={Math.max(t.labour, t.target.labour)} color={C.good} />
-            </div>
-            <p className="mt-2 text-[10px]">
-              <b className="text-[14px]">{mo(t.target.recoup)}</b> to recoup{' '}
-              {t.recoup != null && t.target.recoup != null && t.recoup - t.target.recoup > 0 && (
-                <span className="font-bold" style={{ color: C.good }}>
-                  (−{mo(t.recoup - t.target.recoup, '')})
-                </span>
-              )}
-              <br />
-              <span className="text-[#6B7380]">Saves {money(t.target.saving)} of installation.</span>
-            </p>
+            <h2 className={h2}>What moves time to recoup</h2>
+            <p className={ps}>Each input ±20%, the rest unchanged; {t.recoup === 0 ? 'recouped at signing' : `base ${mo(t.recoup, ' months')}`}. Longest bars matter most.</p>
+            <Tornado m={m} compact />
           </div>
-        </div>
-        {/* Its own row, full width: the bars need the room. */}
-        <div className={`${box} mt-3`}>
-          <h2 className={h2}>What moves time to recoup</h2>
-          <p className={ps}>Each input ±20%, the rest unchanged; {t.recoup === 0 ? 'recouped at signing' : `base ${mo(t.recoup, ' months')}`}. Longest bars matter most.</p>
-          <Tornado m={m} compact />
         </div>
         <p className="mt-4 mb-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-bold uppercase tracking-[1.6px] text-[#8A919C]">
           Cost inputs · Cost book v{cost.versionNo} <span className="ml-2 inline-flex gap-1 normal-case tracking-normal">
@@ -262,25 +242,21 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
           </span>
         </p>
         <div className="grid grid-cols-2 gap-x-6 [&_span.rounded-full]:py-0 [&_span.rounded-full]:text-[8.5px]">
-          {COST_KEYS.map((x) => (
-            <div key={x} className="flex items-center justify-between gap-2 border-b border-[#F1EEE7] py-[2px] text-[9px]">
-              <span className="min-w-0 truncate text-[#4E5562]">
-                {COST_DEF[x].label} <SourceChip s={k[x].source} />
-              </span>
-              <b className="whitespace-nowrap">{inputLine(k, x)}</b>
+          {[0, 1].map((half) => (
+            // One grid per column (label · source pill · value), so the pills line up all the way down.
+            <div key={half} className="grid grid-cols-[minmax(0,1fr)_auto_auto] content-start text-[9.5px] [&>*]:flex [&>*]:items-center [&>*]:border-b [&>*]:border-[#F1EEE7] [&>*]:py-[5px]">
+              {COST_KEYS.filter((_, i) => i % 2 === half).map((x) => (
+                <Fragment key={x}>
+                  <span className="min-w-0 pr-2 leading-snug text-[#4E5562]">{COST_DEF[x].label}</span>
+                  <span className="pr-3">
+                    <SourceChip s={k[x].source} />
+                  </span>
+                  <b className="justify-end whitespace-nowrap">{inputLine(k, x)}</b>
+                </Fragment>
+              ))}
             </div>
           ))}
         </div>
-        {assumed.length > 0 && (
-          <div className="mt-3 rounded-[10px] border border-[#F5D9A8] bg-[#FFFBF1] px-3 py-2">
-            <h2 className="text-[10.5px] font-bold">
-              Before quoting final: firm up the {assumed.length} {assumed.length === 1 ? 'assumption' : 'assumptions'}
-            </h2>
-            <p className="mt-0.5 text-[9.5px] text-[#6B7380]">
-              {assumed.map((x) => `${COST_DEF[x].label} (${formatCost(x, k[x].value)})`).join(', ')}. {reading[2]?.tone === 'warn' ? reading[2].text : ''}
-            </p>
-          </div>
-        )}
         <Foot left={`Deal quantities from the proposal (scope and fees); unit costs from Cost book v${cost.versionNo}. Teton internal · do not forward.`} page={2} />
       </div>
     </div>
