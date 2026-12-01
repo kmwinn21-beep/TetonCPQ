@@ -1703,38 +1703,102 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       tot.dv += st.dv;
       return st;
     });
-    const totalsStrip = () => {
-      const expanded = layout.bcSiteTotals === 'expanded' && multi;
-      const items: Array<{ k: 's' | 'e' | 'dv'; icon: React.ReactNode; label: React.ReactNode; v: number }> = [
-        ...(hasMon
-          ? [
-              { k: 's' as const, icon: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>, label: <T k="bc.site.tot.sensors" d="Sensors" />, v: tot.s },
-              { k: 'e' as const, icon: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" /></svg>, label: <T k="bc.site.tot.edge" d="Edge units" />, v: tot.e },
-            ]
-          : []),
-        ...(hasEc ? [{ k: 'dv' as const, icon: <svg viewBox="0 0 24 24"><path d="M12 3v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="16" r="4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>, label: <T k={`bc.site.tot.dev.${inov ? 'cords' : 'pend'}`} d={DEV.Many} />, v: tot.dv }] : []),
+    // The total cards over either table: sensors, Edge units and E-Call devices, condensed, expanded (split by
+    // community) or off. The E-Call card shows its device types (wearables and wall devices, by their card names)
+    // as chips in the card, or (switch) a card each.
+    const typeIcons = {
+      s: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>,
+      e: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
+      dv: <svg viewBox="0 0 24 24"><path d="M12 3v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="16" r="4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
+      wr: <svg viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="12" rx="4" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 15v6" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
+      wl: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 9v7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
+    };
+    type DevType = { k: 'wr' | 'wl' | 'al'; label: string; v: number; by: number[] };
+    type TotCard = { k: 's' | 'e' | 'dv'; label: React.ReactNode; v: number; by: Array<number | null>; types?: DevType[] };
+    const devTypesEach = layout.bcSiteDevTypes === 'each';
+    /** The device types behind the E-Call total, per community (none when there's only one kind, or comparing systems). */
+    const devTypesOf = (ps: Array<{ roomPendants: number; roomWall: number; areaPendants: number; total: number }>, roomsOnly: boolean): DevType[] | undefined => {
+      if (ecCompare) return undefined;
+      const wr = ps.map((p) => p.roomPendants);
+      const wl = ps.map((p) => p.roomWall + (roomsOnly ? 0 : p.areaPendants));
+      const al = ps.map((p, i) => Math.max(0, p.total - (roomsOnly ? p.areaPendants : 0) - wr[i] - wl[i]));
+      const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
+      if (!(sum(wr) > 0 && sum(wl) > 0)) return undefined;
+      return [
+        { k: 'wr', label: devCol.wear, v: sum(wr), by: wr },
+        { k: 'wl', label: devCol.wall, v: sum(wl), by: wl },
+        ...(sum(al) > 0 ? [{ k: 'al' as const, label: 'allowance', v: sum(al), by: al }] : []),
       ];
+    };
+    const totalCards = (items: TotCard[], mode: 'condensed' | 'expanded' | 'off', names: string[]) => {
+      if (!items.length) return null;
+      const expanded = mode === 'expanded';
+      // A card each: the device types follow the E-Call total as their own cards (the allowance stays in the total).
+      const cards: Array<TotCard | (DevType & { type: true })> = devTypesEach
+        ? items.flatMap((it) => [it, ...(it.types ?? []).filter((t) => t.k !== 'al').map((t) => ({ ...t, type: true as const }))])
+        : items;
+      const cols = cards.map((c) => (!devTypesEach && 'types' in c && c.types ? '1.5fr' : '1fr')).map((w) => `minmax(0, ${w})`).join(' ');
       return (
-        <div className={`bc-sitetot ${expanded ? 'bc-sitetot-x' : ''}`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-          {items.map((it) => (
-            <div key={it.k} className={`bc-sitetot-c bc-sitetot-${it.k}`}>
-              <div className="bc-sitetot-top">
-                <span className="bc-sitetot-ic" aria-hidden="true">{it.icon}</span>
-                <b className="bc-sitetot-v">{count(it.v)}</b>
-                <span className="bc-sitetot-k">{it.label}</span>
-              </div>
-              {expanded && (
-                <ul className="bc-sitetot-by">
-                  {siteTot.map((st, i) => (
-                    <li key={i}><span>{st.name}</span><b>{st[it.k] ? count(st[it.k]) : '–'}</b></li>
-                  ))}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
+        <Collapse open={mode !== 'off'} className={mode === 'off' ? 'bc-print-closed' : ''}>
+          <div className={`bc-sitetot ${expanded ? 'bc-sitetot-x' : ''}`} style={{ gridTemplateColumns: cols }}>
+            {cards.map((c) => {
+              const isType = 'type' in c;
+              const chips = !isType && !devTypesEach ? (c as TotCard).types : undefined;
+              return (
+                <div key={c.k} className={`bc-sitetot-c bc-sitetot-${c.k}`}>
+                  <div className="bc-sitetot-top">
+                    <span className="bc-sitetot-ic" aria-hidden="true">{typeIcons[c.k as keyof typeof typeIcons]}</span>
+                    <b className="bc-sitetot-v">{count(c.v)}</b>
+                    <span className="bc-sitetot-k">{c.label}</span>
+                  </div>
+                  {chips && (
+                    <div className="bc-sitetot-split">
+                      {chips.map((t) => (
+                        <span key={t.k} className={`bc-sitetot-chip bc-sitetot-chip-${t.k}`}>
+                          {t.k !== 'al' && <i aria-hidden="true" />}
+                          <b>{t.k === 'al' ? `+${count(t.v)}` : count(t.v)}</b> {t.label}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                  <Collapse open={expanded} className={expanded ? '' : 'bc-print-closed'}>
+                    <ul className="bc-sitetot-by">
+                      {names.map((n, i) => {
+                        const v = c.by[i];
+                        const parts = chips?.filter((t) => t.k !== 'al').map((t) => count(t.by[i]));
+                        return (
+                          <li key={i}>
+                            <span>{n}</span>
+                            <b>
+                              {v ? count(v) : '–'}
+                              {v && parts ? <small className="bc-sitetot-parts"> · {parts.join(' / ')}</small> : null}
+                            </b>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </Collapse>
+                </div>
+              );
+            })}
+          </div>
+        </Collapse>
       );
     };
+    // Rooms by type: its cards (condensed by default; with the totals taken out of the table they can't be switched off).
+    const typeCardsRaw = layout.bcSiteTypeCards ?? (layout.bcSiteTotals === 'expanded' ? 'expanded' : 'condensed');
+    const typeCards: 'condensed' | 'expanded' | 'off' = totalsOut && typeCardsRaw === 'off' ? 'condensed' : typeCardsRaw;
+    const typeItems: TotCard[] = [
+      ...(hasMon
+        ? [
+            { k: 's' as const, label: <T k="bc.site.tot.sensors" d="Sensors" />, v: tot.s, by: siteTot.map((st) => st.s) },
+            { k: 'e' as const, label: <T k="bc.site.tot.edge" d="Edge units" />, v: tot.e, by: siteTot.map((st) => st.e) },
+          ]
+        : []),
+      ...(hasEc
+        ? [{ k: 'dv' as const, label: <T k={`bc.site.comm.tot.dev.${inov ? 'cords' : 'pend'}`} d={`E-Call ${DEV.many}`} />, v: tot.dv, by: siteTot.map((st) => st.dv), types: devTypesOf(scopeSites.map((x) => x.pend), false) }]
+        : []),
+    ];
     // The table by community (one row each): units by care setting, beds, sensors with their make-up, Edge units, E-Call.
     const byComm = layout.bcSiteTable === 'community';
     const commCards = layout.bcSiteCommCards ?? 'condensed';
@@ -1743,19 +1807,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const commTable = () => {
       if (!comm) return null;
       const devHead = ecCompare ? 'Devices' : inov ? 'Pull-Cords' : 'Pendants';
-      const icons = {
-        s: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>,
-        e: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
-        dv: <svg viewBox="0 0 24 24"><path d="M12 3v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="16" r="4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
-      };
-      const items: Array<{ k: 's' | 'e' | 'dv'; label: React.ReactNode; v: number; by: (r: CommRow) => number | null }> = [
+      const commPend = comm.rows.map((r) => pendBy[draft.communities.findIndex((c) => c.id === r.id)] ?? { roomPendants: 0, roomWall: 0, areaPendants: 0, total: 0 });
+      const items: TotCard[] = [
         ...(comm.anySensors
           ? [
-              { k: 's' as const, label: <T k="bc.site.tot.sensors" d="Sensors" />, v: comm.total.sensors?.total ?? 0, by: (r: CommRow) => r.sensors?.total ?? null },
-              { k: 'e' as const, label: <T k="bc.site.tot.edge" d="Edge units" />, v: comm.total.edge ?? 0, by: (r: CommRow) => r.edge },
+              { k: 's' as const, label: <T k="bc.site.tot.sensors" d="Sensors" />, v: comm.total.sensors?.total ?? 0, by: comm.rows.map((r) => r.sensors?.total ?? null) },
+              { k: 'e' as const, label: <T k="bc.site.tot.edge" d="Edge units" />, v: comm.total.edge ?? 0, by: comm.rows.map((r) => r.edge) },
             ]
           : []),
-        ...(comm.anyDevices ? [{ k: 'dv' as const, label: <T k={`bc.site.comm.tot.dev.${inov ? 'cords' : 'pend'}`} d={`E-Call ${DEV.many}`} />, v: comm.total.devices ?? 0, by: (r: CommRow) => r.devices }] : []),
+        ...(comm.anyDevices
+          ? [{ k: 'dv' as const, label: <T k={`bc.site.comm.tot.dev.${inov ? 'cords' : 'pend'}`} d={`E-Call ${DEV.many}`} />, v: comm.total.devices ?? 0, by: comm.rows.map((r) => r.devices), types: devTypesOf(commPend, foldAreas) }]
+          : []),
       ];
       const sensorCell = (sx: NonNullable<CommRow['sensors']>) => (
         <span className="bc-sx">
@@ -1779,28 +1841,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       );
       return (
         <>
-          {items.length > 0 && (
-            <Collapse open={commCards !== 'off'} className={commCards === 'off' ? 'bc-print-closed' : ''}>
-              <div className={`bc-sitetot bc-sitetot-comm ${commCards === 'expanded' ? 'bc-sitetot-x' : ''}`} style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}>
-                {items.map((it) => (
-                  <div key={it.k} className={`bc-sitetot-c bc-sitetot-${it.k}`}>
-                    <div className="bc-sitetot-top">
-                      <span className="bc-sitetot-ic" aria-hidden="true">{icons[it.k]}</span>
-                      <b className="bc-sitetot-v">{count(it.v)}</b>
-                      <span className="bc-sitetot-k">{it.label}</span>
-                    </div>
-                    <Collapse open={commCards === 'expanded'} className={commCards === 'expanded' ? '' : 'bc-print-closed'}>
-                      <ul className="bc-sitetot-by">
-                        {comm.rows.map((r) => (
-                          <li key={r.id}><span>{r.name}</span><b>{it.by(r) ? count(it.by(r) as number) : '–'}</b></li>
-                        ))}
-                      </ul>
-                    </Collapse>
-                  </div>
-                ))}
-              </div>
-            </Collapse>
-          )}
+          {totalCards(items, commCards, comm.rows.map((r) => r.name))}
           {/* Its own key: switching tables replaces the table instead of reusing the other one's cells (which left stale headings). */}
           <div key="site-comm" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
             <RTable>
@@ -1967,7 +2008,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   value={byComm ? 'community' : 'type'}
                   onChange={(v) => setLayout((l) => ({ ...l, bcSiteTable: v === 'community' ? 'community' : undefined }))}
                 />
-                {byComm && (
+                {byComm ? (
                   <ViewSwitch
                     field="bcSiteCommCards"
                     position="relative"
@@ -1975,6 +2016,27 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     options={[['condensed', 'Cards: Condensed'], ['expanded', 'Expanded'], ['off', 'Off']] as const}
                     value={commCards}
                     onChange={(v) => setLayout((l) => ({ ...l, bcSiteCommCards: v === 'condensed' ? undefined : v }))}
+                  />
+                ) : (
+                  typeItems.length > 0 && (
+                    <ViewSwitch
+                      field="bcSiteTypeCards"
+                      position="relative"
+                      label="Total cards"
+                      options={(totalsOut ? [['condensed', 'Cards: Condensed'], ['expanded', 'Expanded']] : [['condensed', 'Cards: Condensed'], ['expanded', 'Expanded'], ['off', 'Off']]) as ReadonlyArray<readonly ['condensed' | 'expanded' | 'off', string]>}
+                      value={typeCards}
+                      onChange={(v) => setLayout((l) => ({ ...l, bcSiteTypeCards: v === 'condensed' ? undefined : v }))}
+                    />
+                  )
+                )}
+                {(byComm ? commCards !== 'off' && !!(comm?.anyDevices && devTypesOf(comm.rows.map((r) => pendBy[draft.communities.findIndex((c) => c.id === r.id)] ?? { roomPendants: 0, roomWall: 0, areaPendants: 0, total: 0 }), foldAreas)) : typeCards !== 'off' && !!typeItems.find((it) => it.types)) && (
+                  <ViewSwitch
+                    field="bcSiteDevTypes"
+                    position="relative"
+                    label="Device types"
+                    options={[['in', 'Device types: In the card'], ['each', 'A card each']] as const}
+                    value={devTypesEach ? 'each' : 'in'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteDevTypes: v === 'each' ? 'each' : undefined }))}
                   />
                 )}
                 {siteCardsHidden && (
@@ -2002,9 +2064,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     field="bcSiteTotals"
                     position="relative"
                     label="Totals"
-                    options={[['table', 'Totals: In table'], ['condensed', 'Condensed'], ...(multi ? [['expanded', 'Expanded'] as const] : [])] as ReadonlyArray<readonly ['table' | 'condensed' | 'expanded', string]>}
-                    value={layout.bcSiteTotals === 'expanded' && multi ? 'expanded' : layout.bcSiteTotals === 'condensed' || layout.bcSiteTotals === 'expanded' ? 'condensed' : 'table'}
-                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteTotals: v === 'table' ? undefined : v }))}
+                    options={[['table', 'Totals: In table'], ['cards', 'Cards only']] as const}
+                    value={totalsOut ? 'cards' : 'table'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteTotals: v === 'table' ? undefined : l.bcSiteTotals ?? 'condensed', bcSiteTypeCards: v === 'cards' && l.bcSiteTypeCards === 'off' ? undefined : l.bcSiteTypeCards }))}
                   />
                 )}
                 {hasEc && !byComm && (
@@ -2040,7 +2102,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </div>
             {scopeStamp && <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect className="mb-3 break-inside-avoid" />}
             {byComm ? commTable() : (<>
-            {totalsOut && totalsStrip()}
+            {totalCards(typeItems, typeCards, siteTot.map((st) => st.name))}
             <div key="site-type" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
               <RTable>
                 <thead>
