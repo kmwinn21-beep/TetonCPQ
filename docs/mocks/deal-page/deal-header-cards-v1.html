@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal page — modular card header</title>
+<style>
+:root{--ink:#15181d;--mut:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--bg:#F6F4F0;--blue:#2F78C8;--green:#2f9e62;--amber:#C27A12}
+*{box-sizing:border-box}
+body{margin:0;font:13.5px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.app{display:flex;min-height:100vh}
+.rail{width:68px;background:#1c1d1f;flex:none}
+.rail i{display:block;width:22px;height:22px;border-radius:6px;background:#3a3c40;margin:20px auto}
+main{flex:1;min-width:0}
+.top{padding:18px 24px 0}
+.back{font-size:12px;color:var(--mut2)}
+.titlerow{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:4px}
+.titlerow h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.3px}
+.titlerow .sub{font-size:13px;color:var(--mut);margin-top:3px}
+.sp{flex:1}
+.btn{border:1px solid #D5D9DE;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:9px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+/* ===== the card header ===== */
+.cards{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:12px;padding:16px 24px 0}
+.c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;min-width:0;transition:box-shadow .2s,transform .2s}
+.c:hover{box-shadow:0 6px 18px rgba(21,24,29,.07);transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.c{transition:none}.c:hover{transform:none}}
+.s5{grid-column:span 5}.s4{grid-column:span 4}.s3{grid-column:span 3}
+.eb{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2)}
+.eb .ic{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;letter-spacing:0}
+.eb .r{margin-left:auto;letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:600;color:var(--blue)}
+.big{font-size:24px;font-weight:800;letter-spacing:-.4px;margin-top:10px;line-height:1.1}
+.big small{font-size:12.5px;font-weight:600;color:var(--mut);letter-spacing:0}
+.line{font-size:12.5px;color:#4a5058;margin-top:4px}
+.kv{display:flex;justify-content:space-between;gap:8px;font-size:12.5px;padding:5px 0;border-top:1px solid var(--line2)}
+.kv:first-of-type{border-top:0}
+.kv span{color:var(--mut)}.kv b{font-weight:700;text-align:right}
+.foot{margin-top:auto;padding-top:10px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.link{font-size:12px;font-weight:700;color:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.p-amber{background:#FFF4D6;color:#8A5A00}.p-green{background:#E3F4EA;color:#23774A}.p-blue{background:#E9F0FC;color:var(--blue)}.p-grey{background:#F1EEE8;color:#4E5562}.p-red{background:#FDECEA;color:#B4232C}.p-violet{background:#EFEAFC;color:#6E5BD0}
+/* stage */
+.stagehd{display:flex;align-items:baseline;gap:10px;margin-top:10px}
+.stagehd .big{margin:0}
+.steps{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin-top:12px}
+.steps div{font-size:10.5px;color:var(--mut2);font-weight:600}
+.steps i{display:block;height:6px;border-radius:99px;background:#ECE8DF;margin-bottom:5px}
+.steps .done i{background:var(--green)}.steps .done{color:#2f5d43}
+.steps .cur i{background:linear-gradient(90deg,var(--ink) 55%,#ECE8DF 55%)}.steps .cur{color:var(--ink)}
+.next{margin-top:12px;display:flex;align-items:center;gap:10px;background:#FFFAEE;border:1px solid #F3DFB3;border-radius:12px;padding:8px 10px;font-size:12.5px}
+.next b{display:block;font-size:12.5px}.next span{color:#7A4B00}
+/* value */
+.split{display:flex;height:8px;border-radius:99px;overflow:hidden;gap:2px;margin-top:10px}
+.legend{display:flex;gap:10px;flex-wrap:wrap;font-size:11px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:4px;vertical-align:0}
+/* customer */
+.cust{display:flex;gap:12px;align-items:center;margin-top:10px}
+.logo{width:42px;height:42px;border-radius:12px;background:#E9F0FC;color:#24589A;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.cust b{font-size:15px;display:block}.cust span{font-size:12px;color:var(--mut)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:12px;font-size:12.5px}
+.facts > div > span:first-child{color:var(--mut);display:block;font-size:11px}
+.facts .av{display:inline-flex;vertical-align:middle}
+.av{display:inline-flex}.av b{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:9.5px;color:#fff;border:2px solid #fff;margin-left:-6px}
+.av b:first-child{margin-left:0}
+/* products */
+.prod{display:flex;align-items:center;gap:8px;padding:6px 0;border-top:1px solid var(--line2);font-size:12.5px}
+.prod:first-of-type{border-top:0;margin-top:6px}
+.prod .d{width:22px;height:22px;border-radius:7px;display:grid;place-items:center;font-size:11px;flex:none}
+.prod b{font-weight:700;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.prod em{font-style:normal;color:var(--mut);white-space:nowrap}
+/* timeline */
+.tl{position:relative;margin-top:12px;padding-left:16px}
+.tl:before{content:"";position:absolute;left:4px;top:4px;bottom:4px;width:2px;background:#ECE8DF;border-radius:2px}
+.tl div{position:relative;font-size:12.5px;padding:3px 0}
+.tl div:before{content:"";position:absolute;left:-16px;top:8px;width:10px;height:10px;border-radius:99px;background:#fff;border:2px solid #C9CDD3}
+.tl .ok:before{border-color:var(--green);background:var(--green)}
+.tl span{color:var(--mut);float:right}
+/* deal room */
+.dr{display:flex;align-items:center;gap:10px;margin-top:10px}
+.ring{width:54px;height:54px;flex:none}
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px;text-align:center}
+.stat3 div{background:#FBFAF7;border:1px solid var(--line2);border-radius:10px;padding:6px 4px}
+.stat3 b{display:block;font-size:16px}.stat3 span{font-size:10.5px;color:var(--mut)}
+/* readiness */
+.chk{display:flex;align-items:center;gap:8px;font-size:12.5px;padding:4px 0}
+.chk i{width:16px;height:16px;border-radius:99px;display:grid;place-items:center;font-size:10px;font-style:normal;color:#fff;flex:none}
+.chk .y{background:var(--green)}.chk .n{background:#E5484D}.chk .w{background:#E2A23B}
+.chk em{margin-left:auto;font-style:normal;color:var(--mut);font-size:12px}
+/* unsaved strip + today's body */
+.unsaved{margin:12px 24px 0;display:flex;align-items:center;gap:10px;background:#FFFBD9;border:1px solid #F2E6A0;border-radius:12px;padding:8px 12px;font-size:13px}
+.unsaved .dot{width:8px;height:8px;border-radius:99px;background:#E2A23B}
+.today{margin-top:6px;border-top:1px solid var(--line);position:relative}
+.today img{display:block;width:100%;height:auto}
+.today .tag{position:absolute;right:24px;top:10px;background:rgba(21,24,29,.75);color:#fff;font-size:11px;font-weight:600;border-radius:99px;padding:3px 10px}
+/* phone */
+@media (max-width:767px){
+  .rail{display:none}.top{padding:12px 14px 0}.titlerow h1{font-size:21px}
+  .btns .hide{display:none}
+  .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:12px 14px 4px;gap:10px;scrollbar-width:none}
+  .cards::-webkit-scrollbar{display:none}
+  .c{flex:0 0 84%;scroll-snap-align:start}
+  .unsaved{margin:10px 14px 0}
+  .today{display:none}
+  .next{flex-wrap:wrap}.next .btn{width:100%;justify-content:center}
+  .dots{display:flex!important}
+}
+.dots{display:none;justify-content:center;gap:5px;margin-top:8px}.dots i{width:6px;height:6px;border-radius:99px;background:#D5D1C7}.dots i.on{width:16px;background:var(--ink)}
+.notes{max-width:1100px;margin:28px auto;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:13px}
+.notes li{margin:5px 0}
+</style></head><body>
+<div class="app">
+<div class="rail"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main>
+<div class="top">
+  <div class="back">← Deals</div>
+  <div class="titlerow">
+    <div><h1>Triple Crown SL</h1><div class="sub">Draft v3 · All changes saved</div></div>
+    <span class="sp"></span>
+    <div class="btns">
+      <span class="btn hide">💬 Comments</span>
+      <span class="btn hide">View results</span>
+      <span class="btn hide">View proposal</span>
+      <span class="btn">View changes (12)</span>
+      <span class="btn dark">Save version</span>
+      <span class="btn">⋮</span>
+    </div>
+  </div>
+</div>
+
+<!-- ===================== Modular card header ===================== -->
+<div class="cards">
+
+  <!-- Stage -->
+  <div class="c s5">
+    <div class="eb"><span class="ic" style="background:#E9F0FC;color:var(--blue)">◔</span>Stage<span class="r">Stage history →</span></div>
+    <div class="stagehd"><div class="big">Scoping</div><span class="pill p-blue">Teton Review</span><span class="pill p-grey">1 day in stage</span></div>
+    <div class="steps">
+      <div class="done"><i></i>Quote · Nov 12</div>
+      <div class="cur"><i></i>Scoping</div>
+      <div><i></i>Proposal</div>
+      <div><i></i>Agreement</div>
+      <div><i></i>Closed Won</div>
+    </div>
+    <div class="next">
+      <span style="font-size:16px">⚠</span>
+      <div style="flex:1;min-width:0"><b>Next: re-approve the scope</b><span>Room counts changed after the scope was approved.</span></div>
+      <span class="btn sm dark">Approve scope</span>
+    </div>
+  </div>
+
+  <!-- Contract value -->
+  <div class="c s3">
+    <div class="eb"><span class="ic" style="background:#E3F4EA;color:var(--green)">$</span>Contract value<span class="r">Results →</span></div>
+    <div class="big">$4.64M <small>36 mo</small></div>
+    <div class="line">$116K / month recurring · $449K one-time</div>
+    <div class="split"><i style="flex:90;background:#3F8CEA"></i><i style="flex:10;background:#F2A93B"></i></div>
+    <div class="legend"><span><i style="background:#3F8CEA"></i>Recurring 90%</span><span><i style="background:#F2A93B"></i>One-time 10%</span></div>
+    <div style="margin-top:10px">
+      <div class="kv"><span>Client's Year-1 net benefit</span><b style="color:var(--green)">$1.42M</b></div>
+      <div class="kv"><span>Client payback</span><b>4.2 months</b></div>
+    </div>
+    <div class="foot"><span class="pill p-green">✓ Checks pass</span><span class="pill p-amber">3 prices off book</span></div>
+  </div>
+
+  <!-- Customer / deal details -->
+  <div class="c s4">
+    <div class="eb"><span class="ic" style="background:#F1EEE8;color:#4E5562">▤</span>Deal details<span class="r">Edit</span></div>
+    <div class="cust"><div class="logo">TC</div><div><b>Triple Crown SL</b><span>Houston, TX · US market · HubSpot ↗</span></div></div>
+    <div class="facts">
+      <div><span>Communities</span><b>14</b> · 1,082 beds</div>
+      <div><span>Proposal shows</span><b>Subscription</b></div>
+      <div><span>ROI case</span><b>Target</b></div>
+      <div><span>Owner &amp; team</span><span class="av"><b style="background:var(--ink)">KW</b><b style="background:#3A506B">DL</b><b style="background:#6E5BD0">MR</b></span></div>
+    </div>
+  </div>
+
+  <!-- Products -->
+  <div class="c s3">
+    <div class="eb"><span class="ic" style="background:#EFEAFC;color:#6E5BD0">▦</span>Products<span class="r">Pricing →</span></div>
+    <div class="prod"><span class="d" style="background:#EEF6FF">◉</span><b>Teton subscription</b><em>$95 / bed</em></div>
+    <div class="prod"><span class="d" style="background:#EFEAFC">🔔</span><b>E-Call (Bluetooth)</b><em>$10 / unit</em></div>
+    <div class="prod"><span class="d" style="background:#FFF7E6">🛠</span><b>Installation</b><em>$400 / bed</em></div>
+    <div class="foot"><span class="pill p-amber">Pilot 3 mo · $75</span><span class="pill p-grey">100% install credit</span></div>
+  </div>
+
+  <!-- Timeline -->
+  <div class="c s3">
+    <div class="eb"><span class="ic" style="background:#FFF1E8;color:#B55A1E">▸</span>Timeline<span class="r">Schedule →</span></div>
+    <div class="tl">
+      <div class="ok">Quote created <span>Nov 12</span></div>
+      <div>Contract start <span>Jan 4, 2027</span></div>
+      <div>First go-live <span>Feb 2027</span></div>
+      <div>Pilot ends <span>May 2027</span></div>
+      <div>All live <span>Aug 2027</span></div>
+    </div>
+    <div class="foot"><span class="line" style="margin:0">18 weeks to go-live · standard stages</span></div>
+  </div>
+
+  <!-- Deal room -->
+  <div class="c s3">
+    <div class="eb"><span class="ic" style="background:#E9F0FC;color:var(--blue)">⌂</span>Deal room<span class="r">Open →</span></div>
+    <div class="dr">
+      <svg class="ring" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="#ECE8DF" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#C9CDD3" stroke-width="4" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/><text x="18" y="21" text-anchor="middle" font-size="9" font-weight="700" fill="#8A919C">—</text></svg>
+      <div><b style="font-size:15px">Not shared yet</b><div class="line" style="margin:0">Share the proposal or the deal room to track visits, questions and signatures.</div></div>
+    </div>
+    <div class="stat3"><div><b>0</b><span>Viewers</span></div><div><b>0</b><span>Visits</span></div><div><b>—</b><span>Last seen</span></div></div>
+    <div class="foot"><span class="btn sm dark">Share…</span><span class="pill p-grey">Agreement not started</span></div>
+  </div>
+
+  <!-- Readiness -->
+  <div class="c s3">
+    <div class="eb"><span class="ic" style="background:#FDECEA;color:#B4232C">✓</span>Readiness<span class="r">2 to do</span></div>
+    <div style="margin-top:8px">
+      <div class="chk"><i class="y">✓</i>Products &amp; pricing<em>5</em></div>
+      <div class="chk"><i class="y">✓</i>Communities<em>14</em></div>
+      <div class="chk"><i class="n">!</i>Floor plans<em>0 of 14</em></div>
+      <div class="chk"><i class="w">!</i>Scope approval<em>re-approve</em></div>
+      <div class="chk"><i class="y">✓</i>Tasks<em>0 open</em></div>
+    </div>
+    <div class="foot"><span class="link">Upload floor plans →</span></div>
+  </div>
+</div>
+<div class="dots"><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+
+<div class="unsaved"><span class="dot"></span><span><b>12 unsaved changes</b> since Pilot + options. Save a version to keep them, or they'll be discarded.</span><span class="sp"></span><span class="link">View changes</span></div>
+
+<div class="today"><span class="tag">Today's inputs, unchanged</span><img src="img/deal-inputs-today.png" alt="Today's deal inputs area"></div>
+</main>
+</div>
+
+<div class="notes"><b>Starting point to iterate on</b>
+<ul>
+<li><b>Where:</b> a row of rounded cards between the title and the inputs, replacing today's stage line. Everything below (section menu, input sections, right panel) stays as it is for now.</li>
+<li><b>Stage</b> (widest): the stage in big type with its sub-status and days in stage, a five-segment progress bar, and the one next step as a callout with its button (here: re-approve the scope).</li>
+<li><b>Contract value:</b> the 36-month total, recurring vs one-time with a split bar, and the pricing-check status as chips. Links to Results.</li>
+<li><b>Deal details:</b> customer, market, CRM link, communities and beds, what the proposal shows, ROI case, owner and team avatars.</li>
+<li><b>Products:</b> the products on the deal with price book display names and prices, with pilot and install credit as chips.</li>
+<li><b>Timeline:</b> quote created → contract start → first go-live → pilot ends → all live.</li>
+<li><b>Deal room:</b> shared or not, viewers, visits, last seen, and the Share button; the agreement state as a chip.</li>
+<li><b>Readiness:</b> the checklist that today sits under the section menu, with the first thing to do as a link.</li>
+<li><b>Each card</b> has an eyebrow with an icon, a link to where you'd act on it, and lifts slightly on hover. On a phone the cards become a swipeable row with dots.</li>
+<li><b>To decide next:</b> which cards earn a place, their order, whether the right-hand panel's Deal / Live preview / Version history can now go (the cards cover most of it), and whether the row collapses to a slim strip once you scroll into the inputs.</li>
+</ul></div>
+</body></html>
