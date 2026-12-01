@@ -211,6 +211,19 @@ function PriceGroup({ title, tag, tone, note, children }: { title: string; tag?:
   );
 }
 
+/** Scroll the inputs to a section, just under the sticky tab bar (the inputs scroll inside their own panel). */
+function scrollToSection(id: string) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  let sc = el.parentElement;
+  while (sc && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+  const scroller = sc ?? document.scrollingElement;
+  if (!scroller) return;
+  const bar = document.querySelector<HTMLElement>('[role="tablist"][aria-label="Deal inputs"]')?.parentElement;
+  const barBottom = bar ? bar.getBoundingClientRect().bottom : sc ? sc.getBoundingClientRect().top : 0;
+  scroller.scrollBy({ top: el.getBoundingClientRect().top - barBottom - 12, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+}
+
 export function PricingSection({ book }: SectionProps) {
   const { control, setValue } = useFormContext<QuoteDraft>();
   const d = useWatch({ control }) as QuoteDraft;
@@ -249,6 +262,11 @@ export function PricingSection({ book }: SectionProps) {
         d.presentation === 'capex' ? 'equipment purchase' : d.presentation === 'both' ? 'subscription + equipment purchase' : false,
         k.finish?.concealed ? 'concealed finish offered' : false,
       ) : 'No products yet'}
+      aside={
+        <button type="button" className="h-9 px-3 rounded-lg border border-teton-pale-gray bg-white text-[12.5px] font-semibold hover:bg-teton-almost-white inline-flex items-center gap-1.5" onClick={() => scrollToSection('scenarios')} title="Go to the Scenarios section">
+          <span aria-hidden="true">⇄</span> Scenarios
+        </button>
+      }
     >
       <div className="space-y-6">
         <ProductsPricing book={book} />
