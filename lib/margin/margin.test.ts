@@ -10,6 +10,7 @@ import { COST_KEYS, costValues, emptyCostInputs, importCostWorkbook, missingCost
 import { communityMargin, dealMargin, marginOf, type CommunityDeal, type Costs } from './dealMargin';
 import { defaultDraft, newCommunity } from '@/lib/quote/draft';
 import { priceBook } from '@/lib/pricing/catalog';
+import { proposalProducts } from './products';
 
 // Made-up round costs (the real ones live in the app's cost book, not in code).
 const K: Costs = { computeUnit: 400, sensor: 100, freight: 10, installRoom: 300, installSensor: 100, survey: 2000, travel: 1000, cloud: 5, support: 5, hwReplaced: 0.1, signToInstall: 2, paymentTerms: 1, removal: 0.5, hwReusable: 0.5, targetInstallRoom: 200, targetInstallSensor: 50 };
@@ -86,6 +87,23 @@ describe('deal margin (the Cost analysis formulas)', () => {
     const buy = dealMargin(d, book, K, 'purchase')!;
     expect(buy.total.oneTime).toBeGreaterThan(sub.total.oneTime);
     expect(buy.total.exit?.reusable ?? 0).toBe(0);
+  });
+
+  it('lists the products on the proposal, one row per SKU, adding up to the revenue', () => {
+    const book = priceBook();
+    const d = defaultDraft('M SL', book, new Date(Date.UTC(2026, 10, 12)));
+    d.communities = [
+      { ...newCommunity(0), name: 'A', alBeds: 40, additionalSensors: 10 },
+      { ...newCommunity(1), name: 'B', alBeds: 20 },
+    ];
+    const sub = proposalProducts(d, book, 'subscription');
+    expect(new Set(sub.map((r) => `${r.sku}|${r.billing}`)).size).toBe(sub.length);
+    const platform = sub.find((r) => r.billing === 'monthly' && r.qty === 60);
+    expect(platform?.communities).toBe(2);
+    expect(sub.reduce((t, r) => t + r.total, 0)).toBeCloseTo(dealMargin(d, book, K, 'subscription')!.total.revenue, 2);
+    const buy = proposalProducts(d, book, 'purchase');
+    expect(buy.length).toBeGreaterThan(0);
+    expect(buy.every((r) => r.sku && r.qty > 0)).toBe(true);
   });
 });
 

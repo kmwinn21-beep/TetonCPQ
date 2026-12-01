@@ -1,5 +1,5 @@
 'use client';
-import { DealMarginView, type MarginCostBook } from '@/components/margin/DealMarginView';
+import { InternalCostAnalysis, type MarginCostBook } from '@/components/margin/DealMarginView';
 
 /**
  * Results for one quote, in two tabs: Summary (the numbers to tell the prospect) and Check the math (the pricing
@@ -18,7 +18,7 @@ import { derived, input } from '@/lib/model/trace';
 import { year1Figures } from '@/lib/quote/year1';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runModel, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
 import { priceBook, SKU, type Product } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
@@ -74,6 +74,8 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   // Summary first, always; Compare versions opens from the header (or straight away when a comparison is picked).
   const [tab, setTab] = useState<'summary' | 'math'>('summary');
   const [compareOpen, setCompareOpen] = useState(false);
+  const [costOpen, setCostOpen] = useState(false);
+  const closeCost = useCallback(() => setCostOpen(false), []);
   useEffect(() => {
     // A comparison picked from the list (or a shared link with one) opens the panel.
     if (new URLSearchParams(window.location.search).has('compare')) setCompareOpen(true);
@@ -221,6 +223,11 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
           <div className="flex flex-wrap items-center gap-2">
             <button type="button" className="btn-secondary" aria-expanded={compareOpen} aria-controls="compare-panel" onClick={() => setCompareOpen((o) => !o)}>Compare versions</button>
             <button type="button" className="btn-secondary" onClick={() => downloadPricingCheck(pcheck, draft.customerName, stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`)}>Download workbook</button>
+            {margin !== undefined && (
+              <button type="button" className="btn-secondary inline-flex items-center gap-1.5 !border-[#F0D9A6] !bg-[#FFF9EC] !text-[#7A4B00] hover:!bg-[#FFF1D2]" aria-haspopup="dialog" onClick={() => setCostOpen(true)}>
+                <span aria-hidden="true">🔒</span> Internal Cost Analysis
+              </button>
+            )}
             {versionId ? (
               <Link href={`/proposal/${versionId}`} className="btn-primary">View proposal (v{stored?.versionNo})</Link>
             ) : versions.length ? (
@@ -534,11 +541,11 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
       </div>
           </Fold>
-      {margin !== undefined && <DealMarginView draft={draft} book={book} cost={margin} quoteId={quoteId} versionId={versionId} />}
         </div>
       )}
 
 <TraceDrawer trace={open} onClose={() => setOpen(null)} />
+      {margin !== undefined && <InternalCostAnalysis open={costOpen} onClose={closeCost} draft={draft} book={book} cost={margin} quoteId={quoteId} versionId={versionId} />}
     </div>
   );
 }

@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * Teton internal — deal margin (results page). What the deal costs Teton to deliver, against what it brings in: the
+ * Internal Cost Analysis (results page pop-up): the products on the proposal and the deal margin. What the deal costs Teton to deliver, against what it brings in: the
  * five deciding numbers, the cash curve, the cost to deliver, revenue vs cost, the pilot exit, target install rates,
  * what moves time to recoup, a by-community table and the cost inputs with their sources. Never shown to customers.
  */
 import Link from 'next/link';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import { SourceChip } from '@/components/catalog/CostBook';
@@ -14,6 +14,7 @@ import { COST_DEF, COST_KEYS, costValues, missingCosts, type CostInputs } from '
 import { dealFigures, marginBases, marginOf, type DealMargin, type MarginBasis } from '@/lib/margin/dealMargin';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { PriceBook } from '@/lib/pricing/catalog';
+import { proposalProducts, type ProductRow } from '@/lib/margin/products';
 import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
 
 export interface MarginCostBook {
@@ -41,6 +42,7 @@ export const dateOf = (iso: string) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
 };
 
+const moSub = (n: number | null) => (n === 0 ? 'at signing' : mo(n, ''));
 const card = 'rounded-[14px] border border-[#ECE8DF] bg-white px-4 py-3.5';
 const h3 = 'text-[14px] font-bold';
 const ps = 'mt-0.5 mb-2.5 text-[12px] text-[#6B7380]';
@@ -48,33 +50,114 @@ const Box = ({ tone, children }: { tone: 'ok' | 'warn'; children: React.ReactNod
   <div className={`mt-2.5 flex items-start gap-2 rounded-[10px] border px-3 py-2 text-[12.5px] ${tone === 'ok' ? 'border-[#CBEBD7] bg-[#F2FAF5]' : 'border-[#F5D9A8] bg-[#FFF6E5]'}`}>{children}</div>
 );
 
-export function DealMarginView({ draft, book, cost, quoteId, versionId }: { draft: QuoteDraft; book: PriceBook; cost: MarginCostBook | null; quoteId: number; versionId: number | null }) {
-  const [open, setOpen] = useState(false);
+/** The Internal Cost Analysis pop-up (results page, next to Download workbook): the deal's products and its margin. */
+export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId, versionId }: { open: boolean; onClose: () => void; draft: QuoteDraft; book: PriceBook; cost: MarginCostBook | null; quoteId: number; versionId: number | null }) {
+  // Stays mounted while it slides away.
+  const [shown, setShown] = useState(open);
+  const [leaving, setLeaving] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setShown(true);
+      setLeaving(false);
+      return;
+    }
+    if (!shown) return;
+    setLeaving(true);
+    const t = setTimeout(() => (setShown(false), setLeaving(false)), 200);
+    return () => clearTimeout(t);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  const closeRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('keydown', key);
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    closeRef.current?.focus();
+    return () => {
+      document.removeEventListener('keydown', key);
+      document.body.style.overflow = overflow;
+      prev?.focus?.();
+    };
+  }, [open, onClose]);
+
   const bases = marginBases(draft);
   const [basis, setBasis] = useState<MarginBasis>(bases[0]);
   const [scope, setScope] = useState<'all' | number>('all');
-  const r = useDealMargins(draft, book, cost?.inputs ?? null, basis);
+  const r = useDealMargins(draft, book, shown ? cost?.inputs ?? null : null, basis);
+  const products = useMemo(() => (shown ? proposalProducts(draft, book, basis) : []), [shown, draft, book, basis]);
+  if (!shown) return null;
   const missing = cost ? missingCosts(cost.inputs) : COST_KEYS.slice();
   const all = r?.all ?? null;
   const m = all && scope !== 'all' ? r!.each[scope] ?? all : all;
+  const t = m?.total;
+  const n = all?.communities.length ?? 0;
   const pdfHref = `/api/quotes/${quoteId}/margin-pdf?basis=${basis}${versionId ? `&v=${versionId}` : ''}`;
   const assumptions = cost ? COST_KEYS.filter((k) => cost.inputs[k].source === 'assumption').length : 0;
   const pill = (on: boolean) => `relative z-[1] h-8 px-3 rounded-[8px] text-[12.5px] font-semibold whitespace-nowrap transition-colors duration-200 ${on ? 'text-teton-ink' : 'text-teton-ui-gray'}`;
+  const ready = !!(cost && !missing.length && all && m);
 
   return (
-    <section className="card">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full flex-wrap items-center gap-2 text-left">
-        <span className={`inline-block text-teton-ui-gray transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}>▸</span>
-        <span className="text-base font-semibold">Teton internal — deal margin</span>
-        <span className="badge-yellow align-middle">never shown to the customer</span>
-        {all && !open && (
-          <span className="ml-auto text-[12.5px] text-teton-dark-gray">
-            {pct(all.total.marginPct)} margin · recoups in {mo(all.total.recoup, ' months')}
-          </span>
-        )}
-      </button>
-      <Collapse open={open}>
-        <div className="pt-3">
+    <div className="fixed inset-0 z-[80] flex items-end justify-center md:items-center md:p-6" role="dialog" aria-modal="true" aria-labelledby="ica-title">
+      <div className={`absolute inset-0 bg-[#15181d]/45 backdrop-blur-[2px] ${leaving ? 'ica-fade-out' : 'ica-fade-in'}`} onClick={onClose} />
+      <div className={`relative flex max-h-[94vh] w-full flex-col overflow-hidden rounded-t-[18px] bg-[#FBF8F3] shadow-[0_24px_60px_rgba(0,0,0,.25)] md:max-h-[calc(100vh-48px)] md:max-w-[1180px] md:rounded-[18px] ${leaving ? 'ica-out' : 'ica-in'}`}>
+        <div className="flex flex-wrap items-start gap-3 border-b border-[#ECE8DF] bg-white px-4 pb-3 pt-3.5 md:flex-nowrap md:px-5 md:pt-4">
+          <div className="min-w-0 flex-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 id="ica-title" className="text-[19px] font-bold">
+                Internal Cost Analysis
+              </h2>
+              <span className="badge-yellow">never shown to the customer</span>
+            </div>
+            {t && (
+              <p className="mt-1 text-[12.5px] text-[#6B7380]">
+                {draft.customerName || 'This deal'} · {scope === 'all' ? `${n} ${n === 1 ? 'community' : 'communities'}` : all!.communities[scope]?.name} · {t.apts.toLocaleString()} apartments · {t.beds.toLocaleString()} beds · {t.sensors.toLocaleString()} sensors · {BASIS_LABEL[basis].toLowerCase()}
+                {all!.excluded.length ? ` · E-Call only, left out: ${all!.excluded.join(', ')}` : ''}
+              </p>
+            )}
+          </div>
+          <div className="order-3 flex w-full flex-wrap items-center gap-2 md:order-none md:w-auto md:flex-nowrap">
+            {ready && n > 1 && (
+              <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Communities">
+                <button type="button" role="radio" aria-checked={scope === 'all'} onClick={() => setScope('all')} className={pill(scope === 'all')}>
+                  All {n}
+                </button>
+                <button type="button" role="radio" aria-checked={scope !== 'all'} onClick={() => setScope(scope === 'all' ? 0 : scope)} className={pill(scope !== 'all')}>
+                  By community
+                </button>
+              </SegGroup>
+            )}
+            {ready && scope !== 'all' && (
+              <select value={scope} onChange={(e) => setScope(Number(e.target.value))} className="h-9 max-w-[180px] rounded-[10px] border border-[#D5D9DE] bg-white px-2 text-[12.5px] font-semibold" aria-label="Community">
+                {all!.communities.map((c, i) => (
+                  <option key={i} value={i}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            )}
+            {bases.length > 1 && (
+              <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Basis">
+                {bases.map((b) => (
+                  <button key={b} type="button" role="radio" aria-checked={basis === b} onClick={() => (setBasis(b), setScope('all'))} className={pill(basis === b)}>
+                    {BASIS_LABEL[b]}
+                  </button>
+                ))}
+              </SegGroup>
+            )}
+            {ready && (
+              <a href={pdfHref} className="inline-flex h-9 items-center whitespace-nowrap rounded-[10px] border border-[#D5D9DE] bg-white px-3 text-[12.5px] font-semibold hover:bg-teton-almost-white">
+                ⤓ PDF report
+              </a>
+            )}
+          </div>
+          <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[10px] border border-[#E4E0D6] bg-white text-[#6B7380] hover:bg-[#FBFAF7]">
+            ✕
+          </button>
+        </div>
+        <div className="overflow-y-auto px-4 pb-6 pt-4 md:px-5">
+          <Products rows={products} basis={basis} />
           {!cost || missing.length ? (
             <div className="rounded-[12px] border border-[#F5D9A8] bg-[#FFF6E5] px-4 py-3 text-[13px] text-[#7A4B00]">
               <b>{cost ? `The cost book is missing ${missing.length} ${missing.length === 1 ? 'input' : 'inputs'}.` : 'The cost book isn’t set up yet.'}</b> The margin needs all {COST_KEYS.length} costs to deliver
@@ -86,15 +169,93 @@ export function DealMarginView({ draft, book, cost, quoteId, versionId }: { draf
           ) : !all || !m ? (
             <p className="text-[13px] text-teton-dark-gray">No community has resident monitoring, so there’s no margin to show{r?.excluded.length ? ` (E-Call only: ${r.excluded.join(', ')})` : ''}.</p>
           ) : (
-            <Body m={m} all={all} each={r!.each} scope={scope} setScope={setScope} cost={cost} draft={draft} bases={bases} basis={basis} setBasis={setBasis} pill={pill} pdfHref={pdfHref} assumptions={assumptions} />
+            <Body m={m} all={all} scope={scope} setScope={setScope} cost={cost} assumptions={assumptions} />
           )}
         </div>
-      </Collapse>
-    </section>
+      </div>
+    </div>
   );
 }
 
-function Body({ m, all, each, scope, setScope, cost, draft, bases, basis, setBasis, pill, pdfHref, assumptions }: { m: DealMargin; all: DealMargin; each: DealMargin[]; scope: 'all' | number; setScope: (s: 'all' | number) => void; cost: MarginCostBook; draft: QuoteDraft; bases: MarginBasis[]; basis: MarginBasis; setBasis: (b: MarginBasis) => void; pill: (on: boolean) => string; pdfHref: string; assumptions: number }) {
+const BILLING: Record<ProductRow['billing'], [string, string]> = { monthly: ['Monthly', 'bg-[#E9F0FC] text-[#2F78C8]'], one_time: ['One-time', 'bg-[#F1EEE8] text-[#4E5562]'], renewal: ['Renewal', 'bg-[#EFEAFC] text-[#6E5BD0]'] };
+const unitPrice = (u: number[]) => (u.length ? (u.length > 1 ? `${usdc(u[0])}–${usdc(u[u.length - 1])}` : usdc(u[0])) : '—');
+const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+
+/** Products on this proposal, with their SKUs (names are the price book's display names). */
+function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
+  const total = rows.reduce((s, r) => s + r.total, 0);
+  const th = 'border-b border-[#ECE8DF] px-2 py-1.5 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
+  const td = 'whitespace-nowrap border-b border-[#F1EEE7] px-2 py-2 align-top';
+  return (
+    <div className={`${card} mb-3`}>
+      <div className="mb-2 flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h3 className={h3}>Products on this proposal</h3>
+          <p className="mt-0.5 text-[12px] text-[#6B7380]">
+            {rows.length} {rows.length === 1 ? 'product' : 'products'} · what the margin below is worked out from. Names are the price book’s display names.
+          </p>
+        </div>
+        <span className="whitespace-nowrap text-[18px] font-extrabold tabular-nums">
+          {usd(total)} <small className="text-[11.5px] font-medium text-[#6B7380]">{basis === 'purchase' ? 'over the ownership period' : 'over the pilot and term'}</small>
+        </span>
+      </div>
+      {rows.length ? (
+        <div className="-mx-4 overflow-x-auto px-4">
+          <table className="w-full min-w-[760px] border-collapse text-[12.5px] tabular-nums">
+            <thead>
+              <tr>
+                <th className={`${th} text-left`}>Product</th>
+                <th className={`${th} text-left`}>SKU</th>
+                <th className={`${th} text-left`}>Item code</th>
+                <th className={`${th} text-left`}>Billing</th>
+                <th className={`${th} text-right`}>Communities</th>
+                <th className={`${th} text-right`}>Qty</th>
+                <th className={`${th} text-right`}>Unit price</th>
+                <th className={`${th} text-right`}>{basis === 'purchase' ? 'Total' : 'Total over term'}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={`${r.sku}|${r.billing}`}>
+                  <td className={td}>
+                    <b>{r.name}</b>
+                  </td>
+                  <td className={td}>
+                    <code className="rounded-md bg-[#F4F2EE] px-1.5 py-0.5 font-mono text-[11.5px] font-semibold text-[#3A3F47]">{r.sku}</code>
+                  </td>
+                  <td className={`${td} text-[#8A919C]`}>{r.itemCode ?? '—'}</td>
+                  <td className={td}>
+                    <span className={`inline-block rounded-full px-2 py-px text-[10.5px] font-bold ${BILLING[r.billing][1]}`}>{BILLING[r.billing][0]}</span>
+                  </td>
+                  <td className={`${td} text-right`}>{r.communities}</td>
+                  <td className={`${td} text-right`}>{r.qty.toLocaleString()}</td>
+                  <td className={`${td} text-right`}>
+                    {unitPrice(r.units)}
+                    {r.billing === 'monthly' && r.units.length > 0 && <span className="text-[#8A919C]"> / mo</span>}
+                    {r.units.length > 1 && <div className="text-[10.5px] text-[#8A919C]">{basis === 'purchase' ? 'varies by community' : 'pilot and term rates'}</div>}
+                  </td>
+                  <td className={`${td} text-right`}>
+                    <b>{usd(r.total)}</b>
+                  </td>
+                </tr>
+              ))}
+              <tr className="font-bold">
+                <td colSpan={7} className="border-t border-[#15181d] px-2 py-2">
+                  Total
+                </td>
+                <td className="border-t border-[#15181d] px-2 py-2 text-right">{usd(total)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <p className="text-[12.5px] text-[#6B7380]">No products priced yet.</p>
+      )}
+    </div>
+  );
+}
+
+function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; all: DealMargin; scope: 'all' | number; setScope: (s: 'all' | number) => void; cost: MarginCostBook; assumptions: number }) {
   const t = m.total;
   const n = all.communities.length;
   const parts = costParts(t);
@@ -109,45 +270,7 @@ function Body({ m, all, each, scope, setScope, cost, draft, bases, basis, setBas
 
   return (
     <div>
-      <div className="flex flex-wrap items-center gap-2">
-        {n > 1 && (
-          <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Communities">
-            <button type="button" role="radio" aria-checked={scope === 'all'} onClick={() => setScope('all')} className={pill(scope === 'all')}>
-              All {n}
-            </button>
-            <button type="button" role="radio" aria-checked={scope !== 'all'} onClick={() => setScope(scope === 'all' ? 0 : scope)} className={pill(scope !== 'all')}>
-              By community
-            </button>
-          </SegGroup>
-        )}
-        {scope !== 'all' && (
-          <select value={scope} onChange={(e) => setScope(Number(e.target.value))} className="h-9 rounded-[10px] border border-[#D5D9DE] bg-white px-2 text-[12.5px] font-semibold" aria-label="Community">
-            {all.communities.map((c, i) => (
-              <option key={i} value={i}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        )}
-        {bases.length > 1 && (
-          <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Basis">
-            {bases.map((b) => (
-              <button key={b} type="button" role="radio" aria-checked={basis === b} onClick={() => setBasis(b)} className={pill(basis === b)}>
-                {BASIS_LABEL[b]}
-              </button>
-            ))}
-          </SegGroup>
-        )}
-        <span className="flex-1" />
-        <a href={pdfHref} className="inline-flex h-9 items-center rounded-[10px] border border-[#D5D9DE] bg-white px-3 text-[12.5px] font-semibold hover:bg-teton-almost-white">
-          ⤓ PDF report
-        </a>
-      </div>
-      <p className="mt-2 text-[12.5px] text-[#6B7380]">
-        {draft.customerName || 'This deal'} · {scope === 'all' ? `${n} ${n === 1 ? 'community' : 'communities'}` : t.name} · {t.apts.toLocaleString()} apartments · {t.beds.toLocaleString()} beds · {t.sensors.toLocaleString()} sensors · {BASIS_LABEL[basis].toLowerCase()}
-        {all.excluded.length ? ` · E-Call only, left out: ${all.excluded.join(', ')}` : ''}
-      </p>
-      <p className="mt-1.5 inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#F4F2EE] px-2.5 py-1 text-[11.5px] text-[#6B7380]">
+      <p className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#F4F2EE] px-2.5 py-1 text-[11.5px] text-[#6B7380]">
         Costs from <b className="text-teton-ink">Cost book v{cost.versionNo}</b> · effective {dateOf(cost.publishedAt)} · {assumptions} {assumptions === 1 ? 'assumption' : 'assumptions'}
         <Link href="/catalog?area=costs" className="font-semibold text-[#2F78C8]">
           Open in price book →
@@ -165,13 +288,13 @@ function Body({ m, all, each, scope, setScope, cost, draft, bases, basis, setBas
         </div>
         <Kpi label="Net upfront investment" value={money(t.netUpfront)} sub={<>{money(t.upfront)} to deliver − <i className="not-italic font-bold text-teton-ink">{money(t.oneTime)}</i> one-time fees</>} />
         <Kpi label="Contribution per month" value={money(t.contribution)} sub={<>{money(t.recurringMonthly)} fees − <i className="not-italic font-bold text-teton-ink">{money(t.runningMonthly)}</i> cloud &amp; support</>} />
-        <Kpi label="Time to recoup" value={mo(t.recoup)} sub={<>{mo(t.recoupNoFees, '')} with no one-time fees · <i className="not-italic font-bold text-teton-ink">{mo(t.target.recoup, '')}</i> at target install rates</>} />
+        <Kpi label="Time to recoup" value={mo(t.recoup)} sub={<>{moSub(t.recoupNoFees)} with no one-time fees · <i className="not-italic font-bold text-teton-ink">{moSub(t.target.recoup)}</i> at target install rates</>} />
         <Kpi label="Cash break-even" value={m.breakEvenMonth == null ? 'Not in term' : `Month ${m.breakEvenMonth}`} sub={<>after signing · lowest cash <i className="not-italic font-bold text-teton-ink">{money(m.lowest.cash)}</i> (month {m.lowest.month})</>} />
       </div>
 
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
         <div className={card}>
-          <h3 className={h3}>Cumulative cash, {scope === 'all' ? allLabel.toLowerCase().replace(/^all/, 'all') : t.name}</h3>
+          <h3 className={h3}>Cumulative cash, {scope === 'all' ? allLabel.toLowerCase().replace(/^all/, 'all') : all.communities[scope as number]?.name}</h3>
           <p className={ps}>
             Months after signing. Install completes {sti} {sti === 1 ? 'month' : 'months'} after signing; recurring fees are billed quarterly in advance.
           </p>
