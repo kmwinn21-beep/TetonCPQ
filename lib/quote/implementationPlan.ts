@@ -189,6 +189,8 @@ const DAY = 86_400_000;
 const WEEK = 7 * DAY;
 const toTime = (iso: string) => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 const toIso = (t: number) => new Date(t).toISOString().slice(0, 10);
+/** A real calendar day written YYYY-MM-DD. */
+export const isIsoDay = (s: string) => /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(toTime(s)) && toIso(toTime(s)) === s;
 
 export interface ScheduledStage {
   id: string;
@@ -281,7 +283,9 @@ export interface PilotGroup {
 export function pilotGroups(pilots: Array<{ name: string; goLive: string }>, plan: ImplementationPlan): PilotGroup[] {
   const by = new Map<string, string[]>();
   for (const p of pilots) {
-    const k = p.goLive.slice(0, 10);
+    const k = String(p.goLive ?? '').slice(0, 10);
+    // A go-live that isn't a real date (a half-typed or malformed one) can't be scheduled: leave it out.
+    if (!isIsoDay(k)) continue;
     by.set(k, [...(by.get(k) ?? []), p.name || 'Unnamed community']);
   }
   return Array.from(by.entries())

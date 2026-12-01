@@ -109,6 +109,22 @@ describe('implementation plan', () => {
     ]);
   });
 
+  it('leaves out pilot go-lives that are not real dates instead of throwing', () => {
+    const run = () =>
+      pilotGroups(
+        [
+          { name: 'Good', goLive: '2027-03-01' },
+          { name: 'Half typed', goLive: '2027-3-01' },
+          { name: 'Five-digit year', goLive: '20277-03-01' },
+          { name: 'No such day', goLive: '2027-02-31' },
+          { name: 'Blank', goLive: '' },
+        ],
+        defaultPlan(),
+      );
+    expect(run).not.toThrow();
+    expect(run().map((x) => [x.goLive, x.names])).toEqual([['2027-03-01', ['Good']]]);
+  });
+
   it('renames standard stages, and Reset to standard keeps the names', () => {
     let p = updateStage(defaultPlan(), 'kickoff', { name: 'Launch calls', weeks: 3 });
     p = removeStage(p, 'baseline');
