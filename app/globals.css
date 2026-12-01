@@ -1391,6 +1391,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 /* The full comparison's first page has room for each card's description (the one page keeps names only). */
 .bc-doc .bc-opt:not(.bc-op-dense) .bc-op-hw figcaption > span { display: block; }
 .bc-doc .bc-opt:not(.bc-op-dense) .bc-opt-hws .bc-op-hw { height: 66px; }
+/* Pills over the option columns: room above them (from the top of the table) and below (before the column headings),
+   the same in every comparison table; the one page with extras added keeps a little less. */
+.bc-doc .bc-op.bc-opt .bc-op-tbl tr.bc-op-pills td { padding: 11px 6px 7px; vertical-align: bottom; }
+.bc-doc .bc-op.bc-opt.bc-op-dense .bc-op-tbl tr.bc-op-pills td { padding: 9px 6px 5px; }
+.bc-doc .bc-op.bc-opt.bc-opt-tight .bc-op-tbl tr.bc-op-pills td { padding: 7px 6px 4px; }
 /* Moving the option columns (editing only): small arrows beside a pill or a column heading, shown on hover. */
 .bc-opt th:has(> .bc-opt-mv), .bc-opt td:has(> .bc-opt-mv) { position: relative; }
 .bc-opt-mv { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; gap: 2px; opacity: 0; transition: opacity .15s; font-family: Inter, system-ui, sans-serif; }
