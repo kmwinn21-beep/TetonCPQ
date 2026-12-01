@@ -107,6 +107,8 @@ export interface ProposalLayout {
   bcScenarios?: import('@/lib/quote/scenarios').Scenario[];
   /** The options comparison: option cards to choose from (off by default), What's included on the one-page version (off by default). */
   bcCmpSelect?: true;
+  /** The options comparison's column order (option ids: "deal" and scenario ids); each product's columns stay together. */
+  bcCmpOrder?: string[];
   bcCmpInclOne?: true;
   /** The options comparison's What's included rows (unset: the standard ones): order, marks by option column, rows the rep added. */
   bcCmpIncl?: Array<{ id: string; marks?: Record<string, boolean>; added?: true }>;
@@ -320,6 +322,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     })(),
     bcScenarios: raw.bcScenarios == null ? undefined : normalizeScenarios(raw.bcScenarios),
     bcCmpSelect: raw.bcCmpSelect === true ? true : undefined,
+    bcCmpOrder: raw.bcCmpOrder == null ? undefined : ids(raw.bcCmpOrder, 13),
     bcCmpInclOne: raw.bcCmpInclOne === true ? true : undefined,
     bcCmpIncl: (() => {
       const v = raw.bcCmpIncl;

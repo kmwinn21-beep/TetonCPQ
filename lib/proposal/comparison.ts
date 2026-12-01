@@ -55,6 +55,46 @@ export function comparisonOptions(base: QuoteDraft, scenarios: Scenario[], book:
   });
 }
 
+/**
+ * The rep's column order: products in the order of their first column there, each product's options in their order
+ * there; options not in it keep their standard place. A product's columns always stay together under its pill.
+ */
+export function orderOptions<T extends { id: string; ecall: EcallOption }>(opts: T[], order: string[] | undefined): T[] {
+  if (!order?.length) return opts;
+  const rank = (o: T, i: number) => {
+    const at = order.indexOf(o.id);
+    return at < 0 ? 1000 + i : at;
+  };
+  const ranked = opts.map((o, i) => ({ o, r: rank(o, i) }));
+  const groupRank = (e: EcallOption) => Math.min(...ranked.filter((x) => x.o.ecall === e).map((x) => x.r));
+  return [...ranked].sort((a, b) => groupRank(a.o.ecall) - groupRank(b.o.ecall) || a.r - b.r).map((x) => x.o);
+}
+
+/** Move a product's columns one place left (-1) or right (+1) among the products; returns the new column order. */
+export function moveProduct(opts: Array<{ id: string; ecall: EcallOption }>, ecall: EcallOption, dir: -1 | 1): string[] {
+  const groups: string[][] = [];
+  for (const o of opts) {
+    const last = groups[groups.length - 1];
+    if (last && opts.find((x) => x.id === last[0])!.ecall === o.ecall) last.push(o.id);
+    else groups.push([o.id]);
+  }
+  const i = groups.findIndex((g) => opts.find((x) => x.id === g[0])!.ecall === ecall);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= groups.length) return opts.map((o) => o.id);
+  [groups[i], groups[j]] = [groups[j], groups[i]];
+  return groups.flat();
+}
+
+/** Move one option's column a place left or right within its product; returns the new column order. */
+export function moveOption(opts: Array<{ id: string; ecall: EcallOption }>, id: string, dir: -1 | 1): string[] {
+  const ids = opts.map((o) => o.id);
+  const i = ids.indexOf(id);
+  const j = i + dir;
+  if (i < 0 || j < 0 || j >= ids.length || opts[j].ecall !== opts[i].ecall) return ids;
+  [ids[i], ids[j]] = [ids[j], ids[i]];
+  return ids;
+}
+
 /** Runs of options with the same products (they're ordered by product), for the pills over the columns. */
 export function groupsOf(opts: Pick<CmpOption, 'ecall' | 'product'>[]): CmpGroup[] {
   const out: CmpGroup[] = [];

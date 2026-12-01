@@ -1360,6 +1360,7 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-rm, .bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-ble, .bc-opt .bc-op-tbl tr.bc-op-pills td.bc-op-col-inov { background: transparent; }
 .bc-opt-incl td { padding-top: 4px; padding-bottom: 4px; }
 .bc-opt-mk { display: inline-grid; place-items: center; width: 22px; height: 18px; border-radius: 5px; color: #A1A1AA; font-weight: 700; line-height: 1; background: none; border: 0; padding: 0; font: inherit; }
+.bc-opt-mk { color: var(--bc-coral); }
 .bc-opt-mk.bc-opt-on { color: var(--bc-ink); }
 button.bc-opt-mk { cursor: pointer; transition: background-color .15s; }
 button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,.06); outline: 1px dashed #9AA0A8; }
@@ -1387,6 +1388,14 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 /* Pills over the option columns: their wording wraps rather than widening the table past the page. */
 .bc-doc .bc-opt .bc-op-tbl tr.bc-op-pills .bc-sys { white-space: normal; line-height: 1.3; max-width: 100%; }
 .bc-doc .bc-opt .bc-op-tbl table { width: 100%; }
+/* Moving the option columns (editing only): small arrows beside a pill or a column heading, shown on hover. */
+.bc-opt th:has(> .bc-opt-mv), .bc-opt td:has(> .bc-opt-mv) { position: relative; }
+.bc-opt-mv { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); z-index: 2; display: inline-flex; gap: 2px; opacity: 0; transition: opacity .15s; font-family: Inter, system-ui, sans-serif; }
+.bc-opt td:hover > .bc-opt-mv, .bc-opt th:hover > .bc-opt-mv, .bc-opt-mv:focus-within { opacity: 1; }
+@media (hover: none) { .bc-opt-mv { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .bc-opt-mv { transition: none; } }
+.bc-opt-mv button { width: 18px; height: 18px; border-radius: 99px; border: 0; background: var(--bc-ink); color: #fff; font-size: 12px; line-height: 1; display: grid; place-items: center; cursor: pointer; padding: 0; letter-spacing: 0; }
+.bc-opt-mv button:disabled { opacity: .25; cursor: default; }
 /* Line items with three or more options (two columns each): narrower cells so the table stays inside the page. */
 .bc-doc .bc-opt .bc-opt-many td, .bc-doc .bc-opt .bc-opt-many th { padding-left: 6px; padding-right: 6px; }
 .bc-doc .bc-opt .bc-opt-many td { font-size: 10px; }

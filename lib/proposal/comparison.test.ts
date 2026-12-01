@@ -5,6 +5,7 @@ import { applyChoices, choicesOf } from '@/lib/quote/products';
 import { generateScenarios } from '@/lib/quote/scenarios';
 import { namesFromBook } from './names';
 import { DEFAULT_LAYOUT, sanitizeLayout } from './layout';
+import { moveOption, moveProduct, orderOptions } from './comparison';
 import { addIncluded, cmpMode, comparisonOptions, groupsOf, includedRows, mergedRows, removeIncluded, toggleMark, withCmpPages } from './comparison';
 
 const book = priceBook();
@@ -73,5 +74,28 @@ describe('options comparison', () => {
     expect(one).toEqual(['cover', 'execsum', 'scope', 'cmp-one', 'roi']);
     expect(withCmpPages(one, null)).toEqual(p);
     expect(sanitizeLayout({ ...DEFAULT_LAYOUT, bcPages: one }, (h) => h).bcPages).toEqual(one);
+  });
+
+  it("each product's columns stay together, and the rep can reorder products and columns", () => {
+    const d = deal();
+    let sc = generateScenarios(d, [], { ecall: true, buy: true }, 'inovonics');
+    sc = generateScenarios(d, sc, { ecall: true, buy: true }, 'ble');
+    const opts = comparisonOptions(d, sc, book);
+    // No E-Call, Bluetooth, Inovonics: subscription then purchase within each.
+    expect(opts.map((o) => `${o.ecall}-${o.buy}`)).toEqual(['none-subscription', 'none-capex', 'ble-subscription', 'ble-capex', 'inovonics-subscription', 'inovonics-capex']);
+    // Inovonics first, then its purchase column before its subscription.
+    let order = moveProduct(opts, 'inovonics', -1);
+    order = moveProduct(orderOptions(opts, order), 'inovonics', -1);
+    let o2 = orderOptions(opts, order);
+    expect(o2.map((o) => o.ecall)).toEqual(['inovonics', 'inovonics', 'none', 'none', 'ble', 'ble']);
+    o2 = orderOptions(opts, moveOption(o2, o2[1].id, -1));
+    expect(o2.slice(0, 2).map((o) => o.buy)).toEqual(['capex', 'subscription']);
+    // A column can't leave its product.
+    expect(moveOption(o2, o2[1].id, 1)).toEqual(o2.map((o) => o.id));
+    // A scenario added later keeps its product together.
+    const more = comparisonOptions(d, sc.slice(0, -1), book);
+    const kept = orderOptions(more, o2.map((o) => o.id));
+    const runs = kept.map((o) => o.ecall).filter((e, i, a) => e !== a[i - 1]);
+    expect(new Set(runs).size).toBe(runs.length);
   });
 });

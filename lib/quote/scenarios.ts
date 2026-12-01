@@ -187,7 +187,8 @@ export function generateScenarios(base: QuoteDraft, existing: Scenario[], want: 
 export function shownOptions(base: QuoteDraft, scenarios: Scenario[]): Array<DealOption & { id: string; name?: string; rates?: ScenarioRates; deal: boolean }> {
   const deal = { ...dealOption(base), id: 'deal', deal: true };
   const list = [deal, ...scenarios.filter((s) => s.on && !sameOption(s, deal)).map((s) => ({ ...s, deal: false }))];
-  const rank = (o: DealOption) => (o.ecall === 'none' ? 0 : 2) + (o.buy === 'capex' ? 1 : 0);
+  // Each product (no E-Call, Bluetooth, Inovonics) together, subscription before purchase.
+  const rank = (o: DealOption) => ECALLS.indexOf(o.ecall) * 2 + (o.buy === 'capex' ? 1 : 0);
   return list.sort((a, b) => rank(a) - rank(b));
 }
 

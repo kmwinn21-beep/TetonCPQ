@@ -157,7 +157,7 @@ function editableCell(node: React.ReactNode, path: string): React.ReactNode {
  * (a subtotal, a group heading) stays as it is. Removed columns are listed to
  * add back. The id comes from the table's RTbody.
  */
-export function RTable({ className, children }: { className?: string; children: React.ReactNode }) {
+export function RTable({ className, children, lockColumns = false }: { className?: string; children: React.ReactNode; /** Columns can't be moved or removed here (the table orders its own, e.g. under pills spanning columns). */ lockColumns?: boolean }) {
   const { editable, layout, setLayout } = useProposalText();
   const parts = Children.toArray(children);
   const body = parts.find((c) => isValidElement(c) && c.type === RTbody) as React.ReactElement<{ id: string; name: string }> | undefined;
@@ -184,6 +184,7 @@ export function RTable({ className, children }: { className?: string; children: 
   // Column order: the first column stays put; the rest follow the saved order (new columns keep their place at the end).
   const allRows = parts.flatMap(rowsIn);
   const canMove =
+    !lockColumns &&
     !!head && columns.length > 2 && columns.every((c) => c.span === 1) && !allRows.some((r) => cellsOf(r).some((c) => isCell(c) && Number((c.props as { rowSpan?: number }).rowSpan) > 1));
   // A saved order that doesn't cover every column (the table changed since) gives way to the standard order.
   const savedRaw = layout.colOrder?.[id] ?? [];
@@ -197,7 +198,7 @@ export function RTable({ className, children }: { className?: string; children: 
   const hiddenCols = hiddenColsOf(layout);
   const hidden = new Set<number>();
   columns.forEach((c, i) => {
-    if (i > 0 && c.key in hiddenCols) for (let x = c.start; x < c.start + c.span; x++) hidden.add(x);
+    if (!lockColumns && i > 0 && c.key in hiddenCols) for (let x = c.start; x < c.start + c.span; x++) hidden.add(x);
   });
   // Totals columns (highlighted, or headed "Total") keep their width when other columns go; the rest share the room.
   const isTotal = (c: Cell) => /\bbc-hl2?\b/.test(c.props.className ?? '') || /total/i.test(headingKey(c.props.children));
@@ -271,9 +272,9 @@ export function RTable({ className, children }: { className?: string; children: 
       const w = {
         ...(isHead && col && hidden.size && widths[col.key] ? { style: { width: widths[col.key], minWidth: widths[col.key] } } : {}),
         // The options panel lists the columns by these.
-        ...(isHead && col ? { 'data-col': col.key } : {}),
+        ...(isHead && col && !lockColumns ? { 'data-col': col.key } : {}),
       };
-      if (isHead && editable && col && ci > 1) {
+      if (isHead && editable && col && ci > 1 && !lockColumns) {
         out.push(
           cloneElement(c, {
             ...w,

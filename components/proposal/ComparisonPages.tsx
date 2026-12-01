@@ -13,7 +13,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { COMPARE_YEARS } from '@/lib/quote/scenarios';
 import { onePagerCounts, type OpRow } from '@/lib/proposal/onePager';
 import { displayName } from '@/lib/proposal/names';
-import { addIncluded, comparisonOptions, groupsOf, includedRows, mergedRows, removeIncluded, scenariosOf, toggleMark, type CmpOption } from '@/lib/proposal/comparison';
+import { addIncluded, comparisonOptions, groupsOf, moveOption, moveProduct, orderOptions, includedRows, mergedRows, removeIncluded, scenariosOf, toggleMark, type CmpOption } from '@/lib/proposal/comparison';
 import { CMP_ONE } from '@/lib/proposal/layout';
 import { T, useProposalText } from './EditableText';
 import { RTable, RTbody } from './ProposalSections';
@@ -62,7 +62,27 @@ export function ComparisonPage({
 }) {
   const { layout, setLayout, editable } = useProposalText();
   const scenarios = scenariosOf(draft, layout);
-  const opts = useMemo(() => comparisonOptions(draft, scenarios, book), [draft, scenarios, book]);
+  const all = useMemo(() => comparisonOptions(draft, scenarios, book), [draft, scenarios, book]);
+  // The rep's column order (each product's columns stay together under its pill).
+  const opts = useMemo(() => orderOptions(all, layout.bcCmpOrder), [all, layout.bcCmpOrder]);
+  const products = groupsOf(opts).map((g) => g.ecall);
+  const setOrder = (order: string[]) => setLayout((l) => ({ ...l, bcCmpOrder: order }));
+  // Editing only: arrows to move a column (or a product's columns) left or right. Never printed.
+  const mover = (label: string, canLeft: boolean, canRight: boolean, go: (dir: -1 | 1) => void) =>
+    editable && (canLeft || canRight) ? (
+      <span data-edit-ui className="no-print bc-opt-mv">
+        <button type="button" disabled={!canLeft} onClick={() => go(-1)} title={`Move ${label} left`} aria-label={`Move ${label} left`}>‹</button>
+        <button type="button" disabled={!canRight} onClick={() => go(1)} title={`Move ${label} right`} aria-label={`Move ${label} right`}>›</button>
+      </span>
+    ) : null;
+  const productMover = (e: (typeof products)[number], name: string) => {
+    const i = products.indexOf(e);
+    return mover(`${name} columns`, i > 0, i < products.length - 1, (dir) => setOrder(moveProduct(opts, e, dir)));
+  };
+  const optionMover = (o: CmpOption) => {
+    const i = opts.indexOf(o);
+    return mover(`the ${BUY[o.buy].toLowerCase()} column`, opts[i - 1]?.ecall === o.ecall, opts[i + 1]?.ecall === o.ecall, (dir) => setOrder(moveOption(opts, o.id, dir)));
+  };
   const one = id === CMP_ONE;
   const k = (s: string) => `bc.cmp.${s}`;
   const subs = opts.filter((o) => o.buy === 'subscription');
@@ -81,6 +101,7 @@ export function ComparisonPage({
             {/* One wording per product, shared by every table and the option cards. */}
             <T k={`bc.cmp.pill.${g.ecall}`} d={g.product} />
           </span>
+          {productMover(g.ecall, g.product)}
         </td>
       ))}
     </tr>
@@ -103,7 +124,7 @@ export function ComparisonPage({
       </div>
       <div className="bc-card bc-op-pf">
         <p className="bc-op-pfh"><T k="bc.op.pf" d="Prepared for" /></p>
-        <RTable>
+        <RTable lockColumns>
           <RTbody id={`${id}-pf`} name="Prepared for · Options comparison">
             <tr key="customer"><td>Customer</td><td>{customer}</td></tr>
             <tr key="community"><td>Community</td><td>{community}</td></tr>
@@ -211,7 +232,7 @@ export function ComparisonPage({
             <tr>
               <th className="bc-op-sech"><T k={k('included.head')} d="Included" /></th>
               {opts.map((o) => (
-                <th key={o.id} className={`bc-ctr ${col(o)}`}>{BUY[o.buy]}</th>
+                <th key={o.id} className={`bc-ctr ${col(o)}`}>{BUY[o.buy]}{optionMover(o)}</th>
               ))}
             </tr>
           </thead>
@@ -311,7 +332,7 @@ export function ComparisonPage({
     const heading = kind === 's' ? 'Subscription (OpEx)' : 'Purchase (CapEx)';
     return (
       <div className={`bc-card bc-tbl bc-op-tbl bc-opt-tbl ${list.length >= 3 ? 'bc-opt-many' : ''}`}>
-        <RTable>
+        <RTable lockColumns>
           <thead>
             {pillRow(list, 2, 2)}
             <tr>
@@ -353,7 +374,7 @@ export function ComparisonPage({
       <tr>
         <th className="bc-op-sech"><T k={k(head)} d={label} /></th>
         {opts.map((o) => (
-          <th key={o.id} className={`bc-r ${col(o)}`}>{BUY[o.buy]}</th>
+          <th key={o.id} className={`bc-r ${col(o)}`}>{BUY[o.buy]}{optionMover(o)}</th>
         ))}
       </tr>
     </thead>
@@ -371,7 +392,7 @@ export function ComparisonPage({
     <B id="glance" label="At a glance">
       <p className="bc-eyebrow bc-gray"><T k={k('glance')} d="At a glance" /></p>
       <div className="bc-card bc-tbl bc-op-tbl bc-opt-tbl">
-        <RTable>
+        <RTable lockColumns>
           {optionHead('Option', 'glance.head')}
           <RTbody id={`${id}-glance`} name="At a glance · Options comparison">
             {[
@@ -390,7 +411,7 @@ export function ComparisonPage({
     <B id="years" label="Year by year">
       <p className="bc-eyebrow bc-gray"><T k={k('years')} d="Year by year · total paid to date" /></p>
       <div className="bc-card bc-tbl bc-op-tbl bc-opt-tbl">
-        <RTable>
+        <RTable lockColumns>
           {optionHead('End of', 'years.head')}
           <RTbody id={`${id}-years`} name="Year by year · Options comparison">
             {Array.from({ length: COMPARE_YEARS }, (_, i) =>
