@@ -115,7 +115,7 @@ export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; acc
     return () => window.removeEventListener(SHOW_SECTION, on);
   }, [onOpen]);
   return (
-    <SectionsProvider defaultOpen={false} initialOpen={['implplan', 'case']} onOpen={onOpen}>
+    <SectionsProvider defaultOpen={false} onOpen={onOpen}>
       <AccessContext.Provider value={access}>
         <QuoteEditorBody initial={initial} tab={tab} setTab={setTab} />
       </AccessContext.Provider>
@@ -125,11 +125,6 @@ export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; acc
 
 function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; tab: DealTab; setTab: (t: DealTab) => void }) {
   const sections = useSections();
-  // Phones open a collapsible section as a sheet: start those tabs with everything closed there.
-  useEffect(() => {
-    if (window.matchMedia('(max-width: 639px)').matches) ['implplan', 'case'].forEach((id) => sections.setOpen(id, false));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
   // Switching tabs while scrolled down a long one: bring the new tab's top up under the pinned tabs.
   const firstTab = useRef(true);
   useEffect(() => {
