@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Deal page — input tabs v1</title>
+<style>
+:root{--ink:#15181d;--mut:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--bg:#F6F4F0;--blue:#2F78C8;--green:#2f9e62}
+*{box-sizing:border-box}
+body{margin:0;font:13.5px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:var(--bg)}
+.variant{display:flex;min-height:0}
+.rail{width:68px;background:#1c1d1f;flex:none}
+.rail i{display:block;width:22px;height:22px;border-radius:6px;background:#3a3c40;margin:20px auto}
+main{flex:1;min-width:0;padding-bottom:20px}
+.label{max-width:1372px;margin:0 0 0 68px;padding:22px 24px 6px;font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E}
+.top{padding:18px 24px 0}
+.back{font-size:12px;color:var(--mut2)}
+.titlerow{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:4px}
+.titlerow h1{margin:0;font-size:24px;font-weight:700;letter-spacing:-.3px}
+.titlerow .sub{font-size:13px;color:var(--mut);margin-top:3px}
+.sp{flex:1}
+.btn{border:1px solid #D5D9DE;border-radius:10px;padding:8px 14px;font-size:13px;font-weight:600;background:#fff;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)}
+.btn.sm{padding:5px 10px;font-size:12px;border-radius:9px}
+.btns{display:flex;gap:8px;flex-wrap:wrap}
+/* ===== stage row (thin) ===== */
+.stage{margin:14px 24px 0;background:#fff;border:1px solid var(--line);border-radius:14px;padding:9px 14px;display:flex;align-items:center;gap:16px}
+.stage .nm{display:flex;align-items:center;gap:8px;flex:none}
+.stage .nm b{font-size:14px}
+.trk{flex:1;display:flex;align-items:center;min-width:0}
+.st{display:flex;align-items:center;gap:7px;flex:none;font-size:12px;font-weight:600;color:var(--mut2);white-space:nowrap}
+.st .d{width:18px;height:18px;border-radius:99px;border:2px solid #D5D1C7;display:grid;place-items:center;font-size:9px;font-weight:800;color:var(--mut2);background:#fff}
+.st.done{color:#2f5d43}.st.done .d{background:var(--green);border-color:var(--green);color:#fff}
+.st.cur{color:var(--ink)}.st.cur .d{background:var(--ink);border-color:var(--ink);color:#fff}
+.st small{font-weight:500;color:var(--mut2)}
+.bar{flex:1;height:3px;border-radius:99px;background:#ECE8DF;margin:0 10px;min-width:18px}
+.bar.done{background:var(--green)}.bar.half{background:linear-gradient(90deg,var(--ink) 50%,#ECE8DF 50%)}
+.nxt{flex:none;display:flex;align-items:center;gap:10px;padding-left:16px;border-left:1px solid var(--line2);font-size:12.5px}
+.nxt span{color:#7A4B00}.nxt b{color:var(--ink)}
+/* ===== card row ===== */
+.cards{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,6fr) minmax(0,3.1fr);gap:12px;padding:12px 24px 0;align-items:stretch}
+.c{background:#fff;border:1px solid var(--line);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;min-width:0;transition:box-shadow .2s,transform .2s}
+.c:hover{box-shadow:0 6px 18px rgba(21,24,29,.07);transform:translateY(-1px)}
+@media (prefers-reduced-motion:reduce){.c{transition:none}.c:hover{transform:none}}
+.eb{display:flex;align-items:center;gap:8px;font-size:10.5px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2)}
+.eb .ic{width:24px;height:24px;border-radius:8px;display:grid;place-items:center;font-size:12px;letter-spacing:0}
+.eb .r{margin-left:auto;letter-spacing:0;text-transform:none;font-size:11.5px;font-weight:600;color:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700;white-space:nowrap}
+.p-amber{background:#FFF4D6;color:#8A5A00}.p-green{background:#E3F4EA;color:#23774A}.p-blue{background:#E9F0FC;color:var(--blue)}.p-grey{background:#F1EEE8;color:#4E5562}
+.sec{font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);margin:12px 0 6px}
+/* deal details */
+.cust{display:flex;gap:11px;align-items:center;margin-top:10px}
+.logo{width:40px;height:40px;border-radius:12px;background:#E9F0FC;color:#24589A;display:grid;place-items:center;font-weight:800;font-size:14px;flex:none}
+.cust b{font-size:15px;display:block;line-height:1.2}.cust span{font-size:12px;color:var(--mut)}
+.facts{display:grid;grid-template-columns:1fr 1fr;gap:8px 12px;margin-top:12px;font-size:12.5px}
+.facts > div > span{color:var(--mut);display:block;font-size:11px}
+.facts b{font-weight:700}
+.chipv{display:inline-flex;align-items:center;border-radius:8px;padding:2px 8px;font-size:12px;font-weight:700;margin-top:2px}
+.sig{display:flex;flex-wrap:wrap;gap:6px}
+.sgp{display:inline-flex;align-items:center;gap:7px;border:1px solid #E4E0D6;border-radius:99px;padding:3px 10px 3px 3px;font-size:12px;background:#FBFAF7}
+.sgp i{width:22px;height:22px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-size:9.5px;font-weight:800;color:#fff;background:#3A506B}
+.sgp b{font-weight:700}.sgp em{font-style:normal;color:var(--mut)}
+.sgp.add{background:#fff;border-style:dashed;color:var(--mut);padding:3px 10px;font-weight:600}
+.team{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:12px;font-size:12px;color:var(--mut)}
+.av{display:inline-flex}.av b{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;font-size:9.5px;color:#fff;border:2px solid #fff;margin-left:-6px}
+.av b:first-child{margin-left:0}
+/* products */
+.val{display:flex;align-items:flex-end;gap:14px;flex-wrap:wrap;margin-top:10px}
+.val .big{font-size:26px;font-weight:800;letter-spacing:-.5px;line-height:1}
+.val .big small{font-size:12.5px;font-weight:600;color:var(--mut);letter-spacing:0}
+.val .rec{font-size:12.5px;color:#4a5058;padding-bottom:2px}
+.split{display:flex;height:8px;border-radius:99px;overflow:hidden;gap:2px;margin-top:10px}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11.5px;color:var(--mut);margin-top:6px}
+.legend i{display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:5px}
+.legend b{color:var(--ink);font-weight:700}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px;font-variant-numeric:tabular-nums}
+th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:700;text-align:left;padding:6px 8px;border-bottom:1px solid var(--line)}
+td{padding:9px 8px;border-bottom:1px solid var(--line2);white-space:nowrap}
+th.r,td.r{text-align:right}
+td.nm{white-space:normal}
+td.nm b{font-weight:700}
+.bill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+.b-m{background:#E9F0FC;color:#2F78C8}.b-o{background:#F1EEE8;color:#4E5562}
+.mo{color:var(--mut2)}
+.note{display:block;font-size:10.5px;color:var(--mut2);font-weight:500}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:auto;padding-top:10px}
+/* product data tiles */
+.tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin-top:12px}
+.tile{background:#FBFAF7;border:1px solid var(--line2);border-radius:12px;padding:9px 11px;min-width:0}
+.tile .tl{display:block;font-size:10px;font-weight:700;letter-spacing:1px;text-transform:uppercase;color:var(--mut2)}
+.tile b{display:block;font-size:19px;font-weight:800;letter-spacing:-.3px;margin-top:3px;white-space:nowrap}
+.tile b small{font-size:11.5px;font-weight:600;color:var(--mut);letter-spacing:0}
+.tile .ts{display:block;font-size:11.5px;color:var(--mut);margin-top:2px;line-height:1.3}
+.tile.type{border-width:1.5px}
+.tile.opex{background:#EEF6FF;border-color:#C9DEF7}.tile.opex b{color:#24589A}
+.tile.capex{background:#F3EEFD;border-color:#DCD1F7}.tile.capex b{color:#5B48B8}
+.tile.both{background:linear-gradient(135deg,#EEF6FF 50%,#F3EEFD 50%);border-color:#D3D8F0}.tile.both b{color:#3F4FA8}
+.tot{font-size:13px;font-weight:800}.tot small{font-size:11.5px;font-weight:500;color:var(--mut)}
+.chips{align-items:center}
+.typestrip{display:grid;grid-template-columns:repeat(3,minmax(0,220px));gap:12px;padding:6px 24px 26px}
+.typestrip .cap{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px}
+@media (max-width:767px){.tblw{overflow-x:auto;margin:0 -16px;padding:0 16px}.tblw table{min-width:500px}.tiles{grid-template-columns:1fr 1fr}.typestrip{grid-template-columns:1fr 1fr;padding:6px 14px 20px}}
+/* v4 deal details */
+.hsl{color:var(--blue);font-weight:600;cursor:pointer;text-decoration:none}
+.hs{display:flex;align-items:center;gap:9px;margin-top:10px;border:1px solid #F6D2BF;background:#FFF6F1;border-radius:11px;padding:7px 10px;text-decoration:none;color:var(--ink);cursor:pointer}
+.hs:hover{background:#FFEFE6}
+.hsi{width:24px;height:24px;border-radius:7px;background:#FF7A59;color:#fff;display:grid;place-items:center;font-weight:800;font-size:12px;flex:none}
+.hs b{display:block;font-size:12.5px}.hs em{display:block;font-style:normal;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hs > span:nth-child(2){min-width:0;flex:1}.hs .ext{color:#C2531F;font-weight:800}
+.sgl{display:flex;flex-direction:column;gap:6px}
+.sgr{display:flex;align-items:center;gap:9px;border:1px solid #E4E0D6;border-radius:12px;padding:6px 8px;background:#FBFAF7}
+.sgr i{width:28px;height:28px;border-radius:99px;display:grid;place-items:center;font-style:normal;font-size:10px;font-weight:800;color:#fff;background:#3A506B;flex:none}
+.sgr > div{min-width:0;flex:1;font-size:12.5px;line-height:1.3}
+.sgr b{font-weight:700}.sgr em{font-style:normal;color:var(--mut);font-size:11.5px}
+.sgr a{display:block;color:var(--blue);font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.sgr .cp{color:var(--mut2);font-size:13px;cursor:pointer;flex:none}
+.sgl .sgp.add{align-self:flex-start}
+.ddbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.ddb{display:flex;align-items:center;gap:8px;border:1px solid #D5D9DE;border-radius:11px;padding:7px 9px;background:#fff;cursor:pointer;min-width:0}
+.ddb:hover{background:#FBFAF7}
+.dbi{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;font-size:13px;flex:none}
+.ddb b{display:block;font-size:12.5px}.ddb em{display:block;font-style:normal;font-size:11px;color:var(--mut)}
+.dd.nobtn .ddbtns{display:none}
+.ddstrip{display:grid;grid-template-columns:repeat(2,minmax(0,330px));gap:14px;padding:6px 24px 26px;align-items:start}
+.ddstrip .cap{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px}
+@media (max-width:767px){.ddstrip{grid-template-columns:1fr;padding:6px 14px 20px}}
+/* scope */
+.sc-hd{display:flex;align-items:center;gap:8px;margin-top:10px}
+.sc-hd .big{font-size:22px;font-weight:800;letter-spacing:-.4px}
+.stat{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+.stat div{background:#FBFAF7;border:1px solid var(--line2);border-radius:10px;padding:6px 9px}
+.stat b{display:block;font-size:16px;font-weight:800}.stat span{font-size:11px;color:var(--mut)}
+.prog{margin-top:10px;font-size:12px;color:var(--mut)}
+.prog .pb{height:6px;border-radius:99px;background:#ECE8DF;overflow:hidden;margin-top:5px}.prog .pb i{display:block;height:100%;background:var(--green)}
+.cert{margin-top:10px;display:flex;align-items:center;gap:9px;border:1.5px dashed #E2A23B;background:#FFFAEE;border-radius:12px;padding:8px 10px;font-size:12px;color:#7A4B00}
+.cert b{display:block;color:#5c3a00;font-size:12.5px}
+.cert.ok{border:1px solid #BFE3CC;background:#F2FAF5;color:#23774A}.cert.ok b{color:#1d5f3b}
+.seal{width:30px;height:30px;border-radius:99px;display:grid;place-items:center;flex:none;font-size:14px;font-weight:800}
+.empty{margin-top:10px;flex:1;border:1.5px dashed #E4C98F;background:repeating-linear-gradient(135deg,#FFFBF2 0 10px,#FFF7E8 10px 20px);border-radius:12px;padding:16px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:6px;color:#7A4B00;font-size:12.5px}
+.empty .ico{width:38px;height:38px;border-radius:12px;background:#fff;border:1px solid #F3DFB3;display:grid;place-items:center;font-size:18px}
+.empty b{color:#5c3a00;font-size:13.5px}
+/* unsaved + today */
+.unsaved{margin:12px 24px 0;display:flex;align-items:center;gap:10px;background:#FFFBD9;border:1px solid #F2E6A0;border-radius:12px;padding:8px 12px;font-size:13px}
+.unsaved .dot{width:8px;height:8px;border-radius:99px;background:#E2A23B}
+.link{font-size:12px;font-weight:700;color:var(--blue)}
+.today{margin-top:8px;border-top:1px solid var(--line);position:relative;max-height:250px;overflow:hidden}
+.today img{display:block;width:100%;height:auto;opacity:.55}
+.today:after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,var(--bg))}
+.today .tag{position:absolute;right:24px;top:10px;background:rgba(21,24,29,.75);color:#fff;font-size:11px;font-weight:600;border-radius:99px;padding:3px 10px;z-index:1}
+/* scope states strip */
+.states{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;padding:6px 24px 30px}
+.states .cap{font-size:11.5px;font-weight:700;color:var(--mut);margin-bottom:6px}
+/* phone */
+@media (max-width:767px){
+  .rail{display:none}.label{margin:0;padding:16px 14px 4px}.top{padding:12px 14px 0}.titlerow h1{font-size:21px}
+  .btns .hide{display:none}
+  .stage{margin:10px 14px 0;flex-wrap:wrap;gap:8px 10px}
+  .trk{flex:1}.st:not(.cur){font-size:0;gap:0}.st small,.st .pill{display:none}.bar{margin:0 4px}
+  .nxt{flex-basis:100%;border-left:0;border-top:1px solid var(--line2);padding:8px 0 0;justify-content:space-between}
+  .cards{align-items:flex-start}
+  .cards{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding:10px 14px 4px;gap:10px;scrollbar-width:none}
+  .cards::-webkit-scrollbar{display:none}
+  .c{flex:0 0 88%;scroll-snap-align:start}
+  .unsaved{margin:10px 14px 0}.today{display:none}
+  .states{grid-template-columns:1fr;padding:6px 14px 24px}
+}
+.notes{max-width:1100px;margin:10px auto 30px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 20px;font-size:13px}
+.notes li{margin:5px 0}
+
+/* ===== v6: input tabs ===== */
+.unsaved{margin:12px 24px 0}
+.tabsrow{position:sticky;top:0;z-index:5;margin:14px 24px 0;background:rgba(246,244,240,.92);backdrop-filter:blur(6px);padding:6px 0 0}
+.tabs{position:relative;display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:14px;padding:5px;overflow-x:auto;scrollbar-width:none}
+.tabs::-webkit-scrollbar{display:none}
+.tab{position:relative;z-index:1;flex:1 1 0;min-width:max-content;display:flex;align-items:center;justify-content:center;gap:9px;height:42px;padding:0 14px;border-radius:10px;border:0;background:none;font:inherit;font-size:13.5px;color:#4E5562;cursor:pointer;white-space:nowrap;transition:color .2s}
+.tab:hover{color:var(--ink)}
+.tab.on{color:var(--ink);font-weight:700}
+.tab .ti{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;flex:none}
+.tab .ti svg{width:14px;height:14px}
+.tab .ct{min-width:22px;height:20px;padding:0 6px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:700;color:#4E5562;display:grid;place-items:center}
+.tab.on .ct{background:var(--ink);color:#fff}
+.tab .rd{width:8px;height:8px;border-radius:99px;background:#D9573E}
+.tab .rd.warn{background:#E0A43A}
+.pillbg{position:absolute;z-index:0;top:5px;bottom:5px;left:0;border-radius:10px;background:#F6F4F0;box-shadow:0 0 0 1px #E4E0D6 inset;transition:transform .3s cubic-bezier(.2,.8,.2,1),width .3s cubic-bezier(.2,.8,.2,1)}
+.pillbg:after{content:"";position:absolute;left:18px;right:18px;bottom:-5px;height:3px;border-radius:3px 3px 0 0;background:var(--ink)}
+@media (prefers-reduced-motion:reduce){.pillbg,.tab{transition:none}.pane{animation:none!important}}
+.body{display:grid;grid-template-columns:minmax(0,1.75fr) minmax(300px,1fr);gap:24px;padding:14px 24px 40px;align-items:start}
+.pane{background:#fff;border:1px solid var(--line);border-radius:16px;overflow:hidden;animation:pane .3s ease-out}
+@keyframes pane{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.ph{display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid var(--line2);background:#FCFBF8}
+.ph .sum{flex:1;min-width:0;font-size:12.5px;color:var(--mut)}
+.ph .sum b{display:block;font-size:14px;color:var(--ink)}
+.ib{width:34px;height:34px;border:1px solid #D5D9DE;border-radius:9px;display:grid;place-items:center;background:#fff;color:var(--ink);font-size:14px;flex:none}
+.pane img{display:block;width:100%;height:auto}
+.subtabs{display:flex;gap:6px;flex-wrap:wrap;padding:10px 16px;border-bottom:1px solid var(--line2)}
+.chp{border:1px solid #E4E0D6;background:#fff;border-radius:99px;padding:4px 11px;font-size:12px;font-weight:600;color:#4E5562;cursor:pointer}
+.chp.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pfoot{display:flex;justify-content:space-between;align-items:center;padding:10px 16px;border-top:1px solid var(--line2);font-size:12.5px;color:var(--mut)}
+.pfoot b{color:var(--ink)}
+/* right panel */
+.rp{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;position:sticky;top:76px}
+.rr{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--line2);font-size:14px}
+.rr:last-child{border-bottom:0}
+.rr .chev{color:var(--mut2);font-size:12px;width:12px}
+.rr b{font-weight:600}
+.rr .r{margin-left:auto}
+.rdy{padding:12px 16px 12px;border-bottom:1px solid var(--line2);background:#FCFBF8}
+.rdy .hd{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.rdy .hd .r{margin-left:auto}
+.rdy ul{list-style:none;margin:8px 0 0;padding:0}
+.rdy li{display:flex;align-items:center;gap:10px;padding:6px 8px;border-radius:9px;font-size:13px;cursor:pointer}
+.rdy li:hover{background:#fff}
+.rdy li small{margin-left:auto;font-size:12px;color:var(--mut2)}
+.rdy li .go{color:var(--blue);font-size:12px;font-weight:600;margin-left:6px}
+.dt{width:8px;height:8px;border-radius:99px;flex:none}
+.d-ok{background:#3BA66B}.d-warn{background:#E0A43A}.d-bad{background:#D9573E}
+.meter{display:flex;gap:3px;margin-top:10px}.meter i{flex:1;height:5px;border-radius:99px}
+.dealrow{padding:13px 16px;border-bottom:1px solid var(--line2)}
+.dealrow .top2{display:flex;align-items:center;gap:10px;font-size:14px}
+.dealrow .kv{display:grid;grid-template-columns:auto 1fr;gap:4px 14px;font-size:12.5px;margin:10px 0 0 22px}
+.dealrow .kv span{color:var(--mut)}
+@media (max-width:1100px){.body{grid-template-columns:1fr}.rp{position:static}}
+@media (max-width:767px){
+  .tabsrow{margin:10px 0 0;padding:6px 14px 0}
+  .tab{flex:0 0 auto;padding:0 12px}
+  .body{padding:12px 14px 30px}
+  .ph{flex-wrap:wrap}
+}
+</style></head><body>
+<template id="head">
+  <div class="top">
+    <div class="back">← Deals</div>
+    <div class="titlerow">
+      <div><h1>Triple Crown SL</h1><div class="sub">Draft v3 · All changes saved</div></div>
+      <span class="sp"></span>
+      <div class="btns">
+        <span class="btn hide">💬 Comments</span>
+        <span class="btn hide">View results</span>
+        <span class="btn hide">View proposal</span>
+        <span class="btn hide">🔒 Internal Cost Analysis</span>
+        <span class="btn">View changes (12)</span>
+        <span class="btn dark">Save version</span>
+        <span class="btn">⋮</span>
+      </div>
+    </div>
+  </div>
+</template>
+
+<template id="stage">
+  <div class="stage">
+    <div class="nm"><span class="eb" style="letter-spacing:1.2px">Stage</span></div>
+    <div class="trk">
+      <span class="st done"><span class="d">✓</span>Quote <small>Nov 12</small></span><span class="bar done"></span>
+      <span class="st cur"><span class="d">2</span>Scoping <span class="pill p-blue">Teton Review</span> <small>1 day</small></span><span class="bar half"></span>
+      <span class="st"><span class="d">3</span>Proposal</span><span class="bar"></span>
+      <span class="st"><span class="d">4</span>Agreement</span><span class="bar"></span>
+      <span class="st"><span class="d">5</span>Closed Won</span>
+    </div>
+    <div class="nxt"><span>⚠ <b>Next:</b> re-approve the scope</span><span class="btn sm dark">Approve scope</span></div>
+  </div>
+</template>
+
+<template id="cards">
+  <div class="cards">
+    <!-- Deal details -->
+    <div class="c dd">
+      <div class="eb"><span class="ic" style="background:#F1EEE8;color:#4E5562">▤</span>Deal details<span class="r">Edit</span></div>
+      <div class="cust"><div class="logo">TC</div><div><b>Triple Crown SL</b><span>Houston, TX · US market · <a class="hsl">HubSpot ↗</a></span></div></div>
+      <div class="sec">Signatories</div>
+      <div class="sgl">
+        <div class="sgr"><i>JB</i><div><b>Jordan Blake</b> <em>CEO</em><a>jordan.blake@triplecrownsl.com</a></div><span class="cp" title="Copy email">⧉</span></div>
+        <div class="sgr"><i style="background:#6E5BD0">PS</i><div><b>Priya Shah</b> <em>CFO</em><a>priya.shah@triplecrownsl.com</a></div><span class="cp" title="Copy email">⧉</span></div>
+        <span class="sgp add">+ Signatory</span>
+      </div>
+      <div class="ddbtns">
+        <span class="ddb"><span class="dbi" style="background:#E9F0FC;color:var(--blue)">⌂</span><span><b>Deal room</b><em>Not shared</em></span></span>
+        <span class="ddb"><span class="dbi" style="background:#FFF4D6;color:#8A5A00">✎</span><span><b>Agreement</b><em>Not started</em></span></span>
+      </div>
+      <div class="team"><span class="av"><b style="background:var(--ink)">KW</b><b style="background:#3A506B">DL</b><b style="background:#6E5BD0">MR</b></span>Kevin (owner) + 2</div>
+    </div>
+
+    <!-- Products (with the contract value) -->
+    <div class="c">
+      <div class="eb"><span class="ic" style="background:#EFEAFC;color:#6E5BD0">▦</span>Products on this proposal<span class="r">Pricing →</span></div>
+      <div class="tiles">
+        <div class="tile">
+          <span class="tl">Pilot</span>
+          <b>$75 <small>/ bed / mo</small></b>
+          <span class="ts">$85,275 upfront<br>379 beds × 3 mo</span>
+        </div>
+        <div class="tile">
+          <span class="tl">One-time</span>
+          <b>$448,520</b>
+          <span class="ts">Installation<br>pilot sites credited</span>
+        </div>
+        <div class="tile">
+          <span class="tl">Recurring</span>
+          <b>$115,534 <small>/ mo</small></b>
+          <span class="ts">$4.15M over 36 mo</span>
+        </div>
+        <div class="tile type opex">
+          <span class="tl">Deal type</span>
+          <b>Opex</b>
+          <span class="ts">Subscription<br>billed monthly</span>
+        </div>
+      </div>
+      <div class="tblw"><table>
+        <tr><th>Product</th><th>Billing</th><th class="r">Bldgs</th><th class="r">Qty</th><th class="r">Unit price</th></tr>
+        <tr><td class="nm"><b>Teton subscription</b></td><td><span class="bill b-m">Monthly</span></td><td class="r">12</td><td class="r">1,082</td><td class="r">$89–$123.50<span class="mo"> / mo</span><span class="note">pilot and term rates</span></td></tr>
+        <tr><td class="nm"><b>E-Call (Bluetooth)</b></td><td><span class="bill b-m">Monthly</span></td><td class="r">11</td><td class="r">983</td><td class="r">$10<span class="mo"> / mo</span></td></tr>
+        <tr><td class="nm"><b>Installation &amp; implementation</b></td><td><span class="bill b-o">One-time</span></td><td class="r">12</td><td class="r">1,082</td><td class="r">$400–$520<span class="note">pilot sites credited</span></td></tr>
+      </table></div>
+      <div class="chips"><span class="pill p-green">✓ Checks pass</span><span class="pill p-amber">3 prices off book</span><span class="sp"></span><span class="tot">$4,596,879 <small>over the pilot and term</small></span></div>
+    </div>
+
+    <!-- Scope (in progress, not certified) -->
+    <div class="c" data-scope>
+      <div class="eb"><span class="ic" style="background:#E3F4EA;color:var(--green)">⌗</span>Scope<span class="r">Scope Mode →</span></div>
+      <div class="sc-hd"><span class="big">1,082 rooms</span><span class="pill p-amber">Not certified</span></div>
+      <div class="stat">
+        <div><b>1,082</b><span>Sensors</span></div>
+        <div><b>983</b><span>E-Call units</span></div>
+        <div><b>24</b><span>Common areas</span></div>
+        <div><b>1,082</b><span>Edge units</span></div>
+      </div>
+      <div class="prog">Floor plans tagged · <b style="color:var(--ink)">10 of 12</b> communities<div class="pb"><i style="width:83%"></i></div></div>
+      <div class="cert"><span class="seal" style="background:#fff;border:1.5px dashed #E2A23B;color:#C27A12">?</span><div><b>Scope not certified</b>Counts changed after it was approved. Proposal figures use them, unapproved.</div></div>
+    </div>
+  </div>
+</template>
+
+
+<div class="label">Deal page · inputs as tabs (v1)</div>
+<div class="variant"><div class="rail"><i></i><i></i><i></i><i></i><i></i></div><main>
+<div data-t="head"></div><div data-t="cards"></div><div data-t="stage"></div>
+<div class="unsaved"><span class="dot"></span><span><b>12 unsaved changes</b> since Pilot + options. Save a version to keep them, or they'll be discarded.</span><span class="sp"></span><span class="link">View changes</span></div>
+
+<div class="tabsrow"><div class="tabs" role="tablist" aria-label="Deal inputs">
+  <span class="pillbg" aria-hidden="true"></span>
+  <button class="tab on" role="tab" data-k="pricing"><span class="ti" style="background:#EFEAFC;color:#6E5BD0"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4.3 1.3-4.3 3.1 0 4.4 9 2.3 9 6.8 0 1.9-1.9 3.1-4.7 3.1-2.2 0-3.9-.9-4.7-2.3"/></svg></span>Products &amp; pricing<span class="ct">5</span></button>
+  <button class="tab" role="tab" data-k="communities"><span class="ti" style="background:#E6F1FB;color:#2F78C8"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="5" y="3" width="14" height="18" rx="1.5"/><path d="M9 7h2M13 7h2M9 11h2M13 11h2M10 21v-4h4v4"/></svg></span>Communities<span class="ct">14</span><span class="rd" title="Floor plans needed"></span></button>
+  <button class="tab" role="tab" data-k="implplan"><span class="ti" style="background:#E3F4EA;color:#2f9e62"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h1M4 12h1M4 18h1M9 6h11M9 12h11M9 18h11"/></svg></span>Implementation<span class="ct">6</span></button>
+  <button class="tab" role="tab" data-k="resources"><span class="ti" style="background:#E0F3F1;color:#1F8A7F"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M3 11l9-7 9 7M5 10v10h14V10"/></svg></span>Resource allocation</button>
+  <button class="tab" role="tab" data-k="terms"><span class="ti" style="background:#FBF0DC;color:#B07A16"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M7 3h7l5 5v13H7zM14 3v5h5M10 13h6M10 17h6"/></svg></span>Terms / notes</button>
+  <button class="tab" role="tab" data-k="assumptions"><span class="ti" style="background:#F1EEE8;color:#4E5562"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 10h16M10 10v10"/></svg></span>Assumptions<span class="ct">9</span></button>
+</div></div>
+
+<div class="body">
+  <section class="pane" id="pane"></section>
+  <aside class="rp">
+    <div class="dealrow">
+      <div class="top2"><span class="chev">⌄</span><b>Deal</b><span class="r pill p-grey">Close Dec 31</span></div>
+      <div class="kv"><span>Legal entity</span><b>Triple Crown Senior Living, LLC</b><span>Market</span><b>US · Houston, TX</b><span>Proposal shows</span><b>Subscription</b><span>ROI case</span><b>Conservative</b></div>
+    </div>
+    <div class="rdy">
+      <div class="hd"><span class="chev" style="color:var(--mut2);font-size:12px;width:12px">⌄</span>Readiness<span class="r pill p-amber">2 of 3</span></div>
+      <div class="meter"><i style="background:#3BA66B"></i><i style="background:#3BA66B"></i><i style="background:#D9573E"></i></div>
+      <ul>
+        <li data-k="pricing"><span class="dt d-ok"></span>Products<small>5</small></li>
+        <li data-k="communities"><span class="dt d-ok"></span>Communities<small>14 · 0 pilot</small></li>
+        <li data-k="communities"><span class="dt d-bad"></span>Floor plans<small>0 of 14</small><span class="go">Upload →</span></li>
+      </ul>
+    </div>
+    <div class="rr"><span class="chev">›</span><b>Collaborators</b><span class="r pill p-grey">KE · owner</span></div>
+    <div class="rr"><span class="chev">›</span><b>Floor Plans</b><span class="r pill" style="background:#FDE7E1;color:#B5432A">0 of 14 communities</span></div>
+    <div class="rr"><span class="chev">›</span><b>Tasks</b><span class="r pill p-grey">0 open</span></div>
+    <div class="rr"><span class="chev">›</span><b>Notifications</b><span class="r pill p-grey">2 new</span></div>
+    <div class="rr"><span class="chev">›</span><b>Live preview</b><span class="r" style="font-size:12.5px;color:var(--mut)">$4,627,246 · 36 mo</span></div>
+    <div class="rr"><span class="chev">›</span><b>Version history</b><span class="r pill p-blue">Active: Pilot + options</span></div>
+  </aside>
+</div>
+</main></div>
+
+<div class="notes"><b>Input tabs v1</b>
+<ul>
+<li><b>Left panel removed.</b> Its sections are now one row of tabs, full width under the stage row, each keeping its icon and count badge (and the red dot when something's needed). The selected tab's pill slides to it.</li>
+<li><b>One section at a time.</b> The chosen tab shows its inputs in a single card whose left edge lines up with the Deal details card. The section's old title bar becomes a slim strip: what it holds, plus its actions (+ Community, ⋮, comments).</li>
+<li><b>Assumptions</b> has its nine parts as small chips inside the tab (ROI Case Setup, ROI Timeline, … CFO inputs), so it stays one tab.</li>
+<li><b>Tabs stay pinned</b> under the page header while you scroll a long tab (Products &amp; pricing, Communities), so switching never needs a scroll back up. No more Expand all / Collapse all or the section dots.</li>
+<li><b>Right panel:</b> Deal first, then a new <b>Readiness</b> section (the three dots with a small meter; clicking a row jumps to its tab), then Collaborators, Floor Plans, Tasks, Notifications, Live preview and Version history as today. It stays in view beside the inputs.</li>
+<li><b>Phone:</b> the tabs become a sideways-swipe strip; the right panel drops below the inputs.</li>
+<li>Inputs shown are today's real sections, re-captured at the new width; nothing inside them changes.</li>
+</ul></div>
+
+<script>
+const T=(id)=>document.getElementById(id).innerHTML;
+document.querySelectorAll('[data-t]').forEach((n)=>{n.outerHTML=T(n.dataset.t)});
+const IMG=(k)=>`<img src="img/tabs/sec-${k}.jpg" alt="">`;
+const CB='<span class="ib" title="Comments">💬</span>';
+const P={
+ pricing:{t:'Products & pricing',s:'$95/bed · pilot $75 for 3 mo · E-Call Bluetooth $10 · install $400 (100% credit)',a:CB},
+ communities:{t:'Communities',s:'14 communities · 1,082 beds · 1 on full-facility multiplier',a:'<span class="btn dark sm">+ Community</span><span class="ib">⋮</span>'+CB},
+ implplan:{t:'Implementation',s:'18 weeks from contract start to go-live · standard stages',a:CB},
+ resources:{t:'Resource allocation',s:'None yet',a:CB},
+ terms:{t:'Terms / notes',s:'Payment terms, renewal and notes for the proposal',a:CB},
+};
+const AS=[['case','ROI Case Setup'],['schedule','ROI Timeline / Ramp'],['valuation','Valuation & margin'],['metrics','Improvement metrics'],['revenue','Revenue'],['movein','Move-in impact'],['falls','Falls'],['staffing','Night staffing'],['cfo','CFO inputs']];
+const pane=document.getElementById('pane');
+function show(k,sub){
+  if(k==='assumptions'){
+    sub=sub||'case';
+    pane.innerHTML=`<div class="ph"><div class="sum"><b>Assumptions</b>ROI case, timeline, valuation, improvement metrics, client revenue, move-in, falls, night staffing and CFO inputs</div>${CB}</div><div class="subtabs">${AS.map(([id,n])=>`<span class="chp${id===sub?' on':''}" data-s="${id}">${n}</span>`).join('')}</div>${IMG(sub)}`;
+    pane.querySelectorAll(".chp").forEach((s)=>s.onclick=()=>show('assumptions',s.dataset.s));
+  } else {
+    const p=P[k];
+    pane.innerHTML=`<div class="ph"><div class="sum"><b>${p.t}</b>${p.s}</div>${p.a}</div>${IMG(k)}`;
+  }
+  pane.style.animation='none';pane.offsetHeight;pane.style.animation='';
+  document.querySelectorAll('.tab').forEach((t)=>t.classList.toggle('on',t.dataset.k===k));
+  slide();
+}
+function slide(){const on=document.querySelector('.tab.on'),bg=document.querySelector('.pillbg');bg.style.width=on.offsetWidth+'px';bg.style.transform=`translateX(${on.offsetLeft}px)`;}
+document.querySelectorAll('.tab').forEach((t)=>t.onclick=()=>show(t.dataset.k));
+document.querySelectorAll('.rdy li').forEach((l)=>l.onclick=()=>show(l.dataset.k));
+window.addEventListener('resize',slide);
+const q=new URLSearchParams(location.search);show(q.get('tab')||'pricing',q.get('sub'));
+</script>
+</body></html>
