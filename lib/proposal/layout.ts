@@ -98,6 +98,10 @@ export interface ProposalLayout {
   bcSiteTable?: 'community';
   /** Business case scope table by community: the totals cards above it expanded or off (unset = condensed). */
   bcSiteCommCards?: 'expanded' | 'off';
+  /** Scope page, Rooms by type: the total cards over the table (condensed by default). */
+  bcSiteTypeCards?: 'expanded' | 'off';
+  /** Scope page total cards: the E-Call device types as chips in the card (default) or a card each. */
+  bcSiteDevTypes?: 'each';
   /** One pagers (Resident Monitoring) showing the pilot community table: their page ids (off by default). */
   bcOpPilotTable?: string[];
   /** One pagers: "What gets installed" pictures condensed or large, by page id (unset = what fits the page). */
@@ -291,6 +295,8 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcSiteAreas: raw.bcSiteAreas === 'fold' ? 'fold' : undefined,
     bcSiteTable: raw.bcSiteTable === 'community' ? 'community' : undefined,
     bcSiteCommCards: raw.bcSiteCommCards === 'expanded' || raw.bcSiteCommCards === 'off' ? raw.bcSiteCommCards : undefined,
+    bcSiteTypeCards: raw.bcSiteTypeCards === 'expanded' || raw.bcSiteTypeCards === 'off' ? raw.bcSiteTypeCards : undefined,
+    bcSiteDevTypes: raw.bcSiteDevTypes === 'each' ? 'each' : undefined,
     bcOpHw: (() => {
       const v = raw.bcOpHw;
       if (v == null || typeof v !== 'object' || Array.isArray(v)) return undefined;

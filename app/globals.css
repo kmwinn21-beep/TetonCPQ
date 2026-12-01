@@ -1061,6 +1061,16 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-sitetot-top { display: flex; align-items: center; gap: 8px; min-width: 0; }
 .bc-sitetot-ic { width: 22px; height: 22px; flex-shrink: 0; border-radius: 7px; background: var(--tint); color: var(--ink); display: inline-flex; align-items: center; justify-content: center; }
 .bc-sitetot-ic svg { width: 13px; height: 13px; }
+.bc-sitetot-wr { --tint: #FFF4EC; --ink: #B05A1E; }
+.bc-sitetot-wl { --tint: #FCEFF3; --ink: #A3305A; }
+.bc-sitetot-split { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+.bc-sitetot-chip { display: inline-flex; align-items: center; gap: 5px; border: 1px solid #F3D9D2; background: #fff; border-radius: 99px; padding: 1px 8px 1px 6px; font-size: 10px; color: #5E6670; white-space: nowrap; }
+.bc-sitetot-chip b { color: var(--ink); font-variant-numeric: tabular-nums; font-size: 10.5px; }
+.bc-sitetot-chip i { width: 7px; height: 7px; border-radius: 99px; display: inline-block; }
+.bc-sitetot-chip-wr i { background: #E8873A; }
+.bc-sitetot-chip-wl i { background: #D04A7A; }
+.bc-sitetot-chip-al { padding-left: 8px; }
+.bc-sitetot-parts { color: #9AA0A8; font-weight: 500; }
 .bc-sitetot-v { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; color: #14171C; }
 .bc-sitetot-k { font-size: 11px; font-weight: 700; color: #14171C; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .bc-sitetot-x .bc-sitetot-c { background: linear-gradient(180deg, var(--tint), #fff 52px); padding-bottom: 8px; }

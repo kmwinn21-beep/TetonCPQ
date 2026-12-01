@@ -18,7 +18,6 @@ import { useAccess } from './AccessContext';
 import { useFloorPlans } from './FloorPlans';
 import { openPanel } from './panelNav';
 import { openShare } from './DealLinkButtons';
-import { usePersistedOpen } from '@/components/Sidebar';
 import type { StageData } from './DealStages';
 import { DEAL_TAB_PICKED } from './DealNavigator';
 
@@ -31,7 +30,7 @@ const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigit
 const short = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd0(n));
 const initials = (s: string) => s.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '—';
 
-/** The three cards open and close together (closed by default, remembered per browser). */
+/** The three cards open and close together (open on each visit). */
 const CardsOpen = createContext<{ open: boolean; toggle: () => void }>({ open: true, toggle: () => {} });
 
 /** The chevron at the right of each card's title row: opens or closes all three. */
@@ -441,7 +440,8 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
 }
 
 export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, tiles }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; tiles: React.ReactNode }) {
-  const [open, setOpen] = usePersistedOpen('teton.dealCards.open', false);
+  // Not remembered: every visit to the deal page starts with the cards open.
+  const [open, setOpen] = useState(true);
   const ctx = useMemo(() => ({ open, toggle: () => setOpen(!open) }), [open, setOpen]);
   // Picking an input tab closes the cards, to give the inputs room.
   useEffect(() => {

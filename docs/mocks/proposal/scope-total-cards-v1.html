@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Scope page — total cards on Rooms by type (v1)</title>
+<style>
+:root{--cream:#FBF8F3;--ink:#16181D;--body:#3A3F47;--muted:#6E737B;--line:#ECE7DF;--line2:#F1EEE7;--coral:#E0573A}
+*{box-sizing:border-box}
+body{margin:0;background:#EDEBE6;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink)}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 20px 40px}
+h1.lbl{font-size:11px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:#B55A1E;margin:26px 0 10px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:18px;align-items:start}
+.row.two{grid-template-columns:1fr 1fr}
+.page{background:var(--cream);border-radius:6px;box-shadow:0 4px 18px rgba(0,0,0,.1);padding:26px 30px 22px}
+.eb{font-size:10px;letter-spacing:3px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:0 0 8px}
+.eb.g{color:var(--muted);margin:14px 0 8px}
+h2{font-size:24px;line-height:1.15;margin:0 0 8px;font-weight:700;letter-spacing:-.3px}
+.lede{font-size:12.5px;color:var(--body);margin:0 0 6px}
+.sel{outline:2px solid #3B82F6;outline-offset:6px;border-radius:6px}
+/* total cards (same look as the By community strip) */
+.tot{display:grid;background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:10px}
+.c{--tint:#EEF8F1;--ink:#1F6B3A;padding:9px 12px;border-left:1px solid var(--line2);background:linear-gradient(90deg,var(--tint),#fff 70%);min-width:0}
+.c:first-child{border-left:0}
+.c.e{--tint:#F1F0FC;--ink:#3F3A8A}
+.c.dv{--tint:#FDF0EE;--ink:#A63A22}
+.c.wr{--tint:#FFF4EC;--ink:#B05A1E}
+.c.wl{--tint:#FCEFF3;--ink:#A3305A}
+.x .c{background:linear-gradient(180deg,var(--tint),#fff 52px)}
+.top{display:flex;align-items:center;gap:8px;min-width:0}
+.ic{width:22px;height:22px;flex:none;border-radius:7px;background:var(--tint);color:var(--ink);display:inline-flex;align-items:center;justify-content:center}
+.ic svg{width:13px;height:13px}
+.v{font-size:19px;font-weight:800;font-variant-numeric:tabular-nums}
+.k{font-size:11px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.split{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #F3D9D2;background:#fff;border-radius:99px;padding:1px 8px 1px 6px;font-size:10.5px;color:#5E6670}
+.chip b{color:var(--ink);font-variant-numeric:tabular-nums;font-size:11px}
+.chip i{width:7px;height:7px;border-radius:99px;display:inline-block}
+.by{list-style:none;margin:8px 0 0;padding:7px 0 0;border-top:1px solid var(--line2);font-size:10px}
+.by li{display:flex;justify-content:space-between;gap:8px;padding:1px 0;color:#5E6670}
+.by b{color:#14171C;font-variant-numeric:tabular-nums}
+.by small{color:#9AA0A8;font-weight:500}
+/* table */
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:11.5px;font-variant-numeric:tabular-nums}
+th{font-size:8.5px;letter-spacing:1.4px;text-transform:uppercase;color:var(--muted);font-weight:700;text-align:left;padding:9px 12px;border-bottom:1px solid var(--line)}
+td{padding:8px 12px;border-bottom:1px solid var(--line2)}
+.r{text-align:right}
+.hl{background:#FDF0EE}
+td.big{font-size:15px;font-weight:700}
+tr.tt td{border-top:2px solid var(--ink);font-weight:700;border-bottom:0}
+tr.grp td{background:var(--cream);font-size:8.5px;letter-spacing:1.5px;font-weight:700;color:var(--muted);text-transform:uppercase;padding:6px 12px}
+.care{display:inline-block;border-radius:99px;padding:1px 8px;font-size:9.5px;font-weight:700}
+.il{background:#FCF1D9;color:#7A5A12}.al{background:#ECEBFB;color:#3F3A8A}.mc{background:#E3F4EA;color:#23774A}.ca{background:#F1EEE8;color:#5E6670}
+.dots{color:var(--coral);letter-spacing:1px;font-size:10px}
+/* options panel */
+.panel{background:#fff;border:1px solid #E4E4E7;border-radius:12px;padding:14px 16px;font-size:12.5px}
+.panel h4{margin:0 0 10px;font-size:10.5px;letter-spacing:1.3px;text-transform:uppercase;color:#71717A}
+.opt{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:9px 0}
+.seg{display:inline-flex;flex-wrap:wrap;justify-content:flex-end;background:#F4F4F5;border-radius:9px;padding:3px;gap:2px}
+.seg span{padding:3px 9px;border-radius:7px;font-size:11.5px;color:#52525B;white-space:nowrap}
+.seg span.on{background:#18181B;color:#fff;font-weight:600}
+.new{display:inline-block;margin-left:5px;border-radius:99px;background:#E9F0FC;color:#2F78C8;font-size:9.5px;font-weight:700;padding:0 6px}
+.notes{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 20px;margin-top:26px}
+.notes li{margin:5px 0}
+.cap{font-size:11.5px;font-weight:700;color:var(--muted);margin:0 0 6px}
+@media (max-width:900px){.row,.row.two{grid-template-columns:1fr}}
+</style></head><body><div class="wrap">
+
+<template id="icons">
+  <svg data-i="dv" viewBox="0 0 24 24"><path d="M12 3v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="16" r="4" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+  <svg data-i="wr" viewBox="0 0 24 24"><rect x="8" y="3" width="8" height="12" rx="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 15v6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <svg data-i="wl" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 9v7" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+  <svg data-i="s" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+  <svg data-i="e" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+</template>
+
+<!-- ================= A: E-Call deal, one card with the device types ================= -->
+<h1 class="lbl">A · Rooms by type with total cards — E-Call deal, device types inside the card (recommended)</h1>
+<div class="row">
+  <div class="page">
+    <p class="eb">Scope</p>
+    <h2>Scoped from your floor plans: 114 rooms, 200 devices.</h2>
+    <p class="lede">Devices wherever residents need to call for help: in their rooms and in the shared bathrooms and spaces they use. Quantities are confirmed at the site survey.</p>
+    <div class="sel">
+      <p class="eb g">Rooms by type</p>
+      <div class="tot" style="grid-template-columns:1fr">
+        <div class="c dv">
+          <div class="top"><span class="ic" data-ic="dv"></span><b class="v">200</b><span class="k">E-Call devices</span></div>
+          <div class="split"><span class="chip"><i style="background:#E8873A"></i><b>75</b> Pendants</span><span class="chip"><i style="background:#D04A7A"></i><b>125</b> Pull-cords</span><span class="chip"><b>11</b> in common areas</span></div>
+        </div>
+      </div>
+      <div class="card"><table>
+        <tr><th>Room type</th><th>Care</th><th class="r">Rooms</th><th class="r">Devices/rm</th><th class="r hl">Devices</th></tr>
+        <tr><td><b>IL Rooms</b></td><td><span class="care il">Independent living</span></td><td class="r">39</td><td class="r"><span class="dots">●</span> 1</td><td class="r hl big">39</td></tr>
+        <tr><td><b>AL Rooms</b></td><td><span class="care al">Assisted living</span></td><td class="r">60</td><td class="r"><span class="dots">●●</span> 2</td><td class="r hl big">120</td></tr>
+        <tr><td><b>MC Rooms</b></td><td><span class="care mc">Memory care</span></td><td class="r">15</td><td class="r"><span class="dots">●●</span> 2</td><td class="r hl big">30</td></tr>
+        <tr class="grp"><td colspan="5">Common areas</td></tr>
+        <tr><td><b>Common Areas</b></td><td><span class="care ca">Common</span></td><td class="r">1</td><td class="r"><span class="dots">●●●●●●</span> 11</td><td class="r hl big">11</td></tr>
+        <tr class="tt"><td>Total</td><td></td><td class="r">114</td><td></td><td class="r hl big">200</td></tr>
+      </table></div>
+    </div>
+  </div>
+  <div class="panel">
+    <h4>Rooms by type · Display</h4>
+    <div class="opt">Table<span class="seg"><span class="on">Table: By room type</span><span>By community</span></span></div>
+    <div class="opt">Total cards <span class="new">new</span><span class="seg"><span class="on">Cards: Condensed</span><span>Expanded</span><span>Off</span></span></div>
+    <div class="opt">Device types <span class="new">new</span><span class="seg"><span class="on">In the card</span><span>A card each</span></span></div>
+    <div class="opt">Table rows<span class="seg"><span>Compact rows</span><span class="on">Full rows</span></span></div>
+    <div class="opt">Care names<span class="seg"><span class="on">Care: Full</span><span>Short</span></span></div>
+    <div class="opt">E-Call devices<span class="seg"><span class="on">One column</span><span>Each type</span></span></div>
+    <div class="opt">Common areas<span class="seg"><span class="on">With common areas</span><span>Rooms only</span></span></div>
+  </div>
+</div>
+
+<!-- ================= B: a card per device type, + Expanded ================= -->
+<h1 class="lbl">B · Device types as a card each — condensed, and expanded (split by community)</h1>
+<div class="row two">
+  <div class="page">
+    <p class="cap">Condensed · a card each</p>
+    <p class="eb g" style="margin-top:0">Rooms by type</p>
+    <div class="tot" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="c dv"><div class="top"><span class="ic" data-ic="dv"></span><b class="v">200</b><span class="k">E-Call devices</span></div></div>
+      <div class="c wr"><div class="top"><span class="ic" data-ic="wr"></span><b class="v">75</b><span class="k">Pendants</span></div></div>
+      <div class="c wl"><div class="top"><span class="ic" data-ic="wl"></span><b class="v">125</b><span class="k">Pull-cords</span></div></div>
+    </div>
+    <p class="cap" style="margin-top:16px">Expanded · in the card (two communities)</p>
+    <div class="tot x" style="grid-template-columns:1fr">
+      <div class="c dv">
+        <div class="top"><span class="ic" data-ic="dv"></span><b class="v">312</b><span class="k">E-Call devices</span></div>
+        <div class="split"><span class="chip"><i style="background:#E8873A"></i><b>118</b> Pendants</span><span class="chip"><i style="background:#D04A7A"></i><b>194</b> Pull-cords</span></div>
+        <ul class="by"><li><span>Golden Pond Senior Living</span><b>200 <small>· 75 / 125</small></b></li><li><span>Maple Grove</span><b>112 <small>· 43 / 69</small></b></li></ul>
+      </div>
+    </div>
+  </div>
+  <div class="page">
+    <p class="cap">Expanded · a card each (two communities)</p>
+    <p class="eb g" style="margin-top:0">Rooms by type</p>
+    <div class="tot x" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="c dv"><div class="top"><span class="ic" data-ic="dv"></span><b class="v">312</b><span class="k">E-Call devices</span></div><ul class="by"><li><span>Golden Pond</span><b>200</b></li><li><span>Maple Grove</span><b>112</b></li></ul></div>
+      <div class="c wr"><div class="top"><span class="ic" data-ic="wr"></span><b class="v">118</b><span class="k">Pendants</span></div><ul class="by"><li><span>Golden Pond</span><b>75</b></li><li><span>Maple Grove</span><b>43</b></li></ul></div>
+      <div class="c wl"><div class="top"><span class="ic" data-ic="wl"></span><b class="v">194</b><span class="k">Pull-cords</span></div><ul class="by"><li><span>Golden Pond</span><b>125</b></li><li><span>Maple Grove</span><b>69</b></li></ul></div>
+    </div>
+    <p class="cap" style="margin-top:16px">Bluetooth E-Call names its own types</p>
+    <div class="tot" style="grid-template-columns:1fr">
+      <div class="c dv"><div class="top"><span class="ic" data-ic="dv"></span><b class="v">228</b><span class="k">E-Call devices</span></div>
+      <div class="split"><span class="chip"><i style="background:#E8873A"></i><b>114</b> Wearables</span><span class="chip"><i style="background:#D04A7A"></i><b>114</b> Wall buttons</span></div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= C: Resident Monitoring + E-Call ================= -->
+<h1 class="lbl">C · Resident Monitoring + E-Call deal — sensors, Edge units and E-Call devices (types inside the card)</h1>
+<div class="row">
+  <div class="page">
+    <p class="eb g" style="margin-top:0">Rooms by type</p>
+    <div class="tot" style="grid-template-columns:1fr 1fr 1.5fr">
+      <div class="c"><div class="top"><span class="ic" data-ic="s"></span><b class="v">1,082</b><span class="k">Sensors</span></div></div>
+      <div class="c e"><div class="top"><span class="ic" data-ic="e"></span><b class="v">1,082</b><span class="k">Edge units</span></div></div>
+      <div class="c dv"><div class="top"><span class="ic" data-ic="dv"></span><b class="v">1,966</b><span class="k">E-Call devices</span></div>
+        <div class="split"><span class="chip"><i style="background:#E8873A"></i><b>983</b> Wearables</span><span class="chip"><i style="background:#D04A7A"></i><b>983</b> Wall buttons</span></div></div>
+    </div>
+    <div class="card"><table>
+      <tr><th>Room type</th><th>Care</th><th class="r">Rooms</th><th class="r">Per room</th><th class="r hl">Sensors</th><th class="r" style="background:#F1F0FC">Edge units</th><th class="r hl">E-Call devices</th></tr>
+      <tr><td><b>AL Studio</b></td><td><span class="care al">AL</span></td><td class="r">640</td><td class="r"><span style="color:#2f9e62">●</span> 1 · <span class="dots">●●</span> 2</td><td class="r hl big">640</td><td class="r big" style="background:#F1F0FC">640</td><td class="r hl big">1,280</td></tr>
+      <tr><td><b>MC Suite</b></td><td><span class="care mc">MC</span></td><td class="r">343</td><td class="r"><span style="color:#2f9e62">●</span> 1 · <span class="dots">●●</span> 2</td><td class="r hl big">343</td><td class="r big" style="background:#F1F0FC">343</td><td class="r hl big">686</td></tr>
+      <tr class="tt"><td>Total</td><td></td><td class="r">983</td><td></td><td class="r hl big">1,082</td><td class="r big" style="background:#F1F0FC">1,082</td><td class="r hl big">1,966</td></tr>
+    </table></div>
+  </div>
+  <div class="panel">
+    <h4>What changes for these deals</h4>
+    <p style="margin:0 0 8px">Today the "Totals" switch moves the totals out of the table. It becomes the same <b>Total cards</b> switch as above (Condensed / Expanded / Off), with the totals also staying in the table's last row.</p>
+    <p style="margin:0">The E-Call card gets the device types (wearables and wall buttons, or pendants and pull-cords), named by each item's card name in the price book.</p>
+  </div>
+</div>
+
+<div class="notes"><b>Scope page · total cards on Rooms by type (v1)</b>
+<ul>
+<li><b>Rooms by type gets the total cards</b> the By community table has: a new <b>Total cards</b> switch (Condensed default · Expanded · Off). Expanded splits each card by community, as on By community.</li>
+<li><b>Device types for E-Call deals:</b> the E-Call card shows what makes up the total, using each item's card name from the price book. Bluetooth: Wearables + Wall buttons. Inovonics: Pendants + Pull-cords. Common-area devices are noted when there are any.</li>
+<li><b>Two ways to show the types</b> (a new <b>Device types</b> switch): <b>In the card</b> (A, recommended: chips under the total, keeps the strip one row) or <b>A card each</b> (B: total, then a card per type).</li>
+<li><b>Same on By community:</b> the device types appear in its E-Call card too, so the two tables match.</li>
+<li><b>Resident Monitoring deals (C):</b> sensors and Edge units cards as today, with the E-Call card carrying its types. The existing "Totals" switch folds into the Total cards switch.</li>
+<li>Numbers here are illustrative.</li>
+</ul></div>
+
+<script>
+const ic = {}; document.querySelectorAll('#icons')[0].content.querySelectorAll('svg').forEach((s) => (ic[s.dataset.i] = s.outerHTML));
+document.querySelectorAll('[data-ic]').forEach((n) => (n.innerHTML = ic[n.dataset.ic]));
+</script>
+</div></body></html>
