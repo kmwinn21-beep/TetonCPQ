@@ -7,7 +7,7 @@
  * Everything here is screen-only chrome (data-edit-ui): it never prints and
  * is stripped from the copy kept when a proposal is recorded as sent.
  */
-import { ONE_PAGE_INCLUDED } from '@/lib/proposal/comparison';
+import { ONE_PAGE_INCLUDED, cmpMode, withCmpPages } from '@/lib/proposal/comparison';
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
@@ -646,6 +646,10 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
       const after = ['scope', 'pilot', 'sitescope', 'contents', 'execsum', 'cover'].find((x) => pages.includes(x));
       out.push({ key: `op-${id}`, group: 'onepager', name: OP_LABEL[m], sub: `${SCOPE[opScope]} · adds a page${after ? ` after ${bcPageTitle(after)}` : ''}`, add: (l) => ({ ...l, bcPages: addOnePager(bcPagesOf(l), id) }), go: { page: id } });
     }
+  // The options comparison (the deal and its scenarios): three pages, or one, until one is in.
+  if (!cmpMode(pages))
+    for (const [m, name, sub] of [['full', 'Options comparison · 3 pages', 'Scope and what’s included, line items, four-year comparison'], ['one', 'Options comparison · one page', 'Scope, what gets installed, the pilot and both pricing tables']] as const)
+      out.push({ key: `cmp-${m}`, group: 'page', name, sub, add: (l) => ({ ...l, bcPages: withCmpPages(bcPagesOf(l), m) }), go: { page: m === 'one' ? 'cmp-one' : 'cmp-1' } });
   // Removed pages: they go back after the nearest standard page before them.
   for (const id of removedBcPages(pages)) {
     const k = (BC_PAGES as readonly string[]).indexOf(id);
