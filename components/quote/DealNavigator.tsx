@@ -15,6 +15,10 @@ import { Collapse } from '@/components/form/fields';
 import { useFloorPlans } from './FloorPlans';
 import { openPanel } from './panelNav';
 
+/** A tab was picked by hand: the header cards close to give the inputs room. */
+export const DEAL_TAB_PICKED = 'teton:deal-tab-picked';
+const picked = () => window.dispatchEvent(new Event(DEAL_TAB_PICKED));
+
 export type DealTab = 'pricing' | 'communities' | 'implementation' | 'terms' | 'assumptions';
 type Tone = 'ok' | 'warn' | 'bad';
 type TabItem = { id: DealTab; label: string; icon: string; tint: string; count?: number | null; dot?: Tone | null };
@@ -100,6 +104,7 @@ export function DealTabs({ tab, onTab }: { tab: DealTab; onTab: (t: DealTab) => 
         const i = tabs.findIndex((t) => t.id === tab);
         const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].id;
         onTab(next);
+        picked();
         listRef.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
       }}
     >
@@ -122,7 +127,10 @@ export function DealTabs({ tab, onTab }: { tab: DealTab; onTab: (t: DealTab) => 
             aria-selected={on}
             aria-controls={`tabpanel-${t.id}`}
             tabIndex={on ? 0 : -1}
-            onClick={() => onTab(t.id)}
+            onClick={() => {
+              onTab(t.id);
+              picked();
+            }}
             className={`relative z-[1] flex-1 basis-0 min-w-max flex items-center justify-center gap-2 h-11 px-3.5 rounded-[10px] text-[13.5px] whitespace-nowrap transition-colors duration-200 ${on ? 'text-teton-ink font-semibold' : 'text-[#4E5562] hover:text-teton-ink'}`}
           >
             <Tile icon={t.icon} tint={t.tint} />

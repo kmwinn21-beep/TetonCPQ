@@ -20,6 +20,7 @@ import { openPanel } from './panelNav';
 import { openShare } from './DealLinkButtons';
 import { usePersistedOpen } from '@/components/Sidebar';
 import type { StageData } from './DealStages';
+import { DEAL_TAB_PICKED } from './DealNavigator';
 
 /** Sent when the deal details are saved (the Deal panel), and to ask the panel to start editing. */
 export const DEAL_DETAILS_SAVED = 'teton:deal-details';
@@ -442,6 +443,13 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
 export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, tiles }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; tiles: React.ReactNode }) {
   const [open, setOpen] = usePersistedOpen('teton.dealCards.open', false);
   const ctx = useMemo(() => ({ open, toggle: () => setOpen(!open) }), [open, setOpen]);
+  // Picking an input tab closes the cards, to give the inputs room.
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    window.addEventListener(DEAL_TAB_PICKED, close);
+    return () => window.removeEventListener(DEAL_TAB_PICKED, close);
+  }, [open, setOpen]);
   return (
     <CardsOpen.Provider value={ctx}>
     <div className="grid gap-3 max-md:-mx-4 max-md:flex max-md:items-start max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&>section]:w-[88%] max-md:[&>section]:flex-none max-md:[&>section]:snap-start md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
