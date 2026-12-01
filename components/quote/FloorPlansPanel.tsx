@@ -72,7 +72,7 @@ function CommunityRow({ id, name, place, plans, tagged, canUpload }: { id: strin
       </button>
     );
   return (
-    <li className="py-2.5">
+    <li className="relative py-2.5">
       <div className="flex items-baseline gap-1.5 min-w-0">
         <b className="text-[13px] font-semibold truncate">{name}</b>
         {place && <span className="text-[11.5px] text-teton-ui-gray truncate">{place}</span>}

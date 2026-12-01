@@ -40,7 +40,16 @@ function groupOf(id: string) {
   return document.getElementById(id)?.closest<HTMLElement>('[data-group]')?.dataset.group ?? id;
 }
 
+/** Bring a section into view (the deal page switches to the input tab that holds it). detail: the section's id. */
+export const SHOW_SECTION = 'teton:show-section';
+
 function showSection(id: string) {
+  window.dispatchEvent(new CustomEvent(SHOW_SECTION, { detail: id }));
+  // Give a tab switch a frame to show the section before scrolling to it.
+  setTimeout(() => flashSection(id), 60);
+}
+
+function flashSection(id: string) {
   const el = document.getElementById(id);
   if (!el) return;
   el.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });

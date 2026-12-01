@@ -1,22 +1,34 @@
 'use client';
 
 /**
- * The deal page's left panel (wide screens): each section with its count or status, then what's still needed
- * before the deal is ready. And the page's section dots: the page scrolls without a scrollbar, with a dot per
- * section and up / down chevrons (like the deal room's panels).
+ * The deal page's input tabs (one row under the header cards: each tab with its icon, count and a dot when something's
+ * needed) and the right panel's Readiness section (what's still needed before the deal is ready).
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { dealProducts, hasImplementation } from '@/lib/quote/products';
-import { normalizeResources } from '@/lib/quote/resources';
 import { normalizePlan } from '@/lib/quote/implementationPlan';
 import { PackSvg } from '@/components/resources/CardIcon';
 import { TINTS, packIcon } from '@/lib/resources/iconPack';
 import { Collapse } from '@/components/form/fields';
 import { useFloorPlans } from './FloorPlans';
+import { openPanel } from './panelNav';
 
-type Item = { id: string; label: string; icon: string; tint: string; count?: number | null; dot?: 'ok' | 'warn' | 'bad' | null };
+export type DealTab = 'pricing' | 'communities' | 'implementation' | 'terms' | 'assumptions';
+type Tone = 'ok' | 'warn' | 'bad';
+type TabItem = { id: DealTab; label: string; icon: string; tint: string; count?: number | null; dot?: Tone | null };
+
+/** The sections each tab holds (the first is where a jump to the tab lands). */
+export const TAB_SECTIONS: Record<DealTab, readonly string[]> = {
+  pricing: ['pricing'],
+  communities: ['communities'],
+  implementation: ['implplan', 'resources'],
+  terms: ['terms'],
+  assumptions: ['case', 'schedule', 'valuation', 'metrics', 'revenue', 'movein', 'falls', 'staffing', 'cfo'],
+};
+export const tabOfSection = (id: string): DealTab | null =>
+  id === 'assumptions' ? 'assumptions' : ((Object.keys(TAB_SECTIONS) as DealTab[]).find((t) => TAB_SECTIONS[t].includes(id)) ?? null);
 
 function Tile({ icon, tint }: { icon: string; tint: string }) {
   const t = TINTS[tint] ?? TINTS.stone;
@@ -27,184 +39,156 @@ function Tile({ icon, tint }: { icon: string; tint: string }) {
     </span>
   );
 }
-const dotCls = { ok: 'bg-[#3BA66B]', warn: 'bg-[#E0A43A]', bad: 'bg-[#D9573E]' } as const;
+const dotCls: Record<Tone, string> = { ok: 'bg-[#3BA66B]', warn: 'bg-[#E0A43A]', bad: 'bg-[#D9573E]' };
 
-export function DealNavigator({
-  isOpen,
-  onGo,
-  assumptions,
-  assumptionsOpen,
-  onToggleAssumptions,
-  onGoAssumption,
-}: {
-  isOpen: (id: string) => boolean;
-  onGo: (id: string) => void;
-  assumptions: ReadonlyArray<readonly [string, string]>;
-  assumptionsOpen: boolean;
-  onToggleAssumptions: () => void;
-  onGoAssumption: (id: string) => void;
-}) {
+/** The tabs' counts and the readiness rows, from the deal as it's being edited. */
+function useDealStatus() {
   const d = useWatch<QuoteDraft>() as QuoteDraft;
   const fp = useFloorPlans();
   const ps = dealProducts(d);
   // Core products added in the price book count too (their items are on the deal).
-  const extra = (d.extraCores ?? []).length;
+  const nProducts = ps.length + (d.extraCores ?? []).length;
+  const productCount = nProducts ? nProducts + (hasImplementation(ps) ? 1 : 0) : 0;
   const cs = d.communities ?? [];
-  const roles = normalizeResources(d.resources).filter((r) => r.role).length;
   const stages = normalizePlan(d.implementationPlan).order.length;
   const withPlan = fp ? cs.filter((c) => fp.plans.some((p) => p.communityId === c.id)).length : null;
-  const items: Item[] = [
-    { id: 'pricing', label: 'Products & pricing', icon: 'pricing', tint: 'lilac', count: ps.length + extra ? ps.length + extra + (hasImplementation(ps) ? 1 : 0) : null, dot: ps.length + extra ? null : 'bad' },
-    { id: 'communities', label: 'Communities', icon: 'building', tint: 'sky', count: cs.length || null, dot: cs.length ? null : 'bad' },
-    { id: 'implplan', label: 'Implementation', icon: 'checklist', tint: 'mint', count: stages || null },
-    { id: 'resources', label: 'Resource allocation', icon: 'community', tint: 'teal', count: roles || null },
+  const plansTone: Tone | null = withPlan == null || !cs.length ? null : withPlan === cs.length ? 'ok' : withPlan ? 'warn' : 'bad';
+  const tabs: TabItem[] = [
+    { id: 'pricing', label: 'Products & pricing', icon: 'pricing', tint: 'lilac', count: productCount || null, dot: productCount ? null : 'bad' },
+    { id: 'communities', label: 'Communities', icon: 'building', tint: 'sky', count: cs.length || null, dot: !cs.length ? 'bad' : plansTone && plansTone !== 'ok' ? plansTone : null },
+    { id: 'implementation', label: 'Implementation', icon: 'checklist', tint: 'mint', count: stages || null },
     { id: 'terms', label: 'Terms / notes', icon: 'document', tint: 'sand' },
+    { id: 'assumptions', label: 'Assumptions', icon: 'dashboard', tint: 'stone', count: TAB_SECTIONS.assumptions.length },
   ];
-  const ready: Array<[string, 'ok' | 'warn' | 'bad', string]> = [
-    ['Products', ps.length + extra ? 'ok' : 'bad', ps.length + extra ? String(ps.length + extra + (hasImplementation(ps) ? 1 : 0)) : 'none yet'],
-    ['Communities', cs.length ? 'ok' : 'bad', cs.length ? `${cs.length}${cs.some((c) => c.pilot) ? ` · ${cs.filter((c) => c.pilot).length} pilot` : ''}` : 'none yet'],
-    ...(withPlan != null && cs.length ? [['Floor plans', withPlan === cs.length ? 'ok' : withPlan ? 'warn' : 'bad', `${withPlan} of ${cs.length}`] as [string, 'ok' | 'warn' | 'bad', string]] : []),
-  ];
-  const row = (on: boolean) =>
-    `w-full flex items-center gap-2.5 h-9 px-2.5 rounded-[10px] text-[13px] text-left transition-colors ${on ? 'bg-white shadow-[0_0_0_1px_#E4E0D6] font-semibold' : 'hover:bg-white/70'}`;
+  return { tabs, productCount, cs, withPlan, plansTone };
+}
+
+/** One row of tabs; the selection pill slides to the chosen one. */
+export function DealTabs({ tab, onTab }: { tab: DealTab; onTab: (t: DealTab) => void }) {
+  const { tabs } = useDealStatus();
+  const listRef = useRef<HTMLDivElement>(null);
+  const [pill, setPill] = useState<{ x: number; w: number } | null>(null);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list) return;
+    const measure = () => {
+      const el = list.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+      if (el) setPill({ x: el.offsetLeft, w: el.offsetWidth });
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(list);
+    return () => ro.disconnect();
+  }, [tab]);
+  // Phones: keep the chosen tab in view in the sideways strip.
+  useLayoutEffect(() => {
+    // Sideways only (scrollIntoView would move the page too).
+    const list = listRef.current;
+    const el = list?.querySelector<HTMLElement>(`[data-tab="${tab}"]`);
+    if (!list || !el) return;
+    if (el.offsetLeft < list.scrollLeft) list.scrollLeft = el.offsetLeft - 8;
+    else if (el.offsetLeft + el.offsetWidth > list.scrollLeft + list.clientWidth) list.scrollLeft = el.offsetLeft + el.offsetWidth - list.clientWidth + 8;
+  }, [tab]);
   return (
-    <div className="text-teton-ink">
-      <p className="text-[10.5px] font-semibold uppercase tracking-[.14em] text-[#8A919C] mb-1.5 px-1.5">Inputs</p>
-      <ul className="space-y-0.5">
-        {items.map((it) => (
-          <li key={it.id}>
-            <button type="button" onClick={() => onGo(it.id)} className={row(isOpen(it.id))}>
-              <Tile icon={it.icon} tint={it.tint} />
-              <span className="flex-1 min-w-0 truncate">{it.label}</span>
-              {it.count != null && <span className="min-w-[22px] h-5 px-1.5 rounded-full bg-[#E9E5DC] text-[11px] font-semibold text-[#4E5562] grid place-items-center">{it.count}</span>}
-              {it.dot && <span className={`w-2 h-2 rounded-full ${dotCls[it.dot]}`} aria-label={it.dot === 'bad' ? 'Needed' : undefined} />}
-            </button>
-          </li>
-        ))}
-        <li>
-          <button type="button" onClick={onToggleAssumptions} aria-expanded={assumptionsOpen} aria-controls="nav-assumptions" className={row(false)}>
-            <Tile icon="dashboard" tint="stone" />
-            <span className="flex-1 min-w-0 truncate">Assumptions</span>
-            <svg className={`w-3.5 h-3.5 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${assumptionsOpen ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-              <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
-            </svg>
+    <div
+      ref={listRef}
+      role="tablist"
+      aria-label="Deal inputs"
+      className="relative flex gap-1 rounded-[14px] border border-[#ECE8DF] bg-white p-[5px] overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      onKeyDown={(e) => {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') return;
+        const i = tabs.findIndex((t) => t.id === tab);
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length].id;
+        onTab(next);
+        listRef.current?.querySelector<HTMLElement>(`[data-tab="${next}"]`)?.focus();
+      }}
+    >
+      {pill && (
+        <span
+          aria-hidden="true"
+          className="absolute top-[5px] bottom-[5px] left-0 rounded-[10px] bg-[#F6F4F0] shadow-[inset_0_0_0_1px_#E4E0D6] transition-[transform,width] duration-300 ease-out motion-reduce:transition-none"
+          style={{ width: pill.w, transform: `translateX(${pill.x}px)` }}
+        >
+          <span className="absolute left-4 right-4 -bottom-[5px] h-[3px] rounded-t-[3px] bg-teton-ink" />
+        </span>
+      )}
+      {tabs.map((t) => {
+        const on = t.id === tab;
+        return (
+          <button
+            key={t.id}
+            type="button"
+            role="tab"
+            id={`tab-${t.id}`}
+            data-tab={t.id}
+            aria-selected={on}
+            aria-controls={`tabpanel-${t.id}`}
+            tabIndex={on ? 0 : -1}
+            onClick={() => onTab(t.id)}
+            className={`relative z-[1] flex-1 basis-0 min-w-max flex items-center justify-center gap-2 h-11 px-3.5 rounded-[10px] text-[13.5px] whitespace-nowrap transition-colors duration-200 ${on ? 'text-teton-ink font-semibold' : 'text-[#4E5562] hover:text-teton-ink'}`}
+          >
+            <Tile icon={t.icon} tint={t.tint} />
+            {t.label}
+            {t.count != null && (
+              <span className={`min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold grid place-items-center transition-colors duration-200 ${on ? 'bg-teton-ink text-white' : 'bg-[#E9E5DC] text-[#4E5562]'}`}>{t.count}</span>
+            )}
+            {t.dot && <span className={`w-2 h-2 rounded-full ${dotCls[t.dot]}`} aria-label={t.dot === 'bad' ? 'Needed' : 'Needs attention'} />}
           </button>
-          <Collapse open={assumptionsOpen} id="nav-assumptions">
-            <ul className="py-0.5">
-              {assumptions.map(([id, label]) => (
-                <li key={id}>
-                  <button type="button" onClick={() => onGoAssumption(id)} className={`w-full h-8 pl-[46px] pr-2 rounded-[8px] text-left text-[12.5px] truncate ${isOpen(id) ? 'text-teton-ink font-semibold' : 'text-[#4E5562]'} hover:bg-white/70`}>
-                    {label}
-                  </button>
-                </li>
-              ))}
-            </ul>
-          </Collapse>
-        </li>
-      </ul>
-      <p className="text-[10.5px] font-semibold uppercase tracking-[.14em] text-[#8A919C] mt-5 mb-1.5 px-1.5">Readiness</p>
-      <ul className="space-y-1">
-        {ready.map(([label, tone, note]) => (
-          <li key={label} className="flex items-center gap-2.5 px-2 py-1 text-[12.5px]">
-            <span className={`w-2 h-2 rounded-full ${dotCls[tone]}`} aria-hidden="true" />
-            {label}
-            <small className="ml-auto text-[11px] text-[#8A919C]">{note}</small>
-          </li>
-        ))}
-      </ul>
+        );
+      })}
     </div>
   );
 }
 
-/** The scrolling element the page sits in (the app's main column). */
-function scroller(from: HTMLElement | null): HTMLElement | null {
-  let el = from?.parentElement ?? null;
-  while (el) {
-    const o = getComputedStyle(el).overflowY;
-    if (o === 'auto' || o === 'scroll') return el;
-    el = el.parentElement;
-  }
-  return null;
-}
-
-/**
- * Section dots and chevrons for the deal page (wide screens). Hides the page's scrollbar while mounted; the dots sit
- * at the right edge of the inputs column and follow the page.
- */
-export function PageDots({ ids }: { ids: ReadonlyArray<readonly [string, string]> }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [st, setSt] = useState({ cur: 0, top: true, bottom: false });
-  const measure = useCallback(() => {
-    const el = scroller(ref.current);
-    if (!el) return;
-    const top = el.getBoundingClientRect().top;
-    let cur = 0;
-    ids.forEach(([id], i) => {
-      const s = document.getElementById(id);
-      if (s && s.getBoundingClientRect().top - top < el.clientHeight * 0.35) cur = i;
-    });
-    const bottom = el.scrollTop + el.clientHeight >= el.scrollHeight - 4;
-    if (bottom) cur = ids.length - 1;
-    setSt({ cur, top: el.scrollTop <= 4, bottom });
-  }, [ids]);
-  useEffect(() => {
-    const el = scroller(ref.current);
-    if (!el) return;
-    el.classList.add('no-scrollbar');
-    el.addEventListener('scroll', measure, { passive: true });
-    const ro = new ResizeObserver(measure);
-    ro.observe(el);
-    if (el.firstElementChild) ro.observe(el.firstElementChild);
-    measure();
-    return () => {
-      el.classList.remove('no-scrollbar');
-      el.removeEventListener('scroll', measure);
-      ro.disconnect();
-    };
-  }, [measure]);
-  const go = (i: number) => {
-    const k = Math.max(0, Math.min(ids.length - 1, i));
-    const s = document.getElementById(ids[k][0]);
-    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (k === 0) scroller(ref.current)?.scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' });
-    else s?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
-  };
-  const chev = (dir: 'up' | 'down', show: boolean) => (
-    <button
-      type="button"
-      aria-label={dir === 'up' ? 'Scroll up a section' : 'Scroll down a section'}
-      tabIndex={show ? 0 : -1}
-      onClick={() => go(dir === 'up' ? st.cur - 1 : st.cur + 1)}
-      className={`pointer-events-auto w-[46px] h-[30px] rounded-full border border-[#E4E4E7] bg-white/95 shadow-[0_4px_12px_rgba(24,24,27,.12)] grid place-items-center text-teton-ink hover:bg-teton-ink hover:border-teton-ink hover:text-white transition-[opacity,background-color,color] duration-200 motion-reduce:transition-none ${show ? 'opacity-100' : 'opacity-0 pointer-events-none'}`}
-    >
-      <svg viewBox="0 0 24 24" className="w-[18px] h-[18px]" aria-hidden="true">
-        <path d={dir === 'up' ? 'M6 15l6-6 6 6' : 'M6 9l6 6 6-6'} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-    </button>
-  );
+/** The right panel's Readiness section: products, communities and floor plans, each a dot; a row jumps to its tab. */
+export function ReadinessPanel({ onTab }: { onTab: (t: DealTab) => void }) {
+  const { productCount, cs, withPlan, plansTone } = useDealStatus();
+  const [open, setOpen] = useState(true);
+  const rows: Array<{ label: string; tone: Tone; note: string; go: () => void; action?: string }> = [
+    { label: 'Products', tone: productCount ? 'ok' : 'bad', note: productCount ? String(productCount) : 'none yet', go: () => onTab('pricing') },
+    {
+      label: 'Communities',
+      tone: cs.length ? 'ok' : 'bad',
+      note: cs.length ? `${cs.length}${cs.some((c) => c.pilot) ? ` · ${cs.filter((c) => c.pilot).length} pilot` : ''}` : 'none yet',
+      go: () => onTab('communities'),
+    },
+    ...(withPlan != null && cs.length && plansTone
+      ? [{ label: 'Floor plans', tone: plansTone, note: `${withPlan} of ${cs.length}`, go: () => openPanel('floor-plans'), action: plansTone === 'ok' ? undefined : 'Upload →' }]
+      : []),
+  ];
+  const done = rows.filter((r) => r.tone === 'ok').length;
   return (
-    <>
-      {/* Dots: pinned half-way down the screen, beside the inputs. */}
-      <div ref={ref} className="hidden xl:block absolute top-0 bottom-0 -right-[18px] w-3 pointer-events-none">
-        <div className={`sticky top-[50vh] flex flex-col items-center gap-2 transition-opacity duration-200 ${st.top && st.bottom ? 'opacity-0 pointer-events-none' : 'pointer-events-auto'}`} role="group" aria-label="Sections">
-          {ids.map(([id, n], i) => (
-            <button
-              key={id}
-              type="button"
-              title={n}
-              aria-label={`Go to ${n}`}
-              aria-current={i === st.cur ? 'true' : undefined}
-              onClick={() => go(i)}
-              className={`w-2 rounded-full transition-[height,background-color] duration-200 motion-reduce:transition-none ${i === st.cur ? 'h-5 bg-teton-ink' : 'h-2 bg-[#D4CFC6] hover:bg-[#A8A196]'}`}
-            />
+    <section className="card" aria-label="Readiness">
+      <div className="flex items-center gap-2">
+        <button type="button" className="flex flex-1 min-w-0 items-center gap-2 text-left" aria-expanded={open} aria-controls="readiness-body" onClick={() => setOpen((o) => !o)}>
+          <svg className={`w-4 h-4 flex-shrink-0 text-teton-ui-gray transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+            <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+          </svg>
+          <h2 className="text-sm font-semibold">Readiness</h2>
+        </button>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap ${done === rows.length ? 'bg-[#E3F4EA] text-[#23774A]' : 'bg-[#FFF4D6] text-[#8A5A00]'}`}>
+          {done === rows.length ? 'Ready' : `${done} of ${rows.length}`}
+        </span>
+      </div>
+      <Collapse open={open} id="readiness-body">
+        <div className="flex gap-[3px] mt-3" aria-hidden="true">
+          {rows.map((r) => (
+            <i key={r.label} className={`flex-1 h-[5px] rounded-full ${dotCls[r.tone]}`} />
           ))}
         </div>
-      </div>
-      {/* The bottom fade and the down chevron, pinned to the bottom of the screen over the inputs. */}
-      <div className="hidden xl:flex sticky bottom-0 h-16 items-end justify-center pb-2.5 pointer-events-none z-20" style={{ marginTop: '-4rem' }}>
-        <span className={`absolute inset-0 bg-gradient-to-t from-teton-almost-white to-transparent transition-opacity duration-200 ${st.bottom ? 'opacity-0' : 'opacity-100'}`} aria-hidden="true" />
-        <span className="relative">{chev('down', !st.bottom)}</span>
-      </div>
-    </>
+        <ul className="mt-2 -mx-2">
+          {rows.map((r) => (
+            <li key={r.label}>
+              <button type="button" onClick={r.go} className="w-full flex items-center gap-2.5 px-2 py-1.5 rounded-[9px] text-[13px] text-left hover:bg-teton-off-white">
+                <span className={`w-2 h-2 rounded-full flex-shrink-0 ${dotCls[r.tone]}`} aria-hidden="true" />
+                {r.label}
+                <small className="ml-auto text-[12px] text-[#8A919C]">{r.note}</small>
+                {r.action && <span className="text-[12px] font-semibold text-teton-blue">{r.action}</span>}
+              </button>
+            </li>
+          ))}
+        </ul>
+      </Collapse>
+    </section>
   );
 }
