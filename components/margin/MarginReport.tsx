@@ -217,7 +217,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
             })}
           </tbody>
         </table>
-        <div className={`mt-4 grid gap-3 ${t.exit ? 'grid-cols-3' : 'grid-cols-2'}`}>
+        <div className={`mt-4 grid gap-3 ${t.exit ? 'grid-cols-2' : 'grid-cols-1'}`}>
           {t.exit && (
             <div className={box}>
               <h2 className={h2}>If {n > 1 ? 'communities end' : 'it ends'} in the pilot</h2>
@@ -237,7 +237,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
             </div>
             <p className="mt-2 text-[10px]">
               <b className="text-[14px]">{mo(t.target.recoup)}</b> to recoup{' '}
-              {t.recoup != null && t.target.recoup != null && (
+              {t.recoup != null && t.target.recoup != null && t.recoup - t.target.recoup > 0 && (
                 <span className="font-bold" style={{ color: C.good }}>
                   (−{mo(t.recoup - t.target.recoup, '')})
                 </span>
@@ -246,11 +246,12 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
               <span className="text-[#6B7380]">Saves {money(t.target.saving)} of installation.</span>
             </p>
           </div>
-          <div className={box}>
-            <h2 className={h2}>What moves time to recoup</h2>
-            <p className={ps}>Each input ±20%; base {mo(t.recoup, ' months')}</p>
-            <Tornado m={m} compact />
-          </div>
+        </div>
+        {/* Its own row, full width: the bars need the room. */}
+        <div className={`${box} mt-3`}>
+          <h2 className={h2}>What moves time to recoup</h2>
+          <p className={ps}>Each input ±20%, the rest unchanged; {t.recoup === 0 ? 'recouped at signing' : `base ${mo(t.recoup, ' months')}`}. Longest bars matter most.</p>
+          <Tornado m={m} compact />
         </div>
         <p className="mt-4 mb-1.5 flex flex-wrap items-center gap-1 text-[9.5px] font-bold uppercase tracking-[1.6px] text-[#8A919C]">
           Cost inputs · Cost book v{cost.versionNo} <span className="ml-2 inline-flex gap-1 normal-case tracking-normal">
@@ -260,9 +261,9 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by }: { 
             <SourceChip s="assumption" />
           </span>
         </p>
-        <div className="grid grid-cols-2 gap-x-6">
+        <div className="grid grid-cols-2 gap-x-6 [&_span.rounded-full]:py-0 [&_span.rounded-full]:text-[8.5px]">
           {COST_KEYS.map((x) => (
-            <div key={x} className="flex items-center justify-between gap-2 border-b border-[#F1EEE7] py-[3px] text-[9.5px]">
+            <div key={x} className="flex items-center justify-between gap-2 border-b border-[#F1EEE7] py-[2px] text-[9px]">
               <span className="min-w-0 truncate text-[#4E5562]">
                 {COST_DEF[x].label} <SourceChip s={k[x].source} />
               </span>

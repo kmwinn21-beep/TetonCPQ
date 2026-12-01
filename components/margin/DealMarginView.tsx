@@ -376,7 +376,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
               {mo(t.recoup, '')} → <b>{mo(t.target.recoup, ' months')}</b>
             </span>
             <span className="text-right font-semibold" style={{ color: C.good }}>
-              {t.recoup != null && t.target.recoup != null ? `−${mo(t.recoup - t.target.recoup)}` : '—'}
+              {t.recoup != null && t.target.recoup != null && t.recoup - t.target.recoup > 0 ? `−${mo(t.recoup - t.target.recoup)}` : '—'}
             </span>
           </div>
           <Box tone="ok">
@@ -388,7 +388,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
       <div className="mt-3 grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className={card}>
           <h3 className={h3}>What moves time to recoup</h3>
-          <p className={ps}>Each cost or price 20% lower / higher, the rest unchanged. Base: {mo(t.recoup, ' months')}. Longest bars matter most.</p>
+          <p className={ps}>Each cost or price 20% lower / higher, the rest unchanged. {t.recoup === 0 ? 'Recouped at signing.' : `Base: ${mo(t.recoup, ' months')}.`} Longest bars matter most.</p>
           <Tornado m={m} />
         </div>
         <div className={card}>

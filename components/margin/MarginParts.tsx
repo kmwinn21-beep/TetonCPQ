@@ -251,16 +251,16 @@ export function Tornado({ m, compact }: { m: DealMargin; compact?: boolean }) {
   const base = m.total.recoup;
   const rows = m.sensitivity.filter((s) => s.low != null && s.high != null);
   if (base == null || !rows.length) return <p className="text-[12.5px] text-[#6B7380]">This deal doesn’t recoup, so there’s nothing to compare.</p>;
-  if (base <= 0) return <p className="text-[12.5px] text-[#6B7380]">The fees up front already cover the cost to deliver, so it’s recouped at signing.</p>;
+  if (base <= 0) return <p className={`text-[#6B7380] ${compact ? 'text-[10px]' : 'text-[12.5px]'}`}>The fees up front already cover the cost to deliver, so it’s recouped at signing.</p>;
   const lo = Math.floor(Math.min(base, ...rows.map((s) => s.low!)));
   const hi = Math.ceil(Math.max(base, ...rows.map((s) => s.high!)));
   const at = (v: number) => ((v - lo) / (hi - lo || 1)) * 100;
   return (
     <div>
       {rows.map((s) => (
-        <div key={s.key} className={`grid grid-cols-[minmax(110px,auto)_minmax(0,1fr)_76px] items-center gap-2.5 ${compact ? 'my-1 text-[11px]' : 'my-2 text-[12.5px]'}`}>
+        <div key={s.key} className={`grid grid-cols-[minmax(110px,auto)_minmax(0,1fr)_76px] items-center gap-2.5 ${compact ? 'my-[3px] text-[10px]' : 'my-2 text-[12.5px]'}`}>
           <span>{s.label}</span>
-          <span className="relative h-3.5">
+          <span className={`relative ${compact ? 'h-2.5' : 'h-3.5'}`}>
             <span className="absolute top-0 h-full rounded-l-[3px]" style={{ left: `${at(s.low!)}%`, width: `${at(base) - at(s.low!)}%`, background: C.good }} title={`${s.label}: ${mo(s.low, ' months')}`} />
             <span className="absolute top-0 h-full rounded-r-[3px]" style={{ left: `${at(base)}%`, width: `${at(s.high!) - at(base)}%`, background: C.crit }} title={`${s.label}: ${mo(s.high, ' months')}`} />
             <span className="absolute -bottom-1 -top-1 w-[2px] bg-[#15181d]" style={{ left: `${at(base)}%` }} />
@@ -270,7 +270,7 @@ export function Tornado({ m, compact }: { m: DealMargin; compact?: boolean }) {
           </span>
         </div>
       ))}
-      <p className={`mt-2 flex flex-wrap gap-3 text-[#6B7380] ${compact ? 'text-[10px]' : 'text-[11.5px]'}`}>
+      <p className={`flex flex-wrap gap-3 text-[#6B7380] ${compact ? 'mt-1.5 text-[9px]' : 'mt-2 text-[11.5px]'}`}>
         <span>
           <i className="mr-1 inline-block h-2.5 w-2.5 rounded-sm align-[-1px]" style={{ background: C.good }} />
           Recoups sooner
@@ -325,7 +325,7 @@ export function readingOf(m: DealMargin, inputs: CostInputs): Reading[] {
     out.push({
       tone: 'warn',
       title: `${assumed.length} of ${COST_KEYS.length} costs are assumptions.`,
-      text: top && base != null ? (top.high! - top.low! < 0.2 ? `None of them moves recoup much (${top.label.toLowerCase()}: ${mo(top.low, '')}–${mo(top.high, ' months')}), but firm them up before quoting at scale.` : `Of those, ${top.label.toLowerCase()} moves recoup most (${mo(top.low, '')}–${mo(top.high, ' months')}). Firm them up before quoting at scale.`) : `${assumed.slice(0, 3).map((k) => COST_DEF[k].label).join(', ')}${assumed.length > 3 ? '…' : ''}. Firm them up before quoting at scale.`,
+      text: top && base != null && base > 0 ? (top.high! - top.low! < 0.2 ? `None of them moves recoup much (${top.label.toLowerCase()}: ${mo(top.low, '')}–${mo(top.high, ' months')}), but firm them up before quoting at scale.` : `Of those, ${top.label.toLowerCase()} moves recoup most (${mo(top.low, '')}–${mo(top.high, ' months')}). Firm them up before quoting at scale.`) : `${assumed.slice(0, 3).map((k) => COST_DEF[k].label).join(', ')}${assumed.length > 3 ? '…' : ''}. Firm them up before quoting at scale.`,
     });
   } else {
     out.push({ tone: 'ok', title: 'No assumptions.', text: 'Every cost input is measured, a partner list price or derived.' });
