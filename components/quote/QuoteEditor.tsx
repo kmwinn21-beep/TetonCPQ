@@ -6,6 +6,7 @@
  * autosaves the draft, and freezes it as a version on demand — the server
  * recomputes outputs from the stored inputs when it freezes.
  */
+import { leavingOnPurpose } from '@/lib/client/leave';
 import { LineupContext } from './LineupContext';
 import Link from 'next/link';
 import { AgreementButton } from '@/components/agreement/AgreementButton';
@@ -273,7 +274,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
 
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (saveState !== 'saved') e.preventDefault();
+      if (saveState !== 'saved' && !leavingOnPurpose()) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);

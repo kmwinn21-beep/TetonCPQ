@@ -6,6 +6,7 @@
  * rendered as locked chips: they can be deleted with the text around them,
  * but not retyped. Edits save for this version a moment after typing stops.
  */
+import { leavingOnPurpose } from '@/lib/client/leave';
 import { scoped } from '@/lib/proposal/bcCopies';
 import { MixContext } from './mixContext';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
@@ -144,7 +145,7 @@ export function ProposalTextProvider({
   // Don't lose a pending save when the tab closes.
   useEffect(() => {
     const warn = (e: BeforeUnloadEvent) => {
-      if (state !== 'saved') e.preventDefault();
+      if (state !== 'saved' && !leavingOnPurpose()) e.preventDefault();
     };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
