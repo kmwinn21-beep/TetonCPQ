@@ -91,5 +91,8 @@ describe('scenarios', () => {
     expect(normalizeScenarios([{ id: 'a', ecall: 'ble', buy: 'capex', rates: { base: 4000, bogus: 1, software: -3 } }, { id: 'a' }, { id: '!!' }, 3])).toEqual([
       { id: 'a', ecall: 'ble', buy: 'capex', on: true, rates: { base: 4000 } },
     ]);
+    // A name being typed keeps its spaces (a trailing one is the next word's start); a blank one drops out.
+    expect(normalizeScenarios([{ id: 'b', name: 'Option ', ecall: 'none', buy: 'capex' }])[0].name).toBe('Option ');
+    expect(normalizeScenarios([{ id: 'c', name: '   ', ecall: 'none', buy: 'capex' }])[0].name).toBeUndefined();
   });
 });

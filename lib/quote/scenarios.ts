@@ -67,7 +67,7 @@ export function normalizeScenarios(v: unknown): Scenario[] {
     }
     out.push({
       id: r.id,
-      ...(typeof r.name === 'string' && r.name.trim() ? { name: r.name.trim().slice(0, 80) } : {}),
+      ...(typeof r.name === 'string' && r.name.trim() ? { name: r.name.slice(0, 80) } : {}),
       ecall,
       buy,
       on: r.on !== false,
@@ -133,7 +133,7 @@ export function productLabel(d: QuoteDraft, ecall: EcallOption): string {
 export const buyLabel = (b: ScenarioBuy) => (b === 'capex' ? 'Purchase' : 'Subscription');
 export const buyLong = (b: ScenarioBuy) => (b === 'capex' ? 'Purchase (CapEx)' : 'Subscription (OpEx)');
 /** "Teton One · Subscription", or the name the rep typed. */
-export const optionName = (d: QuoteDraft, o: DealOption & { name?: string }) => o.name || `${productLabel(d, o.ecall)} · ${buyLabel(o.buy)}`;
+export const optionName = (d: QuoteDraft, o: DealOption & { name?: string }) => o.name?.trim() || `${productLabel(d, o.ecall)} · ${buyLabel(o.buy)}`;
 
 /** An option's figures: due at installation, per month after the pilot, the pilot, and the total paid by the end of each year. */
 export interface OptionFigures {
