@@ -23,6 +23,8 @@ export interface Product {
   /** Items priced generically (added in the price book): what the quantity is, and how pilots treat it. */
   counted?: CountBasis | null;
   pilotRule?: PilotRule | null;
+  /** Pilot pricing set in the price book (see lib/pricing/pilot). */
+  pilot?: import('./pilot').PilotSettings | null;
   /** Where it sits in the price book (items added in the price book; built-in ones use lib/pricing/markets). */
   category?: string | null;
   sub?: string | null;
@@ -43,8 +45,12 @@ export type Billing = 'monthly' | 'once' | 'years';
 export type PerUnit = 'bed' | 'room' | 'sensor' | 'device' | 'community' | 'flat';
 /** The quantity of a generically priced item, per community, from Communities and Scope. */
 export type CountBasis = 'monitoredBeds' | 'ecallBeds' | 'ecallOnlyBeds' | 'monitoredEcallBeds' | 'rooms' | 'snfBeds' | 'commonAreaSensors' | 'additionalSensors' | 'perCommunity';
-/** Monthly items: billed during the pilot or free; one-time items: credited on pilot sites or not. */
-export type PilotRule = 'free' | 'charged' | 'credited' | 'none';
+/**
+ * How pilot sites are charged. Monthly items: free, the deal price (charged), or their own pilot price (priced);
+ * skilled nursing can also follow the subscription's pilot rate (subPilot). One-time items: the conversion credit
+ * (credited), full price (none), or free (waived).
+ */
+export type PilotRule = 'free' | 'charged' | 'credited' | 'none' | 'priced' | 'subPilot' | 'waived';
 
 export const BILLING_LABEL: Record<Billing, string> = { monthly: 'Monthly', once: 'One-time', years: 'Every N years' };
 export const PER_LABEL: Record<PerUnit, string> = { bed: 'bed', room: 'room', sensor: 'sensor', device: 'device', community: 'community', flat: 'flat fee' };

@@ -1,0 +1,156 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ROI credibility</title>
+<style>
+  :root{--ink:#15181d;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--coral:#E8664A;--green:#1E7A4C;--greenbg:#E8F4EC;--blue:#2F6FB5;--bluebg:#E7F0FB;--amber:#9A6512;--amberbg:#FBEFD9;--violet:#6E5BD0;--violetbg:#EFEAFC}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 48px}
+  .intro{max-width:900px;margin-bottom:22px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:var(--muted);margin:0;line-height:1.5}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--soft);margin:26px 0 8px}
+  .page{background:#fff;border-radius:6px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:44px 52px;margin-bottom:26px}
+  .eyebrow{font-size:10.5px;font-weight:800;letter-spacing:2.5px;text-transform:uppercase;color:var(--coral)}
+  .page h2{font-size:24px;margin:6px 0 6px;letter-spacing:-.2px} .lede{color:#4E5562;font-size:14px;line-height:1.55;margin:0 0 24px;max-width:760px}
+  .ladder{display:grid;grid-template-columns:1.1fr 1.25fr 1fr;gap:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+  .rung{padding:16px 18px;border-left:1px solid var(--line)} .rung:first-child{border-left:0}
+  .rung .tag{display:inline-block;font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;border-radius:5px;padding:2px 6px}
+  .hard .tag{background:var(--greenbg);color:var(--green)} .meas .tag{background:var(--bluebg);color:var(--blue)} .grow .tag{background:var(--violetbg);color:var(--violet)}
+  .rung h3{margin:8px 0 2px;font-size:22px;font-variant-numeric:tabular-nums} .rung .what{color:var(--muted);font-size:12px;line-height:1.45}
+  .rung ul{margin:10px 0 0;padding:0;list-style:none;font-size:12.5px} .rung li{display:flex;justify-content:space-between;padding:4px 0;border-top:1px dashed #EFEAE2}
+  .rung li b{font-variant-numeric:tabular-nums}
+  .bar{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:18px 0 6px;background:#F3F1EC;position:relative}
+  .bar span{display:block;height:100%}
+  .costline{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink)}
+  .barlbl{display:flex;justify-content:space-between;font-size:11px;color:var(--soft)}
+  .callout{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:22px}
+  .callout div{background:#FBF8F3;border-radius:10px;padding:13px 15px} .callout b{display:block;font-size:20px;font-variant-numeric:tabular-nums;margin-bottom:2px} .callout span{font-size:12px;color:#4E5562;line-height:1.4}
+  .truth{margin-top:24px;border:1.5px solid var(--ink);border-radius:12px;padding:16px 18px}
+  .truth h4{margin:0 0 8px;font-size:14px} .truth p{margin:0 0 10px;color:#4E5562;font-size:12.5px}
+  .truth table td{padding:7px 8px;border-top:1px solid #F1EEE8;font-size:12.5px}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px;border-bottom:1px solid #EFEAE2}
+  td{padding:10px 8px;border-bottom:1px solid #F4F1EB;vertical-align:top}
+  .r{text-align:right} .math{font-family:ui-monospace,monospace;font-size:11.5px;color:#4E5562;line-height:1.6}
+  .v{display:inline-block;background:#F4F1EB;border-radius:4px;padding:0 4px;color:var(--ink)}
+  .src{display:inline-block;font-size:10px;font-weight:700;border-radius:99px;padding:1px 7px;margin:1px 3px 1px 0;white-space:nowrap}
+  .you{background:#EAF3FB;color:var(--blue)} .bench{background:#F3EFE7;color:#7A6A4F} .cust{background:var(--violetbg);color:var(--violet)}
+  .meter{height:6px;background:#F1EEE8;border-radius:99px;width:110px;display:inline-block;vertical-align:middle;margin-right:6px;position:relative;overflow:hidden}
+  .meter i{position:absolute;inset:0 auto 0 0;background:var(--green);border-radius:99px}
+  .grid2{display:grid;grid-template-columns:1.35fr 1fr;gap:26px;margin-top:6px}
+  .proof{background:#FBF8F3;border-radius:12px;padding:16px 18px}
+  .proof h4,.pilot h4{margin:0 0 10px;font-size:14px}
+  .stat{display:flex;gap:12px;align-items:baseline;padding:8px 0;border-top:1px dashed #E6E0D5} .stat:first-of-type{border-top:0}
+  .stat b{font-size:18px;min-width:86px;font-variant-numeric:tabular-nums} .stat span{font-size:12px;color:#4E5562;line-height:1.4}
+  .pilot{border:1px solid var(--line);border-radius:12px;padding:16px 18px;margin-top:16px}
+  .pilot td{font-size:12px;padding:7px 6px}
+  .foot{margin-top:18px;font-size:11px;color:var(--soft);line-height:1.5}
+  .notes{background:#fff;border-radius:12px;padding:18px 22px;border:1px solid var(--line)}
+  .notes ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47}
+  .notes li b{color:var(--ink)}
+  .tagnew{font-size:10px;font-weight:800;letter-spacing:.8px;color:var(--violet);background:var(--violetbg);border-radius:5px;padding:1px 5px;margin-left:6px}
+</style></head><body><div class="wrap">
+
+<div class="intro">
+  <h1>ROI a CFO will believe: two layers below the headline</h1>
+  <p>Sample deal: 3 communities, 240 beds, $285K a year. Numbers are illustrative. Page 1 answers "how much of this is real money, and how wrong can you be?" Page 2 answers "where does each number come from?" Neither page goes into the weeds: no cash-flow tables, no per-month math.</p>
+</div>
+
+<div class="lbl">Page 1 · How sure we are <span class="tagnew">NEW PAGE</span></div>
+<div class="page">
+  <div class="eyebrow">Return on Teton · Target case</div>
+  <h2>Teton pays for itself on budget savings alone</h2>
+  <p class="lede">We sort the return by how certain it is. The first column is cost you stop paying, money you can verify against your own budget. The other two are revenue that depends on your teams acting on what Teton shows them.</p>
+
+  <div class="ladder">
+    <div class="rung hard"><span class="tag">1 · Budget savings</span><h3>$351K</h3><div class="what">Lower costs you'll see in your P&amp;L. The most certain.</div>
+      <ul><li>Night staffing aligned to need<b>$210K</b></li><li>Fall-related costs avoided<b>$96K</b></li><li>Tech you stop paying for<b>$45K</b></li></ul></div>
+    <div class="rung meas"><span class="tag">2 · Measurable revenue</span><h3>$400K</h3><div class="what">Revenue from residents you already have. You can track it in billing.</div>
+      <ul><li>Care levels that match real needs<b>$260K</b></li><li>Residents staying longer<b>$140K</b></li></ul></div>
+    <div class="rung grow"><span class="tag">3 · Growth</span><h3>$180K</h3><div class="what">More move-ins from a safety story families can see. The least certain.</div>
+      <ul><li>Additional move-ins<b>$180K</b></li></ul></div>
+  </div>
+  <div class="bar">
+    <span style="width:37.7%;background:#5FB37E"></span><span style="width:43%;background:#7FA9DA"></span><span style="width:19.3%;background:#A99BE3"></span>
+    <i class="costline" style="left:30.6%"></i>
+  </div>
+  <div class="barlbl"><span>$0</span><span style="margin-left:22%">▲ Teton costs $285K / year</span><span style="margin-left:auto">$931K / year</span></div>
+
+  <div class="callout">
+    <div><b>1.2×</b><span>Budget savings alone cover Teton's cost. The revenue on top is upside.</span></div>
+    <div><b>31%</b><span>Of the projected return Teton needs to deliver to break even.</span></div>
+    <div><b>Month 9</b><span>Payback counting budget savings only. Month 5 with everything.</span></div>
+  </div>
+
+  <div class="truth">
+    <h4>Stress test: Teton still pays for itself if…</h4>
+    <p>The same model, with our assumptions cut back. 1.0× is break-even.</p>
+    <table>
+      <tr><td>No new revenue at all, budget savings only</td><td class="r"><b>1.2×</b></td></tr>
+      <tr><td>Every benefit comes in at half what we project</td><td class="r"><b>1.6×</b></td></tr>
+      <tr><td>Night staffing doesn't change at all</td><td class="r"><b>2.5×</b></td></tr>
+      <tr><td>Conservative case (our lowest set of assumptions)</td><td class="r"><b>1.9×</b></td></tr>
+    </table>
+  </div>
+</div>
+
+<div class="lbl">Page 2 · Where each number comes from <span class="tagnew">NEW PAGE (or an expandable layer)</span></div>
+<div class="page">
+  <div class="eyebrow">Return on Teton · The assumptions</div>
+  <h2>Every number, its source, and its margin of safety</h2>
+  <p class="lede">One line of math per benefit, each input tagged by where it comes from, and what the return becomes if that benefit only delivers half.</p>
+  <div style="margin:0 0 10px;font-size:11.5px"><span class="src you">Your data</span>from you or your census &nbsp; <span class="src bench">Benchmark</span>published industry figure &nbsp; <span class="src cust">Teton customers</span>measured at communities running Teton</div>
+  <table>
+    <tr><th style="width:24%">Benefit</th><th>How it's calculated</th><th class="r" style="width:10%">Per year</th><th style="width:19%">If it comes in at half</th></tr>
+    <tr><td><b>Night staffing</b><br><span class="src you">Your data</span><span class="src cust">Teton customers</span></td>
+      <td class="math">night labor <span class="v">$3.5M</span> × aligned to need <span class="v">6%</span></td><td class="r"><b>$210K</b></td>
+      <td><span class="meter"><i style="width:88%"></i></span>return <b>2.9×</b></td></tr>
+    <tr><td><b>Fall costs avoided</b><br><span class="src bench">Benchmark</span><span class="src cust">Teton customers</span></td>
+      <td class="math">falls <span class="v">540</span> × fewer <span class="v">30%</span> × hospitalized <span class="v">18%</span> × cost <span class="v">$3,300</span></td><td class="r"><b>$96K</b></td>
+      <td><span class="meter"><i style="width:94%"></i></span>return <b>3.1×</b></td></tr>
+    <tr><td><b>Tech replaced</b><br><span class="src you">Your data</span></td>
+      <td class="math">current spend <span class="v">$60K</span> × replaced <span class="v">75%</span></td><td class="r"><b>$45K</b></td>
+      <td><span class="meter"><i style="width:97%"></i></span>return <b>3.2×</b></td></tr>
+    <tr><td><b>Care levels</b><br><span class="src you">Your data</span><span class="src cust">Teton customers</span></td>
+      <td class="math">residents reassessed <span class="v">86</span> × care uplift <span class="v">$250/mo</span> × 12</td><td class="r"><b>$260K</b></td>
+      <td><span class="meter"><i style="width:85%"></i></span>return <b>2.8×</b></td></tr>
+    <tr><td><b>Longer stays</b><br><span class="src bench">Benchmark</span><span class="src you">Your data</span></td>
+      <td class="math">discharges avoided <span class="v">18</span> × months gained <span class="v">1.5</span> × revenue <span class="v">$5,200</span></td><td class="r"><b>$140K</b></td>
+      <td><span class="meter"><i style="width:91%"></i></span>return <b>3.0×</b></td></tr>
+    <tr><td><b>Move-ins</b><br><span class="src you">Your data</span><span class="src bench">Benchmark</span></td>
+      <td class="math">move-ins <span class="v">120</span> × uplift <span class="v">10%</span> × first-year revenue <span class="v">$15,000</span></td><td class="r"><b>$180K</b></td>
+      <td><span class="meter"><i style="width:91%"></i></span>return <b>3.0×</b></td></tr>
+  </table>
+  <p class="foot">"If it comes in at half": the deal's return (now 3.3×) if this one benefit delivers half what we project and the rest are as projected. Every row stays well above 1.0×, so no single assumption makes or breaks the decision.</p>
+
+  <div class="grid2">
+    <div>
+      <div class="pilot">
+        <h4>How we'll prove it in your building: the 90-day pilot scorecard</h4>
+        <table>
+          <tr><th>We measure</th><th>Your baseline</th><th>Target to convert</th></tr>
+          <tr><td>Falls per 1,000 resident-days</td><td>last 6 months, from your incident log</td><td><b>−20%</b></td></tr>
+          <tr><td>Unwitnessed falls found within 5 min</td><td>from your incident log</td><td><b>90%</b></td></tr>
+          <tr><td>Care-level reassessments triggered</td><td>last quarter</td><td><b>+2 / community / month</b></td></tr>
+          <tr><td>Night rounds replaced by alerts</td><td>current rounding schedule</td><td><b>50%</b></td></tr>
+        </table>
+        <p class="foot" style="margin-top:8px">The pilot install credit is repaid only if you convert. If the scorecard misses, you walk away.</p>
+      </div>
+    </div>
+    <div class="proof">
+      <h4>What Teton customers actually measured</h4>
+      <div class="stat"><b>−34%</b><span>falls with injury, 14 communities, first 12 months <span class="src cust">Teton customers</span></span></div>
+      <div class="stat"><b>27</b><span>residents per community moved to the right care level in year one (we assume 28)</span></div>
+      <div class="stat"><b>91%</b><span>of pilots converted to a full contract</span></div>
+      <p class="foot">Sample figures; Rev Ops would keep the real ones. Where we assume more than customers measured, we say so. Here: care levels, 28 vs 27.</p>
+    </div>
+  </div>
+</div>
+
+<div class="lbl">Notes · how this fits what the app already does</div>
+<div class="notes"><ol>
+  <li><b>Already calculated:</b> the five value sources, all four ROI cases, payback and every input. The groupings (budget savings, measurable revenue, growth), break-even share, the "at half" returns and the stress test can all be worked out from the same model, with no new data.</li>
+  <li><b>Needs a one-time setup:</b> a source tag for each assumption (your data, benchmark or Teton customers, plus the benchmark's name) in Assumptions. The "What Teton customers actually measured" box would come from a short list Rev Ops maintains, like the content library.</li>
+  <li><b>Pilot scorecard:</b> the metrics and targets would be editable per deal, and the same scorecard could become the pilot's conversion checklist in the deal room.</li>
+  <li><b>Where it goes:</b> page 1 could replace or follow the current ROI summary. Page 2 could be a full page, or a "See the assumptions" layer that opens on the shared proposal, so a CFO can go one level deeper without the rep printing it.</li>
+  <li><b>Tone:</b> leading with the most certain dollars and saying where we might be generous ("we assume 28 vs 27") builds credibility, because it's the opposite of what a CFO expects from a vendor.</li>
+</ol></div>
+
+</div></body></html>

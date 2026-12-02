@@ -11,10 +11,13 @@ import { AREA_ABBR, AREA_KINDS, areaSensors, badgeOf, CARE_LABEL, isPriced, mark
 import type { PlanNote } from '@/lib/data/planNotes';
 import type { TagNote } from '@/lib/data/tagNotes';
 
-interface Args {
+export interface ScopeArgs {
   url: string;
   mime: string;
-  planId: number;
+  /** The plan; null on a community's summary page that covers all its plans (the combined document). */
+  planId: number | null;
+  /** Plan names by id (the combined document's summary lists every plan's notes and areas). */
+  planNames?: Record<number, string>;
   planName: string;
   communityName: string;
   types: RoomType[];
@@ -34,7 +37,7 @@ interface Args {
 }
 
 /** The scope stamp: a white box with a green border and seal, its bottom-right corner at (right, bottom). */
-function drawStamp(p: PDFPage, bold: PDFFont, reg: PDFFont, stamp: NonNullable<Args['stamp']>, right: number, bottom: number, fs: number) {
+function drawStamp(p: PDFPage, bold: PDFFont, reg: PDFFont, stamp: NonNullable<ScopeArgs['stamp']>, right: number, bottom: number, fs: number) {
   const t = stampText(stamp);
   const l1 = safe(bold, t.line1);
   const l2 = safe(reg, t.line2);
@@ -173,13 +176,22 @@ function badge(page: PDFPage, font: PDFFont, cx: number, cy: number, r: number, 
   page.drawText(t, { x: cx - w / 2, y: cy - size * 0.36, size, font, color: rgb(1, 1, 1) });
 }
 
-export async function scopePdf(a: Args): Promise<Blob> {
-  const res = await fetch(a.url, { credentials: 'same-origin' });
-  if (!res.ok) throw new Error('the floor plan could not be downloaded');
-  const bytes = await res.arrayBuffer();
+export async function scopePdf(a: ScopeArgs): Promise<Blob> {
   const out = await PDFDocument.create();
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
   const reg = await out.embedFont(StandardFonts.Helvetica);
+  await appendPlanPages(out, bold, reg, a);
+  // Summary page.
+  summary(out, bold, reg, a, a.types.map((t, k) => ({ t, b: badgeOf(t, k) })));
+  const pdf = await out.save();
+  return new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' });
+}
+
+/** A plan's pages, upright, with its badges and the legend band, added to `out`. Returns how many pages. */
+export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeArgs): Promise<number> {
+  const res = await fetch(a.url, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`the floor plan ${a.planName} could not be downloaded`);
+  const bytes = await res.arrayBuffer();
   const types = a.types.map((t, k) => ({ t, b: badgeOf(t, k) }));
 
   // The source pages, upright: [width, height, draw(page, y0)].
@@ -286,15 +298,11 @@ export async function scopePdf(a: Args): Promise<Blob> {
     }
     if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - pad, pad, Math.max(7.5, Math.min(12, s.w / 60)));
   });
-
-  // Summary page.
-  summary(out, bold, reg, a, types);
-  const pdf = await out.save();
-  return new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' });
+  return srcs.length;
 }
 
 /** Just the summary page(s), exactly as the download prints them (for the viewer's Summary tab). */
-export async function scopeSummaryPdf(a: Omit<Args, 'url' | 'mime'>): Promise<Blob> {
+export async function scopeSummaryPdf(a: Omit<ScopeArgs, 'url' | 'mime'>): Promise<Blob> {
   const out = await PDFDocument.create();
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
   const reg = await out.embedFont(StandardFonts.Helvetica);
@@ -305,12 +313,15 @@ export async function scopeSummaryPdf(a: Omit<Args, 'url' | 'mime'>): Promise<Bl
 
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
-function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: Array<{ t: RoomType; b: { color: string; initials: string } }>) {
+export function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeArgs, types: Array<{ t: RoomType; b: { color: string; initials: string } }>) {
   const W = 612;
   const H = 792;
   const M = 48;
   let p = out.addPage([W, H]);
   let y = H - M;
+  // A community's summary covering all its plans (the combined document): no "This plan" column.
+  const allPlans = a.planId == null;
+  const onPlanOf = (m: { plan: number }) => allPlans || m.plan === a.planId;
   const text = (s: string, x: number, size = 10, font = reg, color = INK, align: 'l' | 'r' = 'l') => {
     const t = safe(font, s);
     p.drawText(t, { x: align === 'r' ? x - font.widthOfTextAtSize(t, size) : x, y, size, font, color });
@@ -332,11 +343,11 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
     // One sensor per resident is included; the rest (contingency too) are additional.
     const additional = sc.additionalSensors;
     const plans = new Set(types.flatMap(({ t }) => (t.marks ?? []).map((m) => m.plan)));
-    const here = mon.reduce((n, t) => n + (t.marks ?? []).filter((m) => m.plan === a.planId).length, 0);
+    const here = mon.reduce((n, t) => n + (t.marks ?? []).filter(onPlanOf).length, 0);
     const multi = edges - rooms;
     const gap = 12;
     const cw = (W - 2 * M - gap) / 2;
-    const twoLines = (Number(a.allowancePct) > 0) || plans.size > 1 || multi > 0;
+    const twoLines = (Number(a.allowancePct) > 0) || (plans.size > 1 && !allPlans) || multi > 0;
     const ch = twoLines ? 82 : 70;
     const top = y;
     const card = (x: number, fill: string, border: string, accent: string, label: string, value: number, sub: string, sub2?: string) => {
@@ -349,7 +360,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
       if (sub2) at(sub2, 72, 7.5, reg, MUTED);
     };
     card(M, '#EEF4FD', '#CFE0F7', '#1F5FB5', 'Sensors', sc.totalSensors, `${additional} additional · ${sc.totalSensors - additional} included (one per resident)`, sc.allowance > 0 ? `Additional includes ${sc.allowance} contingency (${Math.round(a.allowancePct * 1000) / 10}% of ${sc.planSensors})` : undefined);
-    card(M + cw + gap, '#F4F0FC', '#DDD3F3', '#5B3FA8', 'Edge units', edges, multi > 0 ? `${rooms} resident rooms · ${multi} more where a room has several` : `One in each of ${rooms} resident room${rooms === 1 ? '' : 's'}`, plans.size > 1 ? `This plan: ${here} room${here === 1 ? '' : 's'} (the community has ${plans.size} plans)` : undefined);
+    card(M + cw + gap, '#F4F0FC', '#DDD3F3', '#5B3FA8', 'Edge units', edges, multi > 0 ? `${rooms} resident rooms · ${multi} more where a room has several` : `One in each of ${rooms} resident room${rooms === 1 ? '' : 's'}`, plans.size > 1 && !allPlans ? `This plan: ${here} room${here === 1 ? '' : 's'} (the community has ${plans.size} plans)` : undefined);
     y = top - ch - 26;
   }
 
@@ -357,13 +368,13 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
   // Residents are billed beds; one sensor per resident is included, the rest are additional.
   // Sensors read left to right: included (the first in each room, with its Edge unit) + additional = total.
   const cols = [M, 152, 250, 294, 332, 380, 428, 472, 520, W - M];
-  const head = ['Room type', 'Care', 'This plan', 'All plans', 'Priced', 'Residents', 'Edge units', 'Included', 'Additional', 'Total'];
+  const head = ['Room type', 'Care', allPlans ? '' : 'This plan', allPlans ? 'Tagged' : 'All plans', 'Priced', 'Residents', 'Edge units', 'Included', 'Additional', 'Total'];
   const header = () => {
     // "Sensors" over its three columns.
     const sx0 = cols[6] + 10;
     p.drawText('SENSORS', { x: (sx0 + cols[9]) / 2 - bold.widthOfTextAtSize('SENSORS', 7) / 2, y: y + 12, size: 7, font: bold, color: hex('#1F5FB5') });
     p.drawLine({ start: { x: sx0, y: y + 9 }, end: { x: cols[9], y: y + 9 }, thickness: 0.6, color: hex('#9CB9E6') });
-    head.forEach((h, k) => text(h.toUpperCase(), cols[k], 7, bold, k === 9 ? INK : MUTED, k < 2 ? 'l' : 'r'));
+    head.forEach((h, k) => h && text(h.toUpperCase(), cols[k], 7, bold, k === 9 ? INK : MUTED, k < 2 ? 'l' : 'r'));
     y -= 8;
     p.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: INK });
     y -= 18;
@@ -385,7 +396,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
       y = H - M;
       header();
     }
-    const onPlan = (t.marks ?? []).filter((m) => m.plan === a.planId).length;
+    const onPlan = (t.marks ?? []).filter(onPlanOf).length;
     const total = (t.marks ?? []).length;
     const entered = Number(t.rooms) || 0;
     // Rooms in a care setting with no products aren't priced; without resident monitoring they get no sensors.
@@ -404,7 +415,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
     while (nm.length > 4 && bold.widthOfTextAtSize(nm, 10) > cols[1] - M - 34) nm = nm.slice(0, -2) + '…';
     text(nm.replace(/…+$/, '…'), M + 26, 10, bold);
     text(t.care === 'custom' ? t.customCare || 'Custom' : CARE_LABEL[t.care], cols[1], 9);
-    text(String(onPlan), cols[2], 10, reg, INK, 'r');
+    if (!allPlans) text(String(onPlan), cols[2], 10, reg, INK, 'r');
     text(String(total), cols[3], 10, reg, INK, 'r');
     text(`${rooms ? typeResidents(t) : 0}${differs ? '*' : ''}`, cols[4], 10, differs ? bold : reg, rooms ? INK : MUTED, 'r');
     // Edge units: one per room (more where a room type or a room says so); none without Resident Monitoring.
@@ -437,7 +448,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
   );
   y -= 2;
   text('Total', M, 10.5, bold);
-  text(String(here), cols[2], 10.5, bold, INK, 'r');
+  if (!allPlans) text(String(here), cols[2], 10.5, bold, INK, 'r');
   text(String(all), cols[3], 10.5, bold, INK, 'r');
   text(String(priced), cols[4], 10.5, bold, INK, 'r');
   text(String(resTotal), cols[5], 10.5, bold, INK, 'r');
@@ -462,7 +473,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
     y -= 22;
   }
   y -= 8;
-  text('"This plan" and "All plans" count the rooms tagged on the floor plans; "Priced" is the beds billed (one per resident).', M, 8.5, reg, MUTED);
+  text(allPlans ? '"Tagged" counts the rooms tagged on the floor plans; "Priced" is the beds billed (one per resident).' : '"This plan" and "All plans" count the rooms tagged on the floor plans; "Priced" is the beds billed (one per resident).', M, 8.5, reg, MUTED);
   y -= 13;
   text('One sensor per resident is included; the rest are additional sensors on the room\'s Edge unit.', M, 8.5, reg, MUTED);
   if (ownCounts.length) {
@@ -484,7 +495,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
 
   // Common areas tagged on this plan: one row per space, with its page, sensors and E-Call devices.
   const tagged = (a.areas ?? []).filter((x) => x.mark);
-  const onThis = tagged.filter((x) => x.mark!.plan === a.planId);
+  const onThis = tagged.filter((x) => onPlanOf(x.mark!));
   if (onThis.length) {
     y -= 34;
     const AC = { mark: M, name: M + 24, type: 300, page: 400, sen: 470, dev: W - M };
@@ -516,7 +527,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
       while (nm.length > 4 && bold.widthOfTextAtSize(nm, 10) > AC.type - AC.name - 12) nm = nm.slice(0, -2) + '…';
       text(nm, AC.name, 10, bold);
       text(AREA_KINDS[x.kind], AC.type, 9);
-      text(String(x.mark!.page), AC.page, 10, reg, INK, 'r');
+      text(allPlans && a.planNames?.[x.mark!.plan] ? `${a.planNames[x.mark!.plan]} p.${x.mark!.page}` : String(x.mark!.page), AC.page, allPlans ? 8.5 : 10, reg, INK, 'r');
       text(String(x.sensors ?? 0), AC.sen, 10, reg, x.sensors ? INK : MUTED, 'r');
       text(a.devices ? String(x.pendants) : '-', AC.dev, 10, reg, x.pendants && a.devices ? INK : MUTED, 'r');
       y -= 10;
@@ -573,7 +584,8 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
     p.drawRectangle({ x: NC.author, y: y - 3, width: bold.widthOfTextAtSize(ini, 8) + 9, height: 12.5, color: rgb(0.9, 0.93, 0.99) });
     text(n.author.initials, NC.author + 4.5, 8, bold, rgb(0.17, 0.36, 0.71));
     // Notes hidden on the plan still have their triangle there.
-    text(n.onPlan ? String(n.page) : `${n.page} (tag only)`, NC.page, 9, reg, n.onPlan ? INK : MUTED, 'r');
+    const pg = allPlans && a.planNames?.[n.planId] ? `${a.planNames[n.planId]} p.${n.page}` : String(n.page);
+    text(n.onPlan ? pg : `${pg} (tag only)`, NC.page, allPlans ? 8 : 9, reg, n.onPlan ? INK : MUTED, 'r');
     y -= rowH - 12.5 + 8;
     p.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: LINE });
     y -= 16;
@@ -582,7 +594,7 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
 
   // Room notes: each note on tagged rooms of this plan, with the rooms it's on.
   const markOf = new Map<string, { t: RoomType; b: { color: string; initials: string }; label?: string }>();
-  for (const x of types) for (const m of x.t.marks ?? []) if (m.plan === a.planId) markOf.set(m.id, { ...x, label: m.label });
+  for (const x of types) for (const m of x.t.marks ?? []) if (onPlanOf(m)) markOf.set(m.id, { ...x, label: m.label });
   const tagNotes = (a.tagNotes ?? []).map((n) => ({ n, rooms: n.markIds.map((id) => markOf.get(id)).filter((v): v is NonNullable<typeof v> => !!v) })).filter((x) => x.rooms.length);
   if (!tagNotes.length) return;
   y -= notes.length ? 18 : 34;
@@ -643,3 +655,6 @@ function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: Args, types: 
     y -= 16;
   }
 }
+
+/** Shared with the combined scope document (lib/client/scopeBook). */
+export { drawStamp, hex, INK, MUTED, LINE, safe, badge };

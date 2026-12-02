@@ -1,0 +1,126 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Exec summary visuals</title>
+<style>
+  :root{--ink:#15181d;--muted:#6B7380;--soft:#8A919C;--line:#E5E1D8;--al:#3F7FD8;--mc:#8C6BD9;--snf:#E0904A;--edge:#5B3FA8;--sens:#1F5FB5;--ecall:#B23A7D}
+  body{margin:0;background:#D9D6D0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:12px}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 24px 50px}
+  .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#4E5562;margin:0 0 6px;line-height:1.5;max-width:920px}
+  .lbl{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#4E4639;margin:24px 0 8px}
+  .lbl span{font-weight:500;letter-spacing:0;text-transform:none;color:#6B6458;margin-left:6px}
+  .strip{width:1100px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);margin:0 auto;box-sizing:border-box;padding:20px 46px 22px}
+  .two{display:grid;grid-template-columns:1.25fr 1fr;gap:18px}
+  .box{border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+  .box h4{margin:0 0 8px;font-size:9px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--soft)}
+  .toc{width:100%;border-collapse:collapse} .toc td{padding:5px 7px;font-size:11px;border-bottom:1px solid #F1EEE8} .toc td:last-child{text-align:right;color:var(--muted)}
+  .mix{display:flex;height:14px;border-radius:99px;overflow:hidden;margin:4px 0 8px}
+  .leg{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:10.5px;color:#4E5562}
+  .leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .rowbar{display:grid;grid-template-columns:96px 1fr 44px;gap:10px;align-items:center;margin:7px 0;font-size:11px}
+  .rowbar .bar{display:flex;height:16px;border-radius:5px;overflow:hidden;background:#F3F1EC}
+  .rowbar .bar span{display:grid;place-items:center;color:#fff;font-size:9px;font-weight:700}
+  .rowbar b{text-align:right;font-variant-numeric:tabular-nums}
+  .why{max-width:1100px;margin:8px auto 0;font-size:12px;color:#3A3F47;line-height:1.5}
+  .why b{color:var(--ink)}
+  .tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .tile{border-radius:8px;background:#FBF8F3;padding:9px 10px}
+  .tile .n{font-size:11px;font-weight:700;margin-bottom:6px}
+  .tile .r{display:flex;justify-content:space-between;font-size:10.5px;color:#4E5562;padding:2px 0}
+  .tile .r b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .grp{display:grid;grid-template-columns:96px 1fr;gap:10px;align-items:center;margin:6px 0}
+  .grp .bars{display:flex;flex-direction:column;gap:2px}
+  .grp .bars div{height:7px;border-radius:3px}
+</style></head><body><div class="wrap">
+<div class="intro">
+  <h1>Executive summary, bottom row: contents back on the right, a visual on the left</h1>
+  <p>The top of the page (stamp, five total cards, community table) stays as it is. Each option below is the bottom row only, drawn at page width. Same sample deal: 258 resident rooms, of which 170 assisted living, 64 memory care, 24 skilled nursing.</p>
+</div>
+
+<!-- contents block used in every option -->
+<template id="toc"><div class="box"><h4>Contents</h4><table class="toc">
+  <tr><td>Executive summary</td><td>1</td></tr>
+  <tr><td><b>1 · Oak Park</b> · Floor 1 plan</td><td>2</td></tr><tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Floor 2 plan</td><td>3</td></tr><tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Oak Park summary</td><td>4</td></tr>
+  <tr><td><b>2 · Riverside</b> · Main floor plan</td><td>5</td></tr><tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Riverside summary</td><td>6</td></tr>
+  <tr><td><b>3 · Maple Grove</b> · Floor 1 plan</td><td>7</td></tr><tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Floor 2 plan</td><td>8</td></tr><tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Maple Grove summary</td><td>9</td></tr>
+</table></div></template>
+
+<div class="lbl">A · Rooms by care setting, one bar <span>(the first mock's chart, without open items)</span></div>
+<div class="strip"><div class="two">
+  <div class="box">
+    <h4>Rooms by care setting</h4>
+    <div class="mix"><span style="width:65.9%;background:var(--al)"></span><span style="width:24.8%;background:var(--mc)"></span><span style="width:9.3%;background:var(--snf)"></span></div>
+    <div class="leg"><span><i style="background:var(--al)"></i>Assisted living · 170</span><span><i style="background:var(--mc)"></i>Memory care · 64</span><span><i style="background:var(--snf)"></i>Skilled nursing · 24</span><span style="margin-left:auto;font-weight:700;color:var(--ink)">258 rooms</span></div>
+  </div>
+  <div data-toc></div>
+</div></div>
+<p class="why"><b>Good:</b> the simplest; reads in a second. <b>Weak:</b> leaves most of the box empty next to a tall contents list.</p>
+
+<div class="lbl">B · Rooms by care setting, donut <span>(total in the middle, legend with shares)</span></div>
+<div class="strip"><div class="two">
+  <div class="box" style="display:grid;grid-template-columns:170px 1fr;gap:18px;align-items:center">
+    <svg viewBox="0 0 42 42" width="170" height="170">
+      <circle cx="21" cy="21" r="15.9" fill="none" stroke="#F3F1EC" stroke-width="6"/>
+      <circle cx="21" cy="21" r="15.9" fill="none" stroke="#3F7FD8" stroke-width="6" stroke-dasharray="65.9 34.1" stroke-dashoffset="25"/>
+      <circle cx="21" cy="21" r="15.9" fill="none" stroke="#8C6BD9" stroke-width="6" stroke-dasharray="24.8 75.2" stroke-dashoffset="-40.9"/>
+      <circle cx="21" cy="21" r="15.9" fill="none" stroke="#E0904A" stroke-width="6" stroke-dasharray="9.3 90.7" stroke-dashoffset="-65.7"/>
+      <text x="21" y="21" text-anchor="middle" font-size="7" font-weight="800" fill="#15181d">258</text>
+      <text x="21" y="26" text-anchor="middle" font-size="2.6" fill="#6B7380">resident rooms</text>
+    </svg>
+    <div>
+      <h4>Rooms by care setting</h4>
+      <table class="toc" style="font-size:12px">
+        <tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--al)"></i>Assisted living</td><td><b style="color:var(--ink)">170</b> · 66%</td></tr>
+        <tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--mc)"></i>Memory care</td><td><b style="color:var(--ink)">64</b> · 25%</td></tr>
+        <tr><td><i style="display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:6px;background:var(--snf)"></i>Skilled nursing</td><td><b style="color:var(--ink)">24</b> · 9%</td></tr>
+      </table>
+    </div>
+  </div>
+  <div data-toc></div>
+</div></div>
+<p class="why"><b>Good:</b> fills the space, familiar to execs. <b>Weak:</b> shows the same three numbers as A, just bigger.</p>
+
+<div class="lbl">C · Rooms by care setting, per community <span>(one stacked bar per community, same colors)</span></div>
+<div class="strip"><div class="two">
+  <div class="box">
+    <h4>Rooms by care setting, per community</h4>
+    <div class="rowbar"><span><b style="text-align:left;display:block">Oak Park</b></span><div class="bar"><span style="width:75%;background:var(--al)">84</span><span style="width:25%;background:var(--mc)">28</span></div><b>112</b></div>
+    <div class="rowbar"><span><b style="text-align:left;display:block">Riverside</b></span><div class="bar" style="width:76.8%"><span style="width:100%;background:var(--al)">86</span></div><b>86</b></div>
+    <div class="rowbar"><span><b style="text-align:left;display:block">Maple Grove</b></span><div class="bar" style="width:53.6%"><span style="width:60%;background:var(--mc)">36</span><span style="width:40%;background:var(--snf)">24</span></div><b>60</b></div>
+    <div class="rowbar" style="border-top:1px solid var(--line);padding-top:8px"><span><b style="text-align:left;display:block">All</b></span><div class="bar"><span style="width:65.9%;background:var(--al)">170</span><span style="width:24.8%;background:var(--mc)">64</span><span style="width:9.3%;background:var(--snf)">24</span></div><b>258</b></div>
+    <div class="leg" style="margin-top:6px"><span><i style="background:var(--al)"></i>Assisted living</span><span><i style="background:var(--mc)"></i>Memory care</span><span><i style="background:var(--snf)"></i>Skilled nursing</span></div>
+  </div>
+  <div data-toc></div>
+</div></div>
+<p class="why"><b>Good:</b> shows how each community differs (Riverside all AL, Maple Grove no AL), and bar length shows size. <b>Recommended</b> if you keep a care-setting chart.</p>
+
+<div class="lbl">D · What gets installed, per community <span>(Edge units, sensors, E-Call devices)</span></div>
+<div class="strip"><div class="two">
+  <div class="box">
+    <h4>What gets installed, per community</h4>
+    <div class="grp"><b>Oak Park</b><div class="bars"><div style="width:47%;background:var(--edge)"></div><div style="width:62%;background:var(--sens)"></div><div style="width:100%;background:var(--ecall)"></div></div></div>
+    <div class="grp"><b>Riverside</b><div class="bars"><div style="width:36%;background:var(--edge)"></div><div style="width:44%;background:var(--sens)"></div><div style="width:75%;background:var(--ecall)"></div></div></div>
+    <div class="grp"><b>Maple Grove</b><div class="bars"><div style="width:25%;background:var(--edge)"></div><div style="width:34%;background:var(--sens)"></div><div style="width:55%;background:var(--ecall)"></div></div></div>
+    <div class="leg" style="margin-top:8px"><span><i style="background:var(--edge)"></i>Edge units 258</span><span><i style="background:var(--sens)"></i>Sensors 331</span><span><i style="background:var(--ecall)"></i>E-Call devices 544</span></div>
+  </div>
+  <div data-toc></div>
+</div></div>
+<p class="why"><b>Good:</b> it's what installers and facilities care about: equipment volume per site. <b>Weak:</b> repeats the table's numbers above it in picture form.</p>
+
+<div class="lbl">E · Each community at a glance <span>(three small tiles: care mix bar, rooms, residents, shared rooms, common areas)</span></div>
+<div class="strip"><div class="two">
+  <div class="box">
+    <h4>Each community at a glance</h4>
+    <div class="tiles">
+      <div class="tile"><div class="n">Oak Park</div><div class="mix" style="height:8px;margin:0 0 6px"><span style="width:75%;background:var(--al)"></span><span style="width:25%;background:var(--mc)"></span></div><div class="r">Rooms<b>112</b></div><div class="r">Residents<b>124</b></div><div class="r">Shared rooms<b>12</b></div><div class="r">Common areas<b>6</b></div></div>
+      <div class="tile"><div class="n">Riverside</div><div class="mix" style="height:8px;margin:0 0 6px"><span style="width:100%;background:var(--al)"></span></div><div class="r">Rooms<b>86</b></div><div class="r">Residents<b>92</b></div><div class="r">Shared rooms<b>6</b></div><div class="r">Common areas<b>5</b></div></div>
+      <div class="tile"><div class="n">Maple Grove</div><div class="mix" style="height:8px;margin:0 0 6px"><span style="width:60%;background:var(--mc)"></span><span style="width:40%;background:var(--snf)"></span></div><div class="r">Rooms<b>60</b></div><div class="r">Residents<b>70</b></div><div class="r">Shared rooms<b>10</b></div><div class="r">Common areas<b>3</b></div></div>
+    </div>
+    <div class="leg" style="margin-top:8px"><span><i style="background:var(--al)"></i>Assisted living</span><span><i style="background:var(--mc)"></i>Memory care</span><span><i style="background:var(--snf)"></i>Skilled nursing</span></div>
+  </div>
+  <div data-toc></div>
+</div></div>
+<p class="why"><b>Good:</b> adds what the table doesn't show (shared rooms, care mix per site). <b>Weak:</b> busiest of the five.</p>
+</div>
+<script>
+const t=document.getElementById('toc').innerHTML;document.querySelectorAll('[data-toc]').forEach((e)=>e.outerHTML=t);
+</script>
+</body></html>

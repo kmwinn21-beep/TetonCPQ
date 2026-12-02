@@ -1,0 +1,108 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Pilot pricing per SKU</title>
+<style>
+  body{margin:0;background:#F4F1EB;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 44px}
+  h1{font-size:20px;margin:0 0 4px} .lede{color:#6B7380;margin:0 0 20px;max-width:900px;line-height:1.5}
+  .sec{font-size:15px;font-weight:700;margin:28px 0 10px;display:flex;gap:10px;align-items:baseline}
+  .sec span{font-size:12px;font-weight:500;color:#6B7380}
+  .card{background:#fff;border:1px solid #ECE8DF;border-radius:14px;padding:14px 16px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;margin:0 0 8px}
+  .lbl.bad{color:#B23A26}.lbl.good{color:#1E7A4C}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C;font-weight:700;text-align:left;padding:7px 6px;border-bottom:1px solid #EFEAE2}
+  td{padding:10px 6px;border-bottom:1px solid #F4F1EB;vertical-align:middle}
+  .r{text-align:right}.muted{color:#8A919C}.sub{display:block;font-size:11px;color:#8A919C;margin-top:2px}
+  .pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+  .mo{background:#E7F0FB;color:#2F6FB5}.ot{background:#FBEFD9;color:#9A6512}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1px dashed #C9CED6;border-radius:8px;padding:5px 8px;font-weight:600;background:#fff;white-space:nowrap}
+  .chip small{font-weight:500;color:#8A919C}
+  .chip.pilot{border-color:#B9A8EE;background:#F6F3FE}
+  .new{background:#F6F3FE}
+  .tag{font-size:10px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:6px;vertical-align:1px}
+  .seg{display:inline-flex;background:#F1EEE8;border-radius:9px;padding:3px;gap:2px;flex-wrap:wrap}
+  .seg b,.seg i{font-style:normal;padding:6px 10px;border-radius:7px;font-size:12px;white-space:nowrap}
+  .seg b{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08)} .seg i{color:#6B7380}
+  .field{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:11px 0;border-top:1px solid #F1EEE8}
+  .field:first-of-type{border-top:0}
+  .field .t{font-weight:600}.field .d{font-size:11.5px;color:#6B7380;margin-top:2px}
+  .inp{border:1px solid #D5D9DE;border-radius:8px;padding:6px 9px;font-weight:600;background:#fff;min-width:90px;text-align:right}
+  .sw{width:34px;height:20px;border-radius:99px;background:#15181d;position:relative;display:inline-block;flex:none}
+  .sw:after{content:'';position:absolute;top:3px;left:17px;width:14px;height:14px;border-radius:99px;background:#fff}
+  .drawer{max-width:520px}
+  .note{background:#FFF8E6;border:1px solid #F3E2B3;border-radius:10px;padding:10px 12px;color:#6B5418;margin-top:10px;font-size:12px;line-height:1.5}
+  .flow{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+  .flow .card{padding:12px 14px}
+  .flow h4{margin:0 0 6px;font-size:12.5px}
+  .flow p{margin:0;color:#4E5562;font-size:12px;line-height:1.5}
+  .arrow{color:#B9A8EE;font-weight:800}
+  ul{margin:6px 0 0 16px;padding:0;color:#4E5562;font-size:12px;line-height:1.6}
+  .today td:first-child{font-weight:600}
+</style></head><body><div class="wrap">
+<h1>Pilot pricing on every SKU</h1>
+<p class="lede">Today only the subscription, E-Call and the install/sensor credits have pilot settings. Each one is a separate field written into the code. Every other item follows a fixed rule. SNF beds are an example: during the pilot they're charged the lower of the SNF rate and the subscription's pilot rate, so you can't price SNF beds differently during the pilot. Proposed: each price book item says <b>how it's treated during a pilot</b>, with a default, and whether reps can change it. Every SKU on a deal then gets a <b>Pilot</b> column next to its deal price.</p>
+
+<div class="sec">How pilot pricing works today <span>hard-coded per item, a few deal-wide fields</span></div>
+<div class="card"><table class="today">
+  <tr><th>Item</th><th>During a pilot (today)</th><th>Where it's set</th><th>Can the rep change it?</th></tr>
+  <tr><td>Subscription (Teton-OpEx)</td><td>Pilot rate</td><td>Deal → Pilot section ($75)</td><td>Yes</td></tr>
+  <tr><td>Skilled nursing (Teton-SNF-OpEx)</td><td>Lower of the SNF rate and the subscription's pilot rate</td><td>Code (no field)</td><td style="color:#B23A26;font-weight:600">No</td></tr>
+  <tr><td>E-Call</td><td>E-Call pilot rate</td><td>Deal → E-Call settings</td><td>Yes</td></tr>
+  <tr><td>Bundle discount</td><td>Same discount, capped at the E-Call pilot rate</td><td>Code (discount from the price book)</td><td>No</td></tr>
+  <tr><td>Common-area sensors (monthly)</td><td>Free (billing starts after the pilot)</td><td>Code</td><td>No</td></tr>
+  <tr><td>Installation, common-area setup, E-Call devices</td><td>Install credit %, one % for all of them</td><td>Deal (click Installation)</td><td>Yes, one % for all</td></tr>
+  <tr><td>Additional sensors</td><td>Sensor credit % (follows install or custom)</td><td>Deal</td><td>Yes</td></tr>
+  <tr><td>Items added in the price book</td><td>Monthly: free or full price · One-time: install credit % or none</td><td>Price book (Details)</td><td>No</td></tr>
+</table></div>
+
+<div class="sec">1 · Price book → item → Pricing tab <span>new "During a pilot" block (every item, built-in ones too)</span></div>
+<div class="row">
+  <div class="card drawer">
+    <p class="lbl">Teton-SNF-OpEx · monthly item</p>
+    <div class="field"><div><div class="t">During a pilot</div><div class="d">What pilot sites pay for this item</div></div></div>
+    <div class="seg"><i>Free</i><b>Pilot price</b><i>Deal price</i><i>Subscription pilot rate</i></div>
+    <div class="field" style="margin-top:6px"><div><div class="t">Pilot price</div><div class="d">Per bed / month while the pilot runs · US</div></div><span class="inp">$ 49</span></div>
+    <div class="field"><div><div class="t">Never above the deal price</div><div class="d">If a rep lowers the deal price, the pilot price drops with it</div></div><span class="sw"></span></div>
+    <div class="field"><div><div class="t">Reps can change it on a deal</div><div class="d">Off: everyone gets the price-book pilot price</div></div><span class="sw"></span></div>
+    <p class="note">"Subscription pilot rate" means: whatever the deal's subscription pilot rate is (e.g. an add-on with no separate pilot pricing). For SNF, the default here is set so <b>existing deals price exactly as today</b>.</p>
+  </div>
+  <div class="card drawer">
+    <p class="lbl">Teton-Installation · one-time item</p>
+    <div class="field"><div><div class="t">During a pilot</div><div class="d">How pilot sites are charged for this item</div></div></div>
+    <div class="seg"><i>Full price</i><b>Conversion credit</b><i>Free</i></div>
+    <div class="field" style="margin-top:6px"><div><div class="t">Credit</div><div class="d">Taken off on pilot sites</div></div><span class="inp">50 %</span></div>
+    <div class="field"><div><div class="t">Uses the deal's install credit</div><div class="d">Off: this item has its own credit % (e.g. sensors at 100%)</div></div><span class="sw"></span></div>
+    <div class="field"><div><div class="t">Repayable if the pilot doesn't convert</div><div class="d">Follows the deal's clawback setting</div></div><span class="sw"></span></div>
+    <div class="field"><div><div class="t">Reps can change it on a deal</div><div class="d">Off: everyone gets this credit</div></div><span class="sw"></span></div>
+  </div>
+</div>
+
+<div class="sec">2 · Deal → Products &amp; pricing → On the deal <span>a Pilot column, shown when the deal has a pilot</span></div>
+<div class="card"><table>
+  <tr><th style="width:30%">Item</th><th>Billing</th><th class="r">List</th><th>Deal price</th><th>Pilot <span class="tag">NEW</span></th><th>Applies to</th></tr>
+  <tr><td><b>Teton-OpEx</b><span class="sub">TT-PLT-ONE · per bed / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$99</td><td><span class="chip">$ 99 <small>/bed</small></span></td><td><span class="chip pilot">$ 75 <small>/bed · 3 mo</small></span></td><td>216 beds not skilled nursing</td></tr>
+  <tr class="new"><td><b>Teton-SNF-OpEx</b><span class="sub">TT-PLT-SNF · per bed / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$49</td><td><span class="chip">$ 49 <small>/bed</small></span></td><td><span class="chip pilot">$ 25 <small>/bed · 3 mo</small></span><span class="sub">price book $49</span></td><td>61 beds</td></tr>
+  <tr><td><b>Teton-Installation</b><span class="sub">TT-PLT-SET · per bed, one-time</span></td><td><span class="pill ot">One-time</span></td><td class="r">$400</td><td><span class="chip">$ 400</span></td><td><span class="chip pilot">50% <small>credit · repayable</small></span><span class="sub">$200 on pilot sites</span></td><td>277 beds</td></tr>
+  <tr><td><b>Additional sensor</b><span class="sub">TT-ADD-005 · per sensor, one-time</span></td><td><span class="pill ot">One-time</span></td><td class="r">$300</td><td><span class="chip">$ 300</span></td><td><span class="chip pilot">100% <small>credit</small></span></td><td>12 sensors</td></tr>
+  <tr><td><b>Common area</b><span class="sub">TT-ADD-004 · per sensor / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$50</td><td><span class="chip">$ 50 <small>/sensor</small></span></td><td><span class="muted">Free</span><span class="sub">set in the price book</span></td><td>8 sensors</td></tr>
+</table>
+<p class="note">The Pilot section below keeps <b>Start with a pilot</b> and <b>Pilot length</b>. The subscription's pilot rate and the credit % move into this column, next to the price they discount. An item the price book locks shows its pilot treatment as plain text, like Common area above. A pilot price set below the price book's goes through the same guardrails as deal prices (the approval thresholds' "pilot price below" condition).</p>
+</div>
+
+<div class="sec">3 · How it flows <span>one setting per SKU, read everywhere</span></div>
+<div class="flow">
+  <div class="card"><h4>Price book <span class="arrow">→</span></h4><p>Each item: pilot treatment, default pilot price or credit %, and whether reps can change it (Admin / Rev Ops).</p></div>
+  <div class="card"><h4>Deal <span class="arrow">→</span></h4><p>New deals start from the price book. A rep's change is saved on the deal, per SKU. Saved versions keep what they had, as with prices.</p></div>
+  <div class="card"><h4>Price lines and model <span class="arrow">→</span></h4><p>Every SKU's pilot line uses its own pilot price, or its own credit on pilot sites. That replaces today's special cases (SNF, the single install %, sensor %).</p></div>
+  <div class="card"><h4>Everywhere else</h4><p>Header card ("$25 / mo during pilot"), Results formulas, proposal pilot pages, one-pager and the cost analysis all read the same lines. No separate logic.</p></div>
+</div>
+
+<div class="sec">Notes <span>what stays the same</span></div>
+<div class="card"><ul>
+  <li><b>No surprise changes:</b> each built-in item's default reproduces today's behaviour (subscription $75, SNF = lower of SNF rate and pilot rate, install 50% credit, sensors following install), so saved deals and open drafts price the same until someone changes a pilot setting.</li>
+  <li><b>Deal-wide shortcuts stay:</b> "Install credit" still sets every item that "Uses the deal's install credit" in one place (the 100%-on-pilot-sites option included); an item with its own % ignores it.</li>
+  <li><b>Equipment purchase:</b> the same block applies to purchase SKUs (base package, sensors), which use the conversion credit today.</li>
+  <li><b>Markets:</b> the pilot price is per market, like the list price (US shown; other markets in the Pricing tab's market list).</li>
+</ul></div>
+</div></body></html>

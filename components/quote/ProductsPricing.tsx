@@ -6,6 +6,7 @@
  * Implementation is always included and can be credited, not removed. Choices write the draft fields the pricing
  * engine reads (lib/quote/products).
  */
+import { pilotOf } from '@/lib/pricing/pilot';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
@@ -15,7 +16,7 @@ import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonArea
 import { usd } from '@/lib/format';
 import { activeItems, itemQty } from '@/lib/pricing/items';
 import { COUNT_LABEL, type CountBasis } from '@/lib/pricing/catalog';
-import { BUILTIN_CORES, CONVERTIBLE, isRemoved, lineupOf, offeredFor, removedRoles, ROLE_BY_SKU, sameLineup, SIDES, type Lineup } from '@/lib/pricing/lineup';
+import { BUILTIN_CORES, CONVERTIBLE, isRemoved, lineupOf, offeredFor, removedRoles, ROLE_BY_SKU, sameLineup, SIDES, type ItemSpec, type Lineup } from '@/lib/pricing/lineup';
 import { Collapse, DerivedField, ReadOnlyContext } from '@/components/form/fields';
 import { NumInput } from '@/components/form/NumInput';
 import { SegGroup } from '@/components/form/SegGroup';
@@ -138,6 +139,8 @@ interface Line {
   bundle?: 'ble' | 'inovonics';
   /** The SKU reps see, when it isn't in the price book passed in (generic items carry their own). */
   code?: string;
+  /** Items added in the price book: their details (pilot rule, default pilot price or credit). */
+  spec?: ItemSpec;
 }
 
 /** The price book items on the deal, from the products (and structure) and the communities' counts. */
@@ -242,6 +245,7 @@ function linesOf(d: QuoteDraft, ps: DealProduct[], book: PriceBook): Line[] {
       placeholder: String(it.spec.list),
       applies: any ? `${qty.toLocaleString('en-US')} ${UNIT_WORD[it.spec.counted][qty === 1 ? 0 : 1]}` : '',
       code: it.spec.code,
+      spec: it.spec,
     });
   }
   if (!removed.size) return out;
@@ -432,6 +436,10 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   const k = d.commercial;
   const n = counts(d);
   const pilot = !!d.schedule?.withPilot;
+  // The table's columns: a Pilot column joins when the deal has a pilot.
+  const cols = pilot ? 'md:grid-cols-[28px_minmax(0,2fr)_78px_62px_124px_132px_minmax(76px,.8fr)_26px]' : 'md:grid-cols-[28px_minmax(0,2fr)_78px_62px_124px_minmax(76px,.8fr)_26px]';
+  const pinfo = (sku: string, generic = false) => pilotOf(book[sku] ?? { sku, pricingModel: 'per_bed_month', generic });
+  const pilotMonths = Math.max(0, Number(d.schedule?.pilotLengthMonths) || 0);
 
   /** Write a changed draft back to the form (only the parts products touch). */
   const write = (next: QuoteDraft) => {
@@ -564,12 +572,12 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
               <p className={eyebrow}>On the deal · {lines.length}</p>
               <span className="ml-auto text-[11.5px] text-[#8A919C]">Prices start at list; edit any deal price</span>
             </div>
-            <div className="hidden md:grid grid-cols-[28px_minmax(0,2fr)_78px_62px_124px_minmax(76px,.8fr)_26px] gap-3 items-center px-4 h-8 border-y border-[#ECE8DF] text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]">
-              <span /><span>Item</span><span>Billing</span><span className="text-right">List</span><span>Deal price</span><span>Applies to</span><span />
+            <div className={`hidden md:grid ${cols} gap-3 items-center px-4 h-8 border-y border-[#ECE8DF] text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]`}>
+              <span /><span>Item</span><span>Billing</span><span className="text-right">List</span><span>Deal price</span>{pilot && <span>Pilot</span>}<span>Applies to</span><span />
             </div>
             {lines.map((l) => (
               <div key={l.key}>
-                <div className={`grid grid-cols-[30px_minmax(0,1fr)_30px] md:grid-cols-[28px_minmax(0,2fr)_78px_62px_124px_minmax(76px,.8fr)_26px] gap-x-3 gap-y-2 items-center px-4 py-2.5 border-b border-[#F1EEE7] ${l.locked ? 'bg-[#FCFBF8]' : ''}`}>
+                <div className={`grid grid-cols-[30px_minmax(0,1fr)_30px] ${cols} gap-x-3 gap-y-2 items-center px-4 py-2.5 border-b border-[#F1EEE7] ${l.locked ? 'bg-[#FCFBF8]' : ''}`}>
                   <ItemIcon sku={l.sku} item={book[l.sku]} size="w-[28px] h-[28px]" />
                   <div className="min-w-0">
                     {l.locked && l.field ? (
@@ -586,9 +594,6 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                     <small className="block text-[11.5px] text-[#8A919C] mt-0.5">
                       <span className="font-mono">{book[l.sku]?.itemCode ?? l.code ?? l.sku}</span> · {l.unit}
                       {l.bundle && <> · subscription {money(k.platformRate)} + E-Call {money(k.ecallRate)} − saving</>}
-                      {l.key === 'impl' && l.field && pilot && k.installCreditPct > 0 && <b className="text-[#2F8F5B] font-semibold"> · {Math.round(k.installCreditPct * 100)}% credit on pilot sites</b>}
-                      {l.key === 'sensor' && pilot && sensorPct > 0 && <b className="text-[#2F8F5B] font-semibold"> · {Math.round(sensorPct * 100)}% credit on pilot sites</b>}
-                      {l.key === 'sensorCx' && pilot && convSensor > 0 && <b className="text-[#2F8F5B] font-semibold"> · {money(convSensor)} credit on pilot sites</b>}
                     </small>
                   </div>
                   <span className="md:hidden col-start-3 row-start-1 justify-self-end">{action(l)}</span>
@@ -599,28 +604,11 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       <span className="text-[12.5px] text-[#4E5562]">{l.text}</span>
                     ) : l.bundle ? (
                       <BundlePrice sys={l.bundle} list={l.list} label={`${l.name} deal price`} />
-                    ) : l.key === 'sensor' && pilot && sensorPct > 0 && n.pilotSensors > 0 && !sensorOpen[l.key] ? (
-                      <button type="button" onClick={() => setSensorOpen((o) => ({ ...o, [l.key]: true }))} className="text-[13px] font-bold tabular-nums">
-                        <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(k.sensorPrice)}</span>
-                        <span className="text-[#2F8F5B]">{money(k.sensorPrice * (1 - sensorPct))}</span>
-                        <span className="ml-1 text-[11px] font-normal text-[#8A919C]">pilot sites</span>
-                      </button>
-                    ) : l.key === 'sensorCx' && pilot && convSensor > 0 && n.pilotSensors > 0 && !sensorOpen[l.key] ? (
-                      <button type="button" onClick={() => setSensorOpen((o) => ({ ...o, [l.key]: true }))} className="text-[13px] font-bold tabular-nums">
-                        <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(cx.sensorPrice ?? 0)}</span>
-                        <span className="text-[#2F8F5B]">{money(Math.max(0, (cx.sensorPrice ?? 0) - convSensor))}</span>
-                        <span className="ml-1 text-[11px] font-normal text-[#8A919C]">pilot sites</span>
-                      </button>
-                    ) : l.key === 'impl' && pilot && k.installCreditPct > 0 && !implOpen ? (
-                      <button type="button" onClick={() => setImplOpen(true)} className="text-[13px] font-bold tabular-nums">
-                        <span className="mr-1.5 font-medium text-[#8A919C] line-through">{money(k.installRate)}</span>
-                        <span className="text-[#2F8F5B]">{money(k.installRate * (1 - k.installCreditPct))}</span>
-                        <span className="ml-1 text-[11px] font-normal text-[#8A919C]">pilot sites</span>
-                      </button>
                     ) : (
                       l.field && <Price name={l.field} label={`${l.name} deal price`} nullable={l.nullable} placeholder={l.placeholder} suffix={l.suffix} list={l.list} pill={false} />
                     )}
                   </div>
+                  {pilot && <div className="max-md:col-start-2 min-w-0 max-md:flex max-md:items-start max-md:gap-2"><span className="md:hidden pt-1 text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]">Pilot</span>{pilotCell(l)}</div>}
                   <span className="max-md:col-start-2 text-[12px] text-[#6B7380]">{l.applies}</span>
                   <span className="max-md:hidden justify-self-end">{action(l)}</span>
                 </div>
@@ -699,7 +687,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
               )}
             </Collapse>
             {lines.some((l) => l.key === 'impl' && l.field) && !implOpen && (
-              <p className="px-4 py-2 text-[11.5px] text-[#6B7380] bg-[#F6F3EE]">🔒 Implementation can’t be removed. Click its name to credit it (for example 100% on pilot sites).</p>
+              <p className="px-4 py-2 text-[11.5px] text-[#6B7380] bg-[#F6F3EE]">🔒 Implementation can’t be removed. Credit it in the Pilot column (for example 100% on pilot sites).</p>
             )}
           </>
         )}
@@ -714,7 +702,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                 <Switch name="schedule.withPilot" label="Start with a pilot" />
               </SettingRow>
               {/* Both ways to buy: an equipment purchase's pilot is billed at this rate too (the proposal's pilot section). */}
-              {pilot && (
+              {pilot && !lines.some((l) => l.key === 'sub') && (
                 <SettingRow label="Pilot rate per bed / month" hint={`Standard $${POLICY.standardPilotRate}${!ps.includes('subscription') ? ' · billed during the pilot, before the purchase' : ''}`} note={Number(k.pilotRate) === 0 ? <Tag tone="amber">Free pilot</Tag> : null}>
                   <Price name="commercial.pilotRate" label="Pilot rate per bed / month" suffix="/bed" />
                 </SettingRow>
@@ -724,7 +712,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                   <Months name="schedule.pilotLengthMonths" />
                 </SettingRow>
               )}
-              {pilot && vis.ecall && (
+              {pilot && vis.ecall && !lines.some((l) => l.key === 'ecall') && (
                 <SettingRow label="E-Call during the pilot" hint="Standard: free">
                   <Price name="commercial.ecallPilotRate" label="E-Call during pilot" suffix={k.ecallBilling === 'device' ? '/dev' : '/room'} />
                 </SettingRow>
@@ -783,6 +771,94 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       )}
     </div>
   );
+
+  /** The Pilot column: what pilot sites pay for this line, editable where the price book lets reps change it. */
+  function pilotCell(l: Line): React.ReactNode {
+    // Just the value: no notes under it (the subtitle-free cells match the editable ones).
+    const text = (main: React.ReactNode, _sub?: React.ReactNode) => <span className="block text-[12.5px] leading-tight font-semibold tabular-nums">{main}</span>;
+    const credit = (pct: number, onOpen: (() => void) | null, sub: string, editable: boolean) => {
+      const label = (
+        <>
+          {Math.round(pct * 100)}% <small className="font-normal text-[#8A919C]">credit{k.installClawback && pct > 0 ? ' · repayable' : ''}</small>
+        </>
+      );
+      return editable && onOpen && !readOnly ? (
+        <button type="button" onClick={onOpen} className="block text-left text-[12.5px] leading-tight group">
+          <span className="inline-flex items-center gap-1 rounded-[8px] border border-dashed border-[#B9A8EE] bg-[#F6F3FE] px-2 py-1 font-semibold tabular-nums group-hover:bg-[#EFEAFC]">{label}</span>
+        </button>
+      ) : (
+        text(label, sub)
+      );
+    };
+    const rate = (name: FieldName, label: string, suffix: string | undefined, editable: boolean, value: number, opts: { nullable?: boolean; placeholder?: string; sub?: string } = {}) =>
+      editable && !readOnly ? (
+        <div className="min-w-0">
+          <Price name={name} label={label} suffix={suffix} nullable={opts.nullable} placeholder={opts.placeholder} pill={false} />
+        </div>
+      ) : (
+        text(`${money(value)}${suffix ? ` ${suffix}` : ''}`, opts.sub ?? `${pilotMonths} mo · set in the price book`)
+      );
+    const months = `${pilotMonths} mo`;
+    switch (l.key) {
+      case 'sub':
+        return rate('commercial.pilotRate', 'Subscription pilot rate', '/bed', pinfo(SKU.platform).editable, k.pilotRate, { sub: months });
+      case 'snf': {
+        const fallback = Math.min(k.snfRate ?? k.platformRate, k.pilotRate);
+        const now = k.snfPilotRate != null ? Math.min(k.snfRate ?? k.platformRate, k.snfPilotRate) : fallback;
+        return rate('commercial.snfPilotRate', 'Skilled nursing pilot rate', '/bed', pinfo(SKU.snf).editable, now, { nullable: true, placeholder: String(fallback), sub: k.snfPilotRate == null ? `${months} · as the subscription pilot` : months });
+      }
+      case 'ecall':
+        return rate('commercial.ecallPilotRate', 'E-Call pilot rate', l.suffix, pinfo(l.sku).editable, k.ecallPilotRate, { sub: k.ecallPilotRate ? months : `${months} · free` });
+      case 'bundle': {
+        const disc = Math.max(0, Number(k.bundleDiscount?.[l.bundle === 'inovonics' ? 'inovonics' : 'ble']) || 0);
+        return text(money(k.pilotRate + k.ecallPilotRate - Math.min(disc, Math.max(0, k.ecallPilotRate))), 'subscription + E-Call pilot rates');
+      }
+      case 'impl':
+        if (!l.field) return text('—');
+        return credit(k.installCreditPct, () => setImplOpen((o) => !o), k.installCreditPct > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - k.installCreditPct))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable);
+      case 'sensor':
+        return credit(sensorPct, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), sensorPct > 0 ? `${money(k.sensorPrice * (1 - sensorPct))} on pilot sites` : '', pinfo(SKU.sensor).editable);
+      case 'sensorCx':
+        return text(`${money(convSensor)} credit`, 'per sensor on pilot sites');
+      case 'capex':
+      case 'capexEc':
+        return text(`${money(convBase)} credit`, 'conversion credit');
+      case 'ca2':
+        return text('Free', 'billing starts after the pilot');
+      case 'ca1':
+        return text(`${Math.round(k.installCreditPct * 100)}% credit`, 'uses the install credit');
+    }
+    if (l.spec) {
+      const sp = l.spec;
+      const editable = pinfo(l.sku, true).editable;
+      const dealPrice = Number(k.items?.[l.sku] ?? sp.list);
+      if (sp.billing === 'monthly') {
+        if (sp.pilot === 'free') return text('Free', months);
+        if (sp.pilot === 'charged') return text('Deal price', months);
+        const own = k.pilotPrices?.[l.sku];
+        const now = Math.min(dealPrice, own ?? sp.pilotPrice ?? dealPrice);
+        return rate(`commercial.pilotPrices.${l.sku}` as FieldName, `${l.name} pilot price`, undefined, editable, now, { nullable: true, placeholder: String(Math.min(dealPrice, sp.pilotPrice ?? dealPrice)), sub: months });
+      }
+      if (sp.pilot === 'none') return text('Full price');
+      if (sp.pilot === 'waived') return text('Free', 'on pilot sites');
+      const own = k.pilotCredits?.[l.sku];
+      const pct = Math.min(1, own ?? sp.pilotCredit ?? k.installCreditPct ?? 0);
+      return editable && !readOnly ? (
+        <Controller
+          control={control}
+          name={`commercial.pilotCredits.${l.sku}` as FieldName}
+          render={({ field }) => (
+            <div className="min-w-0">
+              <NumInput value={field.value as number | null | undefined} onChange={field.onChange} onBlur={field.onBlur} scale={100} nullable suffix="%" min={0} max={100} placeholder={String(Math.round((sp.pilotCredit ?? k.installCreditPct ?? 0) * 100))} aria-label={`${l.name} pilot credit`} className="w-[96px] [&_input]:border-dashed" />
+            </div>
+          )}
+        />
+      ) : (
+        text(`${Math.round(pct * 100)}% credit`, `${money(dealPrice * (1 - pct))} on pilot sites`)
+      );
+    }
+    return <span className="text-[12px] text-[#C9CDD3]">—</span>;
+  }
 
   function action(l: Line) {
     if (l.locked)

@@ -89,6 +89,7 @@ import { DETAIL_COLS, DETAIL_COLS_BASIC, getPriceBookSettings, productDetails } 
 import { assertKnownLineup, getLineup } from './lineup';
 import { namesFromBook } from '@/lib/proposal/names';
 import type { Lineup } from '@/lib/pricing/lineup';
+import { pilotBySku } from './pilot';
 
 const json = (v: unknown) => JSON.stringify(v);
 
@@ -106,6 +107,9 @@ export async function loadPriceBook(db: Client): Promise<{ products: Product[]; 
     itemCode: r.item_code == null ? null : String(r.item_code),
     ...productDetails(r as Record<string, unknown>),
   }));
+  // Pilot pricing set in the price book (a database not migrated that far has none).
+  const pilots = await pilotBySku(db);
+  for (const p of products) if (pilots[p.sku]) (p as Product).pilot = pilots[p.sku];
   return { products, book: priceBook(products) };
 }
 

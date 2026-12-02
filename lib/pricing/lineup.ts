@@ -70,6 +70,9 @@ export interface ItemSpec {
   everyYears?: number;
   counted: CountBasis;
   pilot: PilotRule;
+  /** The price book's default pilot price (pilot 'priced') or credit (0–1; null: the deal's install credit). */
+  pilotPrice?: number | null;
+  pilotCredit?: number | null;
 }
 
 export interface LineupSide {

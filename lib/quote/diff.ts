@@ -104,6 +104,7 @@ const FIELDS: Record<string, Field> = {
   'commercial.fullFacilityMultiplier': { label: 'Full-facility multiplier', fmt: 'mult' },
   'commercial.sensorPrice': { label: 'Additional sensor price', fmt: 'usd' },
   'commercial.snfRate': { label: 'Skilled nursing rate / bed / mo', fmt: 'usd' },
+  'commercial.snfPilotRate': { label: 'Skilled nursing pilot rate / bed / mo', fmt: 'usd' },
   'commercial.bundleDiscount.ble': { label: 'Bundle discount (Bluetooth) / bed / mo', fmt: 'usd' },
   'commercial.bundleDiscount.inovonics': { label: 'Bundle discount (Inovonics) / bed / mo', fmt: 'usd' },
   'commercial.commonArea.setup': { label: 'Common area setup / sensor', fmt: 'usd' },
@@ -254,6 +255,14 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
       const [, c, m] = path.split('.');
       label = `${CASE_LABEL[c] ?? c} ${METRIC_LABEL[m] ?? m}`;
       fmt = 'pct';
+    } else if (path.startsWith('commercial.pilotPrices.') || path.startsWith('commercial.pilotCredits.')) {
+      // A generic item's pilot price or credit (blank = the price book's).
+      const credit = path.startsWith('commercial.pilotCredits.');
+      const sku = path.split('.').slice(2).join('.');
+      const spec = [lb0, la0].flatMap((l) => l.cores.flatMap((c) => [...c.sides.subscription.items, ...c.sides.capex.items])).find((e) => e.sku === sku && e.item)?.item;
+      const v = (x: unknown) => (x == null ? 'price book' : fmtValue(x, credit ? 'pct' : 'usd'));
+      changes.push({ group: 'Pricing', label: `${spec?.name ?? sku} ${credit ? 'pilot credit' : 'pilot price'}`, from: v(la[path]), to: v(lb[path]) });
+      continue;
     } else if (path.startsWith('commercial.items.')) {
       // A generic item's deal price: named from the line-up (blank = its list price).
       const sku = path.slice('commercial.items.'.length);

@@ -107,6 +107,8 @@ export function specFrom(p: Product): ItemSpec {
     ...(billing === 'years' ? { everyYears: Math.max(1, p.everyYears ?? 1) } : {}),
     counted: p.counted ?? 'monitoredBeds',
     pilot: p.pilotRule ?? (billing === 'monthly' ? 'free' : 'credited'),
+    ...(p.pilot?.price != null ? { pilotPrice: p.pilot.price } : {}),
+    ...(p.pilot?.credit != null ? { pilotCredit: p.pilot.credit } : {}),
   };
 }
 

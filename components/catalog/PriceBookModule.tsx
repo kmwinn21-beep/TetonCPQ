@@ -19,6 +19,7 @@ import { ItemDetailsTab } from './ItemDetails';
 import { NewItem } from './NewItem';
 import { DeleteItemBox, RestoreBanner } from './DeleteItem';
 import { CoversBox } from './CoversBox';
+import { PilotBox } from './PilotBox';
 import { GuardrailThresholds, ThresholdsContext } from './GuardrailThresholds';
 import type { ApprovalRole } from '@/lib/pricing/thresholds';
 import { FamilyNames, ProposalNamesTab, ProposalNamesTable } from './ProposalNames';
@@ -908,6 +909,7 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
             <p className="mt-2 text-[11px] leading-snug text-[#8A919C]">US is the list price new deals start from. Other markets are reference prices from the official pricing sheet{canEdit ? '; ⊘ marks one as not sold there' : ''}.</p>
           </div>
         )}
+        {tab === 'pricing' && <PilotBox r={r} canEdit={canEdit && !archived} onSaved={onSaved} />}
         {archived && <RestoreBanner r={r} onRestored={archived} />}
         {tab === 'proposal' && <ProposalNamesTab r={r} canEdit={canEdit && !archived} onSaved={onSaved} />}
         {tab === 'details' && <ItemDetailsTab r={r} canEdit={canEdit} onSaved={onSaved} onLineup={onLineup} draft={draft} onDraft={onDraft} />}
@@ -1019,13 +1021,14 @@ const changeLabel = (field: string) => {
   if (field === 'name') return 'Name';
   if (field === 'list') return 'US list price';
   if (field === 'thresholds') return 'Approval thresholds';
+  if (field === 'pilot') return 'During a pilot';
   if (DETAIL_FIELDS[field]) return DETAIL_FIELDS[field];
   const code = field.replace('market:', '');
   return `${MARKETS.find((m) => m.code === code)?.name ?? code} price`;
 };
 const changeValue = (r: PriceBookRow, field: string, v: string | null) => {
   if (v == null) return '—';
-  if (field === 'thresholds') return v;
+  if (field === 'thresholds' || field === 'pilot') return v;
   if (field === 'sku' || field === 'name' || v === 'not sold' || DETAIL_FIELDS[field]) return field === 'billing' ? BILLING_LABEL[v as ItemBilling] ?? v : field === 'counted by' ? COUNT_LABEL[v as CountBasis] ?? v : v;
   const n = Number(v);
   return Number.isFinite(n) ? fmt(r, field === 'list' ? 'US' : field.replace('market:', ''), n) : v;

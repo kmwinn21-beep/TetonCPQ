@@ -12,7 +12,7 @@ import { pricingAdjustments } from '@/lib/quote/toModelInputs';
 import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
 import { POLICY, SKU, type PriceBook } from './catalog';
 import { isRemoved, pricedDraft, removedRoles } from './lineup';
-import { itemPrice, itemQty, itemsOn } from './items';
+import { itemPilotCredit, itemPilotPrice, itemPrice, itemQty, itemsOn } from './items';
 
 export interface PriceLine {
   communityPosition: number;
@@ -83,8 +83,10 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     const snfPilotBeds = snfAdj?.pilotBeds ?? 0;
     const snfList = book[SKU.snf]?.list ?? 49;
     const snfAt = (rate: number) => Math.min(Math.max(0, k.snfRate ?? rate), rate) * mult;
+    // During the pilot: the deal's SNF pilot rate (never above the SNF rate), else the lower of the two rates.
+    const snfPilot = k.snfPilotRate != null && Number.isFinite(Number(k.snfPilotRate)) ? Math.min(Math.max(0, k.snfRate ?? k.pilotRate), Math.max(0, Number(k.snfPilotRate))) : null;
     const snfLine = (label: string, qty: number, rate: number, list: number, startMonth: number, termMonths: number, pilot = false) => {
-      if (qty > 0 && termMonths > 0) lines.push({ ...base, sku: SKU.snf, description: `Skilled nursing beds${label}${cov}`, qty, unitList: Math.min(snfList, list) * mult, unitNet: snfAt(rate), billing: 'monthly', startMonth, termMonths, concessionCode: null, ...(pilot ? { pilot: true as const } : {}) });
+      if (qty > 0 && termMonths > 0) lines.push({ ...base, sku: SKU.snf, description: `Skilled nursing beds${label}${cov}`, qty, unitList: Math.min(snfList, list) * mult, unitNet: pilot && snfPilot != null ? snfPilot * mult : snfAt(rate), billing: 'monthly', startMonth, termMonths, concessionCode: null, ...(pilot ? { pilot: true as const } : {}) });
     };
     if (s.inPilot) {
       if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits - snfPilotBeds, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null, pilot: true });
@@ -174,13 +176,15 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       const name = it.spec.name;
       const disc = p < it.spec.list ? 'ITEM_DISCOUNT' : null;
       if (it.spec.billing === 'monthly') {
-        if (s.inPilot && it.spec.pilot === 'charged' && L > 0) lines.push({ ...base, sku: it.sku, description: `${name} — pilot`, qty, unitList: it.spec.list, unitNet: p, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: disc, pilot: true });
+        const pp = itemPilotPrice(draft, it.sku, it.spec);
+        if (s.inPilot && pp > 0 && L > 0) lines.push({ ...base, sku: it.sku, description: `${name} — pilot`, qty, unitList: it.spec.list, unitNet: pp, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: disc, pilot: true });
         lines.push({ ...base, sku: it.sku, description: name, qty, unitList: it.spec.list, unitNet: p, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: disc });
         continue;
       }
       lines.push({ ...base, sku: it.sku, description: name, qty, unitList: it.spec.list, unitNet: p, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: disc });
-      if (s.inPilot && it.spec.pilot === 'credited' && k.installCreditPct > 0 && p > 0) {
-        lines.push({ ...base, sku: it.sku, description: `${name} credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty, unitList: 0, unitNet: -p * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
+      const cr = itemPilotCredit(draft, it.sku, it.spec);
+      if (s.inPilot && cr > 0 && p > 0) {
+        lines.push({ ...base, sku: it.sku, description: `${name} credit (${Math.round(cr * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty, unitList: 0, unitNet: -p * cr, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
       }
       // Every N years: charged again inside the service term.
       if (it.spec.billing === 'years') {

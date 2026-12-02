@@ -18,7 +18,7 @@ import type { LineupInfo } from '@/lib/data/lineup';
 
 /** What one unit is, for each quantity (the wording follows the quantity unless changed after). */
 const PER_OF: Record<CountBasis, PerUnit> = { monitoredBeds: 'bed', ecallBeds: 'bed', ecallOnlyBeds: 'bed', monitoredEcallBeds: 'bed', snfBeds: 'bed', rooms: 'room', commonAreaSensors: 'sensor', additionalSensors: 'sensor', perCommunity: 'community' };
-export const PILOT_LABEL: Record<PilotRule, string> = { free: 'Free during the pilot', charged: 'Billed during the pilot too', credited: 'Credited on pilot sites', none: 'No pilot credit' };
+export const PILOT_LABEL: Record<PilotRule, string> = { free: 'Free during the pilot', charged: 'Billed during the pilot too', priced: 'Its own pilot price', subPilot: 'The subscription pilot rate', credited: 'Credited on pilot sites', none: 'No pilot credit', waived: 'Free on pilot sites' };
 const PERS = Object.keys(PER_LABEL) as PerUnit[];
 const h4 = 'mb-2 text-[10px] font-extrabold uppercase tracking-[1.5px] text-[#8A919C]';
 const box = 'rounded-[14px] border border-[#E8E4DC] px-3.5 py-3 mb-3';
@@ -51,8 +51,8 @@ export const formOf = (r: PriceBookRow): DetailsForm => {
 };
 
 /** The billing, unit, quantity and pilot fields (shared with the new item drawer). */
-export function DetailFields({ f, set, disabled, pricing }: { f: DetailsForm; set: (p: Partial<DetailsForm>) => void; disabled?: boolean; pricing: boolean }) {
-  const pilots: PilotRule[] = f.billing === 'monthly' ? ['free', 'charged'] : ['credited', 'none'];
+export function DetailFields({ f, set, disabled, pricing, pilot = true }: { f: DetailsForm; set: (p: Partial<DetailsForm>) => void; disabled?: boolean; pricing: boolean; /** The pilot rule (new items; existing ones set it in the Pricing tab). */ pilot?: boolean }) {
+  const pilots: PilotRule[] = f.billing === 'monthly' ? ['free', 'charged', 'priced'] : ['credited', 'none', 'waived'];
   return (
     <div className="space-y-3">
       {pricing && (
@@ -61,7 +61,7 @@ export function DetailFields({ f, set, disabled, pricing }: { f: DetailsForm; se
             <span className={label}>Billing</span>
             <SegGroup label="Billing" className="inline-flex flex-wrap rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]">
               {(['monthly', 'once', 'years'] as const).map((b) => (
-                <button key={b} type="button" role="radio" aria-checked={f.billing === b} disabled={disabled} onClick={() => set({ billing: b, pilotRule: b === 'monthly' ? (f.pilotRule === 'charged' ? 'charged' : 'free') : f.pilotRule === 'none' ? 'none' : 'credited' })} className={`h-9 sm:h-8 px-3 rounded-[8px] text-[12.5px] transition-colors duration-200 ${f.billing === b ? 'font-semibold text-teton-ink' : 'text-[#5A6270]'}`}>
+                <button key={b} type="button" role="radio" aria-checked={f.billing === b} disabled={disabled} onClick={() => set({ billing: b, pilotRule: b === 'monthly' ? (f.pilotRule === 'charged' || f.pilotRule === 'priced' ? f.pilotRule : 'free') : f.pilotRule === 'none' || f.pilotRule === 'waived' ? f.pilotRule : 'credited' })} className={`h-9 sm:h-8 px-3 rounded-[8px] text-[12.5px] transition-colors duration-200 ${f.billing === b ? 'font-semibold text-teton-ink' : 'text-[#5A6270]'}`}>
                   {BILLING_LABEL[b]}
                 </button>
               ))}
@@ -85,7 +85,7 @@ export function DetailFields({ f, set, disabled, pricing }: { f: DetailsForm; se
             </select>
             <small className="mt-1 block text-[11px] text-[#8A919C]">From Communities and Scope; reps never type it.</small>
           </label>
-          <div>
+          {pilot && <div>
             <span className={label}>Pilots</span>
             <SegGroup label="Pilots" className="inline-flex flex-wrap rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]">
               {pilots.map((p) => (
@@ -94,7 +94,7 @@ export function DetailFields({ f, set, disabled, pricing }: { f: DetailsForm; se
                 </button>
               ))}
             </SegGroup>
-          </div>
+          </div>}
         </>
       )}
       <label className="block">
@@ -239,7 +239,7 @@ export function ItemDetailsTab({ r, canEdit, onSaved, onLineup, draft, onDraft }
         )}
         {!builtin && <p className="text-[12.5px] text-[#4E5562]">Priced from these details: quantity × the deal’s price × how often it bills.</p>}
         <div className="mt-3">
-          <DetailFields f={f} set={(p) => setF((x) => ({ ...x, ...p }))} disabled={busy} pricing={generic} />
+          <DetailFields f={f} set={(p) => setF((x) => ({ ...x, ...p }))} disabled={busy} pricing={generic} pilot={false} />
         </div>
         {!builtin && (
           <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
