@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sources of Value Options</title>
+<!-- Mock: ways to show the ROI page's "Sources of value" in the business case's own look. Illustrative figures only. -->
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --cream: #FBF8F3; --ink: #16181D; --body: #3A3F47; --muted: #6E737B; --line: #ECE7DF; --coral: #D9553F; --night: #0F1720; --mint: #7FD8A6; --mint-bg: #EEF8F1; --lav: #E7E2FB; --lav-ink: #6A5BC7; --sage: #C3E6C5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #E4E1DB; font-family: Figtree, Inter, system-ui, sans-serif; color: var(--ink); font-size: 13px; line-height: 1.5; padding: 24px 16px 60px; }
+  .label { max-width: 816px; margin: 34px auto 10px; display: flex; align-items: center; gap: 10px; font: 600 12.5px Inter, sans-serif; color: #4E5562; }
+  .label b { font: 800 10.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; background: var(--ink); color: #fff; border-radius: 6px; padding: 3px 8px; }
+  .page { max-width: 816px; margin: 0 auto; background: var(--cream); border-radius: 6px; box-shadow: 0 8px 28px rgba(0,0,0,.12); padding: 44px 56px 48px; }
+  .eyebrow { font-size: 11px; letter-spacing: 3px; font-weight: 800; color: var(--coral); text-transform: uppercase; margin: 0 0 8px; }
+  h1 { font-size: 30px; line-height: 1.15; font-weight: 500; letter-spacing: -.7px; margin: 0; }
+  .lede { font-size: 14px; color: var(--body); margin: 10px 0 22px; max-width: 640px; }
+  .card { background: #fff; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+  .money { font-variant-numeric: tabular-nums; }
+  .th { font-size: 9.5px; letter-spacing: 2px; font-weight: 800; text-transform: uppercase; color: var(--muted); }
+  .foot { display: flex; justify-content: space-between; margin-top: 26px; font-size: 10px; letter-spacing: 2.5px; color: var(--muted); }
+  /* Original */
+  table { width: 100%; border-collapse: collapse; }
+  .orig td, .orig th { padding: 12px 16px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  .orig th { padding-top: 14px; }
+  .orig td.v, .orig th.v { background: var(--mint-bg); text-align: right; font-size: 18px; font-weight: 500; white-space: nowrap; }
+  .orig th.v { font-size: 9.5px; }
+  .orig td b { font-weight: 700; }
+  /* A: bars in the table */
+  .a td { padding: 11px 16px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .a td.n { width: 34%; }
+  .a td.n b { display: block; font-size: 14px; font-weight: 700; }
+  .a td.n small { display: block; color: var(--muted); font-size: 11.5px; line-height: 1.35; margin-top: 2px; }
+  .a .bar { height: 10px; border-radius: 99px; background: #F1EEE8; overflow: hidden; }
+  .a .bar span { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #4FC487, var(--mint)); }
+  .a td.v { text-align: right; white-space: nowrap; width: 120px; }
+  .a td.v b { display: block; font-size: 17px; font-weight: 600; }
+  .a td.v small { color: var(--muted); font-size: 11px; }
+  .a tr.tot td { background: var(--mint-bg); border-bottom: 0; }
+  .a tr.tot td b { font-size: 20px; }
+  /* B: one stacked bar + legend */
+  .stack { display: flex; height: 44px; border-radius: 12px; overflow: hidden; margin: 6px 0 4px; }
+  .stack span { display: flex; align-items: center; padding-left: 10px; color: #fff; font-weight: 700; font-size: 12px; white-space: nowrap; overflow: hidden; }
+  .ticks { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); }
+  .leg { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 22px; margin-top: 18px; }
+  .leg div { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; gap: 4px 10px; align-items: baseline; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .leg i { width: 12px; height: 12px; border-radius: 3px; align-self: center; }
+  .leg b { font-size: 13.5px; font-weight: 700; }
+  .leg .m { font-size: 16px; font-weight: 600; text-align: right; }
+  .leg small { grid-column: 2 / -1; color: var(--muted); font-size: 11.5px; line-height: 1.35; }
+  .leg .pc { color: var(--muted); font-weight: 500; font-size: 12px; margin-left: 6px; }
+  .totline { display: flex; justify-content: space-between; align-items: baseline; }
+  .totline .big { font-size: 34px; font-weight: 600; letter-spacing: -1px; }
+  /* C: dark hero + three drivers + the rest */
+  .hero { background: var(--night); color: #fff; border-radius: 14px; padding: 22px 24px; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 6px 26px; align-items: center; }
+  .hero .big { font-size: 46px; font-weight: 600; letter-spacing: -1.4px; color: var(--mint); line-height: 1; }
+  .hero p { margin: 0; color: #C9CED6; font-size: 13.5px; }
+  .hero .th { color: #8E96A3; grid-column: 1 / -1; }
+  .drivers { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 10px; }
+  .drv { background: #fff; border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; }
+  .drv .rank { font: 800 10px Inter, sans-serif; letter-spacing: 1.5px; color: var(--coral); }
+  .drv b { font-size: 15px; font-weight: 700; margin-top: 6px; line-height: 1.25; }
+  .drv .m { font-size: 26px; font-weight: 600; letter-spacing: -.6px; margin-top: 8px; }
+  .drv small { color: var(--muted); font-size: 11.5px; line-height: 1.4; margin-top: 4px; }
+  .drv .share { margin-top: auto; padding-top: 12px; }
+  .drv .share div { height: 6px; background: #F1EEE8; border-radius: 99px; overflow: hidden; }
+  .drv .share span { display: block; height: 100%; background: var(--mint); }
+  .drv .share em { font-style: normal; font-size: 11px; color: var(--muted); }
+  .rest { margin-top: 10px; }
+  .rest div { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; padding: 10px 16px; border-bottom: 1px solid var(--line); align-items: baseline; }
+  .rest div:last-child { border-bottom: 0; }
+  .rest b { font-weight: 700; }
+  .rest small { color: var(--muted); margin-left: 8px; }
+  .rest .m { font-size: 15px; font-weight: 600; }
+  /* D: proportional tiles */
+  .tiles { display: grid; grid-template-columns: 48fr 18fr 16fr 18fr; grid-template-rows: 150px 120px; gap: 8px; }
+  .tile { border-radius: 14px; padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; overflow: hidden; }
+  .tile .m { font-size: 22px; font-weight: 600; letter-spacing: -.4px; white-space: nowrap; }
+  .tile.sm .m { font-size: 18px; }
+  .tile b { font-size: 13px; font-weight: 700; line-height: 1.25; }
+  .tile small { font-size: 11px; opacity: .8; line-height: 1.35; }
+  .tile .pc { font: 700 11px Inter, sans-serif; opacity: .75; }
+  /* E: building to the total */
+  .wf { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; align-items: end; height: 280px; padding: 34px 16px 0; box-sizing: content-box; }
+  .col { position: relative; height: 100%; }
+  .col .blk { position: absolute; left: 0; right: 0; border-radius: 6px; }
+  .col .link { position: absolute; left: -10px; width: 10px; border-top: 1.5px dashed #B9BEC5; }
+  .col .val { position: absolute; left: -6px; right: -6px; text-align: center; font-size: 12.5px; font-weight: 700; }
+  .wfl { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 10px; padding: 8px 16px 14px; border-top: 1.5px solid var(--ink); margin: 0 0 0; }
+  .wfl span { text-align: center; font-size: 11.5px; font-weight: 600; line-height: 1.25; }
+  .wfl span.t { font-weight: 800; }
+  @media (max-width: 700px) {
+    .page { padding: 28px 18px 30px; }
+    h1 { font-size: 24px; }
+    .leg, .drivers { grid-template-columns: 1fr; }
+    .hero { grid-template-columns: 1fr; }
+    .tiles { grid-template-columns: 1fr 1fr; grid-template-rows: auto; }
+    .tiles .tile { min-height: 110px; grid-row: auto !important; grid-column: auto !important; }
+    .tiles .tile:first-child { grid-column: 1 / -1 !important; }
+    .a td.n small { display: none; }
+    .wf { gap: 4px; padding: 26px 6px 0; height: 200px; }
+    .wfl { gap: 4px; padding: 6px; }
+    .wfl span { font-size: 9px; }
+    .col .val { font-size: 9.5px; }
+  }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script>
+// Illustrative figures (not a real customer's).
+const S = [
+  ['Care Revenue Capture', 'Identifying & correcting residents who are receiving care/services outside of their assessed LOC, earlier', 1240000, '#2F9E62'],
+  ['Move-in impact', "Total annual move-ins attributed to Teton's community presence", 486000, '#4FC487'],
+  ['Staffing Alignment', 'Better visibility into the acuity and care needs of a resident, alongside increased caregiver capacity', 412500, '#7FD8A6'],
+  ['Reduced Move-outs', 'Preventing & reacting quicker to falls, resulting in less hospitalizations and increased Length of Stay', 248300, '#6A5BC7'],
+  ['Tech replacement', 'Systems Teton replaces, and spend that no longer recurs', 166800, '#A99BEA'],
+  ['Fall cost avoidance', 'Overall reduction in falls with injury resulting in a decrease in ER visits and risk/litigation costs', 71400, '#D9553F'],
+];
+const total = S.reduce((a, x) => a + x[2], 0);
+const $ = (n) => '$' + Math.round(n).toLocaleString('en-US');
+const K = (n) => n >= 1e6 ? '$' + (n / 1e6).toFixed(2) + 'M' : '$' + Math.round(n / 1e3) + 'K';
+const pc = (n) => Math.round(n / total * 100) + '%';
+const head = (sub) => `<p class="eyebrow">What the program returns</p><h1>Projected Return on Teton Investment</h1><p class="lede">${sub}</p>`;
+const foot = '<div class="foot"><span>TETON.AI</span><span>05</span></div>';
+const block = (tag, note, inner) => `<div class="label"><b>${tag}</b>${note}</div><div class="page">${inner}${foot}</div>`;
+let html = '';
+
+// Today
+html += block('Today', 'The current table, for reference', head('The sources of value, modeled for Sample Senior Living, based on real outcomes from existing Teton customers') +
+  `<div class="card"><table class="orig"><thead><tr><th class="th">Source of value</th><th class="th">What it means each year</th><th class="th v">Annual benefit</th></tr></thead><tbody>${S.map(([n, d, v]) => `<tr><td><b>${n}</b></td><td>${d}</td><td class="v money">${$(v)}</td></tr>`).join('')}</tbody></table></div>`);
+
+// A
+html += block('Option A', 'Same table, with a bar and share of the total on each row, and a total', head('Six sources of value, largest first. Together they come to ' + $(total) + ' a year for Sample Senior Living.') +
+  `<div class="card"><table class="a"><tbody>${S.map(([n, d, v]) => `<tr><td class="n"><b>${n}</b><small>${d}</small></td><td><div class="bar"><span style="width:${v / S[0][2] * 100}%"></span></div></td><td class="v money"><b>${$(v)}</b><small>${pc(v)} of the total</small></td></tr>`).join('')}
+  <tr class="tot"><td class="n"><b>Total each year</b></td><td></td><td class="v money"><b>${$(total)}</b></td></tr></tbody></table></div>`);
+
+// B
+html += block('Option B', 'One bar that adds up to the total, with a legend underneath', head('Where the ' + K(total) + ' a year comes from') +
+  `<div class="card" style="padding:20px 22px 22px"><div class="totline"><span class="th">Annual benefit, all sources</span><span class="big money">${$(total)}</span></div>
+  <div class="stack">${S.map(([n, , v, c]) => `<span style="flex:${v};background:${c}">${v / total > .12 ? pc(v) : ''}</span>`).join('')}</div>
+  <div class="ticks"><span>$0</span><span>${K(total / 2)}</span><span>${K(total)}</span></div>
+  <div class="leg">${S.map(([n, d, v, c]) => `<div><i style="background:${c}"></i><b>${n}</b><span class="m money">${$(v)}<span class="pc">${pc(v)}</span></span><small>${d}</small></div>`).join('')}</div></div>`);
+
+// C
+const top3 = S.slice(0, 3), rest = S.slice(3);
+html += block('Option C', 'The total up front (dark card, like the other headline figures), the three biggest drivers, then the rest', head('The sources of value, modeled for Sample Senior Living') +
+  `<div class="hero"><span class="th">Annual benefit</span><span class="big money">${K(total)}</span><p>a year across six sources of value, based on real outcomes from existing Teton customers. The three largest make up ${pc(top3.reduce((a, x) => a + x[2], 0))} of it.</p></div>
+  <div class="drivers">${top3.map(([n, d, v], i) => `<div class="drv"><span class="rank">0${i + 1}</span><b>${n}</b><span class="m money">${$(v)}</span><small>${d}</small><div class="share"><div><span style="width:${v / total * 100}%"></span></div><em>${pc(v)} of the total</em></div></div>`).join('')}</div>
+  <div class="card rest">${rest.map(([n, d, v]) => `<div><span><b>${n}</b><small>${d}</small></span><span class="m money">${$(v)}</span></div>`).join('')}</div>`);
+
+// D
+const tileStyle = [
+  'grid-row:1 / 3;background:#0F1720;color:#fff',
+  'grid-column:2 / 4;background:#2F9E62;color:#fff',
+  'grid-column:4;background:#7FD8A6;color:#0F1720',
+  'grid-row:2;grid-column:2;background:#E7E2FB;color:#3E3291',
+  'grid-row:2;grid-column:3;background:#C3E6C5;color:#16341f',
+  'grid-row:2;grid-column:4;background:#FBE3DD;color:#8A2A18',
+];
+html += block('Option D', 'Tiles sized by value: the biggest source gets the most room', head('Six sources of value, ' + K(total) + ' a year') +
+  `<div class="tiles">${S.map(([n, d, v], i) => `<div class="tile${i >= 3 ? ' sm' : ''}" style="${tileStyle[i]}"><div><span class="pc">${pc(v)}</span><br><b>${n}</b></div><div><span class="m money">${$(v)}</span>${i === 0 ? `<br><small>${d}</small>` : ''}</div></div>`).join('')}</div>`);
+
+// E
+const mx = total; let run = 0;
+html += block('Option E', 'Building up to the total: each source stacks on the last', head('How the ' + K(total) + ' a year adds up') +
+  `<div class="card"><div class="wf">${S.map(([n, , v, c]) => { const h = v / mx * 100, b = run / mx * 100; run += v; return `<div class="col"><div class="blk" style="bottom:${b}%;height:${h}%;background:${c}"></div><div class="val money" style="bottom:calc(${b + h}% + 3px)">${K(v)}</div>${b > 0 ? `<div class="link" style="bottom:${b}%"></div>` : ''}</div>`; }).join('')}
+  <div class="col"><div class="blk" style="bottom:0;height:100%;background:#0F1720"></div><div class="val money" style="bottom:calc(100% + 3px);font-size:14px">${K(total)}</div></div></div>
+  <div class="wfl">${S.map(([n]) => `<span>${n}</span>`).join('')}<span class="t">Total each year</span></div></div>`);
+
+document.getElementById('root').innerHTML = html;
+</script>
+</body>
+</html>
