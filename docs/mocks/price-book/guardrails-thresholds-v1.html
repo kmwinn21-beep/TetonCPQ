@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Guardrail Thresholds Mock</title>
+<!-- Mock: price thresholds per price book item that will trigger approvals (workflows come later). Illustrative values. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #15181d; --muted: #6B7380; --faint: #8A919C; --line: #ECE8DF; --soft: #F7F5F0; --cream: #FBF8F3; --good: #1E7A4C; --good-bg: #EEF8F1; --amber: #8A5A00; --amber-bg: #FFF3DC; --crit: #B4232C; --crit-bg: #FDEEEE; --purple: #6E5BD0; --purple-bg: #EFEAFC; --blue: #2F78C8; --blue-bg: #E9F0FC; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: #E8E5DF; padding: 24px 16px 60px; }
+  .label { max-width: 1060px; margin: 26px auto 10px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 12.5px; color: #4E5562; }
+  .label b { font: 800 10.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; background: var(--ink); color: #fff; border-radius: 6px; padding: 3px 8px; }
+  .wrap { max-width: 1060px; margin: 0 auto; display: grid; grid-template-columns: 440px minmax(0, 1fr); gap: 22px; align-items: start; }
+  .drawer { width: 440px; background: #fff; border-radius: 14px; box-shadow: 0 14px 40px rgba(0,0,0,.14); overflow: hidden; }
+  .dh { padding: 16px 18px 0; }
+  .sku { font: 600 11px ui-monospace, Menlo, monospace; letter-spacing: 1px; color: var(--faint); }
+  .title { display: flex; gap: 12px; align-items: center; margin-top: 8px; }
+  .ic { width: 40px; height: 40px; border-radius: 10px; background: #FDEEEC; color: #D14B3A; display: grid; place-items: center; font-size: 18px; }
+  .title b { font-size: 17px; }
+  .title small { display: block; color: var(--muted); font-size: 12.5px; }
+  .pills { display: flex; gap: 6px; margin-top: 12px; }
+  .pill { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 11px; font-weight: 700; }
+  .tabs { display: flex; background: #F1EEE8; border-radius: 10px; padding: 3px; gap: 2px; margin: 12px 18px 0; }
+  .tabs span { flex: 1; text-align: center; height: 32px; line-height: 32px; border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--muted); white-space: nowrap; }
+  .tabs span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .body { padding: 14px 18px 18px; }
+  .box { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 12px; }
+  .box:first-child { margin-top: 0; }
+  .h4 { font-size: 10.5px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .h4 .r { margin-left: auto; letter-spacing: 0; text-transform: none; font-weight: 600; color: var(--blue); font-size: 11.5px; }
+  .note { font-size: 11.5px; color: var(--muted); margin: 6px 0 0; }
+  .seg { display: inline-flex; background: #F1EEE8; border-radius: 8px; padding: 2px; }
+  .seg span { padding: 3px 8px; border-radius: 6px; font-size: 11.5px; font-weight: 600; color: var(--muted); }
+  .seg span.on { background: #fff; color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.1); }
+  .input { height: 32px; border: 1px solid #D5D9DE; border-radius: 8px; padding: 0 8px; font: 600 12.5px Inter, sans-serif; background: #fff; display: inline-flex; align-items: center; gap: 4px; }
+  .input em { font-style: normal; color: var(--faint); font-weight: 500; }
+  .sel { height: 32px; border: 1px solid #D5D9DE; border-radius: 8px; padding: 0 8px; font: 600 12px Inter, sans-serif; background: #fff; display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; }
+  .sel::after { content: '▾'; color: var(--faint); font-size: 10px; }
+
+  /* ruler */
+  .ruler { position: relative; height: 34px; margin: 6px 2px 0; }
+  .band { position: absolute; top: 10px; height: 12px; }
+  .tick { position: absolute; top: 4px; bottom: 6px; border-left: 2px solid var(--ink); }
+  .tick span { position: absolute; top: 24px; left: -20px; width: 40px; text-align: center; font-size: 10px; font-weight: 700; }
+  .rlab { display: flex; justify-content: space-between; font-size: 10.5px; color: var(--faint); margin-top: 10px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 11px; color: var(--muted); margin-top: 8px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; vertical-align: -1px; margin-right: 4px; }
+
+  /* tiers */
+  .tier { display: grid; grid-template-columns: 10px minmax(0, 1fr); gap: 10px; padding: 10px 0; border-top: 1px dashed #EFEAE2; }
+  .tier:first-of-type { border-top: 0; padding-top: 2px; }
+  .tier .dot { width: 10px; height: 10px; border-radius: 3px; margin-top: 4px; }
+  .tier b { font-size: 12.5px; }
+  .tier .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+  .add { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--blue); margin-top: 6px; }
+  .cond { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px 10px; align-items: start; padding: 9px 0; border-top: 1px solid #F4F1EB; font-size: 12.5px; }
+  .cond:first-of-type { border-top: 0; }
+  .sw { width: 30px; height: 18px; border-radius: 99px; background: var(--ink); position: relative; margin-top: 1px; }
+  .sw::after { content: ''; position: absolute; right: 2px; top: 2px; width: 14px; height: 14px; border-radius: 99px; background: #fff; }
+  .sw.off { background: #D5D9DE; }
+  .sw.off::after { right: auto; left: 2px; }
+  .cond .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 5px; color: var(--muted); font-size: 12px; }
+  .check { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-radius: 9px; font-size: 12px; margin-top: 6px; }
+  .foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--cream); font-size: 11.5px; color: var(--muted); }
+  .btn { display: inline-flex; align-items: center; height: 32px; padding: 0 12px; border-radius: 9px; border: 1px solid #D5D9DE; background: #fff; font: 600 12px Inter, sans-serif; color: var(--ink); }
+  .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+
+  /* side panel */
+  .side { display: grid; gap: 16px; }
+  .card { background: #fff; border-radius: 14px; box-shadow: 0 6px 20px rgba(0,0,0,.08); padding: 16px 18px; }
+  .card h3 { margin: 0; font-size: 15px; }
+  .card .ps { margin: 3px 0 10px; color: var(--muted); font-size: 12px; }
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th { text-align: left; font-size: 10px; font-weight: 800; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); padding: 6px 6px; border-bottom: 1px solid var(--line); }
+  td { padding: 8px 6px; border-bottom: 1px solid #F4F1EB; vertical-align: middle; }
+  .av { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 99px; background: var(--purple-bg); color: var(--purple); font: 800 9.5px Inter, sans-serif; margin-right: 6px; }
+  .flag { display: flex; gap: 10px; align-items: flex-start; border-radius: 10px; padding: 10px 12px; font-size: 12.5px; }
+  .flag + .flag { margin-top: 8px; }
+  .notes { max-width: 1060px; margin: 26px auto 0; background: #fff; border-radius: 12px; padding: 14px 18px; font-size: 12.5px; color: #3C424C; }
+  .notes ol { margin: 6px 0 0; padding-left: 18px; } .notes li { margin: 4px 0; }
+  @media (max-width: 980px) { .wrap { grid-template-columns: 1fr; } .drawer { width: 100%; max-width: 440px; } }
+</style>
+</head>
+<body>
+
+<div class="label"><b>Item drawer · Guardrails</b> Admins and Rev Ops set the price thresholds that will send a deal for approval (the workflow comes later)</div>
+<div class="wrap">
+  <div class="drawer">
+    <div class="dh">
+      <div class="sku">TT-ADD-001 ✎</div>
+      <div class="title"><span class="ic">🔔</span><span><b>E-Call (Bluetooth)</b><small>per bed / month</small></span></div>
+      <div class="pills"><span class="pill" style="background:var(--blue-bg);color:var(--blue)">Monthly</span><span class="pill" style="background:var(--good-bg);color:var(--good)">Add-ons · E-Call</span></div>
+    </div>
+    <div class="tabs"><span>Pricing</span><span>Details</span><span>Proposal</span><span class="on">Guardrails</span><span>Used in</span><span>History</span></div>
+    <div class="body">
+      <!-- Overview ruler -->
+      <div class="box">
+        <p class="h4">Approval thresholds · United States <span class="r">US ▾</span></p>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+          <span style="font-size:12px;color:var(--muted)">List price <b style="color:var(--ink);font-size:14px">$10.00</b> / bed / month</span>
+          <span class="seg"><span class="on">$ price</span><span>% off list</span></span>
+        </div>
+        <div class="ruler">
+          <div class="band" style="left:0;width:40%;background:#F6C9C7;border-radius:6px 0 0 6px"></div>
+          <div class="band" style="left:40%;width:20%;background:#E4DCFA"></div>
+          <div class="band" style="left:60%;width:20%;background:#FFE2A8"></div>
+          <div class="band" style="left:80%;width:20%;background:#BFE6CD;border-radius:0 6px 6px 0"></div>
+          <div class="tick" style="left:40%"><span>$6</span></div>
+          <div class="tick" style="left:60%"><span>$7.50</span></div>
+          <div class="tick" style="left:80%"><span>$9</span></div>
+          <div class="tick" style="left:100%;border-color:#1E7A4C"><span style="color:#1E7A4C">$10</span></div>
+        </div>
+        <div class="legend" style="margin-top:22px"><span><i style="background:#BFE6CD"></i>Rep can quote</span><span><i style="background:#FFE2A8"></i>Deal Desk</span><span><i style="background:#E4DCFA"></i>VP Sales / CEO</span><span><i style="background:#F6C9C7"></i>Can't quote</span></div>
+      </div>
+
+      <!-- Tiers -->
+      <div class="box">
+        <p class="h4">Price tiers <span class="r">＋ Add tier</span></p>
+        <div class="tier"><span class="dot" style="background:#BFE6CD"></span><div><b>Rep can quote down to</b>
+          <div class="row"><span class="input">$ 9.00</span><em style="font-style:normal">10% off list</em> · no approval</div></div></div>
+        <div class="tier"><span class="dot" style="background:#FFE2A8"></span><div><b>Below that, needs approval from</b>
+          <div class="row"><span class="sel" style="width:150px">Deal Desk</span> down to <span class="input">$ 7.50</span><em style="font-style:normal">25% off</em></div></div></div>
+        <div class="tier"><span class="dot" style="background:#E4DCFA"></span><div><b>Below that, needs approval from</b>
+          <div class="row"><span class="sel" style="width:150px">VP Sales or CEO</span> down to <span class="input">$ 6.00</span><em style="font-style:normal">40% off</em></div></div></div>
+        <div class="tier"><span class="dot" style="background:#F6C9C7"></span><div><b>Hard floor: can't be quoted below</b>
+          <div class="row"><span class="input">$ 6.00</span> · the field stops at this price</div></div></div>
+        <p class="note">Checked on the net price per bed after any discount, on each community.</p>
+      </div>
+
+      <!-- Conditions -->
+      <div class="box">
+        <p class="h4">Also needs approval when</p>
+        <div class="cond"><span class="sw"></span><div><b>The pilot price is below</b>
+          <div class="row"><span class="input">$ 0.00</span> (any free pilot) → <span class="sel" style="width:120px">Deal Desk</span></div></div></div>
+        <div class="cond"><span class="sw"></span><div><b>An intro rate runs longer than</b>
+          <div class="row"><span class="input">6 <em>months</em></span> → <span class="sel" style="width:120px">Deal Desk</span></div></div></div>
+        <div class="cond"><span class="sw off"></span><div><b>A credit on this item is above</b>
+          <div class="row"><span class="input">50 <em>%</em></span> → <span class="sel" style="width:120px">VP Sales or CEO</span></div></div></div>
+        <div class="cond"><span class="sw off"></span><div><b>The deal is smaller than</b>
+          <div class="row"><span class="input">50 <em>beds</em></span> and priced below list → <span class="sel" style="width:120px">Deal Desk</span></div></div></div>
+        <div class="cond"><span class="sw off"></span><div><b>Volume: allow more off list on big deals</b>
+          <div class="row">From <span class="input">500 <em>beds</em></span> reps can go <span class="input">5 <em>%</em></span> further before Deal Desk</div></div></div>
+      </div>
+
+      <!-- Markets + who -->
+      <div class="box">
+        <p class="h4">Other markets</p>
+        <div class="check" style="background:var(--soft)"><span class="sw"></span><span><b>Same thresholds everywhere, as % off each market’s list price</b><br><span style="color:var(--muted)">Off: set each market on its own (US ▾ above).</span></span></div>
+      </div>
+      <div class="box">
+        <p class="h4">Note for approvers</p>
+        <div class="input" style="width:100%;height:auto;min-height:52px;align-items:flex-start;padding:8px;font-weight:500;color:#4E5562">Bluetooth E-Call is often bundled; check the bundle discount isn’t also applied before approving.</div>
+      </div>
+    </div>
+    <div class="foot"><span>Admin and Rev Ops can edit · last changed by Priya S., Dec 1</span><span style="display:flex;gap:6px"><span class="btn">Reset</span><span class="btn dark">Save</span></span></div>
+  </div>
+
+  <div class="side">
+    <div class="card">
+      <h3>Approvers</h3>
+      <p class="ps">Price book → Guardrails settings (Admin, Rev Ops). The roles the thresholds point to, and who fills each one. Every item uses these.</p>
+      <table>
+        <thead><tr><th>Approval role</th><th>People</th><th>If they’re out</th></tr></thead>
+        <tbody>
+          <tr><td><b>Deal Desk</b></td><td><span class="av">PS</span>Priya Shah<br><span class="av">JL</span>Jordan Lee</td><td style="color:var(--muted)">Either one</td></tr>
+          <tr><td><b>VP Sales or CEO</b></td><td><span class="av">MR</span>Morgan Reyes<br><span class="av">AK</span>Alex Kim</td><td style="color:var(--muted)">Either one</td></tr>
+          <tr><td><b>Finance</b></td><td><span class="av">SC</span>Sam Cole</td><td style="color:var(--muted)">—</td></tr>
+        </tbody>
+      </table>
+      <span class="add">＋ Add role</span>
+    </div>
+
+    <div class="card">
+      <h3>What it will look like on a deal</h3>
+      <p class="ps">Not built yet: for checking the fields capture what the workflow will need.</p>
+      <div class="flag" style="background:var(--amber-bg);color:#6B4700"><b style="white-space:nowrap">Deal Desk</b><span>E-Call (Bluetooth) at <b>$8.00</b> / bed / mo is below $9.00. Approval needed before the proposal is sent.</span></div>
+      <div class="flag" style="background:var(--purple-bg);color:#4C3DA8"><b style="white-space:nowrap">VP Sales or CEO</b><span>E-Call (Bluetooth) at <b>$7.00</b> is below $7.50.</span></div>
+      <div class="flag" style="background:var(--crit-bg);color:var(--crit)"><b style="white-space:nowrap">Can’t quote</b><span>$5.50 is below the $6.00 floor; the price field stops at $6.00.</span></div>
+    </div>
+
+    <div class="card">
+      <h3>Fields per item</h3>
+      <p class="ps">What’s stored, for when the workflow is built.</p>
+      <table>
+        <thead><tr><th>Field</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Threshold type</td><td>$ price or % off list</td></tr>
+          <tr><td>Rep limit (no approval)</td><td>$9.00</td></tr>
+          <tr><td>Tiers: approver role + lowest price</td><td>Deal Desk to $7.50 · VP/CEO to $6.00</td></tr>
+          <tr><td>Hard floor</td><td>$6.00</td></tr>
+          <tr><td>Conditions (on/off, value, approver)</td><td>pilot price, intro length, credit %, deal size, volume</td></tr>
+          <tr><td>Market scope</td><td>all markets as % · or per market</td></tr>
+          <tr><td>Approver note</td><td>free text</td></tr>
+          <tr><td>Changed by / when</td><td>kept in History</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <b>Mock notes</b>
+  <ol>
+    <li><b>Where:</b> the item drawer’s Guardrails tab (drawer now 440px wide, so all six tabs fit). Editable by Admin and Rev Ops; read-only for everyone else.</li>
+    <li><b>Ruler:</b> the whole picture at a glance — what a rep can quote, what needs Deal Desk, VP Sales/CEO, and the hard floor. Thresholds can be set as a $ price or % off list.</li>
+    <li><b>Tiers:</b> each is an approver role and the lowest price it covers; add or remove tiers. The hard floor stops the price field.</li>
+    <li><b>Conditions:</b> switches for the other things that need sign-off on this item (free/low pilot, long intro rate, big credit, small deal priced below list, volume allowance).</li>
+    <li><b>Approvers:</b> roles are set once (Price book → Guardrails settings) and mapped to people, so items point at a role, not a person.</li>
+    <li>No workflow yet: today’s guardrail checks keep working; these fields are what the approval workflow will read.</li>
+  </ol>
+</div>
+</body>
+</html>
