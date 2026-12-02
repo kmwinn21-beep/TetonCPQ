@@ -19,6 +19,8 @@ import { ItemDetailsTab } from './ItemDetails';
 import { NewItem } from './NewItem';
 import { DeleteItemBox, RestoreBanner } from './DeleteItem';
 import { CoversBox } from './CoversBox';
+import { GuardrailThresholds, ThresholdsContext } from './GuardrailThresholds';
+import type { ApprovalRole } from '@/lib/pricing/thresholds';
 import { FamilyNames, ProposalNamesTab, ProposalNamesTable } from './ProposalNames';
 import type { ProductFamilies } from '@/lib/proposal/names';
 import type { LineupInfo } from '@/lib/data/lineup';
@@ -103,7 +105,7 @@ function Dots({ r }: { r: PriceBookRow }) {
   );
 }
 
-export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false }: { rows: PriceBookRow[]; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false, canGuardrails = false, approvalRoles = [], people = [] }: { rows: PriceBookRow[]; /** Edit approval thresholds. */ canGuardrails?: boolean; approvalRoles?: ApprovalRole[]; /** Active people (approvers). */ people?: Array<{ id: number; name: string }>; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
   // Admins also see the Core products tab (what each card on the deal page adds).
   const [area, setArea] = useState<'items' | 'cores' | 'costs'>('items');
   // ?area=costs (links from a deal's margin) opens the cost book.
@@ -716,13 +718,16 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
     </div>
   );
 
+  const [roles, setRoles] = useState(approvalRoles);
+  const thrCtx = useMemo(() => ({ canEdit: canGuardrails, roles, setRoles, people }), [canGuardrails, roles, people]);
   return (
+    <ThresholdsContext.Provider value={thrCtx}>
     <div className={`-m-4 lg:-m-6 flex lg:h-[calc(100%+3rem)] bg-[#FBF8F3] text-teton-ink ${newFolded && !phone ? 'pr-11' : ''}`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       {!phone && area === 'items' && panel}
       {body}
       {!phone && area === 'items' && shownRow && fold.folded && !leaving && <FoldStrip label={shownRow.name} dot={drafts.current.has(shownRow.sku)} onExpand={fold.unfold} />}
       {!phone && area === 'items' && shownRow && !fold.folded && (
-        <div ref={drawerRef} className={`w-[440px] flex-shrink-0 border-l border-[#ECE8DF] bg-white overflow-hidden ${leaving || fold.leaving ? 'drawer-out' : 'drawer-in'}`}>
+        <div ref={drawerRef} className={`w-[500px] flex-shrink-0 border-l border-[#ECE8DF] bg-white overflow-hidden ${leaving || fold.leaving ? 'drawer-out' : 'drawer-in'}`}>
           <ItemDetail key={shownRow.sku} r={shownRow} canEdit={canEdit && !showArchived} canDelete={canDelete} canSettings={canSettings} archived={showArchived ? onRestored : undefined} onDeleted={(l) => onDeleted(shownRow, l)} market={market} onClose={closeItem} onSaved={replace} onLineup={onLineup} billing={swBilling} onBilling={setSwBilling} draft={drafts.current.get(shownRow.sku) ?? null} onDraft={(f) => setDraft(shownRow.sku, f)} />
         </div>
       )}
@@ -732,6 +737,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
         </SwipeSheet>
       )}
     </div>
+    </ThresholdsContext.Provider>
   );
 }
 
@@ -907,9 +913,10 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
         {tab === 'details' && <ItemDetailsTab r={r} canEdit={canEdit} onSaved={onSaved} onLineup={onLineup} draft={draft} onDraft={onDraft} />}
         {tab === 'details' && !archived && <CoversBox r={r} canEdit={canEdit} onSaved={onSaved} />}
         {tab === 'details' && canDelete && !archived && onDeleted && <DeleteItemBox r={r} onDeleted={onDeleted} />}
+        {tab === 'guardrails' && <GuardrailThresholds r={r} onSaved={onSaved} archived={!!archived} />}
         {tab === 'guardrails' && (
-          <div className={box}>
-            <p className={h4}>Guardrails · US</p>
+          <div className={`${box} mt-3`}>
+            <p className={h4}>Built-in checks today · US</p>
             <div className="flex flex-col gap-1.5">
               {guardrailsFor(r).map(([a, b, cls]) => (
                 <div key={a} className={`flex items-center gap-3 rounded-[10px] px-3 py-2 text-[12.5px] ${cls}`}>
@@ -1011,12 +1018,14 @@ const changeLabel = (field: string) => {
   if (field === 'sku') return 'SKU';
   if (field === 'name') return 'Name';
   if (field === 'list') return 'US list price';
+  if (field === 'thresholds') return 'Approval thresholds';
   if (DETAIL_FIELDS[field]) return DETAIL_FIELDS[field];
   const code = field.replace('market:', '');
   return `${MARKETS.find((m) => m.code === code)?.name ?? code} price`;
 };
 const changeValue = (r: PriceBookRow, field: string, v: string | null) => {
   if (v == null) return '—';
+  if (field === 'thresholds') return v;
   if (field === 'sku' || field === 'name' || v === 'not sold' || DETAIL_FIELDS[field]) return field === 'billing' ? BILLING_LABEL[v as ItemBilling] ?? v : field === 'counted by' ? COUNT_LABEL[v as CountBasis] ?? v : v;
   const n = Number(v);
   return Number.isFinite(n) ? fmt(r, field === 'list' ? 'US' : field.replace('market:', ''), n) : v;
