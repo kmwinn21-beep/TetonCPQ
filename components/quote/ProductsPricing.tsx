@@ -774,12 +774,8 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
 
   /** The Pilot column: what pilot sites pay for this line, editable where the price book lets reps change it. */
   function pilotCell(l: Line): React.ReactNode {
-    const text = (main: React.ReactNode, sub?: React.ReactNode) => (
-      <span className="block text-[12.5px] leading-tight">
-        <span className="font-semibold tabular-nums">{main}</span>
-        {sub && <small className="block text-[11px] text-[#8A919C] mt-0.5">{sub}</small>}
-      </span>
-    );
+    // Just the value: no notes under it (the subtitle-free cells match the editable ones).
+    const text = (main: React.ReactNode, _sub?: React.ReactNode) => <span className="block text-[12.5px] leading-tight font-semibold tabular-nums">{main}</span>;
     const credit = (pct: number, onOpen: (() => void) | null, sub: string, editable: boolean) => {
       const label = (
         <>
