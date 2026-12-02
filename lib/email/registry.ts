@@ -9,6 +9,8 @@ export interface EmailText {
   subject?: string;
   heading?: string;
   intro?: string;
+  /** The title on the email's card (the proposal or room it's about), for emails that show one. */
+  card?: string;
   button?: string;
   after?: string;
   footer?: string;
@@ -46,9 +48,9 @@ export const EMAILS: EmailDef[] = [
     name: 'Proposal shared',
     when: 'The rep sends the shared link from the Share dialog',
     who: 'The people the rep picks',
-    defaults: { subject: '{rep name} shared a proposal with you: {proposal}', heading: '{rep name} shared a proposal with you', intro: 'Hey {first name} - here is your proposal from Teton!', button: 'Open the proposal', footer: 'You’re getting this because {rep name} at Teton shared a proposal with this address. Questions? Reply to this email to reach {rep first name}.' },
+    defaults: { subject: '{rep name} shared a proposal with you: {proposal}', heading: '{rep name} shared a proposal with you', intro: 'Hey {first name} - here is your proposal from Teton!', card: '{proposal}', button: 'Open the proposal', footer: 'You’re getting this because {rep name} at Teton shared a proposal with this address. Questions? Reply to this email to reach {rep first name}.' },
     vars: [...COMMON, 'proposal'],
-    auto: ['The rep’s note (from the Share dialog)', 'The proposal card and what they can do (comment, PDF)', 'How to open it (sign-in email, code, expiry date)'],
+    auto: ['The rep’s note (from the Share dialog)', 'The card’s date (when the proposal was prepared) and what they can do (comment, PDF)', 'How to open it (sign-in email, code, expiry date)'],
     canDisable: true,
     defaultOn: true,
     from: 'The rep',
@@ -59,9 +61,9 @@ export const EMAILS: EmailDef[] = [
     name: 'Your deal room is ready',
     when: 'The rep sends a deal-room-only link (no proposal yet) from the Share dialog',
     who: 'The people the rep picks',
-    defaults: { subject: '{rep name} shared your Teton deal room', heading: 'Your Teton deal room is ready', intro: 'Hey {first name} - here’s everything for {deal} in one place: how Teton works, the team you’ll work with, and where to send floor plans.', button: 'Open the deal room', footer: 'You’re getting this because {rep name} at Teton shared a deal room with this address. Questions? Reply to this email to reach {rep first name}.' },
+    defaults: { subject: '{rep name} shared your Teton deal room', heading: 'Your Teton deal room is ready', intro: 'Hey {first name} - here’s everything for {deal} in one place: how Teton works, the team you’ll work with, and where to send floor plans.', card: '{deal} · Collaboration Room', button: 'Open the deal room', footer: 'You’re getting this because {rep name} at Teton shared a deal room with this address. Questions? Reply to this email to reach {rep first name}.' },
     vars: COMMON,
-    auto: ['The rep’s note (from the Share dialog)', 'The deal room card (how many resources and Teton people)', 'How to open it (sign-in email, code, expiry date)'],
+    auto: ['The rep’s note (from the Share dialog)', 'The card’s counts (how many resources and Teton people)', 'How to open it (sign-in email, code, expiry date)'],
     canDisable: true,
     defaultOn: false,
     from: 'The rep',
@@ -238,7 +240,7 @@ export const EMAILS: EmailDef[] = [
 ];
 
 export const emailDef = (key: string) => EMAILS.find((e) => e.key === key);
-const FIELDS: EmailField[] = ['subject', 'heading', 'intro', 'button', 'after', 'footer'];
+const FIELDS: EmailField[] = ['subject', 'heading', 'intro', 'card', 'button', 'after', 'footer'];
 
 export interface EmailSetting {
   key: string;
