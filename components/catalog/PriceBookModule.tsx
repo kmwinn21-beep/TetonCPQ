@@ -722,7 +722,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
       {body}
       {!phone && area === 'items' && shownRow && fold.folded && !leaving && <FoldStrip label={shownRow.name} dot={drafts.current.has(shownRow.sku)} onExpand={fold.unfold} />}
       {!phone && area === 'items' && shownRow && !fold.folded && (
-        <div ref={drawerRef} className={`w-[384px] flex-shrink-0 border-l border-[#ECE8DF] bg-white overflow-hidden ${leaving || fold.leaving ? 'drawer-out' : 'drawer-in'}`}>
+        <div ref={drawerRef} className={`w-[440px] flex-shrink-0 border-l border-[#ECE8DF] bg-white overflow-hidden ${leaving || fold.leaving ? 'drawer-out' : 'drawer-in'}`}>
           <ItemDetail key={shownRow.sku} r={shownRow} canEdit={canEdit && !showArchived} canDelete={canDelete} canSettings={canSettings} archived={showArchived ? onRestored : undefined} onDeleted={(l) => onDeleted(shownRow, l)} market={market} onClose={closeItem} onSaved={replace} onLineup={onLineup} billing={swBilling} onBilling={setSwBilling} draft={drafts.current.get(shownRow.sku) ?? null} onDraft={(f) => setDraft(shownRow.sku, f)} />
         </div>
       )}
