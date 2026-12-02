@@ -260,10 +260,12 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
         const qty: Piece[] = qtys.length > 1 ? ['(', ...qtys.flatMap((q, j) => (j ? [' + ', { v: count(q) }] : [{ v: count(q) }])), ')'] : [{ v: count(qtys[0]) }];
         const what = genericSkus.has(l0.sku) ? 'units' : l0.sku === SKU.sensor ? 'sensors' : DEVICE_SKUS.has(l0.sku) ? 'extra devices' : ECALL_SKUS.has(l0.sku) ? `${unitWord}s` : 'beds';
         const rateWord = l0.billing === 'monthly' ? 'rate' : 'price';
-        // Credits: −(quantity × price × credit %), from the line's net (−price × credit).
+        // Credits: −(quantity × price × credit %), from the line's net (−price × credit). Only real credits: other lines
+        // below zero (a discount or adjustment) show quantity × rate like any other line.
         const pct = k.installCreditPct;
+        const isCredit = /CREDIT/.test(l0.concessionCode ?? '');
         const formula: Piece[] =
-          l0.unitNet < 0 && pct > 0
+          l0.unitNet < 0 && pct > 0 && isCredit
             ? [`−(${what} × ${genericSkus.has(l0.sku) ? 'price' : l0.sku === SKU.sensor ? 'sensor price' : DEVICE_SKUS.has(l0.sku) ? 'device price' : 'install'} × credit) = −`, ...qty, ' × ', { v: cents(-l0.unitNet / pct) }, ' × ', { v: `${Math.round(pct * 100)}%` }]
             : l0.billing === 'monthly'
             ? [`${what} × ${rateWord} × months = `, ...qty, ' × ', { v: cents(l0.unitNet) }, ' × ', { v: count(l0.termMonths ?? 0) }]

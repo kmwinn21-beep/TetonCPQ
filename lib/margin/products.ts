@@ -69,10 +69,12 @@ export function proposalProducts(draft: QuoteDraft, book: PriceBook, basis: Marg
   }
 
   const order = { one_time: 1, monthly: 0, renewal: 2 } as const;
+  const pair = (a: ProductRow, b: ProductRow) => (a.sku === SKU.platform && b.sku === SKU.snf ? -1 : a.sku === SKU.snf && b.sku === SKU.platform ? 1 : 0);
   return Array.from(rows.values())
     .map(({ per, unitSet, termSet, pilotSet, ...r }) => {
       const sorted = (x: Set<number>) => Array.from(x).sort((a, b) => a - b);
       return { ...r, qty: Array.from(per.values()).reduce((a, b) => a + b, 0), units: sorted(unitSet), termUnits: sorted(termSet), pilotUnits: sorted(pilotSet), communities: per.size };
     })
-    .sort((a, b) => order[a.billing] - order[b.billing] || b.total - a.total);
+    // Skilled nursing sits right under the subscription it splits from.
+    .sort((a, b) => order[a.billing] - order[b.billing] || pair(a, b) || b.total - a.total);
 }

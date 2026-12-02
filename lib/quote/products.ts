@@ -7,7 +7,7 @@
  * Implementation is always included: it comes with the first platform product and can be credited, not removed.
  */
 import { applyRoomTypes, commonAreaFromPlan } from './roomTypes';
-import { BED_KEYS, defaultProducts, hasEcall, monitors, productsOf, type DraftCommunity, type EcallOption, type QuoteDraft } from './draft';
+import { BED_KEYS, defaultProducts, hasEcall, monitors, productsOf, scopeOf, type DraftCommunity, type EcallOption, type QuoteDraft } from './draft';
 import type { Presentation } from './draft';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { ITEM_CODES } from '@/lib/pricing/markets';
@@ -18,17 +18,21 @@ export type DealProduct = 'subscription' | 'ecall' | 'capex' | 'snf' | 'sensor' 
 export const DEAL_PRODUCTS: DealProduct[] = ['subscription', 'snf', 'ecall', 'sensor', 'commonArea', 'capex', 'finish'];
 
 const has = (d: QuoteDraft, f: (c: DraftCommunity) => boolean) => (d.communities ?? []).some(f);
+/** Monitored skilled nursing beds on any community (from the bed counts or the scoped room types). */
+const hasSnfBeds = (d: QuoteDraft) => has(d, (c) => scopeOf(c, d.commercial.ecall !== 'none').monitoredByCare.snf > 0);
 
 /** The products on a deal: the ones the rep added, or (older deals) the ones its settings imply. */
 export function dealProducts(d: QuoteDraft): DealProduct[] {
-  if (Array.isArray(d.products)) return DEAL_PRODUCTS.filter((p) => d.products!.includes(p));
+  // Skilled nursing follows the communities: whenever SNF beds are monitored, the SNF rate is priced (see
+  // pricingAdjustments), so its line is on the deal however the products were picked.
+  if (Array.isArray(d.products)) return DEAL_PRODUCTS.filter((p) => d.products!.includes(p) || (p === 'snf' && hasSnfBeds(d)));
   const none = !(d.communities ?? []).length;
   const out = new Set<DealProduct>();
   const ecall = d.commercial.ecall !== 'none';
   if (d.presentation !== 'capex' && (none || has(d, monitors) || !ecall)) out.add('subscription');
   if (d.presentation !== 'opex' && (none || has(d, monitors) || !ecall)) out.add('capex');
   if (ecall && (none || has(d, hasEcall))) out.add('ecall');
-  if (has(d, (c) => (Number(c.snfBeds) || 0) > 0)) out.add('snf');
+  if (has(d, (c) => (Number(c.snfBeds) || 0) > 0) || hasSnfBeds(d)) out.add('snf');
   if (has(d, (c) => (Number(c.additionalSensors) || 0) > 0)) out.add('sensor');
   if (has(d, (c) => (Number(c.commonAreaSensors) || 0) > 0 || c.coverage === 'full_facility')) out.add('commonArea');
   if (d.commercial.finish?.concealed) out.add('finish');

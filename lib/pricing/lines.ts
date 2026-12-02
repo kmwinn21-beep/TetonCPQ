@@ -75,14 +75,28 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
 
     // E-Call only: no monitoring subscription or sensors; E-Call fees and the E-Call installation price.
     const mon = mixed || sc.uniform?.monitoring !== false;
+    // Skilled nursing beds: billed on their own lines at the SNF rate (never above the subscription rate), and taken off
+    // the subscription lines. The same totals as the model's SNF adjustment (units × rate + SNF beds × (SNF − rate)).
+    const adjs = pricingAdjustments(draft, dc);
+    const snfAdj = mon && !gone('platform') ? adjs.find((a) => a.kind === 'snf') : undefined;
+    const snfBeds = snfAdj?.units ?? 0;
+    const snfPilotBeds = snfAdj?.pilotBeds ?? 0;
+    const snfList = book[SKU.snf]?.list ?? 49;
+    const snfAt = (rate: number) => Math.min(Math.max(0, k.snfRate ?? rate), rate) * mult;
+    const snfLine = (label: string, qty: number, rate: number, list: number, startMonth: number, termMonths: number, pilot = false) => {
+      if (qty > 0 && termMonths > 0) lines.push({ ...base, sku: SKU.snf, description: `Skilled nursing beds${label}${cov}`, qty, unitList: Math.min(snfList, list) * mult, unitNet: snfAt(rate), billing: 'monthly', startMonth, termMonths, concessionCode: null, ...(pilot ? { pilot: true as const } : {}) });
+    };
     if (s.inPilot) {
-      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null, pilot: true });
+      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits - snfPilotBeds, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null, pilot: true });
+      snfLine(' — pilot', snfPilotBeds, k.pilotRate, POLICY.standardPilotRate, s.goLiveMonth, L, true);
       if (ecall && !gone('ecallFee', ecallSku)) lines.push({ ...base, sku: ecallSku, description: `E-Call — pilot, ${perUnit}`, qty: ecallDevices, unitList: listEcall, unitNet: k.ecallPilotRate, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.ecallPilotRate < listEcall ? 'ECALL_PILOT' : null, pilot: true });
     }
     if (mon && special > 0 && !gone('platform')) {
-      lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — introductory rate${cov}`, qty: c.units, unitList: listPlatform * mult, unitNet: (k.specialRate as number) * mult, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: special, concessionCode: 'INTRO_RATE' });
+      lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — introductory rate${cov}`, qty: c.units - snfBeds, unitList: listPlatform * mult, unitNet: (k.specialRate as number) * mult, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: special, concessionCode: 'INTRO_RATE' });
+      snfLine(' — introductory rate', snfBeds, k.specialRate as number, listPlatform, s.firstPostPilotMonth, special);
     }
-    if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription${cov}`, qty: c.units, unitList: listPlatform * mult, unitNet: k.platformRate * mult, billing: 'monthly', startMonth: s.firstPostPilotMonth + special, termMonths: serviceTermMonths - special, concessionCode: k.platformRate < listPlatform ? 'RATE_DISCOUNT' : null });
+    if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription${cov}`, qty: c.units - snfBeds, unitList: listPlatform * mult, unitNet: k.platformRate * mult, billing: 'monthly', startMonth: s.firstPostPilotMonth + special, termMonths: serviceTermMonths - special, concessionCode: k.platformRate < listPlatform ? 'RATE_DISCOUNT' : null });
+    if (snfAdj) snfLine('', snfBeds, k.platformRate, listPlatform, s.firstPostPilotMonth + special, serviceTermMonths - special);
     if (ecall && !gone('ecallFee', ecallSku)) {
       lines.push({ ...base, sku: ecallSku, description: `E-Call (${k.ecall === 'inovonics' ? 'Inovonics' : 'Bluetooth'}), ${perUnit}`, qty: ecallDevices, unitList: listEcall, unitNet: k.ecallRate, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: k.ecallRate < listEcall ? 'ECALL_DISCOUNT' : null });
     }
@@ -114,9 +128,11 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       }
     }
     // Adjustments (the same figures the model bills): skilled nursing rate, bundle discount, common-area sensors.
-    for (const a of pricingAdjustments(draft, dc)) {
+    for (const a of adjs) {
       const r = a.rates;
       if (a.kind === 'snf') {
+        // Split onto their own lines above (with the subscription); otherwise (no subscription line) as adjustments.
+        if (snfAdj) continue;
         const snfList = book[SKU.snf]?.list ?? 49;
         const what = (rate: number) => `Skilled nursing beds at ${money(Math.min(k.snfRate ?? rate, rate))} / bed`;
         if (s.inPilot && (a.pilotBeds ?? 0) > 0 && r.pilotFeePerBedMonth !== 0) {

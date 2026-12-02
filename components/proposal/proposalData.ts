@@ -68,9 +68,9 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
     const cc = cf.communities[i];
     const pilotLines = ls.filter(isPilotLine);
     const introLines = ls.filter(isIntroLine);
-    // During the intro term, the intro platform line replaces the regular one; other monthly lines (e-call) still apply.
+    // During the intro term, the intro platform and SNF lines replace the regular ones; other monthly lines (e-call) still apply.
     const introMonthly = introLines.length
-      ? sum(introLines.map((l) => l.qty * l.unitNet)) + sum(ls.filter((l) => l.billing === 'monthly' && !isPilotLine(l) && !isIntroLine(l) && !l.description.startsWith('Teton subscription')).map((l) => l.qty * l.unitNet))
+      ? sum(introLines.map((l) => l.qty * l.unitNet)) + sum(ls.filter((l) => l.billing === 'monthly' && !isPilotLine(l) && !isIntroLine(l) && !l.description.startsWith('Teton subscription') && !l.description.startsWith('Skilled nursing beds')).map((l) => l.qty * l.unitNet))
       : null;
     const coverage = dc.coverage === 'full_facility' ? 'Full facility' : 'Resident rooms';
     const sc = scopeOf(dc, ecallOn);

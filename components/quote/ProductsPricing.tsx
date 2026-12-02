@@ -178,7 +178,9 @@ function linesOf(d: QuoteDraft, ps: DealProduct[], book: PriceBook): Line[] {
       if (any && monOnly > 0) out.push(subLine(`${beds(monOnly)} without E-Call`));
       if (any && n.ecallOnly > 0) out.push(ecallLine(`${beds(n.ecallOnly)} without monitoring`));
     } else if (sub) {
-      out.push(subLine(beds(n.monitored)));
+      // Skilled nursing beds are billed on their own line (at the SNF rate), so the subscription covers the rest.
+      const snfOwn = ps.includes('snf') && k.snfRate != null && n.snf > 0 && Math.min(k.snfRate, k.platformRate) < k.platformRate;
+      out.push(subLine(snfOwn ? `${beds(Math.max(0, n.monitored - n.snf))} not skilled nursing` : beds(n.monitored)));
       if (ec) out.push(ecallLine(beds(n.ecall)));
     } else if (ec && !cx) out.push(ecallLine(beds(n.ecall)));
     if (ps.includes('snf')) out.push({ key: 'snf', sku: SKU.snf, name: name(SKU.snf, 'Skilled nursing'), unit: 'per bed / month', once: false, list: list(SKU.snf), field: 'commercial.snfRate', nullable: true, placeholder: String(k.platformRate), suffix: '/bed', applies: beds(n.snf) });

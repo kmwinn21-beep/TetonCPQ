@@ -137,13 +137,14 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
   const pilotFeeLines = atPilot.filter((l) => l.billing === 'monthly' && l.description.includes('pilot'));
   const pilotMonthly = sum(pilotFeeLines.map((l) => l.qty * l.unitNet));
   const pilotFees = sum(pilotFeeLines.map(lineTotal));
-  const pilotBeds = qty(pilotFeeLines.filter((l) => l.sku === SKU.platform));
+  const pilotBeds = qty(pilotFeeLines.filter((l) => l.sku === SKU.platform || l.sku === SKU.snf));
   const pilotTotal = pInsT - pInsC + pSenT - pSenC + pOthT - pOthC + pilotFees;
 
   const monthly = lines.filter((l) => l.billing === 'monthly' && !l.description.includes('pilot') && !l.description.includes('introductory'));
   const subLines = monthly.filter((l) => l.sku === SKU.platform);
+  const snfLines = monthly.filter((l) => l.sku === SKU.snf && l.unitNet > 0);
   const ecLines = monthly.filter((l) => l.sku === SKU.ecallBle || l.sku === SKU.ecallInovonics);
-  const otherMonthly = monthly.filter((l) => !subLines.includes(l) && !ecLines.includes(l));
+  const otherMonthly = monthly.filter((l) => !subLines.includes(l) && !snfLines.includes(l) && !ecLines.includes(l));
   const intro = lines.filter((l) => l.billing === 'monthly' && l.description.includes('introductory'));
   const monthlyTotal = sum(monthly.map((l) => l.qty * l.unitNet));
   const goLiveOnce = sum(once(notPilot).map(lineTotal));
@@ -191,6 +192,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
         )}
         <Block title="After the pilot" sub={term ? `${term}-month term` : undefined}>
           {subLines.length > 0 && <Row label="Subscription" sub={`${count(qty(subLines))} beds × ${per(subLines)}`} value={`${usd(sum(subLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
+          {snfLines.length > 0 && <Row label="Skilled nursing" sub={`${count(qty(snfLines))} beds × ${per(snfLines)}`} value={`${usd(sum(snfLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
           {ecLines.length > 0 && <Row label="E-Call" sub={`${count(qty(ecLines))} × ${per(ecLines)}`} value={`${usd(sum(ecLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
           {otherMonthly.length > 0 && <Row label="Other monthly" sub="Common areas, items" value={`${usd(sum(otherMonthly.map((l) => l.qty * l.unitNet)))} / mo`} />}
           {intro.length > 0 && <Row label="Introductory rate first" sub={`${intro[0].termMonths ?? 0} months at ${per(intro)}`} value={`${usd(sum(intro.map((l) => l.qty * l.unitNet)))} / mo`} tone="muted" />}

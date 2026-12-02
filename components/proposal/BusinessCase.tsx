@@ -2461,7 +2461,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             const sen = sensorColumns(siteLines);
             const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
             const range = (a: number, b: number) => (a === b ? money(a) : `${money(a)}–${money(b)}`);
-            const pilotBeds = sum(pilotFeeLines.filter((l) => l.sku === SKU.platform).map((l) => l.qty)) || ins.units;
+            const pilotBeds = sum(pilotFeeLines.filter((l) => l.sku === SKU.platform || l.sku === SKU.snf).map((l) => l.qty)) || ins.units;
             const perBed = pilotBeds > 0 ? pilotMonthlyTotal / pilotBeds : 0;
             const credit = (r: typeof ins, what: string) =>
               r.creditUnits > 0 ? (
@@ -2585,10 +2585,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             // The pilot's unit prices: the pilot rate per bed (vs the rate once in service), and installation and
             // additional sensors at the pilot sites after their credits, from the same price lines as the table.
             const um = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
-            const feeBeds = sum(pilotFeeLines.filter((l) => l.sku === SKU.platform).map((l) => l.qty));
+            const feeBeds = sum(pilotFeeLines.filter((l) => l.sku === SKU.platform || l.sku === SKU.snf).map((l) => l.qty));
             const perBedPilot = feeBeds > 0 ? pilotMonthlyTotal / feeBeds : 0;
             const service = siteLines.filter((l) => l.billing === 'monthly' && !l.description.includes('pilot') && !l.description.includes('introductory'));
-            const serviceBeds = sum(service.filter((l) => l.sku === SKU.platform).map((l) => l.qty));
+            const serviceBeds = sum(service.filter((l) => l.sku === SKU.platform || l.sku === SKU.snf).map((l) => l.qty));
             const perBedService = serviceBeds > 0 ? sum(service.map((l) => l.qty * l.unitNet)) / serviceBeds : 0;
             const feeDisc = perBedService > perBedPilot + 0.005;
             const fees = { now: um(perBedPilot), was: feeDisc ? um(perBedService) : null, tag: feeDisc ? (perBedPilot === 0 ? 'Free pilot' : 'Pilot rate') : null, credit: feeDisc ? `Pilot rate, ${um(perBedService)} once in service` : null, qty: feeBeds, total: pilotFees };

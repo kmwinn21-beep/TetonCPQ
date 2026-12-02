@@ -155,6 +155,7 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null, opts: Op
   return finish(
     [
       group('sub', `${displayName(d, SKU.platform, 'Resident Monitoring subscription')}, per bed`, monthly.filter((l) => l.sku === SKU.platform), 'monthly'),
+      group('snf', `${displayName(d, SKU.snf, 'Skilled nursing beds')}, per bed`, monthly.filter((l) => l.sku === SKU.snf), 'monthly'),
       group('ecall', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.ecallInovonics : SKU.ecallBle, 'E-Call')}, ${ecWhat}`, monthly.filter(isEc), 'monthly'),
       // The bundle's saving (Teton One + E-Call on the same bed) and common-area sensors, billed with the subscription.
       group('bundle', `${displayName(d, d.commercial.ecall === 'inovonics' ? SKU.bundleInovonics : SKU.bundleBle, 'Teton One + E-Call bundle')} discount, per bed`, monthly.filter((l) => l.sku === SKU.bundleBle || l.sku === SKU.bundleInovonics), 'monthly'),
