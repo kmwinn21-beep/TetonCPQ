@@ -28,5 +28,6 @@ describe('impacts', () => {
     const l = sanitizeLayout({ bcRoiView: 'impacts', bcImpactStyle: 'chips', bcImpacts: { 'roi.benefit.falls': ['clinical'] } }, (h) => h);
     expect([l.bcRoiView, l.bcImpactStyle, l.bcImpacts]).toEqual(['impacts', 'chips', { 'roi.benefit.falls': ['clinical'] }]);
     expect(sanitizeLayout({ bcRoiView: 'x', bcImpactStyle: 'y' }, (h) => h).bcRoiView).toBeUndefined();
+    expect(sanitizeLayout({ bcRoiView: 'drivers' }, (h) => h).bcRoiView).toBe('drivers');
   });
 });
