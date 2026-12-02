@@ -789,7 +789,6 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       return editable && onOpen && !readOnly ? (
         <button type="button" onClick={onOpen} className="block text-left text-[12.5px] leading-tight group">
           <span className="inline-flex items-center gap-1 rounded-[8px] border border-dashed border-[#B9A8EE] bg-[#F6F3FE] px-2 py-1 font-semibold tabular-nums group-hover:bg-[#EFEAFC]">{label}</span>
-          {sub && <small className="block text-[11px] text-[#8A919C] mt-0.5">{sub}</small>}
         </button>
       ) : (
         text(label, sub)
@@ -799,7 +798,6 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       editable && !readOnly ? (
         <div className="min-w-0">
           <Price name={name} label={label} suffix={suffix} nullable={opts.nullable} placeholder={opts.placeholder} pill={false} />
-          {opts.sub && <small className="block text-[11px] text-[#8A919C] mt-0.5">{opts.sub}</small>}
         </div>
       ) : (
         text(`${money(value)}${suffix ? ` ${suffix}` : ''}`, opts.sub ?? `${pilotMonths} mo · set in the price book`)
@@ -856,7 +854,6 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           render={({ field }) => (
             <div className="min-w-0">
               <NumInput value={field.value as number | null | undefined} onChange={field.onChange} onBlur={field.onBlur} scale={100} nullable suffix="%" min={0} max={100} placeholder={String(Math.round((sp.pilotCredit ?? k.installCreditPct ?? 0) * 100))} aria-label={`${l.name} pilot credit`} className="w-[96px] [&_input]:border-dashed" />
-              <small className="block text-[11px] text-[#8A919C] mt-0.5">{sp.pilotCredit == null && own == null ? 'the install credit' : 'credit'} · {money(dealPrice * (1 - pct))} on pilot sites</small>
             </div>
           )}
         />
