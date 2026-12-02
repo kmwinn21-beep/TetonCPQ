@@ -13,7 +13,7 @@ import type { DealMargin, MarginBasis } from '@/lib/margin/dealMargin';
 import { PRESETS, changeCount, changeImpacts, cleanWhatIf, dealInputsFor, formatValue, whatIfMargins, type DealInputDef, type DealKey, type WhatIf } from '@/lib/margin/sensitivity';
 import type { PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { C, CashChart, mo, money, pct, usd } from './MarginParts';
+import { C, CashChart, WhatMoved, mo, money, pct, usd } from './MarginParts';
 import type { MarginCostBook } from './DealMarginView';
 
 const card = 'rounded-[14px] border border-[#ECE8DF] bg-white px-4 py-3.5';
@@ -166,18 +166,27 @@ export function Sensitivity({
 
         <div className="min-w-0">
           <Kpis was={was} now={now} changed={n > 0} />
-          <div className="mt-3 grid gap-3 xl:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
-            <div className={card}>
-              <h3 className={h3}>Cumulative cash</h3>
-              <p className={ps}>{n ? 'As the deal stands (dashed) against your changes (solid). ' : ''}Months after signing.</p>
-              <CashChart m={now} ghost={n ? was : null} />
-            </div>
-            <div className={card}>
-              <h3 className={h3}>What each change does</h3>
-              <p className={ps}>Time to recoup, one change at a time against the deal as it stands.</p>
-              <Impacts impacts={impacts} together={now.total.recoup != null && was.total.recoup != null ? now.total.recoup - was.total.recoup : null} />
-            </div>
+          <div className={`${card} mt-3`}>
+            <h3 className={h3}>Cumulative cash</h3>
+            <p className={ps}>{n ? 'As the deal stands (dashed) against your changes (solid). ' : ''}Months after signing.</p>
+            <CashChart m={now} ghost={n ? was : null} />
           </div>
+          <div className={`${card} mt-3`}>
+            <h3 className={h3}>What each change does</h3>
+            <p className={ps}>Time to recoup, one change at a time against the deal as it stands.</p>
+            <Impacts impacts={impacts} together={now.total.recoup != null && was.total.recoup != null ? now.total.recoup - was.total.recoup : null} />
+          </div>
+          {n > 0 && (
+            <div className={`${card} mt-3`}>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <h3 className={h3}>What moved, and by how much</h3>
+                <p className="text-[12px] text-[#6B7380]">Each figure’s change against the deal as it stands, as a share of where it was. Sorted by size.</p>
+              </div>
+              <div className="mt-2">
+                <WhatMoved was={was} now={now} />
+              </div>
+            </div>
+          )}
           {base.all.communities.length > 1 && <ByCommunity was={base.all} now={r?.all ?? base.all} />}
           <label className="mt-3 flex flex-wrap items-center gap-2 rounded-[14px] border border-[#ECE8DF] bg-white px-3.5 py-2.5 text-[12.5px]">
             <input type="checkbox" checked={print} disabled={!n} onChange={(e) => setPrint(e.target.checked)} className="h-4 w-4 accent-[#15181d]" />
@@ -308,7 +317,7 @@ function Impacts({ impacts, together }: { impacts: ReturnType<typeof changeImpac
         const good = d < 0 || (x.recoup == null && x.margin > 0);
         const none = Math.abs(d) < 0.05 && Math.abs(x.margin) < 1;
         return (
-          <div key={`${x.side}${x.key}`} className="grid grid-cols-[minmax(0,1fr)_minmax(48px,90px)_68px] items-center gap-2 border-b border-[#F4F1EB] py-1.5 text-[12px]">
+          <div key={`${x.side}${x.key}`} className="grid grid-cols-[minmax(0,1fr)_minmax(60px,2fr)_76px] items-center sm:grid-cols-[minmax(160px,260px)_minmax(0,1fr)_84px] gap-2 border-b border-[#F4F1EB] py-1.5 text-[12px]">
             <span className="min-w-0 leading-snug">{x.label}</span>
             <span className="relative h-2.5">
               <span className="absolute -bottom-1 -top-1 left-1/2 border-l border-[#C9C3B8]" />
