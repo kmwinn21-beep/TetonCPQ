@@ -57,7 +57,7 @@ const niceStep = (span: number, n = 4) => {
 };
 
 /** Cumulative cash by month after signing: red below zero, green above, the lowest point and break-even marked. */
-export function CashChart({ m, interactive = true, height = 240 }: { m: DealMargin; interactive?: boolean; height?: number }) {
+export function CashChart({ m, interactive = true, height = 240, ghost }: { m: DealMargin; interactive?: boolean; height?: number; /** The deal as it stands, drawn dashed under a what-if. */ ghost?: DealMargin | null }) {
   const [hover, setHover] = useState<number | null>(null);
   const rows = m.cash;
   const W = 640;
@@ -66,9 +66,10 @@ export function CashChart({ m, interactive = true, height = 240 }: { m: DealMarg
   const R = 12;
   const T = 16;
   const B = 24;
-  const last = rows[rows.length - 1]?.month ?? 1;
-  const lo = Math.min(0, ...rows.map((r) => r.cum));
-  const hi = Math.max(0, ...rows.map((r) => r.cum));
+  const g = ghost?.cash ?? [];
+  const last = Math.max(rows[rows.length - 1]?.month ?? 1, g[g.length - 1]?.month ?? 0);
+  const lo = Math.min(0, ...rows.map((r) => r.cum), ...g.map((r) => r.cum));
+  const hi = Math.max(0, ...rows.map((r) => r.cum), ...g.map((r) => r.cum));
   const step = niceStep(hi - lo || 1);
   const min = Math.floor(lo / step) * step;
   const max = Math.ceil(hi / step) * step || step;
@@ -77,6 +78,8 @@ export function CashChart({ m, interactive = true, height = 240 }: { m: DealMarg
   let d = `M${x(0)},${y(0)}`;
   rows.forEach((r, i) => (d += i ? ` H${x(r.month)} V${y(r.cum)}` : ` V${y(r.cum)}`));
   const area = `${d} H${x(last)} V${y(0)} Z`;
+  let gd = '';
+  g.forEach((r, i) => (gd += i ? ` H${x(r.month)} V${y(r.cum)}` : `M${x(0)},${y(0)} V${y(r.cum)}`));
   const ticks: number[] = [];
   for (let v = min; v <= max + 1e-6; v += step) ticks.push(v);
   const xStep = last > 48 ? 12 : 6;
@@ -109,6 +112,7 @@ export function CashChart({ m, interactive = true, height = 240 }: { m: DealMarg
         ))}
         <path d={area} fill={C.crit} opacity=".12" clipPath={`url(#${id}n)`} />
         <path d={area} fill={C.good} opacity=".14" clipPath={`url(#${id}p)`} />
+        {gd && <path d={gd} fill="none" stroke="#9AA3AE" strokeWidth="1.6" strokeDasharray="5 4" />}
         <path d={d} fill="none" stroke={C.crit} strokeWidth="2" clipPath={`url(#${id}n)`} />
         <path d={d} fill="none" stroke={C.good} strokeWidth="2" clipPath={`url(#${id}p)`} />
         {m.lowest.cash < 0 && (
@@ -125,6 +129,7 @@ export function CashChart({ m, interactive = true, height = 240 }: { m: DealMarg
             <circle cx={x(be)} cy={y(rows.find((r) => r.month === be)?.cum ?? 0)} r="4.5" fill={C.good} stroke="#fff" strokeWidth="2" />
             <text x={x(be) + 6} y={T + 10} fontSize="10.5" fontWeight="700" fill={C.ink}>
               Break-even · month {be}
+              {ghost && ghost.breakEvenMonth !== be ? ` (was ${ghost.breakEvenMonth ?? 'not in term'})` : ''}
             </text>
           </g>
         )}

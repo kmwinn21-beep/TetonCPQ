@@ -278,11 +278,12 @@ export function marginOf(deals: CommunityDeal[], k: Costs, basis: MarginBasis, e
 }
 
 /** The communities' deal figures from a quote draft (subscription: its price lines; purchase: the equipment pricing). */
-export function dealFigures(draft: QuoteDraft, book: PriceBook, basis: MarginBasis): { deals: CommunityDeal[]; excluded: string[] } {
+/** `termMonths`: the service term after the pilot (subscription), the standard term unless a what-if changes it. */
+export function dealFigures(draft: QuoteDraft, book: PriceBook, basis: MarginBasis, termMonths: number = POLICY.serviceTermMonths): { deals: CommunityDeal[]; excluded: string[] } {
   const inputs = toModelInputs(draft);
   const annual = annualForCase(inputs, inputs.roiCase);
   const ecallOn = draft.commercial.ecall !== 'none';
-  const lines: PriceLine[] = basis === 'subscription' ? buildPriceLines(draft, inputs, book) : [];
+  const lines: PriceLine[] = basis === 'subscription' ? buildPriceLines(draft, inputs, book, termMonths) : [];
   const capex = basis === 'purchase' ? computeCapex(draft) : null;
   const deals: CommunityDeal[] = [];
   const excluded: string[] = [];
@@ -307,7 +308,7 @@ export function dealFigures(draft: QuoteDraft, book: PriceBook, basis: MarginBas
       endMonth = s.firstPostPilotMonth + capex.ownershipMonths - 1;
       if (monthly) for (let m = s.firstPostPilotMonth; m <= endMonth; m++) revenueByMonth[m] = monthly;
     } else {
-      endMonth = s.firstPostPilotMonth + POLICY.serviceTermMonths - 1;
+      endMonth = s.firstPostPilotMonth + termMonths - 1;
       for (const l of lines.filter((x) => x.communityPosition === i)) {
         if (l.billing === 'one_time') oneTime += l.qty * l.unitNet;
         else for (let m = l.startMonth; m < l.startMonth + (l.termMonths ?? 0); m++) revenueByMonth[m] = (revenueByMonth[m] ?? 0) + l.qty * l.unitNet;

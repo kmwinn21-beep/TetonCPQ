@@ -23,6 +23,8 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       const v = url.searchParams.get(k);
       if (v) q.set(k, v);
     }
+    // A what-if from Sensitivity (c.<cost>=…, d.<deal input>=…): printed as an extra page.
+    for (const [k, v] of url.searchParams) if (/^[cd]\.[A-Za-z]{1,40}$/.test(k) && /^-?\d+(\.\d+)?$/.test(v)) q.set(k, v);
     browser = await launchBrowser();
     const page = await browser.newPage();
     const cookie = req.headers.get('cookie');
