@@ -1,0 +1,209 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Combined scope document</title>
+<style>
+  :root{--ink:#15181d;--muted:#6B7380;--soft:#8A919C;--line:#E5E1D8;--coral:#E8664A;--blue:#1F5FB5;--violet:#5B3FA8;--green:#1E7A4C}
+  body{margin:0;background:#D9D6D0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:12px}
+  .wrap{max-width:1180px;margin:0 auto;padding:26px 24px 50px}
+  .intro{max-width:920px;margin-bottom:18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#4E5562;margin:0;line-height:1.5}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#6B6458;margin:22px 0 8px}
+  .page{width:1100px;height:850px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.12);margin:0 auto 22px;position:relative;box-sizing:border-box;padding:40px 46px 34px;overflow:hidden}
+  .ph{display:flex;align-items:center;gap:10px;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:16px;font-size:11px;color:var(--muted)}
+  .ph b{color:var(--ink)} .ph .logo{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--ink);font-size:13px}
+  .ph .r{margin-left:auto}
+  .pf{position:absolute;left:46px;right:46px;bottom:16px;display:flex;justify-content:space-between;font-size:10px;color:var(--soft)}
+  .eyebrow{font-size:10px;font-weight:800;letter-spacing:2.4px;text-transform:uppercase;color:var(--coral)}
+  h2{font-size:26px;margin:4px 0 4px;letter-spacing:-.3px}
+  .sub{color:#4E5562;font-size:13px;margin:0 0 16px}
+  .stamp{position:absolute;top:84px;right:46px;border:1.5px solid #2F8F5B;border-radius:8px;padding:6px 10px 6px 30px;font-size:10px;color:#1E6B45;background:#fff;line-height:1.35}
+  .stamp:before{content:'✓';position:absolute;left:8px;top:8px;width:16px;height:16px;border-radius:99px;background:#2F8F5B;color:#fff;font-size:10px;text-align:center;line-height:16px}
+  .stamp.pending{border-color:#D9A441;color:#8A5A00}.stamp.pending:before{content:'!';background:#D9A441}
+  .cards{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:16px}
+  .cardx{border-radius:10px;padding:11px 13px;border:1px solid}
+  .cardx .k{font-size:8.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase}
+  .cardx .v{font-size:24px;font-weight:700;font-variant-numeric:tabular-nums;margin:2px 0}
+  .cardx .s{font-size:10px;color:#4E5562;line-height:1.35}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:8.5px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:6px 7px;border-bottom:1px solid var(--line)}
+  td{padding:7px;border-bottom:1px solid #F1EEE8;font-size:11.5px}
+  .r{text-align:right} tr.tot td{font-weight:700;border-top:1.5px solid var(--ink);border-bottom:0}
+  .pill{display:inline-block;border-radius:99px;padding:1px 7px;font-size:9.5px;font-weight:700;white-space:nowrap}
+  .ok{background:#E8F4EC;color:#1E6B45}.wait{background:#FBF0D9;color:#8A5A00}
+  .two{display:grid;grid-template-columns:1.25fr 1fr;gap:18px;margin-top:14px}
+  .box{border:1px solid var(--line);border-radius:10px;padding:11px 13px}
+  .box h4{margin:0 0 7px;font-size:9px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:var(--soft)}
+  .mix{display:flex;height:12px;border-radius:99px;overflow:hidden;margin:4px 0 7px}
+  .leg{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:10.5px;color:#4E5562}
+  .leg i{display:inline-block;width:9px;height:9px;border-radius:3px;margin-right:4px;vertical-align:-1px}
+  .toc td{padding:5px 7px;font-size:11px} .toc td:last-child{text-align:right;color:var(--muted)}
+  .open li{margin:0 0 4px;font-size:11px;line-height:1.4;color:#3A3F47}
+  .open{margin:0;padding-left:16px}
+  .divider{display:flex;align-items:baseline;gap:12px;margin-bottom:10px}
+  .divider .n{font-size:11px;font-weight:800;color:#fff;background:var(--ink);border-radius:6px;padding:3px 8px}
+  .planwrap{border:1px solid var(--line);border-radius:6px;height:560px;position:relative;background:#FDFCFA}
+  .legend{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;margin-top:10px;padding:9px 12px;border:1px solid var(--line);border-radius:8px;font-size:10.5px;color:#3A3F47}
+  .legend .b{display:inline-grid;place-items:center;width:17px;height:17px;border-radius:99px;color:#fff;font-size:7.5px;font-weight:800;margin-right:5px;vertical-align:-4px}
+  .legend .sq{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:3px;background:#0E7C86;color:#fff;font-size:7px;font-weight:800;margin-right:5px;vertical-align:-3px}
+  .legend .tot{margin-left:auto;font-weight:700}
+  .notes{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:12px}
+  .mini{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+  .mini .page{width:auto;height:auto;aspect-ratio:1100/850;padding:14px 16px;margin:0}
+  .mini .page *{font-size:8px}
+  .notes2{background:#fff;border-radius:12px;padding:16px 22px;border:1px solid var(--line);margin-top:8px}
+  .notes2 ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47;font-size:12.5px}
+</style></head><body><div class="wrap">
+<div class="intro">
+  <h1>Combined scope document · every community in one PDF</h1>
+  <p>Sample deal: ABC Senior Living, 3 communities (made-up). Landscape letter pages, the same look as today's single-community scope download. It leads with an executive summary, then each community in order: its scoped floor plan(s), then its summary page. Page footers number the whole document.</p>
+</div>
+
+<div class="lbl">Page 1 · Executive summary</div>
+<div class="page">
+  <div class="ph"><span class="logo">⬤ Teton</span><span>Scope of work</span><span class="r">ABC Senior Living · prepared Dec 2, 2026</span></div>
+  <div class="stamp pending"><b>2 of 3 communities approved</b><br>Maple Grove awaiting approval</div>
+  <div class="eyebrow">Executive summary</div>
+  <h2>ABC Senior Living · scope across 3 communities</h2>
+  <p class="sub">What we'll install, community by community, from the floor plans you shared. Every number below is counted from the tagged plans on the pages that follow.</p>
+  <div class="cards">
+    <div class="cardx" style="background:#F7F5F0;border-color:#E5E1D8"><div class="k" style="color:#6B6458">Communities</div><div class="v">3</div><div class="s">5 floor plans · 312 rooms tagged</div></div>
+    <div class="cardx" style="background:#F7F5F0;border-color:#E5E1D8"><div class="k" style="color:#6B6458">Residents</div><div class="v">286</div><div class="s">in 258 resident rooms (28 shared)</div></div>
+    <div class="cardx" style="background:#F4F0FC;border-color:#DDD3F3"><div class="k" style="color:var(--violet)">Edge units</div><div class="v">258</div><div class="s">one in each resident room</div></div>
+    <div class="cardx" style="background:#EEF4FD;border-color:#CFE0F7"><div class="k" style="color:var(--blue)">Sensors</div><div class="v">331</div><div class="s">286 included · 45 additional (incl. 9 contingency)</div></div>
+    <div class="cardx" style="background:#E9F6F6;border-color:#BFE3E5"><div class="k" style="color:#0E7C86">Common areas</div><div class="v">14</div><div class="s">dining, halls, lounges · 22 sensors</div></div>
+  </div>
+  <table>
+    <tr><th style="width:24%">Community</th><th>Plans</th><th class="r">Rooms</th><th class="r">Residents</th><th class="r">Edge units</th><th class="r">Sensors</th><th class="r">Common areas</th><th class="r">E-Call devices</th><th>Scope</th></tr>
+    <tr><td><b>1 · Oak Park</b><br><span style="color:var(--muted);font-size:10px">Assisted living + memory care</span></td><td>2 floors</td><td class="r">112</td><td class="r">124</td><td class="r">112</td><td class="r">146</td><td class="r">6</td><td class="r">236</td><td><span class="pill ok">Approved Nov 28 · J. Rivera</span></td></tr>
+    <tr><td><b>2 · Riverside</b><br><span style="color:var(--muted);font-size:10px">Assisted living</span></td><td>1 floor</td><td class="r">86</td><td class="r">92</td><td class="r">86</td><td class="r">104</td><td class="r">5</td><td class="r">178</td><td><span class="pill ok">Approved Dec 1 · J. Rivera</span></td></tr>
+    <tr><td><b>3 · Maple Grove</b><br><span style="color:var(--muted);font-size:10px">Memory care + skilled nursing</span></td><td>2 floors</td><td class="r">60</td><td class="r">70</td><td class="r">60</td><td class="r">81</td><td class="r">3</td><td class="r">130</td><td><span class="pill wait">Awaiting approval</span></td></tr>
+    <tr class="tot"><td>Total</td><td>5</td><td class="r">258</td><td class="r">286</td><td class="r">258</td><td class="r">331</td><td class="r">14</td><td class="r">544</td><td></td></tr>
+  </table>
+  <div class="two">
+    <div class="box">
+      <h4>Residents by care type</h4>
+      <div class="mix"><span style="width:64%;background:#3F7FD8"></span><span style="width:27%;background:#8C6BD9"></span><span style="width:9%;background:#E0904A"></span></div>
+      <div class="leg"><span><i style="background:#3F7FD8"></i>Assisted living 183</span><span><i style="background:#8C6BD9"></i>Memory care 77</span><span><i style="background:#E0904A"></i>Skilled nursing 26</span></div>
+      <h4 style="margin-top:12px">Open items before install</h4>
+      <ul class="open">
+        <li><b>Maple Grove:</b> scope awaiting approval; 4 rooms marked "verify on site" (second floor, east wing).</li>
+        <li><b>Oak Park:</b> courtyard lounge has no power at the ceiling; electrician to confirm.</li>
+        <li><b>Riverside:</b> 2 companion suites (rooms 118, 124) priced as shared rooms.</li>
+      </ul>
+    </div>
+    <div class="box">
+      <h4>Contents</h4>
+      <table class="toc">
+        <tr><td>Executive summary</td><td>1</td></tr>
+        <tr><td><b>1 · Oak Park</b> · Floor 1 plan</td><td>2</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Floor 2 plan</td><td>3</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Oak Park summary</td><td>4</td></tr>
+        <tr><td><b>2 · Riverside</b> · Main floor plan</td><td>5</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Riverside summary</td><td>6</td></tr>
+        <tr><td><b>3 · Maple Grove</b> · Floor 1 plan</td><td>7</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Floor 2 plan</td><td>8</td></tr>
+        <tr><td>&nbsp;&nbsp;&nbsp;&nbsp;Maple Grove summary</td><td>9</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="pf"><span>ABC Senior Living · Scope of work</span><span>Page 1 of 9</span></div>
+</div>
+
+<div class="lbl">Page 2 · Community 1, first floor plan (badges drawn on the plan, legend band underneath)</div>
+<div class="page">
+  <div class="ph"><span class="logo">⬤ Teton</span><span class="divider" style="margin:0"><span class="n">1 of 3</span><b>Oak Park</b> · Floor 1</span><span class="r">ABC Senior Living · Scope of work</span></div>
+  <div class="stamp" style="top:auto;bottom:44px;right:46px">Scoped and approved by J. Rivera<br>Nov 28, 2026</div>
+  <div class="planwrap"><svg id="plan1" width="100%" height="100%" viewBox="0 0 1006 560"></svg></div>
+  <div class="legend">
+    <span><span class="b" style="background:#3F7FD8">SA</span>Studio AL · 28</span>
+    <span><span class="b" style="background:#2BA36B">1A</span>One-bed AL · 14</span>
+    <span><span class="b" style="background:#8C6BD9">MC</span>Memory care · 12</span>
+    <span><span class="b" style="background:#D9579B">CS</span>Companion suite (2 residents) · 4</span>
+    <span><span class="sq">DN</span>Common area · 3</span>
+    <span><span class="b" style="background:#F2B233;width:9px;height:9px"></span>Has a note</span>
+    <span class="tot">This floor: 58 rooms · 62 residents · 75 sensors</span>
+  </div>
+  <div class="pf"><span>1 · Oak Park · Floor 1</span><span>Page 2 of 9</span></div>
+</div>
+
+<div class="lbl">Page 4 · Community 1 summary (today's summary page, now per community)</div>
+<div class="page">
+  <div class="ph"><span class="logo">⬤ Teton</span><span class="divider" style="margin:0"><span class="n">1 of 3</span><b>Oak Park</b> · Summary</span><span class="r">ABC Senior Living · Scope of work</span></div>
+  <div class="stamp">Scoped and approved by J. Rivera<br>Nov 28, 2026</div>
+  <div class="eyebrow">Community 1 of 3</div>
+  <h2>Oak Park · scope summary</h2>
+  <p class="sub">2 floor plans · assisted living and memory care</p>
+  <div class="cards" style="grid-template-columns:repeat(4,1fr)">
+    <div class="cardx" style="background:#EEF4FD;border-color:#CFE0F7"><div class="k" style="color:var(--blue)">Sensors</div><div class="v">146</div><div class="s">22 additional · 124 included (one per resident)<br>Additional includes 4 contingency (3%)</div></div>
+    <div class="cardx" style="background:#F4F0FC;border-color:#DDD3F3"><div class="k" style="color:var(--violet)">Edge units</div><div class="v">112</div><div class="s">One in each of 112 resident rooms</div></div>
+    <div class="cardx" style="background:#FDF1F7;border-color:#F3D0E2"><div class="k" style="color:#B23A7D">E-Call devices</div><div class="v">236</div><div class="s">124 pendants · 112 wall buttons</div></div>
+    <div class="cardx" style="background:#E9F6F6;border-color:#BFE3E5"><div class="k" style="color:#0E7C86">Common areas</div><div class="v">6</div><div class="s">10 sensors · dining, 2 lounges, 3 halls</div></div>
+  </div>
+  <table>
+    <tr><th>Room type</th><th>Care</th><th class="r">Floor 1</th><th class="r">Floor 2</th><th class="r">All plans</th><th class="r">Residents</th><th class="r">Edge units</th><th class="r">Included</th><th class="r">Additional</th><th class="r">Total sensors</th></tr>
+    <tr><td><span class="legend" style="all:unset"><span class="b" style="display:inline-grid;place-items:center;width:17px;height:17px;border-radius:99px;background:#3F7FD8;color:#fff;font-size:7.5px;font-weight:800;margin-right:6px">SA</span></span>Studio AL</td><td>Assisted living</td><td class="r">28</td><td class="r">30</td><td class="r">58</td><td class="r">58</td><td class="r">58</td><td class="r">58</td><td class="r">6</td><td class="r">64</td></tr>
+    <tr><td><span class="b" style="display:inline-grid;place-items:center;width:17px;height:17px;border-radius:99px;background:#2BA36B;color:#fff;font-size:7.5px;font-weight:800;margin-right:6px">1A</span>One-bed AL</td><td>Assisted living</td><td class="r">14</td><td class="r">12</td><td class="r">26</td><td class="r">26</td><td class="r">26</td><td class="r">26</td><td class="r">8</td><td class="r">34</td></tr>
+    <tr><td><span class="b" style="display:inline-grid;place-items:center;width:17px;height:17px;border-radius:99px;background:#8C6BD9;color:#fff;font-size:7.5px;font-weight:800;margin-right:6px">MC</span>Memory care</td><td>Memory care</td><td class="r">12</td><td class="r">8</td><td class="r">20</td><td class="r">20</td><td class="r">20</td><td class="r">20</td><td class="r">2</td><td class="r">22</td></tr>
+    <tr><td><span class="b" style="display:inline-grid;place-items:center;width:17px;height:17px;border-radius:99px;background:#D9579B;color:#fff;font-size:7.5px;font-weight:800;margin-right:6px">CS</span>Companion suite</td><td>Memory care</td><td class="r">4</td><td class="r">4</td><td class="r">8</td><td class="r">20</td><td class="r">8</td><td class="r">20</td><td class="r">2</td><td class="r">22</td></tr>
+    <tr><td style="padding-left:30px;color:var(--muted)">Contingency (3%)</td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td class="r">4</td><td class="r">4</td></tr>
+    <tr class="tot"><td>Total</td><td></td><td class="r">58</td><td class="r">54</td><td class="r">112</td><td class="r">124</td><td class="r">112</td><td class="r">124</td><td class="r">22</td><td class="r">146</td></tr>
+  </table>
+  <div class="notes">
+    <div class="box"><h4>Common areas</h4>
+      <table><tr><th>Area</th><th>Floor</th><th class="r">Sensors</th><th class="r">E-Call</th></tr>
+      <tr><td>DN · Main dining</td><td>1</td><td class="r">3</td><td class="r">1</td></tr><tr><td>LG · Courtyard lounge</td><td>1</td><td class="r">2</td><td class="r">1</td></tr><tr><td>HL · East hall</td><td>1</td><td class="r">1</td><td class="r">—</td></tr><tr><td>LG · Library · HL · 2 halls</td><td>2</td><td class="r">4</td><td class="r">1</td></tr></table></div>
+    <div class="box"><h4>Notes on this community</h4>
+      <ul class="open"><li><b>Courtyard lounge (Floor 1):</b> no power at the ceiling; electrician to confirm. — K. Winn</li><li><b>Room 214:</b> converting to a companion suite in Q1; scoped as 2 residents. — J. Rivera</li><li><b>Memory care wing:</b> install during day shift only.</li></ul></div>
+  </div>
+  <div class="pf"><span>1 · Oak Park · Summary</span><span>Page 4 of 9</span></div>
+</div>
+
+<div class="lbl">Pages 5–9 · the same pattern for each community (thumbnails)</div>
+<div class="mini">
+  <div class="page"><div class="ph"><b>2 · Riverside</b> · Main floor</div><div class="planwrap" style="height:70%"><svg class="thumb" data-seed="7" width="100%" height="100%" viewBox="0 0 1006 560"></svg></div><div class="pf" style="left:16px;right:16px;bottom:6px"><span>Riverside · Main floor</span><span>5 of 9</span></div></div>
+  <div class="page"><div class="ph"><b>2 · Riverside</b> · Summary</div><div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin-bottom:6px"><div style="background:#EEF4FD;height:34px;border-radius:4px"></div><div style="background:#F4F0FC;height:34px;border-radius:4px"></div><div style="background:#FDF1F7;height:34px;border-radius:4px"></div><div style="background:#E9F6F6;height:34px;border-radius:4px"></div></div><div style="height:6px;background:#EEE;margin:4px 0"></div><div style="height:6px;background:#F4F4F4;margin:4px 0"></div><div style="height:6px;background:#EEE;margin:4px 0"></div><div style="height:6px;background:#F4F4F4;margin:4px 0"></div><div class="pf" style="left:16px;right:16px;bottom:6px"><span>Riverside · Summary</span><span>6 of 9</span></div></div>
+  <div class="page"><div class="ph"><b>3 · Maple Grove</b> · Floor 1 <span class="pill wait" style="margin-left:auto">Awaiting approval</span></div><div class="planwrap" style="height:70%"><svg class="thumb" data-seed="3" width="100%" height="100%" viewBox="0 0 1006 560"></svg></div><div class="pf" style="left:16px;right:16px;bottom:6px"><span>Maple Grove · Floor 1</span><span>7 of 9</span></div></div>
+</div>
+
+<div class="lbl">Notes</div>
+<div class="notes2"><ol>
+  <li><b>Where it's made:</b> a "Download all communities" button next to today's per-plan download (Floor Plans panel and Scope Mode), plus the deal room, so the prospect can grab it too. It builds from the same tagged plans, with no re-entry.</li>
+  <li><b>Executive summary:</b> totals across communities, one row per community with its approval status, the care-type mix, open items (verify-on-site rooms, notes marked important), and a contents list with page numbers.</li>
+  <li><b>Per community:</b> each floor plan page, exactly as today's download (badges, common-area markers, note dots, legend band), then that community's summary page. Communities with several plans get a column per floor in the room-type table.</li>
+  <li><b>Approval:</b> each page carries its own community's stamp. If some communities aren't approved yet, the cover says so ("2 of 3 approved") and those pages show "Awaiting approval" instead of a stamp.</li>
+  <li><b>Choices when downloading:</b> which communities to include and in what order (default: deal order), and whether to include notes. Communities with no scoped plan are listed on the summary as "Not scoped yet" instead of being left out silently.</li>
+</ol></div>
+</div>
+<script>
+// A made-up floor plan: corridors with rooms on both sides, badges by room type, a few common-area squares.
+const TYPES=[['SA','#3F7FD8'],['1A','#2BA36B'],['MC','#8C6BD9'],['CS','#D9579B']];
+function plan(svg,seed,big){
+  let s=seed; const rnd=()=>{s=(s*9301+49297)%233280;return s/233280;};
+  const ns='http://www.w3.org/2000/svg', add=(t,a,txt)=>{const e=document.createElementNS(ns,t);for(const k in a)e.setAttribute(k,a[k]);if(txt)e.textContent=txt;svg.appendChild(e);return e;};
+  add('rect',{x:20,y:20,width:966,height:520,fill:'none',stroke:'#9AA0A8','stroke-width':3});
+  const wings=[{x:40,y:40,w:440,h:200},{x:526,y:40,w:440,h:200},{x:40,y:320,w:440,h:200},{x:526,y:320,w:440,h:200}];
+  add('rect',{x:20,y:252,width:966,height:56,fill:'#F1EFEA',stroke:'none'});
+  add('rect',{x:470,y:20,width:66,height:520,fill:'#F1EFEA',stroke:'none'});
+  let n=101;
+  for(const wg of wings){
+    const cols=8, rw=wg.w/cols, rh=wg.h/2-14;
+    for(let r=0;r<2;r++)for(let c=0;c<cols;c++){
+      const x=wg.x+c*rw, y=wg.y+r*(rh+28);
+      add('rect',{x,y,width:rw-3,height:rh,fill:'#fff',stroke:'#B8BDC4','stroke-width':1.2});
+      add('text',{x:x+5,y:y+13,'font-size':9,fill:'#9AA0A8','font-family':'Inter'},String(n++));
+      if(rnd()<0.08) continue;
+      const t=TYPES[rnd()<0.5?0:rnd()<0.5?1:rnd()<0.6?2:3];
+      const cx=x+rw/2, cy=y+rh/2+4, rad=big?15:16;
+      add('circle',{cx,cy,r:rad,fill:t[1]});
+      add('text',{x:cx,y:cy+4,'font-size':10,'font-weight':800,fill:'#fff','text-anchor':'middle','font-family':'Inter'},t[0]);
+      if(rnd()<0.05) add('circle',{cx:cx+rad-2,cy:cy-rad+2,r:5,fill:'#F2B233',stroke:'#fff','stroke-width':1.5});
+    }
+    add('rect',{x:wg.x,y:wg.y+wg.h/2-14+2,width:wg.w-3,height:24,fill:'#F7F6F2'});
+  }
+  for(const [x,y,l] of [[503,140,'DN'],[503,420,'LG'],[250,280,'HL']]){
+    add('rect',{x:x-14,y:y-14,width:28,height:28,rx:4,fill:'#0E7C86'});
+    add('text',{x,y:y+4,'font-size':10,'font-weight':800,fill:'#fff','text-anchor':'middle','font-family':'Inter'},l);
+  }
+}
+plan(document.getElementById('plan1'),11,true);
+document.querySelectorAll('svg.thumb').forEach((s)=>plan(s,Number(s.dataset.seed),false));
+</script>
+</body></html>
