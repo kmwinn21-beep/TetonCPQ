@@ -37,13 +37,23 @@ describe('combined scope document', () => {
       stamp: { approvedAt: '2026-11-28 15:00:00', approvedBy: 'Sam Rivera' },
     });
     const doc = await PDFDocument.load(await blob.arrayBuffer());
-    // 1 summary + Oak Park (2 + 1 plan pages, 1 summary) + Riverside (1 plan page, 1 summary).
+    // 1 executive summary + Oak Park (summary, then 2 + 1 plan pages) + Riverside (summary, then 1 plan page).
     expect(doc.getPageCount()).toBe(7);
     const [w, h] = [doc.getPage(0).getWidth(), doc.getPage(0).getHeight()];
     expect(w).toBeGreaterThan(h);
-    // Each community's summary page is letter, portrait.
-    expect([doc.getPage(4).getWidth(), doc.getPage(4).getHeight()]).toEqual([612, 792]);
-    expect([doc.getPage(6).getWidth(), doc.getPage(6).getHeight()]).toEqual([612, 792]);
+    // Each community's summary page (letter, portrait) comes before its plans.
+    expect([doc.getPage(1).getWidth(), doc.getPage(1).getHeight()]).toEqual([612, 792]);
+    expect([doc.getPage(5).getWidth(), doc.getPage(5).getHeight()]).toEqual([612, 792]);
+    expect(doc.getPage(2).getWidth()).toBe(800);
+  });
+
+  it('continues the executive summary on more pages for long deals', async () => {
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => (await planPdf(1)).slice().buffer }));
+    const many = Array.from({ length: 20 }, (_, k) => community(`C${k}`, [k + 1], { al: 10 }));
+    const doc = await PDFDocument.load(await (await scopeBookPdf({ dealName: 'Big SL', communities: many, careCols: [{ key: 'al', label: 'AL', name: 'Assisted living' }], stamp: null })).arrayBuffer());
+    // 2 summary pages (12 + 8 rows), then 20 × (summary + 1 plan page).
+    expect(doc.getPageCount()).toBe(42);
+    expect(doc.getPage(1).getWidth()).toBe(792);
   });
 
   it('works before approval and with no rooms tagged', async () => {
