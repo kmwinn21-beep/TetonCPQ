@@ -5,6 +5,9 @@
 
 import { fill, type EmailText } from './registry';
 
+/** The label above the heading: the template's wording (with placeholders), else the email's own. */
+export const eyebrowOf = (t: EmailText | undefined, vars: Record<string, string | null | undefined>, fallback: string) => (t?.eyebrow ? fill(t.eyebrow, vars).trim() : '') || fallback;
+
 export const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
 /** {placeholders} in admin wording, HTML-escaped for the footer. */
 const fillHtml = (s: string | undefined, v: Record<string, string | null | undefined>) => esc(fill(s, v));
@@ -135,7 +138,7 @@ export function shareEmail(i: ShareEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `${lede} Open it to read and comment.`,
-    eyebrow: 'Proposal',
+    eyebrow: eyebrowOf(i.t, v, 'Proposal'),
     heading: i.t?.heading ? fill(i.t.heading, v) : `${i.repName} shared a proposal with you`,
     lede,
     body,
@@ -208,7 +211,7 @@ export function roomEmail(i: RoomEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
-    eyebrow: 'Deal room',
+    eyebrow: eyebrowOf(i.t, v, 'Collaboration Room'),
     heading,
     lede,
     body,
@@ -291,7 +294,7 @@ export function commentEmail(i: CommentEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: i.items[0]?.messages[0]?.body.slice(0, 120) ?? lede,
-    eyebrow: replies ? 'New reply' : 'New comment',
+    eyebrow: eyebrowOf(i.t, v, replies ? 'New reply' : 'New comment'),
     heading,
     lede,
     body,
@@ -319,7 +322,7 @@ export function codeEmail(i: { baseUrl: string; first: string | null; code: stri
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `Your code is ${i.code}. It works for 10 minutes.`,
-    eyebrow: 'Your code',
+    eyebrow: eyebrowOf(i.t, v, 'Your code'),
     heading: i.code.split('').join(' '),
     lede,
     body: box(`<div style="font:400 13.5px/1.55 ${FONT};color:${C.body}">Enter it on the page you just came from. It works for 10 minutes.<br>If you didn’t ask for it, you can ignore this email.</div>`, 14),
@@ -590,7 +593,7 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
-    eyebrow: `Agreement · ${i.dealName}`,
+    eyebrow: eyebrowOf(i.t, tv, `Agreement · ${i.dealName}`),
     heading,
     lede,
     body: table + noteHtml,

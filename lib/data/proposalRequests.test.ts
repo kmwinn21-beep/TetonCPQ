@@ -81,6 +81,9 @@ describe('deal room only links', () => {
     const custom = roomEmail({ ...base, t: { card: '{deal} workspace' } });
     expect(custom.html).toContain('ABC workspace');
     expect(custom.text).toContain('ABC workspace (1 resource · 2 people from Teton)');
+    // The label above the heading: "Collaboration Room" by default, and the template can change it.
+    expect(e.html).toContain('>Collaboration Room</td>');
+    expect(roomEmail({ ...base, t: { eyebrow: '{deal} room' } }).html).toContain('>ABC room</td>');
   });
 });
 
