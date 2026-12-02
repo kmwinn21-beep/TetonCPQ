@@ -6,7 +6,7 @@
  * over the products table) and Scope (the summary and whether it's certified). Under them, a thin stage row with the
  * next step; Details opens the full stage stepper.
  */
-import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import type { PriceBook } from '@/lib/pricing/catalog';
@@ -30,20 +30,26 @@ const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigit
 const short = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd0(n));
 const initials = (s: string) => s.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '—';
 
-/** The three cards open and close together (open on each visit). */
-const CardsOpen = createContext<{ open: boolean; toggle: () => void }>({ open: true, toggle: () => {} });
+type CardId = 'details' | 'products' | 'scope';
+/**
+ * Desktop: the three cards open and close together (open on each visit). Phone: stacked, each opens on its own,
+ * all closed on each visit (nothing remembered).
+ */
+const CardsOpen = createContext<{ isOpen: (id: CardId) => boolean; toggle: (id: CardId) => void; phone: boolean }>({ isOpen: () => true, toggle: () => {}, phone: false });
 
-/** The chevron at the right of each card's title row: opens or closes all three. */
-function CardsToggle() {
-  const { open, toggle } = useContext(CardsOpen);
+/** The chevron at the right of each card's title row (desktop: all three; phone: this card). */
+function CardsToggle({ id }: { id: CardId }) {
+  const { isOpen, toggle, phone } = useContext(CardsOpen);
+  const open = isOpen(id);
+  const what = phone ? 'this card' : 'the deal cards';
   return (
     <button
       type="button"
-      onClick={toggle}
+      onClick={() => toggle(id)}
       aria-expanded={open}
-      aria-label={open ? 'Collapse the deal cards' : 'Expand the deal cards'}
-      title={open ? 'Collapse the cards' : 'Expand the cards'}
-      className="-mr-1 grid h-6 w-6 flex-none place-items-center rounded-md text-[#8A919C] hover:bg-[#F1EEE8] hover:text-teton-ink"
+      aria-label={open ? `Collapse ${what}` : `Expand ${what}`}
+      title={open ? `Collapse ${what}` : `Expand ${what}`}
+      className="-mr-1 grid h-6 w-6 flex-none place-items-center rounded-md text-[#8A919C] hover:bg-[#F1EEE8] hover:text-teton-ink max-md:-my-1.5 max-md:h-9 max-md:w-9"
     >
       <svg className={`h-3.5 w-3.5 transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
         <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
@@ -52,20 +58,22 @@ function CardsToggle() {
   );
 }
 
-/** A card's contents under its title row. */
-function CardBody({ children }: { children: React.ReactNode }) {
-  const { open } = useContext(CardsOpen);
+/** A card's contents under its title row. (On a phone they stay hidden until the page knows it's a phone, so the cards never flash open.) */
+function CardBody({ id, children }: { id: CardId; children: React.ReactNode }) {
+  const { isOpen } = useContext(CardsOpen);
   return (
-    <Collapse open={open} className="flex-1">
-      <div className="flex h-full flex-col">{children}</div>
-    </Collapse>
+    <div className="flex flex-1 flex-col max-md:hidden max-md:group-data-[ready]/hc:flex">
+      <Collapse open={isOpen(id)} className="flex-1">
+        <div className="flex h-full flex-col">{children}</div>
+      </Collapse>
+    </div>
   );
 }
 
 const card = 'flex min-w-0 flex-col rounded-2xl border border-[#ECE8DF] bg-white px-4 py-3.5 transition-shadow duration-200 hover:shadow-[0_6px_18px_rgba(21,24,29,.07)] motion-reduce:transition-none';
 const eyebrow = 'flex items-center gap-2 text-[10.5px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
 const icon = 'grid h-6 w-6 place-items-center rounded-lg text-[12px] tracking-normal';
-const linkBtn = 'ml-auto text-[11.5px] font-semibold normal-case tracking-normal text-[#2F78C8] hover:underline';
+const linkBtn = 'ml-auto whitespace-nowrap text-[11.5px] font-semibold normal-case tracking-normal text-[#2F78C8] hover:underline';
 const pill = 'inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] font-bold';
 
 /** The deal details (from the Deal panel's API), kept up to date when the panel saves. */
@@ -113,9 +121,9 @@ function DealDetailsCard({ quoteId, name, tiles }: { quoteId: number; name: stri
           </button>
         )}
         {!acc.inputs && <span className="ml-auto" />}
-        <CardsToggle />
+        <CardsToggle id="details" />
       </div>
-      <CardBody>
+      <CardBody id="details">
       <div className="mt-2.5 flex items-center gap-3">
         <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-[#E9F0FC] text-[14px] font-extrabold text-[#24589A]" aria-hidden="true">{initials(name)}</span>
         <div className="min-w-0">
@@ -215,13 +223,13 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
   return (
     <section className={card} aria-label="Products on this proposal">
       <div className={eyebrow}>
-        <span className={`${icon} bg-[#EFEAFC] text-[#6E5BD0]`} aria-hidden="true">▦</span>Products on this proposal
+        <span className={`${icon} bg-[#EFEAFC] text-[#6E5BD0]`} aria-hidden="true">▦</span>Products<span className="max-sm:hidden">&nbsp;on this proposal</span>
         <button type="button" className={linkBtn} onClick={onPricing}>
           Pricing →
         </button>
-        <CardsToggle />
+        <CardsToggle id="products" />
       </div>
-      <CardBody>
+      <CardBody id="products">
       {f ? (
         <>
           <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -308,9 +316,9 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
         <button type="button" className={linkBtn} onClick={openScope}>
           Floor plans →
         </button>
-        <CardsToggle />
+        <CardsToggle id="scope" />
       </div>
-      <CardBody>
+      <CardBody id="scope">
       {!started ? (
         <div className="mt-2.5 flex flex-1 flex-col items-center justify-center gap-1.5 rounded-xl border-[1.5px] border-dashed border-[#E4C98F] bg-[repeating-linear-gradient(135deg,#FFFBF2_0_10px,#FFF7E8_10px_20px)] px-3.5 py-4 text-center text-[12.5px] text-[#7A4B00]">
           <span className="grid h-9 w-9 place-items-center rounded-xl border border-[#F3DFB3] bg-white text-[17px]" aria-hidden="true">🗺</span>
@@ -440,19 +448,36 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
 }
 
 export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, tiles }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; tiles: React.ReactNode }) {
-  // Not remembered: every visit to the deal page starts with the cards open.
+  // Not remembered: every visit starts with the cards open on a desktop, and all closed on a phone.
   const [open, setOpen] = useState(true);
-  const ctx = useMemo(() => ({ open, toggle: () => setOpen(!open) }), [open, setOpen]);
+  const [phone, setPhone] = useState(false);
+  const [ready, setReady] = useState(false);
+  const [phoneOpen, setPhoneOpen] = useState<CardId[]>([]);
+  useLayoutEffect(() => {
+    const mq = window.matchMedia('(max-width: 767px)');
+    const on = () => setPhone(mq.matches);
+    on();
+    setReady(true);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  const ctx = useMemo(
+    () => ({
+      phone,
+      isOpen: (id: CardId) => (phone ? phoneOpen.includes(id) : open),
+      toggle: (id: CardId) => (phone ? setPhoneOpen((xs) => (xs.includes(id) ? xs.filter((x) => x !== id) : [...xs, id])) : setOpen((o) => !o)),
+    }),
+    [phone, phoneOpen, open],
+  );
   // Picking an input tab closes the cards, to give the inputs room.
   useEffect(() => {
-    if (!open) return;
-    const close = () => setOpen(false);
+    const close = () => (setOpen(false), setPhoneOpen([]));
     window.addEventListener(DEAL_TAB_PICKED, close);
     return () => window.removeEventListener(DEAL_TAB_PICKED, close);
-  }, [open, setOpen]);
+  }, []);
   return (
     <CardsOpen.Provider value={ctx}>
-    <div className="grid gap-3 max-md:-mx-4 max-md:flex max-md:items-start max-md:snap-x max-md:snap-mandatory max-md:overflow-x-auto max-md:px-4 max-md:pb-1 max-md:[scrollbar-width:none] max-md:[&>section]:w-[88%] max-md:[&>section]:flex-none max-md:[&>section]:snap-start md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
+    <div data-ready={ready ? '' : undefined} className="group/hc grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
       <DealDetailsCard quoteId={quoteId} name={name} tiles={tiles} />
       <ProductsCard draft={draft} book={book} onPricing={onPricing} />
       <ScopeCard draft={draft} stage={stage} canApprove={canApprove} onApprove={onApprove} />
