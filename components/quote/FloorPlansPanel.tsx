@@ -6,10 +6,13 @@
  * file). Collapsed to start. Plans are removed from the community details panel, not here.
  */
 import { useRef, useState } from 'react';
-import { useWatch } from 'react-hook-form';
+import { useFormContext, useWatch } from 'react-hook-form';
 import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { normalizeRoomTypes } from '@/lib/quote/roomTypes';
+import { caSensorScope, CARE_SHORT, devicesLabel, normalizeAllowance, normalizeCommonAreas, normalizeRoomTypes, type CareProducts } from '@/lib/quote/roomTypes';
+import { productsOf } from '@/lib/quote/draft';
+import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
+import { useScopeApproval } from './ScopeApproval';
 import { count } from '@/lib/format';
 import { useFloorPlans, type FloorPlanItem } from './FloorPlans';
 import { useAccess } from './AccessContext';
@@ -23,6 +26,9 @@ export function FloorPlansPanel() {
   const acc = useAccess();
   const communities = (useWatch<QuoteDraft>({ name: 'communities' }) as QuoteDraft['communities'] | undefined) ?? [];
   const [open, setOpen] = useState(false);
+  const [exporting, setExporting] = useState<string | null>(null);
+  const { getValues } = useFormContext<QuoteDraft>();
+  const approval = useScopeApproval()?.approval ?? null;
   usePanelOpener('floor-plans', setOpen);
   if (!fp || !communities.length) return null;
   const canUpload = acc.inputs || acc.scope;
@@ -32,6 +38,59 @@ export function FloorPlansPanel() {
   const tagged = new Map<number, number>();
   for (const c of communities) for (const t of normalizeRoomTypes(c.roomTypes)) for (const m of t.marks ?? []) tagged.set(m.plan, (tagged.get(m.plan) ?? 0) + 1);
   const totalTagged = fp.plans.reduce((s, p) => s + (tagged.get(p.id) ?? 0), 0);
+  // Every community with a floor plan, in deal order, in one PDF: an executive summary, then each community's plans and summary.
+  const downloadAll = async () => {
+    setExporting('Preparing…');
+    try {
+      const draft = getValues();
+      const ecallOn = draft.commercial.ecall !== 'none';
+      const scope = scopeByCommunity(draft);
+      const rowOf = new Map(scope.rows.map((r) => [r.id, r]));
+      const communities = draft.communities
+        .map((c, i) => ({ c, i, plans: fp.plans.filter((p) => p.communityId === c.id) }))
+        .filter((x) => x.plans.length)
+        .map(({ c, i, plans }) => {
+          const p = productsOf(c);
+          const products = (ecallOn ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...v, ecall: false }]))) as CareProducts;
+          const areas = normalizeCommonAreas(c.commonAreas);
+          const r = rowOf.get(c.id);
+          return {
+            name: c.name || `Community ${i + 1}`,
+            plans: plans.map((pl) => ({ id: pl.id, name: pl.name, mime: pl.mime, url: `/api/quotes/${fp.quoteId}/floorplans/${pl.id}` })),
+            types: normalizeRoomTypes(c.roomTypes),
+            products,
+            areas,
+            devices: ecallOn && (['il', 'al', 'mc', 'snf'] as const).some((k) => products[k].ecall) ? devicesLabel(draft.commercial.ecall).toLowerCase() : null,
+            allowancePct: normalizeAllowance(c.sensorAllowancePct),
+            row: {
+              rooms: r?.totalUnits ?? 0,
+              residents: r?.beds ?? 0,
+              edge: r?.edge ?? null,
+              sensors: r?.sensors?.total ?? null,
+              included: r?.sensors?.included ?? null,
+              additional: r?.sensors ? r.sensors.additional + r.sensors.commonArea : null,
+              commonAreas: areas.filter((x) => x.count > 0).reduce((t, x) => t + x.count, 0),
+              commonAreaSensors: caSensorScope(c).total,
+              devices: r?.devices ?? null,
+              care: r?.units ?? {},
+            },
+          };
+        });
+      const careCols = scope.careCols.map((x) => ({ ...x, name: (CARE_SHORT as Record<string, string>)[x.key] ?? x.label }));
+      const { scopeBookPdf } = await import('@/lib/client/scopeBook');
+      const blob = await scopeBookPdf({ dealName: draft.customerName || 'Deal', communities, careCols, stamp: approval }, (t) => setExporting(`Preparing ${t}`));
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = `${(draft.customerName || 'Deal').replace(/[\\/:*?"<>|]+/g, '')} - scope, all communities.pdf`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(link.href), 4000);
+      setExporting(null);
+    } catch (e) {
+      setExporting(e instanceof Error ? `Couldn't make the PDF: ${e.message}` : "Couldn't make the PDF");
+    }
+  };
   return (
     <section className="card" aria-label="Floor plans" id={panelElId('floor-plans')}>
       <button type="button" className="w-full flex items-center gap-2 text-left" aria-expanded={open} aria-controls="floor-plans-panel" onClick={() => setOpen((o) => !o)}>
@@ -50,9 +109,16 @@ export function FloorPlansPanel() {
           ))}
         </ul>
         {fp.plans.length > 0 && (
-          <p className="mt-1 pt-2.5 border-t border-teton-off-white text-xs text-teton-ui-gray">
-            {count(totalTagged)} room{totalTagged === 1 ? '' : 's'} tagged across {fp.plans.length} plan{fp.plans.length === 1 ? '' : 's'}
-          </p>
+          <div className="mt-1 pt-2.5 border-t border-teton-off-white">
+            <p className="text-xs text-teton-ui-gray">
+              {count(totalTagged)} room{totalTagged === 1 ? '' : 's'} tagged across {fp.plans.length} plan{fp.plans.length === 1 ? '' : 's'}
+            </p>
+            <button type="button" className="btn-secondary mt-2 w-full py-1.5 text-xs inline-flex items-center justify-center gap-2 disabled:opacity-60" disabled={!!exporting && !exporting.startsWith('Couldn')} onClick={() => void downloadAll()}>
+              {exporting && !exporting.startsWith('Couldn') && <span className="h-3 w-3 rounded-full border-2 border-current border-t-transparent animate-spin motion-reduce:animate-none" aria-hidden="true" />}
+              {exporting && !exporting.startsWith('Couldn') ? 'Preparing…' : 'Download all communities (PDF)'}
+            </button>
+            {exporting && <p className={`mt-1 text-[11px] ${exporting.startsWith('Couldn') ? 'text-[#B4442C]' : 'text-teton-ui-gray'}`} role="status">{exporting}</p>}
+          </div>
         )}
       </SheetOrCollapse>
     </section>
