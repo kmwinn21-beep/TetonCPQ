@@ -4,7 +4,7 @@
  * Pieces of the internal deal margin, shared by the results page section and the 2-page PDF report: number formats,
  * the charts (cash curve, cost stack, pilot-exit waterfall, sensitivity tornado, bar rows) and the "Reading it" notes.
  */
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { COST_DEF, COST_KEYS, formatCost, type CostInputs, type CostKey } from '@/lib/margin/costBook';
 import type { CommunityMargin, DealMargin } from '@/lib/margin/dealMargin';
 
@@ -83,7 +83,8 @@ export function CashChart({ m, interactive = true, height = 240, ghost }: { m: D
   const ticks: number[] = [];
   for (let v = min; v <= max + 1e-6; v += step) ticks.push(v);
   const xStep = last > 48 ? 12 : 6;
-  const id = `c${Math.round(Math.abs(lo) + hi) % 100000}`;
+  // Unique per chart: two charts on one page (the PDF's pages 1 and 3) must not share clip paths.
+  const id = `c${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const be = m.breakEvenMonth;
   const h = hover != null ? rows.find((r) => r.month === hover) : null;
   return (
@@ -339,3 +340,86 @@ export function readingOf(m: DealMargin, inputs: CostInputs): Reading[] {
 }
 
 export const inputLine = (inputs: CostInputs, k: CostKey) => `${formatCost(k, inputs[k].value)} ${COST_DEF[k].kind === 'months' ? '' : COST_DEF[k].unit.replace(/^per /, '/ ')}`.trim();
+
+/** The core figures a what-if is compared on: [label, value, format, a higher value is better for Teton]. */
+function coreMetrics(m: DealMargin): Array<{ label: string; v: number | null; f: (n: number) => string; up: boolean }> {
+  const t = m.total;
+  return [
+    { label: `Margin over ${m.hasPilot ? 'the pilot and term' : 'the term'}`, v: t.margin, f: money, up: true },
+    { label: 'Time to recoup', v: t.recoup, f: (n) => mo(n), up: false },
+    { label: 'Contribution per month', v: t.contribution, f: usd, up: true },
+    { label: 'Cost to deliver', v: t.upfront, f: money, up: false },
+    ...(t.exit ? [{ label: 'If pilot communities end', v: t.exit.net, f: money, up: true }] : []),
+    { label: 'Net upfront investment', v: t.netUpfront, f: money, up: false },
+    { label: 'Cash break-even', v: m.breakEvenMonth, f: (n: number) => `Month ${n}`, up: false },
+  ];
+}
+
+/**
+ * What moved, and by how much: each core figure's change against the deal as it stands, as a share of where it was,
+ * sorted by size. Bars to the left are added downside for Teton, to the right added upside. The pill is the figure's
+ * own change (a longer time to recoup reads +14%, in red).
+ */
+export function WhatMoved({ was, now, compact = false }: { was: DealMargin; now: DealMargin; compact?: boolean }) {
+  const a = coreMetrics(was);
+  const b = coreMetrics(now);
+  const rows = a
+    .map((x, i) => {
+      const y = b.find((z) => z.label === x.label) ?? b[i];
+      const av = x.v;
+      const bv = y?.v ?? null;
+      const d = av != null && bv != null ? bv - av : null;
+      const raw = d != null && av ? d / Math.abs(av) : d ? (d > 0 ? 1 : -1) : 0;
+      const same = d == null ? av === bv : Math.abs(d) < 1e-6;
+      const better = d != null && (d > 0) === x.up;
+      // "Never" recouping or no break-even in the term: the worst case.
+      const lost = av != null && bv == null;
+      const gained = av == null && bv != null;
+      const score = same ? 0 : lost ? -1 : gained ? 1 : (better ? 1 : -1) * Math.abs(raw);
+      return { label: x.label, av, bv, f: x.f, raw, same, score, lost, gained };
+    })
+    .sort((p, q) => Math.abs(q.score) - Math.abs(p.score));
+  const max = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.score))));
+  const fmt = (v: number | null, f: (n: number) => string, label: string) => (v == null ? (label === 'Cash break-even' ? 'Not in term' : 'Never') : f(v));
+  const lab = compact ? 'text-[10px]' : 'text-[12.5px]';
+  const cols = compact ? 'grid-cols-[150px_minmax(0,1fr)_170px] gap-2.5 py-[5px]' : 'grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1.5 py-2 sm:grid-cols-[minmax(140px,220px)_minmax(0,1fr)_minmax(180px,250px)] sm:gap-3';
+  return (
+    <div>
+      {rows.map((r) => {
+        const w = (Math.min(1, Math.abs(r.score)) / max) * 48;
+        const pos = r.score >= 0;
+        return (
+          <div key={r.label} className={`grid items-center border-b border-[#F1EEE7] ${cols} ${lab}`}>
+            <b className="min-w-0 font-semibold leading-snug">{r.label}</b>
+            <div className={`relative rounded-[4px] ${compact ? 'h-2.5' : 'order-last col-span-2 h-3 sm:order-none sm:col-span-1'}`} style={{ background: 'linear-gradient(90deg,#FDF3F3 0 50%,#F1F9F4 50% 100%)' }}>
+              <span className="absolute inset-y-[-3px] left-1/2 border-l-[1.5px] border-[#15181d]" />
+              {!r.same && <span className="absolute top-[2px] bottom-[2px] rounded-[3px] transition-all duration-300 motion-reduce:transition-none" style={{ left: `${pos ? 50 : 50 - w}%`, width: `${w}%`, background: pos ? C.good : C.crit }} />}
+            </div>
+            <span className="whitespace-nowrap text-right tabular-nums">
+              {r.same ? (
+                <>
+                  <b className={compact ? 'text-[11px]' : 'text-[13.5px]'}>{fmt(r.bv, r.f, r.label)}</b> <span className="text-[#8A919C]" style={{ fontSize: compact ? 9 : 11 }}>no change</span>
+                </>
+              ) : (
+                <>
+                  <s className="mr-1.5 text-[#A3A9B2]">{fmt(r.av, r.f, r.label)}</s>
+                  <b className={compact ? 'text-[11px]' : 'text-[13.5px]'}>{fmt(r.bv, r.f, r.label)}</b>
+                  <span className={`ml-1.5 inline-block min-w-[38px] rounded-full px-1.5 py-px text-center font-extrabold ${pos ? 'bg-[#EAF7EF] text-[#17794A]' : 'bg-[#FDEEEE] text-[#B4232C]'}`} style={{ fontSize: compact ? 9 : 11 }}>
+                    {r.lost || r.gained ? (pos ? 'better' : 'worse') : `${r.raw > 0 ? '+' : '−'}${Math.round(Math.abs(r.raw) * 100)}%`}
+                  </span>
+                </>
+              )}
+            </span>
+          </div>
+        );
+      })}
+      <div className={`grid pt-1.5 font-bold ${compact ? 'grid-cols-[150px_minmax(0,1fr)_170px] gap-2.5 text-[9px]' : 'grid-cols-1 gap-3 text-[11.5px] sm:grid-cols-[minmax(140px,220px)_minmax(0,1fr)_minmax(180px,250px)]'}`}>
+        <span className={compact ? '' : 'max-sm:hidden'} />
+        <div className="flex justify-between">
+          <span style={{ color: '#B4232C' }}>+ Downside</span>
+          <span style={{ color: '#17794A' }}>+ Upside</span>
+        </div>
+      </div>
+    </div>
+  );
+}

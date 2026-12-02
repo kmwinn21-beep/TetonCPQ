@@ -109,7 +109,6 @@ export function CommunityEditor({
   const id = (k: string) => `ce-${row.id}-${k}`;
   const problems = showErrors ? communityProblems(row) : [];
   const nameBad = problems.includes('Needs a name');
-  const bedsBad = problems.includes('No beds');
   const start = inputs?.schedule.startDate;
   const isPilot = withPilot && !!row.pilot;
   const products = productsOf(row);
@@ -206,7 +205,7 @@ export function CommunityEditor({
                         control={control}
                         name={`communities.${i}.${k}`}
                         render={({ field }) => (
-                          <NumInput id={id(k)} value={field.value} onChange={field.onChange} onBlur={field.onBlur} min={0} invalid={bedsBad} disabled={fromRooms} className={off && !fromRooms ? '[&_input]:text-teton-ui-gray' : undefined} aria-label={`Community ${position} ${label} beds`} />
+                          <NumInput id={id(k)} value={field.value} onChange={field.onChange} onBlur={field.onBlur} min={0} disabled={fromRooms} className={off && !fromRooms ? '[&_input]:text-teton-ui-gray' : undefined} aria-label={`Community ${position} ${label} beds`} />
                         )}
                       />
                     </div>

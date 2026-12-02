@@ -9,7 +9,8 @@ describe('community list rows', () => {
   it('lists what a community still needs', () => {
     expect(communityProblems(c())).toEqual([]);
     expect(communityProblems(c({ name: '  ' }))).toEqual(['Needs a name']);
-    expect(communityProblems(c({ alBeds: 0 }))).toEqual(['No beds']);
+    // Only a name is needed: beds can come later.
+    expect(communityProblems(c({ alBeds: 0 }))).toEqual([]);
     expect(communityProblems(c({ alBeds: 0, snfBeds: 4 }))).toEqual([]);
   });
 

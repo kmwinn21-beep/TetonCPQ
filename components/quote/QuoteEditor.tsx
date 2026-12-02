@@ -104,6 +104,16 @@ function TabPane({ id, tab, fixed = false, group, children }: { id: DealTab; tab
 type SaveState = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 
 /** Sections start collapsed; each header shows a one-line summary. */
+/** Save version: the site's purple (not black like the other buttons), with a save icon, so it isn't mistaken for them. */
+const saveBtn =
+  'inline-flex flex-none items-center gap-1.5 whitespace-nowrap rounded-lg bg-[#6E5BD0] px-4 py-2 text-sm font-medium text-white transition-colors duration-200 hover:bg-[#5B4BC0] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#6E5BD0]/40 focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-[#6E5BD0]';
+const SaveIcon = () => (
+  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+    <path d="M17 21v-8H7v8M7 3v5h8" />
+  </svg>
+);
+
 export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; access: DealAccess }) {
   // The input tab showing; opening a section anywhere (a link, a check that failed) switches to the tab that holds it.
   const [tab, setTab] = useState<DealTab>('pricing');
@@ -360,6 +370,17 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
   }
   const [draftNo, setDraftNo] = useState(initial.draftVersionNo);
   const [noteOpen, setNoteOpen] = useState(false);
+  // On a phone the buttons scroll sideways: opening the name box brings the save button into view.
+  const saveBtnRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!noteOpen) return;
+    requestAnimationFrame(() => {
+      // The sideways-scrolling row the button sits in: scroll it to its end (the save button, then the ⋮ menu).
+      let el = saveBtnRef.current?.parentElement ?? null;
+      while (el && el.scrollWidth <= el.clientWidth + 1) el = el.parentElement;
+      if (el && el !== document.documentElement && el !== document.body) el.scrollTo({ left: el.scrollWidth, behavior: 'smooth' });
+    });
+  }, [noteOpen]);
   const [note, setNote] = useState('');
   const [versionError, setVersionError] = useState<string | null>(null);
   const [savingVersion, setSavingVersion] = useState(false);
@@ -497,15 +518,44 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
                   <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
                 </button>
               )}
-              {!noteOpen && (
+              {!noteOpen && pending.length > 0 && (
+                <button type="button" className="btn-secondary whitespace-nowrap" aria-expanded={changesOpen} aria-controls="pending-changes" onClick={() => setChangesOpen(!changesOpen)}>
+                  View changes ({pending.length})
+                </button>
+              )}
+              {/* Naming the version happens in this row: the name box opens to the left of the save button, which stays put. */}
+              {access.versions && noteOpen && (
                 <>
-                  {pending.length > 0 && (
-                    <button type="button" className="btn-secondary whitespace-nowrap" aria-expanded={changesOpen} aria-controls="pending-changes" onClick={() => setChangesOpen(!changesOpen)}>
-                      View changes ({pending.length})
-                    </button>
-                  )}
-                  {access.versions && <button type="button" className="btn-primary" onClick={() => setNoteOpen(true)} disabled={!values.communities?.length} aria-label="Save version"><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save version</span></button>}
+                  <input
+                    autoFocus={canAutoFocus()}
+                    className="input-field h-10 w-40 sm:w-64 flex-none drawer-in"
+                    placeholder={`Proposal name (optional) — v${draftNo}`}
+                    value={note}
+                    onChange={(e) => setNote(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') (e.preventDefault(), void saveVersion());
+                      if (e.key === 'Escape') setNoteOpen(false);
+                    }}
+                    aria-label="Proposal name"
+                    maxLength={80}
+                  />
+                  <button type="button" className="btn-ghost whitespace-nowrap py-2" onClick={() => setNoteOpen(false)}>
+                    Cancel
+                  </button>
                 </>
+              )}
+              {access.versions && (
+                <button
+                  ref={saveBtnRef}
+                  type="button"
+                  className={saveBtn}
+                  onClick={() => (noteOpen ? void saveVersion() : setNoteOpen(true))}
+                  disabled={noteOpen ? savingVersion : !values.communities?.length}
+                  aria-label={noteOpen ? `Save v${draftNo}` : 'Save version'}
+                >
+                  <SaveIcon />
+                  {noteOpen ? (savingVersion ? 'Saving…' : `Save v${draftNo}`) : <><span className="sm:hidden">Save</span><span className="hidden sm:inline">Save version</span></>}
+                </button>
               )}
               <DealMenu quoteId={initial.quoteId} dealName={values.customerName ?? ''} />
             </ScrollRow>
@@ -527,13 +577,6 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               </div>
             )}
           </div>
-          {noteOpen && (
-            <div className="flex w-full sm:w-auto flex-wrap items-start gap-2 drawer-in">
-              <input autoFocus={canAutoFocus()} className="input-field w-full sm:w-72" placeholder={`Proposal name (optional) — v${draftNo}`} value={note} onChange={(e) => setNote(e.target.value)} aria-label="Proposal name" maxLength={80} />
-              <button type="button" className="btn-primary" onClick={() => void saveVersion()} disabled={savingVersion}>{savingVersion ? 'Saving…' : `Save v${draftNo}`}</button>
-              <button type="button" className="btn-ghost py-2" onClick={() => setNoteOpen(false)}>Cancel</button>
-            </div>
-          )}
           {versionError && <p className="w-full text-sm bg-teton-red/30 rounded px-2 py-1">{versionError}</p>}
           {access.archived && <ArchivedBanner quoteId={initial.quoteId} info={access.archived} canUnarchive={access.canDelete} />}
           {initial.duplicatedFrom && <DuplicatedBanner quoteId={initial.quoteId} from={initial.duplicatedFrom} />}

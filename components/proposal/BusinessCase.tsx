@@ -3733,6 +3733,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // ---------- The return ----------
   {
     const impactsView = layout.bcRoiView === 'impacts';
+    const driversView = layout.bcRoiView === 'drivers';
     const impactChips = layout.bcImpactStyle === 'chips';
     defs.roi = (no) => (
       <Page key="roi" no={no} crumb={<T k="bc.roi.crumb" d="What the program returns" />}>
@@ -3753,9 +3754,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   position="relative mx-0.5"
                   hover="!opacity-100"
                   label="Sources of value show"
-                  options={[['benefit', 'Annual benefit'], ['impacts', 'Impacts']] as const}
-                  value={impactsView ? 'impacts' : 'benefit'}
-                  onChange={(v) => setLayout((l) => ({ ...l, bcRoiView: v === 'impacts' ? 'impacts' : undefined }))}
+                  options={[['benefit', 'Annual benefit'], ['drivers', 'Top drivers'], ['impacts', 'Impacts']] as const}
+                  value={impactsView ? 'impacts' : driversView ? 'drivers' : 'benefit'}
+                  onChange={(v) => setLayout((l) => ({ ...l, bcRoiView: v === 'benefit' ? undefined : v }))}
                 />
                 {impactsView && (
                   <ViewSwitch
@@ -3805,8 +3806,45 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
               </RTable>
             </div>
           </>
+        ) : driversView ? (
+          // Top drivers: the annual benefit up front, the three largest sources as cards, then the rest, then cost and net.
+          // Same wording keys as the table, so a reworded source reads the same in every view.
+          <div className="bc-drv">
+            <div className="bc-dark bc-drv-hero">
+              <p className="bc-drv-k"><T k="bc.roi.drv.eyebrow" d="Annual benefit" /></p>
+              <b className="bc-drv-total"><V k="roi.total.value" label="Total annual benefit amount">{sel.annualRoi >= 1e6 ? `$${(sel.annualRoi / 1e6).toFixed(2)}M` : usd(sel.annualRoi)}</V></b>
+              <p className="bc-drv-lede"><T k="bc.roi.drv.lede" d="a year across {count} sources of value, based on real outcomes from existing Teton customers" v={{ count: String(benefitRows.length) }} /></p>
+            </div>
+            <div className={`bc-drv-cards bc-drv-n${Math.min(3, benefitRows.length)}`}>
+              {benefitRows.slice(0, 3).map((b, i) => (
+                <div key={b.key} className="bc-card bc-drv-card">
+                  <span className="bc-drv-rank">{String(i + 1).padStart(2, '0')}</span>
+                  <b className="bc-drv-name"><T k={`bc.${b.key}.label`} d={b.label} /></b>
+                  <span className="bc-drv-v"><V k={`${b.key}.value`} label={`${b.label} amount`}>{usd(b.value)}</V></span>
+                  <p className="bc-drv-means"><T k={`bc.${b.key}.means`} d={b.means} v={b.v} /></p>
+                </div>
+              ))}
+            </div>
+            <div className="bc-card bc-drv-rest">
+              {benefitRows.slice(3).map((b) => (
+                <div key={b.key} className="bc-drv-row">
+                  <span className="bc-drv-row-t">
+                    <b><T k={`bc.${b.key}.label`} d={b.label} /></b>
+                    <small><T k={`bc.${b.key}.means`} d={b.means} v={b.v} /></small>
+                  </span>
+                  <span className="bc-drv-row-v"><V k={`${b.key}.value`} label={`${b.label} amount`}>{usd(b.value)}</V></span>
+                </div>
+              ))}
+              <div className="bc-drv-sum">
+                <span><T k="bc.roi.gross" d="Gross Annual Benefit" /> <b><V k="roi.total.value" label="Total annual benefit amount">{usd(sel.annualRoi)}</V></b></span>
+                <span><T k="bc.roi.cost" d="Cost of Teton" /> <b><V k="bc.roi.cost.value" label="Annual cost of Teton">−{usd(tetonAnnual)}</V></b></span>
+                <span className="bc-drv-net"><T k="bc.roi.net" d="Net Annual Benefit" /> <b><V k="bc.roi.net.value" label="Net annual benefit">{usd(stabilizedNet)}</V></b></span>
+              </div>
+            </div>
+          </div>
         ) : (
         <div className="bc-card bc-tbl bc-roi-tbl">
+
           <RTable>
             <thead>
               <tr>

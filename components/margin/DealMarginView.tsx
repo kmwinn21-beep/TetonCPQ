@@ -167,9 +167,7 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
               </SegGroup>
             )}
             {ready && (
-              <a href={pdfHref} className="inline-flex h-9 items-center whitespace-nowrap rounded-[10px] border border-[#D5D9DE] bg-white px-3 text-[12.5px] font-semibold hover:bg-teton-almost-white">
-                ⤓ PDF report
-              </a>
+              <PdfButton href={pdfHref} />
             )}
           </div>
           <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className="grid h-[34px] w-[34px] flex-none place-items-center rounded-[10px] border border-[#E4E0D6] bg-white text-[#6B7380] hover:bg-[#FBFAF7]">
@@ -198,6 +196,56 @@ export function InternalCostAnalysis({ open, onClose, draft, book, cost, quoteId
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * The PDF report button. The report takes a while to print, so the button fetches it itself and shows a spinner
+ * until the file is handed to the browser to save. If fetching fails, it falls back to opening the link.
+ */
+function PdfButton({ href }: { href: string }) {
+  const [busy, setBusy] = useState(false);
+  const download = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const res = await fetch(href);
+      if (!res.ok) throw new Error(`PDF ${res.status}`);
+      const blob = await res.blob();
+      const cd = res.headers.get('content-disposition') ?? '';
+      const name = decodeURIComponent(/filename\*=UTF-8''([^;]+)/i.exec(cd)?.[1] ?? '') || /filename="([^"]+)"/i.exec(cd)?.[1] || 'Teton deal margin (internal).pdf';
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    } catch {
+      window.location.href = href;
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <button
+      type="button"
+      onClick={() => void download()}
+      aria-busy={busy}
+      title={busy ? 'Preparing the PDF…' : 'Download the PDF report'}
+      className={`inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-[10px] border border-[#D5D9DE] bg-white px-3 text-[12.5px] font-semibold transition-colors duration-200 hover:bg-teton-almost-white ${busy ? 'cursor-progress' : ''}`}
+    >
+      {busy ? (
+        <svg className="h-3.5 w-3.5 animate-spin motion-reduce:[animation-duration:1.6s]" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeOpacity=".2" strokeWidth="3" />
+          <path d="M21 12a9 9 0 0 0-9-9" stroke="currentColor" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+      ) : (
+        <span aria-hidden="true">⤓</span>
+      )}
+      PDF report
+    </button>
   );
 }
 

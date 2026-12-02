@@ -13,7 +13,7 @@ import { priceBook } from '@/lib/pricing/catalog';
 import type { Product } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { BASIS_LABEL, dateOf, useDealMargins, type MarginCostBook } from './DealMarginView';
-import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
+import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, WhatMoved, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
 
 export function MarginReport({ draft, products, cost, basis, versionNo, by, whatIf = NO_WHAT_IF }: { draft: QuoteDraft; products: Product[]; cost: MarginCostBook; basis: MarginBasis; versionNo: number | null; by: string; /** From Sensitivity: printed as a third page. */ whatIf?: WhatIf }) {
   const book = useMemo(() => priceBook(products), [products]);
@@ -312,76 +312,52 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
             </tbody>
           </table>
           <p className="mt-1 text-[8.5px] text-[#8A919C]">Each change on its own against the deal as it stands. Together they make the figures below.</p>
-          <div className="mt-4 grid grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] gap-3">
-            <div className={box}>
-              <h2 className={h2}>The figures, before and after</h2>
-              <table className="mt-1.5 w-full border-collapse text-[10px] tabular-nums">
-                <thead>
-                  <tr className="text-[8.5px] uppercase tracking-[1.2px] text-[#8A919C]">
-                    <th className="border-b border-[#ECE8DF] py-1 text-left font-bold" />
-                    <th className="border-b border-[#ECE8DF] py-1 text-right font-bold">As it stands</th>
-                    <th className="border-b border-[#ECE8DF] py-1 text-right font-bold">What-if</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(
-                    [
-                      ['Margin', money(t.margin), money(wm.total.margin)],
-                      ['Margin, share of revenue', pct(t.marginPct), pct(wm.total.marginPct)],
-                      ['Revenue', money(t.revenue), money(wm.total.revenue)],
-                      ['Cost', money(t.cost), money(wm.total.cost)],
-                      ['Net upfront investment', money(t.netUpfront), money(wm.total.netUpfront)],
-                      ['Contribution per month', money(t.contribution), money(wm.total.contribution)],
-                      ['Time to recoup', mo(t.recoup), mo(wm.total.recoup)],
-                      ['Cash break-even', m.breakEvenMonth == null ? 'Not in term' : `Month ${m.breakEvenMonth}`, wm.breakEvenMonth == null ? 'Not in term' : `Month ${wm.breakEvenMonth}`],
-                      ['Lowest cash', money(m.lowest.cash), money(wm.lowest.cash)],
-                      ...(t.exit && wm.total.exit ? [['If pilots end', money(t.exit.net), money(wm.total.exit.net)]] : []),
-                    ] as Array<[string, string, string]>
-                  ).map(([l, a, b]) => (
-                    <tr key={l}>
-                      <td className="border-b border-[#F1EEE7] py-1.5 text-[#4E5562]">{l}</td>
-                      <td className="border-b border-[#F1EEE7] py-1.5 text-right text-[#6B7380]">{a}</td>
-                      <td className={`border-b border-[#F1EEE7] py-1.5 text-right ${a === b ? '' : 'font-bold'}`}>{b}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+          <div className={`${box} mt-3`}>
+            <h2 className={h2}>What moved, and by how much</h2>
+            <p className={ps}>Each figure’s change against the deal as it stands, as a share of where it was. Sorted by size.</p>
+            <WhatMoved was={m} now={wm} compact />
+          </div>
+          {/* Few communities: the cash chart and the community table side by side; many: one above the other. */}
+          <div className={`mt-3 grid gap-3 ${n > 1 && n <= 16 ? 'grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]' : 'grid-cols-1'}`}>
             <div className={box}>
               <h2 className={h2}>Cumulative cash</h2>
               <p className={ps}>As it stands (dashed) against the what-if (solid). Months after signing.</p>
-              <CashChart m={wm} ghost={m} interactive={false} height={250} />
+              <CashChart m={wm} ghost={m} interactive={false} height={n > 1 && n <= 16 ? 300 : 170} />
             </div>
-          </div>
-          {n > 1 && (
-            <table className="mt-4 w-full border-collapse text-[9.5px] tabular-nums">
-              <thead>
-                <tr className="text-[8.5px] uppercase tracking-[1.2px] text-[#8A919C]">
-                  {['Community', 'Net upfront', 'Time to recoup', 'Margin', ...(t.exit ? ['Ends in pilot'] : [])].map((h, i) => (
-                    <th key={h} className={`border-b border-[#ECE8DF] px-1 py-1 font-bold ${i ? 'text-right' : 'text-left'}`}>
-                      {h}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {[...m.communities.map((c, i) => [c, wm.communities[i]] as const), [t, wm.total] as const].map(([a, b], i) => {
-                  const tot = i === n;
-                  const c = `px-1 ${n > 10 ? 'py-[1px]' : 'py-1'} text-right ${tot ? 'border-t border-[#15181d] font-bold' : 'border-b border-[#F1EEE7]'}`;
-                  const pair = (x: string, y: string) => (x === y ? y : <><s className="mr-1 text-[#A3A9B2]">{x}</s>{y}</>);
-                  return (
-                    <tr key={i}>
-                      <td className={`${c} !text-left`}>{tot ? 'Total' : <b>{a.name}</b>}</td>
-                      <td className={c}>{pair(usd(a.netUpfront), usd(b?.netUpfront ?? 0))}</td>
-                      <td className={c}>{pair(mo(a.recoup), mo(b?.recoup ?? null))}</td>
-                      <td className={c}>{pair(pct(a.marginPct), pct(b?.marginPct ?? 0))}</td>
-                      {t.exit && <td className={`${c} text-[#B4232C]`}>{a.exit ? pair(usd(a.exit.net), usd(b?.exit?.net ?? 0)) : '—'}</td>}
+            {n > 1 && (
+              <div className={box}>
+                <h2 className={h2}>By community</h2>
+                {n <= 8 && <p className={ps}>Before the changes, struck through.</p>}
+                <table className="w-full border-collapse text-[9px] tabular-nums">
+                  <thead>
+                    <tr className="text-[8px] uppercase tracking-[1.1px] text-[#8A919C]">
+                      {['Community', 'Net upfront', 'Recoup', 'Margin', ...(n > 16 && t.exit ? ['Ends in pilot'] : [])].map((h, i) => (
+                        <th key={h} className={`border-b border-[#ECE8DF] px-0.5 py-1 font-bold ${i ? 'text-right' : 'text-left'}`}>
+                          {h}
+                        </th>
+                      ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          )}
+                  </thead>
+                  <tbody>
+                    {[...m.communities.map((c, i) => [c, wm.communities[i]] as const), [t, wm.total] as const].map(([a, b], i) => {
+                      const tot = i === n;
+                      const c = `px-0.5 ${n > 8 ? 'py-0 text-[8px] leading-[1.35]' : 'py-1'} text-right whitespace-nowrap ${tot ? 'border-t border-[#15181d] font-bold' : 'border-b border-[#F1EEE7]'}`;
+                      const pair = (x: string, y: string) => (x === y ? y : <><s className="mr-1 text-[#A3A9B2]">{x}</s>{y}</>);
+                      return (
+                        <tr key={i}>
+                          <td className={`${c} !text-left !whitespace-normal`}>{tot ? 'Total' : <b>{a.name}</b>}</td>
+                          <td className={c}>{pair(money(a.netUpfront), money(b?.netUpfront ?? 0))}</td>
+                          <td className={c}>{pair(mo(a.recoup), mo(b?.recoup ?? null))}</td>
+                          <td className={c}>{pair(pct(a.marginPct), pct(b?.marginPct ?? 0))}</td>
+                          {n > 16 && t.exit && <td className={`${c} text-[#B4232C]`}>{a.exit ? pair(usd(a.exit.net), usd(b?.exit?.net ?? 0)) : '—'}</td>}
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
           <Foot left={`What-if worked out in Sensitivity; the cost book (v${cost.versionNo}) and the deal are unchanged. Teton internal · do not forward.`} page={3} />
         </div>
       )}
