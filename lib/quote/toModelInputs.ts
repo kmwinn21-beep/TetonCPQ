@@ -8,7 +8,7 @@ import { scopeOf, sensorCreditPctOf, subscriptionCover, type BedProducts, type D
 import { devicePricesOf } from './devicePrices';
 import { communityEdges, ecallUnits, pendantScope, roomDerived, sharedResidents } from './roomTypes';
 import { pricedDraft } from '@/lib/pricing/lineup';
-import { itemPrice, itemQty, itemsOn } from '@/lib/pricing/items';
+import { itemPilotCredit, itemPilotPrice, itemPrice, itemQty, itemsOn } from '@/lib/pricing/items';
 
 /** Month index (1 = cash-flow start month) of a 'yyyy-mm' go-live. */
 export function monthIndex(startDate: string, yyyymm: string): number {
@@ -115,11 +115,11 @@ export function genericExtras(d: QuoteDraft, c: DraftCommunity): CommunityExtra[
     const units = itemQty(c, k.ecall !== 'none', it.spec.counted);
     const p = itemPrice(d, it.sku, it.spec);
     if (!units) continue;
-    if (it.spec.billing === 'monthly') out.push({ units, rates: { ...zero, pilotFeePerBedMonth: it.spec.pilot === 'charged' ? p : 0, postPilotFeePerBedMonth: p } });
+    if (it.spec.billing === 'monthly') out.push({ units, rates: { ...zero, pilotFeePerBedMonth: itemPilotPrice(d, it.sku, it.spec), postPilotFeePerBedMonth: p } });
     else
       out.push({
         units,
-        rates: { ...zero, pilotInstallPerBed: p * (it.spec.pilot === 'credited' ? 1 - k.installCreditPct : 1), postPilotInstallPerBed: p },
+        rates: { ...zero, pilotInstallPerBed: p * (1 - itemPilotCredit(d, it.sku, it.spec)), postPilotInstallPerBed: p },
         ...(it.spec.billing === 'years' ? { everyMonths: (it.spec.everyYears ?? 1) * 12 } : {}),
       });
   }
@@ -159,11 +159,14 @@ export function pricingAdjustments(d: QuoteDraft, c: DraftCommunity): PricingAdj
   if (k.snfRate != null && snf > 0) {
     const r = Math.max(0, k.snfRate);
     const delta = (rate: number) => (Math.min(r, rate) - rate) * mult;
+    // During the pilot: this deal's SNF pilot rate (never above the SNF rate), else the lower of the two rates.
+    const snfPilot = k.snfPilotRate != null && Number.isFinite(Number(k.snfPilotRate)) ? Math.min(r, Math.max(0, Number(k.snfPilotRate))) : Math.min(r, k.pilotRate);
+    const pilotDelta = (snfPilot - k.pilotRate) * mult;
     // Pilot sites: the pilot's share of the SNF beds (rounded), as if pilot beds were spread evenly over the care types.
     const pilotBeds = inPilot ? (pilotUnits >= units ? snf : Math.round((snf * pilotUnits) / Math.max(1, units))) : 0;
     const special = k.specialRate != null && k.specialTermMonths > 0 ? delta(k.specialRate) : null;
-    if (delta(k.platformRate) !== 0 || (pilotBeds > 0 && delta(k.pilotRate) !== 0) || (special ?? 0) !== 0) {
-      out.push({ kind: 'snf', units: snf, pilotBeds, rates: { ...zero, pilotFeePerBedMonth: pilotBeds > 0 ? (delta(k.pilotRate) * pilotBeds) / snf : 0, postPilotFeePerBedMonth: delta(k.platformRate), specialFeePerBedMonth: special } });
+    if (delta(k.platformRate) !== 0 || (pilotBeds > 0 && pilotDelta !== 0) || (special ?? 0) !== 0) {
+      out.push({ kind: 'snf', units: snf, pilotBeds, rates: { ...zero, pilotFeePerBedMonth: pilotBeds > 0 ? (pilotDelta * pilotBeds) / snf : 0, postPilotFeePerBedMonth: delta(k.platformRate), specialFeePerBedMonth: special } });
     }
   }
 

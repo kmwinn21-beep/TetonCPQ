@@ -101,3 +101,19 @@ export const itemPrice = (d: Pick<QuoteDraft, 'commercial'>, sku: string, spec: 
   const v = d.commercial.items?.[sku];
   return v == null || !Number.isFinite(Number(v)) ? spec.list : Math.max(0, Number(v));
 };
+
+const set = (v: unknown) => (v == null || !Number.isFinite(Number(v)) ? null : Math.max(0, Number(v)));
+/** A monthly item's price during the pilot: free, the deal price, or its own pilot price (never above the deal price). */
+export const itemPilotPrice = (d: Pick<QuoteDraft, 'commercial'>, sku: string, spec: ItemSpec) => {
+  const p = itemPrice(d, sku, spec);
+  if (spec.pilot === 'charged') return p;
+  if (spec.pilot === 'priced') return Math.min(p, set(d.commercial.pilotPrices?.[sku]) ?? spec.pilotPrice ?? p);
+  return 0;
+};
+/** A one-time item's credit on pilot sites (0–1): its own, the deal's install credit, none, or all of it (free). */
+export const itemPilotCredit = (d: Pick<QuoteDraft, 'commercial'>, sku: string, spec: ItemSpec) => {
+  if (spec.pilot === 'waived') return 1;
+  if (spec.pilot !== 'credited') return 0;
+  const own = set(d.commercial.pilotCredits?.[sku]) ?? spec.pilotCredit ?? null;
+  return Math.min(1, own ?? d.commercial.installCreditPct ?? 0);
+};

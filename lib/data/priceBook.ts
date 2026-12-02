@@ -12,6 +12,7 @@ import { COUNT_BASES, SEED_PRODUCTS, type Billing, type CountBasis, type PerUnit
 import { LIVE_MARKET, MARKET_CODES, MARKET_SEED } from '@/lib/pricing/markets';
 import type { ItemThresholds } from '@/lib/pricing/thresholds';
 import { thresholdsBySku } from './thresholds';
+import { pilotBySku } from './pilot';
 
 /** A product's reference price in a market outside the US: a price, not sold there, or no price yet. */
 export interface MarketPrice {
@@ -80,7 +81,7 @@ export const DETAIL_COLS_BASIC = DETAIL_COLS.split(', covers')[0];
 
 const BILLINGS = ['monthly', 'once', 'years'];
 const PERS = ['bed', 'room', 'sensor', 'device', 'community', 'flat'];
-const PILOTS = ['free', 'charged', 'credited', 'none'];
+const PILOTS = ['free', 'charged', 'credited', 'none', 'priced', 'subPilot', 'waived'];
 
 /** The devices an E-Call item's price includes (a JSON column; unset or unreadable: null, the item's default). */
 function coversCol(v: unknown): Product['covers'] {
@@ -130,6 +131,7 @@ export async function listPriceBookRows(db: Client, { archived = false }: { arch
   const usage = await usageBySku(db);
   const history = await historyBySku(db);
   const thresholds = await thresholdsBySku(db);
+  const pilots = await pilotBySku(db);
   return [...rs.rows].sort((a, b) => at(String(a.sku)) - at(String(b.sku))).map((r) => ({
     sku: String(r.sku),
     name: String(r.name),
@@ -144,6 +146,7 @@ export async function listPriceBookRows(db: Client, { archived = false }: { arch
     itemCode: r.item_code == null ? null : String(r.item_code),
     history: history[String(r.sku)] ?? [],
     thresholds: thresholds[String(r.sku)] ?? null,
+    pilot: pilots[String(r.sku)] ?? null,
     ...productDetails(r as Record<string, unknown>),
   }));
 }

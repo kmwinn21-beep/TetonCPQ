@@ -63,7 +63,7 @@ function details(b: Partial<ItemInput>, partial: boolean) {
   }
   if (b.pilotRule !== undefined || out.billing) {
     const monthly = out.billing ? out.billing === 'monthly' : null;
-    const allowed = monthly === null ? ['free', 'charged', 'credited', 'none'] : monthly ? ['free', 'charged'] : ['credited', 'none'];
+    const allowed = monthly === null ? ['free', 'charged', 'priced', 'credited', 'none', 'waived'] : monthly ? ['free', 'charged', 'priced'] : ['credited', 'none', 'waived'];
     out.pilotRule = (allowed.includes(String(b.pilotRule)) ? b.pilotRule : allowed[0]) as PilotRule;
   }
   if (b.category !== undefined || !partial) {

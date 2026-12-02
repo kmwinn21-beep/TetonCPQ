@@ -1411,5 +1411,18 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
         updated_at TEXT NOT NULL DEFAULT (datetime('now'))
       )`,
     ],
+  },  {
+    id: 55,
+    name: 'price book pilot pricing per item',
+    sql: [
+      // Per item: how pilot sites are charged, its default pilot price or credit, and whether reps can change it
+      // (lib/pricing/pilot). Items added in the price book keep their rule in products.pilot_rule.
+      `CREATE TABLE product_pilot (
+        sku TEXT PRIMARY KEY,
+        settings_json TEXT NOT NULL,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    ],
   },
 ];

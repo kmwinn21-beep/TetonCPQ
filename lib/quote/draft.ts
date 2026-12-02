@@ -3,6 +3,7 @@
  * holds, what a quote version stores (inputs_json), and what toModelInputs()
  * turns into engine inputs. Rates are fractions; money is dollars.
  */
+import { pilotOf, snfPilotDefault } from '@/lib/pricing/pilot';
 import type { ProposalNames } from '@/lib/proposal/names';
 import { normalizeCover, type DeviceCover } from './roomTypes';
 import { devicePricesOf, type DevicePrices } from './devicePrices';
@@ -141,6 +142,11 @@ export interface Commercial {
   sensorPrice: number;
   /** Skilled nursing beds' rate per bed per month (never above the platform rate). Missing on older deals: SNF beds at the platform rate. */
   snfRate?: number | null;
+  /** Skilled nursing beds during the pilot (never above snfRate); null: the lower of snfRate and pilotRate. */
+  snfPilotRate?: number | null;
+  /** Items added in the price book: this deal's pilot price (monthly, pilot 'priced') or credit (one-time, 0–1). */
+  pilotPrices?: Record<string, number>;
+  pilotCredits?: Record<string, number>;
   /** Teton One + E-Call bundle: taken off each bed with both, per month, by E-Call system. Missing on older deals: none. */
   bundleDiscount?: { ble: number; inovonics: number };
   /** Common-area sensors: setup each (one-time) and monthly each. */
@@ -265,21 +271,23 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
     resources: [],
     commercial: {
       platformRate: book[SKU.platform]?.list ?? 99,
-      pilotRate: POLICY.standardPilotRate,
+      pilotRate: pilotOf(book[SKU.platform] ?? { sku: SKU.platform, pricingModel: 'per_bed_month' }).price ?? POLICY.standardPilotRate,
       ecall: 'ble',
       ecallRate: book[SKU.ecallBle]?.list ?? 10,
-      ecallPilotRate: 0, // E-Call is free during the pilot
+      ecallPilotRate: pilotOf(book[SKU.ecallBle] ?? { sku: SKU.ecallBle, pricingModel: 'per_bed_month' }).price ?? 0, // free during the pilot unless the price book says otherwise
       ecallBilling: 'room',
       installRate: book[SKU.install]?.list ?? 400,
-      installCreditPct: 0,
+      installCreditPct: pilotOf(book[SKU.install] ?? { sku: SKU.install, pricingModel: 'per_bed_once' }).credit ?? 0,
       installClawback: false,
-      sensorCreditPct: 0,
-      sensorCreditSame: true,
+      sensorCreditPct: pilotOf(book[SKU.sensor] ?? { sku: SKU.sensor, pricingModel: 'per_unit_once' }).credit ?? 0,
+      // Additional sensors follow the install credit unless the price book gives them their own.
+      sensorCreditSame: pilotOf(book[SKU.sensor] ?? { sku: SKU.sensor, pricingModel: 'per_unit_once' }).credit == null,
       specialRate: null,
       specialTermMonths: 0,
       fullFacilityMultiplier: book[SKU.fullFacility]?.list ?? 1.3,
       sensorPrice: book[SKU.sensor]?.list ?? 300,
       snfRate: book[SKU.snf]?.list ?? 49,
+      snfPilotRate: snfPilotDefault(pilotOf(book[SKU.snf] ?? { sku: SKU.snf, pricingModel: 'per_bed_month' })),
       bundleDiscount: bundleDiscountFrom(book),
       commonArea: { setup: book[SKU.commonAreaSetup]?.list ?? 200, monthly: book[SKU.commonAreaMonthly]?.list ?? 50 },
       ecallDevices: { bleWearable: book[SKU.ecallBleWearable]?.list ?? 75, bleButton: book[SKU.ecallBleButton]?.list ?? 75, inoPendant: book[SKU.ecallInoPendant]?.list ?? 150, inoPullcord: book[SKU.ecallInoPullcord]?.list ?? 150 },
