@@ -28,6 +28,8 @@ export interface PriceLine {
   /** Months billed, for monthly lines. */
   termMonths: number | null;
   concessionCode: string | null;
+  /** Billed during the pilot (pilot rates and pilot-period adjustments). */
+  pilot?: true;
 }
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -74,8 +76,8 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     // E-Call only: no monitoring subscription or sensors; E-Call fees and the E-Call installation price.
     const mon = mixed || sc.uniform?.monitoring !== false;
     if (s.inPilot) {
-      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null });
-      if (ecall && !gone('ecallFee', ecallSku)) lines.push({ ...base, sku: ecallSku, description: `E-Call — pilot, ${perUnit}`, qty: ecallDevices, unitList: listEcall, unitNet: k.ecallPilotRate, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.ecallPilotRate < listEcall ? 'ECALL_PILOT' : null });
+      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null, pilot: true });
+      if (ecall && !gone('ecallFee', ecallSku)) lines.push({ ...base, sku: ecallSku, description: `E-Call — pilot, ${perUnit}`, qty: ecallDevices, unitList: listEcall, unitNet: k.ecallPilotRate, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.ecallPilotRate < listEcall ? 'ECALL_PILOT' : null, pilot: true });
     }
     if (mon && special > 0 && !gone('platform')) {
       lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — introductory rate${cov}`, qty: c.units, unitList: listPlatform * mult, unitNet: (k.specialRate as number) * mult, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: special, concessionCode: 'INTRO_RATE' });
@@ -118,7 +120,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
         const snfList = book[SKU.snf]?.list ?? 49;
         const what = (rate: number) => `Skilled nursing beds at ${money(Math.min(k.snfRate ?? rate, rate))} / bed`;
         if (s.inPilot && (a.pilotBeds ?? 0) > 0 && r.pilotFeePerBedMonth !== 0) {
-          lines.push({ ...base, sku: SKU.snf, description: `${what(k.pilotRate)} during the pilot (adjustment)`, qty: a.pilotBeds as number, unitList: 0, unitNet: (r.pilotFeePerBedMonth * a.units) / (a.pilotBeds as number), billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: null });
+          lines.push({ ...base, sku: SKU.snf, description: `${what(k.pilotRate)} during the pilot (adjustment)`, qty: a.pilotBeds as number, unitList: 0, unitNet: (r.pilotFeePerBedMonth * a.units) / (a.pilotBeds as number), billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: null, pilot: true });
         }
         if (special > 0) {
           const sp = r.specialFeePerBedMonth ?? r.postPilotFeePerBedMonth;
@@ -130,7 +132,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       } else if (a.kind === 'bundle') {
         const name = `Teton One + E-Call (${k.ecall === 'inovonics' ? 'Inovonics' : 'Bluetooth'}) bundle discount`;
         const bsku = k.ecall === 'inovonics' ? SKU.bundleInovonics : SKU.bundleBle;
-        if (s.inPilot && r.pilotFeePerBedMonth !== 0) lines.push({ ...base, sku: bsku, description: `${name} during the pilot`, qty: a.units, unitList: 0, unitNet: r.pilotFeePerBedMonth, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: null });
+        if (s.inPilot && r.pilotFeePerBedMonth !== 0) lines.push({ ...base, sku: bsku, description: `${name} during the pilot`, qty: a.units, unitList: 0, unitNet: r.pilotFeePerBedMonth, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: null, pilot: true });
         if (r.postPilotFeePerBedMonth !== 0) lines.push({ ...base, sku: bsku, description: name, qty: a.units, unitList: 0, unitNet: r.postPilotFeePerBedMonth, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: null });
       } else {
         const setup = r.postPilotInstallPerBed;
@@ -156,7 +158,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       const name = it.spec.name;
       const disc = p < it.spec.list ? 'ITEM_DISCOUNT' : null;
       if (it.spec.billing === 'monthly') {
-        if (s.inPilot && it.spec.pilot === 'charged' && L > 0) lines.push({ ...base, sku: it.sku, description: `${name} — pilot`, qty, unitList: it.spec.list, unitNet: p, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: disc });
+        if (s.inPilot && it.spec.pilot === 'charged' && L > 0) lines.push({ ...base, sku: it.sku, description: `${name} — pilot`, qty, unitList: it.spec.list, unitNet: p, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: disc, pilot: true });
         lines.push({ ...base, sku: it.sku, description: name, qty, unitList: it.spec.list, unitNet: p, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: disc });
         continue;
       }

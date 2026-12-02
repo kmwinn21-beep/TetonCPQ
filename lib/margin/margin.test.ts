@@ -102,6 +102,10 @@ describe('deal margin (the Cost analysis formulas)', () => {
     expect(new Set(sub.map((r) => `${r.sku}|${r.billing}`)).size).toBe(sub.length);
     const platform = sub.find((r) => r.billing === 'monthly' && r.qty === 60);
     expect(platform?.communities).toBe(2);
+    // The pilot rate is kept apart from the main (after-pilot) price.
+    const piloted = proposalProducts({ ...d, communities: d.communities.map((c, i) => ({ ...c, pilot: i === 0 })) }, book, 'subscription').find((r) => r.billing === 'monthly' && r.qty === 60);
+    expect(piloted?.pilotUnits).toEqual([d.commercial.pilotRate]);
+    expect(piloted?.termUnits).toEqual([d.commercial.platformRate]);
     expect(sub.reduce((t, r) => t + r.total, 0)).toBeCloseTo(dealMargin(d, book, K, 'subscription')!.total.revenue, 2);
     const buy = proposalProducts(d, book, 'purchase');
     expect(buy.length).toBeGreaterThan(0);
