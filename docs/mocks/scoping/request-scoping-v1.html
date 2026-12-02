@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Request Scoping Mock</title>
+<!-- Mock: reps get floor plans from prospects; this asks Rev Ops to scope them. Sample deal and people only. -->
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root { --ink: #15181d; --muted: #6B7380; --faint: #8A919C; --line: #ECE8DF; --soft: #F7F5F0; --blue: #2F78C8; --teal: #0F7C80; --teal-bg: #E6F6F6; --amber: #8A5A00; --amber-bg: #FFF3DC; --good: #17794A; --good-bg: #EAF7EF; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 13px/1.45 Inter, system-ui, sans-serif; color: var(--ink); background: #E8E5DF; padding: 24px 16px 60px; }
+  .label { max-width: 1160px; margin: 30px auto 10px; display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 12.5px; color: #4E5562; }
+  .label b { font: 800 10.5px Inter, sans-serif; letter-spacing: 1.2px; text-transform: uppercase; background: var(--ink); color: #fff; border-radius: 6px; padding: 3px 8px; }
+  .row { max-width: 1160px; margin: 0 auto; display: grid; gap: 18px; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: start; }
+  .one { max-width: 1160px; margin: 0 auto; }
+  .eyebrow { font-size: 10.5px; font-weight: 700; letter-spacing: 1.3px; text-transform: uppercase; color: var(--faint); }
+  .btn { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 10px; border: 1px solid #D5D9DE; background: #fff; font: 600 12.5px Inter, sans-serif; color: var(--ink); cursor: pointer; white-space: nowrap; }
+  .btn.dark { background: var(--ink); color: #fff; border-color: var(--ink); }
+  .btn.sm { height: 28px; padding: 0 9px; font-size: 12px; border-radius: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 5px; border-radius: 99px; padding: 2px 8px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+  .input { width: 100%; height: 36px; border: 1px solid #D5D9DE; border-radius: 9px; padding: 0 10px; font: 500 13px Inter, sans-serif; background: #fff; }
+  textarea.input { height: 76px; padding: 8px 10px; resize: none; line-height: 1.45; }
+  .note { font-size: 11.5px; color: var(--muted); }
+  .callout { background: #FFF3A8; color: #4A3B00; font: 600 11px/1.35 Inter, sans-serif; padding: 6px 9px; border-radius: 8px; margin-top: 8px; }
+
+  /* Drawer */
+  .drawer { background: #fff; border-radius: 16px; box-shadow: 0 14px 40px rgba(0,0,0,.14); padding: 16px 18px 18px; }
+  .dhead { display: flex; justify-content: space-between; align-items: center; }
+  .dhead h3 { margin: 0; font-size: 16px; }
+  .nav { font-size: 12px; color: var(--muted); margin-top: 2px; }
+  .switch { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; }
+  .switch i { width: 34px; height: 20px; border-radius: 99px; background: var(--ink); position: relative; }
+  .switch i::after { content: ''; position: absolute; right: 2px; top: 2px; width: 16px; height: 16px; border-radius: 99px; background: #fff; }
+  .plans { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .file { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 9px; border-radius: 8px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; font-weight: 600; }
+  .file span { color: var(--faint); font-weight: 500; }
+  .scopebox { margin-top: 12px; border: 1px solid var(--line); border-radius: 12px; padding: 11px 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 12px; align-items: center; }
+  .scopebox.req { background: #FFFBF1; border-color: #F5D9A8; }
+  .scopebox.done { background: #F2FAF5; border-color: #CBEBD7; }
+  .scopebox b { font-size: 13px; }
+  .scopebox p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+  .field { margin-top: 12px; }
+  .field .input { margin-top: 4px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .beds { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 4px; }
+  .beds div { border: 1px solid #D5D9DE; border-radius: 9px; padding: 6px 9px; }
+  .beds small { display: block; font-size: 10px; color: var(--faint); font-weight: 700; }
+  .beds b { font-size: 14px; }
+  .muted-beds b { color: #B9BEC5; }
+  .avatar { width: 22px; height: 22px; border-radius: 99px; display: inline-grid; place-items: center; font: 800 9.5px Inter, sans-serif; background: #E7E2FB; color: #5B4BC9; }
+
+  /* Dialog */
+  .dialog { background: #fff; border-radius: 18px; box-shadow: 0 24px 60px rgba(0,0,0,.25); overflow: hidden; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .dl { padding: 18px 20px 20px; border-right: 1px solid var(--line); }
+  .dl h3 { margin: 0; font-size: 17px; }
+  .dr { background: #F4F2EE; padding: 18px 20px; }
+  .who { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; border: 1px solid #D5D9DE; border-radius: 99px; padding: 3px 9px 3px 4px; font-size: 12px; font-weight: 600; background: #fff; }
+  .chip.on { border-color: var(--ink); background: var(--ink); color: #fff; }
+  .chip.on .avatar { background: #fff; color: var(--ink); }
+  .comm { border: 1px solid var(--line); border-radius: 10px; margin-top: 6px; }
+  .comm label { display: grid; grid-template-columns: 18px minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border-top: 1px solid var(--line); font-size: 12.5px; }
+  .comm label:first-child { border-top: 0; }
+  .comm input { accent-color: var(--ink); width: 15px; height: 15px; }
+  .comm small { color: var(--faint); }
+  .checks { display: grid; gap: 6px; margin-top: 6px; }
+  .checks label { display: flex; gap: 8px; align-items: center; font-size: 12.5px; }
+  .checks input { accent-color: var(--ink); width: 15px; height: 15px; }
+  .dfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+
+  /* Email */
+  .mail { background: #fff; border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.08); overflow: hidden; }
+  .mhead { padding: 12px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--muted); display: grid; gap: 3px; }
+  .mhead b { color: var(--ink); font-weight: 600; }
+  .msubj { font-size: 15px; font-weight: 700; color: var(--ink); margin-bottom: 4px; }
+  .mbody { padding: 22px 26px 26px; font-size: 14px; line-height: 1.55; color: #2B2F36; }
+  .mbody .brand { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 15px; margin-bottom: 18px; }
+  .mbody .brand i { width: 16px; height: 16px; border-radius: 5px; background: var(--ink); display: inline-block; }
+  .mbody h2 { font-size: 19px; margin: 0 0 6px; letter-spacing: -.2px; color: var(--ink); }
+  .mbody p { margin: 0 0 12px; }
+  .mcard { border: 1px solid var(--line); border-radius: 12px; overflow: hidden; margin: 14px 0; }
+  .mrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; padding: 10px 14px; border-top: 1px solid var(--line); font-size: 13px; }
+  .mrow:first-child { border-top: 0; background: var(--soft); font-size: 11px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; color: var(--faint); }
+  .mrow small { display: block; color: var(--muted); font-size: 12px; }
+  .ask { background: var(--soft); border-radius: 10px; padding: 12px 14px; margin: 12px 0; font-size: 13px; }
+  .ask ul { margin: 6px 0 0; padding-left: 18px; }
+  .quote { border-left: 3px solid #D5D9DE; padding: 2px 0 2px 12px; color: #4E5562; font-style: italic; margin: 12px 0; }
+  .cta { display: inline-block; background: var(--ink); color: #fff; text-decoration: none; font-weight: 700; padding: 11px 18px; border-radius: 10px; margin: 6px 0 14px; }
+  .fine { font-size: 11.5px; color: var(--faint); border-top: 1px solid var(--line); padding-top: 12px; margin-top: 8px; }
+  .tok { background: #EEF0F3; border-radius: 4px; padding: 0 4px; font-family: ui-monospace, Menlo, monospace; font-size: 11.5px; color: #3C424C; font-style: normal; }
+
+  .notes { max-width: 1160px; margin: 30px auto 0; background: #fff; border-radius: 12px; padding: 14px 18px; font-size: 12.5px; color: #3C424C; }
+  .notes ol { margin: 6px 0 0; padding-left: 18px; } .notes li { margin: 4px 0; }
+  @media (max-width: 900px) { .row, .dialog { grid-template-columns: 1fr; } .dl { border-right: 0; border-bottom: 1px solid var(--line); } }
+</style>
+</head>
+<body>
+
+<!-- 1. Drawer: before and after -->
+<div class="label"><b>1 · Community drawer</b> Floor plans in, but not scoped: “Request scoping” sits with the floor plans · after sending, the request shows in its place</div>
+<div class="row">
+  <div class="drawer">
+    <div class="dhead"><h3>Maple Court</h3><span class="btn sm">✕</span></div>
+    <div class="nav">‹ Prev &nbsp; 2 of 5 &nbsp; Next ›</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px">
+      <span class="switch"><i></i>Pilot site</span>
+      <span class="plans"><span class="file">📄 Maple-Ct-L1.pdf <span>2.1 MB</span></span><span class="file">📄 Maple-Ct-L2.pdf <span>1.8 MB</span></span><span class="btn sm">＋ Floor plan</span></span>
+    </div>
+    <div class="scopebox">
+      <div><b>Floor plans not scoped yet</b><p>2 plans uploaded · no rooms tagged. Scope them yourself, or ask Rev Ops.</p></div>
+      <div style="display:flex;gap:6px"><span class="btn sm">Scope Mode</span><span class="btn sm dark">Request scoping</span></div>
+    </div>
+    <div class="field"><span class="eyebrow">Community</span><input class="input" value="Maple Court"></div>
+    <div class="field"><span class="eyebrow">Beds (from the prospect, until scoped)</span>
+      <div class="beds"><div><small>IL</small><b>0</b></div><div><small>AL</small><b>64</b></div><div><small>MC</small><b>20</b></div><div><small>SNF</small><b>0</b></div></div>
+    </div>
+  </div>
+
+  <div class="drawer">
+    <div class="dhead"><h3>Maple Court</h3><span class="btn sm">✕</span></div>
+    <div class="nav">‹ Prev &nbsp; 2 of 5 &nbsp; Next ›</div>
+    <div style="display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;margin-top:12px">
+      <span class="switch"><i></i>Pilot site</span>
+      <span class="plans"><span class="file">📄 Maple-Ct-L1.pdf <span>2.1 MB</span></span><span class="file">📄 Maple-Ct-L2.pdf <span>1.8 MB</span></span><span class="btn sm">＋ Floor plan</span></span>
+    </div>
+    <div class="scopebox req">
+      <div><b>Scoping requested <span class="pill" style="background:var(--amber-bg);color:var(--amber)">With Rev Ops</span></b><p><span class="avatar">JL</span> Jordan Lee · sent Dec 2 · due <b style="font-size:12px">Fri, Dec 5</b></p></div>
+      <div style="display:flex;gap:6px"><span class="btn sm">Remind</span><span class="btn sm">Cancel request</span></div>
+    </div>
+    <div class="scopebox done" style="margin-top:8px">
+      <div><b>Scoped by Jordan Lee <span class="pill" style="background:var(--good-bg);color:var(--good)">✓ Done</span></b><p>Dec 4 · 84 rooms tagged · 140 sensors · 3 common areas. Beds now come from the floor plan.</p></div>
+      <div><span class="btn sm">Open in Scope Mode</span></div>
+    </div>
+    <div class="callout">Two states shown together for the mock: amber while it's with Rev Ops, green once they finish (it replaces the amber one).</div>
+  </div>
+</div>
+
+<!-- 2. Request dialog -->
+<div class="label"><b>2 · Request dialog</b> Opens from “Request scoping”; the email it sends is previewed on the right as you fill it in</div>
+<div class="one">
+  <div class="dialog">
+    <div class="dl">
+      <h3>Request floor plan scoping</h3>
+      <p class="note" style="margin:3px 0 0">Rev Ops scopes the plans in Scope Mode; the deal updates when they’re done.</p>
+
+      <div class="field"><span class="eyebrow">Send to</span>
+        <div class="who">
+          <span class="chip on"><span class="avatar">RO</span>Rev Ops (team)</span>
+          <span class="chip"><span class="avatar">JL</span>Jordan Lee</span>
+          <span class="chip"><span class="avatar">PS</span>Priya Shah</span>
+          <span class="chip">＋ Someone else</span>
+        </div>
+        <p class="note" style="margin:4px 0 0">The team goes to everyone with the Rev Ops role; whoever picks it up is assigned.</p>
+      </div>
+
+      <div class="field"><span class="eyebrow">Communities</span>
+        <div class="comm">
+          <label><input type="checkbox" checked><span><b>Maple Court</b> <small>· 2 floor plans</small></span><span class="pill" style="background:var(--soft);color:var(--muted)">Not scoped</span></label>
+          <label><input type="checkbox" checked><span><b>Riverbend</b> <small>· 1 floor plan</small></span><span class="pill" style="background:var(--soft);color:var(--muted)">Not scoped</span></label>
+          <label><input type="checkbox"><span><b>Oak Hollow</b> <small>· 3 floor plans</small></span><span class="pill" style="background:var(--good-bg);color:var(--good)">Scoped</span></label>
+          <label style="opacity:.55"><input type="checkbox" disabled><span><b>Pine Ridge</b> <small>· no floor plans yet</small></span><span></span></label>
+        </div>
+      </div>
+
+      <div class="field"><span class="eyebrow">What to scope</span>
+        <div class="checks">
+          <label><input type="checkbox" checked>Room types and beds on every room</label>
+          <label><input type="checkbox" checked>Sensors per room (and shared rooms)</label>
+          <label><input type="checkbox" checked>Common areas for sensors / E-Call</label>
+          <label><input type="checkbox">Edge units, where they differ from one per room</label>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="field"><span class="eyebrow">Needed by</span><input class="input" value="Fri, Dec 5, 2026"></div>
+        <div class="field"><span class="eyebrow">Priority</span><input class="input" value="Normal"></div>
+      </div>
+      <div class="field"><span class="eyebrow">Note for Rev Ops</span><textarea class="input">Prospect wants the proposal Monday. MC wing is on L2 only; the east hall on L1 is being renovated, skip those rooms.</textarea></div>
+
+      <div class="dfoot">
+        <span class="note">Copies: you and the deal owner</span>
+        <span style="display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn dark">Send request</span></span>
+      </div>
+    </div>
+    <div class="dr">
+      <span class="eyebrow">Email preview</span>
+      <div class="mail" style="margin-top:8px">
+        <div class="mhead"><div class="msubj">Scoping request: Sample Senior Living · 2 communities</div><div>To <b>Rev Ops</b> · Cc <b>Kevin W.</b> · Due <b>Fri, Dec 5</b></div></div>
+        <div class="mbody" style="padding:16px 18px;font-size:13px">
+          <p><b>Kevin W.</b> needs floor plans scoped for <b>Sample Senior Living</b> by <b>Fri, Dec 5</b>.</p>
+          <div class="mcard" style="margin:10px 0"><div class="mrow"><span>Community</span><span>Floor plans</span></div><div class="mrow"><span><b>Maple Court</b><small>84 beds from the prospect · pilot site</small></span><span>2</span></div><div class="mrow"><span><b>Riverbend</b><small>74 beds from the prospect</small></span><span>1</span></div></div>
+          <a class="cta" style="padding:9px 14px">Open in Scope Mode</a>
+          <p class="note" style="margin:0">Full email below ↓</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 3. Email Rev Ops receives -->
+<div class="label"><b>3 · Email to Rev Ops</b> An email template like the others (Templates → Emails), with the request’s details filled in</div>
+<div class="row">
+  <div class="mail">
+    <div class="mhead"><div class="msubj">Scoping request: Sample Senior Living · 2 communities · due Fri, Dec 5</div><div>From <b>Teton Proposals</b> on behalf of Kevin W. · To <b>Rev Ops</b> · Cc <b>Kevin W.</b></div></div>
+    <div class="mbody">
+      <div class="brand"><i></i>Teton</div>
+      <h2>Floor plans to scope</h2>
+      <p>Hi Rev Ops, <b>Kevin W.</b> received floor plans from <b>Sample Senior Living</b> and needs them scoped by <b>Friday, December 5</b>.</p>
+      <div class="mcard">
+        <div class="mrow"><span>Community</span><span>Plans</span></div>
+        <div class="mrow"><span><b>Maple Court</b><small>Pilot site · 84 beds from the prospect (AL 64, MC 20)</small></span><span>2</span></div>
+        <div class="mrow"><span><b>Riverbend</b><small>74 beds from the prospect (AL 74)</small></span><span>1</span></div>
+      </div>
+      <div class="ask"><b>What to scope</b><ul><li>Room types and beds on every room</li><li>Sensors per room (and shared rooms)</li><li>Common areas for sensors / E-Call</li></ul></div>
+      <div class="quote">“Prospect wants the proposal Monday. MC wing is on L2 only; the east hall on L1 is being renovated, skip those rooms.”</div>
+      <a class="cta">Open in Scope Mode</a>
+      <p style="font-size:13px;color:#4E5562">Picking it up assigns it to you, so the rest of the team knows it’s taken. When you’re done, mark it done in Scope Mode and Kevin gets a note.</p>
+      <div class="fine">Sent from Teton Proposals for the deal “Sample Senior Living”. You’re receiving this because you have the Rev Ops role.</div>
+    </div>
+  </div>
+  <div>
+    <div class="mail">
+      <div class="mhead"><div class="msubj">Template · Scoping request</div><div>Templates → Emails · editable like the other email templates</div></div>
+      <div class="mbody" style="font-size:13px">
+        <p><b>Subject</b><br>Scoping request: <i class="tok">{customer}</i> · <i class="tok">{communityCount}</i> communities · due <i class="tok">{dueDate}</i></p>
+        <p><b>Heading</b><br>Floor plans to scope</p>
+        <p><b>Intro</b><br>Hi <i class="tok">{recipient}</i>, <i class="tok">{rep}</i> received floor plans from <i class="tok">{customer}</i> and needs them scoped by <i class="tok">{dueDateLong}</i>.</p>
+        <p><b>Then, filled in automatically</b><br>the communities table · what to scope · the rep’s note · the “Open in Scope Mode” button</p>
+        <p><b>Closing</b><br>Picking it up assigns it to you, so the rest of the team knows it’s taken. When you’re done, mark it done in Scope Mode and <i class="tok">{repFirst}</i> gets a note.</p>
+      </div>
+    </div>
+
+    <!-- 4. Done email -->
+    <div class="label" style="margin:18px 0 10px"><b>4 · Back to the rep</b> When Rev Ops marks it done</div>
+    <div class="mail">
+      <div class="mhead"><div class="msubj">Scoped: Sample Senior Living · Maple Court, Riverbend</div><div>To <b>Kevin W.</b></div></div>
+      <div class="mbody" style="font-size:13px">
+        <h2 style="font-size:16px">Your floor plans are scoped</h2>
+        <p><b>Jordan Lee</b> finished scoping 2 communities for <b>Sample Senior Living</b>. The deal now uses the scoped counts.</p>
+        <div class="mcard"><div class="mrow"><span>Community</span><span>Beds · sensors</span></div><div class="mrow"><span><b>Maple Court</b><small>was 84 beds from the prospect</small></span><span>82 · 138</span></div><div class="mrow"><span><b>Riverbend</b><small>was 74 beds from the prospect</small></span><span>74 · 120</span></div></div>
+        <a class="cta" style="padding:9px 14px">Review the deal</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="notes">
+  <b>Mock notes</b>
+  <ol>
+    <li><b>Where:</b> the community drawer shows a “Floor plans not scoped yet” strip once a plan is uploaded and no rooms are tagged, with <b>Scope Mode</b> (do it yourself) and <b>Request scoping</b>. It also fits on the Floor plans panel and the stage row’s “Next: scope the floor plans”.</li>
+    <li><b>Request:</b> send to the Rev Ops team (everyone with the role) or a person; pick any communities with floor plans (this one is ticked); what to scope; needed-by date; a note. Live email preview.</li>
+    <li><b>After sending:</b> amber “Scoping requested · With Rev Ops” with who picked it up and the due date; <b>Remind</b> re-sends, <b>Cancel request</b> withdraws it. The community row in the list gets the same amber pill.</li>
+    <li><b>Rev Ops:</b> gets the email (and an in-app notification and an Open Task); “Open in Scope Mode” goes straight to those plans. Marking it done flips the drawer to green and emails the rep with the counts before and after.</li>
+    <li><b>Template:</b> lives in Templates → Emails with the others; subject, heading, intro and closing are editable, with tokens for the customer, rep, recipient and due date.</li>
+  </ol>
+</div>
+</body>
+</html>
