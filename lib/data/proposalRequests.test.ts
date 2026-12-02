@@ -71,6 +71,20 @@ describe('deal room only links', () => {
     expect(e.text.startsWith('Hi Sam!')).toBe(true);
     expect(e.text).toContain('1 resource · 2 people from Teton');
   });
+
+  it('room email card: "Collaboration Room" with the proposal icon, and the template can change the title', () => {
+    const base = { baseUrl: 'https://x', url: 'https://x/p/t', email: 'a@b.com', first: 'Sam', repName: 'Kevin Winn', dealName: 'ABC', resources: 1, people: 2, allowComments: false, verify: false, expiresOn: '2027-01-01' };
+    const e = roomEmail(base);
+    expect(e.html).toContain('ABC · Collaboration Room');
+    expect(e.html).toContain('https://x/email-proposal.png');
+    expect(e.html).not.toContain('· deal room');
+    const custom = roomEmail({ ...base, t: { card: '{deal} workspace' } });
+    expect(custom.html).toContain('ABC workspace');
+    expect(custom.text).toContain('ABC workspace (1 resource · 2 people from Teton)');
+    // The label above the heading: "Collaboration Room" by default, and the template can change it.
+    expect(e.html).toContain('>Collaboration Room</td>');
+    expect(roomEmail({ ...base, t: { eyebrow: '{deal} room' } }).html).toContain('>ABC room</td>');
+  });
 });
 
 describe('requesting a proposal', () => {

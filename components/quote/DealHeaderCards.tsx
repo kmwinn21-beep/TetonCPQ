@@ -264,9 +264,14 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
                     <td className={`${td} text-right`}>{r.communities}</td>
                     <td className={`${td} text-right`}>{r.qty.toLocaleString()}</td>
                     <td className={`${td} text-right`}>
-                      {unitPrice(r.units)}
+                      {unitPrice(r.termUnits.length ? r.termUnits : r.units)}
                       {r.billing === 'monthly' && r.units.length > 0 && <span className="text-[#8A919C]"> / mo</span>}
-                      {r.units.length > 1 && <span className="block text-[10.5px] text-[#8A919C]">varies by community</span>}
+                      {r.termUnits.length > 0 && r.pilotUnits.length > 0 && (
+                        <span className="block text-[10.5px] text-[#8A919C]">
+                          {unitPrice(r.pilotUnits)} / mo during pilot
+                        </span>
+                      )}
+                      {r.termUnits.length > 1 && <span className="block text-[10.5px] text-[#8A919C]">varies by community</span>}
                     </td>
                   </tr>
                 ))}

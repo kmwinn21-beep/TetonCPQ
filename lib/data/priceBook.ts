@@ -10,6 +10,8 @@ import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { Client } from '@libsql/client';
 import { COUNT_BASES, SEED_PRODUCTS, type Billing, type CountBasis, type PerUnit, type PilotRule, type PricingModel, type Product } from '@/lib/pricing/catalog';
 import { LIVE_MARKET, MARKET_CODES, MARKET_SEED } from '@/lib/pricing/markets';
+import type { ItemThresholds } from '@/lib/pricing/thresholds';
+import { thresholdsBySku } from './thresholds';
 
 /** A product's reference price in a market outside the US: a price, not sold there, or no price yet. */
 export interface MarketPrice {
@@ -30,6 +32,8 @@ export interface PriceBookRow extends Product {
   itemCode: string | null;
   /** Changes, newest first. */
   history: PriceBookChange[];
+  /** Approval thresholds (Guardrails tab); null: none set. */
+  thresholds: ItemThresholds | null;
 }
 
 export interface PriceBookChange {
@@ -125,6 +129,7 @@ export async function listPriceBookRows(db: Client, { archived = false }: { arch
   const markets = await marketPrices(db);
   const usage = await usageBySku(db);
   const history = await historyBySku(db);
+  const thresholds = await thresholdsBySku(db);
   return [...rs.rows].sort((a, b) => at(String(a.sku)) - at(String(b.sku))).map((r) => ({
     sku: String(r.sku),
     name: String(r.name),
@@ -138,6 +143,7 @@ export async function listPriceBookRows(db: Client, { archived = false }: { arch
     usage: usage[String(r.sku)] ?? { versions: 0, deals: 0 },
     itemCode: r.item_code == null ? null : String(r.item_code),
     history: history[String(r.sku)] ?? [],
+    thresholds: thresholds[String(r.sku)] ?? null,
     ...productDetails(r as Record<string, unknown>),
   }));
 }

@@ -7,8 +7,12 @@ import type { Client } from '@libsql/client';
 
 export interface EmailText {
   subject?: string;
+  /** The small label above the heading. */
+  eyebrow?: string;
   heading?: string;
   intro?: string;
+  /** The title on the email's card (the proposal or room it's about), for emails that show one. */
+  card?: string;
   button?: string;
   after?: string;
   footer?: string;
@@ -46,9 +50,9 @@ export const EMAILS: EmailDef[] = [
     name: 'Proposal shared',
     when: 'The rep sends the shared link from the Share dialog',
     who: 'The people the rep picks',
-    defaults: { subject: '{rep name} shared a proposal with you: {proposal}', heading: '{rep name} shared a proposal with you', intro: 'Hey {first name} - here is your proposal from Teton!', button: 'Open the proposal', footer: 'You’re getting this because {rep name} at Teton shared a proposal with this address. Questions? Reply to this email to reach {rep first name}.' },
+    defaults: { subject: '{rep name} shared a proposal with you: {proposal}', eyebrow: 'Proposal', heading: '{rep name} shared a proposal with you', intro: 'Hey {first name} - here is your proposal from Teton!', card: '{proposal}', button: 'Open the proposal', footer: 'You’re getting this because {rep name} at Teton shared a proposal with this address. Questions? Reply to this email to reach {rep first name}.' },
     vars: [...COMMON, 'proposal'],
-    auto: ['The rep’s note (from the Share dialog)', 'The proposal card and what they can do (comment, PDF)', 'How to open it (sign-in email, code, expiry date)'],
+    auto: ['The rep’s note (from the Share dialog)', 'The card’s date (when the proposal was prepared) and what they can do (comment, PDF)', 'How to open it (sign-in email, code, expiry date)'],
     canDisable: true,
     defaultOn: true,
     from: 'The rep',
@@ -59,9 +63,9 @@ export const EMAILS: EmailDef[] = [
     name: 'Your deal room is ready',
     when: 'The rep sends a deal-room-only link (no proposal yet) from the Share dialog',
     who: 'The people the rep picks',
-    defaults: { subject: '{rep name} shared your Teton deal room', heading: 'Your Teton deal room is ready', intro: 'Hey {first name} - here’s everything for {deal} in one place: how Teton works, the team you’ll work with, and where to send floor plans.', button: 'Open the deal room', footer: 'You’re getting this because {rep name} at Teton shared a deal room with this address. Questions? Reply to this email to reach {rep first name}.' },
+    defaults: { subject: '{rep name} shared your Teton deal room', eyebrow: 'Collaboration Room', heading: 'Your Teton deal room is ready', intro: 'Hey {first name} - here’s everything for {deal} in one place: how Teton works, the team you’ll work with, and where to send floor plans.', card: '{deal} · Collaboration Room', button: 'Open the deal room', footer: 'You’re getting this because {rep name} at Teton shared a deal room with this address. Questions? Reply to this email to reach {rep first name}.' },
     vars: COMMON,
-    auto: ['The rep’s note (from the Share dialog)', 'The deal room card (how many resources and Teton people)', 'How to open it (sign-in email, code, expiry date)'],
+    auto: ['The rep’s note (from the Share dialog)', 'The card’s counts (how many resources and Teton people)', 'How to open it (sign-in email, code, expiry date)'],
     canDisable: true,
     defaultOn: false,
     from: 'The rep',
@@ -72,7 +76,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Team replies and comments',
     when: 'The team replies to a prospect’s comment or comments on the proposal (held a few minutes and grouped)',
     who: 'The prospects in the thread, or everyone on the link for new comments',
-    defaults: { subject: '', heading: '', intro: '', button: 'View and/or Reply', footer: 'You’re getting this because {rep name} shared a proposal with you. Reply in the proposal so the whole thread stays together.' },
+    defaults: { subject: '', eyebrow: '', heading: '', intro: '', button: 'View and/or Reply', footer: 'You’re getting this because {rep name} shared a proposal with you. Reply in the proposal so the whole thread stays together.' },
     vars: [...COMMON, 'proposal'],
     auto: ['Subject, heading and opening line fit what’s in it (a reply, new comments, or both) unless you write your own', 'The comments and replies, by thread', '“Stop these emails” link'],
     canDisable: true,
@@ -85,7 +89,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Sign-in code',
     when: 'Someone signs in to a link that confirms emails',
     who: 'That person',
-    defaults: { intro: 'Hey {first name} - here’s your code to open {proposal}.', footer: 'You’re getting this because someone entered this email to open a proposal from Teton.' },
+    defaults: { eyebrow: 'Your code', intro: 'Hey {first name} - here’s your code to open {proposal}.', footer: 'You’re getting this because someone entered this email to open a proposal from Teton.' },
     vars: [...COMMON, 'proposal'],
     auto: ['The subject and the code itself', 'How long it works (10 minutes)'],
     canDisable: false,
@@ -98,7 +102,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Documents ready to review',
     when: 'Teton sends a document’s first round (also after starting over)',
     who: 'The people picked in the Send dialog',
-    defaults: { subject: 'Your agreement with Teton is ready to review: {documents}', heading: 'Your agreement documents are ready', intro: 'Hi {first name}, {rep first name} sent {document list} for your review.', button: 'Review the agreement', after: 'Two ways to respond. Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.', footer: FOOT_AG },
+    defaults: { subject: 'Your agreement with Teton is ready to review: {documents}', eyebrow: 'Agreement · {deal}', heading: 'Your agreement documents are ready', intro: 'Hi {first name}, {rep first name} sent {document list} for your review.', button: 'Review the agreement', after: 'Two ways to respond. Accept a document as it is, or download it, make your changes in Word with Track Changes on, and upload it back. Teton sees each change and responds to it.', footer: FOOT_AG },
     vars: [...COMMON, 'documents', 'document list'],
     auto: ['The documents sent, with their round', 'The rep’s note from the Send dialog'],
     canDisable: true,
@@ -111,7 +115,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Teton responded',
     when: 'Teton sends a round answering the prospect’s redlines',
     who: 'The people picked in the Send dialog',
-    defaults: { subject: 'Teton responded to your {documents} changes', heading: 'Teton responded to your changes', intro: 'Hi {first name}, {rep first name} reviewed the changes you sent on {document list}. Here’s where they stand.', button: 'See Teton’s response', after: 'Happy with it? Click Accept on the Agreement tab. Otherwise download Teton’s round, make your changes in Word and upload it.', footer: FOOT_AG },
+    defaults: { subject: 'Teton responded to your {documents} changes', eyebrow: 'Agreement · {deal}', heading: 'Teton responded to your changes', intro: 'Hi {first name}, {rep first name} reviewed the changes you sent on {document list}. Here’s where they stand.', button: 'See Teton’s response', after: 'Happy with it? Click Accept on the Agreement tab. Otherwise download Teton’s round, make your changes in Word and upload it.', footer: FOOT_AG },
     vars: [...COMMON, 'documents', 'document list'],
     auto: ['Each document answered: accepted / not accepted / Teton edits, and the changes Teton didn’t accept with its shared notes', 'The deal’s other documents and where they stand', 'The rep’s note from the Send dialog'],
     canDisable: true,
@@ -124,7 +128,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Access given',
     when: 'Someone is given agreement access (by Teton in People, or invited by their signatory)',
     who: 'The new person',
-    defaults: { subject: 'You’ve been given access to the {deal} agreement', heading: 'You can now review the agreement', intro: 'Hi {first name}, {added by} added you to the agreement between {deal} and Teton.', button: 'Open the agreement', footer: FOOT_AG },
+    defaults: { subject: 'You’ve been given access to the {deal} agreement', eyebrow: 'Agreement · {deal}', heading: 'You can now review the agreement', intro: 'Hi {first name}, {added by} added you to the agreement between {deal} and Teton.', button: 'Open the agreement', footer: FOOT_AG },
     vars: [...COMMON, 'added by', 'access'],
     auto: ['What they can do (their access)', 'How to sign in (their email, the code)'],
     canDisable: true,
@@ -137,7 +141,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Review requested',
     when: 'An uploader asks a lead reviewer to check their redlines first',
     who: 'That lead reviewer',
-    defaults: { subject: '{uploader} asked you to review the {document} redlines', heading: 'Review requested', intro: 'Hi {first name}, {uploader} uploaded redlines to the {document} and asked you to check them before they go to Teton.', button: 'Review the redlines', after: 'Send them to Teton as they are, send them back with a note, or upload your own version. Teton doesn’t see them until they’re sent.', footer: FOOT_AG },
+    defaults: { subject: '{uploader} asked you to review the {document} redlines', eyebrow: 'Agreement · {deal}', heading: 'Review requested', intro: 'Hi {first name}, {uploader} uploaded redlines to the {document} and asked you to check them before they go to Teton.', button: 'Review the redlines', after: 'Send them to Teton as they are, send them back with a note, or upload your own version. Teton doesn’t see them until they’re sent.', footer: FOOT_AG },
     vars: [...COMMON, 'uploader', 'document'],
     auto: ['The uploader’s note'],
     canDisable: true,
@@ -150,7 +154,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Redlines sent back',
     when: 'A lead reviewer sends an uploader’s redlines back',
     who: 'The uploader',
-    defaults: { subject: '{lead} sent your {document} redlines back', heading: 'Your redlines were sent back', intro: 'Hi {first name}, {lead} reviewed your redlines to the {document} and sent them back.', button: 'Open the {document}', after: 'Replace the file, send it to Teton as it is, or ask them again.', footer: FOOT_AG },
+    defaults: { subject: '{lead} sent your {document} redlines back', eyebrow: 'Agreement · {deal}', heading: 'Your redlines were sent back', intro: 'Hi {first name}, {lead} reviewed your redlines to the {document} and sent them back.', button: 'Open the {document}', after: 'Replace the file, send it to Teton as it is, or ask them again.', footer: FOOT_AG },
     vars: [...COMMON, 'lead', 'document'],
     auto: ['The lead reviewer’s note'],
     canDisable: true,
@@ -163,7 +167,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Redlines sent to Teton',
     when: 'Someone on the prospect’s side sends redlines to Teton',
     who: 'Their other lead reviewers and uploaders (not the sender)',
-    defaults: { subject: '{sender} sent the {document} redlines to Teton', heading: 'Redlines sent to Teton', intro: 'Hi {first name}, {sender} sent {deal}’s redlines to the {document} to Teton (round {round}). You’ll hear when Teton responds.', button: 'See what was sent', footer: FOOT_AG },
+    defaults: { subject: '{sender} sent the {document} redlines to Teton', eyebrow: 'Agreement · {deal}', heading: 'Redlines sent to Teton', intro: 'Hi {first name}, {sender} sent {deal}’s redlines to the {document} to Teton (round {round}). You’ll hear when Teton responds.', button: 'See what was sent', footer: FOOT_AG },
     vars: [...COMMON, 'sender', 'document', 'round'],
     auto: [],
     canDisable: true,
@@ -176,7 +180,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Teton replied',
     when: 'Teton adds a note the prospect sees, outside a response round (held a few minutes and grouped)',
     who: 'Everyone with Comment access or above',
-    defaults: { subject: '{rep first name} replied on the {deal} agreement', heading: 'New replies from Teton', intro: 'Hi {first name}, {rep first name} replied on the agreement.', button: 'Reply on the agreement', footer: FOOT_AG },
+    defaults: { subject: '{rep first name} replied on the {deal} agreement', eyebrow: 'Agreement · {deal}', heading: 'New replies from Teton', intro: 'Hi {first name}, {rep first name} replied on the agreement.', button: 'Reply on the agreement', footer: FOOT_AG },
     vars: [...COMMON],
     auto: ['The replies, with what each is on'],
     canDisable: true,
@@ -189,7 +193,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Document final',
     when: 'Teton marks a document final',
     who: 'Everyone with agreement access',
-    defaults: { subject: 'The {document} is final', heading: 'The {document} is final', intro: 'Hi {first name}, the {document} is final: every change is settled and the clean copy is ready.', button: 'Download the final {document}', after: 'Teton sends everything for signature once every document is final.', footer: FOOT_AG },
+    defaults: { subject: 'The {document} is final', eyebrow: 'Agreement · {deal}', heading: 'The {document} is final', intro: 'Hi {first name}, the {document} is final: every change is settled and the clean copy is ready.', button: 'Download the final {document}', after: 'Teton sends everything for signature once every document is final.', footer: FOOT_AG },
     vars: [...COMMON, 'document'],
     auto: ['The deal’s documents and where they stand'],
     canDisable: true,
@@ -202,7 +206,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Agreement signed',
     when: 'Teton marks the agreement signed',
     who: 'Everyone with agreement access',
-    defaults: { subject: 'Your agreement with Teton is signed', heading: 'Welcome to Teton', intro: 'Hi {first name}, the agreement is signed. Thank you! {rep first name} will be in touch about kick-off and your first install dates.', button: 'Download the final documents', footer: FOOT_AG },
+    defaults: { subject: 'Your agreement with Teton is signed', eyebrow: 'Agreement · {deal}', heading: 'Welcome to Teton', intro: 'Hi {first name}, the agreement is signed. Thank you! {rep first name} will be in touch about kick-off and your first install dates.', button: 'Download the final documents', footer: FOOT_AG },
     vars: [...COMMON],
     auto: ['The signed documents'],
     canDisable: true,
@@ -215,7 +219,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Ready to sign',
     when: 'Teton sends the final documents for signature, and each reminder until they sign',
     who: 'The prospect’s signers',
-    defaults: { subject: 'Your agreement with Teton is ready to sign', heading: 'Your agreement is ready to sign', intro: 'Hi {first name}, {rep first name} sent {document list} for your signature. It takes about two minutes.', button: 'Review and sign', after: 'You sign in your deal room, and Teton countersigns after you. The signed copies come to you by email.', footer: FOOT_AG },
+    defaults: { subject: 'Your agreement with Teton is ready to sign', eyebrow: 'Agreement · {deal}', heading: 'Your agreement is ready to sign', intro: 'Hi {first name}, {rep first name} sent {document list} for your signature. It takes about two minutes.', button: 'Review and sign', after: 'You sign in your deal room, and Teton countersigns after you. The signed copies come to you by email.', footer: FOOT_AG },
     vars: [...COMMON, 'documents', 'document list'],
     auto: ['The rep’s note from the Send for signature dialog', 'Reminders: “Reminder:” before the subject, and when it expires'],
     canDisable: true,
@@ -228,7 +232,7 @@ export const EMAILS: EmailDef[] = [
     name: 'Started over',
     when: 'Teton starts one document or the whole agreement over',
     who: 'Everyone with agreement access',
-    defaults: { subject: 'Teton is starting the {documents} over', heading: 'Starting over', intro: 'Hi {first name}, {rep first name} is starting {document list} over. Teton will send the new draft soon.', button: 'Open the agreement', footer: FOOT_AG },
+    defaults: { subject: 'Teton is starting the {documents} over', eyebrow: 'Agreement · {deal}', heading: 'Starting over', intro: 'Hi {first name}, {rep first name} is starting {document list} over. Teton will send the new draft soon.', button: 'Open the agreement', footer: FOOT_AG },
     vars: [...COMMON, 'documents', 'document list'],
     auto: ['The reason', 'Where the earlier negotiation is kept (left out when it’s Teton-only)'],
     canDisable: true,
@@ -238,7 +242,7 @@ export const EMAILS: EmailDef[] = [
 ];
 
 export const emailDef = (key: string) => EMAILS.find((e) => e.key === key);
-const FIELDS: EmailField[] = ['subject', 'heading', 'intro', 'button', 'after', 'footer'];
+const FIELDS: EmailField[] = ['subject', 'eyebrow', 'heading', 'intro', 'card', 'button', 'after', 'footer'];
 
 export interface EmailSetting {
   key: string;

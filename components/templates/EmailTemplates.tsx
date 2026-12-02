@@ -11,7 +11,7 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import type { EmailDef, EmailField, EmailSetting, EmailText } from '@/lib/email/registry';
 
-const LABEL: Record<EmailField, string> = { subject: 'Subject', heading: 'Heading', intro: 'Opening line', button: 'Button', after: 'Box under the button', footer: 'Footer' };
+const LABEL: Record<EmailField, string> = { subject: 'Subject', eyebrow: 'Label above the heading', heading: 'Heading', intro: 'Opening line', card: 'Card title', button: 'Button', after: 'Box under the button', footer: 'Footer' };
 const LONG: EmailField[] = ['intro', 'after', 'footer'];
 const ago = (s: string) => {
   const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');

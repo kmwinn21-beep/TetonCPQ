@@ -1399,4 +1399,17 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 54,
+    name: 'price book approval thresholds',
+    sql: [
+      // Per item: the prices that will need approval (lib/pricing/thresholds). Approval roles live in price_book_settings.
+      `CREATE TABLE product_thresholds (
+        sku TEXT PRIMARY KEY,
+        thresholds_json TEXT NOT NULL,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+    ],
+  },
 ];

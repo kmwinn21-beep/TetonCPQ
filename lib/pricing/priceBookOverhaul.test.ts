@@ -51,7 +51,10 @@ describe('skilled nursing beds', () => {
   it('bill at the SNF rate: $99 × 80 + $49 × 20 (+ E-Call, less the bundle discount)', () => {
     const { r, lines } = linesMatchCashFlow(deal((d) => (d.commercial.ecall = 'none')));
     expect(r.cashFlow.recurringFees[0]).toBe(99 * 80 + 49 * 20);
-    expect(lines.find((l) => l.sku === SKU.snf)).toMatchObject({ qty: 20, unitNet: -50 });
+    // SNF beds are their own line at the SNF rate, and the subscription line covers the rest.
+    expect(lines.find((l) => l.sku === SKU.snf)).toMatchObject({ qty: 20, unitNet: 49, description: 'Skilled nursing beds' });
+    expect(lines.find((l) => l.sku === SKU.platform)).toMatchObject({ qty: 80, unitNet: 99 });
+    expect(lines.every((l) => l.unitNet >= 0)).toBe(true);
   });
   it('never above the platform rate, and pilot beds take the lower of the two', () => {
     const cheap = deal((d) => ((d.commercial.ecall = 'none'), (d.commercial.platformRate = 45)));
@@ -62,8 +65,12 @@ describe('skilled nursing beds', () => {
       d.communities[0].pilot = true;
       d.communities[0].pilotUnits = 50; // half the beds: 10 of the 20 SNF beds
     });
-    const { r } = linesMatchCashFlow(pilot);
+    const { r, lines } = linesMatchCashFlow(pilot);
     expect(r.cashFlow.recurringFees[0]).toBe(75 * 50 + (49 - 75) * 10);
+    expect(lines.filter((l) => l.pilot).map((l) => [l.sku, l.qty, l.unitNet])).toEqual([
+      [SKU.platform, 40, 75],
+      [SKU.snf, 10, 49],
+    ]);
   });
   it('older deals (no SNF rate) keep pricing SNF beds at the platform rate', () => {
     const d = deal((x) => (x.commercial.ecall = 'none'));

@@ -3,7 +3,7 @@
  * sent to Teton, Teton replied, document final, agreement signed, started over. Same layout as the other emails;
  * the wording comes from Templates → Emails (with {placeholders}), the rest is built from the deal.
  */
-import { emailKit, firstWord } from './templates';
+import { emailKit, eyebrowOf, firstWord } from './templates';
 import { fill, type EmailText } from './registry';
 
 const { layout, box, accessNote, esc, para, FONT, C } = emailKit;
@@ -83,7 +83,7 @@ export function noticeEmail(i: NoticeInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
-    eyebrow: `Agreement · ${i.dealName}`,
+    eyebrow: eyebrowOf(i.t, v, `Agreement · ${i.dealName}`),
     heading,
     lede,
     body,

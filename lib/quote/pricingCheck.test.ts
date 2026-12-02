@@ -57,6 +57,19 @@ describe('pricing check', () => {
     for (const r of [...dealRows, ...commRows]) expect(r.result).toBeCloseTo(r.calc!.qty * r.calc!.unit * (r.calc!.months ?? 1), 6);
   });
 
+  it('skilled nursing beds: own lines at the SNF rate (beds × rate × months), and only real credits use the credit formula', () => {
+    const d = draft();
+    d.communities[0] = { ...d.communities[0], alBeds: 70, snfBeds: 30 };
+    const { check } = build(d);
+    expect(check.checks.find((c) => c.key === 'lines-model')?.ok).toBe(true);
+    const rows = check.groups.flatMap((g) => g.rows).filter((r) => r.community == null);
+    const snf = rows.filter((r) => r.label.startsWith('Skilled nursing beds'));
+    expect(snf.length).toBeGreaterThan(0);
+    const text = (r: (typeof rows)[number]) => r.formula.map((p) => (typeof p === 'string' ? p : p.v)).join('');
+    for (const r of snf) expect(text(r)).toMatch(/^beds × rate × months = /);
+    for (const r of rows.filter((x) => text(x).includes('× credit)'))) expect(r.label).toMatch(/credit/i);
+  });
+
   it('counts E-Call devices from rooms and common areas', () => {
     const { check } = build(draft());
     const ec = check.groups.find((g) => g.key === 'ecall')!;

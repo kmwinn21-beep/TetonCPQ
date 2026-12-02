@@ -19,6 +19,9 @@ export interface ProductRow {
   qty: number;
   /** Unit prices charged (lowest to highest). */
   units: number[];
+  /** Unit prices after the pilot (the main price), and during the pilot. */
+  termUnits: number[];
+  pilotUnits: number[];
   total: number;
   communities: number;
 }
@@ -26,14 +29,17 @@ export interface ProductRow {
 const r2 = (n: number) => Math.round(n * 100) / 100;
 
 export function proposalProducts(draft: QuoteDraft, book: PriceBook, basis: MarginBasis): ProductRow[] {
-  const rows = new Map<string, ProductRow & { per: Map<number, number>; unitSet: Set<number> }>();
-  const add = (sku: string, billing: ProductRow['billing'], community: number, qty: number, unit: number, total: number, fallback: string) => {
+  const rows = new Map<string, ProductRow & { per: Map<number, number>; unitSet: Set<number>; termSet: Set<number>; pilotSet: Set<number> }>();
+  const add = (sku: string, billing: ProductRow['billing'], community: number, qty: number, unit: number, total: number, fallback: string, pilot = false) => {
     if (qty <= 0 && total <= 0) return;
     const k = `${sku}|${billing}`;
-    const r = rows.get(k) ?? { sku, itemCode: book[sku]?.itemCode ?? null, name: displayName(draft, sku, book[sku]?.name ?? fallback), billing, qty: 0, units: [], total: 0, communities: 0, per: new Map(), unitSet: new Set() };
+    const r = rows.get(k) ?? { sku, itemCode: book[sku]?.itemCode ?? null, name: displayName(draft, sku, book[sku]?.name ?? fallback), billing, qty: 0, units: [], termUnits: [], pilotUnits: [], total: 0, communities: 0, per: new Map(), unitSet: new Set(), termSet: new Set(), pilotSet: new Set() };
     // A product's quantity counts once per community (its pilot and term lines are the same units).
     r.per.set(community, Math.max(r.per.get(community) ?? 0, qty));
-    if (unit > 0) r.unitSet.add(r2(unit));
+    if (unit > 0) {
+      r.unitSet.add(r2(unit));
+      (pilot ? r.pilotSet : r.termSet).add(r2(unit));
+    }
     r.total += total;
     rows.set(k, r);
   };
@@ -41,7 +47,7 @@ export function proposalProducts(draft: QuoteDraft, book: PriceBook, basis: Marg
   if (basis === 'subscription') {
     for (const l of buildPriceLines(draft, toModelInputs(draft), book)) {
       if (l.qty <= 0) continue;
-      add(l.sku, l.billing, l.communityPosition, l.qty, l.unitNet, lineTotal(l), l.description);
+      add(l.sku, l.billing, l.communityPosition, l.qty, l.unitNet, lineTotal(l), l.description, !!l.pilot);
     }
   } else {
     const c = computeCapex(draft);
@@ -63,7 +69,12 @@ export function proposalProducts(draft: QuoteDraft, book: PriceBook, basis: Marg
   }
 
   const order = { one_time: 1, monthly: 0, renewal: 2 } as const;
+  const pair = (a: ProductRow, b: ProductRow) => (a.sku === SKU.platform && b.sku === SKU.snf ? -1 : a.sku === SKU.snf && b.sku === SKU.platform ? 1 : 0);
   return Array.from(rows.values())
-    .map(({ per, unitSet, ...r }) => ({ ...r, qty: Array.from(per.values()).reduce((a, b) => a + b, 0), units: Array.from(unitSet).sort((a, b) => a - b), communities: per.size }))
-    .sort((a, b) => order[a.billing] - order[b.billing] || b.total - a.total);
+    .map(({ per, unitSet, termSet, pilotSet, ...r }) => {
+      const sorted = (x: Set<number>) => Array.from(x).sort((a, b) => a - b);
+      return { ...r, qty: Array.from(per.values()).reduce((a, b) => a + b, 0), units: sorted(unitSet), termUnits: sorted(termSet), pilotUnits: sorted(pilotSet), communities: per.size };
+    })
+    // Skilled nursing sits right under the subscription it splits from.
+    .sort((a, b) => order[a.billing] - order[b.billing] || pair(a, b) || b.total - a.total);
 }

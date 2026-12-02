@@ -5,6 +5,9 @@
 
 import { fill, type EmailText } from './registry';
 
+/** The label above the heading: the template's wording (with placeholders), else the email's own. */
+export const eyebrowOf = (t: EmailText | undefined, vars: Record<string, string | null | undefined>, fallback: string) => (t?.eyebrow ? fill(t.eyebrow, vars).trim() : '') || fallback;
+
 export const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
 /** {placeholders} in admin wording, HTML-escaped for the footer. */
 const fillHtml = (s: string | undefined, v: Record<string, string | null | undefined>) => esc(fill(s, v));
@@ -114,6 +117,7 @@ export function shareEmail(i: ShareEmailInput) {
   const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), proposal: i.proposalName };
   const lede = fillIntro(i.intro?.trim() || i.t?.intro, i.first);
   const note = i.note?.trim();
+  const card = (i.t?.card ? fill(i.t.card, v) : '') || i.proposalName;
   const can = [
     ['✓', 'Read it online, on any device'],
     ...(i.allowComments ? [['💬', `Comment on any page or section; ${firstWord(i.repName)} is notified`]] : []),
@@ -123,7 +127,7 @@ export function shareEmail(i: ShareEmailInput) {
     (note ? box(`<div${i.marks ? ' data-part="note"' : ''} style="background:#FBF8F3;border-left:3px solid ${C.coral};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">A note from ${esc(firstWord(i.repName))}</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(note)}</div></div>`) : '') +
     box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px"><tr>
       <td style="padding:14px 0 14px 16px;width:62px"><img src="${i.baseUrl}/email-proposal.png" width="62" height="80" alt="" style="display:block;border:0;border-radius:6px"></td>
-      <td${i.marks ? ' data-part="name"' : ''} style="padding:14px 16px;font:600 15px/1.35 ${FONT};color:${C.ink}">${esc(i.proposalName)}${i.preparedOn ? `<div style="font:400 12.5px ${FONT};color:#6B7380;padding-top:3px">Prepared ${esc(longDay(i.preparedOn))}</div>` : ''}</td></tr></table>`) +
+      <td${i.marks ? ' data-part="name"' : ''} style="padding:14px 16px;font:600 15px/1.35 ${FONT};color:${C.ink}">${esc(card)}${i.preparedOn ? `<div style="font:400 12.5px ${FONT};color:#6B7380;padding-top:3px">Prepared ${esc(longDay(i.preparedOn))}</div>` : ''}</td></tr></table>`) +
     box(can.map(([ic, t]) => `<div style="font:400 13.5px/1.5 ${FONT};color:#3A3F47;padding-top:6px"><span style="display:inline-block;width:20px;color:${C.blue}">${ic}</span>${esc(t)}</div>`).join(''), 14);
   const after = accessNote([
     `To open it, enter this email: <b style="color:${C.ink}">${esc(i.email)}</b>.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
@@ -134,7 +138,7 @@ export function shareEmail(i: ShareEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `${lede} Open it to read and comment.`,
-    eyebrow: 'Proposal',
+    eyebrow: eyebrowOf(i.t, v, 'Proposal'),
     heading: i.t?.heading ? fill(i.t.heading, v) : `${i.repName} shared a proposal with you`,
     lede,
     body,
@@ -148,7 +152,7 @@ export function shareEmail(i: ShareEmailInput) {
     lede,
     '',
     ...(note ? [`A note from ${firstWord(i.repName)}:`, note, ''] : []),
-    `${i.proposalName}`,
+    card,
     `${ctaLabel}: ${i.url}`,
     '',
     `To open it, enter this email: ${i.email}.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
@@ -184,12 +188,13 @@ export function roomEmail(i: RoomEmailInput) {
   const lede = i.intro?.trim() ? fillIntro(i.intro, i.first) : i.t?.intro ? fill(i.t.intro, v) : `${hey(i.first)} - here’s everything for ${i.dealName} in one place.`;
   const note = i.note?.trim();
   const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  const card = (i.t?.card ? fill(i.t.card, v) : '') || `${i.dealName} · Collaboration Room`;
   const facts = [i.resources ? plural(i.resources, 'resource') : null, i.people ? `${plural(i.people, 'person')} from Teton`.replace('persons', 'people') : null].filter(Boolean).join(' · ');
   const body =
     (note ? box(`<div${i.marks ? ' data-part="note"' : ''} style="background:#FBF8F3;border-left:3px solid ${C.coral};border-radius:12px;padding:14px 16px"><div style="font:700 11px ${FONT};letter-spacing:.8px;text-transform:uppercase;color:${C.muted};padding-bottom:4px">A note from ${esc(firstWord(i.repName))}</div><div style="font:400 14px/1.55 ${FONT};color:#2A2F36">${para(note)}</div></div>`) : '') +
     box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px"><tr>
-      <td style="padding:14px 0 14px 16px;width:52px"><div style="width:52px;height:52px;border-radius:11px;background:#E8664A;background-image:linear-gradient(135deg,#E8664A,#F2A595)"></div></td>
-      <td${i.marks ? ' data-part="name"' : ''} style="padding:14px 16px;font:600 15px/1.35 ${FONT};color:${C.ink}">${esc(i.dealName)} · deal room${facts ? `<div style="font:400 12.5px ${FONT};color:#6B7380;padding-top:3px">${esc(facts)}</div>` : ''}</td></tr></table>`) +
+      <td style="padding:14px 0 14px 16px;width:62px"><img src="${i.baseUrl}/email-proposal.png" width="62" height="80" alt="" style="display:block;border:0;border-radius:6px"></td>
+      <td${i.marks ? ' data-part="name"' : ''} style="padding:14px 16px;font:600 15px/1.35 ${FONT};color:${C.ink}">${esc(card)}${facts ? `<div style="font:400 12.5px ${FONT};color:#6B7380;padding-top:3px">${esc(facts)}</div>` : ''}</td></tr></table>`) +
     box(
       [['✓', 'Resources, your Teton team and floor plans in one place'], ...(i.allowComments ? [['💬', `Ask questions; ${firstWord(i.repName)} is notified`]] : []), ['📄', 'Ask for a proposal when you’re ready']]
         .map(([ic, t]) => `<div style="font:400 13.5px/1.5 ${FONT};color:#3A3F47;padding-top:6px"><span style="display:inline-block;width:20px;color:${C.blue}">${ic}</span>${esc(t)}</div>`)
@@ -206,7 +211,7 @@ export function roomEmail(i: RoomEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
-    eyebrow: 'Deal room',
+    eyebrow: eyebrowOf(i.t, v, 'Collaboration Room'),
     heading,
     lede,
     body,
@@ -220,7 +225,7 @@ export function roomEmail(i: RoomEmailInput) {
     lede,
     '',
     ...(note ? [`A note from ${firstWord(i.repName)}:`, note, ''] : []),
-    `${i.dealName} · deal room${facts ? ` (${facts})` : ''}`,
+    `${card}${facts ? ` (${facts})` : ''}`,
     `${ctaLabel}: ${i.url}`,
     '',
     `To open it, enter this email: ${i.email}.${i.verify ? ' We’ll email you a 6-digit code to confirm it’s you.' : ''}`,
@@ -289,7 +294,7 @@ export function commentEmail(i: CommentEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: i.items[0]?.messages[0]?.body.slice(0, 120) ?? lede,
-    eyebrow: replies ? 'New reply' : 'New comment',
+    eyebrow: eyebrowOf(i.t, v, replies ? 'New reply' : 'New comment'),
     heading,
     lede,
     body,
@@ -317,7 +322,7 @@ export function codeEmail(i: { baseUrl: string; first: string | null; code: stri
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: `Your code is ${i.code}. It works for 10 minutes.`,
-    eyebrow: 'Your code',
+    eyebrow: eyebrowOf(i.t, v, 'Your code'),
     heading: i.code.split('').join(' '),
     lede,
     body: box(`<div style="font:400 13.5px/1.55 ${FONT};color:${C.body}">Enter it on the page you just came from. It works for 10 minutes.<br>If you didn’t ask for it, you can ignore this email.</div>`, 14),
@@ -588,7 +593,7 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
   const html = layout({
     baseUrl: i.baseUrl,
     preheader: lede,
-    eyebrow: `Agreement · ${i.dealName}`,
+    eyebrow: eyebrowOf(i.t, tv, `Agreement · ${i.dealName}`),
     heading,
     lede,
     body: table + noteHtml,

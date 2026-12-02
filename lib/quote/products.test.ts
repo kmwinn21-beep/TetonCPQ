@@ -207,3 +207,14 @@ describe('building a deal from core products', () => {
     expect(dealProducts(d)).toEqual(['subscription', 'finish']);
   });
 });
+
+describe('skilled nursing on the deal', () => {
+  it('shows once SNF beds are monitored, even when the products were picked before the beds were added', () => {
+    const d = defaultDraft('SNF SL', book, today);
+    d.communities = [{ ...newCommunity(0), name: 'A', alBeds: 80 }];
+    d.products = ['subscription'];
+    expect(dealProducts(d)).not.toContain('snf');
+    d.communities[0].snfBeds = 20;
+    expect(dealProducts(d)).toContain('snf');
+  });
+});

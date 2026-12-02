@@ -1,0 +1,81 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>SNF pricing clarity</title>
+<style>
+  body{margin:0;background:#F4F1EB;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 40px}
+  h1{font-size:20px;margin:0 0 4px} .lede{color:#6B7380;margin:0 0 22px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin-bottom:22px}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;margin:0 0 8px}
+  .lbl.bad{color:#B23A26}.lbl.good{color:#1E7A4C}
+  .card{background:#fff;border:1px solid #ECE8DF;border-radius:14px;padding:14px 16px}
+  .sec{font-size:15px;font-weight:700;margin:26px 0 10px;display:flex;gap:10px;align-items:baseline}
+  .sec span{font-size:12px;font-weight:500;color:#6B7380}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C;font-weight:700;text-align:left;padding:6px 6px;border-bottom:1px solid #EFEAE2}
+  td{padding:9px 6px;border-bottom:1px solid #F4F1EB;vertical-align:top}
+  .r{text-align:right}.muted{color:#8A919C}.small{font-size:11px}
+  .pill{display:inline-block;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700}
+  .mo{background:#E7F0FB;color:#2F6FB5}.ot{background:#FBEFD9;color:#9A6512}
+  .new{background:#F3FBF6;outline:2px solid #BFE6CD;outline-offset:-2px}
+  .chip{display:inline-flex;align-items:center;gap:4px;border:1px solid #D5D9DE;border-radius:8px;padding:4px 8px;font-weight:600;background:#fff}
+  .v{display:inline-block;background:#EEF4FC;color:#2F6FB5;border-radius:4px;padding:0 4px;font-family:ui-monospace,monospace;font-size:11.5px}
+  code{font-family:ui-monospace,monospace;font-size:11.5px}
+  .x{color:#B23A26;font-weight:600}
+  .note{background:#FFF8E6;border:1px solid #F3E2B3;border-radius:10px;padding:10px 12px;color:#6B5418;margin-top:10px;font-size:12px}
+  .sub{font-size:11px;color:#8A919C;display:block}
+</style></head><body><div class="wrap">
+<h1>Skilled nursing beds: make the price visible</h1>
+<p class="lede">BHI-style deal: 277 beds, 61 of them skilled nursing (SNF). Subscription $99, pilot $75 for 3 months, SNF rate $49. The math is already right; these are display changes only, and every total stays the same.</p>
+
+<div class="sec">1 · Products &amp; pricing → On the deal <span>the SNF line goes missing</span></div>
+<div class="row">
+  <div><p class="lbl bad">Today</p><div class="card"><table>
+    <tr><th>Item</th><th>Billing</th><th class="r">List</th><th>Deal price</th><th>Applies to</th></tr>
+    <tr><td><b>Teton-OpEx</b><span class="sub">TT-PLT-ONE · per bed / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$99</td><td><span class="chip">$ 99 /bed</span></td><td>277 beds</td></tr>
+    <tr><td><b>Teton-Installation</b><span class="sub">TT-PLT-SET · per bed, one-time</span></td><td><span class="pill ot">One-time</span></td><td class="r">$400</td><td><s class="muted">$400</s> <b style="color:#1E7A4C">$200</b></td><td>277 beds</td></tr>
+  </table>
+  <p class="note">No SNF row, so you can't see or change the $49 that is in fact being applied to 61 beds.</p></div></div>
+  <div><p class="lbl good">Proposed</p><div class="card"><table>
+    <tr><th>Item</th><th>Billing</th><th class="r">List</th><th>Deal price</th><th>Applies to</th></tr>
+    <tr><td><b>Teton-OpEx</b><span class="sub">TT-PLT-ONE · per bed / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$99</td><td><span class="chip">$ 99 /bed</span></td><td>216 beds<span class="sub">not skilled nursing</span></td></tr>
+    <tr class="new"><td><b>Teton-SNF-OpEx</b><span class="sub">TT-PLT-SNF · per bed / month</span></td><td><span class="pill mo">Monthly</span></td><td class="r">$49</td><td><span class="chip">$ 49 /bed</span><span class="sub">$49 during pilot</span></td><td>61 beds<span class="sub">skilled nursing</span></td></tr>
+    <tr><td><b>Teton-Installation</b><span class="sub">TT-PLT-SET · per bed, one-time</span></td><td><span class="pill ot">One-time</span></td><td class="r">$400</td><td><s class="muted">$400</s> <b style="color:#1E7A4C">$200</b></td><td>277 beds</td></tr>
+  </table></div></div>
+</div>
+
+<div class="sec">2 · Products on this proposal (header card) <span>no price for the SNF SKU</span></div>
+<div class="row">
+  <div><p class="lbl bad">Today</p><div class="card"><table>
+    <tr><th>Product</th><th>Billing</th><th class="r">Qty</th><th class="r">Unit price</th></tr>
+    <tr><td><b>Teton-OpEx</b></td><td><span class="pill mo">Monthly</span></td><td class="r">277</td><td class="r">$99 / mo<span class="sub">$75 / mo during pilot</span></td></tr>
+    <tr><td><b>Teton-SNF-OpEx</b></td><td><span class="pill mo">Monthly</span></td><td class="r">61</td><td class="r muted">—</td></tr>
+    <tr><td><b>Teton-Installation</b></td><td><span class="pill ot">One-time</span></td><td class="r">277</td><td class="r">$400</td></tr>
+  </table></div></div>
+  <div><p class="lbl good">Proposed</p><div class="card"><table>
+    <tr><th>Product</th><th>Billing</th><th class="r">Qty</th><th class="r">Unit price</th></tr>
+    <tr><td><b>Teton-OpEx</b></td><td><span class="pill mo">Monthly</span></td><td class="r">216</td><td class="r">$99 / mo<span class="sub">$75 / mo during pilot</span></td></tr>
+    <tr class="new"><td><b>Teton-SNF-OpEx</b></td><td><span class="pill mo">Monthly</span></td><td class="r">61</td><td class="r">$49 / mo<span class="sub">$49 / mo during pilot</span></td></tr>
+    <tr><td><b>Teton-Installation</b></td><td><span class="pill ot">One-time</span></td><td class="r">277</td><td class="r">$400</td></tr>
+  </table></div></div>
+</div>
+
+<div class="sec">3 · Results → Calculations <span>adjustment rows show the wrong formula</span></div>
+<div class="row">
+  <div><p class="lbl bad">Today</p><div class="card"><table>
+    <tr><th>Line</th><th>Formula</th><th class="r">Result</th></tr>
+    <tr><td>Teton subscription — pilot</td><td><code>beds × rate × months = <span class="v">277</span> × <span class="v">$75</span> × <span class="v">3</span></code></td><td class="r">$62,325</td></tr>
+    <tr><td>Teton subscription</td><td><code>beds × rate × months = <span class="v">277</span> × <span class="v">$99</span> × <span class="v">36</span></code></td><td class="r">$987,228</td></tr>
+    <tr><td>Skilled nursing beds at $49 / bed during the pilot (adjustment)</td><td class="x"><code>−(beds × install × credit) = −61 × $52 × 50%</code></td><td class="r">−$4,758</td></tr>
+    <tr><td>Skilled nursing beds at $49 / bed (adjustment)</td><td class="x"><code>−(beds × install × credit) = −61 × $100 × 50%</code></td><td class="r">−$109,800</td></tr>
+  </table>
+  <p class="note">Any line below zero is drawn with the install-credit formula, so the SNF discount reads as "install × credit" with made-up numbers ($52, $100).</p></div></div>
+  <div><p class="lbl good">Proposed</p><div class="card"><table>
+    <tr><th>Line</th><th>Formula</th><th class="r">Result</th></tr>
+    <tr><td>Teton subscription — pilot</td><td><code>beds × rate × months = <span class="v">216</span> × <span class="v">$75</span> × <span class="v">3</span></code></td><td class="r">$48,600</td></tr>
+    <tr class="new"><td>Skilled nursing — pilot</td><td><code>beds × rate × months = <span class="v">61</span> × <span class="v">$49</span> × <span class="v">3</span></code></td><td class="r">$8,967</td></tr>
+    <tr><td>Teton subscription</td><td><code>beds × rate × months = <span class="v">216</span> × <span class="v">$99</span> × <span class="v">36</span></code></td><td class="r">$769,824</td></tr>
+    <tr class="new"><td>Skilled nursing</td><td><code>beds × rate × months = <span class="v">61</span> × <span class="v">$49</span> × <span class="v">36</span></code></td><td class="r">$107,604</td></tr>
+    <tr><td colspan="2" class="muted small">Same totals as today: $62,325 − $4,758 = $57,567 pilot; $987,228 − $109,800 = $877,428 term.</td><td></td></tr>
+  </table></div></div>
+</div>
+</div></body></html>

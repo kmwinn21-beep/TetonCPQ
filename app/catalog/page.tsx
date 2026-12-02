@@ -5,6 +5,8 @@ import { requirePageUser } from "@/lib/auth/server";
 import { getLineup } from "@/lib/data/lineup";
 import { allowed } from "@/lib/auth/permissions";
 import { costBookState } from "@/lib/data/costBook";
+import { getApprovalRoles } from "@/lib/data/thresholds";
+import { listUsers } from "@/lib/data/users";
 
 export const dynamic = "force-dynamic";
 
@@ -22,5 +24,9 @@ export default async function CatalogPage() {
   const lineup = canLineup ? await getLineup(db) : null;
   // The cost book (internal): for people who can see deal margins.
   const costBook = allowed(user, "margin.view") ? await costBookState(db) : null;
-  return <PriceBookModule rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} costBook={costBook} canCostEdit={allowed(user, "costbook.edit")} />;
+  // Approval thresholds: the roles, and the people who can fill them (for editors).
+  const canGuardrails = allowed(user, "pricebook.guardrails");
+  const approvalRoles = await getApprovalRoles(db);
+  const people = canGuardrails ? (await listUsers(db)).filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })) : [];
+  return <PriceBookModule canGuardrails={canGuardrails} approvalRoles={approvalRoles} people={people} rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} costBook={costBook} canCostEdit={allowed(user, "costbook.edit")} />;
 }

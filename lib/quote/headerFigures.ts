@@ -50,7 +50,7 @@ export function headerFigures(draft: QuoteDraft, book: PriceBook): HeaderFigures
   const lines = buildPriceLines(draft, inputs, book);
   const pilotLines = lines.filter((l) => l.billing === 'monthly' && isPilotLine(l.description));
   const withPilot = !!draft.schedule?.withPilot && draft.communities.some((c) => c.pilot);
-  const pilotBeds = pilotLines.filter((l) => l.sku === SKU.platform).reduce((s, l) => s + l.qty, 0);
+  const pilotBeds = pilotLines.filter((l) => l.sku === SKU.platform || l.sku === SKU.snf).reduce((s, l) => s + l.qty, 0);
   const months = Math.max(0, Number(draft.schedule?.pilotLengthMonths) || 0);
 
   if (type === 'capex') {
