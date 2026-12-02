@@ -3,16 +3,16 @@
  * summary, the chips that flag anything not at the deal's defaults, what's
  * missing, and the shared value of a field across a bulk selection.
  */
-import { bedsOf, scopeOf, type DraftCommunity } from './draft';
+import { scopeOf, type DraftCommunity } from './draft';
 import { CARE_SHORT, duplicateRoomTypes, normalizeRoomTypes } from './roomTypes';
 
-/** What a community still needs before a version can be saved. */
+/**
+ * What a community still needs before a version can be saved: only a name. Beds (and their products) can come later;
+ * a community without them is simply not priced yet.
+ */
 export function communityProblems(c: Partial<DraftCommunity> | undefined): string[] {
   const out: string[] = [];
   if (!c?.name?.trim()) out.push('Needs a name');
-  if (bedsOf(c as DraftCommunity) <= 0) out.push('No beds');
-  // Beds with no product aren't priced: a community needs at least some priced beds.
-  else if (scopeOf(c).priced <= 0) out.push('No products on its beds');
   // Room type names are unique within a care setting.
   const types = normalizeRoomTypes(c?.roomTypes);
   for (const [id, first] of duplicateRoomTypes(types)) {

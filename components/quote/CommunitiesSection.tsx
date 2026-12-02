@@ -52,7 +52,7 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
     name: 'communities',
     keyName: '_key',
     rules: {
-      validate: (all) => (all ?? []).every(communityIsValid) || 'Fix the communities flagged in red before saving (a name, beds with products, and no repeated room type names).',
+      validate: (all) => (all ?? []).every(communityIsValid) || 'Fix the communities flagged in red before saving (each needs a name, and no repeated room type names).',
     },
   });
   const watched = useWatch({ control, name: 'communities' });
