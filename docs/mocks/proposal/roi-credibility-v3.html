@@ -1,0 +1,336 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ROI credibility v3</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Mock chrome (not part of the proposal) */
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:860px;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5}
+  .lbl{max-width:8.5in;margin:26px auto 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .tagnew{font-size:10px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:6px}
+  .notes{max-width:8.5in;margin:26px auto 0;background:#fff;border-radius:12px;padding:18px 22px;border:1px solid #ECE8DF;box-sizing:border-box}
+  .notes ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47} .notes li b{color:#15181d}
+
+  /* Proposal (business case) styles, copied from app/globals.css */
+  .bc-doc{--bc-cream:#FBF8F3;--bc-ink:#16181D;--bc-body:#3A3F47;--bc-muted:#6E737B;--bc-line:#ECE7DF;--bc-coral:#D9553F;--bc-night:#0F1720;--bc-mint:#7FD8A6;--bc-lav:#E7E2FB;--bc-lav-ink:#6A5BC7;--bc-sage:#C3E6C5;--bc-mint-bg:#EEF8F1;font-family:Figtree,Inter,system-ui,sans-serif;color:var(--bc-ink);font-size:13px;line-height:1.5}
+  .bc-doc *{box-sizing:border-box} :where(.bc-doc) :where(p,h1,h4){margin:0}
+  .bc-page{position:relative;width:100%;max-width:8.5in;min-height:11in;margin:0 auto;background:var(--bc-cream);box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden}
+  .bc-pad{padding:40px 64px 64px}
+  .bc-logo{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:25px;letter-spacing:-.5px;line-height:1}
+  .bc-logo img{width:26px;height:26px;object-fit:contain}
+  .bc-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--bc-line)}
+  .bc-crumb{font-size:10.5px;letter-spacing:2px;color:var(--bc-muted);text-transform:uppercase;text-align:right}
+  .bc-eyebrow{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--bc-coral);text-transform:uppercase;margin:28px 0 10px}
+  .bc-eyebrow.bc-gray{color:var(--bc-muted);margin:22px 0 9px;font-size:10px}
+  .bc-h1{font-size:36px;line-height:1.13;font-weight:500;letter-spacing:-.8px}
+  .bc-lede{font-size:14.5px;line-height:1.55;color:var(--bc-body);margin-top:14px;max-width:690px}
+  .bc-foot{position:absolute;left:64px;right:64px;bottom:30px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:2px;color:var(--bc-muted)}
+  .bc-card{background:#fff;border:1px solid var(--bc-line);border-radius:14px}
+  .bc-tbl{overflow:hidden} .bc-tbl table{width:100%;border-collapse:collapse}
+  .bc-tbl th{font-size:9.5px;letter-spacing:2px;color:var(--bc-muted);font-weight:700;text-align:left;padding:14px 16px 12px;text-transform:uppercase;vertical-align:bottom}
+  .bc-tbl td{padding:11px 16px;border-top:1px solid var(--bc-line);font-size:12.5px;vertical-align:top;color:var(--bc-body)}
+  .bc-tbl td.bc-m{font-weight:700;color:var(--bc-ink);font-size:13px}
+  .bc-tbl td small{display:block;color:var(--bc-muted);font-size:11px;margin-top:2px;line-height:1.4;font-weight:400}
+  .bc-tbl .bc-r{text-align:right}
+  .bc-tbl td.bc-big{font-size:19px;color:var(--bc-ink);font-weight:500;white-space:nowrap}
+  .bc-tbl tr.bc-tot td{border-top:2px solid var(--bc-ink);font-weight:700;color:var(--bc-ink)}
+  .bc-callout{background:var(--bc-night);border-radius:14px;color:#fff;display:flex;align-items:center;gap:26px;padding:20px 28px;margin-top:18px}
+  .bc-callout>b{font-size:46px;font-weight:500;color:var(--bc-mint);letter-spacing:-1.5px;white-space:nowrap}
+  .bc-callout p{font-size:12.5px;line-height:1.55;color:#D6DAE0}
+  .bc-chip{display:inline-block;background:#F08D79;color:#fff;font-size:10px;font-weight:700;padding:4px 10px;border-radius:99px;margin-bottom:8px}
+  .bc-mini{padding:12px 16px} .bc-mini>b{display:block;font-size:24px;font-weight:500;letter-spacing:-.5px;margin-top:2px} .bc-mini>span{display:block;font-size:12px;color:var(--bc-body);margin-top:4px;line-height:1.45}
+
+  /* New for these pages */
+  .rc-ladder{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px}
+  .rc-rung{padding:16px 16px 14px}
+  .rc-tag{display:inline-block;font-size:9.5px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;border-radius:99px;padding:3px 9px}
+  .rc-hard .rc-tag{background:var(--bc-mint-bg);color:#1E7A4C} .rc-meas .rc-tag{background:#E6EFFA;color:#2F62A8} .rc-grow .rc-tag{background:var(--bc-lav);color:var(--bc-lav-ink)}
+  .rc-rung>b{display:block;font-size:30px;font-weight:500;letter-spacing:-.8px;margin-top:10px;line-height:1.1}
+  .rc-rung .rc-what{font-size:11.5px;color:var(--bc-muted);line-height:1.45;margin-top:4px}
+  .rc-rung ul{list-style:none;margin:10px 0 0;padding:0;font-size:12px}
+  .rc-rung li{display:flex;justify-content:space-between;gap:8px;padding:5px 0;border-top:1px solid var(--bc-line);color:var(--bc-body)} .rc-rung li b{color:var(--bc-ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .rc-bar{display:flex;height:12px;border-radius:99px;overflow:visible;margin:20px 0 6px;position:relative}
+  .rc-bar span{display:block;height:100%} .rc-bar span:first-child{border-radius:99px 0 0 99px} .rc-bar span:last-of-type{border-radius:0 99px 99px 0}
+  .rc-cost{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--bc-ink)}
+  .rc-barlbl{display:flex;font-size:10.5px;color:var(--bc-muted);letter-spacing:.3px}
+  .rc-two{display:grid;grid-template-columns:1.3fr 1fr;gap:14px;margin-top:16px;align-items:start}
+  .rc-proof{border-radius:14px;padding:18px 20px}
+  .rc-proof h4{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--bc-mint);font-weight:800;margin-bottom:6px}
+  .rc-stat{display:flex;gap:12px;align-items:baseline;padding:7px 0;border-top:1px solid #253140} .rc-stat:first-of-type{border-top:0}
+  .rc-stat b{font-size:24px;font-weight:500;color:var(--bc-mint);min-width:64px;letter-spacing:-.5px}
+  .rc-stat span{font-size:11.5px;color:#D6DAE0;line-height:1.45}
+  .rc-fine{font-size:10.5px;color:var(--bc-muted);margin-top:8px;line-height:1.45}
+  .rc-proof .rc-fine{color:#8C97A4}
+  .rc-three{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px}
+  .rc-tight td{padding-top:7px !important;padding-bottom:7px !important} .rc-tight th{padding-top:10px;padding-bottom:8px}
+  .rc-math{font-size:11.5px;color:var(--bc-body);line-height:1.5}
+  .rc-v{display:inline-block;background:#F4F0E8;border-radius:5px;padding:0 5px;color:var(--bc-ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .rc-src{display:inline-block;font-size:9.5px;font-weight:700;border-radius:99px;padding:0 7px;margin:2px 3px 0 0;white-space:nowrap}
+  .rc-you{background:#E6EFFA;color:#2F62A8} .rc-bench{background:#F3EDE2;color:#7A6A4F} .rc-cust{background:var(--bc-lav);color:var(--bc-lav-ink)}
+  .rc-meter{height:6px;border-radius:99px;background:#E5EFE8;width:64px;display:inline-block;vertical-align:middle;margin-right:7px;overflow:hidden} .rc-meter i{display:block;height:100%;background:#58B985;border-radius:99px}
+  .rc-stress{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+  .rc-stress .bc-card{padding:11px 13px} .rc-stress b{display:block;font-size:20px;font-weight:500;letter-spacing:-.4px} .rc-stress span{display:block;font-size:11px;color:var(--bc-body);line-height:1.4;margin-top:2px}
+  @media (max-width:640px){.rc-stress{grid-template-columns:1fr 1fr}}
+  .rc-legend{font-size:11px;color:var(--bc-muted);margin:22px 0 8px} .rc-legend .rc-src{margin:0 4px 0 10px} .rc-legend .rc-src:first-child{margin-left:0}
+
+  /* Page 3: range table */
+  .rg-tbl table{table-layout:fixed}
+  .rg-tbl th,.rg-tbl td{white-space:nowrap}
+  .rg-tbl th{letter-spacing:.6px;font-size:9px;padding:12px 8px 10px}
+  .rg-tbl td{padding:8px 8px;font-size:12px}
+  .rg-tbl th:first-child,.rg-tbl td:first-child{width:25%;padding-left:16px}
+  .rg-tbl tr.bc-tot td,.rg-tbl tr.rg-cost td{padding-top:9px;padding-bottom:9px}
+  .rg-tbl th.rg-c,.rg-tbl td.rg-c{text-align:right;padding-left:6px;padding-right:12px}
+  .rg-tbl td.rg-c{font-size:13px;font-variant-numeric:tabular-nums;color:var(--bc-ink)}
+  .rg-tbl td:first-child{white-space:normal}
+  .rg-tbl .rg-sel{background:var(--bc-lav)} .rg-tbl th.rg-sel{color:var(--bc-lav-ink)}
+  .rg-tbl .rg-avg{background:#F6F2EA}
+  .rg-tag{display:block;width:max-content;margin:4px 0 0 auto;font-size:8.5px;letter-spacing:.6px;font-weight:800;background:var(--bc-lav-ink);color:#fff;border-radius:99px;padding:1px 6px}
+  .rg-tbl tr.rg-cost td{color:var(--bc-body)} .rg-tbl tr.rg-cost td.rg-c{color:#B2432F}
+  .rg-tbl tr.rg-net td{font-size:13.5px} .rg-tbl tr.rg-net td.rg-c{font-size:14px;font-weight:700}
+  .rg-tbl tr.rg-roc td{border-top:1px solid var(--bc-line);padding-top:12px;padding-bottom:14px}
+  .rg-tbl tr.rg-roc td.rg-c b{display:block;font-size:22px;font-weight:500;letter-spacing:-.5px;color:var(--bc-ink)}
+  .rg-tbl tr.rg-roc td.rg-c small{font-size:10px;margin-top:0}
+  .rg-tbl tr.rg-roc td.rg-sel b{color:var(--bc-lav-ink)}
+  .rg-note{font-size:10.5px;color:var(--bc-muted);margin-top:8px;line-height:1.5}
+  /* Editing affordances (screen only, like the proposal's edit toolbars) */
+  [contenteditable]{outline:none;border-radius:4px} [contenteditable]:hover{box-shadow:0 0 0 1px #C9C1F2} [contenteditable]:focus{box-shadow:0 0 0 2px #8B7BE0;background:#fff}
+  .rg-x{position:absolute;opacity:0;transition:opacity .15s;border:0;background:#0F1720;color:#fff;border-radius:99px;width:18px;height:18px;font-size:11px;line-height:18px;padding:0;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.rg-x{transition:none}}
+  .rg-tbl th,.rg-tbl td{position:relative}
+  .rg-tbl tbody tr:hover .rg-x-row,.rg-tbl th:hover .rg-x-col{opacity:1}
+  .rg-x-row{left:-24px;top:12px} .rg-x-col{right:4px;top:-9px}
+  .rg-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#0F1720;color:#fff;border-radius:10px;padding:6px 8px;margin:18px 0 10px;font-size:11px}
+  .rg-bar b{font-weight:700;margin-right:4px} .rg-bar span.rg-hint{color:#9AA4AF;margin-left:auto}
+  .rg-bar button{border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:6px;padding:3px 8px;font:inherit;font-weight:600;cursor:pointer}
+  .rg-bar button:hover{background:rgba(255,255,255,.2)}
+  .rg-wrap{margin-left:0}
+
+  @media (max-width:640px){
+    .bc-pad{padding:24px 16px 56px} .bc-h1{font-size:28px} .bc-foot{left:16px;right:16px}
+    .rc-ladder,.rc-two,.rc-three{grid-template-columns:1fr}
+    .rg-scroll{overflow-x:auto}
+  }
+</style></head><body><div class="wrap">
+
+<div class="intro">
+  <h1>ROI credibility v3: three pages in the proposal format</h1>
+  <p>Pages 1 and 2 keep the v2 content, restyled to match the business case pages (cream page, coral eyebrow, white cards, dark callouts, the same table style as “What the program returns”). Page 3 is new: every source of value across all four ROI cases, so the prospect sees a range, not a single number. Figures come from a test deal (Target case, equipment purchase, $842,670 over 4 years). <b>Page 3 is live:</b> hover a row or a column header to remove it, put it back from the dark bar, and click any text or number to edit it. The totals and return on cost update as you go.</p>
+</div>
+
+<div class="bc-doc">
+
+<!-- ============ PAGE 1 ============ -->
+<div class="lbl">Page 1 · How sure we are, and how we'll prove it <span class="tagnew">RESTYLED</span></div>
+<section class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb">How sure we are</span></div>
+  <p class="bc-eyebrow">How sure we are</p>
+  <h1 class="bc-h1">Teton pays for itself on budget savings alone</h1>
+  <p class="bc-lede">The return, sorted by how certain it is. First, costs you stop paying, which you can check against your budget. Then revenue that depends on your teams acting on what Teton shows them.</p>
+
+  <div class="rc-ladder">
+    <div class="bc-card rc-rung rc-hard"><span class="rc-tag">1 · Budget savings</span><b>$301,183</b><p class="rc-what">Lower costs you'll see in your P&amp;L. The most certain.</p>
+      <ul><li>Staffing Alignment<b>$180,943</b></li><li>Tech replacement<b>$86,640</b></li><li>Fall cost avoidance<b>$33,600</b></li></ul></div>
+    <div class="bc-card rc-rung rc-meas"><span class="rc-tag">2 · Measurable revenue</span><b>$790,080</b><p class="rc-what">Revenue from residents you already have. You can track it in billing.</p>
+      <ul><li>Care Revenue Capture<b>$662,400</b></li><li>Increased Length of Stay<b>$127,680</b></li></ul></div>
+    <div class="bc-card rc-rung rc-grow"><span class="rc-tag">3 · Growth</span><b>$248,976</b><p class="rc-what">More move-ins from a safety story families can see. The least certain.</p>
+      <ul><li>Move-in impact<b>$248,976</b></li></ul></div>
+  </div>
+  <div class="rc-bar">
+    <span style="width:22.5%;background:#58B985"></span><span style="width:58.9%;background:#7FA9DA"></span><span style="width:18.6%;background:#A99BE3"></span>
+    <i class="rc-cost" style="left:15.7%"></i>
+  </div>
+  <div class="rc-barlbl"><span>$0</span><span style="margin-left:9.5%">▲ Teton costs $210,668 a year</span><span style="margin-left:auto">$1,340,239 a year</span></div>
+
+  <div class="rc-two">
+    <div class="bc-card bc-tbl">
+      <table>
+        <thead><tr><th colspan="3" style="font-size:12.5px;letter-spacing:0;text-transform:none;color:var(--bc-ink);padding-bottom:4px">How we'll prove it: the 90-day pilot scorecard</th></tr>
+        <tr><th>We measure</th><th>Your baseline</th><th class="bc-r">To convert</th></tr></thead>
+        <tbody>
+          <tr><td class="bc-m" style="font-size:12px">Falls per 1,000 resident-days</td><td>Last 6 months, incident log</td><td class="bc-r bc-m">−20%</td></tr>
+          <tr><td class="bc-m" style="font-size:12px">Unwitnessed falls found in 5 min</td><td>Incident log</td><td class="bc-r bc-m">90%</td></tr>
+          <tr><td class="bc-m" style="font-size:12px">Care-level reassessments</td><td>Last quarter</td><td class="bc-r bc-m">+2 / mo</td></tr>
+          <tr><td class="bc-m" style="font-size:12px">Night rounds replaced by alerts</td><td>Rounding schedule</td><td class="bc-r bc-m">50%</td></tr>
+        </tbody>
+      </table>
+      <p class="rc-fine" style="padding:0 16px 14px;margin:0">The pilot install credit is repaid only if you convert. If the scorecard misses, you walk away.</p>
+    </div>
+    <div class="bc-callout rc-proof" style="display:block;margin-top:0">
+      <h4>What Teton customers measured</h4>
+      <div class="rc-stat"><b>−34%</b><span>falls with injury, 14 communities, first 12 months</span></div>
+      <div class="rc-stat"><b>27</b><span>residents per community moved to the right care level in year one (we assume 31)</span></div>
+      <div class="rc-stat"><b>91%</b><span>of pilots converted to a full contract</span></div>
+      <p class="rc-fine">Sample figures; Rev Ops would keep the real ones. Where we assume more than customers measured, we say so.</p>
+    </div>
+  </div>
+  <div class="bc-foot"><span>TETON.AI</span><span>08</span></div>
+</div></section>
+
+<!-- ============ PAGE 2 ============ -->
+<div class="lbl">Page 2 · Margin of safety, and where each number comes from <span class="tagnew">RESTYLED</span></div>
+<section class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb">The assumptions</span></div>
+  <p class="bc-eyebrow">The assumptions</p>
+  <h1 class="bc-h1">How wrong we can be, and where each number comes from</h1>
+  <p class="bc-lede" style="margin-top:10px">How much room there is before Teton stops paying for itself, then the math behind each source of value.</p>
+
+  <div class="rc-three">
+    <div class="bc-card bc-mini"><span class="bc-crumb" style="text-align:left;letter-spacing:1.5px">Budget savings alone</span><b>1.4×</b><span>Teton's cost. The revenue on top is upside.</span></div>
+    <div class="bc-card bc-mini"><span class="bc-crumb" style="text-align:left;letter-spacing:1.5px">To break even</span><b>16%</b><span>of the projected benefit is all Teton needs to deliver.</span></div>
+    <div class="bc-card bc-mini"><span class="bc-crumb" style="text-align:left;letter-spacing:1.5px">Payback</span><b>Month 5</b><span>counting every source of value.</span></div>
+  </div>
+
+  <p class="bc-eyebrow bc-gray">Stress test · Teton still pays for itself if… (1.0× is break-even)</p>
+  <div class="rc-stress">
+    <div class="bc-card"><b>1.4×</b><span>No new revenue at all, budget savings only</span></div>
+    <div class="bc-card"><b>3.2×</b><span>Every source of value comes in at half</span></div>
+    <div class="bc-card"><b>5.5×</b><span>Night staffing doesn't change at all</span></div>
+    <div class="bc-card"><b>2.3×</b><span>Underperforming case, our most cautious</span></div>
+  </div>
+
+  <div class="rc-legend" style="margin-top:12px"><span class="rc-src rc-you">Your data</span>from you or your census <span class="rc-src rc-bench">Benchmark</span>published industry figure <span class="rc-src rc-cust">Teton customers</span>measured where Teton runs</div>
+  <div class="bc-card bc-tbl rc-tight">
+    <table>
+      <thead><tr><th style="width:27%">Source of value</th><th>How it's calculated</th><th class="bc-r">Per year</th><th style="width:19%">At half</th></tr></thead>
+      <tbody>
+        <tr><td class="bc-m">Care Revenue Capture<br><span class="rc-src rc-you">Your data</span><span class="rc-src rc-cust">Teton customers</span></td><td class="rc-math">residents realigned <span class="rc-v">92</span> × uplift <span class="rc-v">$600/mo</span> × 12</td><td class="bc-r bc-m">$662,400</td><td><span class="rc-meter"><i style="width:75%"></i></span>4.8×</td></tr>
+        <tr><td class="bc-m">Move-in impact<br><span class="rc-src rc-you">Your data</span><span class="rc-src rc-bench">Benchmark</span></td><td class="rc-math">added move-ins <span class="rc-v">6.4</span> × first-year months <span class="rc-v">6</span> × revenue <span class="rc-v">$6,500</span></td><td class="bc-r bc-m">$248,976</td><td><span class="rc-meter"><i style="width:91%"></i></span>5.8×</td></tr>
+        <tr><td class="bc-m">Staffing Alignment<br><span class="rc-src rc-you">Your data</span><span class="rc-src rc-cust">Teton customers</span></td><td class="rc-math">night labor <span class="rc-v">$1.81M</span> × aligned to need <span class="rc-v">10%</span></td><td class="bc-r bc-m">$180,943</td><td><span class="rc-meter"><i style="width:93%"></i></span>5.9×</td></tr>
+        <tr><td class="bc-m">Increased Length of Stay<br><span class="rc-src rc-bench">Benchmark</span><span class="rc-src rc-you">Your data</span></td><td class="rc-math">discharges avoided <span class="rc-v">8.5</span> × months gained <span class="rc-v">3</span> × rent <span class="rc-v">$5,000</span></td><td class="bc-r bc-m">$127,680</td><td><span class="rc-meter"><i style="width:95%"></i></span>6.1×</td></tr>
+        <tr><td class="bc-m">Tech replacement<br><span class="rc-src rc-you">Your data</span></td><td class="rc-math">residents <span class="rc-v">152</span> × spend <span class="rc-v">$600</span> × replaced <span class="rc-v">95%</span></td><td class="bc-r bc-m">$86,640</td><td><span class="rc-meter"><i style="width:97%"></i></span>6.2×</td></tr>
+        <tr><td class="bc-m">Fall cost avoidance<br><span class="rc-src rc-bench">Benchmark</span><span class="rc-src rc-cust">Teton customers</span></td><td class="rc-math">hospital stays avoided <span class="rc-v">8</span> × cost <span class="rc-v">$4,200</span></td><td class="bc-r bc-m">$33,600</td><td><span class="rc-meter"><i style="width:99%"></i></span>6.3×</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="rc-fine" style="margin-top:6px">“At half”: the return (now 6.4×) if that one source delivers half. No single assumption makes or breaks the decision.</p>
+  <div class="bc-foot"><span>TETON.AI</span><span>09</span></div>
+</div></section>
+
+<!-- ============ PAGE 3 ============ -->
+<div class="lbl">Page 3 · The range across all four cases <span class="tagnew">NEW PAGE</span></div>
+<section class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb" contenteditable="true">The range of outcomes</span></div>
+  <p class="bc-eyebrow" contenteditable="true">The range of outcomes</p>
+  <h1 class="bc-h1" contenteditable="true">Every case pays for Teton, even the lowest.</h1>
+  <p class="bc-lede" contenteditable="true">Each source of value, modeled for Forest Hills CapEx test under four sets of assumptions, from what our strongest communities achieve to a deliberately cautious floor. The highlighted column is the case this proposal is built on.</p>
+
+  <div class="rg-bar" id="rg-bar"></div>
+  <div class="rg-scroll"><div class="bc-card bc-tbl rg-tbl"><table id="rg"></table></div></div>
+  <p class="rg-note" contenteditable="true">Annual figures once every community is live. Annual cost of Teton is the 4-year cost of ownership ÷ 4 years. Return on cost is the net annual benefit ÷ the annual cost of Teton. Average is the mean of the cases shown.</p>
+
+  <div class="bc-callout">
+    <b id="rg-callout-v" data-auto="1" contenteditable="true">130%</b>
+    <div>
+      <span class="bc-chip" contenteditable="true">Underperforming case</span>
+      <p id="rg-callout-t" contenteditable="true">return on cost even if every assumption comes in at its most cautious. The program covers its own cost and more in every case we model.</p>
+    </div>
+  </div>
+  <div class="bc-foot"><span>TETON.AI</span><span>10</span></div>
+</div></section>
+
+</div>
+
+<div class="notes"><b>Notes · how this would work in the app</b><ol>
+  <li><b>All from the model:</b> the six sources of value and their amounts in all four cases are already calculated for every deal (the same numbers as “What the program returns” and the All four cases block). The row names and descriptions use the same wording keys, so a source renamed on one page reads the same here.</li>
+  <li><b>Selected case:</b> the purple column follows ROI Setup's ROI case. Change it to Stretch and the highlight moves.</li>
+  <li><b>Annual cost of Teton:</b> for a subscription, the stabilized annual cost once every community is live. For an equipment purchase, the 4-year cost of ownership ÷ 4. Same row and wording as the returns page.</li>
+  <li><b>Removing rows and columns:</b> works like the cases block today. A removed row or column goes into the block's toolbar as “+ Name” to put it back, it's saved with the proposal, and the totals, average and callout only count what's shown. The toolbar is screen-only and never prints.</li>
+  <li><b>Editing:</b> all wording and the callout are editable like any other proposal text. Dollar figures here are editable for the mock. In the app they'd come from the model and change through the what-if panel, so the proposal never shows math that doesn't add up.</li>
+  <li><b>Callout:</b> by default it shows the lowest case's return on cost and updates with the table. Once edited, it keeps your wording.</li>
+</ol></div>
+
+</div>
+<script>
+const CASES = [
+  { key: 'stretch', name: 'Stretch' },
+  { key: 'target', name: 'Target', sel: true },
+  { key: 'base', name: 'Base' },
+  { key: 'under', name: 'Underperforming' },
+];
+const ROWS = [
+  { key: 'care', name: 'Care Revenue Capture', v: { stretch: 979200, target: 662400, base: 489600, under: 331200 } },
+  { key: 'movein', name: 'Move-in impact', v: { stretch: 373464, target: 248976, base: 174283, under: 74693 } },
+  { key: 'staff', name: 'Staffing Alignment', v: { stretch: 217131, target: 180943, base: 144754, under: 0 } },
+  { key: 'los', name: 'Increased Length of Stay', v: { stretch: 136800, target: 127680, base: 76608, under: 62016 } },
+  { key: 'tech', name: 'Tech replacement', v: { stretch: 91200, target: 86640, base: 82080, under: 0 } },
+  { key: 'falls', name: 'Fall cost avoidance', v: { stretch: 37800, target: 33600, base: 21000, under: 16800 } },
+];
+let cost = 210668;
+const hidden = { rows: new Set(), cols: new Set() };
+const labels = { gross: 'Gross annual benefit', cost: 'Annual cost of Teton', costSub: '4-yr ownership ÷ 4', net: 'Net annual benefit', roc: 'Return on cost', avg: 'Average' };
+
+const usd = (n) => (n < 0 ? '−' : '') + '$' + Math.round(Math.abs(n)).toLocaleString('en-US');
+const num = (s) => { const n = Number(String(s).replace(/[^0-9.\-−]/g, '').replace('−', '-')); return Number.isFinite(n) ? n : 0; };
+const esc = (s) => s.replace(/[&<>]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+
+function render() {
+  const cols = CASES.filter((c) => !hidden.cols.has(c.key));
+  const rows = ROWS.filter((r) => !hidden.rows.has(r.key));
+  const gross = (c) => rows.reduce((s, r) => s + r.v[c.key], 0);
+  const net = (c) => gross(c) - cost;
+  const avg = (f) => (cols.length ? cols.reduce((s, c) => s + f(c), 0) / cols.length : 0);
+  const cls = (c) => 'rg-c' + (c.sel ? ' rg-sel' : '');
+  const pct = (n) => Math.round((n / cost) * 100) + '%';
+  let h = '<thead><tr><th>Source of value</th>';
+  for (const c of cols) h += `<th class="${cls(c)}"><span contenteditable="true" data-case="${c.key}">${esc(c.name)}</span>${c.sel ? '<span class="rg-tag">SELECTED</span>' : ''}<button class="rg-x rg-x-col" title="Remove ${esc(c.name)}" data-hide-col="${c.key}">×</button></th>`;
+  h += `<th class="rg-c rg-avg"><span contenteditable="true" data-label="avg">${esc(labels.avg)}</span></th></tr></thead><tbody>`;
+  for (const r of rows) {
+    h += `<tr><td class="bc-m"><button class="rg-x rg-x-row" title="Remove ${esc(r.name)}" data-hide-row="${r.key}">×</button><span contenteditable="true" data-row="${r.key}">${esc(r.name)}</span></td>`;
+    for (const c of cols) h += `<td class="${cls(c)}"><span contenteditable="true" data-v="${r.key}:${c.key}">${usd(r.v[c.key])}</span></td>`;
+    h += `<td class="rg-c rg-avg">${usd(avg((c) => r.v[c.key]))}</td></tr>`;
+  }
+  const row = (k, trCls, cell, sub) => {
+    let s = `<tr class="${trCls}"><td class="bc-m"><span contenteditable="true" data-label="${k}">${esc(labels[k])}</span>${sub ? `<small contenteditable="true" data-label="${sub}">${esc(labels[sub])}</small>` : ''}</td>`;
+    for (const c of cols) s += `<td class="${cls(c)}">${cell(c)}</td>`;
+    return s + `<td class="rg-c rg-avg">${cell(null)}</td></tr>`;
+  };
+  h += row('gross', 'bc-tot', (c) => usd(c ? gross(c) : avg(gross)));
+  h += row('cost', 'rg-cost', (c) => (c ? `<span contenteditable="true" data-cost>−${usd(cost)}</span>` : '−' + usd(cost)), 'costSub');
+  h += row('net', 'bc-tot rg-net', (c) => usd(c ? net(c) : avg(net)));
+  h += row('roc', 'rg-roc', (c) => { const n = c ? net(c) : avg(net); return `<b>${pct(n)}</b><small>${(n / cost + 1).toFixed(1)}× cost back</small>`; });
+  h += '</tbody>';
+  document.getElementById('rg').innerHTML = h;
+
+  // Removed rows/columns, ready to put back (screen only).
+  const back = [...CASES.filter((c) => hidden.cols.has(c.key)).map((c) => `<button data-show-col="${c.key}">+ ${esc(c.name)}</button>`), ...ROWS.filter((r) => hidden.rows.has(r.key)).map((r) => `<button data-show-row="${r.key}">+ ${esc(r.name)}</button>`)];
+  document.getElementById('rg-bar').innerHTML = `<b>Range table</b>${back.length ? back.join('') : '<span style="color:#9AA4AF">Nothing removed</span>'}<span class="rg-hint">Hover a row or column to remove it · click any figure to edit</span>`;
+
+  // Callout follows the lowest case shown, unless someone rewrote it.
+  const v = document.getElementById('rg-callout-v');
+  if (v.dataset.auto && cols.length) {
+    const low = cols.reduce((a, c) => (net(c) < net(a) ? c : a));
+    v.textContent = pct(net(low));
+    const chip = document.querySelector('.bc-callout .bc-chip');
+    if (!chip.dataset.edited) chip.textContent = `${low.name} case`;
+  }
+}
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('button'); if (!t) return;
+  if (t.dataset.hideCol) hidden.cols.add(t.dataset.hideCol);
+  if (t.dataset.hideRow) hidden.rows.add(t.dataset.hideRow);
+  if (t.dataset.showCol) hidden.cols.delete(t.dataset.showCol);
+  if (t.dataset.showRow) hidden.rows.delete(t.dataset.showRow);
+  render();
+});
+document.addEventListener('focusout', (e) => {
+  const t = e.target; if (!t.isContentEditable) return;
+  const d = t.dataset; const txt = t.textContent.trim();
+  if (d.v) { const [r, c] = d.v.split(':'); ROWS.find((x) => x.key === r).v[c] = num(txt); }
+  else if ('cost' in d) cost = Math.max(1, Math.abs(num(txt)));
+  else if (d.row) ROWS.find((x) => x.key === d.row).name = txt;
+  else if (d.case) CASES.find((x) => x.key === d.case).name = txt;
+  else if (d.label) labels[d.label] = txt;
+  else return;
+  render();
+});
+document.addEventListener('input', (e) => {
+  if (e.target.id === 'rg-callout-v') delete e.target.dataset.auto;
+  if (e.target.classList.contains('bc-chip')) e.target.dataset.edited = '1';
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.target.isContentEditable && e.target.closest('#rg')) { e.preventDefault(); e.target.blur(); } });
+render();
+</script>
+</body></html>
