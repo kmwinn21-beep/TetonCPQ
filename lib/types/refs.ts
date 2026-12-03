@@ -4,6 +4,7 @@
  * or by name (departments, ROI types, roles; custom care settings by their name). Works on raw draft JSON.
  */
 import { byKey, byName, slug, type ListKey, type TypeOption } from './lists';
+import { ROI_GROUP_KEYS } from '@/lib/quote/roiTags';
 
 type Obj = Record<string, unknown>;
 const isObj = (v: unknown): v is Obj => !!v && typeof v === 'object' && !Array.isArray(v);
@@ -22,7 +23,8 @@ function visit(list: ListKey, d: Obj, fn: Visit) {
     case 'departments':
     case 'roiTypes': {
       const tags = isObj(d.roiTags) ? d.roiTags : {};
-      for (const t of Object.values(tags)) {
+      // Only the tagged benefit groups (older drafts may still carry tags on groups that no longer have them).
+      for (const t of ROI_GROUP_KEYS.map((k) => tags[k])) {
         if (!isObj(t)) continue;
         if (list === 'departments') {
           const depts = arr(t.depts);

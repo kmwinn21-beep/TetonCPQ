@@ -1,11 +1,10 @@
 /**
  * ROI Assumptions tags: for each benefit group on the Assumptions tab, the departments it impacts and its ROI type.
  * The standard options are fixed; custom ones are either saved for everyone (roi_tag_options) or kept on one deal
- * (draft.roiCustom). Valuation & margin and CFO inputs aren't benefits, so they carry no tags.
+ * (draft.roiCustom). Valuation & margin, Teton improvement metrics and CFO inputs aren't benefits, so they carry no tags.
  */
 
 export const ROI_TAG_GROUPS = [
-  { key: 'metrics', title: 'Teton improvement metrics' },
   { key: 'revenue', title: 'Client — revenue' },
   { key: 'movein', title: 'Client — move-in impact' },
   { key: 'falls', title: 'Client — falls' },
@@ -31,7 +30,6 @@ export type RoiCustom = { depts: string[]; types: string[] };
 
 /** Suggested tags each group starts with (the rep can change them per deal). */
 export const DEFAULT_ROI_TAGS: Record<RoiGroupKey, RoiTag> = {
-  metrics: { depts: ['Clinical', 'Operations'], type: 'Risk Mitigation' },
   revenue: { depts: ['Revenue', 'Finance'], type: 'Revenue Growth' },
   movein: { depts: ['Sales', 'Revenue'], type: 'Revenue Growth' },
   falls: { depts: ['Clinical', 'Operations'], type: 'Cost Avoidance' },

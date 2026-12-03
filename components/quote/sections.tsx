@@ -396,7 +396,6 @@ export function MetricsSection({ inputs }: SectionProps) {
   return (
     <RoiGroup
       id="metrics"
-      tag="metrics"
       title="Teton improvement metrics"
       description="How well Teton performs in each case. The selected case drives the proposal; all four feed the comparison."
       summary={(() => {
@@ -616,7 +615,7 @@ function GroupTags({ group }: { group: RoiGroupKey }) {
   );
 }
 
-/** ROI Assumptions: the numbers behind each benefit, in groups (valuation and CFO inputs aren't tagged). */
+/** ROI Assumptions: the numbers behind each benefit, in groups (valuation, improvement metrics and CFO inputs aren't tagged). */
 export function RoiAssumptionsSection(props: SectionProps) {
   const d = useDraft();
   const tagged = ROI_GROUP_KEYS.filter((k) => {
