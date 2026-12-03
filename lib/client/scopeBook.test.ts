@@ -44,6 +44,7 @@ describe('combined scope document', () => {
     // Each community's summary page (letter, portrait) comes before its plans.
     expect([doc.getPage(1).getWidth(), doc.getPage(1).getHeight()]).toEqual([612, 792]);
     expect([doc.getPage(5).getWidth(), doc.getPage(5).getHeight()]).toEqual([612, 792]);
+    // A plan about letter size prints as uploaded.
     expect(doc.getPage(2).getWidth()).toBe(800);
   });
 

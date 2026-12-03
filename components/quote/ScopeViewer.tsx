@@ -182,6 +182,8 @@ export function ScopeViewer({
   const [editType, setEditType] = useState<string | null>(null);
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [menu, setMenu] = useState(false);
+  // Paper for the scope PDF: letter (trimmed to the drawing and fitted) or the plan's own size.
+  const [paper, setPaper] = useState<'letter' | 'original'>('letter');
   const [exporting, setExporting] = useState<string | null>(null);
   const [zoom, setZoom] = useState(1);
   // Badges grow as you zoom in (small enough not to cover neighbouring rooms on a whole-page view).
@@ -452,6 +454,7 @@ export function ScopeViewer({
         areas,
         devices: ecallHere ? devicesLabel(ecallSys).toLowerCase() : null,
         stamp,
+        paper,
       });
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
@@ -812,7 +815,17 @@ export function ScopeViewer({
               Download ▾
             </button>
             {menu && (
-              <div role="menu" className="absolute right-0 top-full mt-1 z-[45] w-64 rounded-lg border border-teton-off-white bg-white p-1 shadow-lg text-xs drawer-in">
+              <div role="menu" className="absolute right-0 top-full mt-1 z-[45] w-72 max-w-[calc(100vw-24px)] rounded-lg border border-teton-off-white bg-white p-1 shadow-lg text-xs drawer-in">
+                <div className="flex items-center justify-between gap-2 px-2.5 pt-1.5 pb-2 border-b border-teton-off-white mb-1">
+                  <span className="text-[11px] font-semibold text-teton-ui-gray">Paper</span>
+                  <SegGroup className="relative inline-flex rounded-[9px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[7px]" label="Paper">
+                    {(['letter', 'original'] as const).map((v) => (
+                      <button key={v} type="button" role="radio" aria-checked={paper === v} className={`relative z-[1] px-2.5 py-1.5 min-h-[30px] rounded-[7px] text-[11.5px] transition-colors duration-200 ${paper === v ? 'font-semibold text-teton-ink' : 'text-teton-ui-gray'}`} onClick={() => setPaper(v)}>
+                        {v === 'letter' ? 'Letter (8.5 × 11)' : 'Original size'}
+                      </button>
+                    ))}
+                  </SegGroup>
+                </div>
                 <a role="menuitem" className="block rounded-md px-2.5 py-2 hover:bg-teton-almost-white" href={`${url}?download=1`} onClick={() => setMenu(false)}>
                   Download plan<span className="block text-[11px] text-teton-ui-gray">The original file</span>
                 </a>
