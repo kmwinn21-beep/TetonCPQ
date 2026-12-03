@@ -1,0 +1,333 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>ROI Setup and ROI Assumptions</title>
+<style>
+  :root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD8D0;--bg:#F7F5F1;--white:#fff;--blue:#1F5FB5;--bluebg:#EEF4FD;--violet:#5B3FA8;--violetbg:#F1ECFB;--green:#1F6B3A;--greenbg:#E6F4EA;--amber:#8A5A00;--amberbg:#FFF4D6;--coral:#A63A22;--coralbg:#FDF0EE;--teal:#0F6B6E;--tealbg:#E9F6F6}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .wrap{max-width:1360px;margin:0 auto;padding:28px 24px 48px}
+  .intro{max-width:980px;margin-bottom:8px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:var(--muted);margin:0;line-height:1.5}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:28px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+  .row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+  .screen{background:var(--bg);border-radius:12px;padding:18px;box-shadow:0 2px 14px rgba(0,0,0,.07)}
+  .side{font-size:12.5px;color:#4E5562;line-height:1.55;max-width:330px} .side b{color:var(--ink)} .side p{margin:0 0 10px}
+
+  /* Tabs strip (today's) */
+  .tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:5px;margin-bottom:14px}
+  .tab{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:9px 6px;border-radius:9px;font-size:12.5px;color:#3A3F47;white-space:nowrap}
+  .tab.on{background:#F3F0EA;font-weight:600;color:var(--ink)} .tab i{font-style:normal;font-size:10.5px;font-weight:700;border-radius:99px;padding:1px 6px;background:#EEEAE3} .tab.on i{background:var(--ink);color:#fff}
+
+  /* Sections */
+  .sec{background:#fff;border:1px solid var(--line);border-radius:12px;margin-bottom:12px;overflow:hidden}
+  .sh{display:flex;align-items:flex-start;gap:10px;padding:14px 16px}
+  .chev{width:16px;color:var(--soft);font-size:11px;margin-top:2px;transition:transform .3s}
+  .open > .sh .chev{transform:rotate(90deg)}
+  .st{flex:1;min-width:0} .st h3{margin:0;font-size:11.5px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase}
+  .st .sum{margin-top:4px;color:var(--muted);font-size:12.5px}
+  .cbtn{width:36px;height:36px;border:1px solid var(--pale);border-radius:9px;display:grid;place-items:center;color:var(--muted);font-size:13px;background:#fff;flex-shrink:0}
+  .sb{padding:2px 18px 18px 42px}
+  .new{font-size:9.5px;font-weight:800;letter-spacing:.6px;border-radius:5px;padding:1px 5px;margin-left:8px;background:var(--violetbg);color:var(--violet);vertical-align:1px}
+
+  /* Inside ROI Setup */
+  .part{border-top:1px solid #F1EEE8;padding-top:14px;margin-top:14px} .part:first-child{border-top:0;margin-top:0;padding-top:2px}
+  .ph{font-size:10.5px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--soft);margin-bottom:10px}
+  .label{display:block;font-size:12px;font-weight:600;color:#3A3F47;margin-bottom:5px}
+  .hint{font-size:11px;color:var(--soft);margin-top:4px}
+  .input{height:36px;border:1px solid var(--pale);border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 10px;font-size:13px;justify-content:space-between}
+  .input em{font-style:normal;color:var(--soft);font-size:12px}
+  .g4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px} .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .seg{display:inline-flex;background:#F1EEE8;border-radius:9px;padding:3px;gap:2px}
+  .seg span{padding:6px 12px;border-radius:7px;font-size:12.5px;color:var(--muted)} .seg span.on{background:var(--ink);color:#fff;font-weight:600}
+  .tog{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
+  .sw{width:30px;height:18px;border-radius:99px;background:#3F8CEA;position:relative;flex-shrink:0;margin-top:1px} .sw::after{content:"";position:absolute;right:2px;top:2px;width:14px;height:14px;border-radius:99px;background:#fff}
+  .tog b{display:block;font-size:12.5px} .tog small{color:var(--soft);font-size:11px}
+
+  /* ROI Assumptions groups */
+  .grp{border:1px solid var(--line);border-radius:11px;margin-top:10px;background:#fff;overflow:hidden}
+  .gh{display:flex;align-items:center;gap:10px;padding:11px 12px}
+  .gh .chev{margin-top:0}
+  .gt{flex:1;min-width:0} .gt b{font-size:13px} .gt .sum{display:block;color:var(--muted);font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tags{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;max-width:330px}
+  .chip{display:inline-flex;align-items:center;gap:4px;font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap;background:#F1EEE8;color:#4E5562}
+  .chip.custom{background:#fff;border:1px dashed #C9C3B8;color:#4E5562}
+  .type{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .t-save{background:var(--greenbg);color:var(--green)} .t-avoid{background:var(--tealbg);color:var(--teal)} .t-grow{background:var(--violetbg);color:var(--violet)} .t-risk{background:var(--amberbg);color:var(--amber)} .t-none{background:#fff;color:var(--soft);border:1px dashed #D5CFC4}
+  .gb{border-top:1px solid #F1EEE8;padding:14px 14px 16px 38px;background:#FDFCFA}
+  .classify{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;padding:12px;border-radius:10px;background:#fff;border:1px solid var(--line);margin-bottom:14px}
+  .ms{min-height:36px;border:1px solid var(--pale);border-radius:8px;background:#fff;display:flex;align-items:center;flex-wrap:wrap;gap:4px;padding:4px 30px 4px 6px;position:relative}
+  .ms::after,.ss::after{content:"▾";position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--soft);font-size:11px}
+  .ms .chip{font-size:11.5px;padding:3px 6px 3px 9px} .ms .chip i{font-style:normal;color:var(--soft);font-size:10px;margin-left:2px}
+  .ss{height:36px;border:1px solid var(--pale);border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 30px 0 8px;position:relative;font-size:13px}
+  .ss.focus,.ms.focus{border-color:#3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.18)}
+
+  /* Menus */
+  .menu{width:300px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 36px rgba(15,23,32,.16);padding:6px;margin-top:6px}
+  .mi{display:flex;align-items:center;gap:9px;padding:8px 9px;border-radius:8px;font-size:13px;min-height:38px}
+  .mi:hover,.mi.hv{background:#F6F4EF}
+  .cb{width:17px;height:17px;border-radius:5px;border:1.5px solid #C9C3B8;display:grid;place-items:center;font-size:10px;color:#fff;font-weight:800;flex-shrink:0}
+  .cb.on{background:var(--blue);border-color:var(--blue)}
+  .rd{width:17px;height:17px;border-radius:99px;border:1.5px solid #C9C3B8;flex-shrink:0;position:relative} .rd.on{border-color:var(--blue)} .rd.on::after{content:"";position:absolute;inset:3px;border-radius:99px;background:var(--blue)}
+  .mi small{margin-left:auto;font-size:10.5px;color:var(--soft)}
+  .msep{height:1px;background:#F1EEE8;margin:5px 4px}
+  .mgrp{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--soft);padding:7px 9px 3px}
+  .addrow{display:flex;gap:6px;padding:6px 4px 4px}
+  .addrow .input{flex:1;height:34px;border-color:#3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15)}
+  .btn{height:34px;padding:0 12px;border-radius:8px;background:var(--ink);color:#fff;font-weight:600;font-size:12.5px;display:inline-flex;align-items:center;white-space:nowrap}
+  .btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--pale)}
+  .plus{color:var(--blue);font-weight:600}
+  .desc{display:block;font-size:11px;color:var(--soft);margin-top:1px}
+
+  /* Save prompt */
+  .dlg{width:380px;background:#fff;border-radius:14px;box-shadow:0 18px 48px rgba(15,23,32,.22);padding:18px}
+  .dlg h4{margin:0 0 4px;font-size:15px} .dlg p{margin:0 0 14px;color:var(--muted);font-size:12.5px;line-height:1.45}
+  .opt{display:flex;gap:10px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:11px 12px;margin-bottom:8px}
+  .opt.on{border-color:var(--blue);background:#F6F9FE}
+  .opt b{display:block;font-size:13px} .opt span{font-size:11.5px;color:var(--muted);line-height:1.4}
+  .dlgf{display:flex;justify-content:flex-end;gap:8px;margin-top:12px}
+
+  /* Phone */
+  .phone{width:390px;background:var(--bg);border-radius:26px;border:8px solid #1C1F24;padding:12px;overflow:hidden}
+  .phone .sb{padding:2px 12px 14px 12px} .phone .gb{padding:12px} .phone .classify{grid-template-columns:1fr}
+  .phone .gh{flex-wrap:wrap} .phone .tags{max-width:none;justify-content:flex-start;width:100%;padding-left:26px}
+
+  .qs{background:#fff;border-radius:12px;padding:16px 22px;border:1px solid var(--line);max-width:1040px}
+  .qs ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47} .qs li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+
+<div class="intro">
+  <h1>Assumptions tab: ROI Setup + ROI Assumptions</h1>
+  <p>The tab goes from nine sections to two. <b>ROI Setup</b> joins ROI Case Setup and ROI Timeline / Ramp. <b>ROI Assumptions</b> holds the other seven as groups inside it. Every group gets two new fields: <b>Departments impacted</b> (multi-select) and <b>ROI type</b> (single select), each with a custom option. Every field and calculation stays as it is today; only the layout and the two new tags change.</p>
+</div>
+
+<!-- 1 -->
+<div class="lbl">1 · The tab, closed <span>two sections instead of nine; each summary line keeps today's key numbers</span></div>
+<div class="row">
+  <div class="screen" style="width:900px">
+    <div class="tabs"><div class="tab">$ Products &amp; pricing <i>6</i></div><div class="tab">Communities <i>14</i></div><div class="tab">Implementation <i>6</i></div><div class="tab">Terms / notes</div><div class="tab on">Assumptions <i>2</i></div></div>
+    <div class="sec"><div class="sh"><span class="chev">▶</span><div class="st"><h3>ROI Setup <span class="new">NEW</span></h3><div class="sum">Target case · 6 of 6 benefits included · Go-live Feb 1, 2027 · ROI after 3 mo, ramp 3 mo · 36-month model</div></div><span class="cbtn"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3V5a1 1 0 011-1z" stroke-linejoin="round"/></svg></span></div></div>
+    <div class="sec"><div class="sh"><span class="chev">▶</span><div class="st"><h3>ROI Assumptions <span class="new">NEW</span></h3><div class="sum">7 groups · 5 tagged with departments and ROI type · 9% cap rate · 92% occupancy · falls −70% (Target)</div></div><span class="cbtn"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3V5a1 1 0 011-1z" stroke-linejoin="round"/></svg></span></div></div>
+  </div>
+  <div class="side">
+    <p><b>Comments:</b> one comment button per section, as today. Comments left on the old sections move to the section they're now in.</p>
+    <p><b>Version History and the change list</b> keep naming what changed precisely ("ROI Assumptions › Client — falls: cost per hospitalization").</p>
+    <p><b>Tab count</b> becomes 2.</p>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="lbl">2 · ROI Setup, open <span>case and timeline in one card, split by a thin rule</span></div>
+<div class="row">
+  <div class="screen" style="width:900px">
+    <div class="sec open"><div class="sh"><span class="chev">▶</span><div class="st"><h3>ROI Setup</h3><div class="sum">Which ROI case to present, which benefits count, and when the return starts.</div></div><span class="cbtn"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3V5a1 1 0 011-1z" stroke-linejoin="round"/></svg></span></div>
+      <div class="sb">
+        <div class="part">
+          <div class="ph">Case &amp; benefits</div>
+          <span class="label">ROI case</span>
+          <div class="seg"><span>Conservative</span><span class="on">Target</span><span>Optimistic</span><span>Best in class</span></div>
+          <span class="label" style="margin-top:14px">ROI components included</span>
+          <div class="g3">
+            <div class="tog"><span class="sw"></span><div><b>Care Revenue Recapture</b><small>Level-of-care gaps billed correctly</small></div></div>
+            <div class="tog"><span class="sw"></span><div><b>Falls → Hospitalization</b><small>Hospital costs avoided</small></div></div>
+            <div class="tog"><span class="sw"></span><div><b>Falls → Discharge</b><small>Length of stay protected</small></div></div>
+            <div class="tog"><span class="sw"></span><div><b>Staffing Alignment</b><small>Night shift cost</small></div></div>
+            <div class="tog"><span class="sw"></span><div><b>Move-in Impact</b><small>Incremental move-ins</small></div></div>
+            <div class="tog"><span class="sw"></span><div><b>Tech Replacement</b><small>Supportive tech retired</small></div></div>
+          </div>
+        </div>
+        <div class="part">
+          <div class="ph">Timeline &amp; ramp</div>
+          <div class="g4">
+            <div><span class="label">Desired go-live date</span><div class="input">02/01/2027</div></div>
+            <div><span class="label">ROI start delay</span><div class="input">3 <em>months</em></div><div class="hint">After go-live, before benefits count</div></div>
+            <div><span class="label">Time to full ROI</span><div class="input">3 <em>months</em></div><div class="hint">Benefits ramp linearly</div></div>
+            <div><span class="label">Model horizon</span><div class="input">36 months <em>▾</em></div></div>
+          </div>
+          <div class="hint" style="margin-top:10px">Month 1 of the cash flow is the desired go-live month, or an earlier community go-live if one is set.</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p>Nothing new here: the same controls in one card, with two small headings so the case and the timeline still read as separate things.</p>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="lbl">3 · ROI Assumptions, open <span>seven groups, each collapsible; the tags show on every group's header, even when it's closed</span></div>
+<div class="row">
+  <div class="screen" style="width:900px">
+    <div class="sec open"><div class="sh"><span class="chev">▶</span><div class="st"><h3>ROI Assumptions</h3><div class="sum">The numbers behind each benefit, the departments each one touches, and what kind of return it is.</div></div><span class="cbtn"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3V5a1 1 0 011-1z" stroke-linejoin="round"/></svg></span></div>
+      <div class="sb" style="padding-left:18px">
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Valuation &amp; margin</b><span class="sum">9% cap rate · 35% operating margin · change of condition noticed after 6 mo</span></div>
+          <div class="tags"><span class="chip">Finance</span><span class="chip">Corporate</span><span class="type t-none">ROI type: not set</span></div></div></div>
+
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Teton improvement metrics</b><span class="sum">Customized per case · Target: falls −70%, move-ins +10%, staffing 10%, tech 95%</span></div>
+          <div class="tags"><span class="chip">Clinical</span><span class="chip">Operations</span><span class="type t-risk">Risk Mitigation</span></div></div></div>
+
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — revenue</b><span class="sum">92% occupancy · $5,000 rent · $1,500 care · $600 LOC uplift</span></div>
+          <div class="tags"><span class="chip">Revenue</span><span class="chip">Finance</span><span class="type t-grow">Revenue Growth</span></div></div></div>
+
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — move-in impact</b><span class="sum">3.5% of occupied move in each month · 6 revenue months per move-in</span></div>
+          <div class="tags"><span class="chip">Sales</span><span class="chip">Revenue</span><span class="type t-grow">Revenue Growth</span></div></div></div>
+
+        <div class="grp open" style="border-color:#C9DBF3"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — falls</b><span class="sum">1 per resident / yr · 8% hospitalized at $4,200 · 8% discharged</span></div>
+          <div class="tags"><span class="chip">Clinical</span><span class="chip">Operations</span><span class="chip custom">Risk &amp; Compliance</span><span class="type t-avoid">Cost Avoidance</span></div></div>
+          <div class="gb">
+            <div class="classify">
+              <div><span class="label">Departments impacted</span>
+                <div class="ms"><span class="chip">Clinical <i>✕</i></span><span class="chip">Operations <i>✕</i></span><span class="chip custom">Risk &amp; Compliance <i>✕</i></span></div>
+                <div class="hint">Who feels this assumption. Pick any number.</div></div>
+              <div><span class="label">ROI type</span><div class="ss"><span class="type t-avoid">Cost Avoidance</span></div><div class="hint">What kind of return it is.</div></div>
+            </div>
+            <div class="g4">
+              <div><span class="label">Falls per resident per year</span><div class="input">1</div></div>
+              <div><span class="label">% of falls → hospitalization</span><div class="input">8 <em>%</em></div></div>
+              <div><span class="label">Cost per hospitalization</span><div class="input">$4,200</div></div>
+              <div><span class="label">% of falls → discharge</span><div class="input">8 <em>%</em></div></div>
+              <div><span class="label">LOS increase</span><div class="input">3 <em>months</em></div></div>
+              <div><span class="label">Total falls per year</span><div class="input" style="background:#F6F4EF;border-style:dashed">1,013 <em>derived</em></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — night staffing</b><span class="sum">1 staff : 9 residents → 1 : 10 · $22/hr · 12-hr shift</span></div>
+          <div class="tags"><span class="chip">Staffing</span><span class="chip">Operations</span><span class="type t-save">Cost Savings</span></div></div></div>
+
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>CFO inputs</b><span class="sum">8% discount rate · 1,101 portfolio units · no reimbursement</span></div>
+          <div class="tags"><span class="chip">Finance</span><span class="type t-none">ROI type: not set</span></div></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Groups open one at a time or together</b>, each with the shared animated collapse. "Expand all" at the top of the tab opens every group too.</p>
+    <p><b>The two new fields sit at the top of each group</b>, above its numbers, in a white strip, so they read as labels for the group rather than inputs to the model.</p>
+    <p><b>On the header:</b> the departments as grey chips (custom ones dashed) and the ROI type as a coloured tag. Untagged groups show "ROI type: not set".</p>
+    <p><b>Defaults:</b> each group starts with a suggested set (as shown), which the rep can change per deal. Admins could set the defaults once for everyone.</p>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="lbl">4 · Departments impacted: the multi-select <span>tick any number; add your own at the bottom</span></div>
+<div class="row">
+  <div>
+    <div style="width:300px"><div class="ms focus"><span class="chip">Clinical <i>✕</i></span><span class="chip">Operations <i>✕</i></span></div></div>
+    <div class="menu">
+      <div class="mi"><span class="cb"></span>Revenue</div>
+      <div class="mi"><span class="cb"></span>Sales</div>
+      <div class="mi"><span class="cb on">✓</span>Clinical</div>
+      <div class="mi"><span class="cb on">✓</span>Operations</div>
+      <div class="mi"><span class="cb"></span>Staffing</div>
+      <div class="mi"><span class="cb"></span>Corporate</div>
+      <div class="mi"><span class="cb"></span>Finance</div>
+      <div class="msep"></div>
+      <div class="mgrp">Added by your team</div>
+      <div class="mi"><span class="cb"></span>Quality <small>permanent</small></div>
+      <div class="mgrp">This deal only</div>
+      <div class="mi"><span class="cb"></span>Hospice partnerships <small>this deal</small></div>
+      <div class="msep"></div>
+      <div class="addrow"><div class="input">Risk &amp; Compliance</div><span class="btn">Add</span></div>
+    </div>
+  </div>
+  <div>
+    <div style="height:42px"></div>
+    <div class="menu" style="width:300px">
+      <div class="mi"><span class="cb on">✓</span>Clinical</div>
+      <div class="mi"><span class="cb on">✓</span>Operations</div>
+      <div class="mi">…</div>
+      <div class="msep"></div>
+      <div class="mi hv"><span class="plus">+ Add a custom department</span></div>
+    </div>
+    <div class="hint" style="margin-top:8px;width:300px">Closed state of the bottom row: one tap opens the name box shown on the left.</div>
+  </div>
+  <div class="side">
+    <p><b>The seven standard departments</b> come first, in the order you listed. Then any custom ones your team saved permanently, then any made just for this deal.</p>
+    <p><b>Typing a name</b> that already exists ("finance") just ticks the existing one, so there are no near-duplicates.</p>
+    <p>On a phone the menu opens as a bottom sheet with 44 px rows.</p>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="lbl">5 · Saving a custom option <span>asked once, when it's added; the same prompt for departments and ROI types</span></div>
+<div class="row">
+  <div class="dlg">
+    <h4>Save “Risk &amp; Compliance”</h4>
+    <p>Add it to everyone's list of departments, or keep it on this deal only?</p>
+    <div class="opt"><span class="rd"></span><div><b>Just this deal</b><span>It's ticked here and stays with this deal. Nobody else sees it in their list.</span></div></div>
+    <div class="opt on"><span class="rd on"></span><div><b>Save as a permanent option</b><span>It joins the list for every deal, under “Added by your team”.</span></div></div>
+    <div class="dlgf"><span class="btn ghost">Cancel</span><span class="btn">Save</span></div>
+  </div>
+  <div class="dlg">
+    <h4>Save “Compliance Readiness”</h4>
+    <p>Add it to everyone's list of ROI types, or keep it on this deal only?</p>
+    <div class="opt on"><span class="rd on"></span><div><b>Just this deal</b><span>It's chosen here and stays with this deal. Nobody else sees it in their list.</span></div></div>
+    <div class="opt"><span class="rd"></span><div><b>Save as a permanent option</b><span>It joins the list for every deal, under “Added by your team”.</span></div></div>
+    <div class="dlgf"><span class="btn ghost">Cancel</span><span class="btn">Save</span></div>
+  </div>
+  <div class="side">
+    <p><b>Default choice:</b> "Just this deal", so a typo doesn't land in everyone's list.</p>
+    <p><b>Promoting later:</b> a deal-only option has "Make permanent" on hover in the menu, and a permanent one can be renamed or retired from Settings (retired ones stay on deals that already use them).</p>
+    <p>Animated in and out like every other dialog.</p>
+  </div>
+</div>
+
+<!-- 6 -->
+<div class="lbl">6 · ROI type: the single select <span>one choice; same custom flow</span></div>
+<div class="row">
+  <div>
+    <div style="width:300px"><div class="ss focus"><span class="type t-avoid">Cost Avoidance</span></div></div>
+    <div class="menu">
+      <div class="mi"><span class="rd"></span><div><span class="type t-save">Cost Savings</span><span class="desc">Costs that go down in the budget</span></div></div>
+      <div class="mi"><span class="rd on"></span><div><span class="type t-avoid">Cost Avoidance</span><span class="desc">Costs that would have happened and don't</span></div></div>
+      <div class="mi"><span class="rd"></span><div><span class="type t-grow">Revenue Growth</span><span class="desc">New or recovered revenue</span></div></div>
+      <div class="mi"><span class="rd"></span><div><span class="type t-risk">Risk Mitigation</span><span class="desc">Lower chance of a costly event</span></div></div>
+      <div class="msep"></div>
+      <div class="mgrp">This deal only</div>
+      <div class="mi"><span class="rd"></span><div><span class="type" style="background:#F1EEE8;color:#4E5562">Compliance Readiness</span></div><small>this deal</small></div>
+      <div class="msep"></div>
+      <div class="mi hv"><span class="plus">+ Add a custom ROI type</span></div>
+      <div class="mi"><span class="rd"></span><span style="color:var(--soft)">Not set</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Each type has its own colour</b>, which the proposal can reuse (see the credibility mock: Cost Savings + Cost Avoidance could become "Budget savings", Revenue Growth "Revenue").</p>
+    <p><b>Custom ROI types</b> get a neutral grey tag.</p>
+    <p><b>"Not set"</b> clears it.</p>
+  </div>
+</div>
+
+<!-- 7 -->
+<div class="lbl">7 · Phone <span>tags wrap under the group name; the two fields stack</span></div>
+<div class="row">
+  <div class="phone">
+    <div class="sec open" style="margin:0"><div class="sh"><span class="chev">▶</span><div class="st"><h3>ROI Assumptions</h3><div class="sum">7 groups · 5 tagged</div></div><span class="cbtn"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M4 4h12a1 1 0 011 1v8a1 1 0 01-1 1H8l-4 3V5a1 1 0 011-1z" stroke-linejoin="round"/></svg></span></div>
+      <div class="sb">
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — revenue</b><span class="sum">92% occupancy · $5,000 rent · $1,500 care</span></div>
+          <div class="tags"><span class="chip">Revenue</span><span class="chip">Finance</span><span class="type t-grow">Revenue Growth</span></div></div></div>
+        <div class="grp open"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — falls</b><span class="sum">1 per resident / yr · 8% hospitalized</span></div>
+          <div class="tags"><span class="chip">Clinical</span><span class="chip">Operations</span><span class="type t-avoid">Cost Avoidance</span></div></div>
+          <div class="gb">
+            <div class="classify">
+              <div><span class="label">Departments impacted</span><div class="ms"><span class="chip">Clinical <i>✕</i></span><span class="chip">Operations <i>✕</i></span></div></div>
+              <div><span class="label">ROI type</span><div class="ss"><span class="type t-avoid">Cost Avoidance</span></div></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+              <div><span class="label">Falls / resident / yr</span><div class="input">1</div></div>
+              <div><span class="label">% → hospitalization</span><div class="input">8 <em>%</em></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="grp"><div class="gh"><span class="chev">▶</span><div class="gt"><b>Client — night staffing</b><span class="sum">1 : 9 → 1 : 10 · $22/hr</span></div>
+          <div class="tags"><span class="chip">Staffing</span><span class="chip">Operations</span><span class="type t-save">Cost Savings</span></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lbl">Questions</div>
+<div class="qs"><ol>
+  <li><b>Tag level:</b> I put the two fields on each <i>group</i> (Client — falls, Night staffing…), seven in all. Did you want them on each individual input instead (cap rate, occupancy, cost per hospitalization… about 30)?</li>
+  <li><b>Valuation &amp; margin and CFO inputs</b> aren't benefits themselves (they convert benefits into value). Give them the two fields too, or leave them untagged?</li>
+  <li><b>Who can save a permanent option:</b> anyone, or only admins (everyone else could still add "just this deal" ones)?</li>
+  <li><b>Where the tags show up:</b> only on the deal page for now, or also in the proposal (for example, a "Departments impacted" column on the Assumptions page, or grouping the ROI by type as in the credibility mock)?</li>
+</ol></div>
+
+</div></body></html>
