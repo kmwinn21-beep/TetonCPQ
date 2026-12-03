@@ -79,7 +79,7 @@ function Details({ o, list }: { o: TypeOption; list: ListKey }) {
   const bits: React.ReactNode[] = [];
   switch (list) {
     case 'departments':
-      if (m.shownIn?.assumptions) bits.push(<Pill key="a">Assumptions</Pill>);
+      if (m.shownIn?.assumptions) bits.push(<Pill key="a">ROI Setup</Pill>);
       if (m.shownIn?.businessCase) bits.push(<Pill key="b">Business case</Pill>);
       if (!m.shownIn?.assumptions && !m.shownIn?.businessCase) bits.push(<Pill key="n" className="bg-white border border-dashed border-[#C9C3B8] text-[#8A919C]">Not shown</Pill>);
       break;
@@ -273,7 +273,7 @@ function EditDrawer({ editing, leaving, usage, onClose, onSaved, onRetire }: { e
               <legend className={lbl}>Shown in</legend>
               {(
                 [
-                  ['assumptions', 'Assumptions tab', 'Departments impacted'],
+                  ['assumptions', 'ROI Setup', 'Departments impacted on each ROI component'],
                   ['businessCase', 'Business case', 'impact chips on “What the program returns”'],
                 ] as const
               ).map(([k, t, s]) => (

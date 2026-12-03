@@ -211,7 +211,7 @@ export interface QuoteDraft {
   extraCores?: string[];
   /** Other options shown alongside the deal (lib/quote/scenarios): each stores only what differs from it. */
   scenarios?: import('./scenarios').Scenario[];
-  /** ROI Assumptions: departments impacted and ROI type per benefit group (lib/quote/roiTags). Missing = the defaults. */
+  /** ROI Setup: departments impacted and ROI type per ROI component (lib/quote/roiTags). Missing = the defaults. */
   roiTags?: import('./roiTags').RoiTags;
   /** Department and ROI type options made for this deal only. */
   roiCustom?: import('./roiTags').RoiCustom;

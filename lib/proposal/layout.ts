@@ -166,6 +166,8 @@ export interface ProposalLayout {
   bcCasesView?: 'cards';
   /** Cases the rep took out of it (at least one stays). */
   bcCasesHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
+  /** "What if" page: cases taken out of the ROI sensitivity table (at least one stays). */
+  bcSensHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
   /** Business case, E-Call comparison: the unit price cards show the extras (devices, buying instead). */
   bcCmpCards?: 'extras';
   /** Business case: that dashboard in dark colors (light by default). */
@@ -213,7 +215,7 @@ export const CMP_ONE = 'cmp-one';
 export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
 export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
 
-export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
+export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
 const ID = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
@@ -385,6 +387,11 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcCasesHide: (() => {
       const all = ['stretch', 'target', 'base', 'underperforming'] as const;
       const h = Array.isArray(raw.bcCasesHide) ? all.filter((c) => (raw.bcCasesHide as unknown[]).includes(c)) : [];
+      return h.length && h.length < all.length ? h : undefined;
+    })(),
+    bcSensHide: (() => {
+      const all = ['stretch', 'target', 'base', 'underperforming'] as const;
+      const h = Array.isArray(raw.bcSensHide) ? all.filter((c) => (raw.bcSensHide as unknown[]).includes(c)) : [];
       return h.length && h.length < all.length ? h : undefined;
     })(),
     bcCmpCards: raw.bcCmpCards === 'extras' ? 'extras' : undefined,

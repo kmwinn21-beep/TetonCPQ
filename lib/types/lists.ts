@@ -88,7 +88,7 @@ export const LISTS: ListDef[] = [
     title: 'Departments',
     noun: 'department',
     group: 'ROI',
-    description: 'Who a benefit touches. Used by Departments impacted on the Assumptions tab and by the impact chips in the business case (“What the program returns”).',
+    description: 'Who a benefit touches. Used by Departments impacted on each ROI component (ROI Setup) and by the impact chips in the business case (“What the program returns”).',
     fields: ['color', 'icon', 'description', 'shownIn'],
     builtins: [
       dept('revenue', 'Revenue', 'green', 'dollar', true, true),
@@ -107,7 +107,7 @@ export const LISTS: ListDef[] = [
     title: 'ROI types',
     noun: 'ROI type',
     group: 'ROI',
-    description: 'What kind of return a benefit is. One per assumption group on the Assumptions tab.',
+    description: 'What kind of return a benefit is. One per ROI component in ROI Setup; the Measuring success page groups the return by it.',
     fields: ['color', 'description'],
     builtins: [
       { key: 'cost-savings', name: 'Cost Savings', meta: { color: 'green', description: 'Costs that go down in the budget' } },

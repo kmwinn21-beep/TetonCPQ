@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * ROI Assumptions tags: "Departments impacted" (multi-select) and "ROI type" (single select) for a benefit group,
+ * ROI component tags: "Departments impacted" (multi-select) and "ROI type" (single select) for an ROI component,
  * each with a custom option that asks whether to keep it for this deal only or save it for everyone.
  */
 import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
@@ -13,7 +13,8 @@ import {
   findOption,
   roiTagOf,
   roiTypeLook,
-  type RoiGroupKey,
+  sanitizeRoiTags,
+  type RoiComponentKey,
   type RoiTag,
   type TagKind,
 } from '@/lib/quote/roiTags';
@@ -27,7 +28,7 @@ type Pending = { kind: TagKind; name: string };
 
 /* ---------- the managed lists (Settings → Types) ---------- */
 
-/** Departments that can be picked on the Assumptions tab and the ROI types, as names; built-ins first, then the team's. */
+/** Departments that can be picked in ROI Setup and the ROI types, as names; built-ins first, then the team's. */
 function useOptions(kind: TagKind) {
   const t = useTypes();
   const opts = kind === 'dept' ? t.departments.filter((o) => o.meta.shownIn?.assumptions !== false) : t.roiTypes;
@@ -83,11 +84,11 @@ export function TagSummary({ tag }: { tag: RoiTag }) {
   );
 }
 
-/** A group's tags as they stand on the deal (or the suggested ones). */
-export function useRoiTag(key: RoiGroupKey): RoiTag {
+/** A component's tags as they stand on the deal (or the suggested ones). */
+export function useRoiTag(key: RoiComponentKey): RoiTag {
   const { control } = useFormContext<QuoteDraft>();
   const tags = useWatch({ control, name: 'roiTags' }) as QuoteDraft['roiTags'];
-  return roiTagOf(tags, key);
+  return roiTagOf(sanitizeRoiTags(tags), key);
 }
 
 /* ---------- popover menu ---------- */
@@ -445,11 +446,11 @@ function RoiTypeField({ value, onChange }: { value: string | null; onChange: (v:
   );
 }
 
-/** The two tag fields at the top of a benefit group. */
-export function RoiClassify({ group }: { group: RoiGroupKey }) {
+/** The two tag fields for an ROI component (opened from its row in ROI Setup). */
+export function RoiClassify({ component: group }: { component: RoiComponentKey }) {
   const { setValue, getValues } = useFormContext<QuoteDraft>();
   const tag = useRoiTag(group);
-  const set = (next: RoiTag) => setValue('roiTags', { ...(getValues('roiTags') ?? {}), [group]: next }, { shouldDirty: true });
+  const set = (next: RoiTag) => setValue('roiTags', { ...(sanitizeRoiTags(getValues('roiTags')) ?? {}), [group]: next }, { shouldDirty: true });
   return (
     <div className="grid gap-4 sm:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)] rounded-[12px] border border-[#ECE8DF] bg-white px-4 py-3.5 mb-4">
       <DepartmentsField value={tag.depts} onChange={(depts) => set({ ...tag, depts })} />

@@ -12,9 +12,9 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { dealProducts } from '@/lib/quote/products';
 import { ProductsPricing } from './ProductsPricing';
 import { RoiClassify, TagSummary, useRoiTag } from './RoiTagFields';
-import { ROI_GROUP_KEYS, roiTagOf, type RoiGroupKey } from '@/lib/quote/roiTags';
+import type { RoiComponentKey } from '@/lib/quote/roiTags';
 import { useSections } from '@/components/form/SectionsContext';
-import { useContext, useEffect } from 'react';
+import { useContext, useEffect, useState } from 'react';
 
 export interface SectionProps {
   inputs: ModelInputs | null;
@@ -46,7 +46,7 @@ export function RoiSetupSection() {
     <Section
       id="roisetup"
       title="ROI Setup"
-      description="Which ROI case to present, which benefits count, and when the return starts."
+      description="Which ROI case to present, which benefits count, what each one touches, and when the return starts."
       summary={dot(
         `${CASE_LABEL[d.roiCase] ?? d.roiCase} case`,
         `${on} of ${total} benefits included`,
@@ -70,16 +70,52 @@ function CaseBody() {
         <SegmentedField name="roiCase" label="ROI case" options={ROI_CASES.map((c) => ({ value: c, label: CASE_LABEL[c] }))} />
         <div>
           <span className="label">ROI components included</span>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 mt-2">
-            <ToggleField name="components.careRevenueRecapture" label="Care Revenue Recapture" hint="Level-of-care gaps billed correctly" />
-            <ToggleField name="components.fallsHospitalization" label="Falls → Hospitalization" hint="Hospital costs avoided" />
-            <ToggleField name="components.fallsDischarge" label="Falls → Discharge" hint="Length of stay protected" />
-            <ToggleField name="components.staffingAlignment" label="Staffing Alignment" hint="Night shift cost" />
-            <ToggleField name="components.moveInImpact" label="Move-in Impact" hint="Incremental move-ins" />
-            <ToggleField name="components.techReplacement" label="Tech Replacement" hint="Supportive tech retired" />
+          <p className="text-xs text-teton-ui-gray -mt-0.5 mb-1">Each one&rsquo;s departments impacted and ROI type show on the proposal (the Measuring success page groups the return by ROI type).</p>
+          <div className="mt-1">
+            <ComponentRow k="careRevenueRecapture" label="Care Revenue Recapture" hint="Level-of-care gaps billed correctly" />
+            <ComponentRow k="fallsHospitalization" label="Falls → Hospitalization" hint="Hospital costs avoided" />
+            <ComponentRow k="fallsDischarge" label="Falls → Discharge" hint="Length of stay protected" />
+            <ComponentRow k="staffingAlignment" label="Staffing Alignment" hint="Night shift cost" />
+            <ComponentRow k="moveInImpact" label="Move-in Impact" hint="Incremental move-ins" />
+            <ComponentRow k="techReplacement" label="Tech Replacement" hint="Supportive tech retired" />
           </div>
         </div>
       </div>
+  );
+}
+
+/** One ROI component: its switch, its tags (departments impacted, ROI type) and an Edit button that opens the two pickers. */
+function ComponentRow({ k, label, hint }: { k: RoiComponentKey; label: string; hint: string }) {
+  const [open, setOpen] = useState(false);
+  const readOnly = useContext(ReadOnlyContext);
+  const tag = useRoiTag(k);
+  return (
+    <div className="border-t border-[#F1EEE8] py-2.5" data-roi-component={k}>
+      <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3">
+        <div className="flex-1 min-w-0">
+          <ToggleField name={`components.${k}`} label={label} hint={hint} />
+        </div>
+        <div className="flex flex-wrap items-center gap-1.5 pl-12 sm:pl-0 sm:justify-end">
+          <TagSummary tag={tag} />
+          {!readOnly && (
+            <button
+              type="button"
+              aria-expanded={open}
+              aria-label={`${open ? 'Close' : 'Edit'} departments and ROI type for ${label}`}
+              onClick={() => setOpen((o) => !o)}
+              className="ml-0.5 rounded-[7px] border border-[#DAD6CE] bg-white px-2.5 min-h-[30px] text-[12px] font-medium text-[#3A3F47] hover:bg-[#F6F4EF] transition-colors"
+            >
+              {open ? 'Done' : 'Edit'}
+            </button>
+          )}
+        </div>
+      </div>
+      <Collapse open={open}>
+        <div className="pt-3 sm:pl-12">
+          <RoiClassify component={k} />
+        </div>
+      </Collapse>
+    </div>
   );
 }
 
@@ -467,7 +503,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
   const derivedStaffing = client ? 1 - client.nightResidentToStaffRatio / client.newNightResidentToStaffRatio : null;
   return (
     <>
-      <RoiGroup id="revenue" tag="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${money(client.avgRent)} rent`, `${money(client.careRevenuePerResident)} care`, `${money(client.locGapUpliftPerTierStep)} LOC uplift`)}>
+      <RoiGroup id="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${money(client.avgRent)} rent`, `${money(client.careRevenuePerResident)} care`, `${money(client.locGapUpliftPerTierStep)} LOC uplift`)}>
         <Grid cols={4}>
           <PercentField name="client.occupancy" label="Occupancy" cell="Assumptions!C29" min={0} max={1} hint="Communities can override" />
           <MoneyField name="client.avgRent" label="Avg rent / resident / mo" cell="Assumptions!C30" min={0} />
@@ -477,7 +513,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
       </RoiGroup>
       <RoiGroup
         id="movein"
-        tag="movein"
+       
         title="Client — move-in impact"
         summary={client && dot(`${pct(client.moveInRatePerMonth)} of occupied move in each month`, `${client.yr1RevenueMonthsPerMoveIn} revenue months per move-in`)}
       >
@@ -497,7 +533,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
       </RoiGroup>
       <RoiGroup
         id="falls"
-        tag="falls"
+       
         title="Client — falls"
         summary={client && dot(`${client.fallsPerResidentYear} per resident / yr`, `${pct(client.pctFallsHospitalization)} hospitalized at ${money(client.costPerHospitalization)}`, `${pct(client.pctFallsDischarge)} discharged`)}
       >
@@ -516,7 +552,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
       </RoiGroup>
       <RoiGroup
         id="staffing"
-        tag="staffing"
+       
         title="Client — night staffing"
         summary={client && dot(`1 staff : ${client.nightResidentToStaffRatio} residents → 1 : ${client.newNightResidentToStaffRatio}`, `${money(client.nightHourlyWage)}/hr`, `${client.nightShiftHours}-hr shift`)}
       >
@@ -564,10 +600,10 @@ export function CfoSection({ inputs }: SectionProps) {
 }
 
 /**
- * One collapsible group inside ROI Assumptions. Benefit groups carry their tags: on the header (even when closed) and,
- * once open, as two fields above the numbers. Opening one (a link, a failed check) opens ROI Assumptions too.
+ * One collapsible group inside ROI Assumptions. Opening one (a link, a failed check) opens ROI Assumptions too.
+ * (Departments impacted and ROI type sit on the ROI components in ROI Setup, not here.)
  */
-function RoiGroup({ id, title, description, summary, reset, tag, children }: { id: string; title: string; description?: string; summary?: React.ReactNode; reset?: React.ReactNode; tag?: RoiGroupKey; children: React.ReactNode }) {
+function RoiGroup({ id, title, description, summary, reset, children }: { id: string; title: string; description?: string; summary?: React.ReactNode; reset?: React.ReactNode; children: React.ReactNode }) {
   const { isOpen, setOpen } = useSections();
   const readOnly = useContext(ReadOnlyContext);
   const open = isOpen(id);
@@ -585,18 +621,15 @@ function RoiGroup({ id, title, description, summary, reset, tag, children }: { i
             <span className="block text-[14px] font-semibold text-teton-ink">{title}</span>
             {(open ? description : summary) && <span className="block text-[12.5px] text-[#6B7380] mt-0.5">{open ? description : summary}</span>}
           </span>
-          {tag ? <GroupTags group={tag} /> : null}
         </span>
       </button>
       <Collapse open={open} id={`${id}-body`}>
         {readOnly ? (
           <fieldset disabled className="px-3.5 sm:px-4 pb-4 pt-1 min-w-0 border-t border-[#F1EEE8]">
-            {tag && <ReadOnlyContext.Provider value={true}><RoiClassify group={tag} /></ReadOnlyContext.Provider>}
             {children}
           </fieldset>
         ) : (
           <div className="px-3.5 sm:px-4 pb-4 pt-4 border-t border-[#F1EEE8]">
-            {tag && <RoiClassify group={tag} />}
             {reset && <div className="-mt-1 mb-3">{reset}</div>}
             {children}
           </div>
@@ -606,28 +639,15 @@ function RoiGroup({ id, title, description, summary, reset, tag, children }: { i
   );
 }
 
-function GroupTags({ group }: { group: RoiGroupKey }) {
-  const tag = useRoiTag(group);
-  return (
-    <span className="lg:max-w-[46%] lg:justify-end flex">
-      <TagSummary tag={tag} />
-    </span>
-  );
-}
-
-/** ROI Assumptions: the numbers behind each benefit, in groups (valuation, improvement metrics and CFO inputs aren't tagged). */
+/** ROI Assumptions: the numbers behind each benefit, in groups. */
 export function RoiAssumptionsSection(props: SectionProps) {
   const d = useDraft();
-  const tagged = ROI_GROUP_KEYS.filter((k) => {
-    const t = roiTagOf(d.roiTags, k);
-    return t.depts.length > 0 || !!t.type;
-  }).length;
   return (
     <Section
       id="roiassumptions"
       title="ROI Assumptions"
-      description="The numbers behind each benefit, the departments each one touches, and what kind of return it is."
-      summary={dot('7 groups', `${tagged} of ${ROI_GROUP_KEYS.length} tagged`, `${pct(d.valuation?.capRate)} cap rate`, d.client && `${pct(d.client.occupancy)} occupancy`, d.client && `${d.client.fallsPerResidentYear} falls / resident / yr`)}
+      description="The numbers behind each benefit."
+      summary={dot('7 groups', `${pct(d.valuation?.capRate)} cap rate`, d.client && `${pct(d.client.occupancy)} occupancy`, d.client && `${d.client.fallsPerResidentYear} falls / resident / yr`)}
       interactive
     >
       <div className="space-y-2.5">

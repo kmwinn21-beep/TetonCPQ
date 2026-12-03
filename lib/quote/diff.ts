@@ -237,8 +237,8 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
   // (Proposal names are a saved version's snapshot of the price book, not an input: never a change.)
   const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, roiTags: rta, roiCustom: _rca, ...ra } = before;
   const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, names: _nmb, roiTags: rtb, roiCustom: _rcb, ...rb } = after;
-  // ROI Assumptions tags: one line per group and field (deal-only options alone aren't a change).
-  for (const c of roiTagChanges(rta, rtb)) changes.push({ group: 'ROI Assumptions', ...c });
+  // ROI component tags: one line per component and field (deal-only options alone aren't a change).
+  for (const c of roiTagChanges(rta, rtb)) changes.push({ group: 'ROI Setup', ...c });
 
   // The core products line-up: one line (its version in the price book), not every item in it.
   const la0 = lineupOf({ lineup: lla });

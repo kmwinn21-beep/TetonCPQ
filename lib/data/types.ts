@@ -5,7 +5,7 @@
  */
 import type { Client } from '@libsql/client';
 import { activeOf, byName, cleanMeta, cleanName, LISTS, listDef, newKey, resolveList, type ListDef, type ListKey, type OptionMeta, type StoredOption, type TypeOption, type TypesSnapshot } from '@/lib/types/lists';
-import { ROI_TAG_GROUPS, roiTagOf, type RoiTags } from '@/lib/quote/roiTags';
+import { ROI_COMPONENT_KEYS, roiTagOf, sanitizeRoiTags } from '@/lib/quote/roiTags';
 import { DRAFT_LISTS, optionOf, refsOn, rewriteRefs, type Ref } from '@/lib/types/refs';
 
 const err = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -208,10 +208,10 @@ async function uses(db: Client, list: ListKey): Promise<Array<[string, number, s
         continue;
       }
       const refs = refsOn(list, d);
-      // Groups without saved tags use the suggested ones.
+      // Components without saved tags (or old group tags that carry over) use the suggested ones.
       if (list === 'departments' || list === 'roiTypes') {
-        const tags = (d as { roiTags?: RoiTags }).roiTags;
-        for (const g of ROI_TAG_GROUPS) if (!tags?.[g.key]) refs.push(...(list === 'departments' ? roiTagOf(undefined, g.key).depts : [roiTagOf(undefined, g.key).type ?? '']).filter(Boolean));
+        const tags = sanitizeRoiTags((d as { roiTags?: unknown }).roiTags);
+        for (const k of ROI_COMPONENT_KEYS) if (!tags?.[k]) refs.push(...(list === 'departments' ? roiTagOf(undefined, k).depts : [roiTagOf(undefined, k).type ?? '']).filter(Boolean));
       }
       for (const v of new Set(refs.map((x) => x.trim()))) out.push([v, Number(row.id), String(row.customer_name)]);
       // Options a rep made for this deal only, even when nothing uses them yet.
