@@ -32,6 +32,8 @@ export interface ScopeArgs {
   areas?: CommonArea[];
   /** What E-Call devices are called on the deal ("pendants" / "pull-cords"); none: no E-Call. */
   devices?: string | null;
+  /** Plan pages on letter paper (default: trimmed to the drawing and fitted) or at the plan's own size. */
+  paper?: Paper;
   /** Scope approved: "Scoped and approved by …" on every page. */
   stamp?: { approvedAt: string; approvedBy: string } | null;
 }
@@ -136,12 +138,12 @@ function triangle(page: PDFPage, font: PDFFont, cx: number, cy: number, size: nu
 }
 
 /** A note on the plan: its box, triangle left of the text, author initials, and the text (shortened to fit). */
-function drawNote(page: PDFPage, bold: PDFFont, reg: PDFFont, n: PlanNote, w: number, h: number, typeName: string | null) {
-  const bx = n.box.x * w;
-  const bw = Math.max(40, n.box.w * w);
-  const top = (1 - n.box.y) * h;
-  const bh = Math.max(22, n.box.h * h);
-  const fs = Math.max(5.5, Math.min(9, w / 95));
+function drawNote(page: PDFPage, bold: PDFFont, reg: PDFFont, n: PlanNote, F: Frame, typeName: string | null) {
+  const bx = F.x(n.box.x);
+  const bw = Math.max(40, n.box.w * F.w);
+  const top = F.y(n.box.y);
+  const bh = Math.max(22, n.box.h * F.h);
+  const fs = Math.max(5.5, Math.min(9, F.w / 95));
   const pad = fs * 0.6;
   const tri = fs * 1.5;
   page.drawRectangle({ x: bx, y: top - bh, width: bw, height: bh, color: rgb(1, 1, 1), borderColor: hex(n.color), borderWidth: Math.max(0.8, fs * 0.13), opacity: 0.97 });
@@ -187,53 +189,129 @@ export async function scopePdf(a: ScopeArgs): Promise<Blob> {
   return new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' });
 }
 
+/** Paper for the plan pages: letter (trimmed to the drawing and fitted) or the plan's own size. */
+export type Paper = 'letter' | 'original';
+
+/** A page already letter-sized (or smaller) prints as it is. */
+export const fitsLetter = (w: number, h: number) => Math.max(w, h) <= 792 * 1.02 && Math.min(w, h) <= 612 * 1.02;
+
+/** Part of a page, as fractions of its width and height from the top left. */
+export type Box = { x0: number; y0: number; x1: number; y1: number };
+
+/** Where the ink is in a drawn page (stray specks ignored); null for a blank page. */
+export function inkOf(d: Uint8ClampedArray, w: number, h: number): Box | null {
+  const rows = new Uint32Array(h);
+  const cols = new Uint32Array(w);
+  for (let y = 0; y < h; y++)
+    for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4;
+      if (d[i + 3] > 32 && d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11 < 225) {
+        rows[y]++;
+        cols[x]++;
+      }
+    }
+  const first = (a: Uint32Array) => a.findIndex((v) => v >= 2);
+  const last = (a: Uint32Array) => {
+    for (let k = a.length - 1; k >= 0; k--) if (a[k] >= 2) return k;
+    return -1;
+  };
+  const [x0, x1, y0, y1] = [first(cols), last(cols), first(rows), last(rows)];
+  if (x0 < 0 || y0 < 0) return null;
+  return { x0: x0 / w, y0: y0 / h, x1: (x1 + 1) / w, y1: (y1 + 1) / h };
+}
+
+/** Where the ink is on each page, found by drawing it small in the browser; null where it can't be read (the whole page is used). */
+async function inkBoxes(bytes: ArrayBuffer, mime: string, n: number): Promise<Array<Box | null>> {
+  const none: Array<Box | null> = Array.from({ length: n }, () => null);
+  if (typeof document === 'undefined') return none;
+  const read = (c: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => inkOf(ctx.getImageData(0, 0, c.width, c.height).data, c.width, c.height);
+  const canvas = (w: number, h: number) => {
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.ceil(w));
+    c.height = Math.max(1, Math.ceil(h));
+    const ctx = c.getContext('2d', { willReadFrequently: true })!;
+    ctx.fillStyle = '#fff';
+    ctx.fillRect(0, 0, c.width, c.height);
+    return { c, ctx };
+  };
+  try {
+    if (mime === 'application/pdf') {
+      const { pdfjs } = await import('./pdf');
+      const doc = await (await pdfjs()).getDocument({ data: new Uint8Array(bytes.slice(0)), isEvalSupported: false, enableXfa: false }).promise;
+      const out: Array<Box | null> = [];
+      for (let k = 1; k <= Math.min(n, doc.numPages); k++) {
+        const page = await doc.getPage(k);
+        const v1 = page.getViewport({ scale: 1 });
+        const vp = page.getViewport({ scale: Math.min(4, 1200 / Math.max(v1.width, v1.height)) });
+        const { c, ctx } = canvas(vp.width, vp.height);
+        await page.render({ canvasContext: ctx, viewport: vp }).promise;
+        out.push(read(c, ctx));
+        page.cleanup();
+      }
+      void doc.destroy();
+      return [...out, ...none].slice(0, n);
+    }
+    const bmp = await createImageBitmap(new Blob([bytes], { type: mime }));
+    const s = Math.min(1, 1200 / Math.max(bmp.width, bmp.height));
+    const { c, ctx } = canvas(bmp.width * s, bmp.height * s);
+    ctx.drawImage(bmp, 0, 0, c.width, c.height);
+    return [read(c, ctx)];
+  } catch {
+    return none;
+  }
+}
+
+/** Where things go on the page: the plan's own fractions mapped to page points. */
+type Frame = { x: (nx: number) => number; y: (ny: number) => number; w: number; h: number };
+
 /** A plan's pages, upright, with its badges and the legend band, added to `out`. Returns how many pages. */
 export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeArgs): Promise<number> {
   const res = await fetch(a.url, { credentials: 'same-origin' });
   if (!res.ok) throw new Error(`the floor plan ${a.planName} could not be downloaded`);
   const bytes = await res.arrayBuffer();
   const types = a.types.map((t, k) => ({ t, b: badgeOf(t, k) }));
+  const letter = (a.paper ?? 'letter') === 'letter';
 
-  // The source pages, upright: [width, height, draw(page, y0)].
-  type Src = { w: number; h: number; draw: (p: PDFPage, y0: number) => void };
-  const srcs: Src[] = [];
+  // The source pages, drawn upright on pages of their own size in a scratch document, then placed (still vector) on the output pages.
+  const tmp = await PDFDocument.create();
+  const srcs: Array<{ w: number; h: number; page: PDFPage }> = [];
+  const upright = (w: number, h: number) => {
+    const page = tmp.addPage([w, h]);
+    srcs.push({ w, h, page });
+    return page;
+  };
   if (a.mime === 'application/pdf') {
     const src = await PDFDocument.load(bytes, { ignoreEncryption: true });
     for (const sp of src.getPages()) {
       const box = sp.getCropBox();
       const rot = (((sp.getRotation().angle % 360) + 360) % 360) as 0 | 90 | 180 | 270;
-      const emb: PDFEmbeddedPage = await out.embedPage(sp, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
+      const emb: PDFEmbeddedPage = await tmp.embedPage(sp, { left: box.x, bottom: box.y, right: box.x + box.width, top: box.y + box.height });
       const w = rot % 180 ? box.height : box.width;
       const h = rot % 180 ? box.width : box.height;
-      srcs.push({
-        w,
-        h,
-        draw: (p, y0) => {
-          // Rotated pages are drawn turned the way a viewer shows them.
-          if (rot === 0) p.drawPage(emb, { x: 0, y: y0 });
-          else if (rot === 90) p.drawPage(emb, { x: 0, y: y0 + h, rotate: degrees(-90) });
-          else if (rot === 180) p.drawPage(emb, { x: w, y: y0 + h, rotate: degrees(-180) });
-          else p.drawPage(emb, { x: w, y: y0, rotate: degrees(90) });
-        },
-      });
+      const p = upright(w, h);
+      // Rotated pages are drawn turned the way a viewer shows them.
+      if (rot === 0) p.drawPage(emb, { x: 0, y: 0 });
+      else if (rot === 90) p.drawPage(emb, { x: 0, y: h, rotate: degrees(-90) });
+      else if (rot === 180) p.drawPage(emb, { x: w, y: h, rotate: degrees(-180) });
+      else p.drawPage(emb, { x: w, y: 0, rotate: degrees(90) });
     }
   } else {
-    const img = await imageFor(out, bytes, a.mime);
+    const img = await imageFor(tmp, bytes, a.mime);
     const s = Math.min(1, 1600 / Math.max(img.width, img.height));
     const w = img.width * s;
     const h = img.height * s;
-    srcs.push({ w, h, draw: (p, y0) => p.drawImage(img, { x: 0, y: y0, width: w, height: h }) });
+    upright(w, h).drawImage(img, { x: 0, y: 0, width: w, height: h });
   }
+  // pdf-lib only embeds pages it has read from saved bytes.
+  const saved = await PDFDocument.load(await tmp.save());
+  srcs.forEach((s, k) => (s.page = saved.getPage(k)));
+  const inks = letter &&srcs.some((s) => !fitsLetter(s.w, s.h)) ? await inkBoxes(bytes, a.mime, srcs.length) : [];
 
-  // Each page: a legend band on top, then the plan with its badges.
-  srcs.forEach((s, k) => {
+  for (let k = 0; k < srcs.length; k++) {
+    const s = srcs[k];
     const n = k + 1;
     const here = types.map(({ t, b }) => ({ t, b, marks: (t.marks ?? []).filter((m) => m.plan === a.planId && m.page === n) }));
-    const r = Math.max(4.5, Math.min(s.w, s.h) * 0.011);
-    const fs = Math.max(7, Math.min(11, s.w / 70));
     const used = here.filter((x) => x.marks.length);
-    // Lay out the legend items in rows to find the band's height.
-    const pad = fs * 1.4;
     const items: Array<{ b: { color: string; initials: string } | null; text: string }> = used.map(({ t, b, marks }) => {
       const sensors = sensorsPerRoom(t, a.products) ? marks.reduce((n, m) => n + markSensors(t, m), 0) : 0;
       const edges = sensorsPerRoom(t, a.products) ? marks.reduce((n, m) => n + markEdges(t, m), 0) : 0;
@@ -245,59 +323,126 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
       const dev = areasHere.reduce((t, x) => t + x.pendants, 0);
       items.push({ b: null, text: safe(reg, `Common areas · ${areasHere.length} · ${sen} sensor${sen === 1 ? '' : 's'}${dev && a.devices ? ` · ${dev} ${a.devices}` : ''}`) });
     }
-    const rowsOf: (typeof items)[] = [[]];
-    let x = pad;
-    const head = safe(bold, `Scope · ${a.communityName} · ${a.planName}${srcs.length > 1 ? ` · page ${n}` : ''}`);
-    const itemW = (it: (typeof items)[number]) => fs * 1.5 + reg.widthOfTextAtSize(it.text, fs) + fs * 1.4;
-    for (const it of items) {
-      if (x + itemW(it) > s.w - pad && rowsOf[rowsOf.length - 1].length) {
-        rowsOf.push([]);
-        x = pad;
-      }
-      rowsOf[rowsOf.length - 1].push(it);
-      x += itemW(it);
-    }
-    const line = fs * 1.9;
-    const band = pad + fs * 1.3 + (items.length ? rowsOf.length * line : line) + pad * 0.6;
-    const p = out.addPage([s.w, s.h + band]);
-    s.draw(p, 0);
-    p.drawRectangle({ x: 0, y: s.h, width: s.w, height: band, color: rgb(1, 1, 1) });
-    p.drawLine({ start: { x: 0, y: s.h }, end: { x: s.w, y: s.h }, thickness: 0.6, color: LINE });
-    const noted = new Set((a.tagNotes ?? []).flatMap((t) => t.markIds));
-    for (const x of areasHere) areaMark(p, bold, x.mark!.x * s.w, (1 - x.mark!.y) * s.h, r, AREA_ABBR[x.kind]);
-    for (const { b, marks } of here)
-      for (const m of marks) {
-        badge(p, bold, m.x * s.w, (1 - m.y) * s.h, r, b.color, b.initials);
-        if (noted.has(m.id)) p.drawCircle({ x: m.x * s.w + r * 0.72, y: (1 - m.y) * s.h + r * 0.72, size: r * 0.4, color: hex(DOT), borderColor: rgb(1, 1, 1), borderWidth: Math.max(0.5, r * 0.1) });
-      }
-    // Every note's triangle on its spot; the box (where it was placed) only for notes shown on the plan.
     const notesHere = (a.notes ?? []).filter((x) => x.page === n);
-    for (const note of notesHere) {
-      triangle(p, bold, note.x * s.w, (1 - note.y) * s.h, r * 2.2, note.color, note.number);
-      if (note.onPlan) drawNote(p, bold, reg, note, s.w, s.h, note.roomTypeId ? a.types.find((t) => t.id === note.roomTypeId)?.name || 'Room type' : null);
-    }
-    let y = s.h + band - pad - fs * 0.4;
-    p.drawText(head, { x: pad, y, size: fs, font: bold, color: INK });
+    const head = safe(bold, `Scope · ${a.communityName} · ${a.planName}${srcs.length > 1 ? ` · page ${n}` : ''}`);
     const total = used.reduce((t, u) => t + u.marks.length, 0);
     const totS = used.reduce((t, u) => t + (sensorsPerRoom(u.t, a.products) ? u.marks.reduce((n, m) => n + markSensors(u.t, m), 0) : 0), 0);
     const totE = used.reduce((t, u) => t + (sensorsPerRoom(u.t, a.products) ? u.marks.reduce((n, m) => n + markEdges(u.t, m), 0) : 0), 0);
-    const nn = (a.notes ?? []).filter((x) => x.page === n).length;
+    const nn = notesHere.length;
     const tot = safe(reg, `${total} room${total === 1 ? '' : 's'} · ${totS} sensor${totS === 1 ? '' : 's'} · ${totE} Edge unit${totE === 1 ? '' : 's'} tagged on this page${nn ? ` · ${nn} note${nn === 1 ? '' : 's'}` : ''}`);
-    p.drawText(tot, { x: Math.max(pad, s.w - pad - reg.widthOfTextAtSize(tot, fs)), y, size: fs, font: reg, color: MUTED });
-    y -= line;
-    if (!items.length) p.drawText(safe(reg, 'Nothing tagged on this page.'), { x: pad, y, size: fs, font: reg, color: MUTED });
-    for (const row of rowsOf) {
-      let lx = pad;
-      for (const it of row) {
-        if (it.b) badge(p, bold, lx + fs * 0.6, y + fs * 0.32, fs * 0.62, it.b.color, it.b.initials);
-        else areaMark(p, bold, lx + fs * 0.6, y + fs * 0.32, fs * 0.5, '');
-        p.drawText(it.text, { x: lx + fs * 1.5, y, size: fs, font: reg, color: INK });
-        lx += itemW(it);
+
+    /** The legend band across the top of a page `width` wide: its height, and how to draw it with its top at `top`. */
+    const legend = (width: number, fs: number) => {
+      const pad = fs * 1.4;
+      const itemW = (it: (typeof items)[number]) => fs * 1.5 + reg.widthOfTextAtSize(it.text, fs) + fs * 1.4;
+      const rowsOf: (typeof items)[] = [[]];
+      let x = pad;
+      for (const it of items) {
+        if (x + itemW(it) > width - pad && rowsOf[rowsOf.length - 1].length) {
+          rowsOf.push([]);
+          x = pad;
+        }
+        rowsOf[rowsOf.length - 1].push(it);
+        x += itemW(it);
       }
-      y -= line;
+      const line = fs * 1.9;
+      const band = pad + fs * 1.3 + (items.length ? rowsOf.length * line : line) + pad * 0.6;
+      const draw = (p: PDFPage, top: number) => {
+        p.drawRectangle({ x: 0, y: top - band, width, height: band, color: rgb(1, 1, 1) });
+        p.drawLine({ start: { x: 0, y: top - band }, end: { x: width, y: top - band }, thickness: 0.6, color: LINE });
+        let y = top - pad - fs * 0.4;
+        p.drawText(head, { x: pad, y, size: fs, font: bold, color: INK });
+        p.drawText(tot, { x: Math.max(pad, width - pad - reg.widthOfTextAtSize(tot, fs)), y, size: fs, font: reg, color: MUTED });
+        y -= line;
+        if (!items.length) p.drawText(safe(reg, 'Nothing tagged on this page.'), { x: pad, y, size: fs, font: reg, color: MUTED });
+        for (const row of rowsOf) {
+          let lx = pad;
+          for (const it of row) {
+            if (it.b) badge(p, bold, lx + fs * 0.6, y + fs * 0.32, fs * 0.62, it.b.color, it.b.initials);
+            else areaMark(p, bold, lx + fs * 0.6, y + fs * 0.32, fs * 0.5, '');
+            p.drawText(it.text, { x: lx + fs * 1.5, y, size: fs, font: reg, color: INK });
+            lx += itemW(it);
+          }
+          y -= line;
+        }
+      };
+      return { band, pad, draw };
+    };
+
+    /** Badges, area markers and notes, placed through the frame. */
+    const marks = (p: PDFPage, F: Frame, r: number) => {
+      const noted = new Set((a.tagNotes ?? []).flatMap((t) => t.markIds));
+      for (const x of areasHere) areaMark(p, bold, F.x(x.mark!.x), F.y(x.mark!.y), r, AREA_ABBR[x.kind]);
+      for (const { b, marks } of here)
+        for (const m of marks) {
+          badge(p, bold, F.x(m.x), F.y(m.y), r, b.color, b.initials);
+          if (noted.has(m.id)) p.drawCircle({ x: F.x(m.x) + r * 0.72, y: F.y(m.y) + r * 0.72, size: r * 0.4, color: hex(DOT), borderColor: rgb(1, 1, 1), borderWidth: Math.max(0.5, r * 0.1) });
+        }
+      // Every note's triangle on its spot; the box (where it was placed) only for notes shown on the plan.
+      for (const note of notesHere) {
+        triangle(p, bold, F.x(note.x), F.y(note.y), r * 2.2, note.color, note.number);
+        if (note.onPlan) drawNote(p, bold, reg, note, F, note.roomTypeId ? a.types.find((t) => t.id === note.roomTypeId)?.name || 'Room type' : null);
+      }
+    };
+
+    const r0 = Math.max(4.5, Math.min(s.w, s.h) * 0.011);
+    if (!letter || fitsLetter(s.w, s.h)) {
+      // The plan's own size, a legend band on top (as uploaded).
+      const fs = Math.max(7, Math.min(11, s.w / 70));
+      const L = legend(s.w, fs);
+      const p = out.addPage([s.w, s.h + L.band]);
+      p.drawPage(await out.embedPage(s.page), { x: 0, y: 0 });
+      L.draw(p, s.h + L.band);
+      marks(p, { x: (nx) => nx * s.w, y: (ny) => (1 - ny) * s.h, w: s.w, h: s.h }, r0);
+      if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - L.pad, L.pad, Math.max(7.5, Math.min(12, s.w / 60)));
+      continue;
     }
-    if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - pad, pad, Math.max(7.5, Math.min(12, s.w / 60)));
-  });
+
+    // Letter: trimmed to the drawing (and anything tagged or noted on it), then fitted, landscape or portrait, whichever shows it larger.
+    const b = { ...(inks[k] ?? { x0: 0, y0: 0, x1: 1, y1: 1 }) };
+    const take = (x: number, y: number, dx = 0, dy = 0) => {
+      b.x0 = Math.min(b.x0, x - dx);
+      b.x1 = Math.max(b.x1, x + dx);
+      b.y0 = Math.min(b.y0, y - dy);
+      b.y1 = Math.max(b.y1, y + dy);
+    };
+    const [rx, ry] = [(r0 * 1.6) / s.w, (r0 * 1.6) / s.h];
+    for (const { marks } of here) for (const m of marks) take(m.x, m.y, rx, ry);
+    for (const x of areasHere) take(x.mark!.x, x.mark!.y, rx, ry);
+    for (const note of notesHere) {
+      take(note.x, note.y, rx * 1.5, ry * 1.5);
+      if (note.onPlan) {
+        take(note.box.x, note.box.y);
+        take(note.box.x + note.box.w, note.box.y + note.box.h);
+      }
+    }
+    const mx = 0.012 * (b.x1 - b.x0);
+    const my = 0.012 * (b.y1 - b.y0);
+    const box = { x0: Math.max(0, b.x0 - mx), y0: Math.max(0, b.y0 - my), x1: Math.min(1, b.x1 + mx), y1: Math.min(1, b.y1 + my) };
+    const rw = (box.x1 - box.x0) * s.w;
+    const rh = (box.y1 - box.y0) * s.h;
+    const M = 24;
+    const fs = 9;
+    const layout = ([PW, PH]: [number, number]) => {
+      const L = legend(PW, fs);
+      const aw = PW - M * 2;
+      const ah = PH - L.band - 10 - M;
+      return { PW, PH, L, aw, ah, k: Math.min(4, aw / rw, ah / rh) };
+    };
+    const land = layout([792, 612]);
+    const port = layout([612, 792]);
+    const { PW, PH, L, aw, ah, k: scale } = port.k > land.k * 1.05 ? port : land;
+    const ox = M + (aw - rw * scale) / 2;
+    const oy = M + (ah - rh * scale) / 2;
+    const p = out.addPage([PW, PH]);
+    const emb = await out.embedPage(s.page, { left: box.x0 * s.w, right: box.x1 * s.w, bottom: (1 - box.y1) * s.h, top: (1 - box.y0) * s.h });
+    p.drawPage(emb, { x: ox, y: oy, xScale: scale, yScale: scale });
+    L.draw(p, PH);
+    marks(p, { x: (nx) => ox + (nx - box.x0) * s.w * scale, y: (ny) => oy + (box.y1 - ny) * s.h * scale, w: s.w * scale, h: s.h * scale }, Math.max(4.5, Math.min(7, r0 * scale)));
+    const inches = (v: number) => `${Math.round((v / 72) * 10) / 10}`;
+    p.drawText(safe(reg, `${a.communityName} · ${a.planName} · ${inks[k] ? 'trimmed to the drawing and ' : ''}scaled to fit letter (original ${inches(s.w)} × ${inches(s.h)} in)`), { x: M, y: 12, size: 7, font: reg, color: MUTED });
+    if (a.stamp) drawStamp(p, bold, reg, a.stamp, PW - M, M, 8);
+  }
   return srcs.length;
 }
 
