@@ -40,12 +40,12 @@ import { FloorPlansPanel } from './FloorPlansPanel';
 import { DealDetailsPanel } from './DealDetailsPanel';
 import type { DealAccess } from '@/lib/data/access';
 import { ScenariosSection } from './ScenariosSection';
-import { CaseSetupSection, CfoSection, ClientSection, MetricsSection, PricingSection, ScheduleSection, ValuationSection } from './sections';
+import { PricingSection, RoiAssumptionsSection, RoiSetupSection } from './sections';
 import { revealInvalidSections, SectionsProvider, useSections } from '@/components/form/SectionsContext';
 import { Collapse, PaneVisibleContext, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
 import { canAutoFocus } from '@/lib/client/focus';
 import { DealRoomTile } from './DealLinkButtons';
-import { DealTabs, ReadinessPanel, TAB_SECTIONS, tabOfSection, type DealTab } from './DealNavigator';
+import { ASSUMPTION_GROUPS, DealTabs, ReadinessPanel, TAB_SECTIONS, tabOfSection, type DealTab } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
@@ -75,7 +75,8 @@ function scrollToInputs() {
 /** One input tab's contents. Single-section tabs are always open; Implementation and Assumptions keep collapsible sections. */
 function TabPane({ id, tab, fixed = false, group, children }: { id: DealTab; tab: DealTab; fixed?: boolean; /** Its sections count as one for comments (Assumptions). */ group?: string; children: React.ReactNode }) {
   const sections = useSections();
-  const ids = TAB_SECTIONS[id];
+  // Expand / collapse all reaches the groups inside ROI Assumptions too.
+  const ids = id === 'assumptions' ? [...TAB_SECTIONS[id], ...ASSUMPTION_GROUPS] : TAB_SECTIONS[id];
   const allOpen = ids.every((i) => sections.isOpen(i));
   return (
     <PaneVisibleContext.Provider value={id === tab}>
@@ -675,12 +676,8 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               <TermsSection inputs={computed.inputs} result={computed.result} book={book} />
             </TabPane>
             <TabPane id="assumptions" tab={tab} group="Assumptions">
-              <CaseSetupSection />
-              <ScheduleSection inputs={computed.inputs} result={computed.result} book={book} />
-              <ValuationSection />
-              <MetricsSection inputs={computed.inputs} result={computed.result} book={book} />
-              <ClientSection inputs={computed.inputs} result={computed.result} book={book} />
-              <CfoSection inputs={computed.inputs} result={computed.result} book={book} />
+              <RoiSetupSection />
+              <RoiAssumptionsSection inputs={computed.inputs} result={computed.result} book={book} />
             </TabPane>
           </div>
 

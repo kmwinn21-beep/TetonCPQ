@@ -6,11 +6,15 @@ import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { extraDevicePrice, pricedBedsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { communityRates } from '@/lib/quote/toModelInputs';
 import { count, dateLabel, pct, usd } from '@/lib/format';
-import { DerivedField, Grid, MoneyField, NumberField, PercentField, ResetDefaults, Section, SegmentedField, ToggleField } from '@/components/form/fields';
+import { Collapse, DerivedField, Grid, MoneyField, NumberField, PercentField, ReadOnlyContext, ResetDefaults, Section, SegmentedField, ToggleField } from '@/components/form/fields';
 import { NumInput } from '@/components/form/NumInput';
 import { SegGroup } from '@/components/form/SegGroup';
 import { dealProducts } from '@/lib/quote/products';
 import { ProductsPricing } from './ProductsPricing';
+import { RoiClassify, TagSummary, useRoiTag } from './RoiTagFields';
+import { ROI_GROUP_KEYS, roiTagOf, type RoiGroupKey } from '@/lib/quote/roiTags';
+import { useSections } from '@/components/form/SectionsContext';
+import { useContext, useEffect } from 'react';
 
 export interface SectionProps {
   inputs: ModelInputs | null;
@@ -28,12 +32,40 @@ function useDraft(): QuoteDraft {
 const money = (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 const dot = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' · ');
 
-export function CaseSetupSection() {
+/** A small heading inside ROI Setup, so the case and the timeline still read as separate things. */
+const PartHead = ({ children }: { children: React.ReactNode }) => (
+  <h3 className="text-[10.5px] font-bold uppercase tracking-[.14em] text-[#8A919C] mb-3">{children}</h3>
+);
+
+/** ROI Setup: which ROI case and benefits count (Case & benefits), and when the return starts (Timeline & ramp). */
+export function RoiSetupSection() {
   const d = useDraft();
   const on = Object.values(d.components ?? {}).filter(Boolean).length;
   const total = Object.keys(d.components ?? {}).length;
   return (
-    <Section id="case" title="ROI Case Setup" description="Which ROI case to present, and which benefits to count." summary={dot(`${CASE_LABEL[d.roiCase] ?? d.roiCase} case`, `${on} of ${total} benefits included`)}>
+    <Section
+      id="roisetup"
+      title="ROI Setup"
+      description="Which ROI case to present, which benefits count, and when the return starts."
+      summary={dot(
+        `${CASE_LABEL[d.roiCase] ?? d.roiCase} case`,
+        `${on} of ${total} benefits included`,
+        d.implementation?.desiredGoLive && `Go-live ${dateLabel(d.implementation.desiredGoLive)}`,
+        `ROI after ${d.schedule?.roiStartDelayMonths} mo, ramp ${d.schedule?.rampMonths} mo`,
+        `${d.schedule?.horizonMonths}-month model`,
+      )}
+    >
+      <PartHead>Case &amp; benefits</PartHead>
+      <CaseBody />
+      <div className="h-px bg-[#ECE8DF] my-5" />
+      <PartHead>Timeline &amp; ramp</PartHead>
+      <TimelineBody />
+    </Section>
+  );
+}
+
+function CaseBody() {
+  return (
       <div className="space-y-5">
         <SegmentedField name="roiCase" label="ROI case" options={ROI_CASES.map((c) => ({ value: c, label: CASE_LABEL[c] }))} />
         <div>
@@ -48,7 +80,6 @@ export function CaseSetupSection() {
           </div>
         </div>
       </div>
-    </Section>
   );
 }
 
@@ -306,21 +337,9 @@ export function PricingSection({ book }: SectionProps) {
   );
 }
 
-export function ScheduleSection(_props: SectionProps) {
+function TimelineBody() {
   const { register, formState } = useFormContext<QuoteDraft>();
-  const d = useDraft();
   return (
-    <Section
-      id="schedule"
-      title="ROI Timeline / Ramp"
-      description="Month 1 of the cash flow is the desired go-live month, or an earlier community go-live if one is set. Each community can go live later."
-      summary={dot(
-        d.implementation?.desiredGoLive && `Go-live ${dateLabel(d.implementation.desiredGoLive)}`,
-        `ROI after ${d.schedule?.roiStartDelayMonths} mo, ramp ${d.schedule?.rampMonths} mo`,
-        `${d.schedule?.horizonMonths}-month model`,
-
-      )}
-    >
       <div className="space-y-5">
         <Grid cols={4}>
           <div>
@@ -343,21 +362,21 @@ export function ScheduleSection(_props: SectionProps) {
             )}
           />
         </Grid>
+        <p className="text-[12px] text-[#8A919C]">Month 1 of the cash flow is the desired go-live month, or an earlier community go-live if one is set. Each community can go live later.</p>
       </div>
-    </Section>
   );
 }
 
 export function ValuationSection() {
   const d = useDraft();
   return (
-    <Section id="valuation" title="Valuation & margin" summary={dot(`${pct(d.valuation?.capRate)} cap rate`, `${pct(d.valuation?.operatingMargin)} operating margin`, `change of condition noticed after ${d.monthsUntilCocNoticed} mo`)}>
+    <RoiGroup id="valuation" title="Valuation & margin" summary={dot(`${pct(d.valuation?.capRate)} cap rate`, `${pct(d.valuation?.operatingMargin)} operating margin`, `change of condition noticed after ${d.monthsUntilCocNoticed} mo`)}>
       <Grid cols={3}>
         <PercentField name="valuation.capRate" label="Cap rate" cell="Assumptions!E9" min={0.0001} />
         <PercentField name="valuation.operatingMargin" label="Operating margin" cell="Assumptions!G9" />
         <NumberField name="monthsUntilCocNoticed" label="Months until change of condition noticed" suffix="months" cell="Assumptions!C21" hint="Without Teton" min={0} />
       </Grid>
-    </Section>
+    </RoiGroup>
   );
 }
 
@@ -375,8 +394,9 @@ export function MetricsSection({ inputs }: SectionProps) {
   const roiCase = useWatch({ control, name: 'roiCase' });
   const uniform = inputs ? uniformCaseMetrics(inputs.client, inputs.caseMetrics) : null;
   return (
-    <Section
+    <RoiGroup
       id="metrics"
+      tag="metrics"
       title="Teton improvement metrics"
       description="How well Teton performs in each case. The selected case drives the proposal; all four feed the comparison."
       summary={(() => {
@@ -437,7 +457,7 @@ export function MetricsSection({ inputs }: SectionProps) {
           </tbody>
         </table>
       </div>
-    </Section>
+    </RoiGroup>
   );
 }
 
@@ -448,16 +468,17 @@ export function ClientSection({ inputs, result }: SectionProps) {
   const derivedStaffing = client ? 1 - client.nightResidentToStaffRatio / client.newNightResidentToStaffRatio : null;
   return (
     <>
-      <Section id="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${money(client.avgRent)} rent`, `${money(client.careRevenuePerResident)} care`, `${money(client.locGapUpliftPerTierStep)} LOC uplift`)}>
+      <RoiGroup id="revenue" tag="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${money(client.avgRent)} rent`, `${money(client.careRevenuePerResident)} care`, `${money(client.locGapUpliftPerTierStep)} LOC uplift`)}>
         <Grid cols={4}>
           <PercentField name="client.occupancy" label="Occupancy" cell="Assumptions!C29" min={0} max={1} hint="Communities can override" />
           <MoneyField name="client.avgRent" label="Avg rent / resident / mo" cell="Assumptions!C30" min={0} />
           <MoneyField name="client.careRevenuePerResident" label="Care revenue / resident / mo" cell="Assumptions!C31" min={0} />
           <MoneyField name="client.locGapUpliftPerTierStep" label="LOC gap uplift per tier step" suffix="/res/mo" cell="Assumptions!C32" min={0} />
         </Grid>
-      </Section>
-      <Section
+      </RoiGroup>
+      <RoiGroup
         id="movein"
+        tag="movein"
         title="Client — move-in impact"
         summary={client && dot(`${pct(client.moveInRatePerMonth)} of occupied move in each month`, `${client.yr1RevenueMonthsPerMoveIn} revenue months per move-in`)}
       >
@@ -474,9 +495,10 @@ export function ClientSection({ inputs, result }: SectionProps) {
             min={0}
           />
         </Grid>
-      </Section>
-      <Section
+      </RoiGroup>
+      <RoiGroup
         id="falls"
+        tag="falls"
         title="Client — falls"
         summary={client && dot(`${client.fallsPerResidentYear} per resident / yr`, `${pct(client.pctFallsHospitalization)} hospitalized at ${money(client.costPerHospitalization)}`, `${pct(client.pctFallsDischarge)} discharged`)}
       >
@@ -492,9 +514,10 @@ export function ClientSection({ inputs, result }: SectionProps) {
             formula={`Occupied units (${count(occTotal)}) × falls per resident per year`}
           />
         </Grid>
-      </Section>
-      <Section
+      </RoiGroup>
+      <RoiGroup
         id="staffing"
+        tag="staffing"
         title="Client — night staffing"
         summary={client && dot(`1 staff : ${client.nightResidentToStaffRatio} residents → 1 : ${client.newNightResidentToStaffRatio}`, `${money(client.nightHourlyWage)}/hr`, `${client.nightShiftHours}-hr shift`)}
       >
@@ -506,7 +529,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
           <MoneyField name="client.supportiveTechSpendPerResident" label="Supportive tech spend / resident / yr" cell="Assumptions!G33" min={0} />
           <DerivedField label="Night staff savings %" value={pct(derivedStaffing)} formula="1 − current ratio ÷ new ratio (used when case metrics aren’t customized)" />
         </Grid>
-      </Section>
+      </RoiGroup>
     </>
   );
 }
@@ -514,7 +537,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
 export function CfoSection({ inputs }: SectionProps) {
   const d = useDraft();
   return (
-    <Section
+    <RoiGroup
       id="cfo"
       title="CFO inputs"
       summary={dot(
@@ -537,6 +560,83 @@ export function CfoSection({ inputs }: SectionProps) {
         <MoneyField name="cfo.reimbursementPerOccupiedUnitMonth" label="Reimbursement per occupied unit / mo" cell="Assumptions!C42" min={0} />
         <ToggleField name="schedule.includeReimbursement" label="Include reimbursement" hint="Offsets fees once each site is post-pilot" />
       </Grid>
+    </RoiGroup>
+  );
+}
+
+/**
+ * One collapsible group inside ROI Assumptions. Benefit groups carry their tags: on the header (even when closed) and,
+ * once open, as two fields above the numbers. Opening one (a link, a failed check) opens ROI Assumptions too.
+ */
+function RoiGroup({ id, title, description, summary, reset, tag, children }: { id: string; title: string; description?: string; summary?: React.ReactNode; reset?: React.ReactNode; tag?: RoiGroupKey; children: React.ReactNode }) {
+  const { isOpen, setOpen } = useSections();
+  const readOnly = useContext(ReadOnlyContext);
+  const open = isOpen(id);
+  useEffect(() => {
+    if (open) setOpen('roiassumptions', true);
+  }, [open, setOpen]);
+  return (
+    <div id={id} data-group={id} data-subgroup data-title={title} className={`scroll-mt-4 rounded-[12px] border bg-white transition-colors duration-300 ${open ? 'border-[#D6DEEC]' : 'border-[#ECE8DF]'}`}>
+      <button type="button" className="w-full flex items-start gap-3 px-3.5 sm:px-4 py-3 text-left group" aria-expanded={open} aria-controls={`${id}-body`} onClick={() => setOpen(id, !open)}>
+        <svg className={`w-3.5 h-3.5 mt-[3px] flex-shrink-0 text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M7.2 4.2a.75.75 0 011.06 0l5.25 5.25a.75.75 0 010 1.06l-5.25 5.25a.75.75 0 11-1.06-1.06L11.92 10 7.2 5.28a.75.75 0 010-1.06z" clipRule="evenodd" />
+        </svg>
+        <span className="flex-1 min-w-0 flex flex-col lg:flex-row lg:items-start gap-x-4 gap-y-1.5">
+          <span className="flex-1 min-w-0">
+            <span className="block text-[14px] font-semibold text-teton-ink">{title}</span>
+            {(open ? description : summary) && <span className="block text-[12.5px] text-[#6B7380] mt-0.5">{open ? description : summary}</span>}
+          </span>
+          {tag ? <GroupTags group={tag} /> : null}
+        </span>
+      </button>
+      <Collapse open={open} id={`${id}-body`}>
+        {readOnly ? (
+          <fieldset disabled className="px-3.5 sm:px-4 pb-4 pt-1 min-w-0 border-t border-[#F1EEE8]">
+            {tag && <ReadOnlyContext.Provider value={true}><RoiClassify group={tag} /></ReadOnlyContext.Provider>}
+            {children}
+          </fieldset>
+        ) : (
+          <div className="px-3.5 sm:px-4 pb-4 pt-4 border-t border-[#F1EEE8]">
+            {tag && <RoiClassify group={tag} />}
+            {reset && <div className="-mt-1 mb-3">{reset}</div>}
+            {children}
+          </div>
+        )}
+      </Collapse>
+    </div>
+  );
+}
+
+function GroupTags({ group }: { group: RoiGroupKey }) {
+  const tag = useRoiTag(group);
+  return (
+    <span className="lg:max-w-[46%] lg:justify-end flex">
+      <TagSummary tag={tag} />
+    </span>
+  );
+}
+
+/** ROI Assumptions: the numbers behind each benefit, in groups (valuation and CFO inputs aren't tagged). */
+export function RoiAssumptionsSection(props: SectionProps) {
+  const d = useDraft();
+  const tagged = ROI_GROUP_KEYS.filter((k) => {
+    const t = roiTagOf(d.roiTags, k);
+    return t.depts.length > 0 || !!t.type;
+  }).length;
+  return (
+    <Section
+      id="roiassumptions"
+      title="ROI Assumptions"
+      description="The numbers behind each benefit, the departments each one touches, and what kind of return it is."
+      summary={dot('7 groups', `${tagged} of ${ROI_GROUP_KEYS.length} tagged`, `${pct(d.valuation?.capRate)} cap rate`, d.client && `${pct(d.client.occupancy)} occupancy`, d.client && `${d.client.fallsPerResidentYear} falls / resident / yr`)}
+      interactive
+    >
+      <div className="space-y-2.5">
+        <ValuationSection />
+        <MetricsSection {...props} />
+        <ClientSection {...props} />
+        <CfoSection {...props} />
+      </div>
     </Section>
   );
 }

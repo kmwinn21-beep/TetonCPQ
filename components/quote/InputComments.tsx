@@ -37,7 +37,10 @@ export const SHOW_TASK = 'teton:show-task';
 
 /** A section's filter key: the group it's in (the Assumptions sections count as one), or the section itself. */
 function groupOf(id: string) {
-  return document.getElementById(id)?.closest<HTMLElement>('[data-group]')?.dataset.group ?? id;
+  // ROI Setup replaced ROI Case Setup and ROI Timeline / Ramp: their comments stay with the Assumptions tab.
+  if (id === 'case' || id === 'schedule') return 'assumptions';
+  // The groups inside ROI Assumptions are sub-groups: their comments count with the tab too.
+  return document.getElementById(id)?.closest<HTMLElement>('[data-group]:not([data-subgroup])')?.dataset.group ?? id;
 }
 
 /** Bring a section into view (the deal page switches to the input tab that holds it). detail: the section's id. */

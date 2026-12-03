@@ -1425,4 +1425,19 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 56,
+    name: 'roi tag options',
+    sql: [
+      // Custom departments and ROI types saved for everyone (lib/quote/roiTags). Deal-only ones live on the draft.
+      `CREATE TABLE roi_tag_options (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK (kind IN ('dept', 'type')),
+        name TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE UNIQUE INDEX roi_tag_options_name ON roi_tag_options (kind, name COLLATE NOCASE)`,
+    ],
+  },
 ];

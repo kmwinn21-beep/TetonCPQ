@@ -1712,3 +1712,8 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 /* The deal page's input tabs: the chosen tab's contents rise in. */
 .tab-pane-in:not([hidden]) { animation: fadeUp .25s ease-out; }
 @media (prefers-reduced-motion: reduce) { .tab-pane-in { animation: none !important; } }
+
+/* ROI Assumptions tag menus (departments, ROI type) */
+.roi-pop-in { animation: bcImpIn .16s ease-out; transform-origin: top center; }
+.roi-pop-out { animation: bcImpOut .14s ease-in forwards; transform-origin: top center; }
+@media (prefers-reduced-motion: reduce) { .roi-pop-in, .roi-pop-out { animation: none; } }

@@ -36,24 +36,25 @@ export interface WhatIfField {
 const F = (path: string, label: string, group: string, where: string, kind: FieldKind, extra: Partial<WhatIfField> = {}): WhatIfField => ({ path, label, group, where, kind, min: 0, ...extra });
 
 const BENEFITS = 'Benefits included';
-const BENEFITS_AT = 'ROI Case Setup';
+const BENEFITS_AT = 'Assumptions · ROI Setup';
 const PRICING = 'Pricing';
 const PRICING_AT = 'Products & Pricing';
 const CLIENT = 'Client';
-const CLIENT_AT = 'Assumptions · Client';
-const TIMELINE = 'ROI Timeline / Ramp';
+const CLIENT_AT = 'ROI Assumptions · Client';
+const TIMELINE = 'ROI timeline';
+const TIMELINE_AT = 'Assumptions · ROI Setup';
 const CFO = 'CFO';
-const CFO_AT = 'Assumptions · CFO inputs';
+const CFO_AT = 'ROI Assumptions · CFO inputs';
 const VAL = 'Valuation';
-const VAL_AT = 'Assumptions · Valuation & margin';
+const VAL_AT = 'ROI Assumptions · Valuation & margin';
 const METRICS = 'Improvement metrics';
-const METRICS_AT = 'Assumptions · Improvement metrics';
+const METRICS_AT = 'ROI Assumptions · Teton improvement metrics';
 const IMPL = 'Implementation';
 const IMPL_AT = 'Implementation';
 
 /** Every deal input the proposal can change, in the order the panel lists them. */
 export const FIELDS: WhatIfField[] = [
-  // The same on/off switches as ROI Case Setup: turning one off drops that benefit from the ROI.
+  // The same on/off switches as ROI Setup: turning one off drops that benefit from the ROI.
   F('components.careRevenueRecapture', 'Care Revenue Recapture', BENEFITS, BENEFITS_AT, 'toggle'),
   F('components.fallsHospitalization', 'Falls → Hospitalization', BENEFITS, BENEFITS_AT, 'toggle'),
   F('components.fallsDischarge', 'Falls → Discharge', BENEFITS, BENEFITS_AT, 'toggle'),
@@ -114,8 +115,8 @@ export const FIELDS: WhatIfField[] = [
   F('client.nightHourlyWage', 'Night staff hourly wage', CLIENT, CLIENT_AT, 'usd2'),
   F('client.supportiveTechSpendPerResident', 'Supportive tech spend / resident / yr', CLIENT, CLIENT_AT, 'usd'),
 
-  F('schedule.roiStartDelayMonths', 'ROI start delay', TIMELINE, TIMELINE, 'months'),
-  F('schedule.rampMonths', 'Time to full ROI', TIMELINE, TIMELINE, 'months', { min: 1 }),
+  F('schedule.roiStartDelayMonths', 'ROI start delay', TIMELINE, TIMELINE_AT, 'months'),
+  F('schedule.rampMonths', 'Time to full ROI', TIMELINE, TIMELINE_AT, 'months', { min: 1 }),
 
   F('cfo.annualDiscountRate', 'Discount rate (cost of money)', CFO, CFO_AT, 'pct', { max: 1 }),
   F('cfo.portfolioUnitsOverride', 'Total portfolio units (override)', CFO, CFO_AT, 'num', { nullable: true }),
@@ -251,7 +252,7 @@ export function figureSpec(key: string): FigureSpec | null {
     'roi.outcome.noi': 'annual.annualNetNoiImpact',
     'roi.outcome.valuation': 'annual.valuationImpact',
   };
-  // ROI line items come with their ROI Case Setup switch (and the total with all of them), so a benefit can be turned off.
+  // ROI line items come with their ROI Setup switch (and the total with all of them), so a benefit can be turned off.
   const toggle: Record<string, string[]> = {
     'roi.benefit.care': ['components.careRevenueRecapture'],
     'roi.benefit.falls': ['components.fallsHospitalization'],
