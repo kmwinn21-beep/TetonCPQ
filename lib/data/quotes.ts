@@ -9,6 +9,8 @@
  *     copied from it;
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
+import { getList } from './types';
+import { defaultStages } from '@/lib/quote/resources';
 import { createHash } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
 import { runModel, ENGINE_VERSION, type ModelResult } from '@/lib/model';
@@ -174,6 +176,10 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   const { book } = await loadPriceBook(db);
   const { softwareBilling } = await getPriceBookSettings(db);
   const { lineup } = await getLineup(db);
+  const draft = newDealDraft(name, book, now, softwareBilling, lineup);
+  // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
+  const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
+  draft.resources = roles.map((o, k) => ({ id: `r-${k}${Date.now().toString(36)}`, role: o.name, custom: !o.builtin, stages: defaultStages(o.meta.hours, draft.implementationPlan) }));
   const tx = await db.transaction('write');
   try {
     const deal = await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });
@@ -182,7 +188,7 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
     const quoteId = Number(quote.rows[0].id);
     await tx.execute({
       sql: "INSERT INTO quote_versions (quote_id, version_no, status, inputs_json, created_by) VALUES (?, 1, 'draft', ?, ?)",
-      args: [quoteId, json(newDealDraft(name, book, now, softwareBilling, lineup)), userId],
+      args: [quoteId, json(draft), userId],
     });
     await tx.commit();
     return { dealId, quoteId };

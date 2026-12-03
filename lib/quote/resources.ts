@@ -63,8 +63,8 @@ export function normalizeResources(input: unknown): Resources {
 }
 
 /** Default roles not yet used (for the role menu). */
-export const availableRoles = (rs: Resources, except?: string) =>
-  DEFAULT_ROLES.filter((r) => !rs.some((x) => x.id !== except && key(x.role) === key(r)));
+export const availableRoles = (rs: Resources, except?: string, list: readonly string[] = DEFAULT_ROLES) =>
+  list.filter((r) => !rs.some((x) => x.id !== except && key(x.role) === key(r)));
 
 /** Whether a role name is already used by another card. */
 export const roleTaken = (rs: Resources, name: string, except?: string) => rs.some((x) => x.id !== except && key(x.role) === key(name));
@@ -174,4 +174,10 @@ export function resourcesChanges(before: Resources, after: Resources, planInput:
   const kept = (xs: Resources, ys: Resources) => xs.filter((x) => ys.some((y) => y.id === x.id)).map((x) => x.id).join();
   if (kept(a, b) !== kept(b, a)) out.push('roles reordered');
   return out;
+}
+
+/** A role's starting hours (Settings → Types → Customer roles) for the stages in this plan. */
+export function defaultStages(hours: Record<string, number> | undefined, plan: ImplementationPlan): Record<string, StageEffort> {
+  const order = normalizePlan(plan).order as readonly string[];
+  return Object.fromEntries(Object.entries(hours ?? {}).filter(([k, h]) => order.includes(k) && h > 0).map(([k, h]) => [k, { hours: h, note: '' }]));
 }

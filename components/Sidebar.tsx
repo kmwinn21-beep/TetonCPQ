@@ -10,6 +10,8 @@ export interface ShellUser {
   name: string;
   email: string;
   role: string;
+  /** Can open Settings (admins, and anyone who can manage types). */
+  settings?: boolean;
 }
 
 export const NAV = [
@@ -19,8 +21,7 @@ export const NAV = [
   { href: '/templates', label: 'Templates', icon: 'M4 5a1 1 0 011-1h5a1 1 0 011 1v6a1 1 0 01-1 1H5a1 1 0 01-1-1V5zm10 0a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h5a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zm10-3a1 1 0 011-1h4a1 1 0 011 1v6a1 1 0 01-1 1h-4a1 1 0 01-1-1v-6z' },
 ];
 export const ADMIN_NAV = [
-  { href: '/admin/users', label: 'Users', icon: 'M17 20h5v-2a4 4 0 00-5-3.87M9 20H4v-2a4 4 0 015-3.87m6-4.13a4 4 0 11-8 0 4 4 0 018 0zm6 2a3 3 0 11-6 0 3 3 0 016 0z' },
-  { href: '/admin/permissions', label: 'Permissions', icon: 'M12 3l7 3v5c0 4.5-3 8.3-7 10-4-1.7-7-5.5-7-10V6l7-3zm-3 9l2 2 4-4' },
+  { href: '/settings', label: 'Settings', icon: 'M10.3 4.3c.4-1.7 2.9-1.7 3.4 0a1.7 1.7 0 002.6 1.1c1.5-.9 3.3.8 2.4 2.4a1.7 1.7 0 001 2.5c1.8.5 1.8 2.9 0 3.4a1.7 1.7 0 00-1 2.6c.9 1.5-.9 3.3-2.4 2.4a1.7 1.7 0 00-2.6 1c-.5 1.8-2.9 1.8-3.4 0a1.7 1.7 0 00-2.5-1c-1.6.9-3.3-.9-2.4-2.4a1.7 1.7 0 00-1.1-2.6c-1.7-.5-1.7-2.9 0-3.4a1.7 1.7 0 001.1-2.5c-.9-1.6.8-3.3 2.4-2.4a1.7 1.7 0 002.5-1.1zM15 12a3 3 0 11-6 0 3 3 0 016 0z' },
 ];
 
 /** Collapsed (icons only) or open, remembered per browser; collapsed by default. */
@@ -134,7 +135,7 @@ export function Sidebar({ user }: { user: ShellUser }) {
         {heading('You')}
         {inboxItem('notifications', 'Notifications', BELL, inbox?.counts.notifications ?? 0)}
         {inboxItem('tasks', 'Open Tasks', TASKS_ICON, inbox?.counts.tasks ?? 0, (inbox?.counts.overdue ?? 0) > 0)}
-        {user.role === 'admin' && (
+        {user.settings && (
           <>
             {heading('Admin')}
             {ADMIN_NAV.map(item)}

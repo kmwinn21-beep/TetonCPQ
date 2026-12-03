@@ -4,13 +4,10 @@
  * ROI Assumptions tags: "Departments impacted" (multi-select) and "ROI type" (single select) for a benefit group,
  * each with a custom option that asks whether to keep it for this deal only or save it for everyone.
  */
-import { useCallback, useContext, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react';
+import { useCallback, useContext, useEffect, useId, useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import {
-  ROI_TYPE_HINT,
-  STD_DEPARTMENTS,
-  STD_ROI_TYPES,
   MAX_NAME,
   cleanTagName,
   findOption,
@@ -21,61 +18,57 @@ import {
   type TagKind,
 } from '@/lib/quote/roiTags';
 import { ReadOnlyContext } from '@/components/form/fields';
+import { SaveOptionPrompt } from '@/components/types/SaveOptionPrompt';
+import { savePermanentOption, useTypes } from '@/lib/types/client';
+import { COLORS } from '@/lib/types/lists';
+import { optionOf } from '@/lib/types/refs';
 
-/* ---------- permanent options (shared by every picker on the page) ---------- */
+type Pending = { kind: TagKind; name: string };
 
-type Saved = { depts: string[]; types: string[] };
-let saved: Saved = { depts: [], types: [] };
-let loading: Promise<void> | null = null;
-const listeners = new Set<() => void>();
-const emit = () => listeners.forEach((l) => l());
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
-function load() {
-  loading ??= fetch('/api/roi-tag-options')
-    .then((r) => (r.ok ? r.json() : null))
-    .then((j: Saved | null) => {
-      if (j) {
-        saved = { depts: j.depts ?? [], types: j.types ?? [] };
-        emit();
-      }
-    })
-    .catch(() => {
-      loading = null;
-    });
+/* ---------- the managed lists (Settings → Types) ---------- */
+
+/** Departments that can be picked on the Assumptions tab and the ROI types, as names; built-ins first, then the team's. */
+function useOptions(kind: TagKind) {
+  const t = useTypes();
+  const opts = kind === 'dept' ? t.departments.filter((o) => o.meta.shownIn?.assumptions !== false) : t.roiTypes;
+  const active = opts.filter((o) => o.active);
+  return {
+    all: kind === 'dept' ? t.departments : t.roiTypes,
+    std: active.filter((o) => o.builtin).map((o) => o.name),
+    team: active.filter((o) => !o.builtin).map((o) => o.name),
+  };
 }
-function useSavedOptions(): Saved {
-  useEffect(load, []);
-  return useSyncExternalStore(subscribe, () => saved, () => saved);
+/** A saved name as it reads now (a renamed option shows its new name). */
+function useDisplay(kind: TagKind) {
+  const { all } = useOptions(kind);
+  return (name: string) => optionOf(all, name)?.name ?? name;
 }
-async function savePermanent(kind: TagKind, name: string): Promise<string> {
-  const r = await fetch('/api/roi-tag-options', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind, name }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(j.error ?? 'Could not save the option');
-  if (j.options) {
-    saved = j.options;
-    emit();
-  }
-  return String(j.name ?? name);
-}
+const savePermanent = async (kind: TagKind, name: string) => (await savePermanentOption(kind === 'dept' ? 'departments' : 'roiTypes', name)).name;
 
 /* ---------- read-only tags (group headers) ---------- */
 
-const isStdDept = (d: string) => (STD_DEPARTMENTS as readonly string[]).includes(d);
+/** Whether a department name is one of the managed list's (deal-only ones get a dashed outline). */
+function useIsListed() {
+  const all = useTypes().departments;
+  return (d: string) => !!optionOf(all, d);
+}
 
 export function DeptChip({ name }: { name: string }) {
+  const listed = useIsListed()(name);
+  const shown = useDisplay('dept')(name);
   return (
-    <span className={`inline-flex items-center rounded-[6px] px-1.5 py-[1px] text-[11px] font-semibold text-[#4E5562] ${isStdDept(name) ? 'bg-[#EFEDE8]' : 'border border-dashed border-[#B9B2A5] bg-white'}`}>{name}</span>
+    <span className={`inline-flex items-center rounded-[6px] px-1.5 py-[1px] text-[11px] font-semibold text-[#4E5562] ${listed ? 'bg-[#EFEDE8]' : 'border border-dashed border-[#B9B2A5] bg-white'}`}>{shown}</span>
   );
 }
 export function TypeTag({ type }: { type: string | null }) {
+  const all = useTypes().roiTypes;
   if (!type) return <span className="inline-flex items-center rounded-[6px] border border-dashed border-[#C9C3B8] px-1.5 py-[1px] text-[11px] font-semibold text-[#8A919C]">ROI type: not set</span>;
-  const l = roiTypeLook(type);
+  const o = optionOf(all, type);
+  const c = o?.meta.color ? COLORS[o.meta.color] : null;
+  const l = c ? { ink: c[0], tint: c[1] } : roiTypeLook(type);
   return (
     <span className="inline-flex items-center rounded-[6px] px-1.5 py-[1px] text-[11px] font-bold" style={{ color: l.ink, background: l.tint }}>
-      {type}
+      {o?.name ?? type}
     </span>
   );
 }
@@ -113,9 +106,9 @@ function usePopover() {
   useEffect(() => {
     if (!open) return;
     const down = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('[data-roi-prompt]')) close();
+      if (ref.current && !ref.current.contains(e.target as Node) && !(e.target as Element).closest?.('[data-option-prompt]')) close();
     };
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[data-roi-prompt]') && close();
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[data-option-prompt]') && close();
     document.addEventListener('pointerdown', down);
     document.addEventListener('keydown', key);
     return () => {
@@ -183,72 +176,6 @@ function AddRow({ label, onAdd }: { label: string; onAdd: (name: string) => void
   );
 }
 
-/* ---------- save prompt ---------- */
-
-type Pending = { kind: TagKind; name: string };
-
-function SavePrompt({ pending, onDone, onCancel }: { pending: Pending; onDone: (name: string, permanent: boolean) => void; onCancel: () => void }) {
-  const [choice, setChoice] = useState<'deal' | 'permanent'>('deal');
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
-  const [leaving, setLeaving] = useState(false);
-  const titleId = useId();
-  const what = pending.kind === 'dept' ? 'departments' : 'ROI types';
-  const leave = (then: () => void) => {
-    setLeaving(true);
-    window.setTimeout(then, 180);
-  };
-  const save = async () => {
-    if (choice === 'deal') return leave(() => onDone(pending.name, false));
-    setBusy(true);
-    setErr(null);
-    try {
-      const name = await savePermanent(pending.kind, pending.name);
-      leave(() => onDone(name, true));
-    } catch (e) {
-      setErr(e instanceof Error ? e.message : 'Could not save the option');
-      setBusy(false);
-    }
-  };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => e.key === 'Escape' && !busy && leave(onCancel);
-    document.addEventListener('keydown', key);
-    return () => document.removeEventListener('keydown', key);
-  });
-  const opt = (v: 'deal' | 'permanent', title: string, body: string) => (
-    <label className={`flex gap-3 rounded-[12px] border px-3.5 py-3 cursor-pointer transition-colors duration-150 ${choice === v ? 'border-[#2F62C8] bg-[#F3F7FE]' : 'border-[#ECE8DF] hover:bg-[#FBFAF7]'}`}>
-      <input type="radio" className="sr-only" name={titleId} checked={choice === v} onChange={() => setChoice(v)} />
-      <span className="mt-0.5"><Box on={choice === v} round /></span>
-      <span>
-        <b className="block text-[13.5px]">{title}</b>
-        <span className="block text-[12.5px] text-[#6B7380] leading-snug mt-0.5">{body}</span>
-      </span>
-    </label>
-  );
-  return (
-    <div className="fixed inset-0 z-[80] grid place-items-end sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={titleId} data-roi-prompt>
-      <div className={`absolute inset-0 bg-[#1C1F24]/30 transition-opacity duration-200 motion-reduce:transition-none ${leaving ? 'opacity-0' : 'opacity-100 animate-[fadeIn_.2s_ease-out]'}`} onClick={() => !busy && leave(onCancel)} />
-      <div className={`relative w-full sm:max-w-[440px] max-h-[90dvh] overflow-y-auto rounded-t-[16px] sm:rounded-[16px] bg-white shadow-xl px-5 py-4 transition-[opacity,transform] duration-200 motion-reduce:transition-none ${leaving ? 'opacity-0 translate-y-2 sm:translate-y-0 sm:scale-[.97]' : 'animate-[fadeScale_.2s_ease-out]'}`}>
-        <h3 id={titleId} className="text-[17px] font-bold">Save “{pending.name}”</h3>
-        <p className="text-[13px] text-[#6B7380] mt-1">Add it to everyone’s list of {what}, or keep it on this deal only?</p>
-        <div className="space-y-2 mt-3">
-          {opt('deal', 'Just this deal', 'It’s added here and stays with this deal. Nobody else sees it in their list.')}
-          {opt('permanent', 'Save as a permanent option', 'It joins the list for every deal, under “Added by your team”.')}
-        </div>
-        {err && <p className="mt-2 text-[12.5px] text-[#B3402A]">{err}</p>}
-        <div className="flex justify-end gap-2 mt-4">
-          <button type="button" className="btn-secondary" disabled={busy} onClick={() => leave(onCancel)}>
-            Cancel
-          </button>
-          <button type="button" className="btn-primary" disabled={busy} onClick={save}>
-            {busy ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ---------- the two fields ---------- */
 
 function useDealCustom() {
@@ -292,12 +219,16 @@ function MakePermanent({ kind, name, onDone }: { kind: TagKind; name: string; on
 
 function DepartmentsField({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
   const readOnly = useContext(ReadOnlyContext);
-  const team = useSavedOptions().depts;
+  const { std, team, all } = useOptions('dept');
+  const show = useDisplay('dept');
+  const isListed = useIsListed();
   const { custom, addDealOption, dropDealOption } = useDealCustom();
   const pop = usePopover();
   const [pending, setPending] = useState<Pending | null>(null);
   const labelId = useId();
-  const lists = [STD_DEPARTMENTS as readonly string[], team, custom.depts];
+  // Saved names that the list now calls something else read as the new name.
+  value = value.map(show);
+  const lists = [all.map((o) => o.name), custom.depts];
   const deal = [...custom.depts, ...value.filter((v) => !findOption(v, lists))];
   const toggle = (d: string) => onChange(value.includes(d) ? value.filter((x) => x !== d) : [...value, d]);
   const row = (d: string, note?: React.ReactNode) => (
@@ -320,7 +251,7 @@ function DepartmentsField({ value, onChange }: { value: string[]; onChange: (v: 
           <span className="flex flex-1 flex-wrap gap-1 min-w-0">
             {value.length ? (
               value.map((d) => (
-                <span key={d} className={`inline-flex items-center gap-1 rounded-[6px] pl-1.5 pr-1 py-[2px] text-[12px] font-semibold text-[#4E5562] ${isStdDept(d) ? 'bg-[#EFEDE8]' : 'border border-dashed border-[#B9B2A5] bg-white'}`}>
+                <span key={d} className={`inline-flex items-center gap-1 rounded-[6px] pl-1.5 pr-1 py-[2px] text-[12px] font-semibold text-[#4E5562] ${isListed(d) ? 'bg-[#EFEDE8]' : 'border border-dashed border-[#B9B2A5] bg-white'}`}>
                   {d}
                   {!readOnly && (
                     <button
@@ -349,7 +280,7 @@ function DepartmentsField({ value, onChange }: { value: string[]; onChange: (v: 
         </div>
         {pop.open && (
           <div role="menu" aria-labelledby={labelId} className={menuCls(pop.leaving)}>
-            {(STD_DEPARTMENTS as readonly string[]).map((d) => row(d))}
+            {std.map((d) => row(d))}
             {team.length > 0 && (
               <>
                 <div className="h-px bg-[#F0EDE6] my-1" />
@@ -391,8 +322,10 @@ function DepartmentsField({ value, onChange }: { value: string[]; onChange: (v: 
       </div>
       <span className="block mt-1 text-[12px] text-[#8A919C]">Who feels this assumption. Pick any number.</span>
       {pending && (
-        <SavePrompt
-          pending={pending}
+        <SaveOptionPrompt
+          name={pending.name}
+          what={pending.kind === 'dept' ? 'departments' : 'ROI types'}
+          onPermanent={() => savePermanent(pending.kind, pending.name)}
           onCancel={() => setPending(null)}
           onDone={(name, permanent) => {
             if (!permanent) addDealOption('dept', name);
@@ -407,12 +340,15 @@ function DepartmentsField({ value, onChange }: { value: string[]; onChange: (v: 
 
 function RoiTypeField({ value, onChange }: { value: string | null; onChange: (v: string | null) => void }) {
   const readOnly = useContext(ReadOnlyContext);
-  const team = useSavedOptions().types;
+  const { std, team, all } = useOptions('type');
+  const show = useDisplay('type');
   const { custom, addDealOption, dropDealOption } = useDealCustom();
   const pop = usePopover();
   const [pending, setPending] = useState<Pending | null>(null);
   const labelId = useId();
-  const lists = [STD_ROI_TYPES as readonly string[], team, custom.types];
+  if (value) value = show(value);
+  const lists = [all.map((o) => o.name), custom.types];
+  const hint = (t: string) => optionOf(all, t)?.meta.description;
   const deal = [...custom.types, ...(value && !findOption(value, lists) ? [value] : [])];
   const pick = (t: string | null) => {
     onChange(t);
@@ -424,7 +360,7 @@ function RoiTypeField({ value, onChange }: { value: string | null; onChange: (v:
         <Box on={value === t} round />
         <span className="flex-1 min-w-0">
           <TypeTag type={t} />
-          {ROI_TYPE_HINT[t] && <span className="block text-[12px] text-[#6B7380] mt-0.5">{ROI_TYPE_HINT[t]}</span>}
+          {hint(t) && <span className="block text-[12px] text-[#6B7380] mt-0.5">{hint(t)}</span>}
         </span>
       </button>
       {note}
@@ -448,7 +384,7 @@ function RoiTypeField({ value, onChange }: { value: string | null; onChange: (v:
         </button>
         {pop.open && (
           <div role="menu" aria-labelledby={labelId} className={menuCls(pop.leaving)}>
-            {(STD_ROI_TYPES as readonly string[]).map((t) => row(t))}
+            {std.map((t) => row(t))}
             {team.length > 0 && (
               <>
                 <div className="h-px bg-[#F0EDE6] my-1" />
@@ -493,8 +429,10 @@ function RoiTypeField({ value, onChange }: { value: string | null; onChange: (v:
       </div>
       <span className="block mt-1 text-[12px] text-[#8A919C]">What kind of return it is.</span>
       {pending && (
-        <SavePrompt
-          pending={pending}
+        <SaveOptionPrompt
+          name={pending.name}
+          what={pending.kind === 'dept' ? 'departments' : 'ROI types'}
+          onPermanent={() => savePermanent(pending.kind, pending.name)}
           onCancel={() => setPending(null)}
           onDone={(name, permanent) => {
             if (!permanent) addDealOption('type', name);

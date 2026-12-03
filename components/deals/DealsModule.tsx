@@ -19,7 +19,8 @@ import { Collapse } from '@/components/form/fields';
 import { NewDealButton } from '@/components/quote/NewDealButton';
 import { DuplicateDealDialog } from '@/components/quote/DuplicateDeal';
 import { ArchivedToast } from '@/components/quote/ArchivedToast';
-import { REASON_LABELS, REASON_TONE, reasonLabel } from '@/components/quote/archiveReasons';
+import { allReasons, reasonLabel, reasonTone } from '@/components/quote/archiveReasons';
+import { useTypes } from '@/lib/types/client';
 import type { DealPulse } from '@/lib/data/dealPulse';
 import { tint, initials } from './tint';
 import { ActivityPanel, LastActivityCell, SharedCell, StageCell, ago, useDealPulse } from './DealActivity';
@@ -32,6 +33,7 @@ const when = (iso: string) => {
 };
 
 export function DealsModule({ deals, userId, archivedView, reason, justArchived, canCreate = true }: { deals: DealSummary[]; userId: number; /** The user may create deals (roles & permissions). */ canCreate?: boolean; archivedView: boolean; reason?: string; justArchived?: DealSummary }) {
+  useTypes();
   const phone = usePhone();
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<Group | 'all'>('all');
@@ -513,6 +515,7 @@ function PanelStrip({ d, onExpand }: { d: DealSummary | null; onExpand: () => vo
 
 /** Archived deals: reason, note, when and who; filterable by reason. */
 function ArchivedTable({ deals, reason }: { deals: DealSummary[]; reason?: string }) {
+  useTypes(); // archive reasons as Settings → Types has them
   const counts = useMemo(() => {
     const m = new Map<string, number>();
     deals.forEach((d) => m.set(d.archived!.reason, (m.get(d.archived!.reason) ?? 0) + 1));
@@ -520,7 +523,7 @@ function ArchivedTable({ deals, reason }: { deals: DealSummary[]; reason?: strin
   }, [deals]);
   const shown = reason ? deals.filter((d) => d.archived!.reason === reason) : deals;
   const chip = (on: boolean) => `h-8 px-3 inline-flex items-center rounded-full border text-[12.5px] transition-colors ${on ? 'bg-teton-ink text-white border-teton-ink' : 'bg-white border-[#D3D6DA] hover:bg-[#FBFAF7]'}`;
-  const Pill = ({ r }: { r: string }) => <span className={`inline-flex h-[22px] items-center rounded-[7px] px-2 text-[11.5px] font-semibold whitespace-nowrap ${REASON_TONE[r] ?? REASON_TONE.other}`}>{reasonLabel(r)}</span>;
+  const Pill = ({ r }: { r: string }) => <span className={`inline-flex h-[22px] items-center rounded-[7px] px-2 text-[11.5px] font-semibold whitespace-nowrap ${reasonTone(r)}`}>{reasonLabel(r)}</span>;
   const on = (d: DealSummary) => `${dateLabel(d.archived!.at.slice(0, 10))}${d.archived!.by ? ` · ${d.archived!.by}` : ''}`;
   if (!deals.length)
     return (
@@ -533,11 +536,12 @@ function ArchivedTable({ deals, reason }: { deals: DealSummary[]; reason?: strin
     <section className="mt-4" data-nv-sec>
       <div className="flex flex-wrap gap-2 mb-3" role="group" aria-label="Filter by reason">
         <Link href="/deals?view=archived" className={chip(!reason)}>All reasons</Link>
-        {Object.keys(REASON_LABELS)
+        {allReasons()
+          .map((o) => o.key)
           .filter((r) => counts.get(r))
           .map((r) => (
             <Link key={r} href={`/deals?view=archived&reason=${r}`} className={chip(reason === r)}>
-              {REASON_LABELS[r]} · {counts.get(r)}
+              {reasonLabel(r)} · {counts.get(r)}
             </Link>
           ))}
       </div>

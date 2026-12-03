@@ -1,4 +1,5 @@
 'use client';
+import { useTypes } from '@/lib/types/client';
 
 /**
  * The business-case format: an alternative to the standard proposal with a
@@ -39,7 +40,7 @@ import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
-import { deviceNames, type CareProducts, AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
+import { deviceNames, type CareProducts, areaKindName, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
@@ -1337,6 +1338,8 @@ function ContentsList() {
 export type BcProps = { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[]; versionNo: number; savedAt: string | null };
 /** The business case; wording placeholders from templates ({customer}, {communities}, {beds}) show this deal's values. */
 export function BusinessCaseDocument(props: BcProps) {
+  // Settings → Types (departments, common area kinds) as the team has them.
+  useTypes();
   const { layout } = useProposalText();
   // Products shown: the deal's own (Auto), or a part it prices separately.
   const own = mixOf(props.draft);
@@ -2230,7 +2233,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                                 const dp = x.pend.areas > 0 ? a.pendants : 0;
                                 return (
                                   <tr key={`area-${a.id}`}>
-                                    <td className="bc-m">{a.name || AREA_KINDS[a.kind]}</td>
+                                    <td className="bc-m">{a.name || areaKindName(a.kind)}</td>
                                     <td><span className="bc-care bc-care-common">{careShort ? 'CA' : 'Common'}</span></td>
                                     <td className="bc-r">{count(a.count)}</td>
                                     {cells({ sp, dp, s: sp ? a.count * sp : null, dv: dp ? a.count * dp : null, wl: dp ? a.count * dp : null, lpr: dp || undefined, per: 'area' })}

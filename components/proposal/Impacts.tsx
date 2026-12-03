@@ -6,7 +6,8 @@
  * Custom entries take a name, one of eight colors and one of twelve icons. Edit controls never print.
  */
 import { useEffect, useRef, useState } from 'react';
-import { CUSTOM_ICONS, DEPARTMENTS, DEPT_KEYS, IMPACT_COLORS, impactLook, type CustomImpact, type ImpactColor, type ImpactIcon, type ImpactItem } from '@/lib/proposal/impacts';
+import { useTypes } from '@/lib/types/client';
+import { CUSTOM_ICONS, DEPARTMENTS, type DeptKey, IMPACT_COLORS, impactLook, type CustomImpact, type ImpactColor, type ImpactIcon, type ImpactItem } from '@/lib/proposal/impacts';
 
 const PATHS: Record<ImpactIcon, React.ReactNode> = {
   trend: <><path d="M4 17l5-5 3 3 7-7" /><path d="M14 8h5v5" /></>,
@@ -40,6 +41,7 @@ export function ImpactIconSvg({ icon }: { icon: ImpactIcon }) {
 
 /** One entry, as a labeled pill or an icon chip. */
 export function ImpactMark({ item, chip, selected }: { item: ImpactItem; chip: boolean; selected?: boolean }) {
+  useTypes();
   const l = impactLook(item);
   return chip ? (
     <span className={`bc-imp-chip ${selected ? 'bc-imp-sel' : ''}`} style={{ color: l.ink, background: l.tint }} title={l.name}>
@@ -56,6 +58,7 @@ export function ImpactMark({ item, chip, selected }: { item: ImpactItem; chip: b
 
 /** The key for chips: every entry the table uses, once. */
 export function ImpactLegend({ items }: { items: ImpactItem[] }) {
+  useTypes();
   const seen = new Map<string, ImpactItem>();
   for (const it of items) seen.set(impactLook(it).key, it);
   if (!seen.size) return null;
@@ -80,6 +83,8 @@ type Open = { at: number | 'add'; custom: boolean } | null;
 export function ImpactsCell({ items, chip, onChange }: { items: ImpactItem[]; chip: boolean; onChange?: (next: ImpactItem[]) => void }) {
   const [open, setOpen] = useState<Open>(null);
   const [closing, setClosing] = useState(false);
+  // Departments offered here: Settings → Types, those shown in the business case.
+  const depts = useTypes().departments.filter((o) => o.active && o.meta.shownIn?.businessCase !== false);
   const ref = useRef<HTMLDivElement>(null);
   const close = () => {
     setClosing(true);
@@ -161,13 +166,15 @@ export function ImpactsCell({ items, chip, onChange }: { items: ImpactItem[]; ch
           ) : (
             <>
               <p className="bc-imp-mh">{open.at === 'add' ? 'Add' : 'Change to'}</p>
-              {DEPT_KEYS.map((k) => {
-                const l = impactLook(k);
-                const on = current === k;
+              {depts.map((o) => {
+                const isKey = o.builtin && o.key in DEPARTMENTS;
+                const it: ImpactItem = isKey ? (o.key as DeptKey) : { name: o.name.slice(0, 30), color: (o.meta.color ?? 'slate') as ImpactColor, icon: (o.meta.icon ?? 'star') as ImpactIcon };
+                const l = impactLook(it);
+                const on = current !== undefined && impactLook(current).key === l.key;
                 return (
-                  <button key={k} type="button" role="menuitem" className={`bc-imp-mi ${on ? 'bc-imp-on' : ''}`} onClick={() => put(k)}>
+                  <button key={o.key} type="button" role="menuitem" className={`bc-imp-mi ${on ? 'bc-imp-on' : ''}`} onClick={() => put(it)}>
                     <span className="bc-imp-chip bc-imp-xs" style={{ color: l.ink, background: l.tint }}><ImpactIconSvg icon={l.icon} /></span>
-                    <span className="flex-1">{DEPARTMENTS[k].name}</span>
+                    <span className="flex-1">{l.name}</span>
                     {on && <span className="bc-imp-tick">✓</span>}
                   </button>
                 );

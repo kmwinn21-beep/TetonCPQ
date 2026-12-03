@@ -12,6 +12,7 @@ import {
   addRole,
   allocationTable,
   availableRoles,
+  defaultStages,
   fmtHours,
   moveRole,
   normalizeResources,
@@ -22,6 +23,7 @@ import {
   updateRole,
   type Resources,
 } from '@/lib/quote/resources';
+import { useTypes } from '@/lib/types/client';
 import { NumInput } from '@/components/form/NumInput';
 import { stageColor } from './ImplementationGantt';
 import { canAutoFocus } from '@/lib/client/focus';
@@ -45,6 +47,9 @@ export function ResourcesEditor({
   drawer?: boolean;
 }) {
   const rs = normalizeResources(raw);
+  // The role list from Settings → Types (active ones, in order).
+  const roleOpts = useTypes().roles.filter((o) => o.active);
+  const roleNames = roleOpts.map((o) => o.name);
   const plan = normalizePlan(planInput);
   const totals = allocationTable(rs, plan);
   const [typing, setTyping] = useState<Record<string, string>>({}); // custom role names being typed, by card
@@ -69,7 +74,7 @@ export function ResourcesEditor({
 
   const card = (r: (typeof rs)[number], i: number, inDrawer = false) => {
           const hours = totals.rows.find((x) => x.id === r.id)?.total ?? 0;
-          const options = availableRoles(rs, r.id);
+          const options = availableRoles(rs, r.id, roleNames);
           const isTyping = r.id in typing;
           return (
             <li key={r.id} data-role-card={r.id} className={inDrawer ? "" : "rounded-lg border border-teton-off-white px-3 py-2.5"}>
@@ -107,7 +112,16 @@ export function ResourcesEditor({
                       aria-label={`Role ${i + 1}`}
                       onChange={(e) => {
                         if (e.target.value === CUSTOM) setTyping((t) => ({ ...t, [r.id]: '' }));
-                        else safe(() => updateRole(rs, r.id, { role: e.target.value, custom: false }), r.id);
+                        else {
+                          const role = e.target.value;
+                          const o = roleOpts.find((x) => x.name === role);
+                          // A role picked on an empty card starts with its default hours (Settings → Types).
+                          const empty = !Object.values(r.stages).some((x) => x.hours > 0);
+                          safe(() => {
+                            const next = updateRole(rs, r.id, { role, custom: false });
+                            return empty && o?.meta.hours ? next.map((x) => (x.id === r.id ? { ...x, stages: defaultStages(o.meta.hours, plan) } : x)) : next;
+                          }, r.id);
+                        }
                       }}
                     >
                       <option value="" disabled>

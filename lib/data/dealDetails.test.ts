@@ -36,7 +36,8 @@ describe('deal details', () => {
     expect(d).toMatchObject({ legalEntity: 'ABC Holdings, LLC', geography: 'Other', geographyOther: 'Ireland', closeDate: '2027-01-06' });
     expect(d.signatories).toEqual([{ first: 'Jane', last: 'Smith', title: 'COO', email: 'jane@abc.com' }]);
     expect(cleanDetails({ ...ok, geography: 'US' }).geographyOther).toBe('');
-    expect(cleanDetails({ ...ok, geography: 'Mars' }).geography).toBe('');
+    expect(cleanDetails({ ...ok, geography: 'not a key!' }).geography).toBe('');
+    // Whether the key is on the Geographies list is checked when saving (saveDealDetails).
   });
 
   it('defaults the close date to 45 days out and saves one set per deal', async () => {

@@ -3,9 +3,11 @@
 /** On an archived deal: when, who and why, and (owner or admin) Unarchive. */
 import { useState } from 'react';
 import type { ArchiveInfo } from '@/lib/data/archive';
-import { REASON_TONE, reasonLabel } from './archiveReasons';
+import { reasonLabel, reasonTone } from './archiveReasons';
+import { useTypes } from '@/lib/types/client';
 
 export function ArchivedBanner({ quoteId, info, canUnarchive }: { quoteId: number; info: ArchiveInfo; canUnarchive: boolean }) {
+  useTypes();
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const when = new Date(`${info.at.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -24,7 +26,7 @@ export function ArchivedBanner({ quoteId, info, canUnarchive }: { quoteId: numbe
       </span>
       <span className="flex-1 min-w-[14rem]">
         <b className="font-semibold">Archived {when}{info.by ? ` by ${info.by}` : ''}</b>
-        <span className={`ml-2 inline-flex h-5 items-center rounded-[6px] px-1.5 text-[11.5px] font-semibold ${REASON_TONE[info.reason] ?? REASON_TONE.other}`}>{reasonLabel(info.reason)}</span>
+        <span className={`ml-2 inline-flex h-5 items-center rounded-[6px] px-1.5 text-[11.5px] font-semibold ${reasonTone(info.reason)}`}>{reasonLabel(info.reason)}</span>
         {info.note && <span className="text-teton-dark-gray"> · {info.note}</span>}
         <span className="block text-[12px] text-teton-ui-gray mt-0.5">Read-only. Shared links are off{canUnarchive ? '; unarchiving turns them back on.' : '.'}</span>
       </span>

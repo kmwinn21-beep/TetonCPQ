@@ -4,6 +4,7 @@
  * The ⋮ menu beside Save version: Duplicate deal (anyone allowed to, even on a deal they can only view), Archive deal and Delete deal. Deleting asks first, in a pop-up where
  * the deal's name is typed to confirm; only the deal's owner and admins can delete.
  */
+import { useTypes } from '@/lib/types/client';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
@@ -168,11 +169,12 @@ function ConfirmDelete({ quoteId, dealName, onClose }: { quoteId: number; dealNa
   );
 }
 
-const REASONS: Array<[string, string]> = [['won', 'Won'], ['lost', 'Lost'], ['no_decision', 'No decision'], ['duplicate', 'Duplicate / test'], ['other', 'Other']];
 
 function ConfirmArchive({ quoteId, dealName, onClose }: { quoteId: number; dealName: string; onClose: () => void }) {
   const router = useRouter();
   const [reason, setReason] = useState<string | null>(null);
+  // Archive reasons from Settings → Types (active ones, in order).
+  const REASONS = useTypes().archiveReasons.filter((o) => o.active).map((o) => [o.key, o.name] as const);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);

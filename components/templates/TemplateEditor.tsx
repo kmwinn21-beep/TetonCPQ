@@ -19,7 +19,7 @@ import { ProposalTextProvider, useProposalText } from '@/components/proposal/Edi
 import { ValueLabelsProvider, RemovedPanel } from '@/components/proposal/ProposalSections';
 import { BusinessCaseDocument } from '@/components/proposal/BusinessCase';
 import { SegGroup } from '@/components/form/SegGroup';
-import { PERSONAS, personaTone } from '@/components/proposal/TemplateMenu';
+import { personaTone, usePersonas } from '@/components/proposal/TemplateMenu';
 
 export function TemplateEditor({ template, deals, preview }: { template: BcTemplate; deals: Array<{ quoteId: number; name: string }>; preview: { source: number | null; draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] } }) {
   const layout = { ...structuredClone(DEFAULT_LAYOUT), ...template.layout, format: 'businessCase' } as ProposalLayout;
@@ -33,6 +33,7 @@ export function TemplateEditor({ template, deals, preview }: { template: BcTempl
 }
 
 function Editor({ template, deals, preview }: { template: BcTemplate; deals: Array<{ quoteId: number; name: string }>; preview: { source: number | null; draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] } }) {
+  const personas = usePersonas();
   const router = useRouter();
   const text = useProposalText();
   const [meta, setMeta] = useState({ name: template.name, persona: template.persona, description: template.description, shared: template.shared });
@@ -99,13 +100,13 @@ function Editor({ template, deals, preview }: { template: BcTemplate; deals: Arr
           <div>
             <span className={eyebrow}>Persona</span>
             <div className="flex flex-wrap gap-1.5">
-              {[...PERSONAS].map((p) => (
+              {personas.map((p) => (
                 <button key={p} type="button" disabled={!template.canEdit} aria-pressed={meta.persona === p} className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors disabled:cursor-default ${meta.persona === p ? 'bg-teton-ink border-teton-ink text-white' : 'border-teton-pale-gray hover:bg-teton-almost-white'}`} onClick={() => void saveMeta({ persona: p })}>
                   {p}
                 </button>
               ))}
             </div>
-            {!PERSONAS.includes(meta.persona as (typeof PERSONAS)[number]) && meta.persona && <p className="mt-1 text-xs text-teton-ui-gray">Persona: {meta.persona}</p>}
+            {!personas.includes(meta.persona) && meta.persona && <p className="mt-1 text-xs text-teton-ui-gray">Persona: {meta.persona}</p>}
           </div>
           <div>
             <label className={eyebrow} htmlFor="tpl-description">Description</label>

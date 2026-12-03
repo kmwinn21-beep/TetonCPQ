@@ -8,8 +8,10 @@
  */
 import { ScopeStamp, useScopeApproval } from './ScopeApproval';
 import { useFormContext, useWatch } from 'react-hook-form';
+import { useTypes } from '@/lib/types/client';
+import { CareSettingField } from '@/components/types/CareSettingField';
 import { productsOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
-import { AREA_KINDS, badgeOf, bedKeyOf, commonAreaFromPlan, deviceNames, duplicateRoomTypes, CARE_LABEL, DEFAULT_ALLOWANCE, DEFAULT_PENDANT_ALLOWANCE, newCommonArea, newRoomType, nextBadgeColor, residentsOf, MAX_RESIDENTS, edgesOf, MAX_EDGES, SENSORS_PER_EDGE, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, pendantScope, roomDerived, type AreaKind, type CareType, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
+import { areaKindChoices, areaKindName, badgeOf, bedKeyOf, commonAreaFromPlan, deviceNames, duplicateRoomTypes, CARE_LABEL, DEFAULT_ALLOWANCE, DEFAULT_PENDANT_ALLOWANCE, newCommonArea, newRoomType, nextBadgeColor, residentsOf, MAX_RESIDENTS, edgesOf, MAX_EDGES, SENSORS_PER_EDGE, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, pendantScope, roomDerived, type AreaKind, type CareType, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import { useFloorPlans } from './FloorPlans';
 import { Badge } from './ScopeViewer';
 import { useRoomTypes } from './useRoomTypes';
@@ -24,10 +26,14 @@ const eyebrow = 'block text-[10px] font-semibold uppercase tracking-wider text-t
 const eyebrowWrap = 'block text-[10px] font-semibold uppercase tracking-wider leading-tight text-teton-ui-gray mb-1';
 
 export function RoomTypesEditor({ index: i, position }: { index: number; position: number }) {
+  useTypes(); // re-render when Settings → Types arrive
   const { control, setValue, getValues } = useFormContext<QuoteDraft>();
   const raw = useWatch({ control, name: `communities.${i}.roomTypes` }) as RoomType[] | undefined;
   const allowance = useWatch({ control, name: `communities.${i}.sensorAllowancePct` });
   const types = Array.isArray(raw) ? raw : [];
+  // Custom care settings on any of the deal's room types (offered as "This deal only").
+  const allCommunities = useWatch({ control, name: 'communities' }) as QuoteDraft['communities'] | undefined;
+  const dealCustoms = (allCommunities ?? []).flatMap((c) => (c.roomTypes ?? []).filter((x) => x.care === 'custom' && x.customCare).map((x) => x.customCare!));
   const productsRaw = useWatch({ control, name: `communities.${i}.products` });
   const legacy = useWatch({ control, name: [`communities.${i}.monitoring`, `communities.${i}.ecall`] });
   const ecallOption = useWatch({ control, name: 'commercial.ecall' });
@@ -120,35 +126,14 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
               </div>
               <div className="min-w-0">
               <span className={eyebrow}>Care Setting</span>
-              {t.care === 'custom' ? (
-                <span className="flex items-center gap-1">
-                  <input
-                    className="input-field px-1.5 text-xs min-w-0"
-                    value={t.customCare ?? ''}
-                    placeholder="Care type"
-                    autoFocus={!t.customCare && canAutoFocus()}
-                    aria-label={`Community ${position} room type ${k + 1} custom care type`}
-                    onChange={(e) => patch(t.id, { customCare: e.target.value })}
-                  />
-                  <button type="button" className="text-[11px] text-teton-ui-gray underline flex-shrink-0" title="Choose from the list" onClick={() => patch(t.id, { care: 'al', customCare: undefined })}>
-                    List
-                  </button>
-                </span>
-              ) : (
-              // Same height as the number boxes, with room before its own chevron.
-              <span className="relative block">
-                <select className="input-field appearance-none pl-2 pr-8 text-xs truncate" value={t.care} aria-label={`Community ${position} room type ${k + 1} care`} onChange={(e) => patch(t.id, { care: e.target.value as CareType })}>
-                  {(Object.keys(CARE_LABEL) as CareType[]).map((c) => (
-                    <option key={c} value={c}>
-                      {CARE_LABEL[c]}
-                    </option>
-                  ))}
-                </select>
-                <svg className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-teton-ui-gray" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
-                  <path fillRule="evenodd" d="M5.23 7.21a.75.75 0 011.06.02L10 11.06l3.71-3.83a.75.75 0 111.08 1.04l-4.25 4.39a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z" clipRule="evenodd" />
-                </svg>
-              </span>
-              )}
+              <CareSettingField
+                care={t.care}
+                customCare={t.customCare}
+                dealCustoms={dealCustoms}
+                className="input-field pl-2 pr-2 text-xs truncate"
+                ariaLabel={`Community ${position} room type ${k + 1} care`}
+                onChange={(v) => patch(t.id, { care: v.care, customCare: v.care === 'custom' ? v.customCare : undefined })}
+              />
               </div>
               <div>
                 <span className={eyebrow}>Rooms</span>
@@ -339,8 +324,8 @@ export function RoomTypesEditor({ index: i, position }: { index: number; positio
                     <span className={eyebrow}>Kind</span>
                     <span className="relative block">
                       <select className="input-field appearance-none pl-2 pr-7 text-xs truncate" value={a.kind} aria-label={`Community ${position} common area ${k + 1} kind`} onChange={(e) => patchArea(a.id, { kind: e.target.value as AreaKind })}>
-                        {(Object.keys(AREA_KINDS) as AreaKind[]).map((x) => (
-                          <option key={x} value={x}>{AREA_KINDS[x]}</option>
+                        {areaKindChoices(a.kind).map(({ key: x }) => (
+                          <option key={x} value={x}>{areaKindName(x)}</option>
                         ))}
                       </select>
                       <svg className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-teton-ui-gray" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">

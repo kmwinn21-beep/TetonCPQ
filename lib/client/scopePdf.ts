@@ -7,7 +7,7 @@
  */
 import { stampText } from '@/lib/quote/scopeStamp';
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage, type PDFImage } from 'pdf-lib';
-import { AREA_ABBR, AREA_KINDS, areaSensors, badgeOf, CARE_LABEL, isPriced, markEdges, markOverridden, markResidents, markSensors, roomScope, typeEdges, typeResidents, typeSensors, sensorsPerRoom, pendantsPerRoom, wallPerRoom, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
+import { areaAbbr, areaKindName, areaSensors, badgeOf, CARE_LABEL, isPriced, markEdges, markOverridden, markResidents, markSensors, roomScope, typeEdges, typeResidents, typeSensors, sensorsPerRoom, pendantsPerRoom, wallPerRoom, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import type { PlanNote } from '@/lib/data/planNotes';
 import type { TagNote } from '@/lib/data/tagNotes';
 
@@ -381,7 +381,7 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
     /** Badges, area markers and notes, placed through the frame. */
     const marks = (p: PDFPage, F: Frame, r: number) => {
       const noted = new Set((a.tagNotes ?? []).flatMap((t) => t.markIds));
-      for (const x of areasHere) areaMark(p, bold, F.x(x.mark!.x), F.y(x.mark!.y), r, AREA_ABBR[x.kind]);
+      for (const x of areasHere) areaMark(p, bold, F.x(x.mark!.x), F.y(x.mark!.y), r, areaAbbr(x.kind));
       for (const { b, marks } of here)
         for (const m of marks) {
           badge(p, bold, F.x(m.x), F.y(m.y), r, b.color, b.initials);
@@ -761,11 +761,11 @@ export function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeA
         y = H - M;
         areaHead();
       }
-      areaMark(p, bold, AC.mark + 8, y + 3.5, 6.5, AREA_ABBR[x.kind]);
-      let nm = safe(bold, x.name || AREA_KINDS[x.kind]);
+      areaMark(p, bold, AC.mark + 8, y + 3.5, 6.5, areaAbbr(x.kind));
+      let nm = safe(bold, x.name || areaKindName(x.kind));
       while (nm.length > 4 && bold.widthOfTextAtSize(nm, 10) > AC.type - AC.name - 12) nm = nm.slice(0, -2) + '…';
       text(nm, AC.name, 10, bold);
-      text(AREA_KINDS[x.kind], AC.type, 9);
+      text(areaKindName(x.kind), AC.type, 9);
       text(allPlans && a.planNames?.[x.mark!.plan] ? `${a.planNames[x.mark!.plan]} p.${x.mark!.page}` : String(x.mark!.page), AC.page, allPlans ? 8.5 : 10, reg, INK, 'r');
       text(String(x.sensors ?? 0), AC.sen, 10, reg, x.sensors ? INK : MUTED, 'r');
       text(a.devices ? String(x.pendants) : '-', AC.dev, 10, reg, x.pendants && a.devices ? INK : MUTED, 'r');

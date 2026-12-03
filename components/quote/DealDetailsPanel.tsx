@@ -9,7 +9,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { TileCompactContext } from './DealLinkButtons';
 import { DEAL_DETAILS_EDIT, DEAL_DETAILS_SAVED } from './DealHeaderCards';
-import { defaultCloseDate, EMAIL, GEOGRAPHIES, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
+import { typesNow, useTypes } from '@/lib/types/client';
+import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
 import { panelElId, usePanelOpener } from './panelNav';
@@ -18,7 +19,9 @@ const blankSig = (): Signatory => ({ first: '', last: '', title: '', email: '' }
 const fresh = (): DealDetails => ({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [], closeDate: defaultCloseDate() });
 const fmtDate = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const daysTo = (iso: string) => (iso ? Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000) : null);
-const geoText = (d: DealDetails) => (d.geography === 'Other' ? d.geographyOther || 'Other' : d.geography);
+const geoText = (d: DealDetails) => (d.geography === 'Other' ? d.geographyOther || 'Other' : typesNow().geographies.find((o) => o.key === d.geography)?.name ?? d.geography);
+/** Geographies to pick from (Settings → Types), keeping a retired one the deal already has. */
+const geoChoices = (keep: string) => typesNow().geographies.filter((o) => o.active || o.key === keep);
 const eyebrow = 'block text-[9.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray mb-0.5';
 /** Close date colours: green, amber within 14 days, red once passed. */
 const dateTone = (days: number) => (days < 0 ? 'bg-teton-red/30 text-[#9A2E1C]' : days <= 14 ? 'bg-[#FFF1DC] text-[#8A5A00]' : 'bg-teton-pale-green text-[#256B41]');
@@ -65,6 +68,7 @@ function StatusPills({ d, days }: { d: DealDetails; days: number | null }) {
 const label = 'block text-[10px] font-semibold uppercase tracking-wider text-teton-ui-gray mt-2.5 mb-1';
 
 export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null, tiles }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null; /** Deal Room and Agreement: always shown, under the title. */ tiles?: React.ReactNode }) {
+  useTypes();
   const acc = useAccess();
   const canEdit = acc.inputs;
   const [open, setOpen] = useState(false);
@@ -232,6 +236,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
 // ---------------------------------------------------------------- the form
 
 function DetailsForm({ initial, canCancel, error, onCancel, onSave }: { initial: DealDetails; canCancel: boolean; error: string | null; onCancel: () => void; onSave: (d: DealDetails) => Promise<void> }) {
+  useTypes();
   const [f, setF] = useState<DealDetails>(initial);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
@@ -262,7 +267,7 @@ function DetailsForm({ initial, canCancel, error, onCancel, onSave }: { initial:
       <label className={label} htmlFor="dd-geo">Geography</label>
       <select id="dd-geo" className="input-field text-sm" value={f.geography} onChange={(e) => set({ geography: e.target.value as Geography | '' })}>
         <option value="">Choose…</option>
-        {GEOGRAPHIES.map((g) => <option key={g} value={g}>{g === 'Other' ? 'Other…' : g}</option>)}
+        {geoChoices(f.geography).map((o) => <option key={o.key} value={o.key}>{o.key === 'Other' ? `${o.name}…` : o.name}</option>)}
       </select>
       {f.geography === 'Other' && (
         <input className="input-field text-sm mt-1.5 drawer-in" value={f.geographyOther} maxLength={60} placeholder="Geography" aria-label="Other geography" autoFocus={canAutoFocus()} onChange={(e) => set({ geographyOther: e.target.value })} />
@@ -381,6 +386,7 @@ function Inline({ canEdit, value, display, type = 'text', validate, onSave }: { 
 }
 
 function InlineGeo({ canEdit, d, onSave }: { canEdit: boolean; d: DealDetails; onSave: (g: Geography | '', other: string) => Promise<boolean> }) {
+  useTypes();
   const [edit, setEdit] = useState(false);
   const [g, setG] = useState<Geography | ''>(d.geography);
   const [other, setOther] = useState(d.geographyOther);
@@ -429,7 +435,7 @@ function InlineGeo({ canEdit, d, onSave }: { canEdit: boolean; d: DealDetails; o
         aria-label="Geography"
       >
         <option value="">Choose…</option>
-        {GEOGRAPHIES.map((x) => <option key={x} value={x}>{x === 'Other' ? 'Other…' : x}</option>)}
+        {geoChoices(g).map((o) => <option key={o.key} value={o.key}>{o.key === 'Other' ? `${o.name}…` : o.name}</option>)}
       </select>
       {g === 'Other' && (
         <input autoFocus className="input-field py-1 text-[13px] mt-1" value={other} placeholder="Geography" aria-label="Other geography" onChange={(e) => setOther(e.target.value)} onBlur={() => void commit()} onKeyDown={(e) => {
