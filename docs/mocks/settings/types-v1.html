@@ -1,0 +1,336 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Settings: Types</title>
+<style>
+  :root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD8D0;--bg:#F7F5F1;--blue:#2F62C8;--bluebg:#EEF4FD;--violet:#5B47C2;--violetbg:#EFEAFC;--green:#1E7A4C;--greenbg:#E6F4EC;--amber:#8A5A0E;--amberbg:#FBEFD9;--coral:#B3402A;--coralbg:#FDECE7;--teal:#0E7470;--tealbg:#E0F3F1;--pink:#B83E78;--pinkbg:#FBE9F2;--slate:#4A5563;--slatebg:#ECEEF1}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .wrap{max-width:1380px;margin:0 auto;padding:28px 24px 48px}
+  .intro{max-width:1000px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:var(--muted);margin:0 0 4px;line-height:1.5}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:30px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+  .row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+  .side{font-size:12.5px;color:#4E5562;line-height:1.55;max-width:320px} .side b{color:var(--ink)} .side p{margin:0 0 10px}
+
+  /* App frame */
+  .app{display:flex;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.08);width:1000px}
+  .rail{width:52px;background:#1C1F24;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 0}
+  .rail i{width:18px;height:18px;border-radius:5px;background:#3A3F47;display:block} .rail i.on{background:#fff}
+  .main{flex:1;padding:22px 24px;min-width:0}
+  .crumb{font-size:12px;color:var(--soft)} h2{font-size:22px;margin:2px 0 4px} .sub{color:var(--muted);margin:0 0 16px}
+  .stabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .stabs span{padding:8px 12px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px} .stabs span.on{color:var(--ink);font-weight:600;border-color:var(--ink)}
+  .split{display:grid;grid-template-columns:220px 1fr;gap:18px}
+  .nav{background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px}
+  .nav h5{margin:10px 8px 4px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--soft)} .nav h5:first-child{margin-top:4px}
+  .nav a{display:flex;justify-content:space-between;align-items:center;padding:7px 8px;border-radius:8px;color:#3A3F47;text-decoration:none;font-size:12.5px}
+  .nav a.on{background:#F1EEE8;color:var(--ink);font-weight:600} .nav a em{font-style:normal;font-size:10.5px;color:var(--soft);font-weight:600}
+  .nav a .dot{width:6px;height:6px;border-radius:99px;background:#E0A43A;display:inline-block;margin-left:5px;vertical-align:1px}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px}
+  .ch{display:flex;align-items:flex-start;gap:12px;padding:14px 16px;border-bottom:1px solid #F1EEE8}
+  .ch h3{margin:0;font-size:15px} .ch p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.45}
+  .btn{height:32px;padding:0 12px;border-radius:8px;border:1px solid var(--pale);background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink)}
+  .btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)} .btn.blue{color:var(--blue)}
+  .tools{display:flex;gap:8px;align-items:center;padding:10px 16px;border-bottom:1px solid #F1EEE8;font-size:12px;color:var(--muted)}
+  .search{flex:1;height:32px;border:1px solid var(--pale);border-radius:8px;display:flex;align-items:center;padding:0 10px;color:var(--soft)}
+  .sw{width:28px;height:16px;border-radius:99px;background:#CFCAC0;position:relative;flex-shrink:0;display:inline-block;vertical-align:middle} .sw::after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:99px;background:#fff}
+  .sw.on{background:#3F8CEA} .sw.on::after{left:auto;right:2px}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid #F1EEE8}
+  td{padding:9px 10px;border-bottom:1px solid #F5F2EC;vertical-align:middle;font-size:12.5px}
+  tr:last-child td{border-bottom:0}
+  .grip{color:#C9C3B8;font-size:13px;letter-spacing:-2px;width:16px;cursor:grab}
+  .nm{display:flex;align-items:center;gap:8px;font-weight:600}
+  .ic{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;font-size:12px;flex-shrink:0}
+  .desc{color:var(--muted);font-size:12px}
+  .used{font-size:12px;color:#3A3F47;white-space:nowrap} .used small{display:block;color:var(--soft);font-size:10.5px}
+  .where{display:flex;gap:4px;flex-wrap:wrap}
+  .pill{font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;white-space:nowrap;background:#F1EEE8;color:#4E5562}
+  .pill.std{background:#fff;border:1px solid var(--line);color:var(--soft)}
+  .retired td{opacity:.55} .retired .nm{text-decoration:line-through}
+  .more{color:var(--soft);font-size:16px;text-align:center;width:28px}
+  .banner{margin:12px 16px 0;border-radius:10px;padding:10px 12px;font-size:12px;line-height:1.45;display:flex;gap:10px;align-items:flex-start}
+  .banner.blue{background:var(--bluebg);color:#24477F} .banner.amber{background:#FFF6E5;color:#6B4A00}
+  .banner b{color:inherit}
+  .foot{padding:10px 16px;font-size:11.5px;color:var(--soft);border-top:1px solid #F1EEE8}
+  .type{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap}
+  .new{font-size:9.5px;font-weight:800;letter-spacing:.6px;border-radius:5px;padding:1px 5px;margin-left:6px;background:var(--violetbg);color:var(--violet);vertical-align:1px}
+
+  /* Drawer + dialogs */
+  .drawer{width:400px;background:#fff;border-radius:14px;box-shadow:0 12px 40px rgba(0,0,0,.16);overflow:hidden}
+  .dh{padding:14px 16px;border-bottom:1px solid #F1EEE8;display:flex;justify-content:space-between;align-items:center} .dh b{font-size:15px}
+  .db{padding:14px 16px;display:flex;flex-direction:column;gap:14px}
+  .label{display:block;font-size:12px;font-weight:600;color:#3A3F47;margin-bottom:5px} .hint{font-size:11px;color:var(--soft);margin-top:4px;line-height:1.4}
+  .input{height:36px;border:1px solid var(--pale);border-radius:8px;background:#fff;display:flex;align-items:center;padding:0 10px;font-size:13px}
+  .ta{min-height:54px;align-items:flex-start;padding-top:8px;color:#3A3F47}
+  .swatches{display:flex;gap:6px;flex-wrap:wrap} .swatches span{width:24px;height:24px;border-radius:7px;display:block} .swatches span.on{outline:2px solid var(--ink);outline-offset:2px}
+  .icons{display:flex;gap:5px;flex-wrap:wrap} .icons span{width:30px;height:30px;border-radius:8px;border:1px solid var(--line);display:grid;place-items:center;font-size:13px;color:#4E5562} .icons span.on{border-color:var(--ink);background:#F7F5F1}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:4px 0} .box{width:16px;height:16px;border-radius:4px;border:1px solid #C9C3B8;flex-shrink:0;margin-top:1px;display:grid;place-items:center;font-size:10px;color:#fff} .box.on{background:var(--blue);border-color:var(--blue)}
+  .df{padding:12px 16px;border-top:1px solid #F1EEE8;display:flex;justify-content:space-between;align-items:center}
+  .preview{border:1px dashed var(--line);border-radius:10px;padding:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#FDFCFA}
+  .dialog{width:440px;background:#fff;border-radius:16px;box-shadow:0 12px 40px rgba(0,0,0,.16);padding:16px 18px}
+  .dialog h4{margin:0;font-size:16px} .dialog p{margin:6px 0 0;color:var(--muted);font-size:12.5px;line-height:1.5}
+  .opt{border:1px solid var(--line);border-radius:10px;padding:9px 11px;display:flex;gap:9px;align-items:center;margin-top:7px}
+  .opt.on{border-color:var(--blue);background:#F3F7FE}
+  .radio{width:16px;height:16px;border-radius:99px;border:1px solid #C9C3B8;flex-shrink:0} .radio.on{border:5px solid var(--blue)}
+  .acts{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+  .mini{width:470px}
+  .mini td{padding:8px 10px}
+  .q{background:#fff;border-radius:12px;padding:16px 22px;border:1px solid var(--line);max-width:1080px}
+  .q ol{margin:0;padding-left:18px;line-height:1.7;color:#3A3F47} .q b{color:var(--ink)}
+  .phone{width:390px;background:var(--bg);border:10px solid #1C1F24;border-radius:30px;overflow:hidden}
+  .phone .main{padding:16px}
+</style></head><body><div class="wrap">
+
+<div class="intro">
+  <h1>Settings → Types</h1>
+  <p>A new <b>Settings</b> page (admin sidebar, under Users and Permissions) with a <b>Types</b> tab. It holds the eight lists from the review: departments, ROI types, room type names, common area kinds, customer roles, archive reasons, template personas and geographies. Each list works the same way: add, rename, reorder, retire, and see where an option is used. Retired options leave the pickers but stay on the deals that already use them.</p>
+</div>
+
+<!-- 1 -->
+<div class="lbl">1 · The page, on Departments <span>one list on the left, the chosen list on the right</span></div>
+<div class="row">
+  <div class="app">
+    <div class="rail"><i></i><i></i><i></i><i></i><i style="margin-top:auto"></i><i class="on"></i></div>
+    <div class="main">
+      <div class="crumb">Settings</div>
+      <h2>Settings</h2>
+      <p class="sub">Lists the whole team picks from. Changes apply to new picks right away; saved proposal versions keep what they showed.</p>
+      <div class="stabs"><span class="on">Types</span><span>(more settings later)</span></div>
+      <div class="split">
+        <div class="nav">
+          <h5>ROI</h5>
+          <a class="on" href="#">Departments <em>9</em></a>
+          <a href="#">ROI types <em>5</em></a>
+          <h5>Scope</h5>
+          <a href="#">Room type names <em>11<span class="dot" title="3 to tidy"></span></em></a>
+          <a href="#">Common area kinds <em>8</em></a>
+          <h5>Implementation</h5>
+          <a href="#">Customer roles <em>9</em></a>
+          <h5>Deal</h5>
+          <a href="#">Geographies <em>5</em></a>
+          <a href="#">Archive reasons <em>8</em></a>
+          <h5>Proposal</h5>
+          <a href="#">Template personas <em>4</em></a>
+        </div>
+        <div class="card">
+          <div class="ch">
+            <div style="flex:1"><h3>Departments</h3><p>Who a benefit touches. Used by <b>Departments impacted</b> on the Assumptions tab and by the <b>impact chips</b> in the business case (“What the program returns”).</p></div>
+            <span class="btn dark">+ Add department</span>
+          </div>
+          <div class="banner blue"><span>ⓘ</span><span><b>One list now.</b> The Assumptions tab and the business case each had their own departments. They’re merged here: 7 + 7 became 9 (Revenue, Sales, Clinical, Operations, Corporate in both; Staffing and Finance from Assumptions; Residents and Care Staff from the business case).</span></div>
+          <div class="tools"><span class="search">Search departments</span><span>Show retired</span><span class="sw"></span></div>
+          <table>
+            <tr><th></th><th>Name</th><th>Shown in</th><th>Used on</th><th>Active</th><th></th></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--greenbg);color:var(--green)">$</span>Revenue</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">38 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--coralbg);color:var(--coral)">↗</span>Sales</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">35 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--bluebg);color:var(--blue)">+</span>Clinical</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">41 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--amberbg);color:var(--amber)">⚙</span>Operations</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">41 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--pinkbg);color:var(--pink)">☺</span>Staffing</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">22 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--slatebg);color:var(--slate)">▦</span>Corporate</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">19 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--tealbg);color:var(--teal)">%</span>Finance</span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">17 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--violetbg);color:var(--violet)">⌂</span>Residents</span></td><td class="where"><span class="pill std">Business case only</span></td><td class="used">30 deals</td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--pinkbg);color:var(--pink)">♥</span>Quality<span class="new">ADDED</span></span></td><td class="where"><span class="pill">Assumptions</span><span class="pill">Business case</span></td><td class="used">4 deals<small>added by Jordan, Nov 12</small></td><td><span class="sw on"></span></td><td class="more">⋯</td></tr>
+            <tr class="retired"><td class="grip">⋮⋮</td><td><span class="nm"><span class="ic" style="background:var(--slatebg);color:var(--slate)">☺</span>Care Staff</span></td><td class="where"><span class="pill std">Merged into Staffing</span></td><td class="used">12 deals<small>kept on those deals</small></td><td><span class="sw"></span></td><td class="more">⋯</td></tr>
+          </table>
+          <div class="banner amber" style="margin-bottom:12px"><span>★</span><span><b>Made on deals, not saved yet:</b> “Risk &amp; Compliance” (4 deals), “Hospice partnerships” (1). <span style="color:var(--blue);font-weight:600">Review →</span></span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Left:</b> every list, grouped by where it’s used, with a count. An amber dot means something to tidy (duplicates to merge).</p>
+    <p><b>Each row:</b> drag to reorder (that’s the order in every picker), colour and icon where the list has them, where it shows up, how many deals use it, and an Active switch.</p>
+    <p><b>⋯ menu:</b> Edit, Merge into…, Retire. No hard delete once an option is on a deal: history and saved versions keep reading right.</p>
+    <p><b>“Made on deals”:</b> options reps kept “just for this deal” that keep coming up. One click makes them permanent.</p>
+    <p><b>Who can edit:</b> admins (a new row in the Permissions matrix, so you could give it to Deal Desk). Anyone can still add a permanent option from a deal, as you chose; it shows here as <i>ADDED</i>.</p>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="lbl">2 · Editing an option <span>slides in from the right, like the price book drawers</span></div>
+<div class="row">
+  <div class="drawer">
+    <div class="dh"><b>Edit department</b><span style="color:var(--soft)">✕</span></div>
+    <div class="db">
+      <div><span class="label">Name</span><div class="input">Clinical</div><div class="hint">Renaming updates every deal that uses it. Saved proposal versions keep the old name.</div></div>
+      <div><span class="label">Short description <span style="color:var(--soft);font-weight:400">(optional)</span></span><div class="input ta">Nursing, wellness and care leadership</div><div class="hint">Shown under the name in the pickers.</div></div>
+      <div><span class="label">Colour</span><div class="swatches"><span style="background:#C9502F"></span><span style="background:#2E8F5A"></span><span style="background:#5B52C9"></span><span style="background:#4A5563"></span><span class="on" style="background:#2F74C0"></span><span style="background:#A9751A"></span><span style="background:#B83E78"></span><span style="background:#0E8A8A"></span></div></div>
+      <div><span class="label">Icon</span><div class="icons"><span>$</span><span>↗</span><span class="on">+</span><span>⚙</span><span>☺</span><span>▦</span><span>%</span><span>⌂</span><span>♥</span><span>★</span><span>⚑</span><span>⏱</span></div></div>
+      <div><span class="label">Shown in</span>
+        <div class="chk"><span class="box on">✓</span><span><b>Assumptions tab</b> · Departments impacted</span></div>
+        <div class="chk"><span class="box on">✓</span><span><b>Business case</b> · impact chips on “What the program returns”</span></div>
+      </div>
+      <div><span class="label">Preview</span><div class="preview"><span class="pill" style="background:#F1EEE8;font-size:11px;padding:2px 7px">Clinical</span><span style="font-size:11px;color:var(--soft)">deal page</span><span class="pill" style="background:#E8F2FD;color:#2F74C0;font-size:11px;padding:2px 7px">+ Clinical</span><span style="font-size:11px;color:var(--soft)">business case</span></div></div>
+    </div>
+    <div class="df"><span class="btn" style="color:var(--coral)">Retire…</span><span style="display:flex;gap:8px"><span class="btn">Cancel</span><span class="btn dark">Save</span></span></div>
+  </div>
+  <div class="side">
+    <p><b>Fields depend on the list.</b> Departments and ROI types have colour, icon and description; the others (next panels) have their own extras.</p>
+    <p><b>Shown in</b> lets an option live in one place only, e.g. <i>Residents</i> makes sense as a business-case chip but not as a department an assumption impacts.</p>
+    <p>Same drawer for <b>+ Add</b>, empty.</p>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="lbl">3 · Retire and merge <span>the two ways an option goes away</span></div>
+<div class="row">
+  <div class="dialog">
+    <h4>Retire “Hospice partnerships”?</h4>
+    <p>It’s on <b>1 deal</b> (Acme Senior Living). That deal keeps it; nobody can pick it on a new one. You can bring it back from “Show retired”.</p>
+    <div class="acts"><span class="btn">Cancel</span><span class="btn dark">Retire</span></div>
+  </div>
+  <div class="dialog">
+    <h4>Merge “Care Staff” into…</h4>
+    <p>Every deal using <b>Care Staff</b> (12) switches to the option you pick. Care Staff is then retired.</p>
+    <div class="opt on"><span class="radio on"></span><b>Staffing</b><span style="color:var(--soft);margin-left:auto;font-size:12px">22 deals</span></div>
+    <div class="opt"><span class="radio"></span><b>Clinical</b><span style="color:var(--soft);margin-left:auto;font-size:12px">41 deals</span></div>
+    <div class="opt"><span class="radio"></span><b>Operations</b><span style="color:var(--soft);margin-left:auto;font-size:12px">41 deals</span></div>
+    <p style="font-size:11.5px">Saved versions keep “Care Staff”; drafts and new versions show Staffing. Version History lists the switch on each deal.</p>
+    <div class="acts"><span class="btn">Cancel</span><span class="btn dark">Merge 12 deals</span></div>
+  </div>
+  <div class="side">
+    <p><b>Retire</b> is the default way out: safe, reversible.</p>
+    <p><b>Merge</b> is for duplicates: it rewrites the deals’ drafts so the lists stay clean (this is how “1BR” and “One Bedroom” get fixed in panel 5).</p>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="lbl">4 · ROI types and “Made on deals” <span>colours drive the tag on the Assumptions tab</span></div>
+<div class="row">
+  <div class="card mini">
+    <div class="ch"><div style="flex:1"><h3>ROI types</h3><p>What kind of return a benefit is. One per assumption group.</p></div><span class="btn dark">+ Add</span></div>
+    <table>
+      <tr><th></th><th>Name</th><th>Description</th><th>Used on</th><th>Active</th></tr>
+      <tr><td class="grip">⋮⋮</td><td><span class="type" style="background:var(--greenbg);color:var(--green)">Cost Savings</span></td><td class="desc">Costs that go down in the budget</td><td class="used">22</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><span class="type" style="background:var(--tealbg);color:var(--teal)">Cost Avoidance</span></td><td class="desc">Costs that would have happened and don’t</td><td class="used">30</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><span class="type" style="background:var(--violetbg);color:var(--violet)">Revenue Growth</span></td><td class="desc">New or recovered revenue</td><td class="used">38</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><span class="type" style="background:var(--amberbg);color:var(--amber)">Risk Mitigation</span></td><td class="desc">Lower chance of a costly event</td><td class="used">27</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><span class="type" style="background:var(--pinkbg);color:var(--pink)">Compliance Readiness</span><span class="new">ADDED</span></td><td class="desc" style="color:var(--soft)">No description yet</td><td class="used">2</td><td><span class="sw on"></span></td></tr>
+    </table>
+  </div>
+  <div class="card mini">
+    <div class="ch"><div style="flex:1"><h3>Made on deals</h3><p>Options reps kept “just for this deal”, most used first. Across both lists.</p></div></div>
+    <table>
+      <tr><th>Option</th><th>List</th><th>Deals</th><th></th></tr>
+      <tr><td><b>Risk &amp; Compliance</b></td><td class="desc">Departments</td><td class="used">4<small>Kevin, Jordan</small></td><td><span class="btn blue">Make permanent</span></td></tr>
+      <tr><td><b>Regulatory</b></td><td class="desc">Departments</td><td class="used">2<small>Riley</small></td><td><span class="btn">Merge into…</span></td></tr>
+      <tr><td><b>Hospice partnerships</b></td><td class="desc">Departments</td><td class="used">1<small>Kevin</small></td><td><span class="btn blue">Make permanent</span></td></tr>
+      <tr><td><b>Brand / Reputation</b></td><td class="desc">ROI types</td><td class="used">1<small>Jordan</small></td><td><span class="btn blue">Make permanent</span></td></tr>
+    </table>
+    <div class="foot">“Merge into…” points those deals at an existing option instead (e.g. Regulatory → Risk &amp; Compliance).</div>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="lbl">5 · Scope lists <span>room type names get defaults, so a picked name fills the row</span></div>
+<div class="row">
+  <div class="card" style="width:560px">
+    <div class="ch"><div style="flex:1"><h3>Room type names</h3><p>Suggested when a rep adds a room type. They can still type their own. Picking one fills its care level and sensors per room.</p></div><span class="btn dark">+ Add</span></div>
+    <div class="banner amber"><span>⚠</span><span><b>3 names look like duplicates</b> of “One Bedroom”: 1BR (6 communities), 1 Bed (4), One bedroom (2). <span style="color:var(--blue);font-weight:600">Merge →</span></span></div>
+    <table style="margin-top:6px">
+      <tr><th></th><th>Name</th><th>Badge</th><th>Care level</th><th>Sensors / room</th><th>Used in</th></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Studio</b></td><td><span class="pill">ST</span></td><td class="desc">AL</td><td>1</td><td class="used">48 communities</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>One Bedroom</b></td><td><span class="pill">1B</span></td><td class="desc">AL</td><td>2</td><td class="used">41</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Two Bedroom</b></td><td><span class="pill">2B</span></td><td class="desc">IL</td><td>3</td><td class="used">22</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Companion Suite</b></td><td><span class="pill">CS</span></td><td class="desc">AL · 2 residents</td><td>1</td><td class="used">15</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Memory Care Private</b></td><td><span class="pill">MP</span></td><td class="desc">MC</td><td>1</td><td class="used">19</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Skilled Nursing Semi-Private</b></td><td><span class="pill">SS</span></td><td class="desc">SNF · 2 residents</td><td>2</td><td class="used">7</td></tr>
+    </table>
+    <div class="foot">Names reps typed that aren’t on the list show in “Made on deals”, same as above.</div>
+  </div>
+  <div class="card" style="width:420px">
+    <div class="ch"><div style="flex:1"><h3>Common area kinds</h3><p>The kind a rep picks for a common area and its floor plan marker.</p></div><span class="btn dark">+ Add</span></div>
+    <table>
+      <tr><th></th><th>Name</th><th>Marker</th><th>Pendants</th><th>Active</th></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Bathroom</b></td><td><span class="pill">BA</span></td><td>1</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Activity</b></td><td><span class="pill">AC</span></td><td>1</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Dining</b></td><td><span class="pill">DI</span></td><td>1</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Hallway</b></td><td><span class="pill">HA</span></td><td>0</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Lobby</b></td><td><span class="pill">LO</span></td><td>0</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Salon</b><span class="new">NEW</span></td><td><span class="pill">SA</span></td><td>1</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Therapy room</b><span class="new">NEW</span></td><td><span class="pill">TR</span></td><td>1</td><td><span class="sw on"></span></td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Other</b></td><td><span class="pill">OT</span></td><td>1</td><td><span class="pill std">always on</span></td></tr>
+    </table>
+    <div class="foot">“Other” stays as the catch-all. Pendants = the default count when the area is added.</div>
+  </div>
+</div>
+
+<!-- 6 -->
+<div class="lbl">6 · Deal, implementation and proposal lists <span>same table, each with its one extra column</span></div>
+<div class="row">
+  <div class="card" style="width:470px">
+    <div class="ch"><div style="flex:1"><h3>Archive reasons</h3><p>Picked when a deal is archived. “Counts as” feeds win/loss reporting.</p></div><span class="btn dark">+ Add</span></div>
+    <table>
+      <tr><th></th><th>Reason</th><th>Counts as</th><th>Used</th></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Won</b></td><td><span class="type" style="background:var(--greenbg);color:var(--green)">Won</span></td><td class="used">14</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Lost – price</b><span class="new">NEW</span></td><td><span class="type" style="background:var(--coralbg);color:var(--coral)">Lost</span></td><td class="used">—</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Lost – competitor</b><span class="new">NEW</span></td><td><span class="type" style="background:var(--coralbg);color:var(--coral)">Lost</span></td><td class="used">—</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Lost (other)</b></td><td><span class="type" style="background:var(--coralbg);color:var(--coral)">Lost</span></td><td class="used">9</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Budget frozen</b><span class="new">NEW</span></td><td><span class="type" style="background:#F1EEE8;color:#4E5562">No decision</span></td><td class="used">—</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>No decision</b></td><td><span class="type" style="background:#F1EEE8;color:#4E5562">No decision</span></td><td class="used">6</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Duplicate</b></td><td><span class="type" style="background:#F1EEE8;color:#4E5562">Not counted</span></td><td class="used">3</td></tr>
+      <tr><td class="grip">⋮⋮</td><td><b>Other</b></td><td><span class="type" style="background:#F1EEE8;color:#4E5562">Not counted</span></td><td class="used">2</td></tr>
+    </table>
+  </div>
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <div class="card" style="width:500px">
+      <div class="ch"><div style="flex:1"><h3>Customer roles</h3><p>The roles on Implementation → resource allocation. New deals start with the ones marked “Default”.</p></div><span class="btn dark">+ Add</span></div>
+      <table>
+        <tr><th></th><th>Role</th><th>Default on new deals</th><th>Used</th></tr>
+        <tr><td class="grip">⋮⋮</td><td><b>Executive Director</b></td><td><span class="sw on"></span></td><td class="used">52</td></tr>
+        <tr><td class="grip">⋮⋮</td><td><b>Director of Nursing</b></td><td><span class="sw on"></span></td><td class="used">50</td></tr>
+        <tr><td class="grip">⋮⋮</td><td><b>IT</b></td><td><span class="sw on"></span></td><td class="used">47</td></tr>
+        <tr><td class="grip">⋮⋮</td><td><b>Regional Director of Operations</b><span class="new">ADDED</span></td><td><span class="sw"></span></td><td class="used">8</td></tr>
+        <tr><td colspan="4" class="desc" style="text-align:center">+ 5 more</td></tr>
+      </table>
+    </div>
+    <div class="row" style="gap:14px">
+      <div class="card" style="width:243px">
+        <div class="ch"><div style="flex:1"><h3>Geographies</h3><p>Deal details. Each tied to a price book market.</p></div></div>
+        <table>
+          <tr><th>Name</th><th>Market</th></tr>
+          <tr><td><b>US</b></td><td class="desc">USD</td></tr><tr><td><b>UK</b></td><td class="desc">GBP</td></tr><tr><td><b>DK</b></td><td class="desc">DKK</td></tr><tr><td><b>CH</b></td><td class="desc">— none yet</td></tr><tr><td><b>Other</b></td><td class="desc">typed in</td></tr>
+        </table>
+      </div>
+      <div class="card" style="width:243px">
+        <div class="ch"><div style="flex:1"><h3>Template personas</h3><p>Who a proposal template is written for.</p></div></div>
+        <table>
+          <tr><th>Persona</th><th>Templates</th></tr>
+          <tr><td><b>CFO</b></td><td class="used">6</td></tr><tr><td><b>Clinical leader</b></td><td class="used">4</td></tr><tr><td><b>Capital partner</b></td><td class="used">2</td></tr><tr><td><b>Operations / ED</b></td><td class="used">3</td></tr><tr><td><b>Owner / investor</b><span class="new">NEW</span></td><td class="used">—</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 7 -->
+<div class="lbl">7 · Phone <span>the list picker becomes a select; rows stack; the drawer is a bottom sheet</span></div>
+<div class="row">
+  <div class="phone"><div class="main">
+    <div class="crumb">Settings · Types</div>
+    <div class="input" style="margin:10px 0 12px;justify-content:space-between"><b>Departments</b><span style="color:var(--soft)">▾</span></div>
+    <div class="card">
+      <div class="ch" style="align-items:center"><div style="flex:1"><h3>Departments</h3><p>9 active · 1 retired</p></div><span class="btn dark">+ Add</span></div>
+      <div style="padding:4px 12px">
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F5F2EC"><span class="ic" style="background:var(--greenbg);color:var(--green)">$</span><div style="flex:1"><b>Revenue</b><div class="desc">Assumptions · Business case · 38 deals</div></div><span class="sw on"></span><span class="more">⋯</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F5F2EC"><span class="ic" style="background:var(--coralbg);color:var(--coral)">↗</span><div style="flex:1"><b>Sales</b><div class="desc">Assumptions · Business case · 35 deals</div></div><span class="sw on"></span><span class="more">⋯</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid #F5F2EC"><span class="ic" style="background:var(--bluebg);color:var(--blue)">+</span><div style="flex:1"><b>Clinical</b><div class="desc">Assumptions · Business case · 41 deals</div></div><span class="sw on"></span><span class="more">⋯</span></div>
+        <div style="display:flex;align-items:center;gap:10px;padding:10px 0"><span class="ic" style="background:var(--violetbg);color:var(--violet)">⌂</span><div style="flex:1"><b>Residents</b><div class="desc">Business case only · 30 deals</div></div><span class="sw on"></span><span class="more">⋯</span></div>
+      </div>
+    </div>
+    <div class="desc" style="margin-top:10px">Reorder on a phone: ⋯ → Move up / Move down.</div>
+  </div></div>
+  <div class="side">
+    <p>Every row keeps a 44 px tap height. Drag handles are desktop-only; phones reorder from the ⋯ menu.</p>
+  </div>
+</div>
+
+<div class="lbl">Questions</div>
+<div class="q"><ol>
+  <li><b>Merging the departments:</b> OK to make one list of 9 (panel 1), with <i>Residents</i> business-case only and <i>Care Staff</i> merged into <i>Staffing</i>? Or keep Care Staff separate?</li>
+  <li><b>Who can edit Types:</b> admins only, or a new Permissions row so you can also give it to Deal Desk?</li>
+  <li><b>Room type names:</b> suggestions with free text still allowed (as mocked), or a fixed list reps must pick from?</li>
+  <li><b>Archive reasons:</b> want the “Counts as” grouping (Won / Lost / No decision / Not counted) for reporting, or just a flat list?</li>
+  <li><b>Customer roles:</b> should Settings also hold each role’s default hours per stage, or only the names?</li>
+</ol></div>
+
+</div></body></html>
