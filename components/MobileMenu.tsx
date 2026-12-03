@@ -35,7 +35,7 @@ export function MobileMenu({ user }: { user: ShellUser }) {
     router.refresh();
   }
 
-  const items = [...NAV, ...(user.role === 'admin' ? ADMIN_NAV : [])];
+  const items = [...NAV, ...(user.settings ? ADMIN_NAV : [])];
   const inbox = useInbox();
   const total = (inbox?.counts.notifications ?? 0) + (inbox?.counts.tasks ?? 0);
   const active = (href: string) => pathname === href || pathname.startsWith(href + '/');

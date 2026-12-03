@@ -3,6 +3,8 @@
  * A row's impacts are department keys or custom entries (name, color, icon); rows without a saved list use the
  * defaults below.
  */
+import { typesNow } from '@/lib/types/store';
+
 export const DEPARTMENTS = {
   sales: { name: 'Sales', color: 'coral', icon: 'trend' },
   revenue: { name: 'Revenue', color: 'green', icon: 'dollar' },
@@ -11,6 +13,8 @@ export const DEPARTMENTS = {
   clinical: { name: 'Clinical', color: 'blue', icon: 'cross' },
   operations: { name: 'Operations', color: 'amber', icon: 'gear' },
   care: { name: 'Care Staff', color: 'pink', icon: 'carer' },
+  staffing: { name: 'Staffing', color: 'teal', icon: 'people' },
+  finance: { name: 'Finance', color: 'green', icon: 'chart' },
 } as const;
 export type DeptKey = keyof typeof DEPARTMENTS;
 export const DEPT_KEYS = Object.keys(DEPARTMENTS) as DeptKey[];
@@ -48,12 +52,14 @@ export const DEFAULT_IMPACTS: Record<string, DeptKey[]> = {
 
 export const impactsFor = (saved: Record<string, ImpactItem[]> | undefined, row: string): ImpactItem[] => saved?.[row] ?? DEFAULT_IMPACTS[row] ?? [];
 
-/** Name, ink, tint and icon of an entry. */
+/** Name, ink, tint and icon of an entry. A department reads as Settings → Types has it (renamed, recoloured). */
 export function impactLook(it: ImpactItem): { name: string; ink: string; tint: string; icon: ImpactIcon; key: string } {
   if (typeof it === 'string') {
     const d = DEPARTMENTS[it];
-    const [ink, tint] = IMPACT_COLORS[d.color];
-    return { name: d.name, ink, tint, icon: d.icon, key: it };
+    const o = typesNow().departments.find((x) => x.key === it);
+    const color = (o?.meta.color ?? d.color) as ImpactColor;
+    const [ink, tint] = IMPACT_COLORS[color];
+    return { name: o?.name ?? d.name, ink, tint, icon: (o?.meta.icon ?? d.icon) as ImpactIcon, key: it };
   }
   const [ink, tint] = IMPACT_COLORS[it.color];
   return { name: it.name, ink, tint, icon: it.icon, key: `c:${it.name.toLowerCase()}:${it.color}:${it.icon}` };

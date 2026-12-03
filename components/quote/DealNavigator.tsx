@@ -29,10 +29,12 @@ export const TAB_SECTIONS: Record<DealTab, readonly string[]> = {
   communities: ['communities'],
   implementation: ['implplan', 'resources'],
   terms: ['terms'],
-  assumptions: ['case', 'schedule', 'valuation', 'metrics', 'revenue', 'movein', 'falls', 'staffing', 'cfo'],
+  assumptions: ['roisetup', 'roiassumptions'],
 };
+/** The groups inside ROI Assumptions (collapsible on their own). */
+export const ASSUMPTION_GROUPS = ['valuation', 'metrics', 'revenue', 'movein', 'falls', 'staffing', 'cfo'] as const;
 export const tabOfSection = (id: string): DealTab | null =>
-  id === 'assumptions' ? 'assumptions' : ((Object.keys(TAB_SECTIONS) as DealTab[]).find((t) => TAB_SECTIONS[t].includes(id)) ?? null);
+  id === 'assumptions' || id === 'case' || id === 'schedule' || (ASSUMPTION_GROUPS as readonly string[]).includes(id) ? 'assumptions' : ((Object.keys(TAB_SECTIONS) as DealTab[]).find((t) => TAB_SECTIONS[t].includes(id)) ?? null);
 
 function Tile({ icon, tint }: { icon: string; tint: string }) {
   const t = TINTS[tint] ?? TINTS.stone;

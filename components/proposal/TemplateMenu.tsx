@@ -14,8 +14,10 @@ import { INCLUDE_ALL, matchesTemplate, standardBusinessCase, type ApplyMode, typ
 import type { ProposalLayout } from '@/lib/proposal/layout';
 import type { TextEdits } from '@/lib/proposal/text';
 import { useProposalText } from './EditableText';
+import { useTypes } from '@/lib/types/client';
 
-export const PERSONAS = ['CFO', 'Clinical leader', 'Capital partner', 'Operations / ED'] as const;
+/** Template personas from Settings → Types (active ones, in order). */
+export const usePersonas = () => useTypes().personas.filter((o) => o.active).map((o) => o.name);
 export const PERSONA_TONE: Record<string, string> = {
   CFO: 'bg-[#E5EEFC] text-[#1F5FB5]',
   'Clinical leader': 'bg-[#FCE8EF] text-[#A23A63]',
@@ -231,6 +233,7 @@ export function Dialog({ children, onClose, label }: { children: React.ReactNode
 
 /** Save the business case on screen as a template: name, persona, what to include, who can use it. */
 function SaveTemplateDialog({ versionId, onClose, onSaved }: { versionId: number; onClose: () => void; onSaved: () => void }) {
+  const personas = usePersonas();
   const text = useProposalText();
   const [name, setName] = useState('');
   const [persona, setPersona] = useState<string>('CFO');
@@ -284,7 +287,7 @@ function SaveTemplateDialog({ versionId, onClose, onSaved }: { versionId: number
       <input id="tpl-name" className="input-field w-full" value={name} maxLength={80} placeholder="e.g. CFO — financial case" onChange={(e) => setName(e.target.value)} />
       <span className={eyebrow}>Persona</span>
       <div className="flex flex-wrap gap-1.5">
-        {[...PERSONAS, 'Other'].map((p) => (
+        {[...personas, 'Other'].map((p) => (
           <button key={p} type="button" aria-pressed={persona === p} className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors ${persona === p ? 'bg-teton-ink border-teton-ink text-white' : 'border-teton-pale-gray hover:bg-teton-almost-white'}`} onClick={() => setPersona(p)}>
             {p === 'Other' ? '+ Other' : p}
           </button>

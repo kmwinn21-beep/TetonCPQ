@@ -9,6 +9,7 @@
  *   additional sensors    = total − residents   (one sensor per resident is included)
  *   beds by care type     = Σ rooms of that care type
  */
+import { typesNow } from '@/lib/types/store';
 import { productsOf, type BedKey, type BedProducts, type DraftCommunity } from './draft';
 
 export type CareType = 'il' | 'al' | 'mc' | 'snf' | 'custom';
@@ -367,8 +368,9 @@ export function sharedResidents(c: Partial<DraftCommunity> | null | undefined, e
 }
 
 // ---------- Common areas (E-Call only for now): shared spaces with pull-cords, billed per area, per month ----------
-export type AreaKind = 'bathroom' | 'activity' | 'dining' | 'hallway' | 'lobby' | 'other';
-export const AREA_KINDS: Record<AreaKind, string> = { bathroom: 'Bathroom', activity: 'Activity', dining: 'Dining', hallway: 'Hallway', lobby: 'Lobby', other: 'Other' };
+/** A common area kind's key (Settings → Types → Common area kinds; the built-ins below, or an added one's key). */
+export type AreaKind = string;
+const STD_AREA_KINDS = { bathroom: 'Bathroom', activity: 'Activity', dining: 'Dining', hallway: 'Hallway', lobby: 'Lobby', other: 'Other' };
 export interface CommonArea {
   id: string;
   name: string;
@@ -390,8 +392,16 @@ export interface AreaMark {
   x: number;
   y: number;
 }
+const STD_AREA_ABBR: Record<string, string> = { bathroom: 'BTH', activity: 'ACT', dining: 'DIN', hallway: 'HAL', lobby: 'LOB', other: 'OTH' };
+const areaKindOf = (k: string) => typesNow().areaKinds.find((o) => o.key === k);
+/** A kind's name as Settings → Types has it ("Other" for one that's gone). */
+export const areaKindName = (k: string): string => areaKindOf(k)?.name ?? (STD_AREA_KINDS as Record<string, string>)[k] ?? 'Other';
 /** Short marker text for a kind of common area. */
-export const AREA_ABBR: Record<AreaKind, string> = { bathroom: 'BTH', activity: 'ACT', dining: 'DIN', hallway: 'HAL', lobby: 'LOB', other: 'OTH' };
+export const areaAbbr = (k: string): string => areaKindOf(k)?.meta.abbr ?? STD_AREA_ABBR[k] ?? 'OTH';
+/** Kinds a rep can pick (active ones, in order), plus `keep` when a saved area uses a retired one. */
+export const areaKindChoices = (keep?: string) => typesNow().areaKinds.filter((o) => o.active || o.key === keep);
+/** Pendants a new area of this kind starts with. */
+export const areaKindPendants = (k: string): number => areaKindOf(k)?.meta.pendants ?? 1;
 export const newCommonArea = (): CommonArea => ({ id: `ca-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`, name: '', kind: 'bathroom', count: 1, pendants: 1 });
 const markOf = (m: unknown): AreaMark | null => {
   if (!m || typeof m !== 'object') return null;
@@ -414,7 +424,7 @@ export function normalizeCommonAreas(v: unknown): CommonArea[] {
     return [{
       id: typeof a.id === 'string' && a.id ? a.id.slice(0, 40) : `ca-${i}`,
       name: String(a.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 80),
-      kind: (a.kind && a.kind in AREA_KINDS ? a.kind : 'other') as AreaKind,
+      kind: typeof a.kind === 'string' && /^[a-z][a-z0-9-]{0,40}$/.test(a.kind) ? a.kind : 'other',
       count: markOf(a.mark) ? 1 : int(a.count ?? 1, 500),
       pendants: int(a.pendants ?? 1, 20),
       ...(int(a.sensors ?? 0, 50) > 0 ? { sensors: int(a.sensors ?? 0, 50) } : {}),

@@ -1,4 +1,5 @@
 'use client';
+import { useTypes } from '@/lib/types/client';
 
 /**
  * The business-case format: an alternative to the standard proposal with a
@@ -12,10 +13,14 @@
  * the sections the rep keeps: a removed section drops its page.
  */
 import { useProposalScopeStamp } from './ScopeStampContext';
+import { useScopeData } from './ScopeData';
+import { AllScopeBody, CommunityScopeBody, PlanPageBody } from './ScopePages';
+import { communityDevices, parseScopePage, scopeKey, sumDevices } from '@/lib/proposal/scopePages';
+import type { PlanNote } from '@/lib/data/planNotes';
 import { ScopeStamp } from '@/components/quote/ScopeApproval';
 import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
-import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { capexDeviceRows, deviceSkus } from '@/lib/proposal/devices';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
@@ -35,7 +40,7 @@ import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
-import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
+import { deviceNames, type CareProducts, areaKindName, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
@@ -47,6 +52,7 @@ import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
+import { CRED_CASES, groupsByType, sensitivity, sourceRows, stressTests } from '@/lib/proposal/credibility';
 import { totalOccupiedUnits } from '@/lib/model/annual';
 import { hiddenColsOf } from '@/lib/proposal/layout';
 import { paginate, textRowHeight } from '@/lib/proposal/paginate';
@@ -902,6 +908,9 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
   return { sections, blocksOf, titleOf: (p) => (custom[p] ? custom[p].title || 'Added page' : bcPageTitle(p)) };
 }
 
+/** Scope pages' names (community and plan), for the page controls. */
+const ScopeTitlesCtx = createContext<Record<string, string>>({});
+
 function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
   const { editable, layout, setLayout, versionId, saveNow, state: textState } = useProposalText();
   const mixInfo = useMix();
@@ -927,7 +936,8 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
     }
   };
   const custom = layout.bcCustom?.[id];
-  const title = custom ? custom.title || 'Added page' : bcPageTitle(id);
+  const scopeTitles = useContext(ScopeTitlesCtx);
+  const title = custom ? custom.title || 'Added page' : scopeTitles[id] ?? bcPageTitle(id);
   const move = (dir: -1 | 1) => setLayout((l) => ({ ...l, bcPages: moveBcPage(bcPagesOf(l), id, dir, order) }));
   const remove = () => {
     if (custom && (custom.html.replace(/<[^>]*>/g, '').trim() || (custom.title && custom.title !== 'New page')) && !window.confirm('Delete this page and its text?')) return;
@@ -1301,7 +1311,7 @@ function ContentsList() {
         const h1 = text(slot.querySelector('.bc-h1'));
         const nos = Array.from(slot.querySelectorAll('.bc-foot span:last-child')).map((s) => text(s));
         if (!nos.length) return;
-        next.push({ id, title: eyebrow || h1 || 'Untitled page', sub: eyebrow ? h1 : '', pages: nos.length > 1 ? `${nos[0]}–${nos[nos.length - 1]}` : nos[0] });
+        next.push({ id, title: eyebrow || h1 || slot.dataset.bcTitle || 'Untitled page', sub: eyebrow ? h1 : '', pages: nos.length > 1 ? `${nos[0]}–${nos[nos.length - 1]}` : nos[0] });
       });
       setEntries((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
@@ -1329,6 +1339,8 @@ function ContentsList() {
 export type BcProps = { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[]; versionNo: number; savedAt: string | null };
 /** The business case; wording placeholders from templates ({customer}, {communities}, {beds}) show this deal's values. */
 export function BusinessCaseDocument(props: BcProps) {
+  // Settings → Types (departments, common area kinds) as the team has them.
+  useTypes();
   const { layout } = useProposalText();
   // Products shown: the deal's own (Auto), or a part it prices separately.
   const own = mixOf(props.draft);
@@ -1386,6 +1398,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
+  const scopeData = useScopeData();
   const { layout, editable, setLayout } = useProposalText();
   const book = useBook();
   // The options comparison works from the deal as priced (not narrowed to the products shown).
@@ -2221,7 +2234,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                                 const dp = x.pend.areas > 0 ? a.pendants : 0;
                                 return (
                                   <tr key={`area-${a.id}`}>
-                                    <td className="bc-m">{a.name || AREA_KINDS[a.kind]}</td>
+                                    <td className="bc-m">{a.name || areaKindName(a.kind)}</td>
                                     <td><span className="bc-care bc-care-common">{careShort ? 'CA' : 'Common'}</span></td>
                                     <td className="bc-r">{count(a.count)}</td>
                                     {cells({ sp, dp, s: sp ? a.count * sp : null, dv: dp ? a.count * dp : null, wl: dp ? a.count * dp : null, lpr: dp || undefined, per: 'area' })}
@@ -3907,6 +3920,271 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     );
   }
 
+  // ---------- ROI credibility: Measuring success, What if, Staff & resident impact (off until added) ----------
+  {
+    const crRows = sourceRows({ stretch: outputs.annual.stretch.totals, target: outputs.annual.target.totals, base: outputs.annual.base.totals, underperforming: outputs.annual.underperforming.totals });
+    const selCase = outputs.roiCase;
+    const groups = groupsByType(crRows, selCase, draft.roiTags);
+    const stress = stressTests(crRows, selCase, draft.roiTags, tetonAnnual);
+    const grossSel = groups.reduce((s, g) => s + g.total, 0);
+    const pct0 = (n: number) => `${Math.round(n * 100)}%`;
+    const x1 = (n: number) => `${n.toFixed(1)}×`;
+    const GROUP_COLOR: Record<string, string> = { savings: '#58B985', growth: '#7FA9DA' };
+    const OTHER_COLORS = ['#A99BE3', '#E8B36A', '#9AA4AF'];
+    const colorOf = (id: string, i: number) => GROUP_COLOR[id] ?? OTHER_COLORS[i % OTHER_COLORS.length];
+    const GROUP_WHAT: Record<string, string> = {
+      savings: 'Lower costs you’ll see in your P&L, and costs that never happen. The most certain.',
+      growth: 'Revenue from the residents you have and the ones Teton helps you win. You can track it in billing and census.',
+    };
+    const costLeft = grossSel > 0 ? Math.min(100, (tetonAnnual / grossSel) * 100) : 0;
+    const coversOnSavings = stress.savingsOnly >= 1;
+    const MEASURES: Array<[string, string]> = [
+      ['Falls and ER transfers', 'Falls per month over the last 12 months, and how many led to an ER transfer.'],
+      ['Move-outs after a fall', 'Move-outs in the last 12 months that followed a fall or hospital stay.'],
+      ['Occupancy and rate', 'Current occupancy and the average monthly rate per apartment.'],
+      ['Length of stay', 'Average length of stay, so any change can be valued in resident-months.'],
+      ['Night staffing', 'Night shift headcount, and annual agency and overtime spend.'],
+      ['Level-of-care changes', 'Residents whose care level rose last year, and the average rate change.'],
+    ];
+    const STEPS: Array<[string, string, string]> = [
+      ['Weeks 1–4', 'Baseline', 'Twelve months of history gathered for the six measures, from your incident, census and payroll records.'],
+      ['Go-live', 'Teton active', 'Sensors live in every apartment in scope. Falls and response times are recorded from the first day.'],
+      ['After go-live', 'Results against baseline', 'The same six measures, compared with your own starting point.'],
+    ];
+    defs.success = (no) => (
+      <Page key="success" no={no} crumb={<T k="bc.cr.ms.crumb" d="Measuring success" />}>
+        <p className="bc-eyebrow"><T k="bc.cr.ms.eyebrow" d="Measuring success" /></p>
+        <h1 className="bc-h1">{coversOnSavings ? <T k="bc.cr.ms.title" d="Teton pays for itself on cost savings alone" /> : <T k="bc.cr.ms.title2" d="Where the return comes from" />}</h1>
+        <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.ms.lede" d="The return, sorted by how certain it is: costs you stop paying or never have to, then revenue that grows as your teams act on what Teton shows them." /></p>
+        <Blocks page="success">
+          <B id="ladder" label="Return by ROI type">
+            <div className="bc-cr-ladder" style={{ ['--n' as string]: Math.min(3, Math.max(1, groups.length)) }}>
+              {groups.map((g, i) => (
+                <div key={g.id} className="bc-card bc-cr-rung" data-g={g.id}>
+                  <span className="bc-cr-tag"><T k={`bc.cr.ms.g.${g.id}`} d={`${i + 1} · ${g.title}`} /></span>
+                  <b><CallOut k={`cr.ms.g.${g.id}`}>{usd(g.total)}</CallOut></b>
+                  {g.types.length > 0 && <div className="bc-cr-types">{g.types.map((t) => <span key={t}>{t}</span>)}</div>}
+                  <p className="bc-cr-what"><T k={`bc.cr.ms.g.${g.id}.what`} d={GROUP_WHAT[g.id] ?? ''} /></p>
+                  <ul>
+                    {g.items.map((it) => (
+                      <li key={it.comp}><T k={`bc.${it.key}.label`} d={it.label} /><b>{usd(it.value)}</b></li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
+            </div>
+            <div className="bc-cr-bar" aria-hidden="true">
+              {groups.map((g, i) => <span key={g.id} style={{ width: `${grossSel > 0 ? (g.total / grossSel) * 100 : 0}%`, background: colorOf(g.id, i) }} />)}
+              <i className="bc-cr-cost" style={{ left: `${costLeft}%` }} />
+            </div>
+            <div className="bc-cr-barlbl">
+              <span>$0</span>
+              <span style={{ marginLeft: `max(0px, calc(${costLeft}% - 90px))` }}>▲ <T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /></span>
+              <span><T k="bc.cr.ms.totalLbl" d="{total} a year" v={{ total: usd(grossSel) }} /></span>
+            </div>
+          </B>
+          <B id="measure" label="What and how we measure">
+            <div className="bc-cr-two">
+              <div>
+                <p className="bc-eyebrow bc-gray"><T k="bc.cr.ms.what" d="What we measure" /></p>
+                <div className="bc-cr-measure">
+                  {MEASURES.map(([t, s], i) => (
+                    <div key={i} className="bc-card bc-cr-m">
+                      <i>{String(i + 1).padStart(2, '0')}</i>
+                      <div><b><T k={`bc.cr.ms.m${i + 1}`} d={t} /></b><span><T k={`bc.cr.ms.m${i + 1}.sub`} d={s} /></span></div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <p className="bc-eyebrow bc-gray"><T k="bc.cr.ms.how" d="How we measure" /></p>
+                <div className="bc-cr-how">
+                  {STEPS.map(([w, t, s], i) => (
+                    <div key={i} className="bc-cr-step">
+                      <em><T k={`bc.cr.ms.s${i + 1}.when`} d={w} /></em>
+                      <b><T k={`bc.cr.ms.s${i + 1}`} d={t} /></b>
+                      <span><T k={`bc.cr.ms.s${i + 1}.sub`} d={s} /></span>
+                    </div>
+                  ))}
+                  <p className="bc-cr-fine"><T k="bc.cr.ms.fine" d="Until the baseline is in hand, the return rests on case-study averages and published benchmarks, each replaced by your own figure once collected." /></p>
+                </div>
+              </div>
+            </div>
+          </B>
+        </Blocks>
+      </Page>
+    );
+
+    // What if: the ROI sensitivity table. Removed rows (RTbody) and cases (bcSensHide) drop out of the totals and the average.
+    const SENS = 'sens';
+    const sensHidden = new Set(layout.bcSensHide ?? []);
+    const sensCases = CRED_CASES.filter((c) => !sensHidden.has(c));
+    const rowKey = (k: string) => `${SENS}.${k.replace(/[^a-z0-9_.-]+/gi, '_').replace(/^[_.-]+/, '').slice(0, 50)}`.slice(0, 80);
+    const sensRows = crRows.filter((r) => !((layout.hiddenRows ?? {})[rowKey(r.key)] != null));
+    const sens = sensitivity(sensRows, sensCases, tetonAnnual);
+    const COL_NAME: Record<string, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Under Perform' };
+    const selCls = (c: string) => `bc-cr-c${c === selCase ? ' bc-cr-sel' : ''}`;
+    const hideCase = (c: (typeof CRED_CASES)[number]) => setLayout((l) => ({ ...l, bcSensHide: [...(l.bcSensHide ?? []).filter((x) => x !== c), c] }));
+    const showCase = (c: (typeof CRED_CASES)[number]) =>
+      setLayout((l) => {
+        const h = (l.bcSensHide ?? []).filter((x) => x !== c);
+        return { ...l, bcSensHide: h.length ? h : undefined };
+      });
+    defs.whatif = (no) => (
+      <Page key="whatif" no={no} crumb={<T k="bc.cr.wi.crumb" d="What if" />}>
+        <p className="bc-eyebrow"><T k="bc.cr.wi.eyebrow" d="What if" /></p>
+        <h1 className="bc-h1"><T k="bc.cr.wi.title" d="Planning for “What Happens IF…”" /></h1>
+        <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.wi.lede" d="How much room there is before Teton stops paying for itself, across every case we model." /></p>
+        <Blocks page="whatif">
+          <B id="stress" label="Stress test scenarios">
+            <p className="bc-eyebrow bc-gray"><T k="bc.cr.wi.stress" d="Stress test scenarios (1.0× is break even)" /></p>
+            <div className="bc-cr-stress">
+              <div className="bc-card bc-cr-be">
+                <span className="bc-crumb"><T k="bc.cr.wi.be" d="To break even" /></span>
+                <b><CallOut k="cr.wi.be">{pct0(stress.breakevenShare)}</CallOut></b>
+                <span><T k="bc.cr.wi.be.sub" d="of Teton’s projected value needs to be delivered." /></span>
+              </div>
+              <div className="bc-card bc-cr-s"><b><CallOut k="cr.wi.s1">{x1(stress.savingsOnly)}</CallOut></b><span><T k="bc.cr.wi.s1" d="return if Teton only generates cost savings and avoidance" /></span></div>
+              <div className="bc-card bc-cr-s"><b><CallOut k="cr.wi.s2">{x1(stress.noStaffing)}</CallOut></b><span><T k="bc.cr.wi.s2" d="return if night staffing isn’t impacted at all" /></span></div>
+              <div className="bc-card bc-cr-s"><b><CallOut k="cr.wi.s3">{x1(stress.half)}</CallOut></b><span><T k="bc.cr.wi.s3" d="return if every source of value is cut in half" /></span></div>
+              <div className="bc-card bc-cr-s"><b><CallOut k="cr.wi.s4">{x1(stress.under)}</CallOut></b><span><T k="bc.cr.wi.s4" d="return if Teton underperforms" /></span></div>
+            </div>
+          </B>
+          <B
+            id="sens"
+            label="ROI sensitivity"
+            view={
+              editable && sensHidden.size ? (
+                <>
+                  {CRED_CASES.filter((c) => sensHidden.has(c)).map((c) => (
+                    <button key={c} type="button" className="mx-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:bg-white/15" title={`Put ${CASE_LABEL[c]} back`} onClick={() => showCase(c)}>
+                      + {CASE_LABEL[c]}
+                    </button>
+                  ))}
+                </>
+              ) : null
+            }
+          >
+            <p className="bc-eyebrow bc-gray" style={{ marginTop: 20 }}><T k="bc.cr.wi.sens" d="ROI sensitivity" /></p>
+            <div className="bc-card bc-tbl bc-cr-sens">
+              <RTable lockColumns>
+                <thead>
+                  <tr>
+                    <th><T k="bc.cr.wi.src" d="Source of value" /></th>
+                    {sensCases.map((c) => (
+                      <th key={c} className={selCls(c)}>
+                        {c === selCase && <span className="bc-cr-pill"><T k="bc.cr.wi.selected" d="Selected" /></span>}
+                        <T k={`bc.cr.wi.col.${c}`} d={COL_NAME[c]} />
+                        {editable && sensCases.length > 1 && (
+                          <button type="button" data-edit-ui className="no-print bc-cr-x" onClick={() => hideCase(c)} aria-label={`Take ${CASE_LABEL[c]} out`} title={`Take ${CASE_LABEL[c]} out`}>✕</button>
+                        )}
+                      </th>
+                    ))}
+                    <th className="bc-cr-c bc-cr-avg"><T k="bc.cr.wi.avg" d="Average" /></th>
+                  </tr>
+                </thead>
+                <RTbody id={SENS} name="ROI sensitivity">
+                  {crRows.map((r) => (
+                    <tr key={r.key}>
+                      <td className="bc-m"><T k={`bc.${r.key}.label`} d={r.label} /></td>
+                      {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(r.v[c])}</td>)}
+                      <td className="bc-cr-c bc-cr-avg">{usd(sens.avgRow(r))}</td>
+                    </tr>
+                  ))}
+                  <tr className="bc-tot" data-fixed>
+                    <td className="bc-m"><T k="bc.roi.gross" d="Gross Annual Benefit" /></td>
+                    {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).gross)}</td>)}
+                    <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.gross)}</td>
+                  </tr>
+                  <tr className="bc-cr-costrow" data-fixed>
+                    <td className="bc-m">
+                      <T k="bc.roi.cost" d="Cost of Teton" />
+                      <small>
+                        <T
+                          k={capexShown ? 'bc.cr.wi.costNote.capex' : 'bc.cr.wi.costNote.opex'}
+                          d={capexShown ? '{years}-yr ownership ÷ {years}' : 'Subscription once every community is live'}
+                          v={{ years: String(capex.ownershipMonths / 12) }}
+                        />
+                      </small>
+                    </td>
+                    {sensCases.map((c) => <td key={c} className={selCls(c)}>−{usd(tetonAnnual)}</td>)}
+                    <td className="bc-cr-c bc-cr-avg">−{usd(tetonAnnual)}</td>
+                  </tr>
+                  <tr className="bc-tot" data-fixed>
+                    <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>
+                    {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).net)}</td>)}
+                    <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.net)}</td>
+                  </tr>
+                  <tr className="bc-cr-roc" data-fixed>
+                    <td className="bc-m"><T k="bc.cr.wi.roc" d="Return on cost" /></td>
+                    {sensCases.map((c) => (
+                      <td key={c} className={selCls(c)}><b>{x1(sens.col(c).multiple)}</b><small>{pct0(sens.col(c).pct)}</small></td>
+                    ))}
+                    <td className="bc-cr-c bc-cr-avg"><b>{x1(sens.avg.multiple)}</b><small>{pct0(sens.avg.pct)}</small></td>
+                  </tr>
+                </RTbody>
+              </RTable>
+            </div>
+            <p className="bc-cr-note"><T k="bc.cr.wi.note" d="Return on cost is the net annual benefit ÷ the annual cost of Teton. Average is the mean of the cases shown." /></p>
+          </B>
+        </Blocks>
+      </Page>
+    );
+
+    // Staff & resident impact: the Sagora case study (published by Teton), all wording editable.
+    const TOOK: Array<[string, string, string, string]> = [
+      ['Community', 'Met staff where they already work', 'Teton’s team kept coming back on-site to see how caregivers work, then set up alerts and training to fit. Staff stuck with it because it made their day easier.', '#8E7FD8'],
+      ['Operator', 'Steered the rollout, and got into the weeds', 'The corporate team set the priorities and got into the detail with Teton rather than hand it off. That steering is a large part of why the results held.', 'var(--bc-coral)'],
+      ['Capital partner', 'A case an asset manager can underwrite', '$430K a year per community, built from a real community’s own numbers. A figure an owner or REIT can take to an investment committee.', '#23794A'],
+    ];
+    defs.impact = (no) => (
+      <Page key="impact" no={no} crumb={<T k="bc.cr.si.crumb" d="Staff & resident impact" />}>
+        <p className="bc-eyebrow"><T k="bc.cr.si.eyebrow" d="Staff & resident impact" /></p>
+        <h1 className="bc-h1"><T k="bc.cr.si.title" d="Fewer falls, faster help, more time with residents." /></h1>
+        <p className="bc-lede bc-cr-quote" style={{ marginTop: 10 }}><T k="bc.cr.si.quote" d="“Residents are safer and healthier, staff have more time for them, and the numbers hold up. That is what good technology looks like in senior living.”" /></p>
+        <p className="bc-cr-attr"><T k="bc.cr.si.attr" d="— Sagora Senior Living, Bristol Park at Cleburne" /></p>
+        <Blocks page="impact">
+          <B id="stats" label="Case study results">
+            <div className="bc-cr-grid">
+              <div className="bc-cr-coral">
+                <div><span className="bc-cr-k"><T k="bc.cr.si.c1.k" d="Fall rate" /></span><b><T k="bc.cr.si.c1" d="76%" /></b><span className="bc-cr-d"><T k="bc.cr.si.c1.d" d="reduction, held more than 70% below baseline in every one of the six months." /></span></div>
+                <div><span className="bc-cr-k"><T k="bc.cr.si.c2.k" d="Fall response" /></span><b><T k="bc.cr.si.c2" d="~2 min" /></b><span className="bc-cr-d"><T k="bc.cr.si.c2.d" d="average time until a caregiver arrives." /></span></div>
+                <div><span className="bc-cr-k"><T k="bc.cr.si.c3.k" d="Within 5 minutes" /></span><b><T k="bc.cr.si.c3" d="91%" /></b><span className="bc-cr-d"><T k="bc.cr.si.c3.d" d="of falls now reached in under five minutes." /></span></div>
+              </div>
+              <div className="bc-cr-lav">
+                <div><span className="bc-cr-k"><T k="bc.cr.si.l1.k" d="Visits / resident / day" /></span><b><T k="bc.cr.si.l1" d="19 → 14" /></b><span className="bc-cr-d"><T k="bc.cr.si.l1.d" d="26% fewer routine interruptions." /></span></div>
+                <div><span className="bc-cr-k"><T k="bc.cr.si.l2.k" d="Minutes / visit" /></span><b><T k="bc.cr.si.l2" d="2.1 → 3.3" /></b><span className="bc-cr-d"><T k="bc.cr.si.l2.d" d="Each visit runs 57% longer." /></span></div>
+                <div><span className="bc-cr-k"><T k="bc.cr.si.l3.k" d="Direct care time" /></span><b><T k="bc.cr.si.l3" d="+17%" /></b><span className="bc-cr-d"><T k="bc.cr.si.l3.d" d="more time with each resident, same staffing." /></span></div>
+                <div><span className="bc-cr-k"><T k="bc.cr.si.l4.k" d="Time reclaimed" /></span><b><T k="bc.cr.si.l4" d="10 min" /></b><span className="bc-cr-d"><T k="bc.cr.si.l4.d" d="per resident per day from hallway trips.*" /></span></div>
+              </div>
+              <div className="bc-cr-green">
+                <div><b><T k="bc.cr.si.g1" d="79%" /></b><div><span className="bc-cr-k"><T k="bc.cr.si.g1.k" d="Staff-assisted recovery" /></span><span className="bc-cr-d"><T k="bc.cr.si.g1.d" d="of falls now end with a caregiver helping the resident up, up from 32%. Silent falls are no longer silent." /></span></div></div>
+                <div><b><T k="bc.cr.si.g2" d="83%" /></b><div><span className="bc-cr-k"><T k="bc.cr.si.g2.k" d="Less as-needed medication" /></span><span className="bc-cr-d"><T k="bc.cr.si.g2.d" d="for one resident, after sleep data showed the team what was behind their poor sleep." /></span></div></div>
+              </div>
+            </div>
+          </B>
+          <B id="took" label="What it took">
+            <p className="bc-eyebrow" style={{ marginTop: 18, marginBottom: 6 }}><T k="bc.cr.si.took" d="What it took" /></p>
+            <p className="bc-cr-took-lede"><T k="bc.cr.si.took.lede" d="The technology on its own wouldn’t have done this. It worked because people at every level got behind it: the caregivers on the floor, the leaders setting direction, and the partners who own the buildings." /></p>
+            <div className="bc-cr-took">
+              {TOOK.map(([who, t, p, color], i) => (
+                <div key={i} className="bc-card">
+                  <em style={{ color }}>{String(i + 1).padStart(2, '0')}</em>
+                  <span className="bc-cr-who" style={{ color }}><T k={`bc.cr.si.t${i + 1}.who`} d={who} /></span>
+                  <b><T k={`bc.cr.si.t${i + 1}`} d={t} /></b>
+                  <p><T k={`bc.cr.si.t${i + 1}.p`} d={p} /></p>
+                </div>
+              ))}
+            </div>
+          </B>
+          <B id="fine" label="Source note">
+            <p className="bc-cr-small"><T k="bc.cr.si.fine" d="The outcomes on this page come from the Teton case study performed at Sagora Senior Living, Bristol Park at Cleburne (Cleburne, Texas; assisted living and memory care; six months of use). Results at your communities will be measured against your own baseline. *Estimated from about five fewer visits per resident each day, at two minutes of transit saved per visit." /></p>
+          </B>
+        </Blocks>
+      </Page>
+    );
+  }
+
   // ---------- Year 1 and cash flow ----------
   {
     const basis = capexShown ? (
@@ -5277,11 +5555,83 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     }
   }
 
+  // The communities the scope picker lists (only when the deal's plans are loaded, i.e. the rep's view).
+  const scopeInfo = scopeData ? { communities: draft.communities.map((c) => ({ id: c.id, name: c.name || 'Community', cares: communityDevices(c, ecallDeal).cares.join(', ') })), approved: !!scopeStamp } : null;
+  // ---------- Scope pages (+ Add → Floor plans & scope): community summaries, all communities, floor plan pages ----------
+  const scopeTitles: Record<string, string> = {};
+  {
+    const names = deviceNames(draft.commercial.ecall === 'none' ? 'ble' : draft.commercial.ecall);
+    const devNames = { wear: cn(inov ? SKU.ecallInoPendant : SKU.ecallBleWearable, names.wear), wall: cn(wallSku, names.wall) };
+    const notesOn = layout.bcScopeNotes !== 'off';
+    const plans = scopeData?.plans ?? [];
+    const stamp = scopeStamp ? { approvedAt: scopeStamp.approvedAt } : null;
+    const crumb = <T k="bc.sc.crumb" d="Scope" />;
+    for (const id of bcPagesOf(layout)) {
+      const sp = parseScopePage(id);
+      if (!sp) continue;
+      if (sp.kind === 'all') {
+        const list = draft.communities.map((c) => communityDevices(c, ecallDeal)).filter((d) => d.rows.length || d.areas);
+        const total = sumDevices(list);
+        scopeTitles[id] = 'Scope summary · all communities';
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={crumb}>
+            <AllScopeBody list={list} total={total} names={devNames} stamp={stamp} approved={!!stamp} />
+          </Page>
+        );
+      } else if (sp.kind === 'sum') {
+        const c = draft.communities.find((x) => scopeKey(x.id) === sp.key);
+        if (!c) continue;
+        const own = plans.filter((p) => p.communityId === c.id);
+        const notes = notesOn ? (scopeData?.notes ?? []).filter((x) => own.some((p) => p.id === x.planId)) : null;
+        const d = communityDevices(c, ecallDeal);
+        scopeTitles[id] = `${d.name} · scope summary`;
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={crumb}>
+            <CommunityScopeBody d={d} plans={own} notes={notes} names={devNames} stamp={stamp} />
+          </Page>
+        );
+      } else {
+        const plan = plans.find((p) => p.id === sp.planId);
+        const c = plan && draft.communities.find((x) => x.id === plan.communityId);
+        // A plan deleted since (or not in this version's communities): the page drops out.
+        if (!plan || !c || !scopeData) continue;
+        const p = productsOf(c);
+        const products = (ecallDeal ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...v, ecall: false }]))) as CareProducts;
+        const title = `${c.name || 'Community'} · ${plan.name.replace(/\.[a-z0-9]+$/i, '')}${sp.page > 1 ? ` · page ${sp.page}` : ''}`;
+        scopeTitles[id] = title;
+        const args = {
+          url: scopeData.fileUrl(plan.id),
+          mime: plan.mime,
+          planId: plan.id,
+          planName: plan.name.replace(/\.[a-z0-9]+$/i, ''),
+          communityName: c.name || 'Community',
+          types: normalizeRoomTypes(c.roomTypes),
+          allowancePct: normalizeAllowance(c.sensorAllowancePct),
+          notes: notesOn ? (scopeData.notes.filter((x) => x.planId === plan.id) as unknown as PlanNote[]) : [],
+          products,
+          areas: normalizeCommonAreas(c.commonAreas),
+          devices: ecallDeal && (['il', 'al', 'mc', 'snf'] as const).some((k) => products[k].ecall) ? 'devices' : null,
+          stamp: stamp ? { approvedAt: stamp.approvedAt, approvedBy: '' } : null,
+          stampProspect: true,
+          onlyPage: sp.page,
+        };
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={<>{crumb} · {c.name || 'Community'}</>}>
+            <PlanPageBody args={args} title={title} />
+          </Page>
+        );
+      }
+    }
+  }
+
   // E-Call only has no ROI benefits: the return, four cases and cash flow pages are off unless the rep adds them back.
   if ((mixInfo?.mix ?? scopeMode) === 'ecall' && !layout.bcEcRoi) {
     delete defs.roi;
     delete defs.summary;
     delete defs.cashflow;
+    delete defs.success;
+    delete defs.whatif;
+    delete defs.impact;
   }
   // Just one page (for a page showing another mix).
   if (only) return defs[only] ? <>{defs[only](onlyNo ?? 1)}</> : null;
@@ -5297,6 +5647,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const registry = buildRegistry(defs, custom);
   return (
     <BcRegistryContext.Provider value={registry}>
+    <ScopeTitlesCtx.Provider value={scopeTitles}>
     <InspectorProvider enabled={editable}>
     <article id="proposal" className="bc-doc" data-format="businessCase" data-insp={editable ? '' : undefined}>
       {/* Each sheet is a full Letter page with its own margins. Setting the document's page (rather than a named page)
@@ -5326,8 +5677,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       })}
       <AddPageZone at={null} />
     </article>
-    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} />
+    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} scope={scopeInfo} />
     </InspectorProvider>
+    </ScopeTitlesCtx.Provider>
     </BcRegistryContext.Provider>
   );
 }

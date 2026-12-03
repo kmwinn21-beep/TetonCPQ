@@ -8,6 +8,7 @@ import { normalizeTerms, termsChanges } from './terms';
 import { resourcesChanges } from './resources';
 import { BED_KEYS, bedsOf, productsOf, type DraftCommunity, type QuoteDraft } from './draft';
 import { lineupOf, sameLineup } from '@/lib/pricing/lineup';
+import { roiTagChanges } from './roiTags';
 
 export type Fmt = 'usd' | 'pct' | 'num' | 'bool' | 'text' | 'mult' | 'products';
 
@@ -129,14 +130,14 @@ const FIELDS: Record<string, Field> = {
 const GROUP: Record<string, string> = {
   commercial: 'Pricing',
   presentation: 'Pricing',
-  schedule: 'ROI Timeline / Ramp',
+  schedule: 'ROI Setup',
   implementation: 'Implementation',
   implementationPlan: 'Implementation',
   client: 'Client assumptions',
   cfo: 'CFO inputs',
   valuation: 'Valuation',
-  components: 'ROI Case Setup',
-  roiCase: 'ROI Case Setup',
+  components: 'ROI Setup',
+  roiCase: 'ROI Setup',
   customizeCaseMetrics: 'Improvement metrics',
   caseMetrics: 'Improvement metrics',
   monthsUntilCocNoticed: 'Valuation',
@@ -234,8 +235,10 @@ const METRIC_LABEL: Record<string, string> = {
 export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
   const changes: Change[] = [];
   // (Proposal names are a saved version's snapshot of the price book, not an input: never a change.)
-  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, ...ra } = before;
-  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, names: _nmb, ...rb } = after;
+  const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, roiTags: rta, roiCustom: _rca, ...ra } = before;
+  const { communities: cb, implementationPlan: pb, terms: _tb, nextSteps: _nb, resources: xb, lineup: llb, names: _nmb, roiTags: rtb, roiCustom: _rcb, ...rb } = after;
+  // ROI component tags: one line per component and field (deal-only options alone aren't a change).
+  for (const c of roiTagChanges(rta, rtb)) changes.push({ group: 'ROI Setup', ...c });
 
   // The core products line-up: one line (its version in the price book), not every item in it.
   const la0 = lineupOf({ lineup: lla });
@@ -320,7 +323,7 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
   if (JSON.stringify(normalizeTerms(_na, 'nextSteps')) !== JSON.stringify(normalizeTerms(_nb, 'nextSteps')))
     for (const c of termsChanges(before, after, 'nextSteps')) changes.push({ group: 'Terms / Notes', label: 'Next steps', from: '', to: c });
   for (const c of resourcesChanges(xa, xb, pb)) changes.push({ group: 'Resource allocation', label: 'Estimated resource allocation', from: '', to: c });
-  const order = ['Deal', 'Pricing', 'Communities', 'Implementation', 'Resource allocation', 'Terms / Notes', 'ROI Case Setup', 'ROI Timeline / Ramp', 'Improvement metrics', 'Client assumptions', 'CFO inputs', 'Valuation', 'Other'];
+  const order = ['Deal', 'Pricing', 'Communities', 'Implementation', 'Resource allocation', 'Terms / Notes', 'ROI Setup', 'ROI Assumptions', 'Improvement metrics', 'Client assumptions', 'CFO inputs', 'Valuation', 'Other'];
   return changes.sort((x, y) => order.indexOf(x.group) - order.indexOf(y.group));
 }
 

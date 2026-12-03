@@ -3,9 +3,10 @@
  * projected close date. One set per deal (not per version), kept with the deal.
  */
 import type { Client } from '@libsql/client';
+import { getList } from './types';
 
-export const GEOGRAPHIES = ['UK', 'US', 'CH', 'DK', 'Other'] as const;
-export type Geography = (typeof GEOGRAPHIES)[number];
+/** A geography's key (Settings → Types → Geographies). "Other" asks for the name. */
+export type Geography = string;
 
 export interface Signatory {
   first: string;
@@ -41,7 +42,7 @@ export const emptyDetails = (today = new Date()): DealDetails => ({ legalEntity:
 /** Clean details; throws a 400 with a plain message when something required is missing or wrong. */
 export function cleanDetails(v: unknown): DealDetails {
   const r = (v && typeof v === 'object' ? v : {}) as Partial<DealDetails>;
-  const geography = (GEOGRAPHIES as readonly string[]).includes(String(r.geography)) ? (r.geography as Geography) : '';
+  const geography = /^[A-Za-z][A-Za-z0-9-]{0,40}$/.test(String(r.geography ?? '')) ? String(r.geography) : '';
   const out: DealDetails = {
     legalEntity: text(r.legalEntity, 200),
     geography,
@@ -72,6 +73,12 @@ export async function getDealDetails(db: Client, dealId: number): Promise<DealDe
 
 export async function saveDealDetails(db: Client, dealId: number, v: unknown): Promise<DealDetails> {
   const d = { ...cleanDetails(v), updatedAt: new Date().toISOString() };
+  if (d.geography) {
+    // One of the active geographies, or the one the deal already has (even if retired since).
+    const geos = await getList(db, 'geographies');
+    const was = (await getDealDetails(db, dealId))?.geography;
+    if (!geos.some((o) => o.key === d.geography && (o.active || o.key === was))) throw httpError('Pick a geography from the list');
+  }
   await db.execute({ sql: "UPDATE deals SET details = ?, updated_at = datetime('now') WHERE id = ?", args: [JSON.stringify(d), dealId] });
   return d;
 }

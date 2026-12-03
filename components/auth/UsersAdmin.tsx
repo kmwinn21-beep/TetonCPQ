@@ -32,7 +32,7 @@ export function UsersAdmin({ initial, meId, roles }: { initial: User[]; meId: nu
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-semibold">Users</h1>
         <p className="text-sm text-teton-ui-gray">Add the team, set roles, and switch people off when they leave. Share the starting password with them directly; they can change it under their account.</p>

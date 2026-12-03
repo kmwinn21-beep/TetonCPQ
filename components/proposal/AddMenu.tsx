@@ -17,6 +17,10 @@ import { addCopy, copyBlockId, hasCopy, newCopyKey } from '@/lib/proposal/bcCopi
 import { addList, listBlockId, newListKey } from '@/lib/proposal/bcLists';
 import { addElem, elemBlockId, ELEM_KINDS, ELEM_NAMES, MAX_ELEMS_PER_PAGE, newElemKey } from '@/lib/proposal/elems';
 import type { ProposalLayout } from '@/lib/proposal/layout';
+import { ScopePicker, usePlanPageCounts, withScopePages, type ScopeInfo } from './ScopePicker';
+import { useScopeData } from './ScopeData';
+import { bcPagesOf } from '@/lib/proposal/bcPages';
+import { scopePageOrder, scopePlanId, scopeSumId, SCOPE_ALL } from '@/lib/proposal/scopePages';
 
 /** The page "here" is: the one selected in the options panel, else the one in the middle of the screen. */
 function pageHere(selected: string | null | undefined): string | null {
@@ -77,6 +81,7 @@ export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcE
 const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip: string; icon: string; tone: string }> = [
   { key: 'onepager', title: 'One pagers', note: 'budgetary quotes', chip: 'One pagers', icon: '$', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'page', title: 'Pages', chip: 'Pages', icon: '▤', tone: 'bg-[#EEF5FE] text-[#1F5FB5]' },
+  { key: 'scope', title: 'Floor plans & scope', chip: 'Floor plans & scope', icon: '⌗', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
   { key: 'section', title: 'Sections', chip: 'Sections', icon: '▦', tone: 'bg-[#EEF8F1] text-[#1F6B3A]' },
   { key: 'blank', title: 'Blank elements', note: 'your own cards, tables, boxes', chip: 'Blank', icon: '▢', tone: 'bg-[#FFF4D6] text-[#8A5A00]' },
   { key: 'copy', title: 'Sections from other pages', chip: 'From other pages', icon: '⧉', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
@@ -87,19 +92,54 @@ const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip:
 
 const esc = (s: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s);
 
-export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: boolean; ecallOnly: boolean; onePagers: OnePagerInfo | null }) {
+/**
+ * Floor plans & scope: the picker, the all-communities summary, and everything for one community (its summary and
+ * every page of its plans), while some of it is still out.
+ */
+function scopeAddables(info: ScopeInfo | null, plans: Array<{ id: number; communityId: string; name: string; mime: string }>, counts: Record<number, number>, pages: string[]): Addable[] {
+  if (!info || !info.communities.length) return [];
+  const order = scopePageOrder(info.communities, plans, counts);
+  const planPages = order.filter((id) => id.startsWith('sc-plan-')).length;
+  const out: Addable[] = [
+    {
+      key: 'scope-pick',
+      group: 'scope',
+      opens: true,
+      name: 'Choose scope pages…',
+      sub: `${info.communities.length} communit${info.communities.length === 1 ? 'y' : 'ies'} · ${planPages} floor plan page${planPages === 1 ? '' : 's'} · ${info.communities.length + 1} summaries`,
+      add: (l) => l,
+      go: {},
+    },
+  ];
+  if (!pages.includes(SCOPE_ALL)) out.push({ key: 'scope-all', group: 'scope', name: 'All communities summary', sub: 'One page · adds it straight away', add: (l) => ({ ...l, bcPages: withScopePages(bcPagesOf(l), [SCOPE_ALL], order) }), go: { page: SCOPE_ALL } });
+  for (const c of info.communities) {
+    const own = plans.filter((p) => p.communityId === c.id);
+    const ids = [scopeSumId(c.id), ...own.flatMap((p) => Array.from({ length: counts[p.id] ?? 1 }, (_, i) => scopePlanId(p.id, i + 1)))];
+    if (ids.every((id) => pages.includes(id))) continue;
+    const n = ids.length - 1;
+    out.push({ key: `scope-c-${c.id}`, group: 'scope', name: `Everything for ${c.name}`, sub: `Summary${n ? ` + ${n} floor plan page${n === 1 ? '' : 's'}` : ''}`, add: (l) => ({ ...l, bcPages: withScopePages(bcPagesOf(l), ids, order) }), go: { page: ids.find((id) => !pages.includes(id)) } });
+  }
+  return out;
+}
+
+export function AddMenu({ bothPricing, ecallOnly, onePagers, scope = null }: { bothPricing: boolean; ecallOnly: boolean; onePagers: OnePagerInfo | null; /** The deal's communities, for the scope pages. */ scope?: ScopeInfo | null }) {
   const { editable, setLayout } = useProposalText();
   const insp = useInspector();
-  const base = useAddables({ bothPricing, ecallOnly, onePagers });
+  const own = useAddables({ bothPricing, ecallOnly, onePagers });
   const { layout } = useProposalText();
+  const scopeData = useScopeData();
+  const [picker, setPicker] = useState(false);
   const reg = useBcRegistry();
   // Where "Sections from other pages" go: picked when the menu opens.
   const [here, setHere] = useState<string | null>(null);
   const copies = useMemo(() => (reg && here ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
   const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
   const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here) : []), [reg, here, layout]);
-  const items = useMemo(() => [...base, ...blanks, ...texts, ...copies], [base, blanks, texts, copies]);
   const [open, setOpen] = useState(false);
+  const plans = useMemo(() => scopeData?.plans ?? [], [scopeData]);
+  const pageCounts = usePlanPageCounts(plans, scopeData?.fileUrl ?? null, open);
+  const scoped = useMemo(() => (editable ? scopeAddables(scope, plans, pageCounts, bcPagesOf(layout)) : []), [editable, scope, plans, pageCounts, layout]);
+  const items = useMemo(() => [...own, ...scoped, ...blanks, ...texts, ...copies], [own, scoped, blanks, texts, copies]);
   const [closing, setClosing] = useState(false);
   const [q, setQ] = useState('');
   const [chip, setChip] = useState<Addable['group'] | 'all'>('all');
@@ -134,6 +174,11 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
 
   // Add it, then go to it on the page and select it.
   const add = (it: Addable) => {
+    if (it.opens) {
+      close();
+      setPicker(true);
+      return;
+    }
     setLayout(it.add);
     close();
     setTimeout(() => {
@@ -167,6 +212,7 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
   const isOpen = open && !closing;
   return (
     <div ref={root} data-edit-ui className="no-print bc-addmenu" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {scope && <ScopePicker open={picker} onClose={() => setPicker(false)} info={scope} />}
       {open && (
         <div
           role="dialog"
@@ -219,8 +265,8 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
                             <b className="block truncate text-[12.5px] font-semibold">{it.name}</b>
                             {it.sub && <small className="block truncate text-[11px] text-teton-ui-gray" title={it.sub}>{it.sub}</small>}
                           </span>
-                          <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`Add ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
-                            {it.group === 'copy' ? '+ Add here' : '+ Add'}
+                          <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
+                            {it.opens ? 'Open ›' : it.group === 'copy' ? '+ Add here' : '+ Add'}
                           </button>
                         </li>
                       ))}
@@ -246,7 +292,7 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers }: { bothPricing: bo
       >
         <span className={`w-6 h-6 rounded-full bg-white text-teton-ink grid place-items-center text-[17px] leading-none transition-transform duration-200 motion-reduce:transition-none ${isOpen ? 'rotate-45' : ''}`} aria-hidden="true">+</span>
         Add
-        {base.length > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#3F8CEA] text-[11px] font-bold grid place-items-center">{base.length}</span>}
+        {own.length > 0 && <span className="min-w-[20px] h-5 px-1.5 rounded-full bg-[#3F8CEA] text-[11px] font-bold grid place-items-center">{own.length}</span>}
       </button>
     </div>
   );

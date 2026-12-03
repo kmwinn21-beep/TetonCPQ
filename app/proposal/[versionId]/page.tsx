@@ -15,6 +15,8 @@ import { ProposalTextProvider } from '@/components/proposal/EditableText';
 import { ValueLabelsProvider } from '@/components/proposal/ProposalSections';
 import { FloorPlanStatusProvider } from '@/components/proposal/FloorPlanStatus';
 import { listFloorPlans } from '@/lib/data/floorPlans';
+import { scopePageData } from '@/lib/data/scopePageData';
+import { ScopeDataProvider } from '@/components/proposal/ScopeData';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,7 +43,9 @@ async function load(raw: string) {
   const planIds = Array.from(new Set((await listFloorPlans(db, v.quoteId)).map((f) => f.communityId)));
   const deal = (await db.execute({ sql: 'SELECT deal_id FROM quotes WHERE id = ?', args: [v.quoteId] })).rows[0];
   const scopeStamp = deal ? await stampForDraft(db, Number(deal.deal_id), v.inputs) : null;
-  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp };
+  // Floor plans and their notes for scope pages (every plan: the picker lists them all).
+  const scopeData = await scopePageData(db, v.quoteId, custom.layout, false);
+  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData };
 }
 
 export async function generateMetadata({ params }: { params: { versionId: string } }): Promise<Metadata> {
@@ -56,7 +60,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
   if (!d) notFound();
   // Edit Deliverables: wording and layout; Edit Inputs: figures open their inputs.
   const access = await accessForVersion(await getDb(), d.id, user);
-  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp } = d;
+  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData } = d;
   return (
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white">
       {/* Wording and layout are editable on screen; figures come from the saved version, or a preview of input changes. */}
@@ -64,6 +68,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
         <ValueLabelsProvider>
           <FloorPlanStatusProvider communityIds={planIds}>
           <ScopeStampProvider value={scopeStamp}>
+          <ScopeDataProvider data={scopeData} quoteId={v.quoteId}>
           <ProposalView
             versionId={id}
             quoteId={v.quoteId}
@@ -83,6 +88,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
             products={products}
             canEditInputs={access.inputs}
           />
+          </ScopeDataProvider>
           </ScopeStampProvider>
           </FloorPlanStatusProvider>
         </ValueLabelsProvider>

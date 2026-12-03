@@ -1425,4 +1425,45 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 56,
+    name: 'roi tag options',
+    sql: [
+      // Custom departments and ROI types saved for everyone (lib/quote/roiTags). Deal-only ones live on the draft.
+      `CREATE TABLE roi_tag_options (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        kind TEXT NOT NULL CHECK (kind IN ('dept', 'type')),
+        name TEXT NOT NULL,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE UNIQUE INDEX roi_tag_options_name ON roi_tag_options (kind, name COLLATE NOCASE)`,
+    ],
+  },
+  {
+    id: 57,
+    name: 'settings types',
+    sql: [
+      // Settings → Types (lib/types/lists): a stored row overrides a built-in option (name, order, details, retired) or
+      // adds one. Options saved from a deal for everyone land here too. Replaces roi_tag_options.
+      `CREATE TABLE type_options (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        list TEXT NOT NULL,
+        key TEXT NOT NULL,
+        name TEXT NOT NULL,
+        position REAL NOT NULL DEFAULT 0,
+        active INTEGER NOT NULL DEFAULT 1,
+        meta_json TEXT NOT NULL DEFAULT '{}',
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (list, key)
+      )`,
+      `INSERT OR IGNORE INTO type_options (list, key, name, position, created_by, created_at)
+        SELECT CASE kind WHEN 'dept' THEN 'departments' ELSE 'roiTypes' END,
+               'c-' || lower(replace(name, ' ', '-')) || '-' || id, name, 100 + id, created_by, created_at
+        FROM roi_tag_options`,
+      `DROP TABLE roi_tag_options`,
+    ],
+  },
 ];

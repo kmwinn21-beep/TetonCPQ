@@ -5,10 +5,10 @@
  */
 import type { Client } from '@libsql/client';
 import type { DealAccess } from './access';
+import { getList } from './types';
 
-export const ARCHIVE_REASONS = ['won', 'lost', 'no_decision', 'duplicate', 'other'] as const;
-export type ArchiveReason = (typeof ARCHIVE_REASONS)[number];
-export const REASON_LABEL: Record<ArchiveReason, string> = { won: 'Won', lost: 'Lost', no_decision: 'No decision', duplicate: 'Duplicate / test', other: 'Other' };
+/** An archive reason's key (Settings → Types → Archive reasons). */
+export type ArchiveReason = string;
 
 export interface ArchiveInfo {
   at: string;
@@ -21,8 +21,8 @@ const forbidden = () => Object.assign(new Error('You don’t have permission to 
 
 export async function archiveDeal(db: Client, a: Pick<DealAccess, 'dealId' | 'canDelete'>, input: { reason?: unknown; note?: unknown }, userId: number): Promise<{ linksOff: number }> {
   if (!a.canDelete) throw forbidden();
-  const reason = String(input.reason ?? '') as ArchiveReason;
-  if (!ARCHIVE_REASONS.includes(reason)) throw new Error('Pick why you’re archiving it');
+  const reason = String(input.reason ?? '');
+  if (!(await getList(db, 'archiveReasons')).some((o) => o.active && o.key === reason)) throw new Error('Pick why you’re archiving it');
   const note = String(input.note ?? '').trim().slice(0, 500) || null;
   const cur = await db.execute({ sql: 'SELECT archived_at FROM deals WHERE id = ?', args: [a.dealId] });
   if (cur.rows[0]?.archived_at) throw new Error('This deal is already archived');

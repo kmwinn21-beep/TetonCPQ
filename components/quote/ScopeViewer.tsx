@@ -15,7 +15,8 @@ import { Counter } from '@/components/form/Counter';
 import { SegGroup } from '@/components/form/SegGroup';
 import { AREA_COLOR, AreaForm, AreaMarker, type AreaFormValue } from './CommonAreasLayer';
 import { describeScope, scopeChanges } from '@/lib/quote/scopeWork';
-import { AREA_ABBR, areaSensors, commonAreaFromPlan, normalizeCommonAreas, type CommonArea, badgeOf, BADGE_COLORS, bedKeyOf, CARE_LABEL, devicesLabel, deviceNames, careLabel, duplicateRoomNumbers, sensorsPerRoom, pendantsPerRoom, wallPerRoom, residentsOf, MAX_RESIDENTS, edgesOf, markEdges, markResidents, markSensors, markOverridden, markSqft, MAX_EDGES, SENSORS_PER_EDGE, type CareProducts, initialsOf, roomTypeKey, nextBadgeColor, normalizeAllowance, type CareType, type RoomMark, type RoomType } from '@/lib/quote/roomTypes';
+import { CareSettingField } from '@/components/types/CareSettingField';
+import { areaAbbr, areaSensors, commonAreaFromPlan, normalizeCommonAreas, type CommonArea, badgeOf, BADGE_COLORS, bedKeyOf, CARE_LABEL, devicesLabel, deviceNames, careLabel, duplicateRoomNumbers, sensorsPerRoom, pendantsPerRoom, wallPerRoom, residentsOf, MAX_RESIDENTS, edgesOf, markEdges, markResidents, markSensors, markOverridden, markSqft, MAX_EDGES, SENSORS_PER_EDGE, type CareProducts, initialsOf, roomTypeKey, nextBadgeColor, normalizeAllowance, type CareType, type RoomMark, type RoomType } from '@/lib/quote/roomTypes';
 import { openPdf } from '@/lib/client/pdf';
 import { NumInput } from '@/components/form/NumInput';
 import { count } from '@/lib/format';
@@ -453,6 +454,7 @@ export function ScopeViewer({
         products,
         areas,
         devices: ecallHere ? devicesLabel(ecallSys).toLowerCase() : null,
+        deviceNames: deviceNames(ecallSys),
         stamp,
         paper,
       });
@@ -2053,17 +2055,16 @@ function TypeForm({
         </div>
         <div>
           <label className={eyebrow} htmlFor="tf-care">Care setting</label>
-          {care === 'custom' ? (
-            <span className="flex items-center gap-1 drawer-in">
-              <input id="tf-care" className="input-field py-1.5 px-1.5 text-xs min-w-0" value={customCare} placeholder="Care type" maxLength={40} autoFocus={!customCare && canAutoFocus()} aria-label="Custom care setting" onChange={(e) => setCustomCare(e.target.value)} />
-              <button type="button" className="text-[11px] text-teton-ui-gray underline flex-shrink-0" title="Choose from the list" onClick={() => setCare('al')}>List</button>
-            </span>
-          ) : (
-            <select id="tf-care" className="input-field py-1.5 text-xs" value={care} onChange={(e) => setCare(e.target.value as CareType)}>
-              {CARES.map((c) => <option key={c} value={c}>{CARE_LABEL[c]}</option>)}
-              <option value="custom">{CARE_LABEL.custom}</option>
-            </select>
-          )}
+          <CareSettingField
+            id="tf-care"
+            care={care}
+            customCare={customCare}
+            dealCustoms={types.filter((x) => x.care === 'custom' && x.customCare).map((x) => x.customCare!)}
+            onChange={(v) => {
+              setCare(v.care);
+              setCustomCare(v.customCare ?? '');
+            }}
+          />
         </div>
         {/* Room size (recorded only; no calculation uses it yet). */}
         <div>

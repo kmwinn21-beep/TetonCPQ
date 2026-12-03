@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import './globals.css';
 import { AppShell } from '@/components/AppShell';
+import { allowed } from '@/lib/auth/permissions';
 import { getSessionUser } from '@/lib/auth/server';
 
 export const metadata: Metadata = {
@@ -31,7 +32,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
       </head>
       <body>
-        <AppShell user={user ? { name: user.name, email: user.email, role: user.role } : null}>{children}</AppShell>
+        <AppShell user={user ? { name: user.name, email: user.email, role: user.role, settings: user.role === 'admin' || allowed(user, 'types.manage') } : null}>{children}</AppShell>
       </body>
     </html>
   );

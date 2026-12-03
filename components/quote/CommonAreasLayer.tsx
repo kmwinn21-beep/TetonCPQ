@@ -7,13 +7,15 @@
  */
 import { useRef, useState } from 'react';
 import { Counter } from '@/components/form/Counter';
-import { AREA_ABBR, AREA_KINDS, devicesLabel, type AreaKind, type CommonArea } from '@/lib/quote/roomTypes';
+import { useTypes } from '@/lib/types/client';
+import { areaAbbr, areaKindChoices, areaKindName, devicesLabel, type AreaKind, type CommonArea } from '@/lib/quote/roomTypes';
 import type { EcallOption } from '@/lib/quote/draft';
 
 export const AREA_COLOR = '#0F7C80';
 
 /** A tagged common area on the plan: its kind's letters and its sensors; drag to move it. */
 export function AreaMarker({ area, x, y, size, faded, selected, onClick, onMove }: { area: CommonArea; x: number; y: number; size: number; faded?: boolean; selected?: boolean; onClick: () => void; onMove?: (x: number, y: number) => void }) {
+  useTypes(); // re-render when Settings → Types arrive
   const ref = useRef<HTMLButtonElement>(null);
   const [live, setLive] = useState<{ x: number; y: number } | null>(null);
   const d = useRef<{ sx: number; sy: number; moved: boolean; id: number } | null>(null);
@@ -24,7 +26,7 @@ export function AreaMarker({ area, x, y, size, faded, selected, onClick, onMove 
   };
   const s = Math.round(size * 1.05);
   const dev = area.pendants;
-  const label = `${area.name || AREA_KINDS[area.kind]} · common area · ${area.sensors ?? 0} sensor${(area.sensors ?? 0) === 1 ? '' : 's'}${dev ? ` · ${dev} E-Call device${dev === 1 ? '' : 's'}` : ''}`;
+  const label = `${area.name || areaKindName(area.kind)} · common area · ${area.sensors ?? 0} sensor${(area.sensors ?? 0) === 1 ? '' : 's'}${dev ? ` · ${dev} E-Call device${dev === 1 ? '' : 's'}` : ''}`;
   return (
     <button
       ref={ref}
@@ -65,7 +67,7 @@ export function AreaMarker({ area, x, y, size, faded, selected, onClick, onMove 
         className={`grid place-items-center rounded-[5px] text-white font-extrabold shadow-[0_0_0_2px_#fff,0_1px_4px_rgba(0,0,0,.3)] ${selected ? 'ring-[3px] ring-teton-near-black/85 ring-offset-2' : ''}`}
         style={{ width: s, height: s, fontSize: Math.max(7, Math.round(s * 0.34)), background: AREA_COLOR }}
       >
-        {AREA_ABBR[area.kind]}
+        {areaAbbr(area.kind)}
       </span>
       {(area.sensors ?? 0) > 0 && (
         <span className="ml-0.5 rounded-full border border-[#CFE7E7] bg-white px-1 font-extrabold leading-tight text-[#0F7C80] shadow-[0_1px_2px_rgba(0,0,0,.12)]" style={{ fontSize: Math.max(8, Math.round(s * 0.4)) }}>
@@ -104,6 +106,7 @@ export function AreaForm({
   onRemove?: () => void;
   onCancel: () => void;
 }) {
+  useTypes(); // re-render when Settings → Types arrive
   const [name, setName] = useState(initial?.name ?? '');
   const [kind, setKind] = useState<AreaKind>(initial?.kind ?? 'dining');
   const [sensors, setSensors] = useState(initial?.sensors ?? 0);
@@ -129,12 +132,12 @@ export function AreaForm({
       <p className="font-semibold text-[13px]">{initial ? 'Common area' : 'New common area'}</p>
       <p className="text-[11px] text-teton-ui-gray">One marker per space · its sensors and E-Call devices</p>
       <label className={eb} htmlFor="ca-name">Name</label>
-      <input id="ca-name" className="input-field py-1.5 text-xs" value={name} disabled={readOnly} placeholder={`e.g. Main ${AREA_KINDS[kind].toLowerCase()}`} maxLength={80} onChange={(e) => setName(e.target.value)} />
+      <input id="ca-name" className="input-field py-1.5 text-xs" value={name} disabled={readOnly} placeholder={`e.g. Main ${areaKindName(kind).toLowerCase()}`} maxLength={80} onChange={(e) => setName(e.target.value)} />
       <span className={eb}>Type</span>
       <div className="flex flex-wrap gap-1.5" role="radiogroup" aria-label="Type of common area">
-        {(Object.keys(AREA_KINDS) as AreaKind[]).map((k) => (
+        {areaKindChoices(kind).map(({ key: k }) => (
           <button key={k} type="button" role="radio" aria-checked={kind === k} disabled={readOnly} onClick={() => setKind(k)} className={chip(kind === k)}>
-            {AREA_KINDS[k]}
+            {areaKindName(k)}
           </button>
         ))}
       </div>

@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { BcTemplate } from '@/lib/data/bcTemplates';
 import { BC_PAGES } from '@/lib/proposal/layout';
 import { SegGroup } from '@/components/form/SegGroup';
-import { Dialog, PERSONAS, personaTone } from '@/components/proposal/TemplateMenu';
+import { Dialog, personaTone, usePersonas } from '@/components/proposal/TemplateMenu';
 
 const day = (s: string) => new Date(s.includes('T') ? s : `${s.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
@@ -148,6 +148,7 @@ function CardMenu({ t, onDuplicate, onDelete }: { t: BcTemplate; onDuplicate: ()
 }
 
 function NewTemplateDialog({ onClose, onCreated }: { onClose: () => void; onCreated: (id: number) => void }) {
+  const personas = usePersonas();
   const [name, setName] = useState('');
   const [persona, setPersona] = useState<string>('CFO');
   const [other, setOther] = useState('');
@@ -171,7 +172,7 @@ function NewTemplateDialog({ onClose, onCreated }: { onClose: () => void; onCrea
       <input id="nt-name" className="input-field w-full" value={name} maxLength={80} placeholder="e.g. Clinical leader" onChange={(e) => setName(e.target.value)} />
       <span className={eyebrow}>Persona</span>
       <div className="flex flex-wrap gap-1.5">
-        {[...PERSONAS, 'Other'].map((p) => (
+        {[...personas, 'Other'].map((p) => (
           <button key={p} type="button" aria-pressed={persona === p} className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors ${persona === p ? 'bg-teton-ink border-teton-ink text-white' : 'border-teton-pale-gray hover:bg-teton-almost-white'}`} onClick={() => setPersona(p)}>
             {p === 'Other' ? '+ Other' : p}
           </button>

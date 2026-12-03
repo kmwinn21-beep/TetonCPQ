@@ -16,6 +16,7 @@ import { coversOf, POLICY, SEED_PRODUCTS, SKU, type PriceBook } from '@/lib/pric
 import { defaultPlan, normalizePlan, type ImplementationPlan } from './implementationPlan';
 import { normalizeTerms, type TermsSetting } from './terms';
 import { normalizeResources, type Resources } from './resources';
+import { sanitizeRoiCustom, sanitizeRoiTags } from './roiTags';
 
 export type EcallOption = 'none' | 'ble' | 'inovonics';
 /** The four care types a community's beds are split into. */
@@ -210,6 +211,10 @@ export interface QuoteDraft {
   extraCores?: string[];
   /** Other options shown alongside the deal (lib/quote/scenarios): each stores only what differs from it. */
   scenarios?: import('./scenarios').Scenario[];
+  /** ROI Setup: departments impacted and ROI type per ROI component (lib/quote/roiTags). Missing = the defaults. */
+  roiTags?: import('./roiTags').RoiTags;
+  /** Department and ROI type options made for this deal only. */
+  roiCustom?: import('./roiTags').RoiCustom;
 }
 
 const { avgRevenuePerResident: _derived, ...clientDefaults } = DEFAULT_CLIENT;
@@ -318,6 +323,8 @@ export function normalizeDraft(d: QuoteDraft): QuoteDraft {
     commercial: normalizeCommercial(d.commercial),
     communities: (d.communities ?? []).map((c) => applyRoomTypes(normalizeCommunity(c))),
     ...(d.lineup ? { lineup: normalizeLineup(d.lineup) } : {}),
+    roiTags: sanitizeRoiTags(d.roiTags),
+    roiCustom: sanitizeRoiCustom(d.roiCustom),
   };
 }
 

@@ -8,6 +8,7 @@ import { sanitizeCopies, type BcCopy } from './bcCopies';
 import { sanitizeLists, type BcList } from './bcLists';
 import { sanitizeElems, type Elem } from './elems';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
+import { isScopePage } from './scopePages';
 
 
 /** Most extra space above a business-case section, in px. */
@@ -129,6 +130,8 @@ export interface ProposalLayout {
   bcOpDevCover?: string[];
   /** Business case scope table (rooms by type) / equipment purchase table / its unit price cards: a column, row or card per E-Call device type. */
   bcSiteDevices?: true;
+  /** Scope pages added from + Add (floor plans & scope): their plan notes left off (shown by default). */
+  bcScopeNotes?: 'off';
   bcInvDevices?: true;
   bcInvDevCards?: true;
   /** Business case pilot page: the 'Measuring pilot success' element in its light style (dark by default). */
@@ -163,6 +166,8 @@ export interface ProposalLayout {
   bcCasesView?: 'cards';
   /** Cases the rep took out of it (at least one stays). */
   bcCasesHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
+  /** "What if" page: cases taken out of the ROI sensitivity table (at least one stays). */
+  bcSensHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
   /** Business case, E-Call comparison: the unit price cards show the extras (devices, buying instead). */
   bcCmpCards?: 'extras';
   /** Business case: that dashboard in dark colors (light by default). */
@@ -210,7 +215,7 @@ export const CMP_ONE = 'cmp-one';
 export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
 export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
 
-export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
+export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
 const ID = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
@@ -286,7 +291,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     custom,
     pageStarts: raw.pageStarts == null ? null : ids(raw.pageStarts, 60).filter((id) => finalOrder.includes(id)),
     format: 'businessCase',
-    bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 60).filter((id) => bcKnown.has(id)),
+    bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 160).filter((id) => bcKnown.has(id) || isScopePage(id)),
     bcCustom,
     bcBlocks: (() => {
       const v = raw.bcBlocks;
@@ -353,6 +358,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcSiteDevices: raw.bcSiteDevices === true ? true : undefined,
+    bcScopeNotes: raw.bcScopeNotes === 'off' ? 'off' : undefined,
     bcInvDevices: raw.bcInvDevices === true ? true : undefined,
     bcInvDevCards: raw.bcInvDevCards === true ? true : undefined,
     bcOpDevices: raw.bcOpDevices == null ? undefined : ids(raw.bcOpDevices, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
@@ -381,6 +387,11 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcCasesHide: (() => {
       const all = ['stretch', 'target', 'base', 'underperforming'] as const;
       const h = Array.isArray(raw.bcCasesHide) ? all.filter((c) => (raw.bcCasesHide as unknown[]).includes(c)) : [];
+      return h.length && h.length < all.length ? h : undefined;
+    })(),
+    bcSensHide: (() => {
+      const all = ['stretch', 'target', 'base', 'underperforming'] as const;
+      const h = Array.isArray(raw.bcSensHide) ? all.filter((c) => (raw.bcSensHide as unknown[]).includes(c)) : [];
       return h.length && h.length < all.length ? h : undefined;
     })(),
     bcCmpCards: raw.bcCmpCards === 'extras' ? 'extras' : undefined,

@@ -1,0 +1,283 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Scope pages in the proposal</title>
+<style>
+  :root{--ink:#15181d;--muted:#6B7380;--soft:#8A919C;--line:#E5E1D8;--coral:#E8664A;--blue:#1F5FB5;--violet:#5B3FA8;--green:#1E7A4C;--teal:#0F7C80}
+  *{box-sizing:border-box}
+  body{margin:0;background:#D9D6D0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:12px}
+  .wrap{max-width:1240px;margin:0 auto;padding:26px 24px 50px}
+  h1{font-size:20px;margin:0 0 4px} .intro{color:#4E5562;line-height:1.5;max-width:980px;margin:0 0 6px}
+  .lbl{font-size:11px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:#4E4639;margin:28px 0 10px}
+  .lbl span{font-weight:500;letter-spacing:0;text-transform:none;color:#6B6458;margin-left:6px}
+  .why{font-size:12.5px;color:#3A3F47;line-height:1.55;max-width:1100px;margin:10px 0 0}
+  .why b{color:var(--ink)}
+  .row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+
+  /* Add menu */
+  .menu{width:380px;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);overflow:hidden}
+  .menu .top{padding:12px 14px 8px;border-bottom:1px solid #EEE}
+  .search{height:34px;border:1px solid #DDD;border-radius:9px;padding:0 10px;display:flex;align-items:center;color:#9AA;font-size:12px}
+  .chips{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+  .chip{font-size:11px;border:1px solid #E3E3E3;border-radius:99px;padding:3px 9px;color:#555}
+  .chip.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+  .grp{padding:10px 14px 4px}
+  .gt{display:flex;align-items:center;gap:8px;font-weight:700;font-size:12px}
+  .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:12px}
+  .gt .n{color:var(--soft);font-weight:500;font-size:11px}
+  .item{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:8px;margin:2px 0}
+  .item:hover,.item.hl{background:#F6F4EF}
+  .item .t{font-weight:600} .item .s{font-size:11px;color:var(--muted)}
+  .item .go{margin-left:auto;font-size:11px;color:var(--blue);font-weight:600}
+  .new{font-size:9.5px;font-weight:800;letter-spacing:.6px;color:#1E6B45;background:#E8F4EC;border-radius:5px;padding:1px 5px;margin-left:6px}
+
+  /* Picker drawer */
+  .drawer{width:520px;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.18);overflow:hidden}
+  .dh{padding:16px 18px 12px;border-bottom:1px solid #EEE}
+  .dh h3{margin:0;font-size:15px} .dh p{margin:3px 0 0;color:var(--muted);font-size:11.5px;line-height:1.45}
+  .seg{display:inline-flex;background:#F1EEE8;border-radius:9px;padding:3px;gap:2px;margin-top:10px}
+  .seg span{padding:5px 10px;border-radius:7px;font-size:11.5px;color:var(--muted)}
+  .seg span.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.12);color:var(--ink);font-weight:600}
+  .tree{padding:6px 10px 10px;max-height:none}
+  .node{display:flex;align-items:center;gap:10px;padding:8px 8px;border-radius:8px}
+  .node.c{font-weight:700;margin-top:6px}
+  .node .s{font-weight:400;font-size:11px;color:var(--muted)}
+  .node.kid{padding-left:34px}
+  .cb{width:17px;height:17px;border-radius:5px;border:1.5px solid #B8BEC6;flex-shrink:0;display:grid;place-items:center;font-size:11px;color:#fff;font-weight:800}
+  .cb.on{background:var(--blue);border-color:var(--blue)}
+  .cb.part{background:var(--blue);border-color:var(--blue)}
+  .thumb{width:38px;height:28px;border:1px solid #DDD;border-radius:3px;background:#FAFAF8 repeating-linear-gradient(90deg,transparent 0 6px,#E6E6E2 6px 7px);flex-shrink:0}
+  .thumb.p{width:22px;height:28px;background:#fff;display:grid;place-items:center;font-size:7px;color:#999}
+  .pill{font-size:10px;font-weight:700;border-radius:99px;padding:2px 7px;margin-left:auto;white-space:nowrap}
+  .pill.ok{background:#E3F4E8;color:#1F6B3A} .pill.no{background:#FFF4D6;color:#8A5A00}
+  .df{display:flex;align-items:center;gap:10px;padding:12px 18px;border-top:1px solid #EEE;background:#FBFAF7}
+  .df .where{font-size:11.5px;color:var(--muted)} .df .where b{color:var(--ink)}
+  .btn{margin-left:auto;background:var(--ink);color:#fff;border-radius:9px;padding:8px 14px;font-weight:700;font-size:12px}
+
+  /* Pages list */
+  .pages{width:270px;background:#fff;border-radius:14px;box-shadow:0 8px 30px rgba(0,0,0,.12);padding:12px}
+  .pages h4{margin:2px 4px 8px;font-size:12px}
+  .pg{display:flex;align-items:center;gap:8px;padding:6px 6px;border-radius:7px;font-size:11.5px}
+  .pg .no{width:18px;color:var(--soft);font-size:10.5px;text-align:right}
+  .pg.add{background:#EEF4FD}
+  .pg .grip{margin-left:auto;color:#BBB}
+  .pg .tag{font-size:9px;font-weight:800;color:var(--blue);letter-spacing:.5px}
+
+  /* Proposal pages */
+  .paper{width:612px;height:792px;background:#fff;box-shadow:0 2px 14px rgba(0,0,0,.14);position:relative;padding:34px 36px 30px;overflow:hidden;flex-shrink:0}
+  .paper.wide{width:792px;height:612px}
+  .ph{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--line);padding-bottom:8px;margin-bottom:14px;font-size:10px;color:var(--muted)}
+  .ph b{color:var(--ink);font-size:12px} .ph .r{margin-left:auto}
+  .pf{position:absolute;left:36px;right:36px;bottom:12px;display:flex;justify-content:space-between;font-size:9px;color:var(--soft)}
+  .eyebrow{font-size:9px;font-weight:800;letter-spacing:2px;text-transform:uppercase;color:var(--coral)}
+  .paper h2{font-size:21px;margin:3px 0 2px;letter-spacing:-.3px}
+  .paper .sub{color:#4E5562;font-size:11px;margin-bottom:12px}
+  .cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+  .card{border-radius:9px;padding:8px 10px;border:1px solid}
+  .card .k{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+  .card .v{font-size:20px;font-weight:800;margin-top:2px}
+  .card .d{font-size:9px;color:var(--muted);margin-top:1px;line-height:1.3}
+  .h3{font-size:11px;font-weight:800;margin:10px 0 6px;display:flex;align-items:center;gap:8px}
+  .h3 .n{font-weight:500;color:var(--muted);font-size:10px}
+  table{width:100%;border-collapse:collapse;font-size:10px}
+  th{font-size:8.5px;font-weight:800;text-transform:uppercase;letter-spacing:.5px;color:#4E5562;text-align:right;padding:5px 5px;border-bottom:1.5px solid #CFD3D8;vertical-align:bottom}
+  th:first-child,td:first-child{text-align:left}
+  th.grp{text-align:center;border-bottom:1px solid;padding-bottom:3px}
+  td{padding:5px 5px;border-bottom:1px solid #EEF0F2;text-align:right;white-space:nowrap}
+  td.l{text-align:left}
+  tr.tot td{font-weight:800;border-top:1.5px solid #CFD3D8;border-bottom:none;background:#FAFAF8}
+  tr.sub td{font-weight:700;background:#F7F8FA}
+  tr.ch td{font-weight:800;font-size:10px;background:#F2F0EC;color:#3A3F47;border-bottom:1px solid #E2DED6;padding-top:6px}
+  tr.ca td{color:#0F5F62}
+  .dot{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:99px;color:#fff;font-size:6.5px;font-weight:800;margin-right:6px;vertical-align:-3px}
+  .sq{display:inline-block;width:11px;height:11px;border-radius:2px;background:var(--teal);margin-right:7px;vertical-align:-2px}
+  .mut{color:var(--soft)}
+  .sen{background:#F3F7FD} .edg{background:#F7F4FC} .ec{background:#FDF6F3}
+  .note{font-size:9px;color:var(--muted);margin-top:6px;line-height:1.4}
+  .stamp{position:absolute;right:36px;top:32px;border:1.5px solid #1F6B3A;border-radius:6px;padding:4px 8px;font-size:8.5px;color:#1F6B3A;font-weight:700;background:#fff}
+  .plan{position:absolute;left:36px;right:36px;top:92px;bottom:34px;border:1px solid #EEE;border-radius:4px;background:#FCFCFA;display:grid;place-items:center;color:#AAA;font-size:11px}
+  .legend{display:flex;gap:14px;font-size:9.5px;margin-top:6px}
+
+  .notes{background:#fff;border-radius:12px;padding:16px 22px;border:1px solid #E5E1D8;max-width:1180px}
+  .notes ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47;font-size:12.5px}
+  .notes li b{color:var(--ink)}
+</style></head><body><div class="wrap">
+
+<h1>Scope pages in the proposal</h1>
+<p class="intro">Add any of the scope document's pages to a proposal: the all-communities summary, each community's summary, and each floor plan page. Pick them one by one in a picker opened from <b>+ Add</b>. They're drawn from the deal's scope, so they update when the scope changes, like every other proposal page. Both summary pages also get a new <b>devices by room type</b> table. Sample deal: three communities, E-Call on Bluetooth (wearables and wall buttons).</p>
+
+<!-- 1 · Add menu + picker -->
+<div class="lbl">1 · Adding them <span>a new "Floor plans &amp; scope" group in + Add opens the picker</span></div>
+<div class="row">
+  <div class="menu">
+    <div class="top">
+      <div class="search">Search pages, sections, figures…</div>
+      <div class="chips"><span class="chip on">All</span><span class="chip">One pagers</span><span class="chip">Pages</span><span class="chip">Floor plans &amp; scope</span><span class="chip">Sections</span></div>
+    </div>
+    <div class="grp">
+      <div class="gt"><span class="ic" style="background:#EEF5FE;color:#1F5FB5">▤</span>Pages <span class="n">2 removed</span></div>
+      <div class="item"><div><div class="t">Implementation timeline</div><div class="s">Removed page</div></div></div>
+    </div>
+    <div class="grp" style="padding-bottom:10px">
+      <div class="gt"><span class="ic" style="background:#E9F6F6;color:#0F6B6E">⌗</span>Floor plans &amp; scope <span class="new">NEW</span></div>
+      <div class="item hl"><div><div class="t">Choose scope pages…</div><div class="s">3 communities · 5 floor plan pages · 4 summaries</div></div><span class="go">Open ›</span></div>
+      <div class="item"><div><div class="t">All communities summary</div><div class="s">One page · adds it straight away</div></div></div>
+      <div class="item"><div><div class="t">Everything for Oak Park</div><div class="s">Summary + 2 floor plan pages</div></div></div>
+    </div>
+  </div>
+
+  <div class="drawer">
+    <div class="dh">
+      <h3>Add scope pages</h3>
+      <p>Tick the pages to add. Pages already in the proposal are ticked; untick one to remove it. Order: all-communities summary, then each community's summary followed by its plans.</p>
+      <div class="seg"><span class="on">With notes</span><span>No notes</span></div>
+    </div>
+    <div class="tree">
+      <div class="node c"><span class="cb on">✓</span><span class="thumb p">▤</span><div>All communities summary<div class="s">1 page · table of every community and the devices table</div></div></div>
+
+      <div class="node c"><span class="cb part">–</span>Oak Park <span class="s">· Assisted living, Memory care</span><span class="pill ok">✓ Approved</span></div>
+      <div class="node kid"><span class="cb on">✓</span><span class="thumb p">▤</span><div>Community summary<div class="s">Cards, devices by room type, notes</div></div></div>
+      <div class="node kid"><span class="cb on">✓</span><span class="thumb"></span><div>First floor.pdf<div class="s">42 rooms tagged · landscape</div></div></div>
+      <div class="node kid"><span class="cb"></span><span class="thumb"></span><div>Second floor.pdf<div class="s">38 rooms tagged · landscape</div></div></div>
+
+      <div class="node c"><span class="cb on">✓</span>Riverside <span class="s">· Memory care</span><span class="pill ok">✓ Approved</span></div>
+      <div class="node kid"><span class="cb on">✓</span><span class="thumb p">▤</span><div>Community summary</div></div>
+      <div class="node kid"><span class="cb on">✓</span><span class="thumb"></span><div>Main building.pdf · page 1<div class="s">24 rooms tagged</div></div></div>
+      <div class="node kid"><span class="cb on">✓</span><span class="thumb"></span><div>Main building.pdf · page 2<div class="s">8 rooms tagged</div></div></div>
+
+      <div class="node c"><span class="cb"></span>Maple Grove <span class="s">· Independent living</span><span class="pill no">Not approved</span></div>
+      <div class="node kid"><span class="cb"></span><span class="thumb p">▤</span><div>Community summary</div></div>
+      <div class="node kid"><span class="cb"></span><span class="thumb"></span><div>Site plan.png<div class="s">60 rooms tagged</div></div></div>
+    </div>
+    <div class="df"><span class="where">Add after <b>Scope</b> ▾ · 7 pages</span><span class="btn">Add 7 pages</span></div>
+  </div>
+
+  <div class="pages">
+    <h4>Proposal pages</h4>
+    <div class="pg"><span class="no">1</span>Cover</div>
+    <div class="pg"><span class="no">2</span>Executive summary</div>
+    <div class="pg"><span class="no">3</span>Scope</div>
+    <div class="pg add"><span class="no">4</span>All communities summary<span class="grip">⋮⋮</span></div>
+    <div class="pg add"><span class="no">5</span>Oak Park · Summary<span class="grip">⋮⋮</span></div>
+    <div class="pg add"><span class="no">6</span>Oak Park · First floor<span class="grip">⋮⋮</span></div>
+    <div class="pg add"><span class="no">7</span>Riverside · Summary<span class="grip">⋮⋮</span></div>
+    <div class="pg add"><span class="no">8</span>Riverside · Main building p1<span class="grip">⋮⋮</span></div>
+    <div class="pg add"><span class="no">9</span>Riverside · Main building p2<span class="grip">⋮⋮</span></div>
+    <div class="pg"><span class="no">10</span>Return on investment</div>
+    <div class="pg"><span class="no">11</span>Pricing</div>
+    <div class="pg"><span class="no">…</span><span class="mut">Next steps</span></div>
+  </div>
+</div>
+<p class="why"><b>How it behaves:</b> added pages are ordinary proposal pages. They can be moved, removed (they go to "Removed pages" in + Add) and get the usual page header and footer. Their content isn't editable text: it's drawn from the deal's scope, the same way the downloaded scope PDF is. Communities that aren't approved can still be added; their pages carry "Scope not approved yet" instead of the stamp, as they do today.</p>
+
+<!-- 2 · Community summary -->
+<div class="lbl">2 · Community summary page <span>portrait letter, in the proposal's page style; the new table is "Devices by room type"</span></div>
+<div class="row">
+  <div class="paper">
+    <div class="ph"><b>Teton</b> · Sample Senior Living <span class="r">Proposal</span></div>
+    <div class="stamp">✓ Scope approved · Sam Rivera · Dec 1, 2026</div>
+    <div class="eyebrow">Scope summary</div>
+    <h2>Oak Park</h2>
+    <div class="sub">Assisted living and memory care · 2 floor plans · 80 rooms</div>
+    <div class="cards">
+      <div class="card" style="background:#EEF4FD;border-color:#CFE0F7"><div class="k" style="color:#1F5FB5">Sensors</div><div class="v">96</div><div class="d">86 included · 10 additional</div></div>
+      <div class="card" style="background:#F4F0FC;border-color:#DDD3F3"><div class="k" style="color:#5B3FA8">Edge units</div><div class="v">82</div><div class="d">One per resident room, 2 more in shared rooms</div></div>
+      <div class="card" style="background:#FDF3EF;border-color:#F3D7CC"><div class="k" style="color:#A63A22">Wearables</div><div class="v">86</div><div class="d">One per resident</div></div>
+      <div class="card" style="background:#FDF3EF;border-color:#F3D7CC"><div class="k" style="color:#A63A22">Wall buttons</div><div class="v">84</div><div class="d">Rooms and common areas</div></div>
+    </div>
+
+    <div class="h3">Devices by room type <span class="n">both floor plans</span></div>
+    <table>
+      <thead>
+        <tr><th></th><th></th><th></th><th class="grp sen" colspan="2" style="color:#1F5FB5;border-color:#CFE0F7">Sensors</th><th></th><th class="grp ec" colspan="2" style="color:#A63A22;border-color:#F3D7CC">E-Call</th></tr>
+        <tr><th>Room type</th><th>Rooms</th><th>Residents</th><th class="sen">Per room</th><th class="sen">Total</th><th class="edg">Edge units</th><th class="ec">Wearables</th><th class="ec">Wall buttons</th></tr>
+      </thead>
+      <tbody>
+        <tr><td><span class="dot" style="background:#3F7FD8">PA</span>Private AL <span class="mut">· AL</span></td><td>48</td><td>48</td><td class="sen">1</td><td class="sen">48</td><td class="edg">48</td><td class="ec">48</td><td class="ec">48</td></tr>
+        <tr><td><span class="dot" style="background:#2BA36B">CA</span>Companion AL <span class="mut">· AL</span></td><td>6</td><td>12</td><td class="sen">2</td><td class="sen">12</td><td class="edg">8</td><td class="ec">12</td><td class="ec">6</td></tr>
+        <tr><td><span class="dot" style="background:#8E5BD8">MC</span>Memory care suite <span class="mut">· MC</span></td><td>24</td><td>24</td><td class="sen">1</td><td class="sen">24</td><td class="edg">24</td><td class="ec">24</td><td class="ec">24</td></tr>
+        <tr><td><span class="dot" style="background:#D8893F">ST</span>Respite studio <span class="mut">· AL</span></td><td>2</td><td>2</td><td class="sen">1</td><td class="sen">2</td><td class="edg">2</td><td class="ec">2</td><td class="ec">2</td></tr>
+        <tr class="ca"><td><span class="sq"></span>Common areas <span class="mut">· 4 areas</span></td><td class="mut">–</td><td class="mut">–</td><td class="sen mut">–</td><td class="sen">6</td><td class="edg mut">–</td><td class="ec mut">–</td><td class="ec">4</td></tr>
+        <tr><td class="l mut">Contingency (3%)</td><td></td><td></td><td class="sen"></td><td class="sen">4</td><td class="edg"></td><td class="ec"></td><td class="ec"></td></tr>
+        <tr class="tot"><td>Total</td><td>80</td><td>86</td><td class="sen"></td><td class="sen">96</td><td class="edg">82</td><td class="ec">86</td><td class="ec">84</td></tr>
+      </tbody>
+    </table>
+    <div class="note">Per room is the usual count for the type; rooms set differently on the plan are counted as set. E-Call columns show only on deals with E-Call, named for the system (Inovonics: Pendants and Pull-cords). Column names come from the price book's card names.</div>
+
+    <div class="h3" style="margin-top:14px">Notes <span class="n">3</span></div>
+    <div class="note" style="font-size:9.5px;color:#3A3F47">1 · First floor · Nurse station needs a wall button by the med room. — KW<br>2 · Second floor · Rooms 214–216 under renovation until March. — SR<br>3 · Tagged room 118 · Couple moving in; count two wearables. — KW</div>
+    <div class="pf"><span>Sample Senior Living · Oak Park · scope summary</span><span>5</span></div>
+  </div>
+
+  <div style="flex:1;min-width:280px;max-width:520px">
+    <p class="why" style="margin-top:0"><b>What's new here:</b> a <b>Devices by room type</b> table with every piece of equipment for each room type: rooms, residents, sensors (per room and total), Edge units, and the E-Call devices. Common areas and the sensor contingency get their own rows so the totals match the cards.</p>
+    <p class="why"><b>Kept from today's summary page:</b> the stamp, the cards (now four, adding the E-Call devices) and the notes table. Today's "This plan / All plans / Priced" columns stay in the downloaded scope PDF, where they help with checking; the proposal version is simplified for the customer.</p>
+    <p class="why"><b>Same table in the downloaded scope PDF:</b> the scope PDF's summary page gets the same Devices by room type table, so the proposal and the download match.</p>
+  </div>
+</div>
+
+<!-- 3 · All communities -->
+<div class="lbl">3 · All communities summary page <span>the combined document's lead page, plus the devices table for the whole deal</span></div>
+<div class="row">
+  <div class="paper">
+    <div class="ph"><b>Teton</b> · Sample Senior Living <span class="r">Proposal</span></div>
+    <div class="eyebrow">Scope summary · all communities</div>
+    <h2>Sample Senior Living</h2>
+    <div class="sub">3 communities · 2 approved · 172 rooms</div>
+    <table style="margin-bottom:12px">
+      <thead><tr><th>Community</th><th>Rooms</th><th>Residents</th><th>Sensors</th><th>Edge units</th><th>Wearables</th><th>Wall buttons</th><th>Scope</th></tr></thead>
+      <tbody>
+        <tr><td>Oak Park</td><td>80</td><td>86</td><td>96</td><td>82</td><td>86</td><td>84</td><td style="color:#1F6B3A;font-weight:700">✓ Approved</td></tr>
+        <tr><td>Riverside</td><td>32</td><td>32</td><td>36</td><td>32</td><td>32</td><td>34</td><td style="color:#1F6B3A;font-weight:700">✓ Approved</td></tr>
+        <tr><td>Maple Grove</td><td>60</td><td>66</td><td>70</td><td>60</td><td class="mut">–</td><td class="mut">–</td><td style="color:#8A5A00;font-weight:700">Not approved</td></tr>
+        <tr class="tot"><td>Total</td><td>172</td><td>184</td><td>202</td><td>174</td><td>118</td><td>118</td><td></td></tr>
+      </tbody>
+    </table>
+
+    <div class="h3">Devices by room type <span class="n">grouped by community</span></div>
+    <table>
+      <thead><tr><th>Room type</th><th>Rooms</th><th>Residents</th><th class="sen">Sensors</th><th class="edg">Edge units</th><th class="ec">Wearables</th><th class="ec">Wall buttons</th></tr></thead>
+      <tbody>
+        <tr class="ch"><td colspan="7">Oak Park</td></tr>
+        <tr><td><span class="dot" style="background:#3F7FD8">PA</span>Private AL</td><td>48</td><td>48</td><td class="sen">48</td><td class="edg">48</td><td class="ec">48</td><td class="ec">48</td></tr>
+        <tr><td><span class="dot" style="background:#2BA36B">CA</span>Companion AL</td><td>6</td><td>12</td><td class="sen">12</td><td class="edg">8</td><td class="ec">12</td><td class="ec">6</td></tr>
+        <tr><td><span class="dot" style="background:#8E5BD8">MC</span>Memory care suite</td><td>24</td><td>24</td><td class="sen">24</td><td class="edg">24</td><td class="ec">24</td><td class="ec">24</td></tr>
+        <tr><td><span class="dot" style="background:#D8893F">ST</span>Respite studio</td><td>2</td><td>2</td><td class="sen">2</td><td class="edg">2</td><td class="ec">2</td><td class="ec">2</td></tr>
+        <tr class="ca"><td><span class="sq"></span>Common areas + contingency</td><td class="mut">–</td><td class="mut">–</td><td class="sen">10</td><td class="edg mut">–</td><td class="ec mut">–</td><td class="ec">4</td></tr>
+        <tr class="sub"><td>Oak Park total</td><td>80</td><td>86</td><td class="sen">96</td><td class="edg">82</td><td class="ec">86</td><td class="ec">84</td></tr>
+        <tr class="ch"><td colspan="7">Riverside</td></tr>
+        <tr><td><span class="dot" style="background:#8E5BD8">MC</span>Memory care room</td><td>32</td><td>32</td><td class="sen">32</td><td class="edg">32</td><td class="ec">32</td><td class="ec">32</td></tr>
+        <tr class="ca"><td><span class="sq"></span>Common areas + contingency</td><td class="mut">–</td><td class="mut">–</td><td class="sen">4</td><td class="edg mut">–</td><td class="ec mut">–</td><td class="ec">2</td></tr>
+        <tr class="sub"><td>Riverside total</td><td>32</td><td>32</td><td class="sen">36</td><td class="edg">32</td><td class="ec">32</td><td class="ec">34</td></tr>
+        <tr class="ch"><td colspan="7">Maple Grove <span class="mut" style="font-weight:500">· not approved yet</span></td></tr>
+        <tr><td><span class="dot" style="background:#3F7FD8">IL</span>IL apartment</td><td>54</td><td>54</td><td class="sen">54</td><td class="edg">54</td><td class="ec mut">–</td><td class="ec mut">–</td></tr>
+        <tr><td><span class="dot" style="background:#2BA36B">2B</span>Two-bedroom IL</td><td>6</td><td>12</td><td class="sen">12</td><td class="edg">6</td><td class="ec mut">–</td><td class="ec mut">–</td></tr>
+        <tr class="ca"><td><span class="sq"></span>Contingency</td><td class="mut">–</td><td class="mut">–</td><td class="sen">4</td><td class="edg mut">–</td><td class="ec mut">–</td><td class="ec mut">–</td></tr>
+        <tr class="sub"><td>Maple Grove total</td><td>60</td><td>66</td><td class="sen">70</td><td class="edg">60</td><td class="ec mut">–</td><td class="ec mut">–</td></tr>
+        <tr class="tot"><td>All communities</td><td>172</td><td>184</td><td class="sen">202</td><td class="edg">174</td><td class="ec">118</td><td class="ec">118</td></tr>
+      </tbody>
+    </table>
+    <div class="pf"><span>Sample Senior Living · scope summary, all communities</span><span>4</span></div>
+  </div>
+
+  <div style="flex:1;min-width:280px;max-width:560px">
+    <p class="why" style="margin-top:0"><b>Top table:</b> one row per community with the same device columns and the approval pill. It replaces today's lead page cards for the proposal version, since the proposal already has its own Scope page with totals.</p>
+    <p class="why"><b>Devices by room type:</b> grouped by community, since each community sets up its own room types (even ones with the same name can differ in sensors or residents). Each community has a subtotal row, then a total for the deal. A long deal continues the table on the next page, and communities without E-Call show dashes.</p>
+    <p class="why"><b>Alternative:</b> group by care setting instead and merge room types with the same name across communities into one row (e.g. "Memory care suite · 2 communities"). That's shorter for big portfolios but hides per-community differences. See question 2.</p>
+
+    <div class="lbl" style="margin-top:20px">4 · Floor plan pages <span>exactly as in the scope PDF (letter, trimmed and fitted)</span></div>
+    <div class="paper wide" style="transform:scale(.66);transform-origin:top left;margin-bottom:-200px">
+      <div class="ph"><b>Scope · Oak Park · First floor.pdf</b><span class="r">42 rooms · 48 sensors · 44 Edge units tagged on this page</span></div>
+      <div class="legend"><span><span class="dot" style="background:#3F7FD8">PA</span>Private AL · 30 rooms</span><span><span class="dot" style="background:#2BA36B">CA</span>Companion AL · 6 rooms (12 residents)</span><span><span class="dot" style="background:#8E5BD8">MC</span>Memory care suite · 6 rooms</span></div>
+      <div class="plan">floor plan with badges, trimmed to the drawing</div>
+    </div>
+  </div>
+</div>
+
+<div class="lbl">Questions</div>
+<div class="notes"><ol>
+  <li><b>Where they go:</b> added after the Scope page by default (you can pick another spot in the picker, and drag them afterwards). OK?</li>
+  <li><b>All-communities devices table:</b> grouped by community (as mocked), or grouped by care setting with alike room types merged?</li>
+  <li><b>Notes in the proposal:</b> the picker has "With notes / No notes" (the default is With notes, as mocked). Notes are often internal ("under renovation"), so should the default be No notes for proposals?</li>
+  <li><b>Unapproved communities:</b> allow them in the proposal with "Scope not approved yet" (as mocked), or hide them from the picker until approved?</li>
+  <li><b>Per room column:</b> keep "Per room" on the community page (as mocked) or show totals only?</li>
+</ol></div>
+</div></body></html>
