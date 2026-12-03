@@ -9,7 +9,8 @@
 export type TextEdits = Record<string, string>;
 export type Segment = { text: string } | { token: string; value: string };
 
-const KEY = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
+// Keys may carry a product mix after '@' (wording kept per mix, e.g. "bc.opunit.recurring.desc@mon").
+const KEY = /^[a-z0-9][a-z0-9_.@-]{0,79}$/i;
 export const MAX_EDIT_LENGTH = 4000;
 const MAX_KEYS = 400;
 
