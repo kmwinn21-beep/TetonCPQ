@@ -599,7 +599,9 @@ export function CustomTitle({ id, title, store = 'custom' }: { id: string; title
 /** Something that can be added to the business case (the floating Add menu): what it is, where it goes, how. */
 export interface Addable {
   key: string;
-  group: 'onepager' | 'page' | 'section' | 'blank' | 'copy' | 'text' | 'row' | 'figure';
+  group: 'onepager' | 'page' | 'scope' | 'section' | 'blank' | 'copy' | 'text' | 'row' | 'figure';
+  /** Opens a picker instead of adding (Floor plans & scope → Choose scope pages…). */
+  opens?: boolean;
   name: string;
   sub: string;
   add: (l: ProposalLayout) => ProposalLayout;

@@ -8,6 +8,7 @@ import { sanitizeCopies, type BcCopy } from './bcCopies';
 import { sanitizeLists, type BcList } from './bcLists';
 import { sanitizeElems, type Elem } from './elems';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
+import { isScopePage } from './scopePages';
 
 
 /** Most extra space above a business-case section, in px. */
@@ -129,6 +130,8 @@ export interface ProposalLayout {
   bcOpDevCover?: string[];
   /** Business case scope table (rooms by type) / equipment purchase table / its unit price cards: a column, row or card per E-Call device type. */
   bcSiteDevices?: true;
+  /** Scope pages added from + Add (floor plans & scope): their plan notes left off (shown by default). */
+  bcScopeNotes?: 'off';
   bcInvDevices?: true;
   bcInvDevCards?: true;
   /** Business case pilot page: the 'Measuring pilot success' element in its light style (dark by default). */
@@ -286,7 +289,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     custom,
     pageStarts: raw.pageStarts == null ? null : ids(raw.pageStarts, 60).filter((id) => finalOrder.includes(id)),
     format: 'businessCase',
-    bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 60).filter((id) => bcKnown.has(id)),
+    bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 160).filter((id) => bcKnown.has(id) || isScopePage(id)),
     bcCustom,
     bcBlocks: (() => {
       const v = raw.bcBlocks;
@@ -353,6 +356,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     })(),
     bcOpPilotTable: raw.bcOpPilotTable == null ? undefined : ids(raw.bcOpPilotTable, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),
     bcSiteDevices: raw.bcSiteDevices === true ? true : undefined,
+    bcScopeNotes: raw.bcScopeNotes === 'off' ? 'off' : undefined,
     bcInvDevices: raw.bcInvDevices === true ? true : undefined,
     bcInvDevCards: raw.bcInvDevCards === true ? true : undefined,
     bcOpDevices: raw.bcOpDevices == null ? undefined : ids(raw.bcOpDevices, 9).filter((id) => (ONE_PAGERS as readonly string[]).includes(id)),

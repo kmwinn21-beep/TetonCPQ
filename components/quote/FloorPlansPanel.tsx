@@ -9,7 +9,7 @@ import { useRef, useState } from 'react';
 import { useFormContext, useWatch } from 'react-hook-form';
 import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { caSensorScope, CARE_SHORT, devicesLabel, normalizeAllowance, normalizeCommonAreas, normalizeRoomTypes, type CareProducts } from '@/lib/quote/roomTypes';
+import { caSensorScope, CARE_SHORT, devicesLabel, deviceNames, normalizeAllowance, normalizeCommonAreas, normalizeRoomTypes, type CareProducts } from '@/lib/quote/roomTypes';
 import { productsOf } from '@/lib/quote/draft';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 import { useScopeApproval } from './ScopeApproval';
@@ -61,6 +61,7 @@ export function FloorPlansPanel() {
             products,
             areas,
             devices: ecallOn && (['il', 'al', 'mc', 'snf'] as const).some((k) => products[k].ecall) ? devicesLabel(draft.commercial.ecall).toLowerCase() : null,
+            deviceNames: deviceNames(draft.commercial.ecall),
             allowancePct: normalizeAllowance(c.sensorAllowancePct),
             row: {
               rooms: r?.totalUnits ?? 0,

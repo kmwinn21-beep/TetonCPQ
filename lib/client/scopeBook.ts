@@ -24,6 +24,8 @@ export interface BookCommunity {
   areas: CommonArea[];
   /** What E-Call devices are called ("pendants"); null: no E-Call here. */
   devices: string | null;
+  /** The two kinds of E-Call device (for the summary's devices table). */
+  deviceNames?: { wear: string; wall: string };
   allowancePct: number;
   /** The executive summary's row (from the deal's scope by community). */
   row: { rooms: number; residents: number; edge: number | null; sensors: number | null; included: number | null; additional: number | null; commonAreas: number; commonAreaSensors: number; devices: number | null; care: Record<string, number> };
@@ -48,7 +50,7 @@ export async function scopeBookPdf(input: ScopeBookInput, onProgress?: (text: st
   for (const c of input.communities) {
     const planNames = Object.fromEntries(c.plans.map((p) => [p.id, p.name.replace(/\.[a-z0-9]+$/i, '')]));
     // Each community: its summary page (all its plans), then its floor plans.
-    summary(out, bold, reg, { url: '', mime: '', planId: null, planNames, planName: `${c.plans.length} floor plan${c.plans.length === 1 ? '' : 's'}`, communityName: c.name, types: c.types, allowancePct: c.allowancePct, products: c.products, areas: c.areas, devices: c.devices, stamp: input.stamp }, c.types.map((t, k) => ({ t, b: badgeOf(t, k) })));
+    summary(out, bold, reg, { url: '', mime: '', planId: null, planNames, planName: `${c.plans.length} floor plan${c.plans.length === 1 ? '' : 's'}`, communityName: c.name, types: c.types, allowancePct: c.allowancePct, products: c.products, areas: c.areas, devices: c.devices, deviceNames: c.deviceNames, stamp: input.stamp }, c.types.map((t, k) => ({ t, b: badgeOf(t, k) })));
     for (const p of c.plans) {
       onProgress?.(`${c.name}: ${planNames[p.id]}…`);
       await appendPlanPages(out, bold, reg, { url: p.url, mime: p.mime, planId: p.id, planName: planNames[p.id], communityName: c.name, types: c.types, allowancePct: c.allowancePct, products: c.products, areas: c.areas, devices: c.devices, stamp: input.stamp });

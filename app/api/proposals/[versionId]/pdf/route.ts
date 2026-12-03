@@ -7,7 +7,7 @@ import { launchBrowser } from '@/lib/server/pdfBrowser';
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
 // A cold start unpacks Chromium; a long proposal takes a few seconds more.
-export const maxDuration = 60;
+export const maxDuration = 120;
 
 /**
  * The proposal as a PDF file, made by a headless Chrome from the same page the browser prints (its saved
@@ -30,6 +30,8 @@ export async function GET(req: Request, { params }: { params: { versionId: strin
     const res = await page.goto(`${origin}/proposal/${id}`, { waitUntil: 'networkidle0', timeout: 45000 });
     if (!res || !res.ok()) throw Object.assign(new Error('The proposal page could not be opened'), { status: 502 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
+    // Floor plan pages draw in the browser after the page loads: wait until none is still drawing.
+    await page.waitForFunction(() => !document.querySelector('[data-scope-drawing]'), { timeout: 60000 }).catch(() => {});
     // One page only (?page=<id>, the page panel): the others are left off the paper (print CSS).
     const only = new URL(req.url).searchParams.get('page');
     let onlyTitle: string | null = null;

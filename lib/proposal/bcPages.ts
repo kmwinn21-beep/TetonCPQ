@@ -5,6 +5,7 @@
  */
 import { BC_PAGES, isBcCustomId, type ProposalLayout } from './layout';
 import { isOnePager, onePagerTitle } from './onePager';
+import { parseScopePage } from './scopePages';
 
 export type BcPageId = (typeof BC_PAGES)[number] | `bcpage-${string}`;
 
@@ -27,7 +28,12 @@ export const BC_PAGE_TITLES: Record<(typeof BC_PAGES)[number], string> = {
 
 /** A built-in page's name (or a one pager's). */
 const CMP_TITLES: Record<string, string> = { 'cmp-1': 'Options · scope and what’s included', 'cmp-2': 'Options · line items', 'cmp-3': 'Options · four-year comparison', 'cmp-one': 'Options · one page' };
-export const bcPageTitle = (id: string): string => (BC_PAGE_TITLES as Record<string, string>)[id] ?? CMP_TITLES[id] ?? (isOnePager(id) ? onePagerTitle(id) : id);
+/** A scope page's generic name (the proposal shows the community and plan names where it has them). */
+const scopeTitle = (id: string) => {
+  const s = parseScopePage(id);
+  return !s ? null : s.kind === 'all' ? 'Scope summary · all communities' : s.kind === 'sum' ? 'Community scope summary' : `Floor plan · page ${s.page}`;
+};
+export const bcPageTitle = (id: string): string => (BC_PAGE_TITLES as Record<string, string>)[id] ?? CMP_TITLES[id] ?? (isOnePager(id) ? onePagerTitle(id) : scopeTitle(id) ?? id);
 
 /** Add a one pager after the investment page (or the last of the pages before it that's present), else at the end. */
 export function addOnePager(pages: string[], id: string): string[] {

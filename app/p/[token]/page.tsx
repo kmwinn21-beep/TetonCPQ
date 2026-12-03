@@ -12,6 +12,8 @@ import { ProspectView } from '@/components/share/ProspectView';
 import { ScopeStampProvider } from '@/components/proposal/ScopeStampContext';
 import { stampForDraft } from '@/lib/data/dealStage';
 import { prospectAccess } from '@/lib/data/agreementDocs';
+import { scopePageData } from '@/lib/data/scopePageData';
+import { ScopeDataProvider } from '@/components/proposal/ScopeData';
 
 export const dynamic = 'force-dynamic';
 
@@ -50,8 +52,11 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   // Their access can hide the proposal (e.g. outside counsel a signatory invited sees the agreement only).
   const hideProposal = roomOnly || !v.outputs || (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showProposal);
   const scopeStamp = hideProposal ? null : await stampForDraft(db, l.dealId, v.inputs);
+  // Scope pages: only the plans (and notes) the proposal's pages show.
+  const scopeData = hideProposal ? { plans: [], notes: [] } : await scopePageData(db, v.quoteId, custom.layout, true);
   return (
     <ScopeStampProvider value={scopeStamp}>
+    <ScopeDataProvider data={scopeData} quoteId={v.quoteId} token={l.token}>
     <ProspectView
       token={l.token}
       versionId={v.id}
@@ -74,6 +79,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       expiresOn={l.expiresOn}
       expiryWarning={left <= EXPIRY_WARNING_DAYS ? left : null}
     />
+    </ScopeDataProvider>
     </ScopeStampProvider>
   );
 }

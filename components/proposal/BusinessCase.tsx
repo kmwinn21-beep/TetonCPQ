@@ -12,10 +12,14 @@
  * the sections the rep keeps: a removed section drops its page.
  */
 import { useProposalScopeStamp } from './ScopeStampContext';
+import { useScopeData } from './ScopeData';
+import { AllScopeBody, CommunityScopeBody, PlanPageBody } from './ScopePages';
+import { communityDevices, parseScopePage, scopeKey, sumDevices } from '@/lib/proposal/scopePages';
+import type { PlanNote } from '@/lib/data/planNotes';
 import { ScopeStamp } from '@/components/quote/ScopeApproval';
 import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
-import { Children, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { capexDeviceRows, deviceSkus } from '@/lib/proposal/devices';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
@@ -35,7 +39,7 @@ import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
-import { AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
+import { deviceNames, type CareProducts, AREA_KINDS, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
 import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
@@ -902,6 +906,9 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
   return { sections, blocksOf, titleOf: (p) => (custom[p] ? custom[p].title || 'Added page' : bcPageTitle(p)) };
 }
 
+/** Scope pages' names (community and plan), for the page controls. */
+const ScopeTitlesCtx = createContext<Record<string, string>>({});
+
 function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
   const { editable, layout, setLayout, versionId, saveNow, state: textState } = useProposalText();
   const mixInfo = useMix();
@@ -927,7 +934,8 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
     }
   };
   const custom = layout.bcCustom?.[id];
-  const title = custom ? custom.title || 'Added page' : bcPageTitle(id);
+  const scopeTitles = useContext(ScopeTitlesCtx);
+  const title = custom ? custom.title || 'Added page' : scopeTitles[id] ?? bcPageTitle(id);
   const move = (dir: -1 | 1) => setLayout((l) => ({ ...l, bcPages: moveBcPage(bcPagesOf(l), id, dir, order) }));
   const remove = () => {
     if (custom && (custom.html.replace(/<[^>]*>/g, '').trim() || (custom.title && custom.title !== 'New page')) && !window.confirm('Delete this page and its text?')) return;
@@ -1301,7 +1309,7 @@ function ContentsList() {
         const h1 = text(slot.querySelector('.bc-h1'));
         const nos = Array.from(slot.querySelectorAll('.bc-foot span:last-child')).map((s) => text(s));
         if (!nos.length) return;
-        next.push({ id, title: eyebrow || h1 || 'Untitled page', sub: eyebrow ? h1 : '', pages: nos.length > 1 ? `${nos[0]}–${nos[nos.length - 1]}` : nos[0] });
+        next.push({ id, title: eyebrow || h1 || slot.dataset.bcTitle || 'Untitled page', sub: eyebrow ? h1 : '', pages: nos.length > 1 ? `${nos[0]}–${nos[nos.length - 1]}` : nos[0] });
       });
       setEntries((prev) => (JSON.stringify(prev) === JSON.stringify(next) ? prev : next));
     };
@@ -1386,6 +1394,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
+  const scopeData = useScopeData();
   const { layout, editable, setLayout } = useProposalText();
   const book = useBook();
   // The options comparison works from the deal as priced (not narrowed to the products shown).
@@ -5277,6 +5286,75 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     }
   }
 
+  // The communities the scope picker lists (only when the deal's plans are loaded, i.e. the rep's view).
+  const scopeInfo = scopeData ? { communities: draft.communities.map((c) => ({ id: c.id, name: c.name || 'Community', cares: communityDevices(c, ecallDeal).cares.join(', ') })), approved: !!scopeStamp } : null;
+  // ---------- Scope pages (+ Add → Floor plans & scope): community summaries, all communities, floor plan pages ----------
+  const scopeTitles: Record<string, string> = {};
+  {
+    const names = deviceNames(draft.commercial.ecall === 'none' ? 'ble' : draft.commercial.ecall);
+    const devNames = { wear: cn(inov ? SKU.ecallInoPendant : SKU.ecallBleWearable, names.wear), wall: cn(wallSku, names.wall) };
+    const notesOn = layout.bcScopeNotes !== 'off';
+    const plans = scopeData?.plans ?? [];
+    const stamp = scopeStamp ? { approvedAt: scopeStamp.approvedAt } : null;
+    const crumb = <T k="bc.sc.crumb" d="Scope" />;
+    for (const id of bcPagesOf(layout)) {
+      const sp = parseScopePage(id);
+      if (!sp) continue;
+      if (sp.kind === 'all') {
+        const list = draft.communities.map((c) => communityDevices(c, ecallDeal)).filter((d) => d.rows.length || d.areas);
+        const total = sumDevices(list);
+        scopeTitles[id] = 'Scope summary · all communities';
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={crumb}>
+            <AllScopeBody list={list} total={total} names={devNames} stamp={stamp} approved={!!stamp} />
+          </Page>
+        );
+      } else if (sp.kind === 'sum') {
+        const c = draft.communities.find((x) => scopeKey(x.id) === sp.key);
+        if (!c) continue;
+        const own = plans.filter((p) => p.communityId === c.id);
+        const notes = notesOn ? (scopeData?.notes ?? []).filter((x) => own.some((p) => p.id === x.planId)) : null;
+        const d = communityDevices(c, ecallDeal);
+        scopeTitles[id] = `${d.name} · scope summary`;
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={crumb}>
+            <CommunityScopeBody d={d} plans={own} notes={notes} names={devNames} stamp={stamp} />
+          </Page>
+        );
+      } else {
+        const plan = plans.find((p) => p.id === sp.planId);
+        const c = plan && draft.communities.find((x) => x.id === plan.communityId);
+        // A plan deleted since (or not in this version's communities): the page drops out.
+        if (!plan || !c || !scopeData) continue;
+        const p = productsOf(c);
+        const products = (ecallDeal ? p : Object.fromEntries(Object.entries(p).map(([k, v]) => [k, { ...v, ecall: false }]))) as CareProducts;
+        const title = `${c.name || 'Community'} · ${plan.name.replace(/\.[a-z0-9]+$/i, '')}${sp.page > 1 ? ` · page ${sp.page}` : ''}`;
+        scopeTitles[id] = title;
+        const args = {
+          url: scopeData.fileUrl(plan.id),
+          mime: plan.mime,
+          planId: plan.id,
+          planName: plan.name.replace(/\.[a-z0-9]+$/i, ''),
+          communityName: c.name || 'Community',
+          types: normalizeRoomTypes(c.roomTypes),
+          allowancePct: normalizeAllowance(c.sensorAllowancePct),
+          notes: notesOn ? (scopeData.notes.filter((x) => x.planId === plan.id) as unknown as PlanNote[]) : [],
+          products,
+          areas: normalizeCommonAreas(c.commonAreas),
+          devices: ecallDeal && (['il', 'al', 'mc', 'snf'] as const).some((k) => products[k].ecall) ? 'devices' : null,
+          stamp: stamp ? { approvedAt: stamp.approvedAt, approvedBy: '' } : null,
+          stampProspect: true,
+          onlyPage: sp.page,
+        };
+        defs[id] = (no) => (
+          <Page key={id} no={no} crumb={<>{crumb} · {c.name || 'Community'}</>}>
+            <PlanPageBody args={args} title={title} />
+          </Page>
+        );
+      }
+    }
+  }
+
   // E-Call only has no ROI benefits: the return, four cases and cash flow pages are off unless the rep adds them back.
   if ((mixInfo?.mix ?? scopeMode) === 'ecall' && !layout.bcEcRoi) {
     delete defs.roi;
@@ -5297,6 +5375,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const registry = buildRegistry(defs, custom);
   return (
     <BcRegistryContext.Provider value={registry}>
+    <ScopeTitlesCtx.Provider value={scopeTitles}>
     <InspectorProvider enabled={editable}>
     <article id="proposal" className="bc-doc" data-format="businessCase" data-insp={editable ? '' : undefined}>
       {/* Each sheet is a full Letter page with its own margins. Setting the document's page (rather than a named page)
@@ -5326,8 +5405,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       })}
       <AddPageZone at={null} />
     </article>
-    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} />
+    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} scope={scopeInfo} />
     </InspectorProvider>
+    </ScopeTitlesCtx.Provider>
     </BcRegistryContext.Provider>
   );
 }

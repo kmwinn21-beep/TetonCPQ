@@ -453,6 +453,7 @@ export function ScopeViewer({
         products,
         areas,
         devices: ecallHere ? devicesLabel(ecallSys).toLowerCase() : null,
+        deviceNames: deviceNames(ecallSys),
         stamp,
         paper,
       });

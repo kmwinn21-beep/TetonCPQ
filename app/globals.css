@@ -369,6 +369,45 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-addzone:last-child .bc-addband { top: -24px; }
 .bc-custom-title { margin-top: 28px; }
 .bc-rich { margin-top: 18px; font-size: 14px; line-height: 1.6; color: var(--bc-body); min-height: 6rem; }
+/* Scope pages (+ Add → Floor plans & scope): summaries and floor plan pages. */
+.bc-sc-h1 { font-size: 30px; }
+.bc-sc-lede { margin-top: 6px; }
+.bc-sc-cards { display: grid; gap: 10px; margin-top: 18px; }
+.bc-sc-card { border-radius: 12px; padding: 10px 14px 11px; border: 1px solid; }
+.bc-sc-card span { display: block; font-size: 9.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; }
+.bc-sc-card b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -.5px; color: var(--bc-ink); line-height: 1.2; margin-top: 2px; }
+.bc-sc-card-sen { background: #EEF4FD; border-color: #CFE0F7; color: #1F5FB5; }
+.bc-sc-card-edg { background: #F4F0FC; border-color: #DDD3F3; color: #5B3FA8; }
+.bc-sc-card-ec { background: #FDF3EF; border-color: #F3D7CC; color: #A63A22; }
+.bc-sc-tbl { margin-top: 0; overflow-x: auto; }
+.bc-sc-tbl th { letter-spacing: 1px; padding-left: 10px; padding-right: 10px; vertical-align: bottom; }
+.bc-sc-tbl td { padding-left: 10px; padding-right: 10px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.bc-sc-tbl .bc-sc-sen { background: #F5F8FD; }
+.bc-sc-tbl .bc-sc-edg { background: #F8F6FC; }
+.bc-sc-tbl .bc-sc-ec { background: #FDF7F4; }
+.bc-sc-tbl td.bc-m, .bc-sc-tbl td:first-child { white-space: normal; }
+.bc-sc-tbl tr.bc-sc-ch td { background: #F2EEE6; font-weight: 800; color: var(--bc-ink); font-size: 11.5px; }
+.bc-sc-tbl tr.bc-sc-sub td { font-weight: 700; color: var(--bc-ink); }
+.bc-sc-tbl tr.bc-sc-ca td { color: #0F5F62; }
+.bc-sc-tbl tr.bc-sc-spare td { color: var(--bc-muted); }
+.bc-sc-care { display: inline !important; margin-left: 6px; }
+.bc-sc-dot { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 99px; color: #fff; font-size: 7px; font-weight: 800; margin-right: 7px; vertical-align: -4px; border: 1.5px solid #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); }
+.bc-sc-sq { display: inline-block; width: 12px; height: 12px; border-radius: 3px; background: #0F7C80; margin-right: 8px; vertical-align: -1px; }
+.bc-sc-ok { color: #1F6B3A; font-weight: 700; }
+.bc-sc-no { color: #8A5A00; font-weight: 700; }
+.bc-sc-notes { list-style: none; padding: 0; margin: 0; font-size: 12px; color: var(--bc-body); }
+.bc-sc-notes li { display: grid; grid-template-columns: 14px 18px minmax(0, 130px) minmax(0, 1fr) auto; gap: 8px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--bc-line); break-inside: avoid; }
+.bc-sc-tri { width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-bottom: 10px solid; }
+.bc-sc-nplan { color: var(--bc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bc-sc-nini { font-size: 10px; font-weight: 700; color: #2B5DB5; background: #E6EEFC; border-radius: 4px; padding: 0 5px; }
+.bc-sc-plan { margin-top: 4px; }
+.bc-sc-plan img { display: block; width: 100%; height: auto; }
+.bc-sc-wait { height: 860px; max-height: 70vh; display: grid; place-items: center; color: var(--bc-muted); font-size: 13px; border: 1px dashed var(--bc-line); border-radius: 12px; text-align: center; padding: 16px; }
+@media screen and (max-width: 860px) {
+  .bc-sc-cards { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  .bc-sc-notes li { grid-template-columns: 14px 18px minmax(0, 1fr) auto; }
+  .bc-sc-nplan { display: none; }
+}
 @media print {
   .bc-slot { padding: 0; }
   /* A page that runs onto a second sheet keeps its margins on both. */

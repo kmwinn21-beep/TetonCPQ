@@ -7,7 +7,7 @@
  */
 import { stampText } from '@/lib/quote/scopeStamp';
 import { PDFDocument, StandardFonts, degrees, rgb, type PDFFont, type PDFPage, type PDFEmbeddedPage, type PDFImage } from 'pdf-lib';
-import { AREA_ABBR, AREA_KINDS, areaSensors, badgeOf, CARE_LABEL, isPriced, markEdges, markOverridden, markResidents, markSensors, roomScope, typeEdges, typeResidents, typeSensors, sensorsPerRoom, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
+import { AREA_ABBR, AREA_KINDS, areaSensors, badgeOf, CARE_LABEL, isPriced, markEdges, markOverridden, markResidents, markSensors, roomScope, typeEdges, typeResidents, typeSensors, sensorsPerRoom, pendantsPerRoom, wallPerRoom, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import type { PlanNote } from '@/lib/data/planNotes';
 import type { TagNote } from '@/lib/data/tagNotes';
 
@@ -32,15 +32,23 @@ export interface ScopeArgs {
   areas?: CommonArea[];
   /** What E-Call devices are called on the deal ("pendants" / "pull-cords"); none: no E-Call. */
   devices?: string | null;
+  /** The two kinds of E-Call device, for the summary's devices table (default: wearables and wall buttons). */
+  deviceNames?: { wear: string; wall: string };
   /** Plan pages on letter paper (default: trimmed to the drawing and fitted) or at the plan's own size. */
   paper?: Paper;
+  /** Just this page of the plan (1-based; a proposal's floor plan page). */
+  onlyPage?: number;
+  /** Fit the plan into a page this size (points) instead of letter, with small margins (a proposal page's frame). */
+  fit?: [number, number];
+  /** The stamp worded for the customer ("Scoped and approved by" the customer's team, no Teton name). */
+  stampProspect?: boolean;
   /** Scope approved: "Scoped and approved by …" on every page. */
   stamp?: { approvedAt: string; approvedBy: string } | null;
 }
 
 /** The scope stamp: a white box with a green border and seal, its bottom-right corner at (right, bottom). */
-function drawStamp(p: PDFPage, bold: PDFFont, reg: PDFFont, stamp: NonNullable<ScopeArgs['stamp']>, right: number, bottom: number, fs: number) {
-  const t = stampText(stamp);
+function drawStamp(p: PDFPage, bold: PDFFont, reg: PDFFont, stamp: NonNullable<ScopeArgs['stamp']>, right: number, bottom: number, fs: number, prospect = false) {
+  const t = stampText(stamp, prospect);
   const l1 = safe(bold, t.line1);
   const l2 = safe(reg, t.line2);
   const seal = fs * 2.3;
@@ -248,7 +256,7 @@ async function inkBoxes(bytes: ArrayBuffer, mime: string, n: number): Promise<Ar
         out.push(read(c, ctx));
         page.cleanup();
       }
-      void doc.destroy();
+      await doc.destroy();
       return [...out, ...none].slice(0, n);
     }
     const bmp = await createImageBitmap(new Blob([bytes], { type: mime }));
@@ -310,6 +318,7 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
   for (let k = 0; k < srcs.length; k++) {
     const s = srcs[k];
     const n = k + 1;
+    if (a.onlyPage && a.onlyPage !== n) continue;
     const here = types.map(({ t, b }) => ({ t, b, marks: (t.marks ?? []).filter((m) => m.plan === a.planId && m.page === n) }));
     const used = here.filter((x) => x.marks.length);
     const items: Array<{ b: { color: string; initials: string } | null; text: string }> = used.map(({ t, b, marks }) => {
@@ -386,7 +395,7 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
     };
 
     const r0 = Math.max(4.5, Math.min(s.w, s.h) * 0.011);
-    if (!letter || fitsLetter(s.w, s.h)) {
+    if (!letter || (fitsLetter(s.w, s.h) && !a.fit)) {
       // The plan's own size, a legend band on top (as uploaded).
       const fs = Math.max(7, Math.min(11, s.w / 70));
       const L = legend(s.w, fs);
@@ -394,7 +403,7 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
       p.drawPage(await out.embedPage(s.page), { x: 0, y: 0 });
       L.draw(p, s.h + L.band);
       marks(p, { x: (nx) => nx * s.w, y: (ny) => (1 - ny) * s.h, w: s.w, h: s.h }, r0);
-      if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - L.pad, L.pad, Math.max(7.5, Math.min(12, s.w / 60)));
+      if (a.stamp) drawStamp(p, bold, reg, a.stamp, s.w - L.pad, L.pad, Math.max(7.5, Math.min(12, s.w / 60)), a.stampProspect);
       continue;
     }
 
@@ -421,7 +430,7 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
     const box = { x0: Math.max(0, b.x0 - mx), y0: Math.max(0, b.y0 - my), x1: Math.min(1, b.x1 + mx), y1: Math.min(1, b.y1 + my) };
     const rw = (box.x1 - box.x0) * s.w;
     const rh = (box.y1 - box.y0) * s.h;
-    const M = 24;
+    const M = a.fit ? 6 : 24;
     const fs = 9;
     const layout = ([PW, PH]: [number, number]) => {
       const L = legend(PW, fs);
@@ -429,8 +438,8 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
       const ah = PH - L.band - 10 - M;
       return { PW, PH, L, aw, ah, k: Math.min(4, aw / rw, ah / rh) };
     };
-    const land = layout([792, 612]);
-    const port = layout([612, 792]);
+    const land = layout(a.fit ?? [792, 612]);
+    const port = a.fit ? land : layout([612, 792]);
     const { PW, PH, L, aw, ah, k: scale } = port.k > land.k * 1.05 ? port : land;
     const ox = M + (aw - rw * scale) / 2;
     const oy = M + (ah - rh * scale) / 2;
@@ -440,10 +449,27 @@ export async function appendPlanPages(out: PDFDocument, bold: PDFFont, reg: PDFF
     L.draw(p, PH);
     marks(p, { x: (nx) => ox + (nx - box.x0) * s.w * scale, y: (ny) => oy + (box.y1 - ny) * s.h * scale, w: s.w * scale, h: s.h * scale }, Math.max(4.5, Math.min(7, r0 * scale)));
     const inches = (v: number) => `${Math.round((v / 72) * 10) / 10}`;
-    p.drawText(safe(reg, `${a.communityName} · ${a.planName} · ${inks[k] ? 'trimmed to the drawing and ' : ''}scaled to fit letter (original ${inches(s.w)} × ${inches(s.h)} in)`), { x: M, y: 12, size: 7, font: reg, color: MUTED });
-    if (a.stamp) drawStamp(p, bold, reg, a.stamp, PW - M, M, 8);
+    if (!a.fit) p.drawText(safe(reg, `${a.communityName} · ${a.planName} · ${inks[k] ? 'trimmed to the drawing and ' : ''}scaled to fit letter (original ${inches(s.w)} × ${inches(s.h)} in)`), { x: M, y: 12, size: 7, font: reg, color: MUTED });
+    if (a.stamp) drawStamp(p, bold, reg, a.stamp, PW - M, M, 8, a.stampProspect);
   }
   return srcs.length;
+}
+
+/** How many pages a floor plan file has (images: one). */
+export async function planPageCount(url: string, mime: string): Promise<number> {
+  if (mime !== 'application/pdf') return 1;
+  const res = await fetch(url, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error('the floor plan could not be downloaded');
+  return (await PDFDocument.load(await res.arrayBuffer(), { ignoreEncryption: true })).getPageCount();
+}
+
+/** One page of a plan, scoped and fitted into a frame `fit` points in size, as a one-page PDF (a proposal's floor plan page). */
+export async function planPagePdf(a: ScopeArgs & { onlyPage: number; fit: [number, number] }): Promise<Uint8Array> {
+  const out = await PDFDocument.create();
+  const bold = await out.embedFont(StandardFonts.HelveticaBold);
+  const reg = await out.embedFont(StandardFonts.Helvetica);
+  await appendPlanPages(out, bold, reg, { ...a, paper: 'letter' });
+  return out.save();
 }
 
 /** Just the summary page(s), exactly as the download prints them (for the viewer's Summary tab). */
@@ -636,6 +662,74 @@ export function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeA
   if (noSensors) {
     y -= 13;
     text('Care settings without Resident Monitoring get no sensors; those with no products are not priced.', M, 8.5, reg, MUTED);
+  }
+
+  // E-Call devices by room type (rooms with E-Call): worn devices and wall devices, next to the sensors above.
+  if (a.devices) {
+    const ec = types.filter(({ t }) => isPriced(t, a.products) && (Number(t.rooms) || 0) > 0 && (pendantsPerRoom(t, a.products) > 0 || wallPerRoom(t, a.products) > 0));
+    if (ec.length) {
+      const names = a.deviceNames ?? { wear: 'Wearables', wall: 'Wall buttons' };
+      const EC = { name: M, care: 230, rooms: 360, res: 420, wear: 490, wall: W - M };
+      const ecHead = () => {
+        text('E-CALL DEVICES BY ROOM TYPE', M, 9, bold, hex('#A63A22'));
+        y -= 18;
+        text('ROOM TYPE', EC.name, 7, bold, MUTED);
+        text('CARE', EC.care, 7, bold, MUTED);
+        text('ROOMS', EC.rooms, 7, bold, MUTED, 'r');
+        text('RESIDENTS', EC.res, 7, bold, MUTED, 'r');
+        text(names.wear.toUpperCase(), EC.wear, 7, bold, MUTED, 'r');
+        text(names.wall.toUpperCase(), EC.wall, 7, bold, MUTED, 'r');
+        y -= 8;
+        p.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.8, color: INK });
+        y -= 16;
+      };
+      y -= 30;
+      if (y < M + 110) {
+        p = out.addPage([W, H]);
+        y = H - M;
+      }
+      ecHead();
+      let rT = 0;
+      let resT = 0;
+      let wearT = 0;
+      let wallT = 0;
+      for (const { t, b } of ec) {
+        if (y < M + 40) {
+          p = out.addPage([W, H]);
+          y = H - M;
+          ecHead();
+        }
+        const rooms = Number(t.rooms) || 0;
+        const res = typeResidents(t);
+        // Worn devices: one per resident unless the type sets how many per room.
+        const wear = t.pendants != null ? rooms * pendantsPerRoom(t, a.products) : pendantsPerRoom(t, a.products) > 0 ? res : 0;
+        const wall = rooms * wallPerRoom(t, a.products);
+        rT += rooms;
+        resT += res;
+        wearT += wear;
+        wallT += wall;
+        badge(p, bold, M + 9, y + 3.5, 8.5, b.color, b.initials);
+        let nm = safe(bold, t.name || 'Room type');
+        while (nm.length > 4 && bold.widthOfTextAtSize(nm, 10) > EC.care - M - 34) nm = nm.slice(0, -2) + '…';
+        text(nm, M + 26, 10, bold);
+        text(t.care === 'custom' ? t.customCare || 'Custom' : CARE_LABEL[t.care], EC.care, 9);
+        text(String(rooms), EC.rooms, 10, reg, INK, 'r');
+        text(String(res), EC.res, 10, reg, INK, 'r');
+        text(String(wear), EC.wear, 10, reg, wear ? INK : MUTED, 'r');
+        text(String(wall), EC.wall, 10, reg, wall ? INK : MUTED, 'r');
+        y -= 10;
+        p.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.4, color: LINE });
+        y -= 16;
+      }
+      y -= 2;
+      text('Total in rooms', M, 10.5, bold);
+      text(String(rT), EC.rooms, 10.5, bold, INK, 'r');
+      text(String(resT), EC.res, 10.5, bold, INK, 'r');
+      text(String(wearT), EC.wear, 10.5, bold, INK, 'r');
+      text(String(wallT), EC.wall, 10.5, bold, INK, 'r');
+      y -= 16;
+      text('Common areas\' E-Call devices are listed with the common areas.', M, 8.5, reg, MUTED);
+    }
   }
 
   // Common areas tagged on this plan: one row per space, with its page, sensors and E-Call devices.
