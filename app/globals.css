@@ -1569,7 +1569,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-doc[data-insp] .bc-block[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 6px; border-radius: 4px; }
 .bc-doc[data-insp] table[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: -2px; }
 .bc-doc[data-insp] .bc-page[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 4px; }
-.bc-doc[data-insp] table[data-rtable] button[data-edit-ui]:not(.bc-imp-add), .bc-doc[data-insp] table[data-rtable] th span[data-edit-ui] { display: none !important; }
+.bc-doc[data-insp] table[data-rtable] button[data-edit-ui]:not(.bc-imp-add):not(.bc-we-add), .bc-doc[data-insp] table[data-rtable] th span[data-edit-ui] { display: none !important; }
 .insp-hide-empty:has(.insp-slot:empty) { display: none; }
 .proposal-doc { transition: margin .3s ease-out; }
 @media (min-width: 1024px) {
@@ -1857,6 +1857,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-we-tbl tbody tr:last-child td { border-bottom: 0; }
 .bc-we-tbl td ul { list-style: none; margin: 0; padding: 0; }
 .bc-we-tbl td li { position: relative; padding-left: 11px; margin-bottom: 5px; line-height: 1.4; }
+.bc-we-tbl td { position: relative; }
+.bc-we-tbl td ul:empty { display: none; }
+.bc-we-add { position: absolute; right: 6px; bottom: 3px; font-size: 10px; font-weight: 600; color: var(--bc-muted); background: #fff; border: 1px dashed #CFC8BC; border-radius: 99px; padding: 1px 7px; opacity: 0; transition: opacity .2s; cursor: pointer; }
+.bc-we-tbl td:hover .bc-we-add, .bc-we-add:focus-visible { opacity: 1; }
+@media (prefers-reduced-motion: reduce) { .bc-we-add { transition: none; } }
 .bc-we-tbl td li::before { content: ''; position: absolute; left: 0; top: 6px; width: 4px; height: 4px; border-radius: 99px; background: #C6BFB3; }
 .bc-we-tbl td.bc-we-last { background: rgba(106, 91, 199, .05); }
 .bc-we-k { display: flex; gap: 9px; align-items: flex-start; }
@@ -1902,3 +1907,27 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   .bc-rk td.bc-rk-n { width: auto; padding-bottom: 0; }
   .bc-rk td.bc-rk-d, .bc-rk td.bc-rk-i { border-top: 0; padding-top: 3px; width: auto; padding-left: 0; }
 }
+
+/* ROI sensitivity by community (What if page): community rows that open to their sources, or a column per community. */
+.bc-cs tr.bc-cs-row td { padding-top: 8px; padding-bottom: 8px; }
+.bc-cs .bc-cs-name { display: inline-flex; align-items: center; gap: 6px; margin-left: -18px; }
+.bc-cs .bc-cs-name b { font-weight: 700; }
+.bc-cs .bc-cs-tog { display: inline-flex; align-items: center; justify-content: center; width: 14px; height: 14px; border: 0; padding: 0; background: none; color: var(--bc-muted); cursor: pointer; border-radius: 4px; }
+.bc-cs .bc-cs-tog:hover { color: var(--bc-ink); background: rgba(0, 0, 0, .05); }
+.bc-cs .bc-cs-tog svg { transition: transform .2s ease-out; }
+.bc-cs tr.bc-cs-open .bc-cs-tog svg { transform: rotate(90deg); }
+.bc-cs tr.bc-cs-row td:first-child { padding-left: 34px; }
+.bc-cs tr.bc-cs-row td:first-child small { margin-top: 1px; }
+.bc-cs tr.bc-cs-open td:not(.bc-cr-sel):not(.bc-cr-avg) { background: #FBF8F3; }
+.bc-cs tr.bc-cs-sub td, .bc-cs tr.bc-cs-sub td:first-child { padding: 0; border-top: 0; }
+.bc-cs tr.bc-cs-sub .bc-cs-in { padding: 2px 8px; border-top: 1px dashed var(--bc-line); font-size: 11.5px; }
+.bc-cs tr.bc-cs-sub td:first-child .bc-cs-in { padding-left: 34px; font-weight: 500; color: var(--bc-body); font-size: 11.5px; }
+.bc-cs tr.bc-cs-sub td.bc-cr-c .bc-cs-in { font-size: 12px; }
+.bc-cs-cols th:first-child, .bc-cs-cols td:first-child { width: 27%; }
+.bc-cs-cols th { letter-spacing: .4px; }
+.bc-cs-cols th:not(:first-child):not(.bc-cr-avg) { font-size: 10px; color: var(--bc-ink); text-transform: none; letter-spacing: 0; }
+.bc-cs-cols th .bc-cs-thsub { display: block; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 9.5px; margin-top: 2px; }
+.bc-cs-cols td { padding-left: 6px; padding-right: 6px; }
+.bc-cs-cols td.bc-cr-c { font-size: 12px; }
+@media (prefers-reduced-motion: reduce) { .bc-cs .bc-cs-tog svg { transition: none; } }
+@media print { .bc-cs .bc-cs-name { margin-left: 0; } .bc-cs tr.bc-cs-row td:first-child, .bc-cs tr.bc-cs-sub td:first-child .bc-cs-in { padding-left: 16px; } .bc-cs tr.bc-cs-sub td:first-child .bc-cs-in { padding-left: 30px; } }

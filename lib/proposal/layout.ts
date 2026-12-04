@@ -168,6 +168,12 @@ export interface ProposalLayout {
   bcCasesHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
   /** "What if" page: cases taken out of the ROI sensitivity table (at least one stays). */
   bcSensHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
+  /** That table by community: a row per community (opening to its sources), or a column per community for one case. */
+  bcSensView?: 'community' | 'columns';
+  /** The case the by-community columns show (unset: the deal's selected case). */
+  bcSensCase?: 'stretch' | 'target' | 'base' | 'underperforming' | 'avg';
+  /** Communities (ids) opened to their sources in the by-community rows. */
+  bcSensOpen?: string[];
   /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
   bcExpectCondensed?: string[];
   /** ROI component key: shown on the returns page (added by the rep; it can also be copied to any page). */
@@ -402,6 +408,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       const h = Array.isArray(raw.bcSensHide) ? all.filter((c) => (raw.bcSensHide as unknown[]).includes(c)) : [];
       return h.length && h.length < all.length ? h : undefined;
     })(),
+    bcSensView: raw.bcSensView === 'community' || raw.bcSensView === 'columns' ? raw.bcSensView : undefined,
+    bcSensCase: (['stretch', 'target', 'base', 'underperforming', 'avg'] as const).find((c) => c === raw.bcSensCase),
+    bcSensOpen: Array.isArray(raw.bcSensOpen) ? [...new Set(raw.bcSensOpen.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 60) : undefined,
     bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
     bcRoiKey: raw.bcRoiKey === true ? true : undefined,
     bcKeyPills: scopeTokens(raw.bcKeyPills),

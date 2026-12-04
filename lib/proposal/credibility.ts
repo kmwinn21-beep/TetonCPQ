@@ -111,3 +111,23 @@ export function sensitivity(rows: SourceRow[], cases: RoiCase[], annualCost: num
     avg: { gross: avgGross, net: avgGross - annualCost, multiple: annualCost > 0 ? avgGross / annualCost : 0, pct: annualCost > 0 ? (avgGross - annualCost) / annualCost : 0 },
   };
 }
+
+/**
+ * The ROI sensitivity table by community: each community's sources of value in every case (from the model's own
+ * per-community results), and its share of the annual cost of Teton, split by what each community actually pays
+ * (`prices`: its yearly price, any consistent unit). The shares add up to `annualCost`, so the community totals
+ * match the table by source. Only the sources in `keys` count (rows removed from the table drop out here too).
+ */
+export type CommunitySens = { i: number; v: Record<RoiCase, number>; rows: SourceRow[]; cost: number };
+
+export function byCommunity(cases: Record<RoiCase, Totals[]>, keys: string[], prices: number[], annualCost: number): CommunitySens[] {
+  const n = Math.max(0, ...CRED_CASES.map((c) => cases[c]?.length ?? 0));
+  const priceSum = prices.slice(0, n).reduce((s, p) => s + Math.max(0, Number(p) || 0), 0);
+  return Array.from({ length: n }, (_, i) => {
+    const rows = sourceRows(Object.fromEntries(CRED_CASES.map((c) => [c, cases[c]?.[i] ?? ({} as Totals)])) as CaseTotals);
+    const kept = SOURCES.filter((s) => keys.includes(s.key)).map((s) => rows.find((r) => r.key === s.key)).filter((r): r is SourceRow => !!r);
+    const v = Object.fromEntries(CRED_CASES.map((c) => [c, kept.reduce((s, r) => s + r.v[c], 0)])) as Record<RoiCase, number>;
+    const share = priceSum > 0 ? Math.max(0, Number(prices[i]) || 0) / priceSum : n ? 1 / n : 0;
+    return { i, v, rows: kept, cost: annualCost * share };
+  });
+}
