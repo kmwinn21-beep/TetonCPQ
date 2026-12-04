@@ -209,7 +209,7 @@ export function RoiKey({ rows }: { rows: Array<{ key: string; label: string }> }
     <div className={`bc-rk${pills ? ' bc-rk-p' : ''}`}>
       <p className="bc-rk-h"><T k="bc.rk.title" d="ROI component explanations" /></p>
       <RTable>
-        <RTbody id="roikey" name="ROI component key">
+        <RTbody id="roikey" name="ROI component key" reorder>
           {rows.map((b) => (
             <tr key={b.key}>
               <td className="bc-rk-n">

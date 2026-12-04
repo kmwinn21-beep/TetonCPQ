@@ -800,6 +800,7 @@ function resetLayoutParts(l: ProposalLayout, p: ReturnType<typeof customisedIn>)
     hiddenCols: keep(l.hiddenCols),
     colWidths: keep(l.colWidths),
     colOrder: keep(l.colOrder),
+    rowOrder: keep(l.rowOrder),
     bcCompact: keep(l.bcCompact) as ProposalLayout['bcCompact'],
     shownCols: l.shownCols?.filter((k) => !inTable(k)),
     hiddenValues: l.hiddenValues.filter((k) => !p.figs.includes(k)),
@@ -4110,7 +4111,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     <th className="bc-cr-c bc-cr-avg"><T k="bc.cr.wi.avg" d="Average" /></th>
                   </tr>
                 </thead>
-                <RTbody id={SENS} name="ROI sensitivity">
+                <RTbody id={SENS} name="ROI sensitivity" reorder>
                   {crRows.map((r) => (
                     <tr key={r.key}>
                       <td className="bc-m"><T k={`bc.${r.key}.label`} d={r.label} /></td>

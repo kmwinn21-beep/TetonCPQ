@@ -337,7 +337,7 @@ export function RTable({ className, children, lockColumns = false }: { className
  * removed row stays removed when figures change. A row with data-fixed (a
  * group heading, column labels) stays.
  */
-export function RTbody({ id: id0, name, className, outside = false, children }: { id: string; name: string; className?: string; /** Put the remove button left of the table (cells with no left padding). */ outside?: boolean; children: React.ReactNode }) {
+export function RTbody({ id: id0, name, className, outside = false, reorder = false, children }: { id: string; name: string; className?: string; /** Put the remove button left of the table (cells with no left padding). */ outside?: boolean; /** Rows can be moved up and down (order kept in layout.rowOrder). */ reorder?: boolean; children: React.ReactNode }) {
   const { editable, layout, setLayout } = useProposalText();
   const scope = useKeyScope();
   const id = scope ? scopedTable(scope, id0) : id0;
@@ -355,7 +355,7 @@ export function RTbody({ id: id0, name, className, outside = false, children }: 
       if (props['data-fixed']) return [own];
       const rk = `${id}.${clean(key)}`.slice(0, 80);
       if (rk in hidden) return [];
-      if (!editable) return [own];
+      if (!editable) return [cloneElement(el as React.ReactElement<Record<string, unknown>>, { key, 'data-rk': rk })];
       // The remove button sits in the row's first cell, shown on hover.
       const cells = Children.toArray(props.children);
       const first = cells.findIndex((c) => isValidElement(c));
@@ -381,12 +381,50 @@ export function RTbody({ id: id0, name, className, outside = false, children }: 
             >
               <MinusIcon />
             </button>
+            {reorder && (
+              <span data-edit-ui className="no-print absolute right-0 top-1/2 -translate-y-1/2 hidden group-hover/row:flex flex-col gap-px">
+                {([['up', -1, 'M2 6.5L5 3.5L8 6.5'], ['down', 1, 'M2 3.5L5 6.5L8 3.5']] as const).map(([dir, by, d]) => (
+                  <button
+                    key={dir}
+                    type="button"
+                    className="flex items-center justify-center w-4 h-3.5 rounded bg-white border border-gray-300 text-teton-near-black shadow-sm hover:bg-gray-100 transition-colors duration-150"
+                    title={`Move this row ${dir}`}
+                    aria-label={`Move this row ${dir}`}
+                    onClick={() => move(rk, by)}
+                  >
+                    <svg viewBox="0 0 10 10" width="8" height="8" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>
+                  </button>
+                ))}
+              </span>
+            )}
           </>
         ),
       });
       return [cloneElement(el as React.ReactElement<{ className?: string; children?: React.ReactNode }>, { key, className: `${props.className ?? ''} group/row`, 'data-rk': rk, children: cells } as Record<string, unknown>)];
     });
-  return <tbody className={className}>{walk(children, '')}</tbody>;
+  const items = walk(children, '');
+  const rkOf = (n: React.ReactNode) => (isValidElement(n) ? ((n.props as Record<string, unknown>)['data-rk'] as string | undefined) : undefined);
+  const local = (rk: string) => rk.slice(id.length + 1);
+  // Saved order first (rows that still exist), then the rest as they come; fixed rows (totals) keep their place.
+  const slots = items.map((n, i) => (reorder && rkOf(n) ? i : -1)).filter((i) => i >= 0);
+  const saved = layout.rowOrder?.[id] ?? [];
+  const movable = slots.map((i) => items[i]);
+  const rank = (n: React.ReactNode) => {
+    const at = saved.indexOf(local(rkOf(n)!));
+    return at < 0 ? saved.length : at;
+  };
+  const ordered = [...movable].map((n, i) => ({ n, i })).sort((a, b) => rank(a.n) - rank(b.n) || a.i - b.i).map((x) => x.n);
+  const out = [...items];
+  slots.forEach((slot, j) => (out[slot] = ordered[j]));
+  function move(rk: string, by: number) {
+    const cur = ordered.map((n) => local(rkOf(n)!));
+    const at = cur.indexOf(local(rk));
+    const to = at + by;
+    if (at < 0 || to < 0 || to >= cur.length) return;
+    [cur[at], cur[to]] = [cur[to], cur[at]];
+    setLayout((l) => ({ ...l, rowOrder: { ...(l.rowOrder ?? {}), [id]: cur } }));
+  }
+  return <tbody className={className}>{out}</tbody>;
 }
 
 /* ------------------------------------------------------------------ */

@@ -203,6 +203,8 @@ export interface ProposalLayout {
   colWidths?: Record<string, number>;
   /** Column order per table (column keys after the first column). */
   colOrder?: Record<string, string[]>;
+  /** Row order per table (row keys within the table), for tables whose rows can be moved. */
+  rowOrder?: Record<string, string[]>;
   /** Business case: the template it was last formatted from (name kept for display). */
   bcTemplate?: { id: number; name: string; /** Its wording was applied too (not just its layout). */ wording?: boolean };
   /** 2 = saved with the current default order in mind. */
@@ -487,6 +489,17 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       }
       return Object.keys(out).length ? out : undefined;
     })(),
+    rowOrder: (() => {
+      const v = raw.rowOrder;
+      if (v == null || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const out: Record<string, string[]> = {};
+      for (const [t, keys] of Object.entries(v as Record<string, unknown>).slice(0, 60)) {
+        if (!ID.test(t) || !Array.isArray(keys)) continue;
+        const ks = keys.filter((k): k is string => typeof k === 'string' && ID.test(k)).slice(0, 40);
+        if (ks.length) out[t] = ks;
+      }
+      return Object.keys(out).length ? out : undefined;
+    })(),
     colWidths: (() => {
       const v = raw.colWidths;
       if (v == null || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -512,7 +525,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
 /** Number of ways a layout differs from the standard one (for the toolbar). */
 export function layoutChanges(l: ProposalLayout): number {
   const reordered = l.order.filter((id) => !isCustomId(id)).join() !== STANDARD_SECTIONS.join() ? 1 : 0;
-  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
+  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length + Object.keys(l.rowOrder ?? {}).length;
 }
 
 /** Table columns that start out removed (table id + heading key → their name in the Removed list). */
