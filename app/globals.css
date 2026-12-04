@@ -1834,7 +1834,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 }
 
 /* What to expect: milestones after go-live (page, or a section copied anywhere). */
-.bc-we-tbl { margin-top: 22px; overflow: visible; }
+.bc-we-tbl { margin-top: 22px; overflow: visible; background: #fff; border: 1px solid var(--bc-line); border-radius: 14px; padding: 18px 18px 4px; }
 .bc-we-tbl table { table-layout: fixed; }
 .bc-we-tbl th { text-transform: none; letter-spacing: 0; padding: 0 4px 16px; vertical-align: bottom; color: var(--bc-ink); font-size: 13px; font-weight: 500; }
 .bc-we-tbl th:first-child { width: 150px; padding-left: 0; }
@@ -1854,7 +1854,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-we-m3 .bc-we-msin { background: var(--bc-lav-ink); color: #fff; }
 .bc-we-tbl td { border-top: 1px dashed #DCD6CB; padding: 13px 10px 9px 6px; font-size: 11.5px; }
 .bc-we-tbl td:first-child { padding-left: 0; }
-.bc-we-tbl tbody tr:last-child td { border-bottom: 1px dashed #DCD6CB; }
+.bc-we-tbl tbody tr:last-child td { border-bottom: 0; }
 .bc-we-tbl td ul { list-style: none; margin: 0; padding: 0; }
 .bc-we-tbl td li { position: relative; padding-left: 11px; margin-bottom: 5px; line-height: 1.4; }
 .bc-we-tbl td li::before { content: ''; position: absolute; left: 0; top: 6px; width: 4px; height: 4px; border-radius: 99px; background: #C6BFB3; }
@@ -1894,7 +1894,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-rk-n b { font-size: 13px; color: var(--bc-ink); }
 .bc-rk td.bc-rk-i { width: 34%; padding-left: 14px; vertical-align: middle; }
 @media screen and (max-width: 860px) {
-  .bc-we-tbl { overflow-x: auto; }
+  .bc-we-tbl { overflow-x: auto; padding: 14px 12px 2px; }
   .bc-we-tbl table { min-width: 620px; }
   .bc-we-call { grid-template-columns: 1fr; gap: 8px; }
   .bc-rk { padding: 14px 16px 6px; }
