@@ -168,6 +168,12 @@ export interface ProposalLayout {
   bcCasesHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
   /** "What if" page: cases taken out of the ROI sensitivity table (at least one stays). */
   bcSensHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
+  /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
+  bcExpectCondensed?: string[];
+  /** ROI component key: shown on the returns page (added by the rep; it can also be copied to any page). */
+  bcRoiKey?: true;
+  /** ROI component key: where its Impacts pills show ("-" = its own place, else a copy's key). */
+  bcKeyPills?: string[];
   /** Business case, E-Call comparison: the unit price cards show the extras (devices, buying instead). */
   bcCmpCards?: 'extras';
   /** Business case: that dashboard in dark colors (light by default). */
@@ -197,6 +203,8 @@ export interface ProposalLayout {
   colWidths?: Record<string, number>;
   /** Column order per table (column keys after the first column). */
   colOrder?: Record<string, string[]>;
+  /** Row order per table (row keys within the table), for tables whose rows can be moved. */
+  rowOrder?: Record<string, string[]>;
   /** Business case: the template it was last formatted from (name kept for display). */
   bcTemplate?: { id: number; name: string; /** Its wording was applied too (not just its layout). */ wording?: boolean };
   /** 2 = saved with the current default order in mind. */
@@ -215,7 +223,7 @@ export const CMP_ONE = 'cmp-one';
 export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
 export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
 
-export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
+export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'expect', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
 const ID = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
@@ -394,6 +402,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       const h = Array.isArray(raw.bcSensHide) ? all.filter((c) => (raw.bcSensHide as unknown[]).includes(c)) : [];
       return h.length && h.length < all.length ? h : undefined;
     })(),
+    bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
+    bcRoiKey: raw.bcRoiKey === true ? true : undefined,
+    bcKeyPills: scopeTokens(raw.bcKeyPills),
     bcCmpCards: raw.bcCmpCards === 'extras' ? 'extras' : undefined,
     bcEcDashTheme: raw.bcEcDashTheme === 'dark' ? 'dark' : undefined,
     bcEcDashSize: raw.bcEcDashSize === 'full' ? 'full' : undefined,
@@ -478,6 +489,17 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       }
       return Object.keys(out).length ? out : undefined;
     })(),
+    rowOrder: (() => {
+      const v = raw.rowOrder;
+      if (v == null || typeof v !== 'object' || Array.isArray(v)) return undefined;
+      const out: Record<string, string[]> = {};
+      for (const [t, keys] of Object.entries(v as Record<string, unknown>).slice(0, 60)) {
+        if (!ID.test(t) || !Array.isArray(keys)) continue;
+        const ks = keys.filter((k): k is string => typeof k === 'string' && ID.test(k)).slice(0, 40);
+        if (ks.length) out[t] = ks;
+      }
+      return Object.keys(out).length ? out : undefined;
+    })(),
     colWidths: (() => {
       const v = raw.colWidths;
       if (v == null || typeof v !== 'object' || Array.isArray(v)) return undefined;
@@ -503,7 +525,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
 /** Number of ways a layout differs from the standard one (for the toolbar). */
 export function layoutChanges(l: ProposalLayout): number {
   const reordered = l.order.filter((id) => !isCustomId(id)).join() !== STANDARD_SECTIONS.join() ? 1 : 0;
-  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length;
+  return reordered + l.hiddenSections.length + l.hiddenValues.length + Object.keys(l.custom).length + (l.pageStarts ? 1 : 0) + (l.bcPages ? 1 : 0) + Object.keys(l.bcCustom ?? {}).length + (Object.keys(l.bcBlocks ?? {}).length ? 1 : 0) + Object.values(l.bcHiddenBlocks ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.values(l.bcCopies ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcLists ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcElems ?? {}).reduce((n, cs) => n + cs.length, 0) + Object.values(l.bcGaps ?? {}).reduce((n, m) => n + Object.keys(m).length, 0) + Object.keys(l.hiddenRows ?? {}).length + Object.keys(l.hiddenCols ?? {}).length + (l.shownCols?.length ?? 0) + Object.keys(l.colOrder ?? {}).length + Object.keys(l.rowOrder ?? {}).length;
 }
 
 /** Table columns that start out removed (table id + heading key → their name in the Removed list). */
@@ -513,6 +535,15 @@ export const DEFAULT_HIDDEN_COLS: Record<string, string> = {
 };
 
 /** The columns removed from tables: the rep's, plus the ones that start out removed and weren't added back. */
+/** A per-place switch list: "-" (a section in its own place) or copy keys. */
+function scopeTokens(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(-|[a-z0-9]{4,12})$/.test(x)))].slice(0, 40);
+  return out.length ? out : undefined;
+}
+/** The token of a section's place for those lists: "-" in its own place, else its copy's key. */
+export const scopeToken = (scope: string) => (scope ? scope.slice(6, -1) : '-');
+
 export function hiddenColsOf(l: Pick<ProposalLayout, 'hiddenCols' | 'shownCols'>): Record<string, string> {
   const shown = new Set(l.shownCols ?? []);
   const out: Record<string, string> = {};

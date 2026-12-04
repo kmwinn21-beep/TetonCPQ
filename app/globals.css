@@ -1741,7 +1741,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-cr-bar > span:last-of-type { border-radius: 0 99px 99px 0; }
 .bc-cr-bar > span:only-of-type { border-radius: 99px; }
 .bc-cr-cost { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--bc-ink); }
-.bc-cr-barlbl { display: flex; font-size: 10.5px; color: var(--bc-muted); letter-spacing: .3px; gap: 8px; }
+.bc-cr-barlbl { display: flex; font-size: 10.5px; color: var(--bc-muted); letter-spacing: .3px; gap: 8px; position: relative; }
+.bc-cr-barlbl > .bc-cr-costlbl { position: absolute; top: -3px; white-space: nowrap; }
+.bc-cr-costlbl > i { display: inline-block; width: 10px; text-align: center; font-style: normal; color: var(--bc-ink); }
+.bc-cr-costlbl > i:first-child { margin-right: 3px; }
+.bc-cr-costlbl > i:last-child { margin-left: 3px; }
 .bc-cr-barlbl > span:last-child { margin-left: auto; }
 .bc-cr-two { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-top: 4px; align-items: start; }
 .bc-cr-two .bc-eyebrow.bc-gray { margin: 14px 0 6px; }
@@ -1783,9 +1787,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-cr-sens tr.bc-cr-roc td.bc-cr-c b { display: block; font-size: 22px; font-weight: 500; letter-spacing: -.5px; color: var(--bc-ink); }
 .bc-cr-sens tr.bc-cr-roc td.bc-cr-c small { font-size: 10.5px; margin-top: 0; }
 .bc-cr-sens tr.bc-cr-roc td.bc-cr-sel b { color: var(--bc-lav-ink); }
-.bc-cr-x { position: absolute; right: 4px; top: 4px; display: none; align-items: center; justify-content: center; width: 16px; height: 16px; border-radius: 99px; background: var(--bc-night); color: #fff; font-size: 10px; line-height: 1; border: 0; cursor: pointer; }
 .bc-cr-sens th { position: relative; }
-.bc-cr-sens th:hover .bc-cr-x, .bc-cr-sens th:focus-within .bc-cr-x { display: flex; }
 .bc-cr-note { font-size: 10.5px; color: var(--bc-muted); margin-top: 8px; line-height: 1.5; }
 
 /* Staff & resident impact: case study figures, then what it took. */
@@ -1829,5 +1831,74 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   .bc-cr-be { grid-row: auto; grid-column: 1 / -1; }
   .bc-cr-s { flex-direction: column; align-items: flex-start; gap: 2px; }
   .bc-cr-sens table { min-width: 600px; }
-  .bc-cr-x { display: flex; }
+}
+
+/* What to expect: milestones after go-live (page, or a section copied anywhere). */
+.bc-we-tbl { margin-top: 22px; overflow: visible; }
+.bc-we-tbl table { table-layout: fixed; }
+.bc-we-tbl th { text-transform: none; letter-spacing: 0; padding: 0 4px 16px; vertical-align: bottom; color: var(--bc-ink); font-size: 13px; font-weight: 500; }
+.bc-we-tbl th:first-child { width: 150px; padding-left: 0; }
+.bc-we-tbl th.bc-we-go { font-size: 9.5px; font-weight: 800; letter-spacing: 1.6px; text-transform: uppercase; color: var(--bc-muted); padding-bottom: 20px; }
+.bc-we-go b { display: block; font-size: 13px; letter-spacing: -.1px; text-transform: none; color: var(--bc-ink); font-weight: 600; margin-top: 2px; }
+.bc-we-ms { position: relative; }
+.bc-we-ms::after { content: ''; position: absolute; left: 0; right: 0; bottom: 4px; height: 5px; }
+.bc-we-m1::after { left: 4px; background: linear-gradient(90deg, #E6E0D5, #CFC6EE); border-radius: 99px 0 0 99px; }
+.bc-we-m2::after { background: linear-gradient(90deg, #CFC6EE, #A99CE6); }
+.bc-we-m3::after { right: 4px; background: linear-gradient(90deg, #A99CE6, #6A5BC7); border-radius: 0 99px 99px 0; }
+.bc-we-msin { border-radius: 12px; padding: 12px 14px 11px; min-height: 96px; }
+.bc-we-msin b { display: block; font-size: 22px; font-weight: 500; letter-spacing: -.5px; line-height: 1.1; }
+.bc-we-msin em { display: block; font-style: normal; font-size: 10px; font-weight: 700; letter-spacing: 1.2px; text-transform: uppercase; margin-top: 3px; opacity: .75; }
+.bc-we-sub { display: block; font-size: 11.5px; line-height: 1.35; margin-top: 6px; }
+.bc-we-m1 .bc-we-msin { background: #F1EDE5; }
+.bc-we-m2 .bc-we-msin { background: var(--bc-lav); color: #3C3194; }
+.bc-we-m3 .bc-we-msin { background: var(--bc-lav-ink); color: #fff; }
+.bc-we-tbl td { border-top: 1px dashed #DCD6CB; padding: 13px 10px 9px 6px; font-size: 11.5px; }
+.bc-we-tbl td:first-child { padding-left: 0; }
+.bc-we-tbl tbody tr:last-child td { border-bottom: 1px dashed #DCD6CB; }
+.bc-we-tbl td ul { list-style: none; margin: 0; padding: 0; }
+.bc-we-tbl td li { position: relative; padding-left: 11px; margin-bottom: 5px; line-height: 1.4; }
+.bc-we-tbl td li::before { content: ''; position: absolute; left: 0; top: 6px; width: 4px; height: 4px; border-radius: 99px; background: #C6BFB3; }
+.bc-we-tbl td.bc-we-last { background: rgba(106, 91, 199, .05); }
+.bc-we-k { display: flex; gap: 9px; align-items: flex-start; }
+.bc-we-k i { flex: none; width: 28px; height: 28px; border-radius: 9px; display: flex; align-items: center; justify-content: center; }
+.bc-we-k svg { width: 16px; height: 16px; }
+.bc-we-k b { font-size: 14px; line-height: 1.2; font-weight: 700; letter-spacing: -.2px; padding-top: 4px; }
+.bc-we-r-q .bc-we-k i { background: #ECEAE6; color: var(--bc-ink); } .bc-we-r-q .bc-we-k b { color: var(--bc-ink); }
+.bc-we-r-f .bc-we-k i { background: #E4F4EA; } .bc-we-r-f .bc-we-k i, .bc-we-r-f .bc-we-k b { color: #23794A; }
+.bc-we-r-s .bc-we-k i { background: #EFEAFC; } .bc-we-r-s .bc-we-k i, .bc-we-r-s .bc-we-k b { color: #7B4FE0; }
+.bc-we-r-c .bc-we-k i { background: #E3EEFB; } .bc-we-r-c .bc-we-k i, .bc-we-r-c .bc-we-k b { color: #2F6FD0; }
+/* Condensed: no milestone sub-lines, tighter rows. */
+.bc-we-c .bc-we-sub { display: none; }
+.bc-we-c .bc-we-msin { padding: 8px 12px 7px; min-height: 0; }
+.bc-we-c .bc-we-msin b { font-size: 17px; }
+.bc-we-c th { padding-bottom: 13px; }
+.bc-we-c td { padding-top: 8px; padding-bottom: 5px; }
+.bc-we-c td li { margin-bottom: 2px; font-size: 11px; }
+.bc-we-c .bc-we-k i { width: 22px; height: 22px; border-radius: 7px; }
+.bc-we-c .bc-we-k svg { width: 13px; height: 13px; }
+.bc-we-c .bc-we-k b { font-size: 12.5px; padding-top: 2px; }
+.bc-we-call { display: grid; grid-template-columns: auto 1fr; gap: 16px; align-items: center; margin-top: 20px; padding: 16px 20px; border-radius: 14px; background: linear-gradient(100deg, #E9E5FB, #DDF3E2); }
+.bc-we-call .bc-we-call-v { font-size: 34px; font-weight: 500; letter-spacing: -1px; color: var(--bc-lav-ink); line-height: 1; white-space: nowrap; }
+.bc-we-call .bc-we-call-t { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.2px; line-height: 1.35; color: var(--bc-ink); }
+.bc-we-call .bc-we-call-d { display: block; font-size: 11.5px; color: var(--bc-body); margin-top: 3px; line-height: 1.45; }
+.bc-we-fine { font-size: 9.5px; color: var(--bc-muted); line-height: 1.5; margin-top: 14px; }
+
+/* ROI component key: what each source of value means, with the Impacts pills behind a switch. */
+.bc-rk { background: #fff; border-radius: 16px; padding: 16px 22px 8px; margin-top: 22px; border: 1px solid var(--bc-line); }
+.bc-rk-h { font-size: 15px; font-weight: 700; letter-spacing: -.2px; margin-bottom: 4px; }
+.bc-rk table { width: 100%; border-collapse: collapse; }
+.bc-rk td { padding: 8px 0; border-top: 1px solid var(--bc-line); vertical-align: top; font-size: 12px; color: var(--bc-body); line-height: 1.45; }
+.bc-rk tbody tr:first-child td { border-top: 0; }
+.bc-rk td.bc-rk-n { width: 200px; padding-right: 14px; }
+.bc-rk-n i { display: inline-block; width: 9px; height: 9px; border-radius: 99px; margin-right: 9px; }
+.bc-rk-n b { font-size: 13px; color: var(--bc-ink); }
+.bc-rk td.bc-rk-i { width: 34%; padding-left: 14px; vertical-align: middle; }
+@media screen and (max-width: 860px) {
+  .bc-we-tbl { overflow-x: auto; }
+  .bc-we-tbl table { min-width: 620px; }
+  .bc-we-call { grid-template-columns: 1fr; gap: 8px; }
+  .bc-rk { padding: 14px 16px 6px; }
+  .bc-rk td { display: block; }
+  .bc-rk td.bc-rk-n { width: auto; padding-bottom: 0; }
+  .bc-rk td.bc-rk-d, .bc-rk td.bc-rk-i { border-top: 0; padding-top: 3px; width: auto; padding-left: 0; }
 }

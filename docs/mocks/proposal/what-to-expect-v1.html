@@ -1,0 +1,307 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What to expect v1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Mock chrome (not part of the proposal) */
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:8.5in;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5}
+  .lbl{max-width:8.5in;margin:26px auto 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .notes{max-width:8.5in;margin:26px auto 0;background:#fff;border-radius:12px;padding:18px 22px;border:1px solid #ECE8DF;box-sizing:border-box}
+  .notes ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47} .notes li b{color:#15181d}
+
+  /* Proposal (business case) styles, as in app/globals.css */
+  .bc-doc{--bc-cream:#FBF8F3;--bc-ink:#16181D;--bc-body:#3A3F47;--bc-muted:#6E737B;--bc-line:#ECE7DF;--bc-coral:#D9553F;--bc-lav:#E7E2FB;--bc-lav-ink:#6A5BC7;--bc-mint-bg:#EEF8F1;font-family:Figtree,Inter,system-ui,sans-serif;color:var(--bc-ink);font-size:13px;line-height:1.5}
+  .bc-doc *{box-sizing:border-box} :where(.bc-doc) :where(p,h1,h4){margin:0}
+  .bc-page{position:relative;width:100%;max-width:8.5in;min-height:11in;margin:0 auto;background:var(--bc-cream);box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden}
+  .bc-page.bc-part{min-height:0}
+  .bc-pad{padding:40px 64px 64px}
+  .bc-logo{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:25px;letter-spacing:-.5px;line-height:1}
+  .bc-logo img{width:26px;height:26px;object-fit:contain}
+  .bc-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--bc-line)}
+  .bc-crumb{font-size:10.5px;letter-spacing:2px;color:var(--bc-muted);text-transform:uppercase;text-align:right}
+  .bc-eyebrow{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--bc-coral);text-transform:uppercase;margin:28px 0 10px}
+  .bc-eyebrow.bc-gray{color:var(--bc-muted);margin:22px 0 10px;font-size:10px}
+  .bc-h1{font-size:36px;line-height:1.13;font-weight:500;letter-spacing:-.8px}
+  .bc-lede{font-size:14.5px;line-height:1.55;color:var(--bc-body);margin-top:14px;max-width:690px}
+  .bc-foot{position:absolute;left:64px;right:64px;bottom:30px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:2px;color:var(--bc-muted)}
+  .bc-card{background:#fff;border:1px solid var(--bc-line);border-radius:14px}
+  [contenteditable]{outline:none;border-radius:4px} [contenteditable]:hover{box-shadow:0 0 0 1px #C9C1F2} [contenteditable]:focus{box-shadow:0 0 0 2px #8B7BE0;background:#fff}
+
+  /* What to expect */
+  .we-rail{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:8px;margin-top:26px;align-items:stretch}
+  .we-go{font-size:9.5px;font-weight:800;letter-spacing:1.6px;color:var(--bc-muted);text-transform:uppercase;padding-bottom:10px;align-self:end}
+  .we-go b{display:block;font-size:13px;letter-spacing:-.1px;text-transform:none;color:var(--bc-ink);font-weight:600;margin-top:2px}
+  .we-ms{border-radius:12px;padding:12px 14px 11px;position:relative}
+  .we-ms b{display:block;font-size:22px;font-weight:500;letter-spacing:-.5px;line-height:1.1}
+  .we-ms em{display:block;font-style:normal;font-size:10px;font-weight:700;letter-spacing:1.2px;text-transform:uppercase;margin-top:3px;opacity:.75}
+  .we-ms span{display:block;font-size:11.5px;line-height:1.35;margin-top:6px}
+  .we-ms.m1{background:#F1EDE5} .we-ms.m2{background:#E7E2FB;color:#3C3194} .we-ms.m3{background:#6A5BC7;color:#fff}
+  .we-arrow{grid-column:2 / span 3;height:6px;border-radius:99px;background:linear-gradient(90deg,#E6E0D5,#B9AEEB 55%,#6A5BC7);margin:2px 0 4px;position:relative}
+  .we-arrow::after{content:'';position:absolute;right:-6px;top:-4px;border:7px solid transparent;border-left:8px solid #6A5BC7;border-right:0}
+  .we-tbl{margin-top:8px}
+  .we-row{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:8px;padding:14px 0;border-top:1px dashed #DCD6CB;position:relative}
+  .we-row:last-child{border-bottom:1px dashed #DCD6CB}
+  .we-k{display:flex;gap:9px;align-items:flex-start}
+  .we-k i{flex:none;width:28px;height:28px;border-radius:9px;display:flex;align-items:center;justify-content:center}
+  .we-k i svg{width:16px;height:16px}
+  .we-k b{font-size:14.5px;line-height:1.2;font-weight:700;letter-spacing:-.2px}
+  .we-k small{display:block;font-size:9.5px;font-weight:600;color:var(--bc-muted);margin-top:3px;letter-spacing:.2px}
+  .we-c ul{list-style:none;margin:0;padding:0 6px 0 2px}
+  .we-c li{font-size:11.5px;line-height:1.4;color:var(--bc-body);padding-left:11px;position:relative;margin-bottom:5px}
+  .we-c li::before{content:'';position:absolute;left:0;top:6px;width:4px;height:4px;border-radius:99px;background:#C6BFB3}
+  .we-c li strong{color:var(--bc-ink);font-weight:700}
+  .r-q .we-k i{background:#ECEAE6;color:#16181D} .r-q .we-k b{color:#16181D}
+  .r-f .we-k i{background:#E4F4EA;color:#23794A} .r-f .we-k b{color:#23794A}
+  .r-s .we-k i{background:#EFEAFC;color:#7B4FE0} .r-s .we-k b{color:#7B4FE0}
+  .r-c .we-k i{background:#E3EEFB;color:#2F6FD0} .r-c .we-k b{color:#2F6FD0}
+  .we-c.c3{background:rgba(106,91,199,.05);border-radius:8px;margin:-6px 0;padding:6px 0}
+  .we-pill{display:inline-block;font-size:9px;font-weight:800;letter-spacing:1px;text-transform:uppercase;background:#fff;border:1px solid var(--bc-line);color:var(--bc-muted);border-radius:99px;padding:1px 7px;margin-top:6px}
+  .we-callout{display:grid;grid-template-columns:auto 1fr;gap:16px;align-items:center;margin-top:22px;padding:16px 20px;border-radius:14px;background:linear-gradient(100deg,#E9E5FB,#DDF3E2)}
+  .we-callout b{font-size:15px;font-weight:600;letter-spacing:-.2px;line-height:1.35}
+  .we-callout span{display:block;font-size:11.5px;color:var(--bc-body);margin-top:3px;line-height:1.45}
+  .we-callout em{font-style:normal;font-size:34px;font-weight:500;letter-spacing:-1px;color:var(--bc-lav-ink);line-height:1}
+  .we-fine{font-size:9.5px;color:var(--bc-muted);line-height:1.5;margin-top:14px}
+
+  /* Edit affordances (rep only, hidden in print and for prospects) */
+  .ed-x{position:absolute;opacity:0;transition:opacity .15s;border:0;background:#0F1720;color:#fff;border-radius:99px;width:18px;height:18px;font-size:11px;line-height:18px;padding:0;cursor:pointer}
+  .we-row .ed-x{left:-26px;top:16px} .we-ms .ed-x{right:6px;top:6px}
+  .we-row:hover .ed-x,.we-ms:hover .ed-x{opacity:1}
+  .ed-bar{display:flex;flex-wrap:wrap;align-items:center;gap:6px;background:#0F1720;color:#fff;border-radius:10px;padding:6px 8px;margin:0 0 10px;font-size:11px;font-family:Inter,system-ui,sans-serif}
+  .ed-bar b{font-weight:700;margin-right:4px} .ed-bar .hint{color:#9AA4AF;margin-left:auto}
+  .ed-bar button{border:0;background:rgba(255,255,255,.1);color:#fff;border-radius:6px;padding:3px 8px;font:inherit;font-weight:600;cursor:pointer}
+  @media (prefers-reduced-motion:reduce){.ed-x{transition:none}}
+
+  /* Section version (compact, on another page) */
+  .bc-part .bc-pad{padding:28px 64px 30px}
+  .fade-top{height:44px;background:linear-gradient(#EFEAE2,transparent);margin:-28px -64px 10px;display:flex;align-items:flex-end;justify-content:center;font-size:10px;letter-spacing:1.5px;color:#A09A90;text-transform:uppercase}
+  .we-compact .we-rail{margin-top:6px}
+  .we-compact .we-ms{padding:9px 12px 8px} .we-compact .we-ms b{font-size:17px} .we-compact .we-ms span{display:none}
+  .we-compact .we-row{padding:10px 0} .we-compact .we-k b{font-size:13px} .we-compact .we-k i{width:24px;height:24px}
+  .we-compact .we-c li{font-size:11px;margin-bottom:3px}
+  .sec-frame{outline:2px solid #8B7BE0;outline-offset:8px;border-radius:6px;position:relative}
+  .sec-tag{position:absolute;top:-30px;left:-8px;font-family:Inter,system-ui,sans-serif;font-size:10.5px;font-weight:700;background:#8B7BE0;color:#fff;border-radius:6px 6px 0 0;padding:3px 9px}
+
+  /* ROI component key */
+  .key{background:#fff;border-radius:16px;padding:18px 22px 10px;box-shadow:0 0 0 1px #CFEBD6,0 0 18px rgba(127,216,166,.45)}
+  .key-h{font-size:15px;font-weight:700;letter-spacing:-.2px;margin-bottom:6px}
+  .key-row{display:grid;grid-template-columns:10px 190px 1fr auto;gap:10px;align-items:baseline;padding:9px 0;border-top:1px solid var(--bc-line);position:relative}
+  .key-row:first-of-type{border-top:0}
+  .key-row i{width:9px;height:9px;border-radius:99px;background:var(--c);transform:translateY(-1px)}
+  .key-row b{font-size:13px;color:var(--c)}
+  .key-row span{font-size:12px;color:var(--bc-body);line-height:1.45}
+  .key-row em{font-style:normal;font-size:9.5px;font-weight:700;color:var(--bc-muted);border:1px solid var(--bc-line);border-radius:99px;padding:1px 8px;white-space:nowrap}
+  .key-row .ed-x{left:-26px;top:10px} .key-row:hover .ed-x{opacity:1}
+  .key2 .key-grid{display:grid;grid-template-columns:1fr 1fr;column-gap:22px}
+  .key2 .key-row{grid-template-columns:10px 1fr;row-gap:2px;border-top:1px solid var(--bc-line)}
+  .key2 .key-row span{grid-column:2}
+  .key2 .key-row:nth-child(-n+2){border-top:0}
+  @media (max-width:860px){ .key-row{grid-template-columns:10px 1fr} .key-row span,.key-row em{grid-column:2} .key-row em{justify-self:start} .key2 .key-grid{grid-template-columns:1fr} .key2 .key-row:nth-child(2){border-top:1px solid var(--bc-line)} .key-row .ed-x{display:none} }
+
+  /* Add menu */
+  .addm{max-width:8.5in;margin:0 auto;display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+  .panel{background:#fff;border:1px solid #E3DFD7;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(0,0,0,.05)}
+  .panel p.h{font-size:11px;font-weight:700;letter-spacing:1.4px;color:#8A919C;text-transform:uppercase;margin:0 8px 4px}
+  .panel p.s{font-size:11px;color:#8A919C;margin:10px 8px 2px}
+  .panel li{list-style:none;display:flex;gap:8px;align-items:flex-start;padding:6px 8px;border-radius:7px;font-size:13px}
+  .panel ul{margin:0;padding:0} .panel li.hl{background:#F3F0FD}
+  .panel li i{flex:none;width:16px;height:16px;border:1px solid #D5D1C9;border-radius:99px;font-style:normal;font-size:12px;line-height:14px;text-align:center;color:#6B7380;margin-top:1px}
+  .panel li small{display:block;color:#8A919C;font-size:11px}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:4px}
+  .explain{background:#fff;border:1px solid #E3DFD7;border-radius:12px;padding:14px 18px;font-size:12.5px;color:#3A3F47;line-height:1.6}
+  .explain b{color:#15181d}
+
+  /* Phone */
+  .phone{width:100%;max-width:390px;box-sizing:border-box;margin:0 auto;border:10px solid #15181d;border-radius:34px;overflow:hidden;background:var(--bc-cream)}
+  .phone .bc-pad{padding:22px 16px 30px}
+  .phone .bc-h1{font-size:26px}
+  .phone .we-rail{display:none}
+  .ph-ms{margin-top:14px}
+  .ph-ms .we-ms{border-radius:12px 12px 0 0}
+  .ph-ms .ph-body{background:#fff;border:1px solid var(--bc-line);border-top:0;border-radius:0 0 12px 12px;padding:4px 14px}
+  .ph-ms .ph-r{padding:9px 0;border-top:1px solid var(--bc-line)} .ph-ms .ph-r:first-child{border-top:0}
+  .ph-ms .ph-r b{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:4px}
+  .ph-ms .ph-r li{font-size:12px}
+
+  @media (max-width:860px){ .bc-pad{padding:24px 16px 56px} .bc-h1{font-size:28px} .bc-foot{left:16px;right:16px} .addm{grid-template-columns:1fr} .we-row .ed-x{display:none} }
+  @media print{ .ed-x,.ed-bar{display:none} }
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>What to expect, and when <span class="new">MOCK</span></h1>
+  <p>Your timeline slide as a proposal element. It comes in two forms: a full page you add from Removed → Pages, or a section you drop onto any page (for example under Implementation or Measuring success). Every line is editable, and rows and milestones can be removed.</p>
+</div>
+
+<!-- A: full page -->
+<div class="lbl">A · Full page (Letter)</div>
+<div class="bc-doc">
+<div class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb" contenteditable="true">What to expect</span></div>
+  <p class="bc-eyebrow" contenteditable="true">What to expect</p>
+  <h1 class="bc-h1" contenteditable="true">What to expect, and when, after go-live</h1>
+  <p class="bc-lede" contenteditable="true">The return builds in steps. Here is what your teams should see at each milestone after a community goes live, so everyone knows what good looks like and when to look for it.</p>
+
+  <div class="we-rail">
+    <div class="we-go">Go-live<b contenteditable="true">Feb 2027</b></div>
+    <div class="we-ms m1"><button class="ed-x" title="Remove this milestone">✕</button><b contenteditable="true">3 months</b><em>May 2027</em><span contenteditable="true">Early ROI case</span></div>
+    <div class="we-ms m2"><button class="ed-x" title="Remove this milestone">✕</button><b contenteditable="true">6 months</b><em>Aug 2027</em><span contenteditable="true">Clearer ROI, increased scope</span></div>
+    <div class="we-ms m3"><button class="ed-x" title="Remove this milestone">✕</button><b contenteditable="true">12 months</b><em>Feb 2028</em><span contenteditable="true">Strong ROI across expanded scope</span></div>
+    <div class="we-arrow"></div>
+  </div>
+
+  <div class="we-tbl">
+    <div class="we-row r-q"><button class="ed-x" title="Remove this row">✕</button>
+      <div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></i><div><b contenteditable="true">Qualitative indicators</b><small>Staff, families, leadership</small></div></div>
+      <div class="we-c"><ul><li contenteditable="true">Staff adoption and time reallocation</li><li contenteditable="true">Health insights used in care plans</li><li contenteditable="true">Employee satisfaction</li></ul></div>
+      <div class="we-c"><ul><li contenteditable="true">NPS improvement with families</li><li contenteditable="true">Consistent delivery across expanded scope</li></ul></div>
+      <div class="we-c c3"><ul><li contenteditable="true">Portfolio-wide insights used by corporate leadership</li></ul></div>
+    </div>
+    <div class="we-row r-f"><button class="ed-x" title="Remove this row">✕</button>
+      <div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4l4.5 4.5 3-3L14 10"/><path d="M10 10h4V6"/></svg></i><div><b contenteditable="true">Reduced falls &amp; move-outs</b><small>Falls → Hospitalization, Discharge</small></div></div>
+      <div class="we-c"><ul><li contenteditable="true">Initial fall reduction visible (<strong>30%+</strong>)</li><li contenteditable="true"><strong>80%+</strong> faster reaction times</li></ul></div>
+      <div class="we-c"><ul><li contenteditable="true"><strong>50%+</strong> fall reduction</li><li contenteditable="true"><strong>90%+</strong> faster reaction times</li></ul></div>
+      <div class="we-c c3"><ul><li contenteditable="true">Fewer move-outs and longer length of stay across the larger scope</li></ul></div>
+    </div>
+    <div class="we-row r-s"><button class="ed-x" title="Remove this row">✕</button>
+      <div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 7.5L8 3l5.5 4.5V14h-11z"/><path d="M6.5 14v-4h3v4"/></svg></i><div><b contenteditable="true">Sales benefit</b><small>Move-in impact</small></div></div>
+      <div class="we-c"><ul><li contenteditable="true">Sales team trained, marketing collateral in use</li><li contenteditable="true">Teton cited as a move-in contributor</li></ul></div>
+      <div class="we-c"><ul><li contenteditable="true">Move-in attribution tracked across more communities</li></ul></div>
+      <div class="we-c c3"><ul><li contenteditable="true">Occupancy impact measurable across the larger portfolio</li></ul></div>
+    </div>
+    <div class="we-row r-c"><button class="ed-x" title="Remove this row">✕</button>
+      <div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13V8M8 13V4M13 13V6"/></svg></i><div><b contenteditable="true">Accurate care revenue</b><small>Care Revenue Recapture</small></div></div>
+      <div class="we-c"><ul><li contenteditable="true">Assessment gaps identified</li><li contenteditable="true">Care reassessment workflow active</li></ul></div>
+      <div class="we-c"><ul><li contenteditable="true">Smaller gap between observed and documented care</li></ul></div>
+      <div class="we-c c3"><ul><li contenteditable="true">Measurable impact on care revenue vs. other communities</li></ul></div>
+    </div>
+  </div>
+
+  <div class="we-callout">
+    <em contenteditable="true">90 days</em>
+    <div><b contenteditable="true">The first check-in is built into the plan.</b><span contenteditable="true">At three months we review these indicators together against your baseline, and agree what the next stage of scope looks like.</span></div>
+  </div>
+  <p class="we-fine" contenteditable="true">Milestones count from each community’s go-live date. Figures are typical results from Teton communities, not a guarantee; your results are measured against your own baseline.</p>
+  <div class="bc-foot"><span>TETON.AI</span><span>11</span></div>
+</div></div>
+</div>
+
+<!-- B: section on another page -->
+<div class="lbl">B · As a section on another page (here, the end of Implementation)</div>
+<div class="bc-doc">
+<div class="bc-page bc-part"><div class="bc-pad">
+  <div class="fade-top">… Implementation timeline above …</div>
+  <div class="ed-bar"><b>What to expect</b><button>↑ Move up</button><button>↓ Move down</button><button>Compact ✓</button><button>Hide icons</button><button>Remove section</button><span class="hint">Hover a row or milestone to remove it · Removed parts come back from Removed</span></div>
+  <div class="sec-frame we-compact"><span class="sec-tag">Section</span>
+    <p class="bc-eyebrow bc-gray" style="margin-top:0" contenteditable="true">What to expect, and when</p>
+    <div class="we-rail">
+      <div class="we-go">Go-live<b>Feb 2027</b></div>
+      <div class="we-ms m1"><b>3 months</b><em>May 2027</em></div>
+      <div class="we-ms m2"><b>6 months</b><em>Aug 2027</em></div>
+      <div class="we-ms m3"><b>12 months</b><em>Feb 2028</em></div>
+    </div>
+    <div class="we-tbl">
+      <div class="we-row r-f"><div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4l4.5 4.5 3-3L14 10"/><path d="M10 10h4V6"/></svg></i><div><b>Reduced falls &amp; move-outs</b></div></div>
+        <div class="we-c"><ul><li>Initial fall reduction (<strong>30%+</strong>)</li><li><strong>80%+</strong> faster reaction times</li></ul></div>
+        <div class="we-c"><ul><li><strong>50%+</strong> fall reduction</li><li><strong>90%+</strong> faster reaction times</li></ul></div>
+        <div class="we-c c3"><ul><li>Fewer move-outs, longer stays across the larger scope</li></ul></div></div>
+      <div class="we-row r-s"><div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 7.5L8 3l5.5 4.5V14h-11z"/><path d="M6.5 14v-4h3v4"/></svg></i><div><b>Sales benefit</b></div></div>
+        <div class="we-c"><ul><li>Sales team trained, collateral in use</li></ul></div>
+        <div class="we-c"><ul><li>Move-in attribution tracked</li></ul></div>
+        <div class="we-c c3"><ul><li>Occupancy impact measurable</li></ul></div></div>
+      <div class="we-row r-c"><div class="we-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13V8M8 13V4M13 13V6"/></svg></i><div><b>Accurate care revenue</b></div></div>
+        <div class="we-c"><ul><li>Assessment gaps identified</li></ul></div>
+        <div class="we-c"><ul><li>Smaller observed vs. documented gap</li></ul></div>
+        <div class="we-c c3"><ul><li>Care revenue impact vs. other communities</li></ul></div></div>
+    </div>
+  </div>
+</div></div>
+</div>
+
+<!-- C: where it's added -->
+<div class="lbl">C · Adding it</div>
+<div class="addm">
+  <div class="panel">
+    <p class="h">Removed</p>
+    <p class="s">Pages</p>
+    <ul>
+      <li><i>+</i><span>Measuring success<small>Goes back after What the program returns</small></span></li>
+      <li class="hl"><i>+</i><span>What to expect <span class="new">NEW</span><small>Goes back after Implementation</small></span></li>
+    </ul>
+    <p class="s">Sections</p>
+    <ul>
+      <li class="hl"><i>+</i><span>What to expect <span class="new">NEW</span><small>Add to this page (Implementation)</small></span></li>
+    </ul>
+  </div>
+  <div class="explain">
+    <b>Page or section, same content.</b> Both read from the same wording, so an edit in one shows in the other on this proposal.<br>
+    <b>Rows follow ROI Setup.</b> Each row is tied to its ROI components (shown under the row name, rep view only). Switch Move-in Impact off and the Sales benefit row drops out; Qualitative indicators always shows.<br>
+    <b>Dates follow the deal.</b> The month under each milestone counts from the desired go-live date in Timeline &amp; Ramp. With staggered go-lives, it counts from the first community.
+  </div>
+</div>
+
+<!-- D: phone -->
+<div class="lbl">D · Phone (prospect view): one card per milestone</div>
+<div class="bc-doc">
+<div class="phone"><div class="bc-pad">
+  <p class="bc-eyebrow" style="margin-top:0">What to expect</p>
+  <h1 class="bc-h1">What to expect, and when, after go-live</h1>
+  <div class="ph-ms"><div class="we-ms m1"><b>3 months</b><em>May 2027</em><span>Early ROI case</span></div>
+    <div class="ph-body">
+      <div class="ph-r r-q"><b style="color:#16181D">Qualitative</b><div class="we-c"><ul><li>Staff adoption and time reallocation</li><li>Health insights used in care plans</li></ul></div></div>
+      <div class="ph-r"><b style="color:#23794A">Falls &amp; move-outs</b><div class="we-c"><ul><li>Initial fall reduction (<strong>30%+</strong>)</li><li><strong>80%+</strong> faster reaction times</li></ul></div></div>
+      <div class="ph-r"><b style="color:#7B4FE0">Sales</b><div class="we-c"><ul><li>Sales team trained, collateral in use</li></ul></div></div>
+      <div class="ph-r"><b style="color:#2F6FD0">Care revenue</b><div class="we-c"><ul><li>Assessment gaps identified</li></ul></div></div>
+    </div></div>
+  <div class="ph-ms"><div class="we-ms m2"><b>6 months</b><em>Aug 2027</em><span>Clearer ROI, increased scope</span></div>
+    <div class="ph-body"><div class="ph-r"><b style="color:#23794A">Falls &amp; move-outs</b><div class="we-c"><ul><li><strong>50%+</strong> fall reduction</li></ul></div></div><div class="ph-r"><b style="color:#8A919C">+ 3 more</b></div></div></div>
+</div></div>
+</div>
+
+<!-- E: ROI component key -->
+<div class="lbl">E · ROI component key (a section for any page; here under the sources of value on What the program returns)</div>
+<div class="bc-doc">
+<div class="bc-page bc-part"><div class="bc-pad">
+  <div class="fade-top">… Sources of value table above …</div>
+  <div class="ed-bar"><b>ROI component key</b><button>↑ Move up</button><button>↓ Move down</button><button>Layout: List ✓</button><button>Two columns</button><button>Remove section</button><span class="hint">Rows follow ROI Setup · hover a row to remove it</span></div>
+  <div class="sec-frame"><span class="sec-tag">Section</span>
+    <div class="key">
+      <p class="key-h" contenteditable="true">What each source of value means</p>
+      <div class="key-row" style="--c:#2F6FD0"><button class="ed-x" title="Remove this row">✕</button><i></i><b contenteditable="true">Care Revenue Recapture</b><span contenteditable="true">Finding and correcting, earlier, residents who receive care or services outside their assessed level of care.</span><em>Revenue Growth</em></div>
+      <div class="key-row" style="--c:#23794A"><button class="ed-x" title="Remove this row">✕</button><i></i><b contenteditable="true">Fall Prevention &amp; Reduction</b><span contenteditable="true">Preventing falls and reaching residents faster when they happen, so fewer go to hospital and residents stay longer.</span><em>Cost Avoidance · Revenue Growth</em></div>
+      <div class="key-row" style="--c:#C27A12"><button class="ed-x" title="Remove this row">✕</button><i></i><b contenteditable="true">Staffing Alignment</b><span contenteditable="true">Staff work more efficiently, so staffing ratios come down without giving up quality of care.</span><em>Cost Savings</em></div>
+      <div class="key-row" style="--c:#7B4FE0"><button class="ed-x" title="Remove this row">✕</button><i></i><b contenteditable="true">Move-in Impact</b><span contenteditable="true">Move-ins above your usual baseline that come from Teton being part of the community.</span><em>Revenue Growth</em></div>
+      <div class="key-row" style="--c:#6E737B"><button class="ed-x" title="Remove this row">✕</button><i></i><b contenteditable="true">Tech Replacement</b><span contenteditable="true">Costs you no longer pay for existing fall detection tech, such as fall mats and door sensors.</span><em>Cost Savings</em></div>
+    </div>
+  </div>
+</div></div>
+</div>
+<div class="lbl">E · Two-column layout (fits beside a chart or at the foot of a busy page)</div>
+<div class="bc-doc">
+<div class="bc-page bc-part"><div class="bc-pad">
+  <div class="key key2">
+    <p class="key-h">What each source of value means</p>
+    <div class="key-grid">
+      <div class="key-row" style="--c:#2F6FD0"><i></i><b>Care Revenue Recapture</b><span>Finding and correcting, earlier, residents who receive care outside their assessed level of care.</span></div>
+      <div class="key-row" style="--c:#23794A"><i></i><b>Fall Prevention &amp; Reduction</b><span>Fewer falls and faster response, so fewer hospital stays and longer residency.</span></div>
+      <div class="key-row" style="--c:#C27A12"><i></i><b>Staffing Alignment</b><span>More efficient staff, lower staffing ratios, same quality of care.</span></div>
+      <div class="key-row" style="--c:#7B4FE0"><i></i><b>Move-in Impact</b><span>Move-ins above your baseline that come from Teton’s presence.</span></div>
+      <div class="key-row" style="--c:#6E737B"><i></i><b>Tech Replacement</b><span>Fall detection tech you no longer pay for (fall mats, door sensors).</span></div>
+    </div>
+  </div>
+</div></div>
+</div>
+
+<div class="notes">
+  <b>Notes</b>
+  <ol>
+    <li><b>Wording is tidied, figures unchanged</b> (30%+, 80%+, 50%+, 90%+). Strong figures are bolded so they read at a glance.</li>
+    <li><b>Added:</b> real months under each milestone from the deal’s go-live date, an arrow showing the build, and a closing “90 days” check-in callout and fine print. All of these are removable.</li>
+    <li><b>Staffing Alignment has no row</b> on your slide. I can add an optional “Night staffing” row (e.g. agency and overtime down) if you want every ROI component covered.</li>
+    <li><b>ROI component key:</b> names come from ROI Setup (each component’s display name), and a component that’s switched off drops out. The two falls components share one row, “Fall Prevention &amp; Reduction”, as on your sheet. The ROI type chip on the right comes from the component’s tag and can be hidden. The green glow matches your sheet.</li>
+    <li>Off by default, like the other new pages. On E-Call-only deals it’s removed, matching the ROI pages.</li>
+  </ol>
+</div>
+
+</div></body></html>

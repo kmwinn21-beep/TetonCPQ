@@ -48,7 +48,7 @@ export function toPlaceholders(text: string, v: DealVars): string {
 const PAGE_KEYS = ['bcPages', 'bcCustom', 'bcBlocks', 'bcHiddenBlocks', 'bcCopies', 'bcLists', 'bcElems', 'bcGaps', 'bcExecWide'] as const;
 /** Layout parts for tables, figures and view switches. */
 const TABLE_KEYS = [
-  'hiddenRows', 'hiddenCols', 'shownCols', 'colWidths', 'colOrder', 'hiddenValues', 'bcCompact',
+  'hiddenRows', 'hiddenCols', 'shownCols', 'colWidths', 'colOrder', 'rowOrder', 'hiddenValues', 'bcCompact',
   'bcChart', 'bcImpl', 'bcImplWaves', 'bcRoiCallout', 'bcRoiQuote', 'bcFourYears', 'bcCompareChart', 'bcInvCards', 'bcExecInv', 'bcExecHardware', 'bcSiteCare', 'bcSiteAreas', 'bcSiteTable', 'bcSiteCommCards', 'bcSiteTypeCards', 'bcSiteDevTypes', 'bcUnitDisc', 'bcPilotUnitDisc', 'bcCostSide', 'bcOpPilotTable', 'bcOpHw', 'bcOpDevices', 'bcOpDevNames', 'bcOpDevCover', 'bcSiteDevices', 'bcInvDevices', 'bcInvDevCards', 'bcRoiView', 'bcImpactStyle', 'bcImpacts', 'bcPilotMeasure', 'bcSiteTotals', 'bcSiteCards', 'bcHwLayout', 'bcExecComm', 'bcExecSystem', 'bcExecUnitsFor', 'bcExecNoPageRefs', 'bcCompareCosts', 'bcEcDash', 'bcCases', 'bcCasesView', 'bcCasesHide', 'bcCmpCards', 'bcCmpSelect', 'bcEcDashTheme', 'bcEcDashSize', 'bcOpexCards', 'bcSiteRows', 'bcPilotFees',
 ] as const;
 export const TEMPLATE_LAYOUT_KEYS = [...PAGE_KEYS, ...TABLE_KEYS] as const;

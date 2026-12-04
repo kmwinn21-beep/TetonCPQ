@@ -20,6 +20,7 @@ export const BC_PAGE_TITLES: Record<(typeof BC_PAGES)[number], string> = {
   success: 'Measuring success',
   whatif: 'What if',
   impact: 'Staff & resident impact',
+  expect: 'What to expect',
   summary: 'Year 1 financial summary',
   cashflow: 'Cash flow summary',
   implementation: 'Implementation',
@@ -50,7 +51,7 @@ export function addOnePager(pages: string[], id: string): string[] {
 }
 
 /** Built-in pages that are off until the rep adds them (from + Add, under removed pages). */
-export const OPTIONAL_BC_PAGES: readonly string[] = ['success', 'whatif', 'impact'];
+export const OPTIONAL_BC_PAGES: readonly string[] = ['success', 'whatif', 'impact', 'expect'];
 
 /** The standard page set for a layout, following the standard sections it keeps. */
 export function defaultBcPages(l: Pick<ProposalLayout, 'hiddenSections'>): string[] {
