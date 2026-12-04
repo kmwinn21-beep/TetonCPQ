@@ -686,6 +686,7 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
     ...(ecallOnly && !layout.bcEcDash ? [['ecDash', 'E-Call dashboard', 'scope', (l: ProposalLayout) => ({ ...l, bcEcDash: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [['ecRoi', 'ROI pages (return, four cases, cash flow)', 'scope', (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(!layout.bcCases ? [['cases', 'All four cases', 'roi', (l: ProposalLayout) => ({ ...l, bcCases: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
+    ...(!layout.bcRoiKey ? [['roiKey', 'ROI component key', 'roi', (l: ProposalLayout) => ({ ...l, bcRoiKey: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(layout.bcExecNoPageRefs ? [['execPageRefs', 'Page numbers', 'execsum', (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
     ...(onePagers?.scope === 'rm' && onePagers.pilot
       ? OP_MODES.map((m) => onePagerId('rm', m))
@@ -808,6 +809,7 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
         ...(ecallOnly && !layout.bcEcDash ? [{ key: 'ecDash', label: 'E-Call dashboard · The investment', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcDash: true as const }) }] : []),
         ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [{ key: 'ecRoi', label: 'ROI pages · return, four cases, cash flow (E-Call only has no ROI benefits)', page: 'scope', add: (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const }) }] : []),
         ...(!layout.bcCases ? [{ key: 'cases', label: 'All four cases · What the program returns', page: 'roi', add: (l: ProposalLayout) => ({ ...l, bcCases: true as const }) }] : []),
+        ...(!layout.bcRoiKey ? [{ key: 'roiKey', label: 'ROI component key · What the program returns', page: 'roi', add: (l: ProposalLayout) => ({ ...l, bcRoiKey: true as const }) }] : []),
         ...(layout.bcExecNoPageRefs ? [{ key: 'execPageRefs', label: 'Page numbers · Executive summary', page: 'execsum', add: (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined }) }] : []),
         ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => bcPagesOf(layout).includes(p)).map((p) => ({ key: 'cmpSelect', label: `Select an option · ${bcPageTitle(p)}`, page: p, add: (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const }) })) : []),
         ...(!layout.bcCmpInclOne && bcPagesOf(layout).includes('cmp-one') ? [{ key: 'cmpInclOne', label: "What's included · Options · one page", page: 'cmp-one', add: (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) }) }] : []),

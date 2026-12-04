@@ -74,6 +74,7 @@ import { Collapse } from '@/components/form/fields';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 import { UnitCard, unitPriceOf } from './UnitPriceCards';
 import { ImpactLegend, ImpactsCell } from './Impacts';
+import { ExpectTable, PlaceSwitch, RoiKey } from './Expectations';
 import { impactsFor } from '@/lib/proposal/impacts';
 import { CompareChart } from './CompareChart';
 import { ImplementationTimeline } from './ImplementationTimeline';
@@ -216,8 +217,15 @@ interface BProps {
   view?: React.ReactNode;
   /** Replaces the usual ✕ (to the Removed list), e.g. for a section that is off by default. */
   onRemove?: () => void;
+  /** Not shown on its page (off until added), but can still be copied onto other pages. */
+  off?: boolean;
   children: React.ReactNode;
 }
+/** The "Selected" pill over the selected case's column (a component, so the column keeps its name when the selection moves). */
+function SelPill() {
+  return <span className="bc-cr-pill"><T k="bc.cr.wi.selected" d="Selected" /></span>;
+}
+
 function B(_props: BProps): null {
   return null;
 }
@@ -236,7 +244,7 @@ function Blocks({ page, children, edge }: { page: string; children: React.ReactN
   const { editable, layout, setLayout, set, edits } = useProposalText();
   const slot = useContext(CommentPageContext);
   const comments = useComments();
-  const own = Children.toArray(children).filter((c): c is ReactElement<BProps> => isValidElement(c) && c.type === B);
+  const own = Children.toArray(children).filter((c): c is ReactElement<BProps> => isValidElement(c) && c.type === B && !(c.props as BProps).off);
   // Sections copied here from other pages: live, with their own wording; a copy of a section the deal doesn't have
   // (or that its page no longer builds) isn't shown. Taking one off deletes it (it can be added again).
   const reg = useBcRegistry();
@@ -252,7 +260,7 @@ function Blocks({ page, children, edge }: { page: string; children: React.ReactN
             id={bid}
             label={`${src.label} (from ${from})`}
             wide={src.el.props.wide}
-            view={src.el.props.view}
+            view={src.el.props.view ? <KeyScopeContext.Provider value={copyScope(cp.key)}>{src.el.props.view}</KeyScopeContext.Provider> : undefined}
             onRemove={() => {
               // Its own wording and removed figures go with it.
               const own = copyScope(cp.key);
@@ -3743,6 +3751,20 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         </div>
   );
 
+  // ROI component key (added by the rep): what each source of value means, with the table's Impacts pills behind a
+  // switch. Always registered, so it can be copied onto any page even while it's off here.
+  const roiKeyBlock = () => (
+    <B
+      id="key"
+      label="ROI component key"
+      off={!layout.bcRoiKey}
+      onRemove={() => setLayout((l) => ({ ...l, bcRoiKey: undefined }))}
+      view={editable ? <PlaceSwitch list="bcKeyPills" label="Impacts pills" off="No pills" on="Pills" /> : null}
+    >
+      <RoiKey rows={benefitRows} />
+    </B>
+  );
+
   // ---------- The return ----------
   {
     const impactsView = layout.bcRoiView === 'impacts';
@@ -3912,6 +3934,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         )}
         </B>
         {casesBlock()}
+        {roiKeyBlock()}
         <B id="callout" label="Asset value / Fall risk">
         {roiCallout()}
         </B>
@@ -4017,14 +4040,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
 
     // What if: the ROI sensitivity table. Removed rows (RTbody) and cases (bcSensHide) drop out of the totals and the average.
     const SENS = 'sens';
-    const sensHidden = new Set(layout.bcSensHide ?? []);
-    const sensCases = CRED_CASES.filter((c) => !sensHidden.has(c));
+    // Case columns removed from the table (its usual column controls), or taken out before (bcSensHide); at least one stays.
+    const hidCols = hiddenColsOf(layout);
+    const sensHidden = new Set<(typeof CRED_CASES)[number]>([...(layout.bcSensHide ?? []), ...CRED_CASES.filter((c) => `${SENS}.bc.cr.wi.col.${c}` in hidCols)]);
+    const sensCases = CRED_CASES.filter((c) => !sensHidden.has(c)).length ? CRED_CASES.filter((c) => !sensHidden.has(c)) : [selCase];
     const rowKey = (k: string) => `${SENS}.${k.replace(/[^a-z0-9_.-]+/gi, '_').replace(/^[_.-]+/, '').slice(0, 50)}`.slice(0, 80);
     const sensRows = crRows.filter((r) => !((layout.hiddenRows ?? {})[rowKey(r.key)] != null));
     const sens = sensitivity(sensRows, sensCases, tetonAnnual);
     const COL_NAME: Record<string, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Under Perform' };
     const selCls = (c: string) => `bc-cr-c${c === selCase ? ' bc-cr-sel' : ''}`;
-    const hideCase = (c: (typeof CRED_CASES)[number]) => setLayout((l) => ({ ...l, bcSensHide: [...(l.bcSensHide ?? []).filter((x) => x !== c), c] }));
+    // Every case column the table writes (RTable drops the cells of removed columns).
+    const sensCols = CRED_CASES.filter((c) => !layout.bcSensHide?.includes(c));
     const showCase = (c: (typeof CRED_CASES)[number]) =>
       setLayout((l) => {
         const h = (l.bcSensHide ?? []).filter((x) => x !== c);
@@ -4054,9 +4080,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             id="sens"
             label="ROI sensitivity"
             view={
-              editable && sensHidden.size ? (
+              editable && layout.bcSensHide?.length ? (
                 <>
-                  {CRED_CASES.filter((c) => sensHidden.has(c)).map((c) => (
+                  {CRED_CASES.filter((c) => layout.bcSensHide?.includes(c)).map((c) => (
                     <button key={c} type="button" className="mx-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:bg-white/15" title={`Put ${CASE_LABEL[c]} back`} onClick={() => showCase(c)}>
                       + {CASE_LABEL[c]}
                     </button>
@@ -4067,17 +4093,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
           >
             <p className="bc-eyebrow bc-gray" style={{ marginTop: 20 }}><T k="bc.cr.wi.sens" d="ROI sensitivity" /></p>
             <div className="bc-card bc-tbl bc-cr-sens">
-              <RTable lockColumns>
+              <RTable>
                 <thead>
                   <tr>
                     <th><T k="bc.cr.wi.src" d="Source of value" /></th>
-                    {sensCases.map((c) => (
+                    {sensCols.map((c) => (
                       <th key={c} className={selCls(c)}>
-                        {c === selCase && <span className="bc-cr-pill"><T k="bc.cr.wi.selected" d="Selected" /></span>}
+                        {c === selCase && <SelPill />}
                         <T k={`bc.cr.wi.col.${c}`} d={COL_NAME[c]} />
-                        {editable && sensCases.length > 1 && (
-                          <button type="button" data-edit-ui className="no-print bc-cr-x" onClick={() => hideCase(c)} aria-label={`Take ${CASE_LABEL[c]} out`} title={`Take ${CASE_LABEL[c]} out`}>✕</button>
-                        )}
                       </th>
                     ))}
                     <th className="bc-cr-c bc-cr-avg"><T k="bc.cr.wi.avg" d="Average" /></th>
@@ -4087,13 +4110,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   {crRows.map((r) => (
                     <tr key={r.key}>
                       <td className="bc-m"><T k={`bc.${r.key}.label`} d={r.label} /></td>
-                      {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(r.v[c])}</td>)}
+                      {sensCols.map((c) => <td key={c} className={selCls(c)}>{usd(r.v[c])}</td>)}
                       <td className="bc-cr-c bc-cr-avg">{usd(sens.avgRow(r))}</td>
                     </tr>
                   ))}
                   <tr className="bc-tot" data-fixed>
                     <td className="bc-m"><T k="bc.roi.gross" d="Gross Annual Benefit" /></td>
-                    {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).gross)}</td>)}
+                    {sensCols.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).gross)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.gross)}</td>
                   </tr>
                   <tr className="bc-cr-costrow" data-fixed>
@@ -4107,17 +4130,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                         />
                       </small>
                     </td>
-                    {sensCases.map((c) => <td key={c} className={selCls(c)}>−{usd(tetonAnnual)}</td>)}
+                    {sensCols.map((c) => <td key={c} className={selCls(c)}>−{usd(tetonAnnual)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">−{usd(tetonAnnual)}</td>
                   </tr>
                   <tr className="bc-tot" data-fixed>
                     <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>
-                    {sensCases.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).net)}</td>)}
+                    {sensCols.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).net)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.net)}</td>
                   </tr>
                   <tr className="bc-cr-roc" data-fixed>
                     <td className="bc-m"><T k="bc.cr.wi.roc" d="Return on cost" /></td>
-                    {sensCases.map((c) => (
+                    {sensCols.map((c) => (
                       <td key={c} className={selCls(c)}><b>{x1(sens.col(c).multiple)}</b><small>{pct0(sens.col(c).pct)}</small></td>
                     ))}
                     <td className="bc-cr-c bc-cr-avg"><b>{x1(sens.avg.multiple)}</b><small>{pct0(sens.avg.pct)}</small></td>
@@ -4179,6 +4202,37 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
           </B>
           <B id="fine" label="Source note">
             <p className="bc-cr-small"><T k="bc.cr.si.fine" d="The outcomes on this page come from the Teton case study performed at Sagora Senior Living, Bristol Park at Cleburne (Cleburne, Texas; assisted living and memory care; six months of use). Results at your communities will be measured against your own baseline. *Estimated from about five fewer visits per resident each day, at two minutes of transit saved per visit." /></p>
+          </B>
+        </Blocks>
+      </Page>
+    );
+  }
+
+  // ---------- What to expect (added by the rep): milestones after go-live ----------
+  {
+    const comp = draft.components;
+    const expectRows = { q: true, f: !!(comp.fallsHospitalization || comp.fallsDischarge), s: !!comp.moveInImpact, c: !!comp.careRevenueRecapture };
+    const expectGoLive = (pilots[0]?.goLive ? String(pilots[0].goLive) : draft.implementation?.desiredGoLive) || null;
+    defs.expect = (no) => (
+      <Page key="expect" no={no} crumb={<T k="bc.we.crumb" d="What to expect" />}>
+        <p className="bc-eyebrow"><T k="bc.we.eyebrow" d="What to expect" /></p>
+        <h1 className="bc-h1"><T k="bc.we.title" d="What to expect, and when, after go-live" /></h1>
+        <p className="bc-lede"><T k="bc.we.lede" d="The return builds in steps. Here is what your teams should see at each milestone after a community goes live, so everyone knows what good looks like and when to look for it." /></p>
+        <Blocks page="expect">
+          <B id="table" label="What to expect" view={editable ? <PlaceSwitch list="bcExpectCondensed" label="Table" off="Full" on="Condensed" /> : null}>
+            <ExpectTable goLive={expectGoLive} rows={expectRows} />
+          </B>
+          <B id="callout" label="First check-in">
+            <div className="bc-we-call">
+              <span className="bc-we-call-v"><T k="bc.we.call.v" d="90 days" /></span>
+              <div>
+                <span className="bc-we-call-t"><T k="bc.we.call.t" d="The first check-in is built into the plan." /></span>
+                <span className="bc-we-call-d"><T k="bc.we.call.d" d="At three months we review these indicators together against your baseline, and agree what the next stage of scope looks like." /></span>
+              </div>
+            </div>
+          </B>
+          <B id="fine" label="Fine print">
+            <p className="bc-we-fine"><T k="bc.we.fine" d="Milestones count from each community’s go-live date. Figures are typical results from Teton communities, not a guarantee; your results are measured against your own baseline." /></p>
           </B>
         </Blocks>
       </Page>
@@ -4970,6 +5024,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </div>
           </B>
           {casesBlock()}
+          {roiKeyBlock()}
           <B id="callout" label="Asset value / Fall risk">
             {roiCallout()}
           </B>
@@ -5632,6 +5687,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     delete defs.success;
     delete defs.whatif;
     delete defs.impact;
+    delete defs.expect;
   }
   // Just one page (for a page showing another mix).
   if (only) return defs[only] ? <>{defs[only](onlyNo ?? 1)}</> : null;

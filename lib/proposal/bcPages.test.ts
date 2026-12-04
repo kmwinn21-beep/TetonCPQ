@@ -15,7 +15,7 @@ describe('business-case pages', () => {
     // Pages that aren't shown (e.g. no resources yet) are skipped over when moving.
     expect(moveBcPage(['scope', 'resources', 'terms'], 'terms', -1, ['scope', 'terms'])).toEqual(['terms', 'resources', 'scope']);
     const r = removeBcPage(p, 'roi');
-    expect(removedBcPages(r)).toEqual(['execsum', 'contents', 'sitescope', 'pilot', 'roi', 'success', 'whatif', 'impact', 'cashflow', 'implementation', 'resources', 'roledesc', 'assumptions']);
+    expect(removedBcPages(r)).toEqual(['execsum', 'contents', 'sitescope', 'pilot', 'roi', 'success', 'whatif', 'impact', 'cashflow', 'implementation', 'expect', 'resources', 'roledesc', 'assumptions']);
     expect(addBackBcPage(p, 'pilot')).toEqual(['cover', 'pilot', 'scope', 'roi', 'summary', 'terms']);
     expect(addBackBcPage(r, 'roi')).toEqual(p);
     expect(addBackBcPage(p, 'contents')).toEqual(['cover', 'contents', 'scope', 'roi', 'summary', 'terms']);

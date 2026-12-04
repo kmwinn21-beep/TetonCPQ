@@ -168,6 +168,12 @@ export interface ProposalLayout {
   bcCasesHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
   /** "What if" page: cases taken out of the ROI sensitivity table (at least one stays). */
   bcSensHide?: Array<'stretch' | 'target' | 'base' | 'underperforming'>;
+  /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
+  bcExpectCondensed?: string[];
+  /** ROI component key: shown on the returns page (added by the rep; it can also be copied to any page). */
+  bcRoiKey?: true;
+  /** ROI component key: where its Impacts pills show ("-" = its own place, else a copy's key). */
+  bcKeyPills?: string[];
   /** Business case, E-Call comparison: the unit price cards show the extras (devices, buying instead). */
   bcCmpCards?: 'extras';
   /** Business case: that dashboard in dark colors (light by default). */
@@ -215,7 +221,7 @@ export const CMP_ONE = 'cmp-one';
 export const CMP_PAGES = [...CMP_FULL, CMP_ONE] as const;
 export const isCmpPage = (id: string) => (CMP_PAGES as readonly string[]).includes(id);
 
-export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
+export const BC_PAGES = ['cover', 'execsum', 'contents', 'sitescope', 'pilot', 'scope', 'roi', 'success', 'whatif', 'impact', 'summary', 'cashflow', 'implementation', 'expect', 'resources', 'roledesc', 'terms', 'assumptions'] as const;
 export const isBcCustomId = (id: string) => id.startsWith('bcpage-');
 
 const ID = /^[a-z0-9][a-z0-9_.-]{0,79}$/i;
@@ -394,6 +400,9 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       const h = Array.isArray(raw.bcSensHide) ? all.filter((c) => (raw.bcSensHide as unknown[]).includes(c)) : [];
       return h.length && h.length < all.length ? h : undefined;
     })(),
+    bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
+    bcRoiKey: raw.bcRoiKey === true ? true : undefined,
+    bcKeyPills: scopeTokens(raw.bcKeyPills),
     bcCmpCards: raw.bcCmpCards === 'extras' ? 'extras' : undefined,
     bcEcDashTheme: raw.bcEcDashTheme === 'dark' ? 'dark' : undefined,
     bcEcDashSize: raw.bcEcDashSize === 'full' ? 'full' : undefined,
@@ -513,6 +522,15 @@ export const DEFAULT_HIDDEN_COLS: Record<string, string> = {
 };
 
 /** The columns removed from tables: the rep's, plus the ones that start out removed and weren't added back. */
+/** A per-place switch list: "-" (a section in its own place) or copy keys. */
+function scopeTokens(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const out = [...new Set(v.filter((x): x is string => typeof x === 'string' && /^(-|[a-z0-9]{4,12})$/.test(x)))].slice(0, 40);
+  return out.length ? out : undefined;
+}
+/** The token of a section's place for those lists: "-" in its own place, else its copy's key. */
+export const scopeToken = (scope: string) => (scope ? scope.slice(6, -1) : '-');
+
 export function hiddenColsOf(l: Pick<ProposalLayout, 'hiddenCols' | 'shownCols'>): Record<string, string> {
   const shown = new Set(l.shownCols ?? []);
   const out: Record<string, string> = {};
