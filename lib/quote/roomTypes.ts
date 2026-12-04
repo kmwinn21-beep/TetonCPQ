@@ -4,7 +4,7 @@
  * has room types, its beds and additional sensors come from them:
  *
  *   sensors from the plan = Σ rooms × sensors per room
- *   allowance             = ⌈plan × allowance %⌉
+ *   allowance             = plan × allowance %, rounded to the nearest sensor (6.1 → 6, 6.5 → 7)
  *   total sensors         = plan + allowance
  *   additional sensors    = total − residents   (one sensor per resident is included)
  *   beds by care type     = Σ rooms of that care type
@@ -240,8 +240,9 @@ export function roomScope(types: RoomType[], allowancePct: number): RoomScope {
   const residents = types.reduce((s, t) => s + typeResidents(t), 0);
   const edges = types.reduce((s, t) => s + typeEdges(t), 0);
   const planSensors = types.reduce((s, t) => s + typeSensors(t), 0);
-  // Rounded to 4 places first, so 3% of 200 stays 6 rather than tipping to 7 on floating-point noise.
-  const allowance = Math.ceil(Math.round(planSensors * allowancePct * 1e4) / 1e4);
+  // Rounded to the nearest sensor (10% of 61 is 6). Trimmed to 4 places first so floating-point noise
+  // can't tip an exact half (e.g. 2.5) the wrong way.
+  const allowance = Math.round(Math.round(planSensors * allowancePct * 1e4) / 1e4);
   const totalSensors = planSensors + allowance;
   const beds = { il: 0, al: 0, mc: 0, snf: 0 } as Record<'il' | 'al' | 'mc' | 'snf', number>;
   // Custom care types count as assisted living beds (every bed is priced the same).
@@ -468,7 +469,7 @@ export interface PendantScope {
 }
 /**
  * E-Call devices for a community: Σ rooms × pendants per room over its room types with E-Call (one per E-Call bed
- * when it has no room types), plus its common areas, plus the contingency (plan × %, rounded up). All zero when the
+ * when it has no room types), plus its common areas, plus the contingency (plan × %, rounded to the nearest device). All zero when the
  * deal has no E-Call or the community has none.
  */
 export function pendantScope(c: Partial<DraftCommunity> | null | undefined, ecallOn: boolean): PendantScope {
@@ -510,7 +511,7 @@ export function pendantScope(c: Partial<DraftCommunity> | null | undefined, ecal
   const roomPendants = mon.wear + only.wear;
   const roomWall = mon.wall + only.wall;
   const plan = roomPendants + roomWall + areaPendants;
-  const allowance = Math.ceil(Math.round(plan * normalizePendantAllowance(c.pendantAllowancePct) * 1e4) / 1e4);
+  const allowance = Math.round(Math.round(plan * normalizePendantAllowance(c.pendantAllowancePct) * 1e4) / 1e4);
   return { rooms, residents: mon.residents + only.residents, roomPendants, roomWall, mon, only, areas, areaPendants, plan, allowance, total: plan + allowance };
 }
 

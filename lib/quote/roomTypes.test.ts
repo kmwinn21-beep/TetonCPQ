@@ -14,9 +14,9 @@ const FOREST_HILLS: RoomType[] = [
 ];
 
 describe('room types', () => {
-  it('reproduces the Forest Hills scope: 129 rooms, 204 + 7 = 211 sensors, 82 additional', () => {
+  it('reproduces the Forest Hills scope: 129 rooms, 204 + 6 = 210 sensors, 81 additional', () => {
     const s = roomScope(FOREST_HILLS, 0.03);
-    expect(s).toMatchObject({ rooms: 129, planSensors: 204, allowance: 7, totalSensors: 211, additionalSensors: 82 });
+    expect(s).toMatchObject({ rooms: 129, planSensors: 204, allowance: 6, totalSensors: 210, additionalSensors: 81 });
     expect(s.beds).toEqual({ il: 0, al: 109, mc: 20, snf: 0 });
   });
 
@@ -25,8 +25,8 @@ describe('room types', () => {
     d.commercial.ecall = 'none';
     d.communities = [{ ...newCommunity(0), name: 'Forest Hills Commons', alBeds: 1, additionalSensors: 0, roomTypes: FOREST_HILLS }];
     const n = normalizeDraft(d);
-    expect(n.communities[0]).toMatchObject({ alBeds: 109, mcBeds: 20, additionalSensors: 82 });
-    expect(computeCapex(n).equipment).toBe(626_430);
+    expect(n.communities[0]).toMatchObject({ alBeds: 109, mcBeds: 20, additionalSensors: 81 });
+    expect(computeCapex(n).equipment).toBe(625_980);
   });
 
   it('leaves communities without room types alone and cleans bad input', () => {
@@ -34,6 +34,9 @@ describe('room types', () => {
     expect(applyRoomTypes(c)).toBe(c);
     expect(normalizeRoomTypes([{ name: '  Studio ', care: 'zz', rooms: -3, sensors: 0 }, 'junk'])).toEqual([{ id: 'rt-0', name: 'Studio', care: 'al', rooms: 0, sensors: 1 }]);
     expect(roomScope([{ id: 'x', name: '', care: 'al', rooms: 100, sensors: 2 }], 0.03).allowance).toBe(6); // exactly 6, not 7
+    // Rounded to the nearest sensor: 10% of 61 is 6, 10% of 65 is 7 (a half rounds up), 3% of 204 is 6.
+    expect(roomScope([{ id: 'x', name: '', care: 'al', rooms: 61, sensors: 1 }], 0.1).allowance).toBe(6);
+    expect(roomScope([{ id: 'x', name: '', care: 'al', rooms: 65, sensors: 1 }], 0.1).allowance).toBe(7);
   });
 
   it('takes custom care types, counted as assisted living beds', () => {
