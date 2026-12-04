@@ -52,7 +52,8 @@ import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
-import { CRED_CASES, groupsByType, sensitivity, sourceRows, stressTests } from '@/lib/proposal/credibility';
+import { byCommunity, CRED_CASES, groupsByType, sensitivity, sourceRows, stressTests } from '@/lib/proposal/credibility';
+import { SensColumns, SensRows, type SensCase } from './SensByCommunity';
 import { totalOccupiedUnits } from '@/lib/model/annual';
 import { hiddenColsOf } from '@/lib/proposal/layout';
 import { paginate, textRowHeight } from '@/lib/proposal/paginate';
@@ -4056,6 +4057,40 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const selCls = (c: string) => `bc-cr-c${c === selCase ? ' bc-cr-sel' : ''}`;
     // Every case column the table writes (RTable drops the cells of removed columns).
     const sensCols = CRED_CASES.filter((c) => !layout.bcSensHide?.includes(c));
+    // By community: each community's sources (the model's own per-community figures) and its share of the cost of
+    // Teton, split by what it actually pays (its yearly subscription, or its cost of ownership on an equipment purchase).
+    const sensView = layout.bcSensView;
+    const commPrice = draft.communities.map((_, i) => {
+      if (capexShown) {
+        const cc = capex.communities[i];
+        if (!cc) return 0;
+        const months = capex.ownershipMonths;
+        return cc.equipment + (capex.softwareBilling === 'upfront' ? (cc.softwareUpfront ?? 0) : cc.softwareMonthly * months) + cc.renewals + (cc.itemsMonthly ?? 0) * months + (cc.itemsRenewals ?? 0) + (cc.pilotFees ?? 0);
+      }
+      return (d.perCommunity[i]?.monthly ?? 0) * 12;
+    });
+    const commSens = byCommunity(
+      Object.fromEntries(CRED_CASES.map((c) => [c, outputs.annual[c].communities])) as unknown as Parameters<typeof byCommunity>[0],
+      sensRows.map((r) => r.key),
+      commPrice,
+      tetonAnnual,
+    );
+    const sensComms = draft.communities.map((dc, i) => ({
+      id: dc.id,
+      name: <CommunityName index={i}>{d.perCommunity[i]?.name || dc.name}</CommunityName>,
+      sub: d.perCommunity[i]?.detail || undefined,
+      cs: commSens[i] ?? { i, v: { stretch: 0, target: 0, base: 0, underperforming: 0 }, rows: [], cost: 0 },
+    }));
+    const caseShown: SensCase = layout.bcSensCase === 'avg' || (layout.bcSensCase && sensCases.includes(layout.bcSensCase)) ? layout.bcSensCase : sensCases.includes(selCase) ? selCase : sensCases[0];
+    const atCase = (v: Record<(typeof CRED_CASES)[number], number>) => (caseShown === 'avg' ? sensCases.reduce((t, c) => t + v[c], 0) / sensCases.length : v[caseShown]);
+    const sensCostNote = (
+      <T
+        k={capexShown ? 'bc.cr.wi.costNote.capex' : 'bc.cr.wi.costNote.opex'}
+        d={capexShown ? '{years}-yr ownership ÷ {years}' : 'Subscription once every community is live'}
+        v={{ years: String(capex.ownershipMonths / 12) }}
+      />
+    );
+    const srcLabel = (r: { key: string; label: string }) => <T k={`bc.${r.key}.label`} d={r.label} />;
     const showCase = (c: (typeof CRED_CASES)[number]) =>
       setLayout((l) => {
         const h = (l.bcSensHide ?? []).filter((x) => x !== c);
@@ -4085,8 +4120,28 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             id="sens"
             label="ROI sensitivity"
             view={
-              editable && layout.bcSensHide?.length ? (
+              editable ? (
                 <>
+                  <ViewSwitch
+                    field="bcSensView"
+                    position="relative mx-0.5"
+                    hover="!opacity-100"
+                    label="Break down by"
+                    options={[['src', 'Source'], ['community', 'Community'], ['columns', 'Columns']] as const}
+                    value={sensView ?? 'src'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSensView: v === 'src' ? undefined : v }))}
+                  />
+                  {sensView === 'columns' && (
+                    <ViewSwitch
+                      field="bcSensCase"
+                      position="relative mx-0.5"
+                      hover="!opacity-100"
+                      label="Case shown"
+                      options={[...sensCases.map((c) => [c, CASE_LABEL[c]] as const), ['avg', 'Average'] as const]}
+                      value={caseShown}
+                      onChange={(v) => setLayout((l) => ({ ...l, bcSensCase: v === selCase ? undefined : v }))}
+                    />
+                  )}
                   {CRED_CASES.filter((c) => layout.bcSensHide?.includes(c)).map((c) => (
                     <button key={c} type="button" className="mx-0.5 rounded-md px-1.5 py-0.5 text-[11px] font-semibold hover:bg-white/15" title={`Put ${CASE_LABEL[c]} back`} onClick={() => showCase(c)}>
                       + {CASE_LABEL[c]}
@@ -4096,7 +4151,37 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
               ) : null
             }
           >
-            <p className="bc-eyebrow bc-gray" style={{ marginTop: 20 }}><T k="bc.cr.wi.sens" d="ROI sensitivity" /></p>
+            <p className="bc-eyebrow bc-gray" style={{ marginTop: 20 }}>
+              {sensView ? <T k="bc.cr.wi.sensComm" d="ROI sensitivity by community" /> : <T k="bc.cr.wi.sens" d="ROI sensitivity" />}
+              {sensView === 'columns' && <> · <T k={`bc.cr.wi.case.${caseShown}`} d={caseShown === 'avg' ? 'Average of the cases' : `${CASE_LABEL[caseShown]} case`} /></>}
+            </p>
+            {sensView === 'community' ? (
+              <div className="bc-card bc-tbl bc-cr-sens bc-cs">
+                <SensRows
+                  id={SENS}
+                  comms={sensComms}
+                  usd={usd}
+                  annualCost={tetonAnnual}
+                  costNote={sensCostNote}
+                  cols={sensCols}
+                  shown={sensCases}
+                  selCls={selCls}
+                  head={(c) => <>{c === selCase && <SelPill />}<T k={`bc.cr.wi.col.${c}`} d={COL_NAME[c]} /></>}
+                  gross={(c) => sens.col(c).gross}
+                  open={layout.bcSensOpen ?? []}
+                  onToggle={(id) => setLayout((l) => {
+                    const cur = l.bcSensOpen ?? [];
+                    const next = cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id];
+                    return { ...l, bcSensOpen: next.length ? next : undefined };
+                  })}
+                  srcLabel={srcLabel}
+                />
+              </div>
+            ) : sensView === 'columns' ? (
+              <div className="bc-card bc-tbl bc-cr-sens bc-cs bc-cs-cols">
+                <SensColumns id={SENS} comms={sensComms} usd={usd} annualCost={tetonAnnual} costNote={<T k="bc.cr.wi.costNote.share" d="Each community’s share, by price" />} rows={sensRows} at={atCase} srcLabel={srcLabel} />
+              </div>
+            ) : (
             <div className="bc-card bc-tbl bc-cr-sens">
               <RTable>
                 <thead>
@@ -4153,6 +4238,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 </RTbody>
               </RTable>
             </div>
+            )}
             <p className="bc-cr-note"><T k="bc.cr.wi.note" d="Return on cost is the net annual benefit ÷ the annual cost of Teton. Average is the mean of the cases shown." /></p>
           </B>
         </Blocks>

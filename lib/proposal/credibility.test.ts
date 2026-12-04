@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { groupsByType, sensitivity, sourceRows, stressTests, type CaseTotals } from './credibility';
+import { byCommunity, groupsByType, sensitivity, sourceRows, stressTests, type CaseTotals } from './credibility';
 
 // The approved mock's figures (a test deal, not a real customer).
 const t = (care: number, movein: number, staff: number, los: number, tech: number, falls: number) => ({
@@ -68,5 +68,31 @@ describe('ROI credibility pages', () => {
     const s2 = sensitivity(rows.filter((r) => r.comp !== 'careRevenueRecapture'), ['target', 'base'], cost);
     expect(s2.col('target').gross).toBe(1340239 - 662400);
     expect(s2.avg.gross).toBe((1340239 - 662400 + 988325 - 489600) / 2);
+  });
+});
+
+describe('byCommunity', () => {
+  const t = (care: number, moveIn: number) => ({ recapturedCareRevenue: care, moveInImpact: moveIn, nightShiftSavings: 0, revenueFromLosIncrease: 0, techReplacement: 0, fallCostAvoidance: 0, annualRoi: care + moveIn });
+  const cases = {
+    stretch: [t(200, 20), t(100, 10)],
+    target: [t(100, 10), t(50, 5)],
+    base: [t(80, 8), t(40, 4)],
+    underperforming: [t(40, 0), t(20, 0)],
+  };
+  it('splits the annual cost by each community’s price and sums its sources per case', () => {
+    const r = byCommunity(cases, ['roi.benefit.care', 'roi.benefit.moveIn'], [3000, 1000], 400);
+    expect(r.map((x) => x.cost)).toEqual([300, 100]);
+    expect(r[0].v.target).toBe(110);
+    expect(r[1].v.underperforming).toBe(20);
+    expect(r[0].rows.map((x) => x.key)).toEqual(['roi.benefit.care', 'roi.benefit.moveIn']);
+  });
+  it('leaves out sources removed from the table', () => {
+    const r = byCommunity(cases, ['roi.benefit.care'], [1, 1], 100);
+    expect(r[0].v.target).toBe(100);
+    expect(r[0].rows).toHaveLength(1);
+    expect(r.map((x) => x.cost)).toEqual([50, 50]);
+  });
+  it('splits evenly when there are no prices', () => {
+    expect(byCommunity(cases, ['roi.benefit.care'], [0, 0], 90).map((x) => x.cost)).toEqual([45, 45]);
   });
 });
