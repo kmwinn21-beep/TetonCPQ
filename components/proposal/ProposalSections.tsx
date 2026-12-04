@@ -337,7 +337,7 @@ export function RTable({ className, children, lockColumns = false }: { className
  * removed row stays removed when figures change. A row with data-fixed (a
  * group heading, column labels) stays.
  */
-export function RTbody({ id: id0, name, className, outside = false, reorder = false, children }: { id: string; name: string; className?: string; /** Put the remove button left of the table (cells with no left padding). */ outside?: boolean; /** Rows can be moved up and down (order kept in layout.rowOrder). */ reorder?: boolean; children: React.ReactNode }) {
+export function RTbody({ id: id0, name, className, outside = false, reorder = false, children }: { id: string; name: string; className?: string; /** Put the remove button left of the table (cells with no left padding). */ outside?: boolean; /** Rows can be moved up and down (order kept in layout.rowOrder). A row marked data-pin can be removed but keeps its place (e.g. totals). */ reorder?: boolean; children: React.ReactNode }) {
   const { editable, layout, setLayout } = useProposalText();
   const scope = useKeyScope();
   const id = scope ? scopedTable(scope, id0) : id0;
@@ -351,11 +351,11 @@ export function RTbody({ id: id0, name, className, outside = false, reorder = fa
       // Rows from different fragments (e.g. one per community) would repeat their local keys: give each its full one.
       const own = cloneElement(el, { key });
       if (el.type !== 'tr') return [own];
-      const props = el.props as { className?: string; children?: React.ReactNode; 'data-fixed'?: boolean };
+      const props = el.props as { className?: string; children?: React.ReactNode; 'data-fixed'?: boolean; 'data-pin'?: boolean };
       if (props['data-fixed']) return [own];
       const rk = `${id}.${clean(key)}`.slice(0, 80);
       if (rk in hidden) return [];
-      if (!editable) return [cloneElement(el as React.ReactElement<Record<string, unknown>>, { key, 'data-rk': rk })];
+      if (!editable) return [cloneElement(el as React.ReactElement<Record<string, unknown>>, { key, 'data-rk': rk, ...(props['data-pin'] ? { 'data-pinned': true } : {}) })];
       // The remove button sits in the row's first cell, shown on hover.
       const cells = Children.toArray(props.children);
       const first = cells.findIndex((c) => isValidElement(c));
@@ -381,7 +381,7 @@ export function RTbody({ id: id0, name, className, outside = false, reorder = fa
             >
               <MinusIcon />
             </button>
-            {reorder && (
+            {reorder && !props['data-pin'] && (
               <span data-edit-ui className="no-print absolute right-0 top-1/2 -translate-y-1/2 hidden group-hover/row:flex flex-col gap-px">
                 {([['up', -1, 'M2 6.5L5 3.5L8 6.5'], ['down', 1, 'M2 3.5L5 6.5L8 3.5']] as const).map(([dir, by, d]) => (
                   <button
@@ -400,13 +400,14 @@ export function RTbody({ id: id0, name, className, outside = false, reorder = fa
           </>
         ),
       });
-      return [cloneElement(el as React.ReactElement<{ className?: string; children?: React.ReactNode }>, { key, className: `${props.className ?? ''} group/row`, 'data-rk': rk, children: cells } as Record<string, unknown>)];
+      return [cloneElement(el as React.ReactElement<{ className?: string; children?: React.ReactNode }>, { key, className: `${props.className ?? ''} group/row`, 'data-rk': rk, ...(props['data-pin'] ? { 'data-pinned': true } : {}), children: cells } as Record<string, unknown>)];
     });
   const items = walk(children, '');
   const rkOf = (n: React.ReactNode) => (isValidElement(n) ? ((n.props as Record<string, unknown>)['data-rk'] as string | undefined) : undefined);
   const local = (rk: string) => rk.slice(id.length + 1);
   // Saved order first (rows that still exist), then the rest as they come; fixed rows (totals) keep their place.
-  const slots = items.map((n, i) => (reorder && rkOf(n) ? i : -1)).filter((i) => i >= 0);
+  const pinned = (n: React.ReactNode) => isValidElement(n) && !!(n.props as Record<string, unknown>)['data-pinned'];
+  const slots = items.map((n, i) => (reorder && rkOf(n) && !pinned(n) ? i : -1)).filter((i) => i >= 0);
   const saved = layout.rowOrder?.[id] ?? [];
   const movable = slots.map((i) => items[i]);
   const rank = (n: React.ReactNode) => {

@@ -14,6 +14,7 @@ import { RTable, RTbody } from './ProposalSections';
 import { ViewSwitch } from './ViewSwitch';
 import { ImpactsCell } from './Impacts';
 import { scopeToken, type ProposalLayout } from '@/lib/proposal/layout';
+import { scoped } from '@/lib/proposal/bcCopies';
 import { impactsFor } from '@/lib/proposal/impacts';
 
 type PlaceList = 'bcExpectCondensed' | 'bcKeyPills';
@@ -133,6 +134,35 @@ function Month({ iso, add }: { iso: string; add: number }) {
 }
 
 /**
+ * A milestone cell's bullet points. A point whose wording was deleted is left out (so the row gets shorter); while
+ * editing, "+ Add back" on the cell (on hover) puts the first one back with its standard wording.
+ */
+function Points({ keys, defaults }: { keys: string[]; defaults: string[] }) {
+  const { editable, edits, set } = useProposalText();
+  const scope = useKeyScope();
+  const pts = keys.map((k, n) => {
+    const own = scope ? scoped(scope, k) : k;
+    const text = edits[own] ?? (scope ? edits[k] ?? defaults[n] : defaults[n]);
+    return { k, own, d: defaults[n], empty: !text.trim() };
+  });
+  const gone = pts.filter((p) => p.empty);
+  return (
+    <>
+      <ul>
+        {pts.filter((p) => !p.empty).map((p) => (
+          <li key={p.k}><T k={p.k} d={p.d} /></li>
+        ))}
+      </ul>
+      {editable && gone.length > 0 && (
+        <button type="button" data-edit-ui className="bc-we-add no-print" title="Put a deleted point back" onClick={() => set(gone[0].own, null)}>
+          + Add back{gone.length > 1 ? ` (${gone.length})` : ''}
+        </button>
+      )}
+    </>
+  );
+}
+
+/**
  * The milestones table. `goLive` (YYYY-MM-DD) puts a month under each milestone; `rows` says which rows the deal
  * has (a row whose ROI components are all switched off isn't shown).
  */
@@ -170,11 +200,7 @@ export function ExpectTable({ goLive, rows }: { goLive: string | null; rows: Rec
                 </td>
                 {r.cells.map((pts, ci) => (
                   <td key={ci} className={ci === 2 ? 'bc-we-last' : undefined}>
-                    <ul>
-                      {pts.map((p, n) => (
-                        <li key={n}><T k={`bc.we.${r.k}.${MILESTONES[ci].k}.${n + 1}`} d={p} /></li>
-                      ))}
-                    </ul>
+                    <Points keys={pts.map((_, n) => `bc.we.${r.k}.${MILESTONES[ci].k}.${n + 1}`)} defaults={pts} />
                   </td>
                 ))}
               </tr>

@@ -4204,12 +4204,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       <td className="bc-cr-c bc-cr-avg">{usd(sens.avgRow(r))}</td>
                     </tr>
                   ))}
-                  <tr className="bc-tot" data-fixed>
+                  <tr key="gross" className="bc-tot" data-pin>
                     <td className="bc-m"><T k="bc.roi.gross" d="Gross Annual Benefit" /></td>
                     {sensCols.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).gross)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.gross)}</td>
                   </tr>
-                  <tr className="bc-cr-costrow" data-fixed>
+                  <tr key="cost" className="bc-cr-costrow" data-pin>
                     <td className="bc-m">
                       <T k="bc.roi.cost" d="Cost of Teton" />
                       <small>
@@ -4223,12 +4223,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     {sensCols.map((c) => <td key={c} className={selCls(c)}>−{usd(tetonAnnual)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">−{usd(tetonAnnual)}</td>
                   </tr>
-                  <tr className="bc-tot" data-fixed>
+                  <tr key="net" className="bc-tot" data-pin>
                     <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>
                     {sensCols.map((c) => <td key={c} className={selCls(c)}>{usd(sens.col(c).net)}</td>)}
                     <td className="bc-cr-c bc-cr-avg">{usd(sens.avg.net)}</td>
                   </tr>
-                  <tr className="bc-cr-roc" data-fixed>
+                  <tr key="roc" className="bc-cr-roc" data-pin>
                     <td className="bc-m"><T k="bc.cr.wi.roc" d="Return on cost" /></td>
                     {sensCols.map((c) => (
                       <td key={c} className={selCls(c)}><b>{x1(sens.col(c).multiple)}</b><small>{pct0(sens.col(c).pct)}</small></td>
