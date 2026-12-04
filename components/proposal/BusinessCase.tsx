@@ -2304,7 +2304,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                               ]
                                 .filter(Boolean)
                                 .join(' · ')}
-                              , rounded up
+                              , rounded to the nearest whole device
                             </small>
                           </td>
                           <td />

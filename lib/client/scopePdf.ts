@@ -630,7 +630,7 @@ export function summary(out: PDFDocument, bold: PDFFont, reg: PDFFont, a: ScopeA
   y -= 22;
   if (s.allowance > 0) {
     // The contingency is a percentage of every sensor (included + additional); its sensors are all additional.
-    text(`Site-conditions contingency (${Math.round(a.allowancePct * 1000) / 10}% of ${s.planSensors}, rounded up)`, M, 9.5, reg, MUTED);
+    text(`Site-conditions contingency (${Math.round(a.allowancePct * 1000) / 10}% of ${s.planSensors}, rounded to the nearest sensor)`, M, 9.5, reg, MUTED);
     text('-', cols[7], 10, reg, MUTED, 'r');
     text(`+${s.allowance}`, cols[8], 10, reg, INK, 'r');
     text(`+${s.allowance}`, cols[9], 10, reg, INK, 'r');
