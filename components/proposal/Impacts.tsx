@@ -5,7 +5,7 @@
  * Editing: click one to change it (any department, a custom entry, or remove it); the dashed + adds one.
  * Custom entries take a name, one of eight colors and one of twelve icons. Edit controls never print.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useTypes } from '@/lib/types/client';
 import { CUSTOM_ICONS, DEPARTMENTS, type DeptKey, IMPACT_COLORS, impactLook, type CustomImpact, type ImpactColor, type ImpactIcon, type ImpactItem } from '@/lib/proposal/impacts';
 
@@ -93,6 +93,21 @@ export function ImpactsCell({ items, chip, onChange }: { items: ImpactItem[]; ch
       setClosing(false);
     }, 140);
   };
+  // The menu opens below its pill, or above it (and scrolls if it must) when the page it's on would cut it off.
+  const pop = useRef<HTMLDivElement>(null);
+  const [place, setPlace] = useState<{ up: boolean; max?: number }>({ up: false });
+  useLayoutEffect(() => {
+    const el = pop.current;
+    if (!open || !el || !ref.current) return;
+    const box = (el.closest('.bc-page') as HTMLElement | null)?.getBoundingClientRect() ?? { top: 0, bottom: window.innerHeight };
+    const anchor = ref.current.getBoundingClientRect();
+    const h = el.scrollHeight;
+    const below = Math.min(box.bottom, window.innerHeight) - anchor.bottom - 16;
+    const above = anchor.top - Math.max(box.top, 0) - 16;
+    const up = h > below && above > below;
+    const room = up ? above : below;
+    setPlace({ up, max: h > room ? Math.max(160, room) : undefined });
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const down = (e: MouseEvent) => {
@@ -155,7 +170,7 @@ export function ImpactsCell({ items, chip, onChange }: { items: ImpactItem[]; ch
         {chip ? '+' : '+ Add'}
       </button>
       {open && (
-        <div data-edit-ui className={`no-print bc-imp-pop ${closing ? 'bc-imp-pop-out' : ''}`} role="menu">
+        <div ref={pop} data-edit-ui className={`no-print bc-imp-pop ${place.up ? 'bc-imp-pop-up' : ''} ${closing ? 'bc-imp-pop-out' : ''}`} style={place.max ? { maxHeight: place.max, overflowY: 'auto' } : undefined} role="menu">
           {open.custom ? (
             <CustomEditor
               initial={current && typeof current !== 'string' ? current : undefined}
