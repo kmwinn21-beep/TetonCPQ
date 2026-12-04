@@ -8,6 +8,7 @@
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { DealVarsContext, serialize, useProposalText } from './EditableText';
+import { CaseStudyOptions, ImpactBody, ResultsBody, StatsBody } from './CaseStudyElems';
 import { InPanelCtx, InspRow, InspSeg, InspToggle, inspBtn, inspIconBtn } from './Inspector';
 import { fillTemplate, renderText, tidy } from '@/lib/proposal/text';
 import {
@@ -526,6 +527,12 @@ export function ElemBody({ page, el }: { page: string; el: Elem }) {
         </div>
       );
     }
+    case 'impact':
+      return <ImpactBody page={page} el={el} eyebrow={eyebrow} />;
+    case 'results':
+      return <ResultsBody page={page} el={el} />;
+    case 'stats':
+      return <StatsBody page={page} el={el} eyebrow={eyebrow} />;
     case 'table':
     case 'checks':
       return <ElemTable page={page} el={el} up={up} vars={vars} eyebrow={eyebrow} />;
@@ -681,6 +688,7 @@ export function ElemOptions({ page, el }: { page: string; el: Elem }) {
   const fills = useFillsInUse(own);
   const tones = useTonesInUse([...(el.cols ?? []).map((c) => c.tone), ...(el.items ?? []).map((i) => i.tone)].filter((t): t is Tone => !!t));
   if (!inPanel) return null;
+  if (el.kind === 'impact' || el.kind === 'results' || el.kind === 'stats') return <CaseStudyOptions page={page} el={el} />;
   const up = (f: (x: Elem) => Elem) => setLayout((l) => updateElem(l, page, el.key, f));
   const items = el.items ?? [];
   const max = MAX_ITEMS[el.kind];

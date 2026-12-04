@@ -6,7 +6,7 @@
  */
 import type { ProposalLayout } from './layout';
 
-export const ELEM_KINDS = ['cards', 'tiles', 'counts', 'table', 'checks', 'callout', 'strip', 'text', 'note', 'options', 'hardware', 'prepared', 'or', 'quote'] as const;
+export const ELEM_KINDS = ['cards', 'tiles', 'counts', 'table', 'checks', 'callout', 'strip', 'text', 'note', 'options', 'hardware', 'prepared', 'or', 'quote', 'impact', 'results', 'stats'] as const;
 export type ElemKind = (typeof ELEM_KINDS)[number];
 
 export const ELEM_NAMES: Record<ElemKind, { name: string; sub: string }> = {
@@ -24,7 +24,13 @@ export const ELEM_NAMES: Record<ElemKind, { name: string; sub: string }> = {
   prepared: { name: 'Prepared-for box', sub: 'Labels and values' },
   or: { name: '“or” divider', sub: 'Between two tables' },
   quote: { name: 'Quote', sub: 'Quote, name and role' },
+  impact: { name: 'Impact cards', sub: 'Big figure + three sources · case study or this deal' },
+  results: { name: 'Results by customer', sub: 'Customers + where each landed on key results' },
+  stats: { name: 'Callout cards', sub: 'Dark cards: figure, sentence, source' },
 };
+
+/** Case study elements, offered together in the Add menu (they start filled in from Teton's published case studies). */
+export const CASE_KINDS: readonly ElemKind[] = ['impact', 'results', 'stats'];
 
 /** Column / row fills: the tints the proposal's own tables use (only those in use are offered). */
 export const FILLS = ['mint', 'lav', 'coral', 'blue', 'peach'] as const;
@@ -52,6 +58,8 @@ export interface ElemItem {
   icon?: CountIcon;
   tone?: Tone;
   img?: ElemImage;
+  /** Callout cards: the figure's colour (#rrggbb). */
+  color?: string;
 }
 export interface ElemCol {
   id: string;
@@ -89,14 +97,23 @@ export interface Elem {
   /** Callout / last strip part tint. */
   fill?: Fill;
   size?: 'condensed' | 'large';
+  /** Impact cards: the case study's figures (as typed) or this deal's own (live). */
+  src?: 'case' | 'deal';
 }
 
 export const ELEM_KEY = /^[a-z0-9]{6,12}$/;
 const ID = /^[a-z0-9]{3,10}$/;
 export const MAX_ELEMS_PER_PAGE = 12;
 const MAX_TEXT = 600;
-export const MAX_ITEMS: Partial<Record<ElemKind, number>> = { cards: 4, tiles: 4, counts: 4, strip: 4, options: 4, hardware: 4 };
-export const MIN_ITEMS: Partial<Record<ElemKind, number>> = { strip: 2 };
+export const MAX_ITEMS: Partial<Record<ElemKind, number>> = { cards: 4, tiles: 4, counts: 4, strip: 4, options: 4, hardware: 4, impact: 3, results: 4, stats: 4 };
+export const MIN_ITEMS: Partial<Record<ElemKind, number>> = { strip: 2, impact: 3 };
+/** Case study results: at most this many result rows. */
+export const MAX_RESULT_ROWS = 6;
+const HEX = /^#[0-9a-fA-F]{6}$/;
+/** Callout card figure colours offered (the first four are the defaults, in order). */
+export const STAT_COLORS = ['#F4A08E', '#7FD8A6', '#B9AEF2', '#FFFFFF', '#8FC1F5', '#F6D27A'] as const;
+/** Case study customers' colours, by position. */
+export const CUSTOMER_COLORS = ['#E0715F', '#7B6AD8', '#2F9E6A', '#2F6FD0'] as const;
 export const MAX_COLS = 8;
 export const MAX_ROWS = 30;
 
@@ -112,7 +129,83 @@ export const isElemBlock = (id: string) => id.startsWith('x-');
 export function newItem(kind: ElemKind): ElemItem {
   if (kind === 'counts') return { id: newId(), t: {}, icon: 's' };
   if (kind === 'options') return { id: newId(), t: {}, tone: 'rm' };
+  if (kind === 'stats') return { id: newId(), t: {}, color: STAT_COLORS[0] };
   return { id: newId(), t: {} };
+}
+
+/** A result's value for a customer, as a share 0–100 (from text like "76" or "76%"), or null when not reported. */
+export function resultValue(s: string | undefined): number | null {
+  if (s == null || !s.trim()) return null;
+  const n = Number(s.replace(/[%\s]/g, ''));
+  return Number.isFinite(n) ? Math.min(100, Math.max(0, n)) : null;
+}
+
+/**
+ * Where each value's label sits on a result strip so neighbours don't collide: above the dot, below it, or to its right,
+ * taking the first that is at least `gap` points from the last label in that place.
+ */
+export function labelSpots(values: number[], gap = 7): Array<'up' | 'down' | 'right'> {
+  const order = values.map((v, i) => [v, i] as const).sort((a, b) => a[0] - b[0]);
+  const last: Record<'up' | 'down' | 'right', number> = { up: -99, down: -99, right: -99 };
+  const out: Array<'up' | 'down' | 'right'> = new Array(values.length).fill('up');
+  for (const [v, i] of order) {
+    const spot = (['up', 'down', 'right'] as const).find((p) => v - last[p] >= gap) ?? 'right';
+    last[spot] = v;
+    out[i] = spot;
+  }
+  return out;
+}
+
+/** Case study elements start filled in from Teton's published case studies (every word can be changed). */
+function caseStudyElem(kind: 'impact' | 'results' | 'stats', key: string): Elem {
+  if (kind === 'impact') {
+    const card = (v: string, t: string, d: string): ElemItem => ({ id: newId(), t: { v, t, d } });
+    return {
+      key,
+      kind,
+      src: 'case',
+      t: { k: 'Projected annual impact', v: '$430K', s: 'for a single community', f: 'Built from three sources of value, each checked with Sagora.' },
+      items: [
+        card('$110K', 'Reduced fall-related move-outs', 'About 9 residents a year stay who would otherwise have left after a fall, each for roughly three months longer.'),
+        card('$150K', 'Increased move-ins', 'Teton as a sales differentiator; 100% of new Bristol Park move-ins now opt in.'),
+        card('$169K', 'Improved care assessments', 'Teton spots residents who now need more help than their care plan covers, so it can be updated before something goes wrong.'),
+      ],
+    };
+  }
+  if (kind === 'stats') {
+    const card = (v: string, d: string, src: string, color: string): ElemItem => ({ id: newId(), t: { v, d, s: src }, color });
+    return {
+      key,
+      kind,
+      items: [
+        card('$430K', 'projected annual impact at one community', 'Sagora', STAT_COLORS[0]),
+        card('−40 pts', 'ER send-out rate, with clips showing what happened', 'Aquinas', STAT_COLORS[1]),
+        card('+17%', 'more rest per resident each night (10.2 → 11.9 hrs)', 'VitaCare', STAT_COLORS[2]),
+        card('~2 min', 'average time for a caregiver to arrive after a fall', 'Sagora · VitaCare', STAT_COLORS[3]),
+      ],
+    };
+  }
+  const cust = [
+    { n: 'Sagora', l: 'Bristol Park, TX · AL & MC · 101 beds · 6 mo' },
+    { n: 'Aquinas', l: 'Heritage Springs, PA · PC & MC · 57 rooms · 5 mo' },
+    { n: 'Gardant', l: 'Noblesville, IN · AL & MC · 3 mo' },
+    { n: 'VitaCare', l: 'Proctor · 30 beds · 3 mo' },
+  ].map((t) => ({ id: newId(), t }));
+  const [s, a, g, v] = cust.map((c) => c.id);
+  const row = (big: string, label: string, vals: Record<string, string>): ElemRow => ({ id: newId(), c: { v: big, l: label, ...vals } });
+  return {
+    key,
+    kind,
+    eb: 'Falls & response',
+    t: { n: 'Each dot is one community; the green band is the range.' },
+    items: cust,
+    rows: [
+      row('44–76%', 'fewer falls in three communities (Aquinas: 9%, after one outlier)', { [s]: '76', [a]: '9', [g]: '69', [v]: '44' }),
+      row('60–97%', 'faster response once a resident falls', { [s]: '95', [a]: '90', [g]: '97', [v]: '60' }),
+      row('80–91%', 'of falls answered within five minutes', { [s]: '91', [a]: '89', [g]: '80', [v]: '88' }),
+      row('84–92%', 'less time on the floor', { [a]: '84', [g]: '92' }),
+    ],
+  };
 }
 
 /** A blank element of a kind, ready to fill in. */
@@ -141,6 +234,10 @@ export function blankElem(kind: ElemKind, key = newElemKey()): Elem {
       return { key, kind, t: { t: 'or' } };
     case 'callout':
       return { key, kind, t: {}, fill: 'mint' };
+    case 'impact':
+    case 'results':
+    case 'stats':
+      return caseStudyElem(kind, key);
     default:
       return { key, kind, t: {} };
   }
@@ -212,7 +309,7 @@ export function sanitizeElem(v: unknown): Elem | null {
     out.items = r.items
       .slice(0, MAX_ITEMS[kind] ?? 4)
       .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string' && ID.test((x as { id: string }).id) && !ids.has((x as { id: string }).id) && !!ids.add((x as { id: string }).id))
-      .map((x) => ({ id: x.id as string, t: texts(x.t), ...(oneOf(x.icon, ICONS) ? { icon: x.icon as CountIcon } : {}), ...(oneOf(x.tone, TONES) ? { tone: x.tone as Tone } : {}), ...(image(x.img) ? { img: image(x.img)! } : {}) }));
+      .map((x) => ({ id: x.id as string, t: texts(x.t), ...(oneOf(x.icon, ICONS) ? { icon: x.icon as CountIcon } : {}), ...(oneOf(x.tone, TONES) ? { tone: x.tone as Tone } : {}), ...(image(x.img) ? { img: image(x.img)! } : {}), ...(typeof x.color === 'string' && HEX.test(x.color) ? { color: x.color } : {}) }));
   }
   if (Array.isArray(r.cols)) {
     const ids = new Set<string>();
@@ -225,7 +322,7 @@ export function sanitizeElem(v: unknown): Elem | null {
     const ids = new Set<string>();
     const colIds = new Set((out.cols ?? []).map((c) => c.id));
     out.rows = r.rows
-      .slice(0, MAX_ROWS)
+      .slice(0, kind === 'results' ? MAX_RESULT_ROWS : MAX_ROWS)
       .filter((x): x is Record<string, unknown> => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string' && ID.test((x as { id: string }).id) && !ids.has((x as { id: string }).id) && !!ids.add((x as { id: string }).id))
       .map((x) => {
         const m: Record<string, boolean> = {};
@@ -242,6 +339,7 @@ export function sanitizeElem(v: unknown): Elem | null {
   if (r.compact === true) out.compact = true;
   if (oneOf(r.fill, FILLS)) out.fill = r.fill as Fill;
   if (r.size === 'condensed' || r.size === 'large') out.size = r.size;
+  if (kind === 'impact') out.src = r.src === 'deal' ? 'deal' : 'case';
   return out;
 }
 

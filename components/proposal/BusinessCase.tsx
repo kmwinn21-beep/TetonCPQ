@@ -52,7 +52,8 @@ import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
 import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
-import { byCommunity, CRED_CASES, groupsByType, sensitivity, sourceRows, stressTests } from '@/lib/proposal/credibility';
+import { byCommunity, CRED_CASES, groupsByType, sensitivity, sourceRows, SOURCES, stressTests } from '@/lib/proposal/credibility';
+import { DealImpactContext, type DealImpact } from './CaseStudyElems';
 import { SensColumns, SensRows, type SensCase } from './SensByCommunity';
 import { totalOccupiedUnits } from '@/lib/model/annual';
 import { hiddenColsOf } from '@/lib/proposal/layout';
@@ -1367,14 +1368,28 @@ export function BusinessCaseDocument(props: BcProps) {
   const entries = useMemo(() => varList.map((v) => ({ key: v.key, label: v.label, group: v.group, money: v.fmt === 'usd' || v.fmt === 'usd2' })), [varList]);
   const { editable: canEdit } = useProposalText();
   const mixInfo = useMemo(() => ({ mix: view, own, views, original: props }), [view, own, views, props]);
+  const impact = useMemo(() => dealImpact(shown.outputs, draft.communities?.length ?? 0), [shown.outputs, draft.communities]);
   return (
     <MixContext.Provider value={mixInfo}>
       <DealVarsContext.Provider value={vars}>
-        <BusinessCaseBody {...shown} draft={draft} />
+        <DealImpactContext.Provider value={impact}>
+          <BusinessCaseBody {...shown} draft={draft} />
+        </DealImpactContext.Provider>
         {canEdit && <ValuePicker entries={entries} />}
       </DealVarsContext.Provider>
     </MixContext.Provider>
   );
+}
+
+/** For Impact cards' "This deal": the annual return in the deal's selected case and its sources (largest first). */
+function dealImpact(outputs: StoredOutputs | null | undefined, communities: number): DealImpact | null {
+  const t = outputs?.annual?.[outputs.roiCase]?.totals;
+  if (!t) return null;
+  const sources = SOURCES.map((s, idx) => ({ idx, key: s.key, label: s.label, value: Number(t[s.field]) || 0 }))
+    .filter((s) => s.value > 0)
+    .sort((a, b) => b.value - a.value);
+  const gross = sources.reduce((sum, s) => sum + s.value, 0);
+  return gross > 0 ? { gross, communities, sources } : null;
 }
 
 /** The deal as shown for a view: itself, or narrowed to one part and priced on its own. */

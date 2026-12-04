@@ -1,0 +1,159 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Case study pages v1</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>/* Mock chrome (not part of the proposal) */
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1000px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:8.5in;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5}
+  .lbl{max-width:8.5in;margin:26px auto 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .notes{max-width:8.5in;margin:26px auto 0;background:#fff;border-radius:12px;padding:18px 22px;border:1px solid #ECE8DF;box-sizing:border-box}
+  .notes ol{margin:6px 0 0 18px;padding:0;line-height:1.65;color:#3A3F47} .notes li b{color:#15181d}
+
+  /* Proposal (business case) styles, as in app/globals.css */
+  .bc-doc{--bc-cream:#FBF8F3;--bc-ink:#16181D;--bc-body:#3A3F47;--bc-muted:#6E737B;--bc-line:#ECE7DF;--bc-coral:#D9553F;--bc-lav:#E7E2FB;--bc-lav-ink:#6A5BC7;--bc-mint-bg:#EEF8F1;font-family:Figtree,Inter,system-ui,sans-serif;color:var(--bc-ink);font-size:13px;line-height:1.5}
+  .bc-doc *{box-sizing:border-box} :where(.bc-doc) :where(p,h1,h4){margin:0}
+  .bc-page{position:relative;width:100%;max-width:8.5in;min-height:11in;margin:0 auto;background:var(--bc-cream);box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden}
+  .bc-page.bc-part{min-height:0}
+  .bc-pad{padding:40px 64px 64px}
+  .bc-logo{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:25px;letter-spacing:-.5px;line-height:1}
+  .bc-logo img{width:26px;height:26px;object-fit:contain}
+  .bc-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--bc-line)}
+  .bc-crumb{font-size:10.5px;letter-spacing:2px;color:var(--bc-muted);text-transform:uppercase;text-align:right}
+  .bc-eyebrow{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--bc-coral);text-transform:uppercase;margin:28px 0 10px}
+  .bc-eyebrow.bc-gray{color:var(--bc-muted);margin:22px 0 10px;font-size:10px}
+  .bc-h1{font-size:36px;line-height:1.13;font-weight:500;letter-spacing:-.8px}
+  .bc-lede{font-size:14.5px;line-height:1.55;color:var(--bc-body);margin-top:14px;max-width:690px}
+  .bc-foot{position:absolute;left:64px;right:64px;bottom:30px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:2px;color:var(--bc-muted)}
+  .bc-card{background:#fff;border:1px solid var(--bc-line);border-radius:14px}
+  [contenteditable]{outline:none;border-radius:4px} [contenteditable]:hover{box-shadow:0 0 0 1px #C9C1F2} [contenteditable]:focus{box-shadow:0 0 0 2px #8B7BE0;background:#fff}
+
+  
+  .ann{max-width:8.5in;margin:8px auto 0;color:#6B7380;font-size:12px;line-height:1.55}
+  .ann b{color:#15181d}
+  /* Impact element: one large card + three stacked cards */
+  .imp{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:26px;position:relative}
+  .imp-big{border-radius:16px;padding:26px 28px 24px;color:#fff;background:linear-gradient(160deg,#F6B6A4 0%,#EE9584 45%,#E07160 100%);display:flex;flex-direction:column;min-height:420px}
+  .imp-big .k{font-size:10.5px;letter-spacing:2.2px;font-weight:700;text-transform:uppercase;opacity:.9}
+  .imp-big .v{font-size:78px;font-weight:500;letter-spacing:-2.5px;line-height:1;margin-top:auto}
+  .imp-big .s{font-size:19px;font-weight:500;margin-top:8px}
+  .imp-big .f{font-size:12px;line-height:1.5;opacity:.92;border-top:1px solid rgba(255,255,255,.35);margin-top:20px;padding-top:14px}
+  .imp-list{display:grid;grid-template-rows:repeat(3,1fr);gap:12px}
+  .imp-c{background:#fff;border:1px solid var(--bc-line);border-radius:14px;padding:18px 20px;display:grid;grid-template-columns:118px 1fr;gap:12px;align-items:start}
+  .imp-c .v{font-size:28px;font-weight:500;letter-spacing:-.6px;color:#D9553F;line-height:1.05}
+  .imp-c b{display:block;font-size:13.5px;font-weight:700;line-height:1.3;color:var(--bc-ink)}
+  .imp-c p{font-size:11.5px;line-height:1.5;color:var(--bc-body);margin-top:5px}
+  .band{margin-top:16px;background:#0E1320;color:#D6DAE2;border-radius:14px;padding:18px 26px;display:grid;grid-template-columns:150px 1fr;gap:20px;align-items:center}
+  .band b{font-size:11px;letter-spacing:2.2px;font-weight:700;color:#7FD8A6;text-transform:uppercase;line-height:1.6}
+  .band p{font-size:12.5px;line-height:1.55}
+  .tag{position:absolute;right:-6px;top:-24px;font:600 10px Inter,system-ui,sans-serif;background:#16181D;color:#fff;border-radius:6px;padding:3px 8px;letter-spacing:.2px}
+  .outline{outline:2px dashed #8B7BE0;outline-offset:8px;border-radius:18px}
+  .src-sw{display:inline-flex;gap:2px;background:rgba(15,23,32,.88);border-radius:8px;padding:2px;font:500 10.5px Inter,system-ui,sans-serif;position:absolute;right:0;top:-30px}
+  .src-sw span{color:#fff;padding:3px 9px;border-radius:6px} .src-sw span.on{background:#fff;color:#16181D}
+
+  /* Proven in the field */
+  .pf-who{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+  .pf-who div{background:#fff;border:1px solid var(--bc-line);border-radius:12px;padding:10px 12px 9px;position:relative}
+  .pf-who b{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700}
+  .pf-who i{width:9px;height:9px;border-radius:99px;flex:none}
+  .pf-who span{display:block;font-size:10.5px;color:var(--bc-muted);line-height:1.4;margin-top:3px}
+  .pf-h{display:flex;align-items:baseline;gap:10px;margin:18px 0 2px}
+  .pf-h p{font-size:10px;letter-spacing:2.4px;font-weight:800;color:var(--bc-muted);text-transform:uppercase}
+  .pf-h small{font-size:10.5px;color:var(--bc-muted)}
+  .pf-row{display:grid;grid-template-columns:200px 1fr;gap:18px;align-items:center;padding:6px 0;border-top:1px solid var(--bc-line)}
+  .pf-row:first-of-type{border-top:0}
+  .pf-l b{display:block;font-size:22px;font-weight:500;letter-spacing:-.5px;line-height:1.1;color:var(--bc-ink)}
+  .pf-l span{display:block;font-size:11.5px;color:var(--bc-body);margin-top:2px;line-height:1.35}
+  .pf-track{position:relative;height:34px}
+  .pf-track::before{content:'';position:absolute;left:0;right:0;top:15px;height:4px;border-radius:99px;background:#EDE8DF}
+  .pf-range{position:absolute;top:15px;height:4px;border-radius:99px;background:linear-gradient(90deg,#B9E4CB,#58B985)}
+  .pf-dot{position:absolute;top:10px;width:14px;height:14px;margin-left:-7px;border-radius:99px;border:2px solid #fff;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+  .pf-dot em{position:absolute;top:-16px;left:50%;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:700;color:var(--bc-ink);white-space:nowrap}
+  .pf-dot em.lo{top:16px} .pf-dot em.r{top:-1px;left:13px;transform:none}
+  .pf-ax{display:flex;justify-content:space-between;font-size:9px;color:#A8A196;margin:-2px 0 0 218px;letter-spacing:.4px}
+  .pf-two{display:grid;grid-template-columns:1.15fr 1fr;gap:12px;margin-top:6px}
+  .pf-card{background:#fff;border:1px solid var(--bc-line);border-radius:14px;padding:14px 16px 12px}
+  .pf-card .t{font-size:10px;letter-spacing:2px;font-weight:800;color:var(--bc-muted);text-transform:uppercase}
+  .pf-card .h{font-size:13px;font-weight:700;margin-top:4px;line-height:1.35}
+  .pf-ba{display:grid;grid-template-columns:86px 1fr 52px;gap:8px;align-items:center;margin-top:8px;font-size:11px}
+  .pf-ba > span:first-child{display:flex;align-items:center;gap:6px;font-weight:600}
+  .pf-ba i{width:8px;height:8px;border-radius:99px;flex:none}
+  .pf-bar{position:relative;height:10px}
+  .pf-bar u{position:absolute;top:3px;height:4px;border-radius:99px;background:#D9D2C6;text-decoration:none}
+  .pf-bar s{position:absolute;top:0;height:10px;border-radius:99px;text-decoration:none;opacity:.9}
+  .pf-ba b{font-size:11.5px;text-align:right;font-variant-numeric:tabular-nums}
+  .pf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+  .pf-stat{border-radius:12px;padding:10px 13px 9px;background:#0E1320;color:#C9CED8}
+  .pf-stat b{display:block;font-size:24px;font-weight:500;letter-spacing:-.5px;color:#fff;line-height:1.05}
+  .pf-stat span{display:block;font-size:10.5px;line-height:1.4;margin-top:4px}
+  .pf-stat small{display:block;font-size:9.5px;color:#8C93A0;margin-top:5px}
+  .pf-stat.g b{color:#7FD8A6} .pf-stat.l b{color:#B9AEF2} .pf-stat.c b{color:#F4A08E}
+  .pf-note{font-size:10px;color:var(--bc-muted);margin-top:10px;line-height:1.5}
+  @media (max-width:860px){
+    .bc-pad{padding:28px 16px 56px} .bc-foot{left:16px;right:16px}
+    .imp{grid-template-columns:1fr} .imp-big{min-height:260px} .imp-big .v{font-size:60px}
+    .imp-c{grid-template-columns:96px 1fr} .band{grid-template-columns:1fr;gap:6px}
+    .pf-who{grid-template-columns:1fr 1fr} .pf-row{grid-template-columns:1fr;gap:6px} .pf-ax{margin-left:0}
+    .pf-two{grid-template-columns:1fr} .pf-stats{grid-template-columns:1fr 1fr}
+    .bc-h1{font-size:28px}
+  }
+</style></head><body><div class="wrap">
+<div class="intro"><h1>Case study pages — v1</h1><p>Two proposal pages from Teton’s published case studies. All text is editable (click any wording).</p></div>
+<div class="bc-doc">
+<p class="lbl">1 · “The business case” page (from the Sagora case study, page 8)</p>
+<div class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb" contenteditable="true" spellcheck="false">Sagora × Teton · Case study</span></div>
+  
+  <p class="bc-eyebrow" contenteditable="true" spellcheck="false">The business case</p>
+  <h1 class="bc-h1" contenteditable="true" spellcheck="false">Fall prevention<br>that pays for itself.</h1>
+  <p class="bc-lede" contenteditable="true" spellcheck="false">Sagora and Teton built this model together, using Bristol Park’s own records from the six months of use: move-ins and move-outs, leaves of absence, incident logs, and care levels. Every number below comes from the community, not from a vendor’s estimate.</p>
+  <div class="outline" style="margin-top:34px;position:relative"><span class="tag">Section: Impact cards · can be added to any page</span>
+  <div class="imp">
+    <div class="imp-big"><span class="k" contenteditable="true" spellcheck="false">Projected annual impact</span><span class="v" contenteditable="true" spellcheck="false">$430K</span><span class="s" contenteditable="true" spellcheck="false">for a single community</span><span class="f" contenteditable="true" spellcheck="false">Built from three sources of value, each checked with Sagora.</span></div>
+    <div class="imp-list"><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$110K</span><div><b contenteditable="true" spellcheck="false">Reduced fall-related move-outs</b><p contenteditable="true" spellcheck="false">About 9 residents a year stay who would otherwise have left after a fall, each for roughly three months longer.</p></div></div><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$150K</span><div><b contenteditable="true" spellcheck="false">Increased move-ins</b><p contenteditable="true" spellcheck="false">Teton as a sales differentiator; 100% of new Bristol Park move-ins now opt in.</p></div></div><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$169K</span><div><b contenteditable="true" spellcheck="false">Improved care assessments</b><p contenteditable="true" spellcheck="false">Teton spots residents who now need more help than their care plan covers, so it can be updated before something goes wrong.</p></div></div></div></div>
+  </div>
+  <div class="band"><b contenteditable="true" spellcheck="false">Jointly built and validated</b><p contenteditable="true" spellcheck="false">Every figure was checked against Sagora’s own records from a live community, so both the care results and the financial ones are numbers the operator can stand behind.</p></div>
+</div><div class="bc-foot"><span>TETON.AI</span><span>08</span></div></div>
+<p class="ann">The dashed box is one section, <b>Impact cards</b>: the large card and the three cards beside it. Like any section it can be moved, removed, and added to another page from <b>Add → From other pages</b>, with its own wording on each page. The dark band is its own section.</p>
+<p class="lbl">1b · The same Impact cards section, added to “What the program returns”</p>
+<div class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb" contenteditable="true" spellcheck="false">What the program returns</span></div>
+  
+  <p class="bc-eyebrow" contenteditable="true" spellcheck="false">What the program returns</p>
+  <h1 class="bc-h1" contenteditable="true" spellcheck="false">Where your return comes from.</h1>
+  <p class="bc-lede" contenteditable="true" spellcheck="false">Your projected annual return, and the three sources that make up most of it.</p>
+  <div style="position:relative;margin-top:40px"><span class="src-sw"><span>Case study</span><span class="on">This deal</span></span>
+  <div class="imp">
+    <div class="imp-big"><span class="k" contenteditable="true" spellcheck="false">Projected annual impact · Target case</span><span class="v" contenteditable="true" spellcheck="false">$1.34M</span><span class="s" contenteditable="true" spellcheck="false">a year, across 2 communities</span><span class="f" contenteditable="true" spellcheck="false">Built from this deal’s own figures; the other sources are on the next page.</span></div>
+    <div class="imp-list"><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$662K</span><div><b contenteditable="true" spellcheck="false">Care Revenue Capture</b><p contenteditable="true" spellcheck="false">Residents whose care needs have outgrown their plan, found and reassessed sooner.</p></div></div><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$249K</span><div><b contenteditable="true" spellcheck="false">Move-in impact</b><p contenteditable="true" spellcheck="false">Move-ins attributed to Teton’s presence in the community, above the usual baseline.</p></div></div><div class="imp-c"><span class="v" contenteditable="true" spellcheck="false">$181K</span><div><b contenteditable="true" spellcheck="false">Staffing Alignment</b><p contenteditable="true" spellcheck="false">Night-shift hours that continuous visibility lets the team plan around.</p></div></div></div></div>
+  </div>
+</div><div class="bc-foot"><span>TETON.AI</span><span>6</span></div></div>
+<p class="ann">Optional: a <b>Case study / This deal</b> switch on the section. “This deal” fills the big card with the deal’s gross annual return and the three cards with its three largest sources of value (names from the Sources of value table), still editable. “Case study” keeps the Sagora figures.</p>
+<p class="lbl">2 · “Proven in the field”: results across the four case studies</p>
+<div class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb" contenteditable="true" spellcheck="false">Proven in the field</span></div>
+  
+  <p class="bc-eyebrow" contenteditable="true" spellcheck="false">Proven in the field</p>
+  <h1 class="bc-h1" contenteditable="true" spellcheck="false">Four communities. The same pattern.</h1>
+  <p class="bc-lede" style="margin-top:10px" contenteditable="true" spellcheck="false">Each community measured itself before and after Teton, against the same residents and the same staff. Different operators, sizes and care settings, and the results point the same way.</p>
+  <div class="pf-who"><div><b><i style="background:#E0715F"></i><span contenteditable="true" spellcheck="false" style="display:inline;margin:0;font-size:13px;color:var(--bc-ink)">Sagora</span></b><span contenteditable="true" spellcheck="false">Bristol Park, TX · AL & MC · 101 beds · 6 mo</span></div><div><b><i style="background:#7B6AD8"></i><span contenteditable="true" spellcheck="false" style="display:inline;margin:0;font-size:13px;color:var(--bc-ink)">Aquinas</span></b><span contenteditable="true" spellcheck="false">Heritage Springs, PA · PC & MC · 57 rooms · 5 mo</span></div><div><b><i style="background:#2F9E6A"></i><span contenteditable="true" spellcheck="false" style="display:inline;margin:0;font-size:13px;color:var(--bc-ink)">Gardant</span></b><span contenteditable="true" spellcheck="false">Noblesville, IN · AL & MC · 3 mo</span></div><div><b><i style="background:#2F6FD0"></i><span contenteditable="true" spellcheck="false" style="display:inline;margin:0;font-size:13px;color:var(--bc-ink)">VitaCare</span></b><span contenteditable="true" spellcheck="false">Proctor · 30 beds · 3 mo</span></div></div>
+  <div class="pf-h"><p contenteditable="true" spellcheck="false">Falls &amp; response</p><small contenteditable="true" spellcheck="false">Each dot is one community; the green band is the range.</small></div>
+  <div class="pf-row"><div class="pf-l"><b contenteditable="true" spellcheck="false">44–76%</b><span contenteditable="true" spellcheck="false">fewer falls in three communities (Aquinas: 9%, after one outlier)</span></div>
+      <div class="pf-track"><span class="pf-range" style="left:9%;width:67%"></span><span class="pf-dot" style="left:9%;background:#7B6AD8"><em>9%</em></span><span class="pf-dot" style="left:44%;background:#2F6FD0"><em>44%</em></span><span class="pf-dot" style="left:69%;background:#2F9E6A"><em>69%</em></span><span class="pf-dot" style="left:76%;background:#E0715F"><em>76%</em></span></div></div><div class="pf-row"><div class="pf-l"><b contenteditable="true" spellcheck="false">60–97%</b><span contenteditable="true" spellcheck="false">faster response once a resident falls</span></div>
+      <div class="pf-track"><span class="pf-range" style="left:60%;width:37%"></span><span class="pf-dot" style="left:60%;background:#2F6FD0"><em>60%</em></span><span class="pf-dot" style="left:90%;background:#7B6AD8"><em>90%</em></span><span class="pf-dot" style="left:95%;background:#E0715F"><em class="lo">95%</em></span><span class="pf-dot" style="left:97%;background:#2F9E6A"><em>97%</em></span></div></div><div class="pf-row"><div class="pf-l"><b contenteditable="true" spellcheck="false">80–91%</b><span contenteditable="true" spellcheck="false">of falls answered within five minutes</span></div>
+      <div class="pf-track"><span class="pf-range" style="left:80%;width:11%"></span><span class="pf-dot" style="left:80%;background:#2F9E6A"><em>80%</em></span><span class="pf-dot" style="left:88%;background:#2F6FD0"><em>88%</em></span><span class="pf-dot" style="left:89%;background:#7B6AD8"><em class="lo">89%</em></span><span class="pf-dot" style="left:91%;background:#E0715F"><em class="r">91%</em></span></div></div><div class="pf-row"><div class="pf-l"><b contenteditable="true" spellcheck="false">84–92%</b><span contenteditable="true" spellcheck="false">less time on the floor</span></div>
+      <div class="pf-track"><span class="pf-range" style="left:84%;width:8%"></span><span class="pf-dot" style="left:84%;background:#7B6AD8"><em>84%</em></span><span class="pf-dot" style="left:92%;background:#2F9E6A"><em>92%</em></span></div></div>
+  <div class="pf-ax"><span>0%</span><span>25%</span><span>50%</span><span>75%</span><span>100%</span></div>
+  <div class="pf-two" style="margin-top:16px">
+    <div class="pf-card"><p class="t" contenteditable="true" spellcheck="false">Time with residents</p><p class="h" contenteditable="true" spellcheck="false">Fewer, longer visits: minutes per visit, before → after</p><div class="pf-ba"><span><i style="background:#E0715F"></i>Sagora</span><span class="pf-bar"><u style="left:0;width:58.333333333333336%"></u><s style="left:0;width:91.66666666666666%;background:#E0715F;opacity:.28"></s><s style="left:58.333333333333336%;width:33.33333333333333%;background:#E0715F"></s></span><b>2.1→3.3</b></div><div class="pf-ba"><span><i style="background:#2F9E6A"></i>Gardant</span><span class="pf-bar"><u style="left:0;width:86.11111111111111%"></u><s style="left:0;width:94.44444444444444%;background:#2F9E6A;opacity:.28"></s><s style="left:86.11111111111111%;width:8.333333333333329%;background:#2F9E6A"></s></span><b>3.1→3.4</b></div><div class="pf-ba"><span><i style="background:#2F6FD0"></i>VitaCare</span><span class="pf-bar"><u style="left:0;width:47.22222222222222%"></u><s style="left:0;width:61.111111111111114%;background:#2F6FD0;opacity:.28"></s><s style="left:47.22222222222222%;width:13.888888888888895%;background:#2F6FD0"></s></span><b>1.7→2.2</b></div><div class="pf-ba"><span><i style="background:#7B6AD8"></i>Aquinas</span><span class="pf-bar"><u style="left:0;width:27.77777777777778%"></u><s style="left:0;width:37.22222222222222%;background:#7B6AD8;opacity:.28"></s><s style="left:27.77777777777778%;width:9.444444444444446%;background:#7B6AD8"></s></span><b>+34%</b></div></div>
+    <div class="pf-card"><p class="t" contenteditable="true" spellcheck="false">After a fall</p><p class="h" contenteditable="true" spellcheck="false">A caregiver helps the resident up, not a solo, unseen recovery</p><div class="pf-ba"><span><i style="background:#E0715F"></i>Sagora</span><span class="pf-bar"><u style="left:0;width:32%"></u><s style="left:0;width:79%;background:#E0715F;opacity:.28"></s><s style="left:32%;width:47%;background:#E0715F"></s></span><b>32→79%</b></div><div class="pf-ba"><span><i style="background:#2F6FD0"></i>VitaCare</span><span class="pf-bar"><u style="left:0;width:50%"></u><s style="left:0;width:100%;background:#2F6FD0;opacity:.28"></s><s style="left:50%;width:50%;background:#2F6FD0"></s></span><b>50→100%</b></div><p class="pf-note" style="margin-top:8px" contenteditable="true" spellcheck="false">Share of falls ending in a staff-assisted recovery, before → after.</p></div>
+  </div>
+  <div class="pf-stats">
+    <div class="pf-stat c"><b contenteditable="true" spellcheck="false">$430K</b><span contenteditable="true" spellcheck="false">projected annual impact at one community</span><small>Sagora</small></div>
+    <div class="pf-stat g"><b contenteditable="true" spellcheck="false">−40 pts</b><span contenteditable="true" spellcheck="false">ER send-out rate, with clips showing what happened</span><small>Aquinas</small></div>
+    <div class="pf-stat l"><b contenteditable="true" spellcheck="false">+17%</b><span contenteditable="true" spellcheck="false">more rest per resident each night (10.2 → 11.9 hrs)</span><small>VitaCare</small></div>
+    <div class="pf-stat"><b contenteditable="true" spellcheck="false">~2 min</b><span contenteditable="true" spellcheck="false">average time for a caregiver to arrive after a fall</span><small>Sagora · VitaCare</small></div>
+  </div>
+  <p class="pf-note" contenteditable="true" spellcheck="false">Sources: Teton case studies with Sagora Senior Living, Aquinas Senior Living, Gardant and VitaCare Living (2025–26). Results are each community’s own before/after measurement; they are not a guarantee of results elsewhere.</p>
+</div><div class="bc-foot"><span>TETON.AI</span><span>9</span></div></div>
+<p class="ann">Built to scan: each headline is a <b>range across communities</b> (big number on the left), and the strip shows where each community landed, colour-coded to the four cards at the top. Below, before → after bars for visit length and staff-assisted recovery, then four single-community standouts. Aquinas’s 9% fall reduction is shown honestly, with its outlier note.</p>
+</div></div></body></html>
