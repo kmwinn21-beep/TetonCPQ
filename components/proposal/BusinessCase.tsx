@@ -4001,8 +4001,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
               <i className="bc-cr-cost" style={{ left: `${costLeft}%` }} />
             </div>
             <div className="bc-cr-barlbl">
-              <span>$0</span>
-              <span style={{ marginLeft: `max(0px, calc(${costLeft}% - 90px))` }}>▲ <T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /></span>
+              <span style={costLeft < 10 ? { visibility: 'hidden' } : undefined}>$0</span>
+              {costLeft <= 60 ? (
+                <span className="bc-cr-costlbl" style={{ left: `calc(${costLeft}% - 4px)` }}><i>▲</i><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /></span>
+              ) : (
+                <span className="bc-cr-costlbl" style={{ right: `calc(${100 - costLeft}% - 6px)` }}><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /><i>▲</i></span>
+              )}
               <span><T k="bc.cr.ms.totalLbl" d="{total} a year" v={{ total: usd(grossSel) }} /></span>
             </div>
           </B>

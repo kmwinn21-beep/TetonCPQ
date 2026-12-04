@@ -1741,7 +1741,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-cr-bar > span:last-of-type { border-radius: 0 99px 99px 0; }
 .bc-cr-bar > span:only-of-type { border-radius: 99px; }
 .bc-cr-cost { position: absolute; top: -6px; bottom: -6px; width: 2px; background: var(--bc-ink); }
-.bc-cr-barlbl { display: flex; font-size: 10.5px; color: var(--bc-muted); letter-spacing: .3px; gap: 8px; }
+.bc-cr-barlbl { display: flex; font-size: 10.5px; color: var(--bc-muted); letter-spacing: .3px; gap: 8px; position: relative; }
+.bc-cr-barlbl > .bc-cr-costlbl { position: absolute; top: -3px; white-space: nowrap; }
+.bc-cr-costlbl > i { display: inline-block; width: 10px; text-align: center; font-style: normal; color: var(--bc-ink); }
+.bc-cr-costlbl > i:first-child { margin-right: 3px; }
+.bc-cr-costlbl > i:last-child { margin-left: 3px; }
 .bc-cr-barlbl > span:last-child { margin-left: auto; }
 .bc-cr-two { display: grid; grid-template-columns: 1.45fr 1fr; gap: 16px; margin-top: 4px; align-items: start; }
 .bc-cr-two .bc-eyebrow.bc-gray { margin: 14px 0 6px; }
