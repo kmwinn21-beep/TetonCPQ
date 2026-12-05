@@ -1752,18 +1752,22 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       </>
     );
     // Totals of what the table lists.
-    const tot = { rooms: 0, s: 0, e: 0, dv: 0, wr: 0, wl: 0 };
+    const tot = { rooms: 0, s: 0, e: 0, dv: 0, wr: 0, wl: 0, r: 0 };
     // And by community, for the expanded totals strip.
     const siteTot = scopeSites.map((x) => {
-      const st = { name: d.perCommunity[x.i]?.name || x.c.name, s: 0, e: 0, dv: 0 };
+      const st = { name: d.perCommunity[x.i]?.name || x.c.name, s: 0, e: 0, dv: 0, r: 0 };
       for (const t of x.types) {
         tot.rooms += t.rooms;
+        st.r += typeResidents(t);
         if (x.p[bedKeyOf(t)].monitoring) {
           st.s += typeSensors(t);
           st.e += typeEdges(t);
         }
       }
-      if (!x.types.length) tot.rooms += x.pend.rooms;
+      if (!x.types.length) {
+        tot.rooms += x.pend.rooms;
+        st.r += x.pend.residents;
+      }
       st.s += x.mon.allowance + x.ca.total;
       st.dv += x.pend.total;
       tot.wr += x.pend.roomPendants;
@@ -1771,12 +1775,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       tot.s += st.s;
       tot.e += st.e;
       tot.dv += st.dv;
+      tot.r += st.r;
       return st;
     });
     // The total cards over either table: sensors, Edge units and E-Call devices, condensed, expanded (split by
     // community) or off. The E-Call card shows its device types (wearables and wall devices, by their card names)
     // as chips in the card, or (switch) a card each.
     const typeIcons = {
+      r: <svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M4.5 20.5c1-4.4 3.9-6.5 7.5-6.5s6.5 2.1 7.5 6.5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
       s: <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="currentColor" /></svg>,
       e: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
       dv: <svg viewBox="0 0 24 24"><path d="M12 3v9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /><circle cx="12" cy="16" r="4" fill="none" stroke="currentColor" strokeWidth="2" /></svg>,
@@ -1784,7 +1790,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       wl: <svg viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="16" rx="3" fill="none" stroke="currentColor" strokeWidth="2" /><path d="M12 9v7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>,
     };
     type DevType = { k: 'wr' | 'wl' | 'al'; label: string; v: number; by: number[] };
-    type TotCard = { k: 's' | 'e' | 'dv'; label: React.ReactNode; v: number; by: Array<number | null>; types?: DevType[] };
+    type TotCard = { k: 'r' | 's' | 'e' | 'dv'; label: React.ReactNode; v: number; by: Array<number | null>; types?: DevType[] };
     const devTypesEach = layout.bcSiteDevTypes === 'each';
     /** The device types behind the E-Call total, per community (none when there's only one kind, or comparing systems). */
     const devTypesOf = (ps: Array<{ roomPendants: number; roomWall: number; areaPendants: number; total: number }>, roomsOnly: boolean): DevType[] | undefined => {
@@ -1800,6 +1806,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         ...(sum(al) > 0 ? [{ k: 'al' as const, label: 'allowance', v: sum(al), by: al }] : []),
       ];
     };
+    // Residents lead the cards (switchable), when there's anything else to show.
+    const showResidents = layout.bcSiteResidents !== 'hide';
+    const withResidents = (items: TotCard[], v: number, by: Array<number | null>): TotCard[] =>
+      items.length && showResidents && v > 0 ? [{ k: 'r', label: <T k="bc.site.tot.residents" d="Residents" />, v, by }, ...items] : items;
     const totalCards = (items: TotCard[], mode: 'condensed' | 'expanded' | 'off', names: string[]) => {
       if (!items.length) return null;
       const expanded = mode === 'expanded';
@@ -1911,7 +1921,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       );
       return (
         <>
-          {totalCards(items, commCards, comm.rows.map((r) => r.name))}
+          {totalCards(withResidents(items, comm.total.beds, comm.rows.map((r) => r.beds)), commCards, comm.rows.map((r) => r.name))}
           {/* Its own key: switching tables replaces the table instead of reusing the other one's cells (which left stale headings). */}
           <div key="site-comm" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl bc-comm-tbl ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
             <RTable>
@@ -2099,6 +2109,26 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     />
                   )
                 )}
+                {(byComm ? commCards !== 'off' && (comm?.anySensors || comm?.anyDevices) : typeCards !== 'off' && typeItems.length > 0) && (
+                  <ViewSwitch
+                    field="bcSiteResidents"
+                    position="relative"
+                    label="Residents card"
+                    options={[['show', 'Show'], ['hide', 'Hide']] as const}
+                    value={showResidents ? 'show' : 'hide'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteResidents: v === 'hide' ? 'hide' : undefined }))}
+                  />
+                )}
+                {scopeStamp && (
+                  <ViewSwitch
+                    field="bcSiteStamp"
+                    position="relative"
+                    label="Approval stamp"
+                    options={[['show', 'Show'], ['hide', 'Hide']] as const}
+                    value={layout.bcSiteStamp === 'hide' ? 'hide' : 'show'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcSiteStamp: v === 'hide' ? 'hide' : undefined }))}
+                  />
+                )}
                 {(byComm ? commCards !== 'off' && !!(comm?.anyDevices && devTypesOf(comm.rows.map((r) => pendBy[draft.communities.findIndex((c) => c.id === r.id)] ?? { roomPendants: 0, roomWall: 0, areaPendants: 0, total: 0 }), foldAreas)) : typeCards !== 'off' && !!typeItems.find((it) => it.types)) && (
                   <ViewSwitch
                     field="bcSiteDevTypes"
@@ -2170,9 +2200,27 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 </span>
               )}
             </div>
-            {scopeStamp && <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect className="mb-3 break-inside-avoid" />}
+            {scopeStamp && (
+              <Collapse open={layout.bcSiteStamp !== 'hide'} className={layout.bcSiteStamp === 'hide' ? 'bc-print-closed' : ''}>
+                <div className="relative group/stamp mb-3 break-inside-avoid">
+                  <ScopeStamp approval={{ approvedAt: scopeStamp.approvedAt, approvedBy: '' }} prospect />
+                  {editable && (
+                    <button
+                      type="button"
+                      data-edit-ui
+                      className="no-print absolute right-2 top-1/2 -translate-y-1/2 rounded-md bg-[rgba(15,23,32,.88)] px-2 py-1 text-[11px] font-semibold text-white opacity-0 transition-opacity duration-200 group-hover/stamp:opacity-100 focus:opacity-100 motion-reduce:transition-none"
+                      style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
+                      title="Hide the stamp here (bring it back from the section’s options)"
+                      onClick={() => setLayout((l) => ({ ...l, bcSiteStamp: 'hide' }))}
+                    >
+                      × Remove
+                    </button>
+                  )}
+                </div>
+              </Collapse>
+            )}
             {byComm ? commTable() : (<>
-            {totalCards(typeItems, typeCards, siteTot.map((st) => st.name))}
+            {totalCards(withResidents(typeItems, tot.r, siteTot.map((st) => st.r)), typeCards, siteTot.map((st) => st.name))}
             <div key="site-type" className={`bc-card bc-tbl bc-pilot-tbl bc-site-tbl ${hasMon && hasEc && !totalsOut ? 'bc-site-8' : ''} ${siteCardsHidden && layout.bcSiteRows === 'full' ? 'bc-site-full' : ''}`}>
               <RTable>
                 <thead>
