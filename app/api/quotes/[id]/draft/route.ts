@@ -1,7 +1,8 @@
 import { NextResponse } from 'next/server';
 import { getDb } from '@/lib/db/client';
 import { idParam, jsonError } from '@/lib/db/server';
-import { getDraftInputs, saveDraft } from '@/lib/data/quotes';
+import { getDraftInputs, getQuoteEditor, saveDraft } from '@/lib/data/quotes';
+import { syncLive } from '@/lib/data/liveSync';
 import { requireApiUser } from '@/lib/auth/server';
 import { accessForQuote, needDraftEdit } from '@/lib/data/access';
 
@@ -14,7 +15,12 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     const quoteId = idParam(params.id);
     // Edit Inputs may change anything; Edit Scope only room types.
     needDraftEdit(await accessForQuote(db, quoteId, user), await getDraftInputs(db, quoteId), draft);
-    return NextResponse.json(await saveDraft(db, quoteId, draft, force ? null : baseUpdatedAt ?? null, tab ?? null));
+    const saved = await saveDraft(db, quoteId, draft, force ? null : baseUpdatedAt ?? null, tab ?? null);
+    // Names, wording, timeline and ROI assumptions save themselves into the active version (lib/data/liveSync).
+    const live = await syncLive(db, quoteId, user.id);
+    // A version made automatically: the editor's version list (and the draft's number) moved on.
+    const editor = live?.kind === 'auto' ? await getQuoteEditor(db, quoteId) : null;
+    return NextResponse.json({ ...saved, live, editor });
   } catch (e) {
     return jsonError(e);
   }

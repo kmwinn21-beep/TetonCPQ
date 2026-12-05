@@ -76,10 +76,15 @@ describe('deals, drafts and versions', () => {
     expect(r1.rows[0].edits_json).toBe('{"bc.title":"Custom"}');
   });
 
-  it('refuses to change a saved version, but can delete one with its rows', async () => {
+  it('refuses to change a sent version (or any version back to a draft), but can delete one with its rows', async () => {
     const { quoteId } = await createDeal(db, 'Frozen Co');
     const { versionId } = await saveVersion(db, quoteId, null);
+    // Before it's in front of a prospect, updates that save themselves may land in it (lib/data/liveSync).
+    const keep = await db.execute({ sql: 'SELECT inputs_json FROM quote_versions WHERE id = ?', args: [versionId] });
+    await db.execute({ sql: 'UPDATE quote_versions SET inputs_json = inputs_json WHERE id = ?', args: [versionId] });
+    await markSent(db, versionId, 'cfo@example.com', `<html><body>${'x'.repeat(200)}</body></html>`);
     await expect(db.execute({ sql: "UPDATE quote_versions SET inputs_json = '{}' WHERE id = ?", args: [versionId] })).rejects.toThrow(/frozen/);
+    expect((await db.execute({ sql: 'SELECT inputs_json FROM quote_versions WHERE id = ?', args: [versionId] })).rows[0].inputs_json).toBe(keep.rows[0].inputs_json);
     await expect(db.execute({ sql: "UPDATE quote_versions SET status = 'draft' WHERE id = ?", args: [versionId] })).rejects.toThrow(/frozen/);
     const second = await saveVersion(db, quoteId, 'Second');
     expect((await getQuoteEditor(db, quoteId))!.activeVersionId).toBe(second.versionId);
