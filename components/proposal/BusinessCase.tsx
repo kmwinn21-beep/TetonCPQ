@@ -4652,6 +4652,26 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 value={layout.bcImpl ?? 'cards'}
                 onChange={(v) => setLayout((l) => ({ ...l, bcImpl: v === 'gantt' ? 'gantt' : undefined }))}
               />
+              {!waves.length && layout.bcImpl === 'gantt' && (
+                <>
+                  <ViewSwitch
+                    field="bcImplDates"
+                    position="relative"
+                    label="Chart dates"
+                    options={[['dates', 'Dates'], ['relative', 'Month 1, 2…']] as const}
+                    value={layout.bcImplDates ?? 'dates'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcImplDates: v === 'relative' ? 'relative' : undefined }))}
+                  />
+                  <ViewSwitch
+                    field="bcImplDesc"
+                    position="relative"
+                    label="What happens in each stage"
+                    options={[['show', 'Show'], ['hide', 'Hide']] as const}
+                    value={layout.bcImplDesc ?? 'show'}
+                    onChange={(v) => setLayout((l) => ({ ...l, bcImplDesc: v === 'hide' ? 'hide' : undefined }))}
+                  />
+                </>
+              )}
             </div>
           )}
           {waves.length > 0 ? (
@@ -4684,6 +4704,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   stages={stages}
                   order={draft.implementationPlan.order}
                   goLive={pilots[0]?.goLive ?? null}
+                  relative={layout.bcImplDates === 'relative'}
                   timing={(st) => (
                     <V k={`impl.${st.id}.weeks`} label={`${st.name} timing`}>
                       {st.weeks} {st.weeks === 1 ? 'week' : 'weeks'} · {weekLabel(st, true)}
@@ -4691,6 +4712,20 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   )}
                 />
               </div>
+              <Collapse open={layout.bcImplDesc !== 'hide'}>
+              <div className="relative group/desc">
+              {editable && (
+                <button
+                  type="button"
+                  data-edit-ui
+                  className="no-print absolute right-0 top-0 z-[5] rounded-md bg-[rgba(15,23,32,.88)] px-2 py-1 text-[11px] text-white opacity-0 transition-opacity group-hover/desc:opacity-100 focus:opacity-100"
+                  style={{ fontFamily: 'Inter, system-ui, sans-serif' }}
+                  onClick={() => setLayout((l) => ({ ...l, bcImplDesc: 'hide' }))}
+                  title="Remove this list (bring it back from the section's options)"
+                >
+                  × Remove
+                </button>
+              )}
               <p className="bc-eyebrow bc-gray"><T k="bc.impl.descHead" d="What happens in each stage" /></p>
               <div className="bc-desc">
                 {stages.map((st, i) =>
@@ -4704,6 +4739,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   ) : null,
                 )}
               </div>
+              </div>
+              </Collapse>
             </>
           ) : (
         <div className="bc-grid2">

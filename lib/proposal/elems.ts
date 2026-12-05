@@ -6,7 +6,7 @@
  */
 import type { ProposalLayout } from './layout';
 
-export const ELEM_KINDS = ['cards', 'tiles', 'counts', 'table', 'checks', 'callout', 'strip', 'text', 'note', 'options', 'hardware', 'prepared', 'or', 'quote', 'impact', 'results', 'stats'] as const;
+export const ELEM_KINDS = ['cards', 'tiles', 'counts', 'table', 'checks', 'callout', 'strip', 'text', 'eyebrow', 'note', 'options', 'hardware', 'prepared', 'or', 'quote', 'impact', 'results', 'stats'] as const;
 export type ElemKind = (typeof ELEM_KINDS)[number];
 
 export const ELEM_NAMES: Record<ElemKind, { name: string; sub: string }> = {
@@ -18,6 +18,7 @@ export const ELEM_NAMES: Record<ElemKind, { name: string; sub: string }> = {
   callout: { name: 'Callout box', sub: 'Figure + sentence' },
   strip: { name: 'Cost strip', sub: '2–4 parts, like the pilot costs' },
   text: { name: 'Text block', sub: 'Eyebrow, heading, paragraph' },
+  eyebrow: { name: 'Eyebrow header', sub: 'Small colored caps label, like a section’s' },
   note: { name: 'Note', sub: 'Small print under a table' },
   options: { name: 'Option cards', sub: 'Tick box, title, two figures, footer' },
   hardware: { name: 'Hardware cards', sub: 'Picture, name, description' },
@@ -121,7 +122,7 @@ const rid = (n: number) => Math.random().toString(36).slice(2, 2 + n).padEnd(n, 
 export const newElemKey = () => rid(8);
 export const newId = () => rid(6);
 /** The element's name in the section list: its kind, and its heading when it has one. */
-export const elemLabel = (el: Elem) => `${ELEM_NAMES[el.kind].name}${el.eb ? ` · ${el.eb.replace(/\{[^}]*\}/g, '…').slice(0, 30)}` : ''}`;
+export const elemLabel = (el: Elem) => `${ELEM_NAMES[el.kind].name}${el.kind === 'eyebrow' && el.t?.e ? ` · ${el.t.e.replace(/\{[^}]*\}/g, '…').slice(0, 30)}` : el.eb ? ` · ${el.eb.replace(/\{[^}]*\}/g, '…').slice(0, 30)}` : ''}`;
 export const elemBlockId = (key: string) => `x-${key}`;
 export const isElemBlock = (id: string) => id.startsWith('x-');
 
@@ -232,6 +233,8 @@ export function blankElem(kind: ElemKind, key = newElemKey()): Elem {
       return { key, kind, t: { h: 'Prepared for' }, rows: [{ id: newId(), c: { l: 'Customer' } }, { id: newId(), c: { l: 'Community' } }, { id: newId(), c: { l: 'Date' } }] };
     case 'or':
       return { key, kind, t: { t: 'or' } };
+    case 'eyebrow':
+      return { key, kind, t: { e: 'Eyebrow' } };
     case 'callout':
       return { key, kind, t: {}, fill: 'mint' };
     case 'impact':

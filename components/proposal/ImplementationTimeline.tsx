@@ -1,7 +1,8 @@
 /**
  * The implementation stages as a Gantt chart for the business case: one row
  * per stage (number, name, length) with its bar on a month timeline, kick-off
- * and go-live marked. HTML rather than SVG so the timing text stays clickable
+ * and go-live marked. With `relative`, the months read Month 1, Month 2… from
+ * the first stage's start and no dates show anywhere on the chart. HTML rather than SVG so the timing text stays clickable
  * (the parent passes it in) and it prints crisply.
  */
 import type { ScheduledStage } from '@/lib/quote/implementationPlan';
@@ -17,6 +18,7 @@ export function ImplementationTimeline({
   order,
   goLive,
   timing,
+  relative = false,
 }: {
   stages: ScheduledStage[];
   /** The plan's stage order (for colours of added stages). */
@@ -25,6 +27,8 @@ export function ImplementationTimeline({
   goLive: string | null;
   /** The length line under each stage name ("5 weeks · weeks 4–8"). */
   timing: (s: ScheduledStage) => React.ReactNode;
+  /** Month 1, Month 2… instead of calendar months, and no dates. */
+  relative?: boolean;
 }) {
   if (!stages.length) return null;
   const from = Math.min(...stages.map((s) => t(s.start)));
@@ -34,9 +38,18 @@ export function ImplementationTimeline({
   // Month boundaries inside the window, labeled where there's room.
   const months: Array<{ at: number; label: string; width: number }> = [];
   const d0 = new Date(from);
+  if (relative) {
+    // Months counted from the first stage's start (same day of the month each time).
+    for (let n = 0; ; n++) {
+      const a = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + n, d0.getUTCDate());
+      if (a >= to) break;
+      const b = Math.min(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + n + 1, d0.getUTCDate()), to);
+      months.push({ at: pct(a), width: pct(b) - pct(a), label: `Month ${n + 1}` });
+    }
+  }
   let m = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), 1);
   let first = true;
-  while (m < to) {
+  while (!relative && m < to) {
     const next = new Date(m);
     const nm = Date.UTC(next.getUTCFullYear(), next.getUTCMonth() + 1, 1);
     const a = Math.max(m, from);
@@ -67,7 +80,7 @@ export function ImplementationTimeline({
         {stages.map((s, i) => {
           const left = pct(t(s.start));
           const width = Math.max(pct(t(s.end) + DAY) - left, 0.8);
-          const label = `${short(s.start)} – ${short(s.end)}`;
+          const label = relative ? '' : `${short(s.start)} – ${short(s.end)}`;
           const inside = width >= 17;
           const before = !inside && left + width > 78;
           return (
@@ -84,7 +97,7 @@ export function ImplementationTimeline({
                 <span className="bc-gantt-bar" style={{ left: `${left}%`, width: `${width}%`, background: stageColor(s.id, order) }}>
                   {inside && <em>{label}</em>}
                 </span>
-                {!inside && (
+                {!inside && label && (
                   <span className="bc-gantt-date" style={before ? { right: `${100 - left + 1}%` } : { left: `${left + width + 1}%` }}>
                     {label}
                   </span>
@@ -97,12 +110,12 @@ export function ImplementationTimeline({
         <div className="bc-gantt-overlay" aria-hidden="true">
           {kickoffAt != null && (
             <span className="bc-gantt-mark bc-gantt-kickoff" style={{ left: `${kickoffAt}%` }}>
-              <span>Kick-off · {short(new Date(t(kickoff!.start) + Math.max(0, 1 - kickoff!.fromWeek) * 7 * DAY).toISOString())}</span>
+              <span>Kick-off{relative ? '' : ` · ${short(new Date(t(kickoff!.start) + Math.max(0, 1 - kickoff!.fromWeek) * 7 * DAY).toISOString())}`}</span>
             </span>
           )}
           {goLiveAt != null && (
             <span className="bc-gantt-mark bc-gantt-golive" style={{ left: `${goLiveAt}%` }}>
-              <span>Go-live · {new Date(t(goLive!)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}</span>
+              <span>Go-live{relative ? '' : ` · ${new Date(t(goLive!)).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' })}`}</span>
             </span>
           )}
         </div>

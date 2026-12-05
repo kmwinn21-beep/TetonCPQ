@@ -474,6 +474,12 @@ export function ElemBody({ page, el }: { page: string; el: Elem }) {
           <p className="bc-lede bc-x-p"><ElemText value={el.t?.p} onSave={setT('p')} placeholder="Paragraph" /></p>
         </div>
       );
+    case 'eyebrow':
+      return (
+        <div className="bc-x">
+          <p className="bc-eyebrow"><ElemText value={el.t?.e} onSave={setT('e')} placeholder="Eyebrow" /></p>
+        </div>
+      );
     case 'note':
       return (
         <div className="bc-x">
