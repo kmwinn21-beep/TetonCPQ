@@ -1,0 +1,171 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Rooms by type · residents + stamp</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:8.5in;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5}
+  .lbl{max-width:calc(8.5in + 320px);margin:28px auto 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+  .row2{display:grid;grid-template-columns:8.5in 300px;gap:20px;justify-content:center;align-items:start}
+
+  .bc-doc{--bc-cream:#FBF8F3;--bc-ink:#16181D;--bc-body:#3A3F47;--bc-muted:#6E737B;--bc-line:#ECE7DF;font-family:Figtree,Inter,system-ui,sans-serif;color:var(--bc-ink);font-size:13px;line-height:1.5}
+  .bc-doc *{box-sizing:border-box}
+  .sheet{background:var(--bc-cream);box-shadow:0 4px 18px rgba(0,0,0,.12);padding:26px 56px 30px;max-width:8.5in;margin:0 auto}
+  .fade{height:34px;margin:-26px -56px 14px;background:linear-gradient(#EFEAE2,transparent);display:flex;align-items:flex-end;justify-content:center;font-size:10px;letter-spacing:1.5px;color:#A09A90;text-transform:uppercase}
+  .sel{outline:2px solid #3B82F6;outline-offset:6px;border-radius:8px;position:relative}
+  .tag{position:absolute;top:-18px;left:4px;font-size:9.5px;font-weight:800;letter-spacing:.8px;color:#0F6B6E;background:#E9F6F6;border-radius:99px;padding:1px 8px;text-transform:uppercase;font-family:Inter,sans-serif}
+  .eb{font-size:10px;letter-spacing:3px;font-weight:800;color:var(--bc-muted);text-transform:uppercase;margin:6px 0 10px}
+
+  /* Approval stamp (as ScopeStamp banner) */
+  .stamp{position:relative;display:flex;align-items:center;gap:10px;border:1px solid #CFE8D7;background:#F4FBF6;border-radius:11px;padding:8px 12px;font-size:12.5px;color:#1F6B3A;margin-bottom:12px}
+  .seal{width:26px;height:26px;border-radius:99px;background:#1F6B3A;color:#fff;display:grid;place-items:center;flex:none}
+  .seal svg{width:14px;height:14px}
+  .rm{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:rgba(15,23,32,.88);color:#fff;border-radius:7px;font:600 11px Inter,sans-serif;padding:4px 9px;opacity:0;transition:opacity .2s;cursor:pointer}
+  .stamp:hover .rm,.show .rm{opacity:1}
+  @media (prefers-reduced-motion:reduce){.rm{transition:none}}
+
+  /* Total cards (as .bc-sitetot, one-pager size) */
+  .tot{display:grid;background:#fff;border:1px solid #ECE8DF;border-radius:10px;overflow:hidden;margin-bottom:12px}
+  .c{--tint:#EEF8F1;--ink:#1F6B3A;padding:13px 16px;border-left:1px solid #F1EEE7;background:linear-gradient(90deg,var(--tint),#fff 70%);min-width:0}
+  .c:first-child{border-left:0}
+  .c.e{--tint:#F1F0FC;--ink:#3F3A8A} .c.r{--tint:#F1F2F4;--ink:#4A5563}
+  .top{display:flex;align-items:center;gap:9px;min-width:0}
+  .ic{width:24px;height:24px;border-radius:7px;background:var(--tint);color:var(--ink);display:inline-flex;align-items:center;justify-content:center;flex:none}
+  .ic svg{width:14px;height:14px}
+  .v{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums;color:#14171C;line-height:1.1}
+  .k{font-size:11.5px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub{font-size:10.5px;color:#5E6670;margin-top:5px;padding-left:33px;line-height:1.35}
+  .sub b{color:var(--ink);font-variant-numeric:tabular-nums}
+  .chip{display:inline-flex;align-items:center;gap:5px;border:1px solid #E3E5E8;background:#fff;border-radius:99px;padding:1px 9px 1px 7px;font-size:10.5px;color:#5E6670;margin:7px 0 0 33px;white-space:nowrap}
+  .chip b{color:#14171C;font-variant-numeric:tabular-nums}
+  .chip svg{width:11px;height:11px;color:#4A5563}
+
+  /* Table (trimmed) */
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #ECE8DF;border-radius:10px;overflow:hidden;font-size:12px}
+  th{font-size:9px;letter-spacing:1.3px;font-weight:800;color:var(--bc-muted);text-transform:uppercase;text-align:right;padding:9px 12px 7px;border-bottom:1px solid var(--bc-line)}
+  th:first-child,td:first-child{text-align:left}
+  td{padding:7px 12px;text-align:right;border-bottom:1px solid #F3F0EA;font-variant-numeric:tabular-nums}
+  td:first-child{font-weight:600}
+  .s{background:#EEF8F1;font-weight:800} .eu{background:#F1F0FC;font-weight:700}
+  tr.t td{border-top:2px solid #16181D;font-weight:800;border-bottom:0}
+
+  /* Options panel */
+  .insp{background:#fff;border:1px solid #E3DFD7;border-radius:14px;padding:16px;font-size:13px}
+  .insp .crumbs{font-size:11px;color:#6B7380} .insp .crumbs b{color:#1F5FB5;font-weight:600}
+  .insp h3{margin:4px 0 12px;font-size:15px}
+  .insp .tabs{display:grid;grid-template-columns:1fr 1fr;background:#F3F2EF;border-radius:10px;padding:3px;margin-bottom:16px}
+  .insp .tabs span{text-align:center;padding:6px;border-radius:8px;font-weight:600;font-size:12.5px;color:#6B7380} .insp .tabs .on{background:#fff;color:#15181d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .insp .h{font-size:10.5px;font-weight:800;letter-spacing:1.3px;color:#8A919C;text-transform:uppercase;margin:0 0 10px}
+  .insp .r{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+  .seg{display:inline-flex;background:#F3F2EF;border-radius:8px;padding:2px;font-size:12px;flex-wrap:wrap;justify-content:flex-end}
+  .seg span{padding:4px 9px;border-radius:6px;color:#4B525C;font-weight:500} .seg .on{background:#15181d;color:#fff}
+  .hl{background:#F6F3FE;border-radius:10px;margin:0 -8px 12px;padding:8px 8px 0}
+  .hl .r{margin-bottom:8px}
+  .insp p.n{font-size:11.5px;color:#6B7380;line-height:1.5;margin:-2px 0 12px}
+
+  .opts{max-width:calc(8.5in + 320px);margin:0 auto;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .opt{background:#fff;border:1px solid #E3DFD7;border-radius:12px;padding:14px}
+  .opt h4{margin:0 0 3px;font-size:13.5px} .opt p{margin:0 0 12px;color:#6B7380;font-size:12px;line-height:1.45}
+  .opt.rec{box-shadow:0 0 0 2px #8B7BE0}
+  .opt .v{font-size:20px} .opt .c{padding:12px}
+
+  .phone{width:100%;max-width:390px;box-sizing:border-box;margin:0 auto;border:10px solid #15181d;border-radius:34px;overflow:hidden;background:var(--bc-cream);padding:18px 14px}
+  .phone .tot{grid-template-columns:1fr!important}
+  .phone .c{border-left:0;border-top:1px solid #F1EEE7} .phone .c:first-child{border-top:0}
+
+  @media (max-width:1240px){ .row2{grid-template-columns:minmax(0,8.5in)} .opts{grid-template-columns:1fr} }
+  @media (max-width:860px){ .sheet{padding:20px 16px} .fade{margin:-20px -16px 12px} .tot{grid-template-columns:1fr!important} .c{border-left:0;border-top:1px solid #F1EEE7} .c:first-child{border-top:0} .rm{opacity:1} table{display:block;overflow-x:auto} }
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>Rooms by type (from Scope): removable approval stamp, residents on the cards <span class="new">MOCK</span></h1>
+  <p>The “Scoped and approved” stamp gets a Show / Hide switch in the section’s options (and a Remove button when you hover it). The total cards gain the resident count, shown two ways below — pick one.</p>
+</div>
+
+<div class="lbl">A · The section, stamp hovered, residents as their own card (recommended)</div>
+<div class="row2">
+<div class="bc-doc"><div class="sheet">
+  <div class="fade">… pricing above …</div>
+  <div class="sel"><span class="tag">⌗ From scope</span>
+    <p class="eb">By community</p>
+    <div class="stamp show"><span class="seal"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span><b>Scoped and approved by Teton Client Success Team</b> on Nov 30, 2026</span><button class="rm" title="Hide the stamp here (bring it back from the section’s options)">× Remove</button></div>
+    <div class="tot" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+      <div class="c"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg></span><b class="v">512</b><span class="k">Sensors</span></div></div>
+      <div class="c e"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><circle cx="8" cy="8" r="1.6"/></svg></span><b class="v">280</b><span class="k">Edge units</span></div></div>
+      <div class="c r"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></span><b class="v">286</b><span class="k">Residents</span></div></div>
+    </div>
+    <table>
+      <thead><tr><th>Community</th><th>AL units</th><th>MC units</th><th>Total units</th><th>Beds</th><th>Sensors</th><th>Edge units</th></tr></thead>
+      <tbody>
+        <tr><td>Maple Court</td><td>48</td><td>24</td><td>72</td><td>74</td><td class="s">131</td><td class="eu">72</td></tr>
+        <tr><td>Cedar Ridge</td><td>40</td><td>30</td><td>70</td><td>70</td><td class="s">126</td><td class="eu">70</td></tr>
+        <tr><td>Willow Park</td><td>46</td><td>22</td><td>68</td><td>72</td><td class="s">128</td><td class="eu">68</td></tr>
+        <tr><td>Birch Hollow</td><td>42</td><td>28</td><td>70</td><td>70</td><td class="s">127</td><td class="eu">70</td></tr>
+        <tr class="t"><td>Total</td><td>176</td><td>104</td><td>280</td><td>286</td><td class="s">512</td><td class="eu">280</td></tr>
+      </tbody>
+    </table>
+  </div>
+</div></div>
+
+<aside class="insp">
+  <div class="crumbs">Page 6 · One pager › <b>Rooms by type (from Scope)</b></div>
+  <h3>Rooms by type (from Scope)</h3>
+  <div class="tabs"><span class="on">Section</span><span>Page</span></div>
+  <p class="h">Display</p>
+  <div class="r"><span>Table</span><span class="seg"><span>By room type</span><span class="on">By community</span></span></div>
+  <div class="r"><span>Total cards</span><span class="seg"><span class="on">Condensed</span><span>Expanded</span><span>Off</span></span></div>
+  <div class="hl">
+    <div class="r"><span>Residents</span><span class="seg"><span class="on">Card</span><span>On cards</span><span>Off</span></span></div>
+    <div class="r"><span>Approval stamp</span><span class="seg"><span class="on">Show</span><span>Hide</span></span></div>
+  </div>
+  <p class="n">The stamp only appears once the scope is approved. Hiding it here keeps it everywhere else (floor plans, deal room, scope PDF).</p>
+  <div class="r"><span>Table rows</span><span class="seg"><span>Full</span><span class="on">Compact</span></span></div>
+</aside>
+</div>
+
+<div class="lbl">B · Two ways to show residents</div>
+<div class="opts bc-doc">
+  <div class="opt rec">
+    <h4>1 · Residents card (recommended)</h4>
+    <p>A third card, grey like the other neutral counts. Same size and weight as Sensors and Edge units, so the three numbers read together.</p>
+    <div class="tot" style="grid-template-columns:repeat(3,minmax(0,1fr));margin:0">
+      <div class="c"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg></span><b class="v">512</b><span class="k">Sensors</span></div></div>
+      <div class="c e"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><circle cx="8" cy="8" r="1.6"/></svg></span><b class="v">280</b><span class="k">Edge units</span></div></div>
+      <div class="c r"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></span><b class="v">286</b><span class="k">Residents</span></div></div>
+    </div>
+  </div>
+  <div class="opt">
+    <h4>2 · On each card</h4>
+    <p>A resident chip under each device count, so each card says who it covers. Keeps two cards; a little busier.</p>
+    <div class="tot" style="grid-template-columns:repeat(2,minmax(0,1fr));margin:0">
+      <div class="c"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg></span><b class="v">512</b><span class="k">Sensors</span></div><span class="chip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg><b>286</b> residents</span></div>
+      <div class="c e"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><circle cx="8" cy="8" r="1.6"/></svg></span><b class="v">280</b><span class="k">Edge units</span></div><span class="chip"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg><b>286</b> residents</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lbl">C · Stamp hidden</div>
+<div class="bc-doc"><div class="sheet" style="max-width:calc(8.5in + 320px)">
+  <p class="eb" style="margin-top:0">By community</p>
+  <div class="tot" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:0">
+    <div class="c"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg></span><b class="v">512</b><span class="k">Sensors</span></div></div>
+    <div class="c e"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><circle cx="8" cy="8" r="1.6"/></svg></span><b class="v">280</b><span class="k">Edge units</span></div></div>
+    <div class="c r"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></span><b class="v">286</b><span class="k">Residents</span></div></div>
+  </div>
+</div></div>
+
+<div class="lbl" style="max-width:390px">D · Phone width</div>
+<div class="phone bc-doc">
+  <p class="eb" style="margin-top:0">By community</p>
+  <div class="stamp" style="font-size:12px"><span class="seal"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M3.5 8.5l3 3 6-7"/></svg></span><span><b>Scoped and approved by Teton Client Success Team</b> on Nov 30, 2026</span></div>
+  <div class="tot">
+    <div class="c"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.8"/></svg></span><b class="v">512</b><span class="k">Sensors</span></div></div>
+    <div class="c e"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="3.5" y="3.5" width="9" height="9" rx="2"/><circle cx="8" cy="8" r="1.6"/></svg></span><b class="v">280</b><span class="k">Edge units</span></div></div>
+    <div class="c r"><div class="top"><span class="ic"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></span><b class="v">286</b><span class="k">Residents</span></div></div>
+  </div>
+</div>
+
+</div></body></html>
