@@ -6,10 +6,13 @@
  * stages it works in, and hours plus a short note per stage. Used on the deal
  * page and in the proposal's inputs panel.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { normalizePlan, type ImplementationPlan } from '@/lib/quote/implementationPlan';
 import {
+  addDefaultRoles,
   addRole,
+  MAX_ROLE_DESC,
   allocationTable,
   availableRoles,
   defaultStages,
@@ -21,7 +24,9 @@ import {
   setEffort,
   toggleStage,
   updateRole,
+  type ResourceRole,
   type Resources,
+  type RoleDefault,
 } from '@/lib/quote/resources';
 import { useTypes } from '@/lib/types/client';
 import { NumInput } from '@/components/form/NumInput';
@@ -50,6 +55,34 @@ export function ResourcesEditor({
   // The role list from Settings → Types (active ones, in order).
   const roleOpts = useTypes().roles.filter((o) => o.active);
   const roleNames = roleOpts.map((o) => o.name);
+  const defaultOf = (name: string) => roleOpts.find((o) => o.name.toLowerCase() === name.trim().toLowerCase());
+  // The roles marked "Default on new deals" (Settings → Types), for the Default roles button.
+  const defaults: RoleDefault[] = roleOpts.filter((o) => o.meta.defaultOn).map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours }));
+  const [defOpen, setDefOpen] = useState(false);
+  // Rows just added by Default roles: tinted for a moment. The roles before, for Undo.
+  const [fresh, setFresh] = useState<Set<string>>(new Set());
+  const [undo, setUndo] = useState<{ before: Resources; msg: string } | null>(null);
+  useEffect(() => {
+    if (!fresh.size) return;
+    const t = setTimeout(() => setFresh(new Set()), 1600);
+    return () => clearTimeout(t);
+  }, [fresh]);
+  useEffect(() => {
+    if (!undo) return;
+    const t = setTimeout(() => setUndo(null), 10000);
+    return () => clearTimeout(t);
+  }, [undo]);
+  const applyDefaults = (reset: string[]) => {
+    const before = rs;
+    const r = addDefaultRoles(rs, defaults, plan, reset);
+    onChange(r.resources);
+    setDefOpen(false);
+    setFresh(new Set(r.resources.filter((x) => !before.some((y) => y.id === x.id) || r.reset.includes(x.role)).map((x) => x.id)));
+    const parts = [r.added.length ? `Added ${r.added.length} default ${r.added.length === 1 ? 'role' : 'roles'}` : '', r.reset.length ? `${r.added.length ? 'reset' : 'Reset'} ${r.reset.length}` : ''].filter(Boolean);
+    if (parts.length) setUndo({ before, msg: parts.join(', ') });
+  };
+  // The description as typed (normalizing each keystroke would eat the space before the next word).
+  const rawDesc = (r: ResourceRole) => (Array.isArray(raw) ? raw.find((x) => x.id === r.id)?.description : undefined) ?? r.description ?? '';
   const plan = normalizePlan(planInput);
   const totals = allocationTable(rs, plan);
   const [typing, setTyping] = useState<Record<string, string>>({}); // custom role names being typed, by card
@@ -77,7 +110,7 @@ export function ResourcesEditor({
           const options = availableRoles(rs, r.id, roleNames);
           const isTyping = r.id in typing;
           return (
-            <li key={r.id} data-role-card={r.id} className={inDrawer ? "" : "rounded-lg border border-teton-off-white px-3 py-2.5"}>
+            <li key={r.id} data-role-card={r.id} className={inDrawer ? '' : `rounded-lg border border-teton-off-white px-3 py-2.5 transition-colors duration-700 motion-reduce:transition-none ${fresh.has(r.id) ? 'bg-[#F5F2FD]' : ''}`}>
               <div className="flex flex-wrap items-end gap-2">
                 <div className={compact || inDrawer ? 'flex-1 min-w-[12rem]' : 'w-72'}>
                   <span className="eyebrow">Title / department{r.custom ? ' · custom' : ''}</span>
@@ -117,8 +150,10 @@ export function ResourcesEditor({
                           const o = roleOpts.find((x) => x.name === role);
                           // A role picked on an empty card starts with its default hours (Settings → Types).
                           const empty = !Object.values(r.stages).some((x) => x.hours > 0);
+                          // So does its description, when the card has none yet.
+                          const desc = !r.description && o?.meta.description ? { description: o.meta.description } : {};
                           safe(() => {
-                            const next = updateRole(rs, r.id, { role, custom: false });
+                            const next = updateRole(rs, r.id, { role, custom: false, ...desc });
                             return empty && o?.meta.hours ? next.map((x) => (x.id === r.id ? { ...x, stages: defaultStages(o.meta.hours, plan) } : x)) : next;
                           }, r.id);
                         }
@@ -156,6 +191,49 @@ export function ResourcesEditor({
                 </span>
               </div>
               {error?.id === r.id && <p className="text-xs mt-1 rounded bg-teton-red/30 px-2 py-0.5">{error.msg}</p>}
+
+              {r.role && (() => {
+                const d = defaultOf(r.role)?.meta.description ?? '';
+                const typed = rawDesc(r);
+                return (
+                  <div className="mt-2">
+                    <label className="eyebrow" htmlFor={`role-desc-${r.id}`}>Description</label>
+                    <textarea
+                      id={`role-desc-${r.id}`}
+                      className="input-field py-1.5 min-h-[64px] leading-relaxed"
+                      rows={compact || inDrawer ? 3 : 2}
+                      maxLength={MAX_ROLE_DESC}
+                      value={typed}
+                      placeholder="What this role does during implementation"
+                      onChange={(ev) => onChange((Array.isArray(raw) && raw.length ? raw : rs).map((x) => (x.id === r.id ? { ...x, description: ev.target.value } : x)))}
+                      onBlur={() => onChange(normalizeResources(raw))}
+                    />
+                    {d && (
+                      <span className="block mt-1 text-[11.5px] text-teton-ui-gray">
+                        {!typed.trim() ? (
+                          <>
+                            No description ·{' '}
+                            <button type="button" className="underline hover:text-teton-ink" onClick={() => onChange(updateRole(rs, r.id, { description: d }))}>
+                              Use the default
+                            </button>
+                          </>
+                        ) : typed.replace(/\s+/g, ' ').trim() === d ? (
+                          <>
+                            <span className="font-semibold text-[#6E5BD0]">From Settings</span> · edits here change this deal only.
+                          </>
+                        ) : (
+                          <>
+                            Edited for this deal ·{' '}
+                            <button type="button" className="underline hover:text-teton-ink" onClick={() => onChange(updateRole(rs, r.id, { description: d }))}>
+                              Reset to default
+                            </button>
+                          </>
+                        )}
+                      </span>
+                    )}
+                  </div>
+                );
+              })()}
 
               <div className="mt-2">
                 <span className="eyebrow">Stages involved</span>
@@ -227,7 +305,7 @@ export function ResourcesEditor({
   return (
     <div ref={rootRef}>
       {drawer ? (
-        <RoleTable rs={rs} plan={plan} totals={totals} onOpen={setOpenId} />
+        <RoleTable rs={rs} plan={plan} totals={totals} onOpen={setOpenId} fresh={fresh} />
       ) : (
         <ol className="space-y-2.5">{rs.map((r, i) => card(r, i))}</ol>
       )}
@@ -253,9 +331,18 @@ export function ResourcesEditor({
         >
           + Add role
         </button>
+        <DefaultRolesButton rs={rs} defaults={defaults} open={defOpen} setOpen={setDefOpen} onApply={applyDefaults} />
         {rs.length > 0 && (
           <span className="text-xs text-teton-ui-gray">
             {totals.rows.length} {totals.rows.length === 1 ? 'role' : 'roles'} · <b className="text-teton-ink">{fmtHours(totals.total)}</b> total
+          </span>
+        )}
+        {undo && (
+          <span role="status" className="inline-flex items-center gap-2 rounded-[10px] bg-teton-ink px-3 py-1.5 text-[12px] text-white [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+            {undo.msg} ·
+            <button type="button" className="font-semibold text-[#BDB3F0] hover:text-white" onClick={() => (onChange(undo.before), setUndo(null), setFresh(new Set()))}>
+              Undo
+            </button>
           </span>
         )}
       </div>
@@ -264,7 +351,7 @@ export function ResourcesEditor({
 }
 
 /** Deal page: one row per role (hours, the stages it works in, its busiest stage); click to edit in the drawer. */
-function RoleTable({ rs, plan, totals, onOpen }: { rs: Resources; plan: ReturnType<typeof normalizePlan>; totals: ReturnType<typeof allocationTable>; onOpen: (id: string) => void }) {
+function RoleTable({ rs, plan, totals, onOpen, fresh }: { rs: Resources; plan: ReturnType<typeof normalizePlan>; totals: ReturnType<typeof allocationTable>; onOpen: (id: string) => void; fresh: Set<string> }) {
   if (!rs.length) return null;
   return (
     <div className="rounded-[14px] border border-[#ECE8DF] bg-white overflow-hidden">
@@ -276,11 +363,11 @@ function RoleTable({ rs, plan, totals, onOpen }: { rs: Resources; plan: ReturnTy
         const busiest = row ? Object.entries(row.hours).sort((a, b) => b[1] - a[1])[0] : undefined;
         const initials = (r.role || '?').split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase();
         return (
-          <button key={r.id} type="button" onClick={() => onOpen(r.id)} className="w-full grid grid-cols-[30px_minmax(0,1fr)_56px] sm:grid-cols-[30px_minmax(0,1.5fr)_64px_minmax(120px,1fr)_minmax(120px,1fr)] gap-3 items-center px-4 py-2.5 border-b border-[#F1EEE7] last:border-b-0 text-left hover:bg-[#FBFAF7]">
+          <button key={r.id} type="button" onClick={() => onOpen(r.id)} className={`w-full grid grid-cols-[30px_minmax(0,1fr)_56px] sm:grid-cols-[30px_minmax(0,1.5fr)_64px_minmax(120px,1fr)_minmax(120px,1fr)] gap-3 items-center px-4 py-2.5 border-b border-[#F1EEE7] last:border-b-0 text-left transition-colors duration-700 motion-reduce:transition-none ${fresh.has(r.id) ? 'bg-[#F5F2FD]' : 'hover:bg-[#FBFAF7]'}`}>
             <span className="w-[28px] h-[28px] rounded-[8px] bg-[#E0F3F2] text-[#23847E] grid place-items-center text-[10px] font-bold" aria-hidden="true">{initials}</span>
             <span className="min-w-0">
               <b className="block truncate text-[13px] font-semibold">{r.role || 'Choose a role…'}</b>
-              <small className="block truncate text-[11.5px] text-[#8A919C]">{row?.notes.find((n) => n.note)?.note || `${Object.keys(r.stages).length} stages`}</small>
+              <small className="block truncate text-[11.5px] text-[#8A919C]">{r.description || row?.notes.find((n) => n.note)?.note || `${r.custom ? 'Custom role · ' : ''}${Object.keys(r.stages).length} stages`}</small>
             </span>
             <span className="text-right text-[13px] font-semibold tabular-nums">{row?.total ?? 0}</span>
             <span className="max-sm:hidden flex gap-[3px]" aria-label={`${Object.keys(r.stages).length} of ${plan.order.length} stages`}>
@@ -340,5 +427,133 @@ function RoleDrawer({ open, onClose, title, children }: { open: boolean; onClose
         </div>
       </div>
     </div>
+  );
+}
+
+/**
+ * "Default roles": adds the roles marked "Default on new deals" in Settings → Types, with their description and
+ * hours. A confirm lists them first (roles already on the deal are left alone unless the rep ticks reset). A popover
+ * under the button; a bottom sheet on phones.
+ */
+function DefaultRolesButton({ rs, defaults, open, setOpen, onApply }: { rs: Resources; defaults: RoleDefault[]; open: boolean; setOpen: (o: boolean) => void; onApply: (reset: string[]) => void }) {
+  const phone = usePhone();
+  const [reset, setReset] = useState(false);
+  const has = (n: string) => roleTaken(rs, n);
+  const here = defaults.filter((d) => has(d.name));
+  const toAdd = defaults.filter((d) => !has(d.name));
+  const all = defaults.length > 0 && toAdd.length === 0;
+  const hrs = (d: RoleDefault) => Object.values(d.hours ?? {}).reduce((a, b) => a + b, 0);
+  useEffect(() => {
+    if (!open) setReset(false);
+  }, [open]);
+  const box = useRef<HTMLSpanElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  // Floats over the page (the section around it clips): under the button, or above it when there's no room below.
+  const [at, setAt] = useState<{ left: number; top?: number; bottom?: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open || phone) return;
+    const place = () => {
+      const b = box.current?.getBoundingClientRect();
+      if (!b) return;
+      const h = pop.current?.offsetHeight ?? 320;
+      const left = Math.max(8, Math.min(b.left, window.innerWidth - 348));
+      setAt(window.innerHeight - b.bottom >= h + 16 || b.top < h + 16 ? { left, top: b.bottom + 8 } : { left, bottom: window.innerHeight - b.top + 8 });
+    };
+    place();
+    const id = requestAnimationFrame(place);
+    window.addEventListener('scroll', place, true);
+    window.addEventListener('resize', place);
+    return () => (cancelAnimationFrame(id), window.removeEventListener('scroll', place, true), window.removeEventListener('resize', place));
+  }, [open, phone]);
+  useEffect(() => {
+    if (!open || phone) return;
+    const off = (e: PointerEvent) => !box.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node) && setOpen(false);
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', off);
+    window.addEventListener('keydown', esc);
+    return () => (document.removeEventListener('pointerdown', off), window.removeEventListener('keydown', esc));
+  }, [open, phone, setOpen]);
+  // Keep showing the popover while it fades out.
+  const [shown, setShown] = useState(open);
+  useEffect(() => {
+    if (open) return setShown(true);
+    const t = setTimeout(() => setShown(false), 150);
+    return () => clearTimeout(t);
+  }, [open]);
+  const go = () => onApply(reset ? here.map((d) => d.name) : []);
+  const label = toAdd.length ? `Add ${toAdd.length} ${toAdd.length === 1 ? 'role' : 'roles'}${reset && here.length ? `, reset ${here.length}` : ''}` : `Reset ${here.length} ${here.length === 1 ? 'role' : 'roles'}`;
+  const body = (
+    <>
+      {toAdd.length > 0 || here.length > 0 ? (
+        <ul className="mb-2.5 rounded-[10px] border border-[#F0EDE6] divide-y divide-[#F0EDE6]">
+          {defaults.map((d) => (
+            <li key={d.name} className={`flex justify-between gap-2 px-2.5 py-1.5 text-[12.5px] ${has(d.name) ? 'text-teton-ui-gray' : ''}`}>
+              <span className="truncate">{d.name}</span>
+              <span className="shrink-0 text-[11.5px] text-teton-ui-gray">{has(d.name) ? 'already here' : hrs(d) ? fmtHours(hrs(d)) : 'no hours'}</span>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      {here.length > 0 && (
+        <label className="mb-3 flex items-start gap-2 text-[12px] leading-snug text-teton-dark-gray cursor-pointer">
+          <input type="checkbox" className="mt-0.5 w-4 h-4 accent-[#2F62C8]" checked={reset} onChange={(e) => setReset(e.target.checked)} />
+          <span>Also reset {here.length === 1 ? here[0].name : `the ${here.length} already here`} to {here.length === 1 ? 'its' : 'their'} default hours and description</span>
+        </label>
+      )}
+    </>
+  );
+  const disabled = !toAdd.length && !reset;
+  return (
+    <span ref={box} className="relative">
+      <button
+        type="button"
+        className="btn-secondary py-1 text-xs inline-flex items-center gap-1.5 max-sm:min-h-[40px]"
+        aria-expanded={open}
+        disabled={!defaults.length}
+        title={defaults.length ? undefined : 'No roles are marked “Default on new deals” in Settings → Types → Customer roles'}
+        onClick={() => setOpen(!open)}
+      >
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+          <circle cx="9" cy="7" r="4" />
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />
+        </svg>
+        Default roles{all ? ' ✓' : ''}
+      </button>
+      {phone ? (
+        <SwipeSheet open={open} onClose={() => setOpen(false)} eyebrow="Resource allocation" title="Add the default roles">
+          <p className="mb-2.5 text-[12px] text-teton-ui-gray">With their hours and descriptions from Settings.</p>
+          {body}
+          <button type="button" className="w-full h-11 rounded-[10px] bg-teton-ink text-[13px] font-semibold text-white disabled:opacity-40" disabled={disabled} onClick={go}>
+            {label}
+          </button>
+        </SwipeSheet>
+      ) : (
+        shown &&
+        at &&
+        createPortal(
+          <div
+            ref={pop}
+            role="dialog"
+            aria-label="Add the default roles"
+            style={at}
+            className={`fixed z-[70] w-[340px] rounded-[14px] border border-[#ECE8DF] bg-white p-3.5 shadow-[0_12px_32px_rgba(0,0,0,.16)] origin-top-left transition-[opacity,transform] duration-150 motion-reduce:transition-none ${open ? 'opacity-100 scale-100 [animation:fadeScale_.15s_ease-out] motion-reduce:[animation:none]' : 'opacity-0 scale-[.97]'}`}
+          >
+            <p className="text-[13.5px] font-semibold">Add the default roles</p>
+            <p className="mt-0.5 mb-2.5 text-[12px] leading-snug text-teton-ui-gray">From Settings → Types → Customer roles, with their hours and descriptions.</p>
+            {body}
+            <div className="flex justify-end gap-2">
+              <button type="button" className="btn-secondary py-1 text-xs" onClick={() => setOpen(false)}>
+                Cancel
+              </button>
+              <button type="button" className="h-[30px] rounded-[9px] bg-teton-ink px-3 text-[12px] font-semibold text-white disabled:opacity-40" disabled={disabled} onClick={go}>
+                {label}
+              </button>
+            </div>
+          </div>,
+          document.body,
+        )
+      )}
+    </span>
   );
 }

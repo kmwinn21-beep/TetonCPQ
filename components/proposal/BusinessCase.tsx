@@ -4874,7 +4874,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                 <tr key={r.id}>
                   <td className="bc-m">
                     {r.role}
-                    {!layout.hiddenValues.includes('roleNotes') && !bcPagesOf(layout).includes('roledesc') && r.notes.some((n) => n.note) && (
+                    {/* The role's description; without one, its stage notes (when no Role descriptions page carries them). */}
+                    {!layout.hiddenValues.includes('roleNotes') && r.description ? (
+                      <small className="bc-clamp">{r.description}</small>
+                    ) : !layout.hiddenValues.includes('roleNotes') && !bcPagesOf(layout).includes('roledesc') && r.notes.some((n) => n.note) && (
                       <small className="bc-clamp">{r.notes.filter((n) => n.note).map((n) => `${n.stage}: ${n.note}`).join(' · ')}</small>
                     )}
                   </td>

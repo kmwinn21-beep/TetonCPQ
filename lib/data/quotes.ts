@@ -10,7 +10,7 @@
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
 import { getList } from './types';
-import { defaultStages } from '@/lib/quote/resources';
+import { addDefaultRoles } from '@/lib/quote/resources';
 import { createHash } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
 import { runModel, ENGINE_VERSION, type ModelResult } from '@/lib/model';
@@ -189,7 +189,7 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   const draft = newDealDraft(name, book, now, softwareBilling, lineup);
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
-  draft.resources = roles.map((o, k) => ({ id: `r-${k}${Date.now().toString(36)}`, role: o.name, custom: !o.builtin, stages: defaultStages(o.meta.hours, draft.implementationPlan) }));
+  draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;
   const tx = await db.transaction('write');
   try {
     const deal = await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });

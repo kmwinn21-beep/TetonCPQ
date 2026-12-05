@@ -10,7 +10,7 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { SwitchButton } from '@/components/quote/sections';
 import { ImpactIconSvg } from '@/components/proposal/Impacts';
 import { setTypes as setClientTypes } from '@/lib/types/client';
-import { ARCHIVE_COUNTS, ARCHIVE_COUNT_LABEL, COLORS, COLOR_KEYS, DEPT_ICONS, GROUP_ORDER, LISTS, MAX_NAME, type ArchiveCount, type ListDef, type ListKey, type OptionMeta, type TypeOption, type TypesSnapshot } from '@/lib/types/lists';
+import { ARCHIVE_COUNTS, ARCHIVE_COUNT_LABEL, COLORS, COLOR_KEYS, DEPT_ICONS, descMax, GROUP_ORDER, LISTS, MAX_NAME, type ArchiveCount, type ListDef, type ListKey, type OptionMeta, type TypeOption, type TypesSnapshot } from '@/lib/types/lists';
 import { MARKETS } from '@/lib/pricing/markets';
 import { STAGES } from '@/lib/quote/implementationPlan';
 
@@ -90,7 +90,7 @@ function Details({ o, list }: { o: TypeOption; list: ListKey }) {
       bits.push(<Pill key="p">{plural(m.pendants ?? 1, 'pendant')} each</Pill>);
       break;
     case 'roles': {
-      if (m.defaultOn) bits.push(<Pill key="d" className="bg-[#E8F2FD] text-[#2F74C0]">Default on new deals</Pill>);
+      if (m.defaultOn) bits.push(<Pill key="d" className="bg-[#E8F2FD] text-[#2F74C0]">Default</Pill>);
       const h = Object.values(m.hours ?? {});
       if (h.length) bits.push(<Pill key="h">{h.reduce((a, b) => a + b, 0)} h over {plural(h.length, 'stage')}</Pill>);
       break;
@@ -104,7 +104,8 @@ function Details({ o, list }: { o: TypeOption; list: ListKey }) {
       if (m.countsAs) bits.push(<Pill key="c" className={COUNT_TONE[m.countsAs]}>Counts as {ARCHIVE_COUNT_LABEL[m.countsAs].toLowerCase()}</Pill>);
       break;
   }
-  if (m.description && list !== 'departments') bits.push(<span key="desc" className="text-[12px] text-teton-ui-gray">{m.description}</span>);
+  if (list === 'roles') bits.push(<span key="desc" className={`basis-full line-clamp-1 text-[12px] text-teton-ui-gray ${m.description ? '' : 'italic'}`}>{m.description || 'No description yet'}</span>);
+  else if (m.description && list !== 'departments') bits.push(<span key="desc" className="text-[12px] text-teton-ui-gray">{m.description}</span>);
   return bits.length ? <span className="flex flex-wrap items-center gap-1">{bits}</span> : null;
 }
 
@@ -241,9 +242,22 @@ function EditDrawer({ editing, leaving, usage, onClose, onSaved, onRetire }: { e
           </div>
           {has('description') && (
             <div>
-              <label className={lbl} htmlFor="type-desc">Short description <span className="font-normal text-[#8A919C]">(optional)</span></label>
-              <textarea id="type-desc" className="input-field min-h-[64px]" maxLength={120} value={meta.description ?? ''} onChange={(e) => set({ description: e.target.value })} />
-              <span className={hint}>Shown under the name in the pickers.</span>
+              <label className={lbl} htmlFor="type-desc">
+                {list.key === 'roles' ? 'Description' : 'Short description'} <span className="font-normal text-[#8A919C]">(optional)</span>
+              </label>
+              <textarea
+                id="type-desc"
+                className={`input-field ${list.key === 'roles' ? 'min-h-[112px] leading-relaxed' : 'min-h-[64px]'}`}
+                maxLength={descMax(list.key)}
+                placeholder={list.key === 'roles' ? 'What this role does during implementation' : undefined}
+                value={meta.description ?? ''}
+                onChange={(e) => set({ description: e.target.value })}
+              />
+              <span className={hint}>
+                {list.key === 'roles'
+                  ? `Filled in whenever the role is added to a deal; reps can change it there. ${(meta.description ?? '').length} / ${descMax(list.key)}`
+                  : 'Shown under the name in the pickers.'}
+              </span>
             </div>
           )}
           {has('color') && (
@@ -317,7 +331,7 @@ function EditDrawer({ editing, leaving, usage, onClose, onSaved, onRetire }: { e
             <div className="flex items-start justify-between gap-3">
               <div>
                 <span className={lbl}>Default on new deals</span>
-                <span className="block text-[12px] text-[#8A919C] -mt-1">Added to resource allocation when a deal is created.</span>
+                <span className="block text-[12px] text-[#8A919C] -mt-1">Added to resource allocation, with its description and hours, when a deal is created or a deal’s Default roles button is clicked.</span>
               </div>
               <SwitchButton label="Default on new deals" on={!!meta.defaultOn} onChange={(v) => set({ defaultOn: v })} />
             </div>

@@ -22,6 +22,8 @@ export interface ResourceRole {
   role: string;
   /** Typed in (not one of the defaults). */
   custom: boolean;
+  /** What the role does overall (starts from Settings → Types → Customer roles); '' for none. */
+  description?: string;
   /** By implementation stage id. */
   stages: Record<string, StageEffort>;
 }
@@ -30,6 +32,8 @@ export type Resources = ResourceRole[];
 
 const ID = /^[a-z][a-z0-9-]{0,40}$/;
 const MAX_ROLES = 30;
+/** A role description's length (as in Settings → Types). */
+export const MAX_ROLE_DESC = 600;
 const key = (s: string) => s.trim().toLowerCase();
 
 const newId = () => `r-${Date.now().toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
@@ -57,7 +61,8 @@ export function normalizeResources(input: unknown): Resources {
       }
     }
     const custom = !!r.custom || (!!role && !(DEFAULT_ROLES as readonly string[]).includes(role));
-    out.push({ id, role, custom, stages });
+    const description = String(r.description ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_ROLE_DESC);
+    out.push({ id, role, custom, stages, ...(description ? { description } : {}) });
   }
   return out;
 }
@@ -75,7 +80,7 @@ export function addRole(rs: Resources, role = '', custom = false): { resources: 
   return { resources: [...normalizeResources(rs), { id, role, custom, stages: {} }], id };
 }
 
-export function updateRole(rs: Resources, id: string, patch: Partial<Pick<ResourceRole, 'role' | 'custom'>>): Resources {
+export function updateRole(rs: Resources, id: string, patch: Partial<Pick<ResourceRole, 'role' | 'custom' | 'description'>>): Resources {
   if (patch.role && roleTaken(rs, patch.role, id)) throw new Error(`${patch.role} is already listed`);
   return normalizeResources(rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
 }
@@ -115,7 +120,7 @@ export function setEffort(rs: Resources, id: string, stageId: string, patch: Par
 export interface AllocationTable {
   /** Stages (in plan order) that at least one named role works in. */
   stages: Array<{ id: string; name: string }>;
-  rows: Array<{ id: string; role: string; hours: Record<string, number>; total: number; notes: Array<{ stage: string; hours: number; note: string }> }>;
+  rows: Array<{ id: string; role: string; description: string; hours: Record<string, number>; total: number; notes: Array<{ stage: string; hours: number; note: string }> }>;
   stageTotals: Record<string, number>;
   total: number;
 }
@@ -137,7 +142,7 @@ export function allocationTable(rs: Resources, planInput: ImplementationPlan): A
       stageTotals[s.id] += e.hours;
       notes.push({ stage: s.name, hours: e.hours, note: e.note });
     }
-    return { id: r.id, role: r.role, hours, total: Object.values(hours).reduce((a, b) => a + b, 0), notes };
+    return { id: r.id, role: r.role, description: r.description ?? '', hours, total: Object.values(hours).reduce((a, b) => a + b, 0), notes };
   });
   return { stages, rows, stageTotals, total: rows.reduce((a, r) => a + r.total, 0) };
 }
@@ -161,6 +166,7 @@ export function resourcesChanges(before: Resources, after: Resources, planInput:
       continue;
     }
     if (was.role !== r.role) out.push(`renamed ${name(was)} to ${name(r)}`);
+    if ((was.description ?? '') !== (r.description ?? '')) out.push(`${name(r)}: description edited`);
     for (const sid of Object.keys(was.stages)) if (!(sid in r.stages)) out.push(`${name(r)}: removed ${stageName(sid)}`);
     for (const [sid, e] of Object.entries(r.stages)) {
       const p = was.stages[sid];
@@ -180,4 +186,45 @@ export function resourcesChanges(before: Resources, after: Resources, planInput:
 export function defaultStages(hours: Record<string, number> | undefined, plan: ImplementationPlan): Record<string, StageEffort> {
   const order = normalizePlan(plan).order as readonly string[];
   return Object.fromEntries(Object.entries(hours ?? {}).filter(([k, h]) => order.includes(k) && h > 0).map(([k, h]) => [k, { hours: h, note: '' }]));
+}
+
+/** A customer role from Settings → Types, as far as a deal needs it. */
+export interface RoleDefault {
+  name: string;
+  builtin: boolean;
+  description?: string;
+  hours?: Record<string, number>;
+}
+
+const newRoleId = (k: number) => `r-${Date.now().toString(36)}${k.toString(36)}${Math.floor(Math.random() * 1296).toString(36)}`;
+
+/** A deal role that starts from its Settings defaults (description and hours per stage in this plan). */
+export function roleFromDefault(d: RoleDefault, plan: ImplementationPlan, id = newRoleId(0)): ResourceRole {
+  const description = (d.description ?? '').trim();
+  return { id, role: d.name, custom: !d.builtin, stages: defaultStages(d.hours, plan), ...(description ? { description } : {}) };
+}
+
+/**
+ * The deal's roles with the default roles added (Settings → Types, "Default on new deals"), in the defaults' order
+ * after the roles already there. Roles already on the deal keep what the rep set, unless `reset` names them: those go
+ * back to their default description and hours (stage notes are dropped with the hours they went with).
+ */
+export function addDefaultRoles(rs: Resources, defaults: RoleDefault[], planInput: ImplementationPlan, reset: readonly string[] = []): { resources: Resources; added: string[]; reset: string[] } {
+  const plan = normalizePlan(planInput);
+  const cur = normalizeResources(rs);
+  const resetKeys = new Set(reset.map(key));
+  const done: string[] = [];
+  const out = cur.map((r) => {
+    const d = defaults.find((x) => key(x.name) === key(r.role));
+    if (!d || !resetKeys.has(key(r.role))) return r;
+    done.push(r.role);
+    return { ...roleFromDefault(d, plan, r.id), role: r.role, custom: r.custom };
+  });
+  const added: string[] = [];
+  defaults.forEach((d, k) => {
+    if (!d.name.trim() || roleTaken(out, d.name)) return;
+    out.push(roleFromDefault(d, plan, newRoleId(k)));
+    added.push(d.name);
+  });
+  return { resources: normalizeResources(out), added, reset: done };
 }

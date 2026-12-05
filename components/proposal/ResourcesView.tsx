@@ -2,8 +2,8 @@
 
 /**
  * "[Company] Estimated Resource Allocation" on the proposal: hours by role
- * and stage (stage colors as in the chart), totals, then what each role does
- * in each stage. On the proposal page an "Edit roles & hours" button opens
+ * and stage (stage colors as in the chart), totals, then each role's
+ * description and what it does in each stage. On the proposal page an "Edit roles & hours" button opens
  * the inputs panel; changes are unsaved until "Save all changes".
  */
 import type { QuoteDraft } from '@/lib/quote/draft';
@@ -71,15 +71,16 @@ export function ResourcesView({ draft }: { draft: QuoteDraft }) {
           </tr>
         </RTbody>
       </RTable>
-      {t.rows.some((r) => r.notes.some((n) => n.note)) && (
+      {t.rows.some((r) => r.description || r.notes.some((n) => n.note)) && (
         // Removable (and addable back) like a figure: some proposals want only the hours table.
         <V k="roleNotes" label="Role descriptions (resource allocation)" block>
         <div className="m-cols-1 mt-3 columns-2 gap-6">
           {t.rows
-            .filter((r) => r.notes.some((n) => n.note))
+            .filter((r) => r.description || r.notes.some((n) => n.note))
             .map((r) => (
               <div key={r.id} className="break-inside-avoid mb-2.5 text-[11.5px]">
                 <p className="text-[12px] font-semibold">{r.role}</p>
+                {r.description && <p className="text-teton-dark-gray mb-0.5">{r.description}</p>}
                 <ul className="list-disc pl-4 text-teton-dark-gray">
                   {r.notes
                     .filter((n) => n.note)
