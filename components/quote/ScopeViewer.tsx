@@ -295,11 +295,13 @@ export function ScopeViewer({
         setEditType(null);
         setSaving(false);
         setMenu(false);
-      } else onClose();
+      }
+      // Nothing open: Escape does nothing. The viewer closes only from its ✕ (a stray key or a pan that ends off the
+      // plan shouldn't throw away where you were).
     };
     window.addEventListener('keydown', esc);
     return () => window.removeEventListener('keydown', esc);
-  }, [onClose, pop, editType, saving, menu, confirmRemove, noteDraft, noteMode, hover, bulk, bulkMin, picked, dupFocus, auto]);
+  }, [pop, editType, saving, menu, confirmRemove, noteDraft, noteMode, hover, bulk, bulkMin, picked, dupFocus, auto]);
   useEffect(() => {
     setPage(openAtPage.current ?? 1);
     openAtPage.current = null;
@@ -733,7 +735,7 @@ export function ScopeViewer({
   const btn = 'btn-ghost py-1 text-xs';
 
   return createPortal(
-    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-0 sm:p-5" role="dialog" aria-modal="true" aria-label={`Floor plan: ${plan.name}`} onClick={onClose}>
+    <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-0 sm:p-5" role="dialog" aria-modal="true" aria-label={`Floor plan: ${plan.name}`}>
       <div className="relative flex flex-col w-full max-w-6xl h-full sm:max-h-[94dvh] sm:rounded-xl bg-white shadow-xl overflow-hidden [animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]" onClick={(e) => e.stopPropagation()}>
         {/* Toolbar */}
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 sm:px-4 py-2.5 border-b border-teton-off-white">
