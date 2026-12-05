@@ -1,0 +1,183 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>What to expect · Expanded</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  /* Mock chrome (not part of the proposal) */
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:8.5in;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5}
+  .lbl{max-width:8.5in;margin:26px auto 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+  .row2{display:grid;grid-template-columns:8.5in 300px;gap:20px;justify-content:center;align-items:start}
+
+  /* Proposal styles, as in app/globals.css */
+  .bc-doc{--bc-cream:#FBF8F3;--bc-ink:#16181D;--bc-body:#3A3F47;--bc-muted:#6E737B;--bc-line:#ECE7DF;--bc-coral:#D9553F;--bc-lav:#E7E2FB;--bc-lav-ink:#6A5BC7;font-family:Figtree,Inter,system-ui,sans-serif;color:var(--bc-ink);font-size:13px;line-height:1.5}
+  .bc-doc *{box-sizing:border-box} :where(.bc-doc) :where(p,h1){margin:0}
+  .bc-page{position:relative;width:100%;max-width:8.5in;height:11in;margin:0 auto;background:var(--bc-cream);box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden}
+  .bc-pad{padding:40px 64px 64px;height:100%;display:flex;flex-direction:column}
+  .bc-logo{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:25px;letter-spacing:-.5px;line-height:1}
+  .bc-logo img{width:26px;height:26px;object-fit:contain}
+  .bc-top{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:20px;border-bottom:1px solid var(--bc-line)}
+  .bc-crumb{font-size:10.5px;letter-spacing:2px;color:var(--bc-muted);text-transform:uppercase}
+  .bc-eyebrow{font-size:11px;letter-spacing:3px;font-weight:800;color:var(--bc-coral);text-transform:uppercase;margin:28px 0 10px}
+  .bc-h1{font-size:36px;line-height:1.13;font-weight:500;letter-spacing:-.8px}
+  .bc-lede{font-size:14.5px;line-height:1.55;color:var(--bc-body);margin-top:12px;max-width:640px}
+  .bc-foot{position:absolute;left:64px;right:64px;bottom:30px;display:flex;justify-content:space-between;font-size:10px;letter-spacing:2px;color:var(--bc-muted)}
+
+  /* ---------- What to expect: EXPANDED ---------- */
+  .wx{flex:1;display:flex;flex-direction:column;margin-top:22px;margin-bottom:18px;background:#fff;border:1px solid var(--bc-line);border-radius:16px;padding:22px 22px 8px}
+  .wx-head{display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
+  .wx-go{font-size:10px;font-weight:800;letter-spacing:1.6px;text-transform:uppercase;color:var(--bc-muted);padding-bottom:8px;align-self:end}
+  .wx-go b{display:block;font-size:16px;letter-spacing:-.2px;text-transform:none;color:var(--bc-ink);font-weight:600;margin-top:3px}
+  .wx-go span{display:block;font-size:11px;letter-spacing:0;text-transform:none;font-weight:500;margin-top:4px;line-height:1.35}
+  .wx-ms{border-radius:14px;padding:16px 16px 15px;min-height:118px;display:flex;flex-direction:column}
+  .wx-ms b{white-space:nowrap;font-size:27px;font-weight:500;letter-spacing:-.7px;line-height:1.05}
+  .wx-ms em{font-style:normal;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;margin-top:4px;opacity:.75}
+  .wx-ms strong{font-size:13.5px;font-weight:700;margin-top:auto;padding-top:10px;line-height:1.3}
+  .wx-ms span{font-size:11.5px;line-height:1.4;margin-top:3px;opacity:.85}
+  .m1{background:#F1EDE5} .m2{background:var(--bc-lav);color:#3C3194} .m3{background:var(--bc-lav-ink);color:#fff}
+  .wx-bar{grid-column:2 / span 3;height:7px;border-radius:99px;background:linear-gradient(90deg,#E6E0D5,#CFC6EE 30%,#A99CE6 64%,#6A5BC7);margin:4px 0 2px;position:relative}
+  .wx-bar::after{content:'';position:absolute;right:-7px;top:-4px;border:7.5px solid transparent;border-left:9px solid #6A5BC7;border-right:0}
+  .wx-body{flex:1;display:flex;flex-direction:column;margin-top:8px}
+  .wx-row{flex:1;display:grid;grid-template-columns:150px repeat(3,minmax(0,1fr));gap:10px;padding:14px 0 8px;border-top:1px dashed #DCD6CB;align-items:start}
+  .wx-k{display:flex;gap:11px;align-items:flex-start}
+  .wx-k i{flex:none;width:36px;height:36px;border-radius:11px;display:flex;align-items:center;justify-content:center}
+  .wx-k svg{width:19px;height:19px}
+  .wx-k b{display:block;font-size:16.5px;line-height:1.2;font-weight:700;letter-spacing:-.25px;padding-top:2px}
+  .wx-k small{display:block;font-size:10.5px;font-weight:600;color:var(--bc-muted);margin-top:4px;line-height:1.35}
+  .wx-c{align-self:stretch;padding:0 8px 0 4px}
+  .wx-c ul{list-style:none;margin:0;padding:0}
+  .wx-c li{position:relative;padding-left:13px;margin-bottom:8px;font-size:13.25px;line-height:1.45;color:var(--bc-body)}
+  .wx-c li::before{content:'';position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:99px;background:#C6BFB3}
+  .wx-c li strong{color:var(--bc-ink);font-weight:700}
+  .wx-c.last{background:rgba(106,91,199,.06);border-radius:10px;margin:-10px 0 -6px;padding:10px 10px 6px 10px}
+  .r-q i{background:#ECEAE6;color:var(--bc-ink)} .r-q b{color:var(--bc-ink)}
+  .r-f i{background:#E4F4EA;color:#23794A} .r-f b{color:#23794A}
+  .r-s i{background:#EFEAFC;color:#7B4FE0} .r-s b{color:#7B4FE0}
+  .r-c i{background:#E3EEFB;color:#2F6FD0} .r-c b{color:#2F6FD0}
+  .wx-fine{font-size:10px;color:var(--bc-muted);line-height:1.5}
+
+  /* Options panel (as in the app) */
+  .insp{background:#fff;border:1px solid #E3DFD7;border-radius:14px;padding:16px;font-size:13px;position:sticky;top:20px}
+  .insp .crumbs{font-size:11px;color:#6B7380} .insp .crumbs b{color:#1F5FB5;font-weight:600}
+  .insp h3{margin:4px 0 12px;font-size:15px}
+  .insp .tabs{display:grid;grid-template-columns:1fr 1fr;background:#F3F2EF;border-radius:10px;padding:3px;margin-bottom:16px}
+  .insp .tabs span{text-align:center;padding:6px;border-radius:8px;font-weight:600;font-size:12.5px;color:#6B7380} .insp .tabs .on{background:#fff;color:#15181d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .insp .h{font-size:10.5px;font-weight:800;letter-spacing:1.3px;color:#8A919C;text-transform:uppercase;margin:0 0 10px}
+  .insp .r{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;gap:8px}
+  .seg{display:inline-flex;background:#F3F2EF;border-radius:8px;padding:2px;font-size:12px}
+  .seg span{padding:4px 9px;border-radius:6px;color:#4B525C;font-weight:500} .seg .on{background:#15181d;color:#fff}
+  .seg .nw{position:relative} .seg .nw::after{content:'NEW';position:absolute;top:-13px;right:-4px;font-size:8px;font-weight:800;color:#6E5BD0;letter-spacing:.6px}
+  .insp p.n{font-size:11.5px;color:#6B7380;line-height:1.5;margin:4px 0 0}
+
+  /* Size comparison strip */
+  .cmp{max-width:calc(8.5in + 320px);margin:0 auto;display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .cmp div{background:#fff;border:1px solid #E3DFD7;border-radius:12px;padding:12px 14px;font-size:12px;color:#3A3F47;line-height:1.5}
+  .cmp b{display:block;font-size:13px;color:#15181d;margin-bottom:3px}
+  .cmp .on{box-shadow:0 0 0 2px #8B7BE0}
+
+  /* Phone */
+  .phone{width:100%;max-width:390px;box-sizing:border-box;margin:0 auto;border:10px solid #15181d;border-radius:34px;overflow:hidden;background:var(--bc-cream)}
+  .phone .ph{padding:22px 16px 26px}
+  .phone .bc-h1{font-size:26px}
+  .ph-ms{margin-top:14px}
+  .ph-ms .wx-ms{min-height:0;border-radius:12px 12px 0 0;padding:12px 14px}
+  .ph-ms .wx-ms b{font-size:23px}
+  .ph-body{background:#fff;border:1px solid var(--bc-line);border-top:0;border-radius:0 0 12px 12px;padding:4px 14px}
+  .ph-r{padding:10px 0;border-top:1px solid var(--bc-line)} .ph-r:first-child{border-top:0}
+  .ph-r > b{display:block;font-size:11px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:5px}
+  .ph-r li{font-size:13px}
+
+  @media (max-width:1240px){ .row2{grid-template-columns:minmax(0,8.5in)} .insp{position:static;max-width:8.5in;margin:0 auto} .cmp{grid-template-columns:1fr} }
+  @media (max-width:860px){ .bc-page{height:auto} .bc-pad{padding:24px 16px 56px} .bc-foot{left:16px;right:16px} .wx-head,.wx-row{grid-template-columns:1fr} .wx-bar{display:none} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>What to expect · Expanded size <span class="new">MOCK</span></h1>
+  <p>A third size for the What to expect table, next to Compact and Full. It fills most of a Letter page: bigger milestone cards with a one-line headline, a sub-label under each row name, larger icons and 13px bullets, and rows that stretch to share the space left on the page. Same content and edits as today; nothing new to fill in.</p>
+</div>
+
+<div class="lbl">A · Expanded, on its own page (Letter), with the options panel</div>
+<div class="row2">
+<div class="bc-doc">
+<div class="bc-page"><div class="bc-pad">
+  <div class="bc-top"><span class="bc-logo"><img src="../../../public/teton-logo.png" alt="">Teton</span><span class="bc-crumb">What to expect</span></div>
+  <p class="bc-eyebrow">What to expect</p>
+  <h1 class="bc-h1">What to expect after go-live</h1>
+
+  <div class="wx">
+    <div class="wx-head">
+      <div class="wx-go">Go-live<b>Feb 2027</b><span>Milestones count from each community’s go-live.</span></div>
+      <div class="wx-ms m1"><b>3 months</b><em>May 2027</em><strong>Early ROI case</strong><span>First check-in against your baseline</span></div>
+      <div class="wx-ms m2"><b>6 months</b><em>Aug 2027</em><strong>Clearer ROI, add scope</strong><span>Trends hold; plan the next communities</span></div>
+      <div class="wx-ms m3"><b>12 months</b><em>Feb 2028</em><strong>Strong ROI</strong><span>A full year of results across the portfolio</span></div>
+      <div class="wx-bar"></div>
+    </div>
+    <div class="wx-body">
+      <div class="wx-row r-q">
+        <div class="wx-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="8" cy="5" r="2.6"/><path d="M3 14c.6-3 2.6-4.5 5-4.5s4.4 1.5 5 4.5"/></svg></i><div><b>Qualitative indicators</b><small>Staff, families, leadership</small></div></div>
+        <div class="wx-c"><ul><li>Staff adoption and time reallocation</li><li>Health insights used in care plans</li></ul></div>
+        <div class="wx-c"><ul><li>NPS improvement with families</li><li>Consistent delivery across expanded scope</li></ul></div>
+        <div class="wx-c last"><ul><li>Portfolio-wide insights used by corporate leadership</li></ul></div>
+      </div>
+      <div class="wx-row r-f">
+        <div class="wx-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2 4l4.5 4.5 3-3L14 10"/><path d="M10 10h4V6"/></svg></i><div><b>Reduced falls &amp; move-outs</b><small>Falls, hospitalizations, discharges</small></div></div>
+        <div class="wx-c"><ul><li>Fall reductions realized</li><li>Faster reaction times</li></ul></div>
+        <div class="wx-c"><ul><li><strong>50%+</strong> fall reduction</li><li><strong>90%+</strong> faster reaction times</li></ul></div>
+        <div class="wx-c last"><ul><li>Fewer move-outs and longer length of stay</li></ul></div>
+      </div>
+      <div class="wx-row r-s">
+        <div class="wx-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M2.5 7.5L8 3l5.5 4.5V14h-11z"/><path d="M6.5 14v-4h3v4"/></svg></i><div><b>Sales benefit</b><small>Move-in impact</small></div></div>
+        <div class="wx-c"><ul><li>Marketing collateral deployed</li><li>Teton cited as a move-in contributor</li></ul></div>
+        <div class="wx-c"><ul><li>Move-in attribution tracked</li></ul></div>
+        <div class="wx-c last"><ul><li>Occupancy impact measurable</li></ul></div>
+      </div>
+      <div class="wx-row r-c">
+        <div class="wx-k"><i><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M3 13V8M8 13V4M13 13V6"/></svg></i><div><b>Accurate care revenue</b><small>Care revenue recapture</small></div></div>
+        <div class="wx-c"><ul><li>Assessment gaps identified</li><li>Care reassessment workflow active</li></ul></div>
+        <div class="wx-c"><ul><li>Smaller gap between observed and documented care</li></ul></div>
+        <div class="wx-c last"><ul><li>Measurable impact on care revenue vs. other communities</li></ul></div>
+      </div>
+    </div>
+  </div>
+  <p class="wx-fine">Figures are typical results from Teton communities, not a guarantee; your results are measured against your own baseline.</p>
+  <div class="bc-foot"><span>TETON.AI</span><span>04</span></div>
+</div></div>
+</div>
+
+<aside class="insp">
+  <div class="crumbs">Page 4 · What to expect › <b>What to expect</b></div>
+  <h3>What to expect</h3>
+  <div class="tabs"><span class="on">Section</span><span>Page</span></div>
+  <p class="h">Display</p>
+  <div class="r"><span>Table</span><span class="seg"><span class="on">Full</span><span>Condensed</span></span></div>
+  <div class="r"><span>Size</span><span class="seg"><span>Compact</span><span>Full</span><span class="on nw">Expanded</span></span></div>
+  <p class="n">Expanded grows to fill the space left on the page, so it reads best as the main thing on a page. With other sections above it, the rows shrink back toward Full size before anything moves to the next page.</p>
+</aside>
+</div>
+
+<div class="lbl" style="max-width:calc(8.5in + 320px)">B · The three sizes</div>
+<div class="cmp">
+  <div><b>Compact</b>Milestones without the headline, tighter rows, 11px bullets. For dropping under another section.</div>
+  <div><b>Full</b> (today’s default) About half a page: 22px milestones, 11.5px bullets.</div>
+  <div class="on"><b>Expanded</b> Most of a page: 27px milestones with a headline and one line under it, 13px bullets, 36px icons, a sub-label under each row name, rows sharing the page height.</div>
+</div>
+
+<div class="lbl" style="max-width:390px">C · Phone width (stacks by milestone, as today)</div>
+<div class="phone bc-doc"><div class="ph">
+  <p class="bc-eyebrow" style="margin-top:0">What to expect</p>
+  <h1 class="bc-h1">What to expect after go-live</h1>
+  <div class="ph-ms">
+    <div class="wx-ms m3"><b>12 months</b><em>Feb 2028</em><strong>Strong ROI</strong></div>
+    <div class="ph-body">
+      <div class="ph-r r-q"><b>Qualitative indicators</b><div class="wx-c"><ul><li>Portfolio-wide insights used by corporate leadership</li></ul></div></div>
+      <div class="ph-r r-f"><b>Reduced falls &amp; move-outs</b><div class="wx-c"><ul><li>Fewer move-outs and longer length of stay</li></ul></div></div>
+      <div class="ph-r r-s"><b>Sales benefit</b><div class="wx-c"><ul><li>Occupancy impact measurable</li></ul></div></div>
+    </div>
+  </div>
+</div></div>
+
+</div></body></html>
