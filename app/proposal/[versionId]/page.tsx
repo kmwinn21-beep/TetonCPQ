@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/lib/db/client';
 import { getQuoteEditor, getVersion, getVersionLines, listExports, loadPriceBook } from '@/lib/data/quotes';
-import { diffDrafts } from '@/lib/quote/diff';
+import { versionChanges } from '@/lib/quote/liveFields';
+import { syncLive } from '@/lib/data/liveSync';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { ProposalView } from '@/components/proposal/ProposalView';
@@ -20,20 +21,26 @@ import { ScopeDataProvider } from '@/components/proposal/ScopeData';
 
 export const dynamic = 'force-dynamic';
 
-async function load(raw: string) {
+async function load(raw: string, catchUp: { userId: number } | null = null) {
   const id = Number(raw);
   if (!Number.isInteger(id) || id <= 0) return null;
   const db = await getDb();
-  const v = await getVersion(db, id);
+  let v = await getVersion(db, id);
   // Proposals come from saved versions only — never from a draft that can still change.
   if (!v || v.status === 'draft' || !v.outputs) return null;
+  // Opening the active version brings it up to date with updates that save themselves (names, wording, timeline,
+  // ROI assumptions) made before they did. Only for someone who may edit the deal's inputs.
+  if (catchUp) {
+    const live = await syncLive(db, v.quoteId, catchUp.userId);
+    if (live?.kind === 'updated' && live.versionId === id) v = (await getVersion(db, id))!;
+  }
   let lines = await getVersionLines(db, id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
   // Versions saved before price lines were stored: rebuild them from the version's own inputs.
   if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
   const history = await listExports(db, id);
-  // Changes in the current draft that this saved version doesn't include (e.g. a pilot ticked since).
+  // Changes in the current draft that need a new version and aren't in this one (e.g. a pilot ticked since).
   const editor = await getQuoteEditor(db, v.quoteId);
-  const pending = editor ? diffDrafts(v.inputs, editor.draft).length : 0;
+  const pending = editor ? versionChanges(v.inputs, editor.draft).length : 0;
   const newer = editor ? editor.versions.filter((x) => x.versionNo > v.versionNo).length : 0;
   const custom = await getProposalCustomization(db, id);
   // For previewing input changes in the browser: the price book, and the number the next saved version gets.
@@ -56,7 +63,9 @@ export async function generateMetadata({ params }: { params: { versionId: string
 
 export default async function ProposalPage({ params }: { params: { versionId: string } }) {
   const user = await requirePageUser();
-  const d = await load(params.versionId);
+  const vid = Number(params.versionId);
+  const early = Number.isInteger(vid) && vid > 0 ? await accessForVersion(await getDb(), vid, user).catch(() => null) : null;
+  const d = await load(params.versionId, early?.inputs ? { userId: user.id } : null);
   if (!d) notFound();
   // Edit Deliverables: wording and layout; Edit Inputs: figures open their inputs.
   const access = await accessForVersion(await getDb(), d.id, user);

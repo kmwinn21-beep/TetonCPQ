@@ -1466,4 +1466,39 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `DROP TABLE roi_tag_options`,
     ],
   },
+  {
+    id: 58,
+    name: 'live version edits',
+    sql: [
+      // Inputs that save themselves (lib/quote/liveFields) update the active version in place; each person's run of
+      // edits is logged here (the version history shows it). auto_saved: a version made automatically because the
+      // active one was already in front of a prospect.
+      `CREATE TABLE version_edits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        version_id INTEGER NOT NULL REFERENCES quote_versions(id),
+        user_id INTEGER REFERENCES users(id),
+        before_json TEXT NOT NULL,
+        changes_json TEXT NOT NULL DEFAULT '[]',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_version_edits_version ON version_edits(version_id)`,
+      `ALTER TABLE quote_versions ADD COLUMN auto_saved INTEGER NOT NULL DEFAULT 0`,
+      // A saved version stays frozen once it's in front of a prospect (sent, on a share link, or an agreement was
+      // requested from it). Before then its inputs and results may take those updates; its number, deal and status
+      // never move back.
+      `DROP TRIGGER IF EXISTS quote_versions_frozen_update`,
+      `CREATE TRIGGER quote_versions_frozen_update
+        BEFORE UPDATE ON quote_versions
+        WHEN OLD.status <> 'draft' AND (
+          NEW.version_no IS NOT OLD.version_no OR NEW.quote_id IS NOT OLD.quote_id OR NEW.status = 'draft' OR (
+            (NEW.inputs_json IS NOT OLD.inputs_json OR NEW.outputs_json IS NOT OLD.outputs_json OR
+             NEW.guardrail_json IS NOT OLD.guardrail_json OR NEW.engine_version IS NOT OLD.engine_version) AND (
+              OLD.status = 'sent' OR
+              EXISTS (SELECT 1 FROM proposal_exports e WHERE e.quote_version_id = OLD.id) OR
+              EXISTS (SELECT 1 FROM share_links l WHERE l.version_id = OLD.id AND l.revoked_at IS NULL) OR
+              EXISTS (SELECT 1 FROM agreement_requests a WHERE a.version_id = OLD.id))))
+        BEGIN SELECT RAISE(ABORT, 'quote version is frozen'); END`,
+    ],
+  },
 ];

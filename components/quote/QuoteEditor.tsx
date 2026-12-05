@@ -20,6 +20,8 @@ import { priceBook, SKU } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { changeLines, diffDrafts } from '@/lib/quote/diff';
+import { versionChanges } from '@/lib/quote/liveFields';
+import type { LiveSync } from '@/lib/data/liveSync';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import type { QuoteEditorData, VersionSummary } from '@/lib/data/quotes';
 import { CommunitiesSection } from './CommunitiesSection';
@@ -220,6 +222,10 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
   const conflicted = useRef(false);
   // This tab, so its own saves never count as "changed elsewhere".
   const tabId = useRef(`tab-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`);
+  // What the last save did with the updates that save themselves (names, wording, timeline, ROI assumptions).
+  const [live, setLive] = useState<LiveSync | null>(null);
+  // Set once the version list's loader exists (below): a version saved automatically moves the list on.
+  const adoptRef = useRef<((editor: QuoteEditorData, withDraft: boolean) => void) | null>(null);
   const putDraft = useCallback(async (snapshot: string, force = false): Promise<boolean> => {
     const res = await fetch(`/api/quotes/${initial.quoteId}/draft`, {
       method: 'PUT',
@@ -235,8 +241,13 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
       setSaveState('error');
       return false;
     }
-    baseRev.current = (await res.json()).updatedAt;
+    const body = (await res.json()) as { updatedAt: string; live?: LiveSync | null; editor?: QuoteEditorData | null };
+    baseRev.current = body.updatedAt;
     lastSaved.current = snapshot;
+    // Keep "saved as vN automatically" in view while later edits keep landing in that same version.
+    const next = body.live;
+    if (next) setLive((prev) => (prev?.kind === 'auto' && next.kind === 'updated' && next.versionId === prev.versionId ? prev : next));
+    if (body.editor) adoptRef.current?.(body.editor, false);
     return true;
   }, [initial.quoteId]);
   // One save at a time: each waits for the one before and sends what's on screen then (skipped if already saved).
@@ -300,12 +311,16 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
   const pending = useMemo(() => {
     if (!active.inputs) return [];
     try {
-      return changeLines(diffDrafts(normalizeDraft(active.inputs), normalizeDraft(deferred)));
+      // Only what needs a new version (prices, quantities, scope): the rest saves itself (lib/quote/liveFields).
+      return changeLines(versionChanges(normalizeDraft(active.inputs), normalizeDraft(deferred)));
     } catch {
       return [];
     }
   }, [active.inputs, deferred]);
   const [changesOpen, setChangesOpen] = useState(false);
+  useEffect(() => {
+    adoptRef.current = (editor, withDraft) => adopt(editor, withDraft);
+  });
   const [activating, setActivating] = useState(false);
   const { reset } = methods;
   /** Load the server's editor state after a save or a Make Active: versions, the active one and (optionally) the draft. */
@@ -629,7 +644,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             <div className="mt-3 w-full rounded-lg bg-teton-pale-yellow px-3 py-2 text-sm drawer-in" role="status">
               <p>
                 <span className="inline-block w-2 h-2 rounded-full bg-[#E2A72B] mr-2 align-middle" aria-hidden="true" />
-                <b>{pending.length} unsaved {pending.length === 1 ? 'change' : 'changes'}</b> since {activeVersion ? (activeVersion.changeNote || `v${activeVersion.versionNo}`) : 'the last version'}. {pending.length === 1 ? 'Save a version to keep it, or it’ll be discarded.' : 'Save a version to keep them, or they’ll be discarded.'}
+                <b>{pending.length} unsaved {pending.length === 1 ? 'change' : 'changes'}</b> since {activeVersion ? (activeVersion.changeNote || `v${activeVersion.versionNo}`) : 'the last version'}. {pending.length === 1 ? 'It changes the offer: save a version to keep it, or it’ll be discarded.' : 'They change the offer: save a version to keep them, or they’ll be discarded.'}
               </p>
               <Collapse open={changesOpen} id="pending-changes">
                 <ul className="list-disc pl-9 pt-1.5 space-y-0.5 text-[13px] text-teton-dark-gray">
@@ -638,6 +653,25 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               </Collapse>
             </div>
           )}
+          {/* What happened to the updates that save themselves (names, wording, timeline, ROI assumptions). */}
+          <Collapse open={!!live}>
+            {live && (
+              <p className={`mt-2 flex items-start gap-2 rounded-lg px-3 py-1.5 text-[13px] ${live.kind === 'auto' ? 'bg-[#EAF2FD] text-[#1F3F75]' : live.kind === 'held' ? 'bg-teton-pale-yellow text-[#6B4A00]' : 'bg-teton-pale-green/50 text-[#256B41]'}`} role="status">
+                <span className="flex-1">
+                  {live.kind === 'updated' && <>Names, wording, timeline and ROI assumptions save straight to <b>v{live.versionNo}</b>; no new version needed.</>}
+                  {live.kind === 'auto' && (
+                    <>
+                      v{live.from} is in front of the prospect, so these updates were saved as <b>v{live.versionNo}</b> automatically. Anything already shared still shows v{live.from}; move the link on from Share when you’re ready.
+                    </>
+                  )}
+                  {live.kind === 'held' && <>Recalculating v{live.versionNo} now would change a price or quantity (the price book or pricing rules changed since it was saved), so these updates go into the next version you save.</>}
+                </span>
+                <button type="button" className="flex-shrink-0 opacity-60 hover:opacity-100" onClick={() => setLive(null)} aria-label="Dismiss">
+                  ✕
+                </button>
+              </p>
+            )}
+          </Collapse>
         </div>
         <ProposalAlert pr={proposalRequest.data} act={proposalRequest.act} canEdit={access.inputs} quoteId={initial.quoteId} />
         <AgreementAlert ag={agreement.data} act={agreement.act} canEdit={access.inputs} />

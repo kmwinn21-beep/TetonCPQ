@@ -207,12 +207,14 @@ function VersionCard({ v, quoteId, active, busy, onMakeActive, onDelete, readOnl
             <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
               {active && <span className="text-[10px] font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-full bg-teton-pale-green text-[#256B41]">Active</span>}
               {shared && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#EAF2FD] text-[#1F5FB5] whitespace-nowrap">🔗 Shared</span>}
+              {v.auto && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#F1F0FC] text-[#3F3A8A] whitespace-nowrap" title="Saved automatically: updates that save themselves, after the version before it was in front of a prospect">Auto-saved</span>}
               {ag && <span className="text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-[#FDE3DD] text-[#B23A26] whitespace-nowrap">✍ Agreement requested</span>}
             </span>
           </span>
           <span className="block text-xs text-teton-ui-gray">
             {dateLabel(v.savedAt)}{v.savedByName ? ` · ${v.savedByName}` : ''}
             {v.status === 'sent' && ` · sent ${dateLabel(v.sentAt)}${v.sentByName ? ` by ${v.sentByName}` : ''}`}
+            {v.edits.length > 0 && ` · updated ${dateLabel(v.edits[0].at)}`}
           </span>
           {ag && <span className="block mt-0.5 text-[11.5px] font-medium text-[#B23A26]">{ag.who} requested the agreement on this version · {tagDate(ag.createdAt)}</span>}
         </span>
@@ -251,6 +253,22 @@ function VersionCard({ v, quoteId, active, busy, onMakeActive, onDelete, readOnl
             </ul>
           ) : (
             <p className="text-xs text-teton-ui-gray">{v.versionNo === 1 ? 'The first version.' : 'No list of changes for this version.'}</p>
+          )}
+          {v.edits.length > 0 && (
+            <div className="mt-2">
+              <p className="text-[10.5px] font-bold uppercase tracking-wider text-teton-ui-gray">Updated since it was saved</p>
+              {v.edits.map((e, i) => (
+                <div key={i} className="mt-1">
+                  <p className="text-[11px] text-teton-ui-gray">
+                    {dateLabel(e.at)}
+                    {e.by ? ` · ${e.by}` : ''}
+                  </p>
+                  <ul className="list-disc pl-4 space-y-0.5 text-xs text-teton-dark-gray">
+                    {e.changes.map((c, j) => <li key={j}>{c}</li>)}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
           <p className="text-xs text-teton-ui-gray tabular-nums mt-2">
             Year 1 investment {usd(v.totalInvestment12, { compact: true })} · net {usd(v.netBenefit12, { compact: true })}

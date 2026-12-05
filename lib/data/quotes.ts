@@ -63,6 +63,16 @@ export interface VersionSummary {
   sentByName: string | null;
   /** What changed from the version it was based on, one line each. */
   changes: string[];
+  /** Made automatically: updates that save themselves, after the version before was in front of a prospect. */
+  auto: boolean;
+  /** Updates that saved themselves into this version since it was saved (names, wording, timeline, ROI), newest first. */
+  edits: VersionEdit[];
+}
+
+export interface VersionEdit {
+  at: string;
+  by: string | null;
+  changes: string[];
 }
 
 export interface QuoteEditorData {
@@ -218,6 +228,8 @@ function versionSummary(r: Row): VersionSummary {
     savedByName: r.saved_by_name ? String(r.saved_by_name) : null,
     sentByName: r.sent_by_name ? String(r.sent_by_name) : null,
     changes: r.changes_json ? (JSON.parse(String(r.changes_json)) as string[]) : [],
+    auto: Number(r.auto_saved ?? 0) === 1,
+    edits: r.edits_json ? (JSON.parse(String(r.edits_json)) as VersionEdit[]).filter((e) => e.changes?.length).sort((a, b) => b.at.localeCompare(a.at)) : [],
   };
 }
 
@@ -238,7 +250,9 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
   const vs = await db.execute({
     // Only what the version list shows (not each version's full inputs and results, which can run to megabytes):
     // the inputs of the draft and the active version alone.
-    sql: `SELECT v.id, v.version_no, v.status, v.saved_at, v.sent_at, v.change_note, v.engine_version, v.updated_at, v.changes_json,
+    sql: `SELECT v.id, v.version_no, v.status, v.saved_at, v.sent_at, v.change_note, v.engine_version, v.updated_at, v.changes_json, v.auto_saved,
+                 (SELECT json_group_array(json_object('at', e.updated_at, 'by', (SELECT name FROM users u WHERE u.id = e.user_id), 'changes', json(e.changes_json)))
+                    FROM version_edits e WHERE e.version_id = v.id) AS edits_json,
                  json_extract(v.outputs_json, '$.kpis.totalInvestment12') AS k_investment12,
                  json_extract(v.outputs_json, '$.kpis.netBenefit12') AS k_net12,
                  json_extract(v.guardrail_json, '$.rung') AS g_rung,
@@ -336,6 +350,26 @@ export async function saveDraft(db: Client, quoteId: number, draft: QuoteDraft, 
   return { updatedAt: String(rs.rows[0].updated_at) };
 }
 
+/** A saved version's community rows and price lines (replacing any it had). */
+export async function writeVersionRows(tx: Pick<Client, 'execute'>, versionId: number, draft: QuoteDraft, lines: PriceLine[]): Promise<void> {
+  await tx.execute({ sql: 'DELETE FROM communities WHERE quote_version_id = ?', args: [versionId] });
+  await tx.execute({ sql: 'DELETE FROM quote_version_lines WHERE quote_version_id = ?', args: [versionId] });
+  for (const [i, c] of draft.communities.entries()) {
+    await tx.execute({
+      sql: `INSERT INTO communities (quote_version_id, position, name, market, beds, il_beds, al_beds, mc_beds, snf_beds, coverage, ecall, is_pilot, pilot_units, occupancy, go_live_month, roi_delay_months, additional_sensors)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [versionId, i, c.name, c.market, c.ilBeds + c.alBeds + c.mcBeds, c.ilBeds, c.alBeds, c.mcBeds, c.snfBeds, c.coverage, hasEcall(c) ? 1 : 0, c.pilot ? 1 : 0, c.pilotUnits, c.occupancy, c.goLiveMonth, c.roiDelayMonths, c.additionalSensors],
+    });
+  }
+  for (const l of lines) {
+    await tx.execute({
+      sql: `INSERT INTO quote_version_lines (quote_version_id, community_position, sku, description, qty, unit_list, unit_net, billing, start_month, term_months, concession_code)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [versionId, l.communityPosition, l.sku, l.description, l.qty, l.unitList, l.unitNet, l.billing, l.startMonth, l.termMonths, l.concessionCode],
+    });
+  }
+}
+
 /**
  * Freeze the current draft as a saved version (outputs computed here, on the
  * server, from the stored inputs) and open the next draft as a copy.
@@ -374,20 +408,7 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
         args: [versionId, userId, baseId],
       });
     }
-    for (const [i, c] of draft.communities.entries()) {
-      await tx.execute({
-        sql: `INSERT INTO communities (quote_version_id, position, name, market, beds, il_beds, al_beds, mc_beds, snf_beds, coverage, ecall, is_pilot, pilot_units, occupancy, go_live_month, roi_delay_months, additional_sensors)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [versionId, i, c.name, c.market, c.ilBeds + c.alBeds + c.mcBeds, c.ilBeds, c.alBeds, c.mcBeds, c.snfBeds, c.coverage, hasEcall(c) ? 1 : 0, c.pilot ? 1 : 0, c.pilotUnits, c.occupancy, c.goLiveMonth, c.roiDelayMonths, c.additionalSensors],
-      });
-    }
-    for (const l of lines) {
-      await tx.execute({
-        sql: `INSERT INTO quote_version_lines (quote_version_id, community_position, sku, description, qty, unit_list, unit_net, billing, start_month, term_months, concession_code)
-              VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-        args: [versionId, l.communityPosition, l.sku, l.description, l.qty, l.unitList, l.unitNet, l.billing, l.startMonth, l.termMonths, l.concessionCode],
-      });
-    }
+    await writeVersionRows(tx, versionId, draft, lines);
     // Record what would need approval — the foundation for the approval workflow. Nothing blocks yet.
     for (const f of guardrails.findings.filter((x) => x.requiredApprover)) {
       await tx.execute({
@@ -444,6 +465,7 @@ export async function deleteVersion(db: Client, quoteId: number, versionId: numb
     for (const t of ['quote_version_lines', 'communities', 'approval_events', 'proposal_text', 'proposal_exports']) {
       await tx.execute({ sql: `DELETE FROM ${t} WHERE quote_version_id = ?`, args: [versionId] });
     }
+    await tx.execute({ sql: 'DELETE FROM version_edits WHERE version_id = ?', args: [versionId] });
     await tx.execute({ sql: 'UPDATE quote_versions SET parent_version_id = NULL WHERE parent_version_id = ?', args: [versionId] });
     // Comments stay with the deal (they keep the version number they were made on).
     await tx.execute({ sql: 'UPDATE proposal_comments SET version_id = NULL WHERE version_id = ?', args: [versionId] });
