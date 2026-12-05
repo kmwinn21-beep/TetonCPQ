@@ -63,4 +63,10 @@ describe('case study elements', () => {
     expect(labelSpots([80, 88, 89, 91])).toEqual(['up', 'up', 'down', 'right']);
     expect(labelSpots([9, 44, 69, 76])).toEqual(['up', 'up', 'up', 'up']);
   });
+
+  it('has an eyebrow header element that keeps its text', () => {
+    const e = blankElem('eyebrow', 'abc12345');
+    expect(e.t).toEqual({ e: 'Eyebrow' });
+    expect(sanitizeElem({ ...e, t: { e: 'Why now' } })?.t).toEqual({ e: 'Why now' });
+  });
 });

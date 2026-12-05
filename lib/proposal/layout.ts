@@ -73,6 +73,10 @@ export interface ProposalLayout {
   bcImpl?: 'cards' | 'gantt';
   /** Business case, several pilot go-lives, cards view: dates in each card (default) or one schedule table above them. */
   bcImplWaves?: 'dates' | 'schedule';
+  /** Business case, Gantt view: the "What happens in each stage" list under the chart (shown by default). */
+  bcImplDesc?: 'show' | 'hide';
+  /** Business case, Gantt view: calendar months and dates (default), or Month 1, Month 2… with no dates. */
+  bcImplDates?: 'dates' | 'relative';
   /** Business-case format: the callout under the returns table, asset value (default) or fall risk. */
   bcRoiCallout?: 'asset' | 'fall';
   /** Business-case format: a customer quote at the bottom of that callout. */
@@ -321,6 +325,8 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcChart: raw.bcChart === 'stacked' ? 'stacked' : undefined,
     bcImpl: raw.bcImpl === 'gantt' ? 'gantt' : undefined,
     bcImplWaves: raw.bcImplWaves === 'schedule' ? 'schedule' : undefined,
+    bcImplDesc: raw.bcImplDesc === 'hide' ? 'hide' : undefined,
+    bcImplDates: raw.bcImplDates === 'relative' ? 'relative' : undefined,
     bcRoiCallout: raw.bcRoiCallout === 'fall' ? 'fall' : undefined,
     bcRoiQuote: raw.bcRoiQuote === true ? true : undefined,
     bcRoiView: raw.bcRoiView === 'impacts' || raw.bcRoiView === 'drivers' ? raw.bcRoiView : undefined,
