@@ -5,9 +5,9 @@
  * be added (one pagers, removed pages, sections, table rows and columns, figures), searchable and grouped. Adding
  * one goes to it on the page and selects it, so its options are ready in the options panel.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Collapse } from '@/components/form/fields';
-import { ScrollRow } from '@/components/form/ScrollRow';
+import { PagePeek } from './AddPreview';
 import { useProposalText } from './EditableText';
 import { useInspector } from './inspectorContext';
 import { useAddables, type Addable } from './ProposalSections';
@@ -81,7 +81,7 @@ export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcE
 const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip: string; icon: string; tone: string }> = [
   { key: 'onepager', title: 'One pagers', note: 'budgetary quotes', chip: 'One pagers', icon: '$', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'page', title: 'Pages', chip: 'Pages', icon: '▤', tone: 'bg-[#EEF5FE] text-[#1F5FB5]' },
-  { key: 'scope', title: 'Floor plans & scope', chip: 'Floor plans & scope', icon: '⌗', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
+  { key: 'scope', title: 'Floor plans & scope', chip: 'Floor plans', icon: '⌗', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
   { key: 'section', title: 'Sections', chip: 'Sections', icon: '▦', tone: 'bg-[#EEF8F1] text-[#1F6B3A]' },
   { key: 'blank', title: 'Blank elements', note: 'your own cards, tables, boxes', chip: 'Blank', icon: '▢', tone: 'bg-[#FFF4D6] text-[#8A5A00]' },
   { key: 'case', title: 'Case study', note: 'results from Teton’s published case studies', chip: 'Case study', icon: '★', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
@@ -90,6 +90,13 @@ const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip:
   { key: 'row', title: 'Table rows & columns', chip: 'Rows', icon: '≡', tone: 'bg-[#F1F0FC] text-[#3F3A8A]' },
   { key: 'figure', title: 'Figures', chip: 'Figures', icon: '#', tone: 'bg-[#FFF6DE] text-[#8A5A00]' },
 ];
+
+/** The hover preview's width, and its picture's height: a whole page, or the part of one around a section. */
+const PEEK_W = 300;
+const PEEK_PAGE_H = 357;
+const PEEK_PART_H = 220;
+/** A mouse or trackpad (phones open previews with the eye button instead). */
+const canHover = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
 const esc = (s: string) => (typeof CSS !== 'undefined' && CSS.escape ? CSS.escape(s) : s);
 
@@ -123,7 +130,21 @@ function scopeAddables(info: ScopeInfo | null, plans: Array<{ id: number; commun
   return out;
 }
 
-export function AddMenu({ bothPricing, ecallOnly, onePagers, scope = null }: { bothPricing: boolean; ecallOnly: boolean; onePagers: OnePagerInfo | null; /** The deal's communities, for the scope pages. */ scope?: ScopeInfo | null }) {
+export function AddMenu({
+  bothPricing,
+  ecallOnly,
+  onePagers,
+  scope = null,
+  preview,
+}: {
+  bothPricing: boolean;
+  ecallOnly: boolean;
+  onePagers: OnePagerInfo | null;
+  /** The deal's communities, for the scope pages. */
+  scope?: ScopeInfo | null;
+  /** One page of the proposal drawn with this layout, read-only: the previews of what an item adds. */
+  preview?: (layout: ProposalLayout, page: string) => ReactNode;
+}) {
   const { editable, setLayout } = useProposalText();
   const insp = useInspector();
   const own = useAddables({ bothPricing, ecallOnly, onePagers });
@@ -143,11 +164,20 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers, scope = null }: { b
   const items = useMemo(() => [...own, ...scoped, ...blanks, ...texts, ...copies], [own, scoped, blanks, texts, copies]);
   const [closing, setClosing] = useState(false);
   const [q, setQ] = useState('');
-  const [chip, setChip] = useState<Addable['group'] | 'all'>('all');
+  // The filters picked in the rail (none: everything).
+  const [chips, setChips] = useState<Array<Addable['group']>>([]);
+  const pick = (k: Addable['group'], several: boolean) =>
+    setChips((c) => (several ? (c.includes(k) ? c.filter((x) => x !== k) : [...c, k]) : c.length === 1 && c[0] === k ? [] : [k]));
+  // The row whose preview shows beside the panel (hover), and the one opened under its row (tap, on phones).
+  const [hov, setHov] = useState<{ it: Addable; mid: number; right: number } | null>(null);
+  const [peek, setPeek] = useState<string | null>(null);
+  const hoverTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [folded, setFolded] = useState<Record<string, boolean>>({});
   const root = useRef<HTMLDivElement>(null);
   const close = () => {
     if (!open) return;
+    setHov(null);
+    setPeek(null);
     setClosing(true);
     setTimeout(() => {
       setOpen(false);
@@ -169,8 +199,8 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers, scope = null }: { b
   }, [open]);
   const shown = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return items.filter((it) => (chip === 'all' || it.group === chip) && (!t || `${it.name} ${it.sub}`.toLowerCase().includes(t)));
-  }, [items, q, chip]);
+    return items.filter((it) => (!chips.length || chips.includes(it.group)) && (!t || `${it.name} ${it.sub}`.toLowerCase().includes(t)));
+  }, [items, q, chips]);
   if (!editable) return null;
 
   // Add it, then go to it on the page and select it.
@@ -211,72 +241,192 @@ export function AddMenu({ bothPricing, ecallOnly, onePagers, scope = null }: { b
 
   const counts = Object.fromEntries(GROUPS.map((g) => [g.key, items.filter((i) => i.group === g.key).length])) as Record<Addable['group'], number>;
   const isOpen = open && !closing;
+  const filtered = chips.length > 0;
+  const groupOf = (k: Addable['group']) => GROUPS.find((g) => g.key === k)!;
+  const named = chips.map((k) => groupOf(k).chip);
+  // The page a preview shows: where the item goes (the page in view for things added "here").
+  const pageFor = (it: Addable): string | null => {
+    if (it.opens) return null;
+    if (it.go.page) return it.go.page;
+    if (it.go.fig) return document.querySelector<HTMLElement>(`[data-fig="${esc(it.go.fig)}"]`)?.closest<HTMLElement>('[data-bc-page]')?.dataset.bcPage ?? null;
+    return here;
+  };
+  const peekOf = (it: Addable, width: number, height: number) => {
+    const page = preview && pageFor(it);
+    if (!page || !preview) return null;
+    return <PagePeek page={preview(it.add(layout), page)} go={it.go} width={width} height={height} />;
+  };
+  const whole = (it: Addable) => !it.go.block && !it.go.table && !it.go.fig;
+  // Hover (or keyboard focus) on a row: its preview beside the panel, after a short pause.
+  const hoverOn = (it: Addable, row: HTMLElement) => {
+    if (!preview || !canHover()) return;
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => {
+      const pop = row.closest<HTMLElement>('.bc-addpop')?.getBoundingClientRect();
+      const r = row.getBoundingClientRect();
+      // No room to the left of the panel: no preview.
+      if (!pop || pop.left < PEEK_W + 24) return;
+      setHov({ it, mid: r.top + r.height / 2, right: window.innerWidth - pop.left + 12 });
+    }, hov ? 60 : 260);
+  };
+  const hoverOff = () => {
+    if (hoverTimer.current) clearTimeout(hoverTimer.current);
+    hoverTimer.current = setTimeout(() => setHov(null), 120);
+  };
+  const hovH = hov ? (whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H) + 96 : 0;
+  const hovTop = hov ? Math.max(72, Math.min(hov.mid - hovH / 2, window.innerHeight - hovH - 12)) : 0;
   return (
     <div ref={root} data-edit-ui className="no-print bc-addmenu" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       {scope && <ScopePicker open={picker} onClose={() => setPicker(false)} info={scope} />}
+      {open && hov && (
+        <div key={hov.it.key} className="bc-addpeek fixed z-[37] w-[300px] rounded-[14px] border border-teton-off-white bg-white p-3 text-teton-ink shadow-[0_18px_48px_rgba(15,23,32,.25)] pointer-events-none" style={{ top: hovTop, right: hov.right }} role="tooltip">
+          <span className="absolute -right-[7px] h-3 w-3 rotate-45 border-r border-t border-teton-off-white bg-white" style={{ top: Math.max(16, Math.min(hov.mid - hovTop - 6, hovH - 28)) }} aria-hidden="true" />
+          <span className={`inline-block rounded-full px-2 py-px text-[9px] font-extrabold uppercase tracking-[.8px] ${groupOf(hov.it.group).tone}`}>{groupOf(hov.it.group).chip}</span>
+          <h4 className="mt-1.5 text-[12.5px] font-bold leading-tight">{hov.it.name}</h4>
+          {hov.it.sub && <p className="mt-0.5 mb-2 text-[11px] leading-snug text-teton-ui-gray">{hov.it.sub}</p>}
+          {peekOf(hov.it, PEEK_W - 24, whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H)}
+        </div>
+      )}
       {open && (
         <div
           role="dialog"
           aria-label="Add to this proposal"
-          className={`bc-addpop fixed z-[36] bg-white text-teton-ink flex flex-col overflow-hidden border border-teton-off-white shadow-[0_18px_48px_rgba(15,23,32,.22)] ${closing ? 'bc-addpop-out' : 'bc-addpop-in'}`}
+          className={`bc-addpop fixed z-[36] bg-white text-teton-ink flex overflow-hidden border border-teton-off-white shadow-[0_18px_48px_rgba(15,23,32,.22)] ${closing ? 'bc-addpop-out' : 'bc-addpop-in'}`}
         >
-          <div className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-teton-pale-gray" aria-hidden="true" />
-          <div className="px-4 pt-3.5">
-            <div className="flex items-center gap-2">
-              <h3 className="flex-1 text-[15px] font-bold">Add to this proposal</h3>
-              <span className="text-[11.5px] text-teton-ui-gray">{items.length} available</span>
-              <button type="button" className="sm:hidden w-7 h-7 rounded-lg border border-teton-pale-gray text-teton-ui-gray text-xs" onClick={close} aria-label="Close">
-                ✕
-              </button>
-            </div>
-            <label className="mt-3 flex items-center gap-2 h-[34px] rounded-[9px] border border-teton-pale-gray px-2.5 text-[12.5px] focus-within:border-[#3F8CEA]">
-              <svg className="w-3.5 h-3.5 text-teton-light-gray" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="M14 14l4 4" strokeLinecap="round" /></svg>
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages, sections, rows…" className="flex-1 min-w-0 outline-none bg-transparent placeholder:text-teton-light-gray" aria-label="Search what can be added" />
-            </label>
-            <ScrollRow className="mt-2.5" label="Show" always fade="white" gap="gap-1" size="sm">
-              {[['all', 'All', items.length] as const, ...GROUPS.filter((g) => counts[g.key] > 0).map((g) => [g.key, g.chip, counts[g.key]] as const)].map(([k, label, n]) => (
-                <button key={k} type="button" aria-pressed={chip === k} onClick={() => setChip(k)} className={`flex-shrink-0 rounded-full border px-2 py-[3px] text-[11px] font-semibold whitespace-nowrap transition-colors duration-200 ${chip === k ? 'bg-teton-ink border-teton-ink text-white' : 'border-teton-pale-gray text-teton-dark-gray hover:bg-teton-almost-white'}`}>
-                  {label} {n}
+          <div className="flex flex-1 min-w-0 flex-col">
+            <div className="sm:hidden mx-auto mt-2 h-1 w-10 rounded-full bg-teton-pale-gray" aria-hidden="true" />
+            <div className="px-4 pt-3.5 pb-1">
+              <div className="flex items-center gap-2">
+                <h3 className="flex-1 text-[15px] font-bold">Add to this proposal</h3>
+                <span className="text-[11.5px] text-teton-ui-gray">{filtered || q.trim() ? `${shown.length} of ${items.length}` : `${items.length} available`}</span>
+                <button type="button" className="sm:hidden w-7 h-7 rounded-lg border border-teton-pale-gray text-teton-ui-gray text-xs" onClick={close} aria-label="Close">
+                  ✕
                 </button>
-              ))}
-            </ScrollRow>
-          </div>
-          <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-            {items.length === 0 && <p className="py-8 text-center text-[13px] text-teton-ui-gray">Everything is in: nothing to add.</p>}
-            {items.length > 0 && shown.length === 0 && <p className="py-8 text-center text-[13px] text-teton-ui-gray">Nothing matches “{q}”.</p>}
-            {GROUPS.map((g) => {
-              const list = shown.filter((i) => i.group === g.key);
-              if (!list.length) return null;
-              const isFolded = !!folded[g.key];
-              return (
-                <section key={g.key} className="py-2.5 border-b border-teton-off-white last:border-b-0">
-                  <button type="button" className="w-full flex items-center gap-1.5 text-left text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray" aria-expanded={!isFolded} onClick={() => setFolded((f) => ({ ...f, [g.key]: !isFolded }))}>
-                    {g.title}
-                    {g.note && <span className="normal-case tracking-normal font-semibold text-teton-light-gray">{g.note}</span>}
-                    {(g.key === 'blank' || g.key === 'case') && here && reg && <span className="normal-case tracking-normal font-semibold text-teton-light-gray truncate">adds to {reg.titleOf(here)}</span>}
-                    {g.key === 'copy' && here && reg && <span className="normal-case tracking-normal font-semibold text-teton-light-gray truncate">adds to {reg.titleOf(here)}</span>}
-                    <svg className={`ml-auto w-3 h-3 text-teton-light-gray transition-transform duration-300 motion-reduce:transition-none ${isFolded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 12.8a.75.75 0 001.06 0L10 9.06l3.74 3.74a.75.75 0 101.06-1.06l-4.27-4.27a.75.75 0 00-1.06 0L5.2 11.74a.75.75 0 000 1.06z" /></svg>
+              </div>
+              <label className="mt-3 flex items-center gap-2 h-[34px] rounded-[9px] border border-teton-pale-gray px-2.5 text-[12.5px] focus-within:border-[#3F8CEA]">
+                <svg className="w-3.5 h-3.5 text-teton-light-gray" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="M14 14l4 4" strokeLinecap="round" /></svg>
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages, sections, rows…" className="flex-1 min-w-0 outline-none bg-transparent placeholder:text-teton-light-gray" aria-label="Search what can be added" />
+              </label>
+              {/* Narrow screens: the filters as one "Show" list. */}
+              <label className="bc-addsel mt-2 items-center gap-2 h-[34px] rounded-[9px] border border-teton-pale-gray px-2.5 text-[12.5px] font-semibold">
+                <span className="text-teton-ui-gray font-medium">Show:</span>
+                <select
+                  className="flex-1 min-w-0 bg-transparent outline-none"
+                  value={chips.length === 1 ? chips[0] : chips.length ? 'several' : 'all'}
+                  onChange={(e) => setChips(e.target.value === 'all' ? [] : e.target.value === 'several' ? chips : [e.target.value as Addable['group']])}
+                  aria-label="Show"
+                >
+                  <option value="all">Everything ({items.length})</option>
+                  {chips.length > 1 && <option value="several">{named.join(', ')}</option>}
+                  {GROUPS.filter((g) => counts[g.key] > 0).map((g) => (
+                    <option key={g.key} value={g.key}>
+                      {g.chip} ({counts[g.key]})
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Collapse open={filtered}>
+                <p className="bc-addcrumb mt-2 text-[11px] text-teton-ui-gray">
+                  Showing {named.map((n, i) => (
+                    <span key={n}>
+                      {i > 0 && (i === named.length - 1 ? ' and ' : ', ')}
+                      <b className="text-teton-ink">{n}</b>
+                    </span>
+                  ))}{' '}
+                  ·{' '}
+                  <button type="button" className="underline hover:text-teton-ink" onClick={() => setChips([])}>
+                    clear
                   </button>
-                  <Collapse open={!isFolded}>
-                    <ul className="pt-1">
-                      {list.map((it) => (
-                        <li key={it.key} className="mt-1.5 flex items-center gap-2.5 rounded-[10px] border border-teton-off-white px-2.5 py-2">
-                          <span className={`w-[30px] h-[30px] flex-shrink-0 rounded-lg grid place-items-center text-[13px] ${g.tone}`} aria-hidden="true">{g.icon}</span>
-                          <span className="flex-1 min-w-0">
-                            <b className="block truncate text-[12.5px] font-semibold">{it.name}</b>
-                            {it.sub && <small className="block truncate text-[11px] text-teton-ui-gray" title={it.sub}>{it.sub}</small>}
-                          </span>
-                          <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
-                            {it.opens ? 'Open ›' : it.group === 'copy' ? '+ Add here' : '+ Add'}
-                          </button>
-                        </li>
-                      ))}
-                    </ul>
-                  </Collapse>
-                </section>
+                </p>
+              </Collapse>
+            </div>
+            <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pb-[max(1rem,env(safe-area-inset-bottom))]" onScroll={() => hov && setHov(null)}>
+              {items.length === 0 && <p className="py-8 text-center text-[13px] text-teton-ui-gray">Everything is in: nothing to add.</p>}
+              {items.length > 0 && shown.length === 0 && <p className="py-8 text-center text-[13px] text-teton-ui-gray">{q.trim() ? `Nothing matches “${q}”.` : 'Nothing to add here.'}</p>}
+              {GROUPS.map((g) => {
+                const list = shown.filter((i) => i.group === g.key);
+                if (!list.length) return null;
+                const isFolded = !!folded[g.key];
+                return (
+                  <section key={g.key} className="py-2.5 border-b border-teton-off-white last:border-b-0">
+                    <button type="button" className="w-full flex items-center gap-1.5 text-left text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray" aria-expanded={!isFolded} onClick={() => setFolded((f) => ({ ...f, [g.key]: !isFolded }))}>
+                      {g.title}
+                      {g.note && <span className="normal-case tracking-normal font-semibold text-teton-light-gray">{g.note}</span>}
+                      {(g.key === 'blank' || g.key === 'case' || g.key === 'copy') && here && reg && <span className="normal-case tracking-normal font-semibold text-teton-light-gray truncate">adds to {reg.titleOf(here)}</span>}
+                      <svg className={`ml-auto w-3 h-3 text-teton-light-gray transition-transform duration-300 motion-reduce:transition-none ${isFolded ? 'rotate-180' : ''}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path d="M5.2 12.8a.75.75 0 001.06 0L10 9.06l3.74 3.74a.75.75 0 101.06-1.06l-4.27-4.27a.75.75 0 00-1.06 0L5.2 11.74a.75.75 0 000 1.06z" /></svg>
+                    </button>
+                    <Collapse open={!isFolded}>
+                      <ul className="pt-1">
+                        {list.map((it) => {
+                          const canPeek = !!preview && !it.opens && (it.go.page || it.go.fig || here);
+                          const peeking = peek === it.key;
+                          const on = hov?.it.key === it.key || peeking;
+                          return (
+                            <li key={it.key} className="mt-1.5">
+                              <div
+                                className={`flex items-center gap-2.5 rounded-[10px] border px-2.5 py-2 transition-colors duration-200 ${on ? 'border-[#C9D8F2] bg-[#F7FAFF]' : 'border-teton-off-white'}`}
+                                onMouseEnter={(e) => canPeek && hoverOn(it, e.currentTarget)}
+                                onMouseLeave={hoverOff}
+                                onFocus={(e) => canPeek && hoverOn(it, e.currentTarget)}
+                                onBlur={hoverOff}
+                              >
+                                <span className={`w-[30px] h-[30px] flex-shrink-0 rounded-lg grid place-items-center text-[13px] ${g.tone}`} aria-hidden="true">{g.icon}</span>
+                                <span className="flex-1 min-w-0">
+                                  <b className="block truncate text-[12.5px] font-semibold">{it.name}</b>
+                                  {it.sub && <small className="block truncate text-[11px] text-teton-ui-gray" title={it.sub}>{it.sub}</small>}
+                                </span>
+                                {canPeek && (
+                                  <button type="button" className={`bc-addeye flex-shrink-0 w-8 h-8 -mx-1 rounded-lg grid place-items-center transition-colors duration-200 ${peeking ? 'text-[#3F8CEA]' : 'text-teton-light-gray'}`} aria-expanded={peeking} aria-label={`Preview ${it.name}`} onClick={() => setPeek(peeking ? null : it.key)}>
+                                    <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true"><path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10z" /><circle cx="10" cy="10" r="2.6" /></svg>
+                                  </button>
+                                )}
+                                <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
+                                  {it.opens ? 'Open ›' : it.group === 'copy' ? '+ Add here' : '+ Add'}
+                                </button>
+                              </div>
+                              {canPeek && (
+                                <Collapse open={peeking}>
+                                  {peeking && <div className="mt-1.5 grid place-items-center rounded-[10px] border border-[#C9D8F2] bg-[#F7FAFF] p-2">{peekOf(it, PEEK_W - 24, whole(it) ? PEEK_PAGE_H : PEEK_PART_H)}</div>}
+                                </Collapse>
+                              )}
+                            </li>
+                          );
+                        })}
+                      </ul>
+                    </Collapse>
+                  </section>
+                );
+              })}
+            </div>
+          </div>
+          {/* Wide screens: every filter at once, in a rail on the panel's right. Shift- or Cmd-click picks several. */}
+          <nav className="bc-addrail flex-col gap-px border-l border-teton-off-white bg-[#FAF9F6] px-2 py-3 overflow-y-auto" aria-label="Show">
+            <p className="mx-2 mb-1.5 text-[10px] font-extrabold uppercase tracking-[1.2px] text-teton-light-gray">Show</p>
+            {(['all', ...GROUPS.map((g) => g.key)] as const).map((k, i) => {
+              const g = k === 'all' ? null : groupOf(k);
+              const n = g ? counts[g.key] : items.length;
+              const sel = k === 'all' ? !filtered : chips.includes(k);
+              return (
+                <div key={k}>
+                  <button
+                    type="button"
+                    aria-pressed={sel}
+                    disabled={n === 0}
+                    title={g ? `${g.title} · Shift-click to pick several` : 'Show everything'}
+                    onClick={(e) => (k === 'all' ? setChips([]) : pick(k, e.shiftKey || e.metaKey || e.ctrlKey))}
+                    className={`relative w-full flex items-center gap-2 rounded-[9px] px-2 py-1.5 text-left text-[12.5px] transition-[background-color,box-shadow,color] duration-200 motion-reduce:transition-none disabled:opacity-40 ${sel ? 'bg-white font-bold text-teton-ink shadow-[0_1px_3px_rgba(15,23,32,.1)]' : 'font-medium text-teton-dark-gray enabled:hover:bg-white/70'}`}
+                  >
+                    <span className={`absolute -left-2 top-[7px] bottom-[7px] w-[3px] rounded-r bg-teton-ink origin-center transition-transform duration-200 motion-reduce:transition-none ${sel ? 'scale-y-100' : 'scale-y-0'}`} aria-hidden="true" />
+                    <span className={`w-5 h-5 flex-shrink-0 rounded-md grid place-items-center text-[11px] ${g ? g.tone : 'bg-[#F3F2EF] text-teton-ui-gray'}`} aria-hidden="true">{g ? g.icon : '∗'}</span>
+                    <span className="flex-1 min-w-0 truncate">{g ? g.chip : 'All'}</span>
+                    <span className={`text-[11px] tabular-nums ${sel ? 'text-teton-ink' : 'text-teton-light-gray'}`}>{n}</span>
+                  </button>
+                  {i === 0 && <hr className="mx-2 my-1.5 border-[#EEEBE4]" />}
+                </div>
               );
             })}
-          </div>
+            <p className="mx-2 mt-auto pt-3 text-[10.5px] leading-snug text-teton-light-gray">Shift-click to show several.</p>
+          </nav>
         </div>
       )}
       <button

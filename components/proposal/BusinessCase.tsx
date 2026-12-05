@@ -41,7 +41,7 @@ import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
 import { deviceNames, type CareProducts, areaKindName, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
-import { DealVarsContext, KeyScopeContext, T, useProposalText } from './EditableText';
+import { DealVarsContext, KeyScopeContext, ProposalTextPreview, T, useProposalText } from './EditableText';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
@@ -1416,6 +1416,15 @@ function AltMixPage({ id, no, view }: { id: string; no: number; view: Mix }) {
         <BusinessCaseBody {...shown} draft={draft} only={id} onlyNo={no} />
       </DealVarsContext.Provider>
     </MixContext.Provider>
+  );
+}
+
+/** The + Add panel's preview: one page as it would look with the item added (read-only). */
+function AddPreviewPage({ props, layout, page }: { props: BcProps; layout: ProposalLayout; page: string }) {
+  return (
+    <ProposalTextPreview layout={layout}>
+      <BusinessCaseBody {...props} only={page} onlyNo={1} />
+    </ProposalTextPreview>
   );
 }
 
@@ -5924,7 +5933,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       })}
       <AddPageZone at={null} />
     </article>
-    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} scope={scopeInfo} />
+    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} scope={scopeInfo} preview={(l, page) => <AddPreviewPage props={{ draft, outputs, lines, versionNo, savedAt }} layout={l} page={page} />} />
     </InspectorProvider>
     </ScopeTitlesCtx.Provider>
     </BcRegistryContext.Provider>
