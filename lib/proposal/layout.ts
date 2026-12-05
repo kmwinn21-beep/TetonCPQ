@@ -110,6 +110,10 @@ export interface ProposalLayout {
   bcSiteCommCards?: 'expanded' | 'off';
   /** Scope page, Rooms by type: the total cards over the table (condensed by default). */
   bcSiteTypeCards?: 'expanded' | 'off';
+  /** Scope section's total cards: the Residents card (first; shown by default). */
+  bcSiteResidents?: 'show' | 'hide';
+  /** Scope section: the "Scoped and approved" stamp (shown once approved, by default). */
+  bcSiteStamp?: 'show' | 'hide';
   /** Scope page total cards: the E-Call device types as chips in the card (default) or a card each. */
   bcSiteDevTypes?: 'each';
   /** The options comparison: this proposal's own scenarios once edited here (unset: the version's). */
@@ -345,6 +349,8 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcSiteTable: raw.bcSiteTable === 'community' ? 'community' : undefined,
     bcSiteCommCards: raw.bcSiteCommCards === 'expanded' || raw.bcSiteCommCards === 'off' ? raw.bcSiteCommCards : undefined,
     bcSiteTypeCards: raw.bcSiteTypeCards === 'expanded' || raw.bcSiteTypeCards === 'off' ? raw.bcSiteTypeCards : undefined,
+    bcSiteResidents: raw.bcSiteResidents === 'hide' ? 'hide' : undefined,
+    bcSiteStamp: raw.bcSiteStamp === 'hide' ? 'hide' : undefined,
     bcSiteDevTypes: raw.bcSiteDevTypes === 'each' ? 'each' : undefined,
     bcOpHw: (() => {
       const v = raw.bcOpHw;
