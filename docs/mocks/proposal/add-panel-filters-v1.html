@@ -1,0 +1,252 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Add panel · filter rail</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{--ink:#16181D;--ui:#6B7380;--light:#9AA0A8;--line:#ECE8DF;--pale:#E3E1DC;--blue:#3F8CEA}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+  .intro{max-width:900px;margin:0 auto 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:var(--ui);margin:0;line-height:1.5}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:4px;vertical-align:middle}
+  .lbl{margin:28px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+
+  /* App frame */
+  .app{position:relative;height:860px;background:#F5F4F1;border-radius:14px;overflow:hidden;box-shadow:0 6px 24px rgba(0,0,0,.12)}
+  .bar{height:56px;background:#0F1218;display:flex;align-items:center;gap:8px;padding:0 18px}
+  .bar span{border:1px solid #3A3F47;color:#fff;border-radius:8px;padding:5px 10px;font-size:12px;font-weight:600}
+  .page{position:absolute;left:60px;top:84px;width:640px;height:820px;background:#FBF8F3;box-shadow:0 4px 18px rgba(0,0,0,.1);padding:40px 48px;box-sizing:border-box;font-family:Figtree,Inter,sans-serif}
+  .page .eb{font-size:10px;letter-spacing:3px;font-weight:800;color:#D9553F}
+  .page h2{font-size:28px;font-weight:500;letter-spacing:-.6px;margin:8px 0 14px}
+  .ph{background:#fff;border:1px solid var(--line);border-radius:12px;height:120px;margin-bottom:14px}
+  .ph.s{height:70px}
+  .fab{position:absolute;right:28px;bottom:24px;display:flex;align-items:center;gap:8px;height:46px;padding:0 16px 0 14px;border-radius:99px;background:var(--ink);color:#fff;font-weight:600;font-size:14px;box-shadow:0 10px 28px rgba(15,23,32,.28)}
+  .fab i{width:24px;height:24px;border-radius:99px;background:#fff;color:var(--ink);display:grid;place-items:center;font-style:normal;font-size:17px;transform:rotate(45deg)}
+  .fab b{min-width:20px;height:20px;border-radius:99px;background:var(--blue);font-size:11px;display:grid;place-items:center;padding:0 6px}
+
+  /* The add panel + filter rail, joined */
+  .dock{position:absolute;right:28px;bottom:82px;display:flex;align-items:stretch;height:600px;filter:drop-shadow(0 18px 40px rgba(15,23,32,.2))}
+  .pop{width:370px;background:#fff;border-radius:16px 0 0 16px;display:flex;flex-direction:column;overflow:hidden;border:1px solid var(--line);border-right:0}
+  .pop .hd{padding:14px 16px 10px;border-bottom:1px solid #F1EEE7}
+  .pop h3{margin:0;font-size:15px;display:flex;align-items:baseline;gap:8px} .pop h3 small{margin-left:auto;font-size:11.5px;color:var(--ui);font-weight:500}
+  .search{margin-top:10px;display:flex;align-items:center;gap:8px;height:34px;border-radius:9px;border:1px solid var(--pale);padding:0 10px;color:var(--light);font-size:12.5px}
+  .crumb{margin-top:8px;font-size:11px;color:var(--ui)} .crumb b{color:var(--ink)}
+  .list{flex:1;overflow:hidden;padding:4px 16px 12px}
+  .gh{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:700;letter-spacing:.8px;text-transform:uppercase;color:var(--ui);margin:12px 0 2px}
+  .gh span{text-transform:none;letter-spacing:0;color:var(--light);font-weight:600}
+  .it{margin-top:6px;display:flex;align-items:center;gap:10px;border:1px solid #F1EEE7;border-radius:10px;padding:8px 10px;position:relative}
+  .it.hov{border-color:#C9D8F2;background:#F7FAFF;box-shadow:0 0 0 1px #C9D8F2}
+  .ic{width:30px;height:30px;flex:none;border-radius:8px;display:grid;place-items:center;font-size:13px}
+  .it .t{flex:1;min-width:0} .it .t b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .it .t small{display:block;font-size:11px;color:var(--ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .add{flex:none;height:28px;padding:0 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:12px;font-weight:600;display:inline-flex;align-items:center}
+  .eye{flex:none;width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:var(--light)}
+  .t-op{background:#FDF0EE;color:#A63A22} .t-pg{background:#EEF5FE;color:#1F5FB5} .t-sc{background:#E9F6F6;color:#0F6B6E} .t-se{background:#EEF8F1;color:#1F6B3A} .t-bl{background:#FFF4D6;color:#8A5A00} .t-tx{background:#EEF4FD;color:#1F5FB5} .t-rw{background:#F1F0FC;color:#3F3A8A} .t-fg{background:#FFF6DE;color:#8A5A00}
+
+  .rail{width:178px;background:#FAF9F6;border:1px solid var(--line);border-radius:0 16px 16px 0;padding:12px 8px;display:flex;flex-direction:column;gap:1px;overflow:hidden}
+  .rail p{margin:2px 8px 6px;font-size:10px;font-weight:800;letter-spacing:1.2px;color:var(--light);text-transform:uppercase}
+  .rf{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:9px;font-size:12.5px;color:#3A3F47;font-weight:500;position:relative}
+  .rf i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:11px;flex:none}
+  .rf em{margin-left:auto;font-style:normal;font-size:11px;color:var(--light);font-variant-numeric:tabular-nums}
+  .rf.on{background:#fff;color:var(--ink);font-weight:700;box-shadow:0 1px 3px rgba(15,23,32,.1)}
+  .rf.on::before{content:'';position:absolute;left:-8px;top:7px;bottom:7px;width:3px;border-radius:0 3px 3px 0;background:var(--ink)}
+  .rf.on em{color:var(--ink)}
+  .rf.dim{opacity:.45}
+  .rail hr{border:0;border-top:1px solid #EEEBE4;margin:6px 8px}
+
+  /* Hover preview */
+  .pv{position:absolute;width:300px;background:#fff;border-radius:14px;box-shadow:0 18px 48px rgba(15,23,32,.25);border:1px solid var(--line);padding:12px;z-index:3}
+  .pv::after{content:'';position:absolute;right:-7px;width:12px;height:12px;background:#fff;border-right:1px solid var(--line);border-top:1px solid var(--line);transform:rotate(45deg)}
+  .pv.a::after{top:270px} .pv.b::after{top:196px}
+  .pv h4{margin:0;font-size:12.5px} .pv p{margin:2px 0 10px;font-size:11px;color:var(--ui);line-height:1.4}
+  .pv .meta{display:flex;justify-content:space-between;font-size:10.5px;color:var(--light);margin-top:8px}
+  .mini{background:#FBF8F3;border:1px solid var(--line);border-radius:6px;aspect-ratio:8.5/11;padding:14px 14px;box-sizing:border-box;font-family:Figtree,Inter,sans-serif;overflow:hidden}
+  .mini .lg{display:flex;justify-content:space-between;font-size:8px;font-weight:700;border-bottom:1px solid var(--line);padding-bottom:5px;color:var(--ink)} .mini .lg span{font-weight:500;letter-spacing:1px;color:var(--light);font-size:6px}
+  .mini .e{font-size:5.5px;letter-spacing:1.5px;font-weight:800;color:#D9553F;margin-top:9px}
+  .mini .h{font-size:12px;font-weight:500;letter-spacing:-.2px;line-height:1.15;margin:3px 0 7px}
+  .mini .row{display:grid;gap:4px;margin-bottom:5px}
+  .mini .bx{border-radius:4px;background:#fff;border:1px solid var(--line);height:26px}
+  .mini .dk{background:#16181D;border-radius:4px;height:36px;padding:4px 5px;color:#7FD8A6;font-size:9px;font-weight:600}
+  .mini .tb{background:#fff;border:1px solid var(--line);border-radius:4px;padding:3px 5px}
+  .mini .tb div{height:5px;border-bottom:1px solid #F1EEE7;display:flex;gap:4px}
+  .mini .tb div i{flex:1;background:#F3F0EA;border-radius:1px;margin:1px 0} .mini .tb div i:last-child{flex:.4;background:#DFF1E6}
+  .mini .gr{background:linear-gradient(90deg,#EEF8F1,#F1F0FC);height:20px;border-radius:4px}
+  /* element preview */
+  .el{background:#FBF8F3;border:1px dashed #DCD6CB;border-radius:8px;padding:10px}
+  .cc{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+  .cc div{background:#16181D;border-radius:7px;padding:8px 7px;color:#fff;font-family:Figtree,sans-serif}
+  .cc b{display:block;font-size:15px;font-weight:600} .cc span{display:block;font-size:7.5px;line-height:1.3;color:#C9CDD3;margin-top:2px}
+  .tag{display:inline-block;font-size:9px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;border-radius:99px;padding:1px 7px;margin-bottom:6px}
+
+  .notes{background:#fff;border:1px solid #E3DFD7;border-radius:12px;padding:16px 20px;line-height:1.6;color:#3A3F47;max-width:900px;margin:0 auto}
+  .notes ol{margin:4px 0 0 18px;padding:0} .notes b{color:var(--ink)}
+
+  /* Phone */
+  .phone{width:390px;max-width:100%;box-sizing:border-box;margin:0 auto;border:10px solid #15181d;border-radius:34px;overflow:hidden;background:#F5F4F1;height:760px;position:relative}
+  .sheet{position:absolute;left:0;right:0;bottom:0;height:640px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);display:flex;flex-direction:column}
+  .grab{width:40px;height:4px;border-radius:99px;background:#DDD;margin:8px auto 2px}
+  .fsel{display:flex;align-items:center;gap:8px;height:34px;border:1px solid var(--pale);border-radius:9px;padding:0 10px;margin-top:8px;font-size:12.5px;font-weight:600}
+  .fsel em{margin-left:auto;font-style:normal;color:var(--light)}
+  .ppv{margin:8px 0 0;border:1px solid #C9D8F2;background:#F7FAFF;border-radius:10px;padding:8px;display:grid;grid-template-columns:86px 1fr;gap:10px;align-items:center}
+  .ppv .mini{padding:7px} .ppv .mini .h{font-size:7px;margin:2px 0 4px} .ppv .mini .e{margin-top:4px}
+  .ppv p{margin:0;font-size:11px;color:var(--ui);line-height:1.4} .ppv p b{color:var(--ink);font-size:12px;display:block}
+
+  @media (max-width:1100px){ .app{display:none} .wide-note{display:block!important} }
+  @media (prefers-reduced-motion:reduce){ *{transition:none!important} }
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>Add panel: filters in a side rail, previews on hover <span class="new">MOCK</span></h1>
+  <p>Today the filters are a sideways-scrolling row of chips under the search box, so most of them are off-screen. Here they become a short vertical rail joined to the right of the Add panel: every category visible at once, each with its count. Hovering a page or element shows a preview of it to the left of the panel.</p>
+</div>
+
+<p class="wide-note" style="display:none;color:var(--ui)">Open this mock on a wider screen to see the desktop layout; the phone version is at the bottom.</p>
+
+<div class="lbl">A · Hovering a page (Pilot program one pager)</div>
+<div class="app">
+  <div class="bar"><span>Inputs</span><span>Results</span><span>High Level · Compact</span><span>Comments</span><span>Share</span></div>
+  <div class="page"><div class="eb">SCOPE</div><h2>Scoped from your floor plans</h2><div class="ph"></div><div class="ph s"></div><div class="ph"></div><div class="ph s"></div></div>
+
+  <div class="pv a" style="right:604px;top:128px">
+    <span class="tag t-op">One pager</span>
+    <h4>Pilot program one pager</h4>
+    <p>Budgetary quote for the pilot: what’s installed, the pilot fees and the price after it.</p>
+    <div class="mini">
+      <div class="lg">⬤ Teton <span>PILOT PROGRAM</span></div>
+      <div class="e">PILOT PROGRAM</div>
+      <div class="h">A 3-month pilot at two communities</div>
+      <div class="row" style="grid-template-columns:1fr 1fr"><div class="bx"></div><div class="bx"></div></div>
+      <div class="row" style="grid-template-columns:1fr 1fr 1fr"><div class="dk">$134K</div><div class="dk">$41.7K</div><div class="dk">$259K</div></div>
+      <div class="tb"><div><i></i><i></i></div><div><i></i><i></i></div><div><i></i><i></i></div><div><i></i><i></i></div></div>
+      <div class="row" style="margin-top:5px"><div class="gr"></div></div>
+      <div class="tb"><div><i></i><i></i></div><div><i></i><i></i></div><div><i></i><i></i></div></div>
+    </div>
+    <div class="meta"><span>Adds 1 page · after Pricing</span><span>Uses this deal’s numbers</span></div>
+    
+  </div>
+
+  <div class="dock">
+    <div class="pop">
+      <div class="hd">
+        <h3>Add to this proposal <small>9 of 77</small></h3>
+        <div class="search">⌕ Search pages, sections, rows…</div>
+        <div class="crumb">Showing <b>One pagers</b> and <b>Pages</b> · <u>clear</u></div>
+      </div>
+      <div class="list">
+        <div class="gh">One pagers <span>budgetary quotes</span></div>
+        <div class="it"><span class="ic t-op">$</span><span class="t"><b>Resident Monitoring, subscription</b><small>Monthly price per bed, hardware included</small></span><span class="add">+ Add</span></div>
+        <div class="it hov"><span class="ic t-op">$</span><span class="t"><b>Pilot program one pager</b><small>Pilot fees and the price after</small></span><span class="add">+ Add</span></div>
+        <div class="it"><span class="ic t-op">$</span><span class="t"><b>E-Call, equipment purchase</b><small>Devices bought outright</small></span><span class="add">+ Add</span></div>
+        <div class="gh">Pages</div>
+        <div class="it"><span class="ic t-pg">▤</span><span class="t"><b>What to expect</b><small>Goes after Implementation</small></span><span class="add">+ Add</span></div>
+        <div class="it"><span class="ic t-pg">▤</span><span class="t"><b>Measuring success</b><small>Goes after What the program returns</small></span><span class="add">+ Add</span></div>
+        <div class="it"><span class="ic t-pg">▤</span><span class="t"><b>Staff &amp; resident impact</b><small>Goes after Measuring success</small></span><span class="add">+ Add</span></div>
+        <div class="it"><span class="ic t-pg">▤</span><span class="t"><b>Role descriptions</b><small>Goes after Your team’s time</small></span><span class="add">+ Add</span></div>
+      </div>
+    </div>
+    <nav class="rail" aria-label="Show">
+      <p>Show</p>
+      <div class="rf"><i style="background:#F3F2EF">∗</i>All <em>77</em></div>
+      <hr>
+      <div class="rf on"><i class="t-op">$</i>One pagers <em>3</em></div>
+      <div class="rf on"><i class="t-pg">▤</i>Pages <em>6</em></div>
+      <div class="rf"><i class="t-sc">⌗</i>Floor plans <em>8</em></div>
+      <div class="rf"><i class="t-se">▦</i>Sections <em>12</em></div>
+      <div class="rf"><i class="t-bl">▢</i>Blank <em>18</em></div>
+      <div class="rf"><i class="t-op">★</i>Case study <em>3</em></div>
+      <div class="rf"><i class="t-sc">⧉</i>From other pages <em>9</em></div>
+      <div class="rf"><i class="t-tx">•</i>Text <em>2</em></div>
+      <div class="rf"><i class="t-rw">≡</i>Rows <em>11</em></div>
+      <div class="rf dim"><i class="t-fg">#</i>Figures <em>0</em></div>
+      <hr>
+      <div class="rf" style="font-size:11.5px;color:var(--ui)"><i style="background:#F3F2EF">⇧</i>Shift-click: pick several</div>
+    </nav>
+  </div>
+  <div class="fab"><i>+</i>Add <b>42</b></div>
+</div>
+
+<div class="lbl">B · Hovering an element (Callout cards, from Case study)</div>
+<div class="app" style="height:760px">
+  <div class="bar"><span>Inputs</span><span>Results</span><span>High Level · Compact</span><span>Comments</span><span>Share</span></div>
+  <div class="page"><div class="eb">PROVEN IN THE FIELD</div><h2>Results at communities like yours</h2><div class="ph"></div><div class="ph s"></div><div class="ph"></div></div>
+
+  <div class="pv b" style="right:604px;top:236px">
+    <span class="tag t-op">Case study · element</span>
+    <h4>Callout cards</h4>
+    <p>Dark cards: figure, sentence, source. Starts filled in from Teton’s published case studies; every word is editable.</p>
+    <div class="el">
+      <div class="cc">
+        <div style="color:#F4A08E"><b>76%</b><span>fewer falls in the first year</span></div>
+        <div style="color:#7FD8A6"><b>95%</b><span>faster response once a resident falls</span></div>
+        <div style="color:#B9AEF2"><b>91%</b><span>of falls answered within five minutes</span></div>
+      </div>
+    </div>
+    <div class="meta"><span>Adds to: Proven in the field</span><span>2–4 cards</span></div>
+    
+  </div>
+
+  <div class="dock" style="height:520px">
+    <div class="pop">
+      <div class="hd">
+        <h3>Add to this proposal <small>3 of 77</small></h3>
+        <div class="search">⌕ Search pages, sections, rows…</div>
+        <div class="crumb">Showing <b>Case study</b> · adds to <b>Proven in the field</b></div>
+      </div>
+      <div class="list">
+        <div class="gh">Case study <span>results from Teton’s published case studies</span></div>
+        <div class="it"><span class="ic t-op">★</span><span class="t"><b>Impact cards</b><small>Big figure + three sources · case study or this deal</small></span><span class="add">+ Add</span></div>
+        <div class="it"><span class="ic t-op">★</span><span class="t"><b>Results by customer</b><small>Where each customer landed on key results</small></span><span class="add">+ Add</span></div>
+        <div class="it hov"><span class="ic t-op">★</span><span class="t"><b>Callout cards</b><small>Dark cards: figure, sentence, source</small></span><span class="add">+ Add</span></div>
+      </div>
+    </div>
+    <nav class="rail" aria-label="Show">
+      <p>Show</p>
+      <div class="rf"><i style="background:#F3F2EF">∗</i>All <em>77</em></div>
+      <hr>
+      <div class="rf"><i class="t-op">$</i>One pagers <em>3</em></div>
+      <div class="rf"><i class="t-pg">▤</i>Pages <em>6</em></div>
+      <div class="rf"><i class="t-sc">⌗</i>Floor plans <em>8</em></div>
+      <div class="rf"><i class="t-se">▦</i>Sections <em>12</em></div>
+      <div class="rf"><i class="t-bl">▢</i>Blank <em>18</em></div>
+      <div class="rf on"><i class="t-op">★</i>Case study <em>3</em></div>
+      <div class="rf"><i class="t-sc">⧉</i>From other pages <em>9</em></div>
+      <div class="rf"><i class="t-tx">•</i>Text <em>2</em></div>
+      <div class="rf"><i class="t-rw">≡</i>Rows <em>11</em></div>
+      <div class="rf dim"><i class="t-fg">#</i>Figures <em>0</em></div>
+    </nav>
+  </div>
+  <div class="fab"><i>+</i>Add <b>42</b></div>
+</div>
+
+<div class="lbl">C · Phone: no room for a rail, and no hover</div>
+<div class="phone">
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="padding:6px 14px 0">
+      <h3 style="margin:0;font-size:15px;display:flex;align-items:baseline">Add to this proposal <small style="margin-left:auto;font-size:11.5px;color:var(--ui);font-weight:500">3 of 77</small></h3>
+      <div class="search">⌕ Search pages, sections, rows…</div>
+      <div class="fsel"><span class="ic t-op" style="width:22px;height:22px;font-size:11px">$</span>Show: One pagers <em>3 ▾</em></div>
+    </div>
+    <div class="list" style="padding:4px 14px">
+      <div class="it"><span class="ic t-op">$</span><span class="t"><b>Resident Monitoring, subscription</b><small>Monthly price per bed</small></span><span class="eye">◉</span><span class="add">+ Add</span></div>
+      <div class="it hov"><span class="ic t-op">$</span><span class="t"><b>Pilot program one pager</b><small>Pilot fees and the price after</small></span><span class="eye" style="color:var(--blue)">◉</span><span class="add">+ Add</span></div>
+      <div class="ppv">
+        <div class="mini"><div class="lg">⬤ Teton</div><div class="e">PILOT PROGRAM</div><div class="h">A 3-month pilot</div><div class="row" style="grid-template-columns:1fr 1fr 1fr"><div class="dk" style="height:16px"></div><div class="dk" style="height:16px"></div><div class="dk" style="height:16px"></div></div><div class="tb"><div><i></i><i></i></div><div><i></i><i></i></div></div></div>
+        <p><b>Pilot program one pager</b>Budgetary quote for the pilot: what’s installed, the pilot fees and the price after it. Adds 1 page after Pricing.</p>
+      </div>
+      <div class="it"><span class="ic t-op">$</span><span class="t"><b>E-Call, equipment purchase</b><small>Devices bought outright</small></span><span class="eye">◉</span><span class="add">+ Add</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="lbl" style="max-width:900px;margin-left:auto;margin-right:auto">How it works</div>
+<div class="notes">
+  <ol>
+    <li><b>The rail</b> sits flush against the Add panel’s right edge and opens and closes with it. Every category is listed with its count; ones with nothing to add are greyed out. Click to show one category; Shift-click (or ⌘-click) to show several; <b>All</b> clears it.</li>
+    <li><b>The list</b> keeps its group headings, so “All” reads the same as today. The line under the search box says what’s filtered and offers <u>clear</u>.</li>
+    <li><b>Hover previews</b> appear after a short pause (about ¼ second) to the left of the panel, pointing at the row. <b>Pages and one pagers</b> show a thumbnail of the page built from this deal; <b>sections and elements</b> show the element itself at reduced size, with where it will go (“Adds to …”). They fade in and out, and follow keyboard focus too.</li>
+    <li><b>The panel</b> moves left by the rail’s width (about 180px); on screens too narrow for panel + rail, the rail folds into the phone-style “Show:” dropdown.</li>
+    <li><b>Phone:</b> the filters are a single “Show: …” dropdown under search, and the preview opens inline under the row when you tap its eye button (there’s no hover).</li>
+  </ol>
+</div>
+
+</div></body></html>

@@ -267,3 +267,13 @@ export function T({ k: k0, d, v, placeholder = 'Add text', mix: perMix = false }
     </span>
   );
 }
+
+/**
+ * A read-only look at the proposal with a different layout (the + Add panel's previews): the same wording, the given
+ * layout, nothing editable and nothing saved.
+ */
+export function ProposalTextPreview({ layout, children }: { layout: ProposalLayout; children: React.ReactNode }) {
+  const outer = useContext(ProposalTextContext);
+  const value = useMemo(() => ({ ...outer, editable: false, layout, set: () => {}, setLayout: () => {}, resetAll: () => {}, saveNow: () => {}, replace: () => {} }), [outer, layout]);
+  return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
+}

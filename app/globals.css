@@ -1588,6 +1588,25 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   .bc-addpop { left: auto; right: 24px; bottom: 82px; width: 372px; border-radius: 16px; max-height: calc(100dvh - var(--proposal-header-h, 99px) - 110px); transform-origin: bottom right; transition: right .3s ease-out; }
   html.bc-insp-open .bc-addfab, html.bc-insp-open .bc-addpop { right: 368px; }
 }
+/* + Add filters: a "Show" list on narrow screens, a rail on the panel's right where there's room (not beside the
+   options panel on mid-size screens). The eye button opens a preview under its row where there's no hover. */
+.bc-addrail { display: none; width: 184px; flex: none; }
+.bc-addsel { display: flex; }
+@media (min-width: 640px) {
+  .bc-addpop { width: 556px; }
+  .bc-addrail { display: flex; }
+  .bc-addsel { display: none; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  html.bc-insp-open .bc-addpop { width: 372px; }
+  html.bc-insp-open .bc-addrail { display: none; }
+  html.bc-insp-open .bc-addsel { display: flex; }
+}
+@media (hover: hover) and (pointer: fine) { .bc-addeye { display: none; } }
+@keyframes addPeekIn { from { opacity: 0; transform: translateX(6px); } to { opacity: 1; transform: none; } }
+.bc-addpeek { animation: addPeekIn .16s ease-out; }
+.bc-peek .bc-page { box-shadow: none; margin: 0; max-width: none; width: 816px; }
+@media (prefers-reduced-motion: reduce) { .bc-addpeek { animation: none; } }
 @keyframes addPopIn { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
 @keyframes addPopOut { from { opacity: 1; transform: none; } to { opacity: 0; transform: translateY(8px) scale(.98); } }
 .bc-addpop-in { animation: addPopIn .2s ease-out; }
