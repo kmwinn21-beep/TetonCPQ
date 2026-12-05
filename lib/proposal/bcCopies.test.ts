@@ -38,4 +38,9 @@ describe('section copies', () => {
     expect(t.layout.bcCopies).toEqual(l.bcCopies);
     expect(t.edits['bc.cp.abc123.bc.site.title']).toBe('Our own heading');
   });
+
+  it('keeps where the What to expect table is expanded', () => {
+    const l = sanitizeLayout({ ...DEFAULT_LAYOUT, format: 'businessCase', bcExpectExpanded: ['-', 'abc123', 7] } as never, (h: string) => h);
+    expect(l.bcExpectExpanded).toEqual(['-', 'abc123']);
+  });
 });

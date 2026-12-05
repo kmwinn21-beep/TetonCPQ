@@ -76,7 +76,7 @@ import { Collapse } from '@/components/form/fields';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 import { UnitCard, unitPriceOf } from './UnitPriceCards';
 import { ImpactLegend, ImpactsCell } from './Impacts';
-import { ExpectTable, PlaceSwitch, RoiKey } from './Expectations';
+import { ExpectSizeSwitch, ExpectTable, PlaceSwitch, RoiKey } from './Expectations';
 import { impactsFor } from '@/lib/proposal/impacts';
 import { CompareChart } from './CompareChart';
 import { ImplementationTimeline } from './ImplementationTimeline';
@@ -4325,7 +4325,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <h1 className="bc-h1"><T k="bc.we.title" d="What to expect, and when, after go-live" /></h1>
         <p className="bc-lede"><T k="bc.we.lede" d="The return builds in steps. Here is what your teams should see at each milestone after a community goes live, so everyone knows what good looks like and when to look for it." /></p>
         <Blocks page="expect">
-          <B id="table" label="What to expect" view={editable ? <PlaceSwitch list="bcExpectCondensed" label="Table" off="Full" on="Condensed" /> : null}>
+          <B id="table" label="What to expect" view={editable ? <ExpectSizeSwitch /> : null}>
             <ExpectTable goLive={expectGoLive} rows={expectRows} />
           </B>
           <B id="callout" label="First check-in">

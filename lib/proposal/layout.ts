@@ -180,6 +180,8 @@ export interface ProposalLayout {
   bcSensOpen?: string[];
   /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
   bcExpectCondensed?: string[];
+  /** "What to expect" table: where it's expanded to fill most of a page (same tokens as bcExpectCondensed). */
+  bcExpectExpanded?: string[];
   /** ROI component key: shown on the returns page (added by the rep; it can also be copied to any page). */
   bcRoiKey?: true;
   /** ROI component key: where its Impacts pills show ("-" = its own place, else a copy's key). */
@@ -418,6 +420,7 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcSensCase: (['stretch', 'target', 'base', 'underperforming', 'avg'] as const).find((c) => c === raw.bcSensCase),
     bcSensOpen: Array.isArray(raw.bcSensOpen) ? [...new Set(raw.bcSensOpen.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 60) : undefined,
     bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
+    bcExpectExpanded: scopeTokens(raw.bcExpectExpanded),
     bcRoiKey: raw.bcRoiKey === true ? true : undefined,
     bcKeyPills: scopeTokens(raw.bcKeyPills),
     bcCmpCards: raw.bcCmpCards === 'extras' ? 'extras' : undefined,

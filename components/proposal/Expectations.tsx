@@ -17,7 +17,7 @@ import { scopeToken, type ProposalLayout } from '@/lib/proposal/layout';
 import { scoped } from '@/lib/proposal/bcCopies';
 import { impactsFor } from '@/lib/proposal/impacts';
 
-type PlaceList = 'bcExpectCondensed' | 'bcKeyPills';
+type PlaceList = 'bcExpectCondensed' | 'bcExpectExpanded' | 'bcKeyPills';
 
 /** Whether a per-place switch is on here (the section's own page, or this copy of it). */
 export function usePlaceOn(list: PlaceList): boolean {
@@ -52,6 +52,28 @@ export function PlaceSwitch({ list, label, off, on }: { list: PlaceList; label: 
 
 // ---------- What to expect ----------
 
+/** The table's size here: Condensed, Full (default) or Expanded (fills most of a page). Kept per place. */
+export function ExpectSizeSwitch() {
+  const { layout, setLayout } = useProposalText();
+  const tok = scopeToken(useKeyScope());
+  const value = (layout.bcExpectExpanded ?? []).includes(tok) ? 'expanded' : (layout.bcExpectCondensed ?? []).includes(tok) ? 'condensed' : 'full';
+  const put = (l: ProposalLayout, list: 'bcExpectCondensed' | 'bcExpectExpanded', on: boolean) => {
+    const next = [...(l[list] ?? []).filter((x) => x !== tok), ...(on ? [tok] : [])];
+    return next.length ? next : undefined;
+  };
+  return (
+    <ViewSwitch
+      field="bcExpectCondensed"
+      position="relative mx-0.5"
+      hover="!opacity-100"
+      label="Table"
+      options={[['condensed', 'Condensed'], ['full', 'Full'], ['expanded', 'Expanded']] as const}
+      value={value}
+      onChange={(v) => setLayout((l: ProposalLayout) => ({ ...l, bcExpectCondensed: put(l, 'bcExpectCondensed', v === 'condensed'), bcExpectExpanded: put(l, 'bcExpectExpanded', v === 'expanded') }))}
+    />
+  );
+}
+
 const Svg = ({ children }: { children: React.ReactNode }) => (
   <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     {children}
@@ -84,10 +106,11 @@ const ICONS = {
 };
 
 /** Rows: key, heading, and each milestone's points (wording keys bc.we.<row>.<milestone>.<n>). */
-export const EXPECT_ROWS: Array<{ k: 'q' | 'f' | 's' | 'c'; title: string; cells: [string[], string[], string[]] }> = [
+export const EXPECT_ROWS: Array<{ k: 'q' | 'f' | 's' | 'c'; title: string; note: string; cells: [string[], string[], string[]] }> = [
   {
     k: 'q',
     title: 'Qualitative indicators',
+    note: 'Staff, families, leadership',
     cells: [
       ['Staff adoption and time reallocation', 'Health insights used in care plans', 'Employee satisfaction'],
       ['NPS improvement with families', 'Consistent delivery across expanded scope'],
@@ -97,6 +120,7 @@ export const EXPECT_ROWS: Array<{ k: 'q' | 'f' | 's' | 'c'; title: string; cells
   {
     k: 'f',
     title: 'Reduced falls & move-outs',
+    note: 'Falls, hospitalizations, discharges',
     cells: [
       ['Initial fall reduction visible (30%+)', '80%+ faster reaction times'],
       ['50%+ fall reduction', '90%+ faster reaction times'],
@@ -106,19 +130,21 @@ export const EXPECT_ROWS: Array<{ k: 'q' | 'f' | 's' | 'c'; title: string; cells
   {
     k: 's',
     title: 'Sales benefit',
+    note: 'Move-in impact',
     cells: [['Sales team trained, marketing collateral in use', 'Teton cited as a move-in contributor'], ['Move-in attribution tracked across more communities'], ['Occupancy impact measurable across the larger portfolio']],
   },
   {
     k: 'c',
     title: 'Accurate care revenue',
+    note: 'Care revenue recapture',
     cells: [['Assessment gaps identified', 'Care reassessment workflow active'], ['Smaller gap between observed and documented care'], ['Measurable impact on care revenue vs. other communities']],
   },
 ];
 
 const MILESTONES = [
-  { k: 'm1', months: 3, t: '3 months', s: 'Early ROI case' },
-  { k: 'm2', months: 6, t: '6 months', s: 'Clearer ROI, increased scope' },
-  { k: 'm3', months: 12, t: '12 months', s: 'Strong ROI across expanded scope' },
+  { k: 'm1', months: 3, t: '3 months', s: 'Early ROI case', line: 'First check-in against your baseline' },
+  { k: 'm2', months: 6, t: '6 months', s: 'Clearer ROI, increased scope', line: 'Trends hold; plan the next communities' },
+  { k: 'm3', months: 12, t: '12 months', s: 'Strong ROI across expanded scope', line: 'A full year of results across the portfolio' },
 ] as const;
 
 const monthYear = (iso: string, add: number) => {
@@ -167,9 +193,10 @@ function Points({ keys, defaults }: { keys: string[]; defaults: string[] }) {
  * has (a row whose ROI components are all switched off isn't shown).
  */
 export function ExpectTable({ goLive, rows }: { goLive: string | null; rows: Record<'q' | 'f' | 's' | 'c', boolean> }) {
-  const condensed = usePlaceOn('bcExpectCondensed');
+  const expanded = usePlaceOn('bcExpectExpanded');
+  const condensed = usePlaceOn('bcExpectCondensed') && !expanded;
   return (
-    <div className={`bc-we${condensed ? ' bc-we-c' : ''}`}>
+    <div className={`bc-we${condensed ? ' bc-we-c' : ''}${expanded ? ' bc-we-x' : ''}`}>
       <div className="bc-tbl bc-we-tbl">
         <RTable>
           <thead>
@@ -177,6 +204,7 @@ export function ExpectTable({ goLive, rows }: { goLive: string | null; rows: Rec
               <th className="bc-we-go">
                 <T k="bc.we.go" d="Go-live" />
                 {goLive && <b><Month iso={goLive} add={0} /></b>}
+                {expanded && <span className="bc-we-gonote"><T k="bc.we.go.note" d="Milestones count from each community’s go-live." /></span>}
               </th>
               {MILESTONES.map((m) => (
                 <th key={m.k} className={`bc-we-ms bc-we-${m.k}`}>
@@ -184,6 +212,7 @@ export function ExpectTable({ goLive, rows }: { goLive: string | null; rows: Rec
                     <b><T k={`bc.we.${m.k}`} d={m.t} /></b>
                     {goLive && <em><Month iso={goLive} add={m.months} /></em>}
                     <span className="bc-we-sub"><T k={`bc.we.${m.k}.sub`} d={m.s} /></span>
+                    {expanded && <span className="bc-we-line"><T k={`bc.we.${m.k}.line`} d={m.line} /></span>}
                   </div>
                 </th>
               ))}
@@ -195,7 +224,10 @@ export function ExpectTable({ goLive, rows }: { goLive: string | null; rows: Rec
                 <td>
                   <div className="bc-we-k">
                     <i>{ICONS[r.k]}</i>
-                    <b><T k={`bc.we.${r.k}`} d={r.title} /></b>
+                    <span>
+                      <b><T k={`bc.we.${r.k}`} d={r.title} /></b>
+                      {expanded && <small><T k={`bc.we.${r.k}.note`} d={r.note} /></small>}
+                    </span>
                   </div>
                 </td>
                 {r.cells.map((pts, ci) => (
