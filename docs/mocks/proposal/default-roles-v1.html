@@ -1,0 +1,278 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Customer roles · Defaults</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 16px 48px}
+  .intro{margin:0 0 18px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5;max-width:820px}
+  .lbl{margin:30px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+  .newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:12px}
+  .frame{background:#F7F5F1;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;position:relative}
+  .note{font-size:12px;color:#6B7380;line-height:1.5;margin-top:8px;max-width:900px}
+  .note b{color:#15181d}
+
+  /* app bits */
+  .eb{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A919C}
+  .card{background:#fff;border:1px solid #ECE8DF;border-radius:14px}
+  .pill{display:inline-flex;align-items:center;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:600}
+  .pblue{background:#E8F2FD;color:#2F74C0}
+  .btn2{display:inline-flex;align-items:center;gap:6px;height:30px;border-radius:9px;border:1px solid #DCD6CB;background:#fff;padding:0 11px;font:600 12px Inter;color:#15181d}
+  .btnk{height:34px;border-radius:10px;background:#16181D;color:#fff;border:0;padding:0 14px;font:600 12.5px Inter}
+  .field{width:100%;border:1px solid #DCD6CB;border-radius:9px;background:#fff;padding:8px 10px;font:13px Inter;color:#15181d}
+  textarea.field{resize:vertical;line-height:1.5;min-height:92px}
+  .hint{display:block;font-size:11.5px;color:#8A919C;margin-top:5px;line-height:1.45}
+  .sw{width:36px;height:21px;border-radius:99px;background:#2F62C8;position:relative;flex:none}
+  .sw::after{content:'';position:absolute;top:2px;left:17px;width:17px;height:17px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw.off{background:#D9D4CA} .sw.off::after{left:2px}
+  .ini{width:28px;height:28px;border-radius:8px;background:#E0F3F2;color:#23847E;display:grid;place-items:center;font-size:10px;font-weight:700;flex:none}
+  .dots{display:flex;gap:3px} .dots i{width:10px;height:10px;border-radius:3px;background:#ECE8DF}
+  .c1{background:#B9AEE9!important}.c2{background:#8FC7E8!important}.c3{background:#9AD3B5!important}.c4{background:#F2C38B!important}.c5{background:#E99C8E!important}
+
+  /* A: settings */
+  .set{display:grid;grid-template-columns:210px minmax(0,1fr) 420px;min-height:720px}
+  .side{border-right:1px solid #ECE8DF;padding:18px 12px;background:#FBFAF7}
+  .side h4{margin:0 0 10px 8px;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:#8A919C}
+  .side a{display:block;padding:7px 10px;border-radius:8px;color:#4A515C;text-decoration:none;font-size:12.5px}
+  .side a.on{background:#fff;color:#15181d;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .side small{display:block;margin:14px 0 4px 10px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A0A6AF;font-weight:700}
+  .list{padding:20px 22px}
+  .list h2{margin:0;font-size:18px} .list p.d{margin:4px 0 14px;color:#6B7380;line-height:1.5;font-size:12.5px}
+  .row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:center;padding:11px 14px;border-bottom:1px solid #F1EEE7}
+  .row:last-child{border-bottom:0}
+  .row b{font-size:13px} .row small{display:block;color:#8A919C;font-size:11.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row.sel{background:#F5F2FD}
+  .bits{display:flex;gap:6px;align-items:center}
+  .drw{border-left:1px solid #ECE8DF;background:#fff;display:flex;flex-direction:column}
+  .drw .hd{padding:16px 20px 12px;border-bottom:1px solid #F1EEE7;display:flex;justify-content:space-between;align-items:flex-start}
+  .drw .hd span{font-family:ui-monospace,monospace;font-size:11px;color:#5A6270}
+  .drw .hd p{margin:2px 0 0;font-size:17px;font-weight:700}
+  .x{width:30px;height:30px;border-radius:99px;background:#F1EEE8;display:grid;place-items:center;color:#5A6270}
+  .drw .bd{padding:16px 20px;display:flex;flex-direction:column;gap:16px;flex:1}
+  .fl{display:block;font-size:11.5px;font-weight:600;color:#4A515C;margin-bottom:6px}
+  .hrs{border:1px solid #ECE8DF;border-radius:12px}
+  .hrs div{display:flex;justify-content:space-between;align-items:center;padding:7px 12px;border-bottom:1px solid #F0EDE6;font-size:13px}
+  .hrs div:last-child{border-bottom:0}
+  .hrs input{width:84px;text-align:right}
+  .drw .ft{border-top:1px solid #ECE8DF;padding:12px 20px;display:flex;justify-content:flex-end;gap:8px}
+
+  /* B: deal */
+  .deal{padding:20px 22px 26px}
+  .sec{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:12px;flex-wrap:wrap}
+  .sec h3{margin:2px 0 0;font-size:17px}
+  .tbl .th,.tbl .tr{display:grid;grid-template-columns:30px minmax(0,1.6fr) 60px minmax(110px,.8fr) minmax(110px,.8fr);gap:12px;align-items:center;padding:0 16px}
+  .tbl .th{height:36px;border-bottom:1px solid #ECE8DF;font-size:10.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#8A919C}
+  .tbl .tr{padding-top:10px;padding-bottom:10px;border-bottom:1px solid #F1EEE7}
+  .tbl .tr:last-child{border-bottom:0}
+  .tbl b{font-size:13px;display:block} .tbl small{display:block;font-size:11.5px;color:#8A919C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .tbl .h{text-align:right;font-weight:600;font-variant-numeric:tabular-nums}
+  .tr.added{background:#F5F2FD;animation:none}
+  .bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+  .tot{font-size:12px;color:#6B7380} .tot b{color:#15181d}
+  .pop{position:absolute;width:340px;background:#fff;border:1px solid #ECE8DF;border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:14px 14px 12px}
+  .pop h5{margin:0 0 4px;font-size:13.5px} .pop p{margin:0 0 10px;color:#6B7380;font-size:12px;line-height:1.45}
+  .pop ul{list-style:none;margin:0 0 10px;padding:0;border:1px solid #F0EDE6;border-radius:10px}
+  .pop li{display:flex;justify-content:space-between;gap:8px;padding:7px 10px;border-bottom:1px solid #F0EDE6;font-size:12.5px}
+  .pop li:last-child{border-bottom:0}
+  .pop li span{color:#8A919C;font-size:11.5px}
+  .pop li.have{color:#8A919C}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:12px;color:#4A515C;margin:0 0 12px;line-height:1.4}
+  .chk input{margin-top:2px}
+  .pop .acts{display:flex;justify-content:flex-end;gap:8px}
+  .toast{display:inline-flex;align-items:center;gap:8px;background:#16181D;color:#fff;border-radius:10px;padding:8px 12px;font-size:12px}
+  .toast u{color:#BDB3F0;text-decoration:none;font-weight:600}
+
+  .two{display:grid;grid-template-columns:minmax(0,1fr) 440px;gap:20px;align-items:start}
+  .rd .bd{padding:16px 20px;display:flex;flex-direction:column;gap:14px}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chip{display:inline-flex;align-items:center;gap:6px;border-radius:99px;border:1px solid #D9D4CA;padding:4px 10px;font-size:12px;background:#fff;color:#4A515C}
+  .chip.on{background:#16181D;border-color:#16181D;color:#fff}
+  .chip i{width:8px;height:8px;border-radius:2px}
+  .st{display:grid;grid-template-columns:minmax(0,1fr) 80px;gap:8px;align-items:center;padding:8px 0;border-top:1px solid #F1EEE7}
+  .st span{display:flex;align-items:center;gap:8px;font-weight:500}
+  .st span i{width:10px;height:10px;border-radius:3px}
+  .st .field{padding:6px 8px}
+  .st .wide{grid-column:span 2}
+  .from{font-size:11px;color:#6E5BD0;font-weight:600}
+
+  /* phone */
+  .phones{display:flex;gap:24px;flex-wrap:wrap}
+  .phone{width:390px;background:#F7F5F1;border-radius:28px;box-shadow:0 4px 18px rgba(0,0,0,.12);overflow:hidden;border:8px solid #16181D}
+  .phone .in{padding:16px 16px 20px}
+  .prow{display:flex;gap:10px;align-items:center;padding:11px 12px;border-bottom:1px solid #F1EEE7}
+  .prow:last-child{border-bottom:0}
+  .prow div{min-width:0;flex:1} .prow b{display:block;font-size:13px} .prow small{display:block;font-size:11.5px;color:#8A919C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+  .pbtns .btn2{height:42px;justify-content:center}
+  .sheet{background:#fff;border-radius:18px 18px 0 0;margin:0 -16px -20px;padding:10px 16px 18px;box-shadow:0 -6px 20px rgba(0,0,0,.12)}
+  .grab{width:38px;height:4px;border-radius:99px;background:#D9D4CA;margin:0 auto 10px}
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>Customer roles: default descriptions and Default roles</h1>
+  <p>Settings → Types → Customer roles gets a <b>Description</b> box for each role. The “Default on new deals” switch and the hours per stage are already there. Turned-on roles are added to every new deal with their hours and description. In a deal, a new <b>Default roles</b> button next to “+ Add role” fills the section from the same settings. New pieces are ringed in purple.</p>
+</div>
+
+<!-- A -->
+<div class="lbl">A · Settings → Types → Customer roles (editing a role)</div>
+<div class="frame set">
+  <nav class="side">
+    <h4>Types</h4>
+    <small>Deals</small>
+    <a>Care settings</a><a>Common area kinds</a><a>Geographies</a><a>Archive reasons</a>
+    <small>ROI</small>
+    <a>Departments</a><a>ROI types</a><a>Personas</a>
+    <small>Implementation</small>
+    <a class="on">Customer roles</a>
+  </nav>
+  <div class="list">
+    <h2>Customer roles</h2>
+    <p class="d">The customer’s roles on Implementation → resource allocation, with the hours and description each starts with. Roles marked “Default” are added to new deals and by the deal’s <b>Default roles</b> button.</p>
+    <div class="card">
+      <div class="row sel"><div><b>Executive Director</b><small>Sponsors the rollout, signs off on scope and go-live, and clears roadblocks with the leadership team.</small></div><div class="bits"><span class="pill pblue">Default</span><span class="pill" style="background:#F1EEE8;color:#5A6270">14 hrs</span></div></div>
+      <div class="row"><div><b>Director of Nursing</b><small>Leads clinical workflow design, staff training and the first weeks of alert response.</small></div><div class="bits"><span class="pill pblue">Default</span><span class="pill" style="background:#F1EEE8;color:#5A6270">32 hrs</span></div></div>
+      <div class="row"><div><b>IT</b><small>Network, Wi-Fi survey access, device enrollment and the integration checklist.</small></div><div class="bits"><span class="pill pblue">Default</span><span class="pill" style="background:#F1EEE8;color:#5A6270">24 hrs</span></div></div>
+      <div class="row"><div><b>Facilities Director</b><small>Room access for install, power and mounting sign-off.</small></div><div class="bits"><span class="pill pblue">Default</span><span class="pill" style="background:#F1EEE8;color:#5A6270">18 hrs</span></div></div>
+      <div class="row"><div><b>Clinical Leadership</b><small style="font-style:italic">No description yet</small></div><div class="bits"><span class="pill" style="background:#F1EEE8;color:#5A6270">10 hrs</span></div></div>
+      <div class="row"><div><b>Operations Leadership</b><small style="font-style:italic">No description yet</small></div><div class="bits"></div></div>
+      <div class="row"><div><b>Corporate Leadership</b><small style="font-style:italic">No description yet</small></div><div class="bits"></div></div>
+    </div>
+    <p class="note" style="margin-top:10px">Each row shows the start of its description (or “No description yet”) and a <b>Default</b> pill for roles added to new deals.</p>
+  </div>
+  <aside class="drw">
+    <div class="hd"><div><span>CUSTOMER ROLE</span><p>Executive Director</p></div><span class="x">✕</span></div>
+    <div class="bd">
+      <div><label class="fl">Name</label><input class="field" value="Executive Director"></div>
+      <div class="newring" style="padding:2px">
+        <label class="fl">Description <span class="new">NEW</span></label>
+        <textarea class="field" rows="4">Sponsors the rollout, signs off on scope and go-live, and clears roadblocks with the leadership team. Joins the kickoff and the go-live readiness review.</textarea>
+        <span class="hint">What this role does during implementation. Filled in whenever the role is added to a deal; reps can change it there. 142 / 600</span>
+      </div>
+      <div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start">
+        <div><span class="fl" style="margin:0">Default on new deals</span><span class="hint" style="margin-top:2px">Added to resource allocation, with its hours and description, when a deal is created or <b>Default roles</b> is clicked.</span></div>
+        <span class="sw"></span>
+      </div>
+      <div>
+        <span class="fl">Default hours per stage</span>
+        <div class="hrs">
+          <div>Kick-off <input class="field" value="4"></div>
+          <div>Implementation <input class="field" placeholder="0"></div>
+          <div>Training &amp; Go live <input class="field" value="2"></div>
+          <div>Evaluation &amp; Contracting <input class="field" value="6"></div>
+          <div>Baseline <input class="field" value="2"></div>
+        </div>
+      </div>
+    </div>
+    <div class="ft"><button class="btn2">Cancel</button><button class="btnk">Save</button></div>
+  </aside>
+</div>
+
+<!-- B -->
+<div class="lbl">B · Deal → Implementation → Resource allocation: the Default roles button</div>
+<div class="frame deal" style="min-height:600px">
+  <div class="sec">
+    <div><span class="eb">Implementation</span><h3>Resource allocation</h3></div>
+  </div>
+  <div class="card tbl">
+    <div class="th"><span></span><span>Role</span><span style="text-align:right">Hours</span><span>Stages (6)</span><span>Busiest stage</span></div>
+    <div class="tr"><span class="ini">ED</span><span><b>Executive Director</b><small>Sponsors the rollout, signs off on scope and go-live, and clears roadblocks…</small></span><span class="h">14</span><span class="dots"><i class="c1"></i><i></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></span><span style="font-size:12px;color:#6B7380">Training &amp; Go live</span></div>
+    <div class="tr"><span class="ini">RM</span><span><b>Regional Manager</b><small>Custom role · 3 stages</small></span><span class="h">9</span><span class="dots"><i class="c1"></i><i class="c2"></i><i></i><i class="c4"></i><i></i></span><span style="font-size:12px;color:#6B7380">Kick-off</span></div>
+  </div>
+  <div class="bar">
+    <button class="btn2">+ Add role</button>
+    <span class="newring"><button class="btn2" style="border-color:#A99CE6;color:#4B3FA8"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>Default roles</button></span>
+    <span class="tot">2 roles · <b>23 hrs</b> total</span>
+  </div>
+
+  <div class="pop" style="left:124px;top:270px">
+    <h5>Add the default roles</h5>
+    <p>From Settings → Types → Customer roles, with their hours and descriptions.</p>
+    <ul>
+      <li class="have">Executive Director <span>already here</span></li>
+      <li>Director of Nursing <span>32 hrs</span></li>
+      <li>IT <span>24 hrs</span></li>
+      <li>Facilities Director <span>18 hrs</span></li>
+    </ul>
+    <label class="chk"><input type="checkbox"> Also reset Executive Director to its default hours and description</label>
+    <div class="acts"><button class="btn2">Cancel</button><button class="btnk" style="height:30px">Add 3 roles</button></div>
+  </div>
+</div>
+<p class="note">Clicking <b>Default roles</b> opens a small confirm under the button. It lists the default roles and marks any that are already on the deal. Those stay as the rep left them unless the reset box is ticked. Custom roles the rep added (Regional Manager) are never touched. When every default role is already there, the button reads “Default roles ✓” and the confirm only offers the reset.</p>
+
+<!-- C -->
+<div class="lbl">C · After adding: the new rows, and the role drawer with its description</div>
+<div class="two">
+  <div class="frame deal">
+    <div class="sec"><div><span class="eb">Implementation</span><h3>Resource allocation</h3></div></div>
+    <div class="card tbl">
+      <div class="th"><span></span><span>Role</span><span style="text-align:right">Hours</span><span>Stages (6)</span><span>Busiest stage</span></div>
+      <div class="tr"><span class="ini">ED</span><span><b>Executive Director</b><small>Sponsors the rollout, signs off on scope and go-live…</small></span><span class="h">14</span><span class="dots"><i class="c1"></i><i></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></span><span style="font-size:12px;color:#6B7380">Training &amp; Go live</span></div>
+      <div class="tr"><span class="ini">RM</span><span><b>Regional Manager</b><small>Custom role · 3 stages</small></span><span class="h">9</span><span class="dots"><i class="c1"></i><i class="c2"></i><i></i><i class="c4"></i><i></i></span><span style="font-size:12px;color:#6B7380">Kick-off</span></div>
+      <div class="tr added"><span class="ini">DN</span><span><b>Director of Nursing</b><small>Leads clinical workflow design, staff training and the first weeks…</small></span><span class="h">32</span><span class="dots"><i class="c1"></i><i></i><i class="c3"></i><i class="c4"></i><i class="c5"></i></span><span style="font-size:12px;color:#6B7380">Training &amp; Go live</span></div>
+      <div class="tr added"><span class="ini">IT</span><span><b>IT</b><small>Network, Wi-Fi survey access, device enrollment and the integration…</small></span><span class="h">24</span><span class="dots"><i class="c1"></i><i class="c2"></i><i></i><i class="c4"></i><i></i></span><span style="font-size:12px;color:#6B7380">Implementation</span></div>
+      <div class="tr added"><span class="ini">FD</span><span><b>Facilities Director</b><small>Room access for install, power and mounting sign-off.</small></span><span class="h">18</span><span class="dots"><i class="c1"></i><i class="c2"></i><i></i><i></i><i></i></span><span style="font-size:12px;color:#6B7380">Implementation</span></div>
+    </div>
+    <div class="bar">
+      <button class="btn2">+ Add role</button>
+      <button class="btn2">Default roles ✓</button>
+      <span class="toast">Added 3 default roles · <u>Undo</u></span>
+    </div>
+  </div>
+
+  <div class="frame rd" style="background:#fff">
+    <div class="drw" style="border:0">
+      <div class="hd"><div><span>RESOURCE ALLOCATION</span><p>Director of Nursing</p></div><span class="x">✕</span></div>
+    </div>
+    <div class="bd">
+      <div><span class="eb">Role</span><select class="field" style="margin-top:4px"><option>Director of Nursing</option></select></div>
+      <div class="newring" style="padding:2px">
+        <span class="eb">Description <span class="new">NEW</span></span>
+        <textarea class="field" rows="3" style="margin-top:4px;min-height:76px">Leads clinical workflow design, staff training and the first weeks of alert response.</textarea>
+        <span class="hint"><span class="from">From Settings</span> · edits here change this deal only. <u style="color:#4A515C">Reset to default</u></span>
+      </div>
+      <div><span class="eb">Stages involved</span>
+        <div class="chips" style="margin-top:5px">
+          <span class="chip on"><i class="c1"></i>Kick-off ✓</span><span class="chip"><i class="c2"></i>Implementation</span><span class="chip on"><i class="c3"></i>Training &amp; Go live ✓</span><span class="chip on"><i class="c4"></i>Evaluation &amp; Contracting ✓</span><span class="chip on"><i class="c5"></i>Baseline ✓</span>
+        </div>
+      </div>
+      <div>
+        <div class="st"><span><i class="c1"></i>Kick-off</span><input class="field" value="6 hrs"><input class="field wide" placeholder="What this role does in this stage"></div>
+        <div class="st"><span><i class="c3"></i>Training &amp; Go live</span><input class="field" value="14 hrs"><input class="field wide" placeholder="What this role does in this stage"></div>
+        <div class="st"><span><i class="c4"></i>Evaluation &amp; Contracting</span><input class="field" value="8 hrs"><input class="field wide" placeholder="What this role does in this stage"></div>
+        <div class="st"><span><i class="c5"></i>Baseline</span><input class="field" value="4 hrs"><input class="field wide" placeholder="What this role does in this stage"></div>
+      </div>
+    </div>
+    <div style="border-top:1px solid #ECE8DF;padding:12px 20px;display:flex;justify-content:flex-end"><button class="btnk">Done</button></div>
+  </div>
+</div>
+<p class="note">The added rows tint purple for a moment and fade back; <b>Undo</b> removes them. The table’s subline now shows the role’s description (before, it showed the first stage note). In the drawer the description sits above the stages: it’s the role’s overall summary, and the per-stage notes stay for stage detail. Picking a role from the menu on an empty card fills its description as well as its hours, as it already does for hours. On the proposal, the resource allocation table shows the description under each role name.</p>
+
+<!-- D -->
+<div class="lbl">D · Phone (390 px)</div>
+<div class="phones">
+  <div class="phone"><div class="in">
+    <span class="eb">Implementation</span><h3 style="margin:2px 0 10px;font-size:17px">Resource allocation</h3>
+    <div class="card">
+      <div class="prow"><span class="ini">ED</span><div><b>Executive Director</b><small>Sponsors the rollout, signs off on scope…</small></div><b style="font-size:13px">14</b></div>
+      <div class="prow"><span class="ini">RM</span><div><b>Regional Manager</b><small>Custom role · 3 stages</small></div><b style="font-size:13px">9</b></div>
+    </div>
+    <div class="pbtns"><button class="btn2">+ Add role</button><button class="btn2" style="border-color:#A99CE6;color:#4B3FA8">Default roles</button></div>
+    <p class="tot" style="margin:8px 2px 14px">2 roles · <b>23 hrs</b> total</p>
+    <div class="sheet">
+      <div class="grab"></div>
+      <h5 style="margin:0 0 4px;font-size:14px">Add the default roles</h5>
+      <p style="margin:0 0 10px;color:#6B7380;font-size:12px">With their hours and descriptions from Settings.</p>
+      <div class="pop" style="position:static;width:auto;box-shadow:none;border:0;padding:0">
+        <ul><li class="have">Executive Director <span>already here</span></li><li>Director of Nursing <span>32 hrs</span></li><li>IT <span>24 hrs</span></li><li>Facilities Director <span>18 hrs</span></li></ul>
+        <label class="chk"><input type="checkbox"> Also reset Executive Director to its defaults</label>
+      </div>
+      <button class="btnk" style="width:100%;height:44px">Add 3 roles</button>
+    </div>
+  </div></div>
+</div>
+<p class="note">On phones the two buttons sit side by side at full tap height, and the confirm opens as a bottom sheet.</p>
+
+</div></body></html>

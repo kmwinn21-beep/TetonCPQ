@@ -67,4 +67,18 @@ describe('Settings → Types', () => {
     const keys = (await getList(db, 'personas')).map((o) => o.key).reverse();
     expect((await reorderList(db, 'personas', keys, null)).map((o) => o.key)).toEqual(keys);
   });
+
+  it('gives customer roles a paragraph description, carried onto new deals with the default roles', async () => {
+    const long = 'Room access for install, power and mounting sign-off. '.repeat(8);
+    const o = await updateOption(db, 'roles', 'facilities-director', { meta: { description: long, defaultOn: true, hours: { kickoff: 3, nope: 2 } } }, null);
+    expect(o.meta.description).toBe(long.trim());
+    expect(o.meta.description!.length).toBeGreaterThan(120);
+    // Other lists keep a one-line description.
+    const p = await updateOption(db, 'careSettings', (await getList(db, 'careSettings'))[0].key, { meta: { description: long } }, null);
+    expect(p.meta.description!.length).toBe(120);
+    const { quoteId: q } = await createDeal(db, 'Beacon Living', { now: new Date(Date.UTC(2026, 10, 12)) });
+    const r = (await getQuoteEditor(db, q))!.draft.resources;
+    expect(r).toHaveLength(1);
+    expect(r[0]).toMatchObject({ role: 'Facilities Director', custom: false, description: long.trim(), stages: { kickoff: { hours: 3, note: '' } } });
+  });
 });

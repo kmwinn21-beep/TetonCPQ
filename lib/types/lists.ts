@@ -152,8 +152,8 @@ export const LISTS: ListDef[] = [
     title: 'Customer roles',
     noun: 'role',
     group: 'Implementation',
-    description: 'The customer’s roles on Implementation → resource allocation, with the hours each starts with per stage. Roles marked “Default” are added to new deals.',
-    fields: ['defaultOn', 'hours'],
+    description: 'The customer’s roles on Implementation → resource allocation, with the description and hours per stage each starts with. Roles marked “Default” are added to new deals and by a deal’s Default roles button.',
+    fields: ['description', 'defaultOn', 'hours'],
     builtins: ['Executive Director', 'Clinical Leadership', 'Operations Leadership', 'Director of Nursing', 'IT', 'Facilities Director', 'Corporate Leadership'].map((name) => ({
       key: slug(name),
       name,
@@ -212,6 +212,9 @@ export function slug(name: string): string {
 export const MAX_NAME = 40;
 export const cleanName = (s: unknown): string => String(s ?? '').replace(/\s+/g, ' ').trim().slice(0, MAX_NAME);
 
+/** How long an option's description can be: customer roles get a paragraph (what the role does), the rest a line. */
+export const descMax = (list: ListKey) => (list === 'roles' ? 600 : 120);
+
 /** Keeps stored meta to what the list uses, well-formed. */
 export function cleanMeta(list: ListDef, raw: unknown): OptionMeta {
   const m = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
@@ -225,7 +228,7 @@ export function cleanMeta(list: ListDef, raw: unknown): OptionMeta {
         if (typeof m.icon === 'string' && (DEPT_ICONS as readonly string[]).includes(m.icon)) out.icon = m.icon as DeptIcon;
         break;
       case 'description': {
-        const d = String(m.description ?? '').replace(/\s+/g, ' ').trim().slice(0, 120);
+        const d = String(m.description ?? '').replace(/\s+/g, ' ').trim().slice(0, descMax(list.key));
         if (d) out.description = d;
         break;
       }
