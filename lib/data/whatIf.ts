@@ -4,6 +4,7 @@
  * layout over to it. The version the changes were made on stays as it was.
  */
 import type { Client } from '@libsql/client';
+import { pinDefaults } from './proposalDefaults';
 import { getQuoteEditor, getVersion, saveDraft, saveVersion } from './quotes';
 import { applyChanges, describeChanges, effectiveChanges, type Changes } from '@/lib/proposal/whatIf';
 
@@ -30,5 +31,6 @@ export async function saveProposalChanges(db: Client, versionId: number, changes
           SELECT ?, edits_json, layout_json, ?, datetime('now') FROM proposal_text WHERE quote_version_id = ?`,
     args: [saved.versionId, userId, versionId],
   });
+  await pinDefaults(db, saved.versionId, userId);
   return saved;
 }

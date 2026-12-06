@@ -7,16 +7,22 @@ import type { Client } from '@libsql/client';
 import { sanitizeEdits, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, sanitizeLayout, type ProposalLayout } from '@/lib/proposal/layout';
 import { cleanRichText } from '@/lib/proposal/richText';
+import type { ProposalDefaults } from '@/lib/proposal/defaults';
+import { defaultsAt } from './proposalDefaults';
 
 export interface ProposalCustomization {
   edits: TextEdits;
   layout: ProposalLayout;
+  /** The company default text this version's proposal was made with (revision 0: the built-in wording). */
+  defaultsRev?: number;
+  defaults?: ProposalDefaults;
 }
 
 export async function getProposalCustomization(db: Client, versionId: number): Promise<ProposalCustomization> {
-  const rs = await db.execute({ sql: 'SELECT edits_json, layout_json FROM proposal_text WHERE quote_version_id = ?', args: [versionId] });
-  const empty = { edits: {}, layout: structuredClone(DEFAULT_LAYOUT) };
+  const rs = await db.execute({ sql: 'SELECT edits_json, layout_json, defaults_rev FROM proposal_text WHERE quote_version_id = ?', args: [versionId] });
+  const empty = { edits: {}, layout: structuredClone(DEFAULT_LAYOUT), defaultsRev: 0, defaults: await defaultsAt(db, 0) };
   if (!rs.rows.length) return empty;
+  const defaultsRev = Number(rs.rows[0].defaults_rev ?? 0) || 0;
   let edits: TextEdits = {};
   let layout = empty.layout;
   try {
@@ -30,7 +36,7 @@ export async function getProposalCustomization(db: Client, versionId: number): P
   } catch {
     /* keep default */
   }
-  return { edits, layout };
+  return { edits, layout, defaultsRev, defaults: await defaultsAt(db, defaultsRev) };
 }
 
 /** Wording edits only (kept for callers that don't need the layout). */

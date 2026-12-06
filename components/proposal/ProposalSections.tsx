@@ -12,8 +12,8 @@ import { Children, cloneElement, createContext, Fragment, isValidElement, useCal
 import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
 import { OP_MODES, onePagerId, type OnePagerInfo } from '@/lib/proposal/onePager';
-import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
-import { T, TOUCH_TEXT, useKeyScope, useProposalText } from './EditableText';
+import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, type CustomSection, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
+import { T, TOUCH_TEXT, useKeyScope, usePageTitle, useProposalText } from './EditableText';
 import { useTouchText } from './touchText';
 import { scoped, scopedTable } from '@/lib/proposal/bcCopies';
 import { useFigure } from './WhatIf';
@@ -560,7 +560,7 @@ function FormatBar({ editor }: { editor: React.RefObject<HTMLDivElement> }) {
 
 /** Which added-content store a section lives in: the standard format's sections, or the business case's pages. */
 export type CustomStore = 'custom' | 'bcCustom';
-const patchCustom = (store: CustomStore, id: string, patch: Partial<{ title: string; html: string }>) => (l: ProposalLayout): ProposalLayout => {
+export const patchCustom = (store: CustomStore, id: string, patch: Partial<CustomSection>) => (l: ProposalLayout): ProposalLayout => {
   const all = { ...(l[store] ?? {}) };
   if (!all[id]) return l;
   all[id] = { ...all[id], ...patch };
@@ -604,14 +604,24 @@ export function RichBody({ id, html, store = 'custom', className: cls }: { id: s
 }
 
 /** Plain editable heading for an added section. */
-export function CustomTitle({ id, title, store = 'custom' }: { id: string; title: string; store?: CustomStore }) {
+export function CustomTitle({ id, title, store = 'custom', field = 'title', label = 'Section heading' }: { id: string; title: string; store?: CustomStore; /** A blank page's eyebrow or subtext instead of its heading. */ field?: 'title' | 'eyebrow' | 'lede'; label?: string }) {
   const { editable, setLayout } = useProposalText();
+  const placeholder = label;
+  const save = (next: string) =>
+    setLayout(
+      field === 'title'
+        ? patchCustom(store, id, { title: next })
+        : (l) => {
+            const c = l[store]?.[id];
+            return c ? patchCustom(store, id, { header: { eyebrow: c.header?.eyebrow ?? null, lede: c.header?.lede ?? null, [field]: next } })(l) : l;
+          },
+    );
   // Touch screens: edited from the options panel's Text tab (touchText.ts).
-  const touchId = useTouchText({ label: 'Section heading', value: title, vars: {}, placeholder: 'Section heading', save: (next) => setLayout(patchCustom(store, id, { title: next ?? '' })) });
+  const touchId = useTouchText({ label, value: title, vars: {}, placeholder, save: (next) => save(next ?? '') });
   if (!editable) return <>{title}</>;
   if (touchId)
     return (
-      <span data-touch-text={touchId} data-placeholder="Section heading" className={TOUCH_TEXT}>
+      <span data-touch-text={touchId} data-placeholder={placeholder} className={TOUCH_TEXT}>
         {title}
       </span>
     );
@@ -620,9 +630,9 @@ export function CustomTitle({ id, title, store = 'custom' }: { id: string; title
       contentEditable
       suppressContentEditableWarning
       role="textbox"
-      aria-label="Section heading"
-      data-placeholder="Section heading"
-      data-custom-title={id}
+      aria-label={label}
+      data-placeholder={placeholder}
+      data-custom-title={field === 'title' ? id : undefined}
       className="proposal-editable rounded-sm outline-none hover:bg-teton-pale-yellow/60 focus:bg-teton-pale-yellow/60 focus:ring-2 focus:ring-brand-accent/60 empty:inline-block empty:min-w-[8rem] empty:before:content-[attr(data-placeholder)] empty:before:text-teton-light-gray print:empty:before:content-none"
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
@@ -632,7 +642,7 @@ export function CustomTitle({ id, title, store = 'custom' }: { id: string; title
       }}
       onBlur={(e) => {
         const next = (e.currentTarget.textContent ?? '').replace(/\s+/g, ' ').trim();
-        if (next !== title) setLayout(patchCustom(store, id, { title: next }));
+        if (next !== title) save(next);
       }}
     >
       {title}
@@ -667,6 +677,7 @@ const BC_BLOCKS_PAGE_OF: Record<string, string> = { 'scope-capex': 'scope', 'sco
  */
 export function useAddables({ bothPricing = false, ecallOnly = false, onePagers = null }: { bothPricing?: boolean; ecallOnly?: boolean; onePagers?: OnePagerInfo | null }): Addable[] {
   const { layout, edits } = useProposalText();
+  const bcPageTitle = usePageTitle();
   const { labels } = useContext(LabelsCtx);
   const [presentTables, setPresentTables] = useState<string[]>([]);
   const [pageNos, setPageNos] = useState<Record<string, number>>({});
@@ -705,7 +716,7 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
   for (const id of removedBcPages(pages)) {
     const k = (BC_PAGES as readonly string[]).indexOf(id);
     const before = BC_PAGES.slice(0, k).reverse().find((x) => pages.includes(x));
-    out.push({ key: `page-${id}`, group: 'page', name: BC_PAGE_TITLES[id], sub: before ? `Goes back after ${bcPageTitle(before)}` : 'Goes back at the start', add: (l) => ({ ...l, bcPages: addBackBcPage(bcPagesOf(l), id) }), go: { page: id } });
+    out.push({ key: `page-${id}`, group: 'page', name: bcPageTitle(id), sub: before ? `Goes back after ${bcPageTitle(before)}` : 'Goes back at the start', add: (l) => ({ ...l, bcPages: addBackBcPage(bcPagesOf(l), id) }), go: { page: id } });
   }
   // Removed sections.
   for (const [bp, m] of Object.entries(layout.bcHiddenBlocks ?? {}))
@@ -789,6 +800,7 @@ export function addBackCol(l: ProposalLayout, k: string): ProposalLayout {
 /** `bothPricing`: the proposal shows both pricing options, so the comparison's optional rows can be added from here. */
 export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers = null, bare = false, page = null, hideForBusinessCase = false, onCount }: { /** Only what can be added back to this page (the options panel's page tab). */ page?: string | null; /** Nothing on the business case (the options panel lists it there). */ hideForBusinessCase?: boolean; bothPricing?: boolean; /** An E-Call-only deal (its optional sections can be added). */ ecallOnly?: boolean; /** The deal's products and pilot, for the one pagers that can be added. */ onePagers?: OnePagerInfo | null; /** Without its card (inside the phone sheet). */ bare?: boolean; /** Reports how many things are removed. */ onCount?: (n: number) => void } = {}) {
   const { editable, layout, setLayout, edits } = useProposalText();
+  const bcPageTitle = usePageTitle();
   const { labels } = useContext(LabelsCtx);
   // The tables on the page now (checked after each render).
   const [presentTables, setPresentTables] = useState<string[]>([]);
@@ -948,7 +960,7 @@ export function RemovedPanel({ bothPricing = false, ecallOnly = false, onePagers
         <>
           <p className="text-[11px] text-teton-ui-gray px-2 mt-2">Pages</p>
           <ul>
-            {showPages.map((id) => item(`page-${id}`, BC_PAGE_TITLES[id], () => setLayout((l) => ({ ...l, bcPages: addBackBcPage(bcPagesOf(l), id) }))))}
+            {showPages.map((id) => item(`page-${id}`, bcPageTitle(id), () => setLayout((l) => ({ ...l, bcPages: addBackBcPage(bcPagesOf(l), id) }))))}
           </ul>
         </>
       )}

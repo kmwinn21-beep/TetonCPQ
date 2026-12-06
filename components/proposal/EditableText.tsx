@@ -13,6 +13,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import { fillTemplate, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
 import { useTouchText, type TouchText } from './touchText';
+import { pageNameOf, type ProposalDefaults } from '@/lib/proposal/defaults';
+import { bcPageTitle } from '@/lib/proposal/bcPages';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -32,6 +34,8 @@ interface Ctx {
   error: string | null;
   /** The saved version these words belong to (0: none, e.g. a template preview). */
   versionId: number;
+  /** The company's default text the wording starts from (Templates → Default text); null: the built-in wording. */
+  defaults: ProposalDefaults | null;
 }
 
 const ProposalTextContext = createContext<Ctx>({
@@ -46,11 +50,37 @@ const ProposalTextContext = createContext<Ctx>({
   state: 'saved',
   error: null,
   versionId: 0,
+  defaults: null,
 });
 export const useProposalText = () => useContext(ProposalTextContext);
 
 /** The deal's names and counts for wording placeholders ({customer}, {communities}, {beds}) from templates. */
 export const DealVarsContext = createContext<Record<string, string>>({});
+
+/** Inside a page's top row: the page's name from the default text, the standard wording of its crumb (null: none). */
+export const CrumbNameContext = createContext<string | null>(null);
+
+/**
+ * The id prefix of pages added here: a deal's own pages ("bcpage-"), or company pages in Templates → Default text
+ * ("bcpage-co-", the only added pages the defaults keep).
+ */
+export const NewPagePrefixContext = createContext<string>('bcpage-');
+/** A fresh id for an added page. */
+export function useNewPageId(): () => string {
+  const prefix = useContext(NewPagePrefixContext);
+  return () => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+}
+
+/** A page's name: its name in the company's default text, else its standard name. */
+export function usePageTitle(): (id: string) => string {
+  const { defaults } = useContext(ProposalTextContext);
+  return useCallback((id: string) => pageNameOf(defaults, id) ?? bcPageTitle(id), [defaults]);
+}
+
+/** The standard wording of a key: the company default (per mix, then any mix), else `d`. */
+export function defaultWording(defaults: ProposalDefaults | null, k: string, k0: string, d: string): string {
+  return defaults?.text[k] ?? (k !== k0 ? defaults?.text[k0] : undefined) ?? d;
+}
 
 /**
  * Inside a copied section: the prefix of its own keys ("bc.cp.<key>."). Its wording, removed figures and table
@@ -75,6 +105,7 @@ export function ProposalTextProvider({
   initialLayout = DEFAULT_LAYOUT,
   editable = true,
   saveUrl,
+  defaults = null,
   children,
 }: {
   versionId: number;
@@ -83,6 +114,8 @@ export function ProposalTextProvider({
   initial: TextEdits;
   initialLayout?: ProposalLayout;
   editable?: boolean;
+  /** The default text this proposal was made with (see Ctx.defaults). */
+  defaults?: ProposalDefaults | null;
   children: React.ReactNode;
 }) {
   const [doc, setDoc] = useState<Saved>({ edits: initial, layout: initialLayout });
@@ -153,8 +186,8 @@ export function ProposalTextProvider({
   }, [state]);
 
   const value = useMemo(
-    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error, versionId }),
-    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId],
+    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults }),
+    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults],
   );
   return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
 }
@@ -192,11 +225,14 @@ export function TouchTextOr({ entry, className, children }: { entry: TouchText; 
  * Editable text. `d` is the default wording; `v` holds the values for its
  * {tokens}. Without a provider (or when not editable) it renders plain text.
  */
-export function T({ k: k0, d, v, placeholder = 'Add text', mix: perMix = false }: { k: string; d: string; v?: Record<string, string>; placeholder?: string; /** Worded per product mix: its edits are kept for the mix on screen (an older edit still shows on the deal's own mix). */ mix?: boolean }) {
-  const { editable, edits: edits0, set } = useProposalText();
+export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = false }: { k: string; d: string; v?: Record<string, string>; placeholder?: string; /** Worded per product mix: its edits are kept for the mix on screen (an older edit still shows on the deal's own mix). */ mix?: boolean }) {
+  const { editable, edits: edits0, set, defaults } = useProposalText();
   const deal = useContext(DealVarsContext);
   const mixInfo = useContext(MixContext);
+  const crumbName = useContext(CrumbNameContext);
   const k = perMix && mixInfo ? `${k0}@${mixInfo.mix}` : k0;
+  // The standard wording: the company's default text, else (a page's top row) the page's default name, else built in.
+  const d = defaultWording(defaults, k, k0, crumbName ?? d0);
   // An edit made before wording was kept per mix belongs to the deal's own mix.
   const edits = perMix && mixInfo && mixInfo.mix === mixInfo.own && edits0[k] == null && edits0[k0] != null ? { ...edits0, [k]: edits0[k0] } : edits0;
   // Bumped to throw away typing (Escape) by remounting the element.

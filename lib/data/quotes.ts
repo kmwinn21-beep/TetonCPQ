@@ -10,6 +10,7 @@
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
 import { getList } from './types';
+import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
 import { createHash } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
@@ -408,6 +409,8 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
         args: [versionId, userId, baseId],
       });
     }
+    // Its proposal uses the newest default text (a deal's first version also starts from the default layout).
+    await pinDefaults(tx, versionId, userId, { first: !baseId });
     await writeVersionRows(tx, versionId, draft, lines);
     // Record what would need approval — the foundation for the approval workflow. Nothing blocks yet.
     for (const f of guardrails.findings.filter((x) => x.requiredApprover)) {

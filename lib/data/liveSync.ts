@@ -9,6 +9,7 @@
  *   updates wait for the next saved version.
  */
 import type { Client } from '@libsql/client';
+import { pinDefaults } from './proposalDefaults';
 import { createHash } from 'node:crypto';
 import { ENGINE_VERSION } from '@/lib/model';
 import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
@@ -117,6 +118,7 @@ export async function syncLive(db: Client, quoteId: number, userId: number | nul
             SELECT ?, edits_json, layout_json, ?, datetime('now') FROM proposal_text WHERE quote_version_id = ?`,
       args: [newId, userId, activeId],
     });
+    await pinDefaults(tx, newId, userId);
     await tx.execute({ sql: 'UPDATE quotes SET active_version_id = ? WHERE id = ?', args: [newId, quoteId] });
     await tx.execute({ sql: 'UPDATE quote_versions SET parent_version_id = ? WHERE id = ?', args: [newId, draftId] });
     await tx.commit();

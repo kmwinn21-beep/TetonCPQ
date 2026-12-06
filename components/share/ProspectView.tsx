@@ -11,6 +11,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/data/quotes';
 import type { ProposalLayout } from '@/lib/proposal/layout';
 import { ProposalTextProvider } from '@/components/proposal/EditableText';
+import type { ProposalDefaults } from '@/lib/proposal/defaults';
 import { ValueLabelsProvider } from '@/components/proposal/ProposalSections';
 import { CommentsProvider, useComments, BubbleIcon } from '@/components/proposal/Comments';
 import { DocumentInFormat } from '@/components/proposal/ProposalView';
@@ -35,6 +36,8 @@ interface Props {
   outputs: StoredOutputs | null;
   lines: PriceLine[];
   edits: Record<string, string>;
+  /** The company default text the version was made with. */
+  defaults?: ProposalDefaults | null;
   layout: ProposalLayout;
   dealName: string;
   /** The deal's owner or a collaborator looking at the link: nothing they do counts as the prospect's. */
@@ -55,7 +58,7 @@ interface Props {
 export function ProspectView(p: Props) {
   return (
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white" data-prospect>
-      <ProposalTextProvider versionId={p.versionId} initial={p.edits} initialLayout={p.layout} editable={false}>
+      <ProposalTextProvider versionId={p.versionId} initial={p.edits} initialLayout={p.layout} editable={false} defaults={p.defaults ?? null}>
         <ValueLabelsProvider>
           <CommentsProvider versionId={p.versionId} versionNo={p.versionNo} quoteId={p.quoteId} prospect={{ token: p.token, allowComments: p.allowComments }}>
             <Body {...p} />

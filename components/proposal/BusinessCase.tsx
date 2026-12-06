@@ -41,7 +41,8 @@ import { allocationTable } from '@/lib/quote/resources';
 import { stageColor, longDate } from '@/components/implementation/ImplementationGantt';
 import { buildCashFlow } from '@/lib/model';
 import { deviceNames, type CareProducts, areaKindName, bedKeyOf, caSensorScope, CARE_SHORT, careLabel, monitoredTypes, normalizeAllowance, normalizeCommonAreas, normalizePendantAllowance, normalizeRoomTypes, pendantScope, pendantsPerRoom, wallPerRoom, residentsOf, roomScope, sharedResidents, communityEdges, typeEdges, edgesOf, typeSensors, typeResidents } from '@/lib/quote/roomTypes';
-import { DealVarsContext, KeyScopeContext, ProposalTextPreview, T, useProposalText } from './EditableText';
+import { CrumbNameContext, useNewPageId, DealVarsContext, KeyScopeContext, ProposalTextPreview, T, useProposalText } from './EditableText';
+import { blockNameOf, pageNameOf, type ProposalDefaults } from '@/lib/proposal/defaults';
 import { BcRegistryContext, useBcRegistry, type BcRegistry, type BcSection } from './bcRegistry';
 import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/bcCopies';
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
@@ -50,7 +51,7 @@ import { ElemBody, ElemOptions, ValuePicker } from './CustomElems';
 import { proposalVariables, variableValues } from '@/lib/proposal/variables';
 import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
-import { CustomTitle, RichBody, RTable, RTbody, V } from './ProposalSections';
+import { CustomTitle, patchCustom, RichBody, RTable, RTbody, V } from './ProposalSections';
 import { CASE_LABEL, FourCases, type CaseBasis } from './FourCases';
 import { byCommunity, CRED_CASES, groupsByType, sensitivity, sourceRows, SOURCES, stressTests } from '@/lib/proposal/credibility';
 import { DealImpactContext, type DealImpact } from './CaseStudyElems';
@@ -106,8 +107,12 @@ const pctOf = (part: number, whole: number) => (whole > 0 ? `${Math.round((part 
 
 function Page({ crumb, no, children }: { crumb: React.ReactNode; no: number; children: React.ReactNode }) {
   const mix = useMix();
+  // The page's name from the company's default text is the standard wording of its top-right name.
+  const slot = useContext(CommentPageContext);
+  const { defaults, layout } = useProposalText();
+  const crumbName = slot && !layout.bcCustom?.[slot.id] ? pageNameOf(defaults, slot.id) : null;
   return (
-    <section className="bc-page">
+    <section className="bc-page group/page">
       <div className="bc-pad">
         <div className="bc-top">
           <Logo />
@@ -117,7 +122,7 @@ function Page({ crumb, no, children }: { crumb: React.ReactNode; no: number; chi
                 This page: {MIX_SHORT[mix.mix]}
               </span>
             )}
-            {crumb}
+            <CrumbNameContext.Provider value={crumbName}>{crumb}</CrumbNameContext.Provider>
           </span>
         </div>
         {children}
@@ -243,7 +248,7 @@ export interface BlocksEdge {
 }
 
 function Blocks({ page, children, edge }: { page: string; children: React.ReactNode; edge?: BlocksEdge }) {
-  const { editable, layout, setLayout, set, edits } = useProposalText();
+  const { editable, layout, setLayout, set, edits, defaults } = useProposalText();
   const slot = useContext(CommentPageContext);
   const comments = useComments();
   const own = Children.toArray(children).filter((c): c is ReactElement<BProps> => isValidElement(c) && c.type === B && !(c.props as BProps).off);
@@ -407,7 +412,7 @@ function Blocks({ page, children, edge }: { page: string; children: React.ReactN
           <div
             key={id}
             data-bc-blocks={page}
-            data-bc-label={c.props.label}
+            data-bc-label={blockNameOf(defaults, page, id) ?? c.props.label}
             className={`bc-block group/bcb ${c.props.wide ? 'bc-wide' : ''} ${dragId === id ? 'bc-dragging' : ''} ${over?.id === id ? `bc-drop-${over.beside ? (over.side === 'before' ? 'left' : 'right') : over.side === 'before' ? 'top' : 'bottom'}` : ''} transition-[padding] duration-200 motion-reduce:transition-none`}
             data-bc-block={id}
             style={gap ? { paddingTop: gap } : undefined}
@@ -741,6 +746,7 @@ function GapControl({ gap, label, onChange }: { gap: number; label: string; onCh
 /** "+ Add page" in the gap before a page (or after the last one): inserts a page of formatted text. */
 function AddPageZone({ at }: { at: string | null }) {
   const { editable, setLayout } = useProposalText();
+  const newPageId = useNewPageId();
   const insp = useInspector();
   // With the options panel, a page is added from its page options instead.
   if (!editable || insp.on) return null;
@@ -751,7 +757,7 @@ function AddPageZone({ at }: { at: string | null }) {
         type="button"
         className="opacity-0 group-hover/add:opacity-100 focus:opacity-100 transition-opacity rounded-full bg-white border border-teton-blue/60 text-teton-ink text-[11px] font-medium px-3 py-1 shadow-sm"
         onClick={() => {
-          const id = `bcpage-${Date.now().toString(36)}`;
+          const id = newPageId();
           setLayout((l) => {
             const pages = bcPagesOf(l);
             const i = at ? pages.indexOf(at) : -1;
@@ -880,7 +886,7 @@ const ResetIcon = () => (
  * The deal's sections, read from its pages as built (without rendering them): each page's sections lists ("Blocks")
  * and their sections. One pagers build theirs inside their own component, so they aren't offered.
  */
-function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, custom: Record<string, { title: string }>): BcRegistry {
+function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, custom: Record<string, { title: string }>, defaults: ProposalDefaults | null): BcRegistry {
   const sections = new Map<string, BcSection>();
   const blocksOf: Record<string, string[]> = {};
   const walk = (node: React.ReactNode, page: string, depth: number) => {
@@ -894,7 +900,7 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
         Children.forEach(props.children, (b) => {
           if (isValidElement(b) && b.type === B) {
             const bpr = b.props as BProps;
-            sections.set(`${bp}:${bpr.id}`, { page, blocksPage: bp, id: bpr.id, label: bpr.label, el: b as ReactElement<BProps> });
+            sections.set(`${bp}:${bpr.id}`, { page, blocksPage: bp, id: bpr.id, label: blockNameOf(defaults, bp, bpr.id) ?? bpr.label, el: b as ReactElement<BProps> });
           }
         });
         return;
@@ -916,14 +922,14 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
     }
   }
   for (const id of Object.keys(custom)) blocksOf[id] = [id];
-  return { sections, blocksOf, titleOf: (p) => (custom[p] ? custom[p].title || 'Added page' : bcPageTitle(p)) };
+  return { sections, blocksOf, titleOf: (p) => (custom[p] ? custom[p].title || 'Added page' : pageNameOf(defaults, p) ?? bcPageTitle(p)) };
 }
 
 /** Scope pages' names (community and plan), for the page controls. */
 const ScopeTitlesCtx = createContext<Record<string, string>>({});
 
 function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
-  const { editable, layout, setLayout, versionId, saveNow, state: textState } = useProposalText();
+  const { editable, layout, setLayout, versionId, saveNow, state: textState, defaults } = useProposalText();
   const mixInfo = useMix();
   // This page on its own: printed, or a PDF file (after any wording still being saved, so the file matches the screen).
   const whatIfDirty = !!useWhatIf()?.dirty;
@@ -939,7 +945,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
         saveNow();
         for (let i = 0; i < 40 && (textStateRef.current as string) !== 'saved'; i++) await new Promise((r) => setTimeout(r, 100));
       }
-      await downloadPagePdf(versionId, id, `Teton proposal - ${bcPageTitle(id)}.pdf`);
+      await downloadPagePdf(versionId, id, `Teton proposal - ${title}.pdf`);
     } catch (e) {
       setPdfError(e instanceof Error ? e.message : 'Couldn’t make the PDF');
     } finally {
@@ -948,7 +954,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
   };
   const custom = layout.bcCustom?.[id];
   const scopeTitles = useContext(ScopeTitlesCtx);
-  const title = custom ? custom.title || 'Added page' : scopeTitles[id] ?? bcPageTitle(id);
+  const title = custom ? custom.title || 'Added page' : scopeTitles[id] ?? pageNameOf(defaults, id) ?? bcPageTitle(id);
   const move = (dir: -1 | 1) => setLayout((l) => ({ ...l, bcPages: moveBcPage(bcPagesOf(l), id, dir, order) }));
   const remove = () => {
     if (custom && (custom.html.replace(/<[^>]*>/g, '').trim() || (custom.title && custom.title !== 'New page')) && !window.confirm('Delete this page and its text?')) return;
@@ -987,8 +993,9 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
   const panelMode = insp.on;
   const pageSel = panelMode && insp.sel?.tab === 'page' && insp.sel.page === id;
   const pageEl = () => document.querySelector<HTMLElement>(`[data-bc-page="${CSS.escape(id)}"]`);
+  const newPageId = useNewPageId();
   const addAfter = () => {
-    const nid = `bcpage-${Date.now().toString(36)}`;
+    const nid = newPageId();
     setLayout((l) => {
       const pages = bcPagesOf(l);
       const i = pages.indexOf(id);
@@ -1433,7 +1440,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
   const scopeData = useScopeData();
-  const { layout, editable, setLayout } = useProposalText();
+  const { layout, editable, setLayout, defaults } = useProposalText();
   const book = useBook();
   // The options comparison works from the deal as priced (not narrowed to the products shown).
   const cmpDraft = useMemo(() => (mixInfo?.original ? pricedDraft(mixInfo.original.draft) : draft), [mixInfo?.original, draft]);
@@ -5903,7 +5910,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   };
   const custom = layout.bcCustom ?? {};
   const order = bcPagesOf(layout).filter((id) => defs[id] || custom[id] || (altOf(id) && !custom[id]));
-  const registry = buildRegistry(defs, custom);
+  const registry = buildRegistry(defs, custom, defaults);
   return (
     <BcRegistryContext.Provider value={registry}>
     <ScopeTitlesCtx.Provider value={scopeTitles}>
@@ -5919,9 +5926,34 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <PageSlot key={id} id={id} index={i} order={order}>
           {custom[id] ? (
             <Page no={no} crumb={custom[id].title || 'Added page'}>
-              <h1 className="bc-h1 bc-custom-title">
-                <CustomTitle id={id} title={custom[id].title} store="bcCustom" />
+              {custom[id].header && editable ? (
+                <span className="contents">
+                  {(['eyebrow', 'lede'] as const).map((f, n) => (
+                    <ViewSwitch
+                      key={f}
+                      label={f === 'eyebrow' ? 'Eyebrow' : 'Subtext'}
+                      position={`absolute right-3 ${n ? 'top-12' : 'top-3'}`}
+                      hover="group-hover/page:opacity-100"
+                      options={[['on', 'Show'], ['off', 'Hide']] as const}
+                      value={custom[id].header![f] === null ? 'off' : 'on'}
+                      onChange={(v) => setLayout((l) => { const h = l.bcCustom?.[id]?.header; return h ? patchCustom('bcCustom', id, { header: { ...h, [f]: v === 'on' ? '' : null } })(l) : l; })}
+                    />
+                  ))}
+                </span>
+              ) : null}
+              {custom[id].header && custom[id].header!.eyebrow !== null && (editable || custom[id].header!.eyebrow) ? (
+                <p className="bc-eyebrow bc-custom-eyebrow">
+                  <CustomTitle id={id} title={custom[id].header!.eyebrow ?? ''} store="bcCustom" field="eyebrow" label="Eyebrow" />
+                </p>
+              ) : null}
+              <h1 className={custom[id].header ? 'bc-h1' : 'bc-h1 bc-custom-title'}>
+                <CustomTitle id={id} title={custom[id].title} store="bcCustom" label={custom[id].header ? 'Page heading' : 'Section heading'} />
               </h1>
+              {custom[id].header && custom[id].header!.lede !== null && (editable || custom[id].header!.lede) ? (
+                <p className="bc-lede">
+                  <CustomTitle id={id} title={custom[id].header!.lede ?? ''} store="bcCustom" field="lede" label="Add a short intro to this page (optional)" />
+                </p>
+              ) : null}
               <RichBody id={id} html={custom[id].html} store="bcCustom" className="proposal-rich bc-rich" />
               {/* Sections copied here from other pages. */}
               <Blocks page={id}>{null}</Blocks>

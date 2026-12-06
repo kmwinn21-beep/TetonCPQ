@@ -88,6 +88,7 @@ export const CAPABILITIES: Capability[] = [
   { key: 'templates.create', group: 'templates', label: 'Create templates', sub: 'From a business case, or by duplicating one', kind: 'flag', defaults: every('on'), shipped: true },
   { key: 'templates.share', group: 'templates', label: 'Share templates with everyone', kind: 'flag', defaults: every('on'), shipped: true },
   { key: 'templates.manage', group: 'templates', label: 'Edit or delete anyone’s templates', kind: 'flag', defaults: every('off'), shipped: true },
+  { key: 'templates.defaults', group: 'templates', label: 'Set default proposal text', sub: 'The starting wording of every page and section, page and section names, categories, company pages. Publish, roll back.', kind: 'flag', defaults: { ...every('off'), deal_desk: 'on', vp_sales: 'on' }, shipped: true },
   // Price book
   { key: 'pricebook.view', group: 'pricebook', label: 'See the price book', kind: 'flag', defaults: every('on'), shipped: true, fixed: true },
   { key: 'pricebook.edit', group: 'pricebook', label: 'Edit prices and items', sub: 'Add items, list and market prices, names, SKUs, details, icons', kind: 'flag', defaults: { ...every('off'), deal_desk: 'on' }, shipped: true },

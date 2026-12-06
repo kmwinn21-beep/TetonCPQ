@@ -8,6 +8,7 @@ import { sampleDraft } from '@/lib/quote/sampleDraft';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { TemplateEditor } from '@/components/templates/TemplateEditor';
+import { publishedDefaults } from '@/lib/data/proposalDefaults';
 
 export const dynamic = 'force-dynamic';
 
@@ -40,5 +41,7 @@ export default async function TemplatePage({ params, searchParams }: { params: {
     const { outputs, lines } = computeOutputs(draft, book);
     preview = { source: null, draft, outputs, lines };
   }
-  return <TemplateEditor template={template} deals={deals} preview={preview} />;
+  // Templates sit on top of the company's default text: what a template leaves alone shows the default.
+  const { defaults } = await publishedDefaults(db);
+  return <TemplateEditor template={template} deals={deals} preview={preview} defaults={defaults} />;
 }

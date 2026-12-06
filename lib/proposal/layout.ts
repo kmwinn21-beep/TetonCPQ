@@ -31,6 +31,11 @@ export interface CustomSection {
   title: string;
   /** Sanitized rich text (bold, italic, underline, lists, indents, size, color). */
   html: string;
+  /**
+   * An added page with the standard page header (a blank page): its red eyebrow above the heading and subtext below
+   * it (null: turned off; '' shows a placeholder while editing and nothing once shared).
+   */
+  header?: { eyebrow: string | null; lede: string | null };
 }
 
 export interface ProposalLayout {
@@ -275,6 +280,11 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       if (!c || typeof c.title !== 'string' || typeof c.html !== 'string') throw new Error('Bad added section');
       if (c.title.length > 200 || c.html.length > MAX_HTML) throw new Error('Added section is too long');
       out[id] = { title: c.title, html: cleanHtml(c.html) };
+      const h = c.header as Record<string, unknown> | undefined;
+      if (h && typeof h === 'object') {
+        const part = (v: unknown, max: number) => (typeof v === 'string' ? v.slice(0, max) : null);
+        out[id].header = { eyebrow: part(h.eyebrow, 200), lede: part(h.lede, 1000) };
+      }
     }
     return out;
   };
