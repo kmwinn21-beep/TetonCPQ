@@ -135,6 +135,18 @@ export interface Commercial {
   sensorCreditCustomPct?: number | null;
   /** @deprecated Older deals: on = the install credit also applied to sensors. Read into sensorCreditPct. */
   sensorCredit?: boolean;
+  /** The install credit has its own after-pilot credit: installCreditPct holds during the pilot, installCreditAfterPct
+   *  is kept once the pilot converts (the difference is billed at conversion). Off: the pilot credit is kept. */
+  installCreditSplit?: boolean;
+  installCreditAfterPct?: number;
+  installCreditAfterCustom?: boolean;
+  installCreditAfterCustomPct?: number | null;
+  /** The same for the additional-sensor credit. Its after-pilot credit can follow installation's (sensorCreditAfterSame). */
+  sensorCreditSplit?: boolean;
+  sensorCreditAfterPct?: number;
+  sensorCreditAfterSame?: boolean;
+  sensorCreditAfterCustom?: boolean;
+  sensorCreditAfterCustomPct?: number | null;
   /** Optional introductory platform rate for the first months of the service term. */
   specialRate: number | null;
   specialTermMonths: number;
@@ -311,6 +323,26 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
  */
 /** The credit on pilot sites' additional sensors: the installation credit's when it follows it, else its own. */
 export const sensorCreditPctOf = (k: Pick<Commercial, 'installCreditPct' | 'sensorCreditPct' | 'sensorCreditSame'>) => (k.sensorCreditSame ? k.installCreditPct ?? 0 : k.sensorCreditPct ?? 0);
+
+const pct01 = (v: unknown) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : 0);
+type CreditKeys = 'installCreditPct' | 'installCreditSplit' | 'installCreditAfterPct' | 'sensorCreditPct' | 'sensorCreditSame' | 'sensorCreditSplit' | 'sensorCreditAfterPct' | 'sensorCreditAfterSame';
+/**
+ * The install credit kept once the pilot converts: what's actually billed at pilot sites. The pilot credit itself,
+ * unless the deal sets a separate after-pilot credit (never more than the pilot credit).
+ */
+export const installCreditKeptOf = (k: Pick<Commercial, CreditKeys>) => {
+  const pilot = pct01(k.installCreditPct);
+  return k.installCreditSplit ? Math.min(pilot, pct01(k.installCreditAfterPct)) : pilot;
+};
+/** The additional-sensor credit kept once the pilot converts ("Same as installation" follows installation's). */
+export const sensorCreditKeptOf = (k: Pick<Commercial, CreditKeys>) => {
+  const pilot = pct01(sensorCreditPctOf(k));
+  if (!k.sensorCreditSplit) return k.sensorCreditSame ? installCreditKeptOf(k) : pilot;
+  return Math.min(pilot, k.sensorCreditAfterSame ? installCreditKeptOf(k) : pct01(k.sensorCreditAfterPct));
+};
+/** Whether either credit is smaller after the pilot converts than during it (a balance is billed at conversion). */
+export const creditSplits = (k: Pick<Commercial, CreditKeys>) =>
+  installCreditKeptOf(k) < pct01(k.installCreditPct) || sensorCreditKeptOf(k) < pct01(sensorCreditPctOf(k));
 
 export function normalizeDraft(d: QuoteDraft): QuoteDraft {
   return {

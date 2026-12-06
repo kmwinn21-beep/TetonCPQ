@@ -34,7 +34,7 @@ import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
 import { priceBook, SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import type { StoredOutputs } from '@/lib/data/quotes';
-import { extraDevicePrice, sensorCreditPctOf, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { extraDevicePrice, installCreditKeptOf, sensorCreditKeptOf, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, multiple, usd } from '@/lib/format';
 import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
@@ -5789,8 +5789,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const quoteDate = savedAt ? new Date(savedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
     // The pilot's one-time charges: say how they're credited (installation and additional sensors have their own credits).
     const pilotNote = (() => {
-      const ip = draft.commercial.installCreditPct;
-      const sp = sensorCreditPctOf(draft.commercial);
+      const ip = installCreditKeptOf(draft.commercial);
+      const sp = sensorCreditKeptOf(draft.commercial);
       const pilotSensors = pilotSites.some((x) => (Number(x.dc.additionalSensors) || 0) > 0);
       if (pilotSensors && sp !== ip && (ip > 0 || sp > 0)) return 'one-time, after pilot credits';
       return ip > 0 ? `one-time, ${Math.round(ip * 100)}% credited` : 'one-time';

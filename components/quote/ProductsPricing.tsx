@@ -10,7 +10,7 @@ import { pilotOf } from '@/lib/pricing/pilot';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
-import { monitors, scopeOf, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
+import { installCreditKeptOf, monitors, scopeOf, sensorCreditKeptOf, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonAreaOffered, dealProducts, hasImplementation, hasSensors, KITS, sensorCounts, visibleSettings, type Choices, type DealProduct, type Structure } from '@/lib/quote/products';
 import { usd } from '@/lib/format';
@@ -22,7 +22,7 @@ import { NumInput } from '@/components/form/NumInput';
 import { SegGroup } from '@/components/form/SegGroup';
 import { usePriceBookLineup } from './LineupContext';
 import { ItemIcon } from '@/components/catalog/ItemIcon';
-import { InstallCreditChoice, Seg, Switch, SwitchButton, type FieldName } from './sections';
+import { PilotCredit, Seg, Switch, SwitchButton, type FieldName } from './sections';
 
 const money = (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
 const eyebrow = 'text-[10.5px] font-semibold uppercase tracking-[.14em] text-[#8A919C]';
@@ -429,6 +429,9 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   // The additional-sensor rows open the same way: their own credit at pilot sites.
   const [sensorOpen, setSensorOpen] = useState<Record<string, boolean>>({});
   const sensorPct = sensorCreditPctOf(d.commercial);
+  // Credits kept once the pilot converts (what's billed): smaller than the pilot credits when the deal splits them.
+  const installKept = installCreditKeptOf(d.commercial);
+  const sensorKept = sensorCreditKeptOf(d.commercial);
   const cx = d.commercial.capex ?? ({} as NonNullable<QuoteDraft['commercial']['capex']>);
   const convBase = Math.max(0, Number(cx.conversionCredit) || 0);
   const convSensor = cx.sensorConversionCredit == null ? convBase : Math.max(0, Number(cx.sensorConversionCredit) || 0);
@@ -618,7 +621,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                     <div className="px-4 md:pl-[58px] pb-3 pt-1 bg-[#FCFBF8] border-b border-[#ECE8DF] space-y-2.5">
                       {l.key === 'sensor' ? (
                         <SettingRow label="Credit on pilot sites" hint="Additional sensors beyond the one per bed that installation includes">
-                          <InstallCreditChoice kind="sensor" />
+                          <PilotCredit kind="sensor" />
                         </SettingRow>
                       ) : (
                         <SettingRow label="Conversion credit" hint="Off each additional sensor at pilot sites">
@@ -634,8 +637,18 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                         return (
                           <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
                             <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price)}</b></span>
-                            <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
-                            <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * (price - off))}</b></span>
+                            {l.key === 'sensor' && sensorKept < sensorPct ? (
+                              <>
+                                <span>Pilot credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
+                                <span>Kept after converting <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * price * sensorKept)}</b></span>
+                                <span>Billed at conversion <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price * (1 - sensorKept))}</b></span>
+                              </>
+                            ) : (
+                              <>
+                                <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
+                                <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * (price - off))}</b></span>
+                              </>
+                            )}
                             <span className="sm:ml-auto">{n.pilotSensors} pilot sensors × {money(price)}</span>
                           </div>
                         );
@@ -647,7 +660,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                   <Collapse open={implOpen} id="impl-credit">
                     <div className="px-4 md:pl-[58px] pb-3 pt-1 bg-[#FCFBF8] border-b border-[#ECE8DF] space-y-2.5">
                       <SettingRow label="Credit on pilot sites" hint="Discount it; implementation is never removed">
-                        {pilot ? <InstallCreditChoice /> : <span className="text-[12.5px] text-[#6B7380]">Turn on a pilot below to credit pilot sites.</span>}
+                        {pilot ? <PilotCredit /> : <span className="text-[12.5px] text-[#6B7380]">Turn on a pilot below to credit pilot sites.</span>}
                       </SettingRow>
                       {pilot && (
                         <SettingRow label="Clawback" hint="Charged if they don’t convert">
@@ -660,8 +673,18 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       {pilot && n.pilotBeds > 0 && (
                         <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
                           <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate)}</b></span>
-                          <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
-                          <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate * (1 - k.installCreditPct))}</b></span>
+                          {installKept < k.installCreditPct ? (
+                            <>
+                              <span>Pilot credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
+                              <span>Kept after converting <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * installKept)}</b></span>
+                              <span>Billed at conversion <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate * (1 - installKept))}</b></span>
+                            </>
+                          ) : (
+                            <>
+                              <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
+                              <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate * (1 - k.installCreditPct))}</b></span>
+                            </>
+                          )}
                           <span className="sm:ml-auto">{n.pilotBeds} pilot beds × {money(k.installRate)}</span>
                         </div>
                       )}
@@ -776,10 +799,10 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   function pilotCell(l: Line): React.ReactNode {
     // Just the value: no notes under it (the subtitle-free cells match the editable ones).
     const text = (main: React.ReactNode, _sub?: React.ReactNode) => <span className="block text-[12.5px] leading-tight font-semibold tabular-nums">{main}</span>;
-    const credit = (pct: number, onOpen: (() => void) | null, sub: string, editable: boolean) => {
+    const credit = (pct: number, onOpen: (() => void) | null, sub: string, editable: boolean, kept = pct) => {
       const label = (
         <>
-          {Math.round(pct * 100)}% <small className="font-normal text-[#8A919C]">credit{k.installClawback && pct > 0 ? ' · repayable' : ''}</small>
+          {Math.round(pct * 100)}%{kept < pct ? ` → ${Math.round(kept * 100)}%` : ''} <small className="font-normal text-[#8A919C]">credit{k.installClawback && pct > 0 ? ' · repayable' : ''}</small>
         </>
       );
       return editable && onOpen && !readOnly ? (
@@ -815,9 +838,9 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       }
       case 'impl':
         if (!l.field) return text('—');
-        return credit(k.installCreditPct, () => setImplOpen((o) => !o), k.installCreditPct > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - k.installCreditPct))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable);
+        return credit(k.installCreditPct, () => setImplOpen((o) => !o), installKept > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - installKept))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable, installKept);
       case 'sensor':
-        return credit(sensorPct, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), sensorPct > 0 ? `${money(k.sensorPrice * (1 - sensorPct))} on pilot sites` : '', pinfo(SKU.sensor).editable);
+        return credit(sensorPct, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), sensorKept > 0 ? `${money(k.sensorPrice * (1 - sensorKept))} on pilot sites` : '', pinfo(SKU.sensor).editable, sensorKept);
       case 'sensorCx':
         return text(`${money(convSensor)} credit`, 'per sensor on pilot sites');
       case 'capex':
@@ -826,7 +849,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       case 'ca2':
         return text('Free', 'billing starts after the pilot');
       case 'ca1':
-        return text(`${Math.round(k.installCreditPct * 100)}% credit`, 'uses the install credit');
+        return text(`${Math.round(k.installCreditPct * 100)}%${installKept < k.installCreditPct ? ` → ${Math.round(installKept * 100)}%` : ''} credit`, 'uses the install credit');
     }
     if (l.spec) {
       const sp = l.spec;

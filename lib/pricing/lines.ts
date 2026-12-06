@@ -6,7 +6,7 @@
 import { communitySchedule } from '@/lib/model/cashflow';
 import { annualForCase } from '@/lib/model/annual';
 import type { ModelInputs } from '@/lib/model';
-import { scopeOf, sensorCreditPctOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
+import { installCreditKeptOf, scopeOf, sensorCreditKeptOf, sensorCreditPctOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
 import { pricingAdjustments } from '@/lib/quote/toModelInputs';
 import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
@@ -42,6 +42,13 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
   const removed = removedRoles(draft.lineup);
   const gone = (role: Parameters<typeof isRemoved>[1], sku?: string) => removed.size > 0 && isRemoved(removed, role, sku);
   const k = draft.commercial;
+  // The credits billed at pilot sites: what's kept once the pilot converts (the pilot credit, unless the deal sets a
+  // smaller after-pilot one). The note says what the pilot credit was when it differs.
+  const ic = installCreditKeptOf(k);
+  const sk = sensorCreditKeptOf(k);
+  const pc = (n: number) => `${Math.round(n * 100)}%`;
+  const creditNote = (kept: number, pilot: number) =>
+    `${kept < pilot ? ` after the pilot (${pc(pilot)} during it)` : ''}${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`;
   const generic = itemsOn(draft, 'subscription');
   const listPlatform = book[SKU.platform]?.list ?? 99;
   const listInstall = book[SKU.install]?.list ?? 400;
@@ -107,8 +114,8 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       if (gone(monitoring ? 'install' : 'ecallInstall')) return;
       const per = monitoring ? k.installRate * mult : ecallInstall;
       lines.push({ ...base, sku: SKU.install, description: monitoring ? `Installation & implementation${cov}` : 'E-Call installation', qty, unitList: monitoring ? listInstall * mult : per, unitNet: per, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: monitoring && k.installRate < listInstall ? 'INSTALL_DISCOUNT' : null });
-      if (s.inPilot && k.installCreditPct > 0 && per > 0 && pilotQty > 0) {
-        lines.push({ ...base, sku: SKU.install, description: `Install credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty: pilotQty, unitList: 0, unitNet: -per * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
+      if (s.inPilot && ic > 0 && per > 0 && pilotQty > 0) {
+        lines.push({ ...base, sku: SKU.install, description: `Install credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty: pilotQty, unitList: 0, unitNet: -per * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
       }
     };
     // Per resident/bed (residents sharing a room are each charged installation).
@@ -125,8 +132,8 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       // The line-up's switch for additional devices sits on the system's wall device.
       if (qty <= 0 || gone('ecallDevice', k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton)) continue;
       lines.push({ ...base, sku: devSku, description: `Additional E-Call devices (${what})`, qty, unitList: book[devSku]?.list ?? each, unitNet: each, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-      if (s.inPilot && k.installCreditPct > 0 && each > 0) {
-        lines.push({ ...base, sku: devSku, description: `Device credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty, unitList: 0, unitNet: -each * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'DEVICE_CREDIT_CLAWBACK' : 'DEVICE_CREDIT' });
+      if (s.inPilot && ic > 0 && each > 0) {
+        lines.push({ ...base, sku: devSku, description: `Device credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty, unitList: 0, unitNet: -each * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'DEVICE_CREDIT_CLAWBACK' : 'DEVICE_CREDIT' });
       }
     }
     // Adjustments (the same figures the model bills): skilled nursing rate, bundle discount, common-area sensors.
@@ -157,15 +164,15 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
         if (!gone('commonAreaMonthly')) lines.push({ ...base, sku: SKU.commonAreaMonthly, description: 'Common-area sensors', qty: a.units, unitList: book[SKU.commonAreaMonthly]?.list ?? 50, unitNet: r.postPilotFeePerBedMonth, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: null });
         if (gone('commonAreaSetup')) continue;
         lines.push({ ...base, sku: SKU.commonAreaSetup, description: 'Common-area sensor setup', qty: a.units, unitList: book[SKU.commonAreaSetup]?.list ?? 200, unitNet: setup, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-        if (s.inPilot && k.installCreditPct > 0 && setup > 0) {
-          lines.push({ ...base, sku: SKU.commonAreaSetup, description: `Common-area setup credit (${Math.round(k.installCreditPct * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty: a.units, unitList: 0, unitNet: -setup * k.installCreditPct, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
+        if (s.inPilot && ic > 0 && setup > 0) {
+          lines.push({ ...base, sku: SKU.commonAreaSetup, description: `Common-area setup credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty: a.units, unitList: 0, unitNet: -setup * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
         }
       }
     }
     if (c.additionalSensors > 0 && !gone('sensor')) {
       lines.push({ ...base, sku: SKU.sensor, description: 'Additional sensors', qty: c.additionalSensors, unitList: book[SKU.sensor]?.list ?? 300, unitNet: k.sensorPrice, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-      if (s.inPilot && sensorCreditPctOf(k) > 0 && k.sensorPrice > 0) {
-        lines.push({ ...base, sku: SKU.sensor, description: `Sensor credit (${Math.round(sensorCreditPctOf(k) * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty: c.additionalSensors, unitList: 0, unitNet: -k.sensorPrice * sensorCreditPctOf(k), billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'SENSOR_CREDIT_CLAWBACK' : 'SENSOR_CREDIT' });
+      if (s.inPilot && sk > 0 && k.sensorPrice > 0) {
+        lines.push({ ...base, sku: SKU.sensor, description: `Sensor credit (${pc(sk)})${creditNote(sk, sensorCreditPctOf(k))}`, qty: c.additionalSensors, unitList: 0, unitNet: -k.sensorPrice * sk, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'SENSOR_CREDIT_CLAWBACK' : 'SENSOR_CREDIT' });
       }
     }
     // Generic items sold with the subscription (the same figures the model bills, see genericExtras).

@@ -10,7 +10,7 @@
  */
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import type { DraftCommunity, QuoteDraft } from '@/lib/quote/draft';
-import { scopeOf } from '@/lib/quote/draft';
+import { installCreditKeptOf, scopeOf } from '@/lib/quote/draft';
 import { choicesOf } from '@/lib/quote/products';
 import type { CountBasis } from './catalog';
 import { OFFER_LOCKED, SIDES, type ItemSpec, type Side } from './lineup';
@@ -110,10 +110,11 @@ export const itemPilotPrice = (d: Pick<QuoteDraft, 'commercial'>, sku: string, s
   if (spec.pilot === 'priced') return Math.min(p, set(d.commercial.pilotPrices?.[sku]) ?? spec.pilotPrice ?? p);
   return 0;
 };
-/** A one-time item's credit on pilot sites (0–1): its own, the deal's install credit, none, or all of it (free). */
+/** A one-time item's credit on pilot sites (0–1): its own, the deal's install credit (as kept after the pilot), none,
+ *  or all of it (free). */
 export const itemPilotCredit = (d: Pick<QuoteDraft, 'commercial'>, sku: string, spec: ItemSpec) => {
   if (spec.pilot === 'waived') return 1;
   if (spec.pilot !== 'credited') return 0;
   const own = set(d.commercial.pilotCredits?.[sku]) ?? spec.pilotCredit ?? null;
-  return Math.min(1, own ?? d.commercial.installCreditPct ?? 0);
+  return Math.min(1, own ?? installCreditKeptOf(d.commercial));
 };

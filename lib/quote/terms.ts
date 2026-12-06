@@ -12,7 +12,7 @@ import { pricedDraft } from '@/lib/pricing/lineup';
 import { POLICY } from '@/lib/pricing/catalog';
 import { usd } from '@/lib/format';
 import { renderText } from '@/lib/proposal/text';
-import { sensorCreditPctOf, type QuoteDraft } from './draft';
+import { installCreditKeptOf, sensorCreditKeptOf, sensorCreditPctOf, type QuoteDraft } from './draft';
 
 export const STANDARD_TERM_IDS = ['pilot', 'service', 'credit', 'intro', 'billing'] as const;
 export type StandardTermId = (typeof STANDARD_TERM_IDS)[number];
@@ -110,18 +110,40 @@ export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ 
   if (pilot && (k.installCreditPct > 0 || sensorPct > 0)) {
     const pct = (n: number) => `${Math.round(n * 100)}%`;
     const same = sensorPct === k.installCreditPct;
-    out.push({
-      id: 'credit',
-      template:
-        k.installCreditPct > 0 && same
-          ? `Installation credit of {credit} on pilot beds and their additional sensors${repay}.`
-          : k.installCreditPct > 0 && sensorPct > 0
-            ? `Installation credit of {credit} on pilot beds and {sensorCredit} on their additional sensors${repay}.`
-            : k.installCreditPct > 0
-              ? `Installation credit of {credit} on pilot beds${repay}.`
-              : `Credit of {sensorCredit} on additional sensors at pilot sites${repay}.`,
-      vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct) },
-    });
+    // Credits kept once the pilot converts (smaller when the deal sets a separate after-pilot credit).
+    const installKept = installCreditKeptOf(k);
+    const sensorKept = pilotSensors ? sensorCreditKeptOf(k) : 0;
+    const installSplit = k.installCreditPct > 0 && installKept < k.installCreditPct;
+    const sensorSplit = sensorPct > 0 && sensorKept < sensorPct;
+    if (installSplit || sensorSplit) {
+      // "100% during the pilot; 50% is kept when it converts" / "...; it ends when the pilot converts".
+      const after = (kept: number) => (kept > 0 ? `{kept} is kept when the pilot converts` : 'none of it is kept when the pilot converts');
+      const parts: string[] = [];
+      if (k.installCreditPct > 0 && sensorPct > 0 && same && installKept === sensorKept)
+        parts.push(`Installation credit of {credit} on pilot beds and their additional sensors during the pilot; ${after(installKept).replace('{kept}', '{creditKept}')}`);
+      else {
+        if (k.installCreditPct > 0) parts.push(installSplit ? `Installation credit of {credit} on pilot beds during the pilot; ${after(installKept).replace('{kept}', '{creditKept}')}` : 'Installation credit of {credit} on pilot beds');
+        if (sensorPct > 0) parts.push(sensorSplit ? `Credit of {sensorCredit} on additional sensors at pilot sites during the pilot; ${after(sensorKept).replace('{kept}', '{sensorCreditKept}')}` : 'Credit of {sensorCredit} on additional sensors at pilot sites');
+      }
+      out.push({
+        id: 'credit',
+        template: `${parts.join('. ')}. The rest is billed with the first service-term invoice${repay}.`,
+        vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct), creditKept: pct(installKept), sensorCreditKept: pct(sensorKept) },
+      });
+    } else {
+      out.push({
+        id: 'credit',
+        template:
+          k.installCreditPct > 0 && same
+            ? `Installation credit of {credit} on pilot beds and their additional sensors${repay}.`
+            : k.installCreditPct > 0 && sensorPct > 0
+              ? `Installation credit of {credit} on pilot beds and {sensorCredit} on their additional sensors${repay}.`
+              : k.installCreditPct > 0
+                ? `Installation credit of {credit} on pilot beds${repay}.`
+                : `Credit of {sensorCredit} on additional sensors at pilot sites${repay}.`,
+        vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct) },
+      });
+    }
   }
   if (k.specialRate != null && k.specialTermMonths > 0)
     out.push({

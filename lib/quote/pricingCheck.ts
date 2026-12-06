@@ -15,7 +15,7 @@ import { subscriptionTotals } from '@/lib/model';
 import { basePackageRows, renewalsWithin, sensorRows, type CapexResult } from '@/lib/pricing/capex';
 import { COUNT_LABEL, POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { bedsByCare, sensorCreditPctOf, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
+import { bedsByCare, installCreditKeptOf, sensorCreditKeptOf, sensorCreditPctOf, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
 import { deviceNames, ecallUnits, extrasTotal, pendantScope } from './roomTypes';
 
@@ -159,8 +159,8 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
     if (anyPilot) inRows.push({ key: 'pilotRate', label: 'Pilot rate per bed / month', product: 'subscription', deal: cents(k.pilotRate), book: `${cents(POLICY.standardPilotRate)} standard`, differs: false });
     if (k.specialRate != null && k.specialTermMonths > 0) inRows.push({ key: 'intro', label: 'Introductory rate per bed / month', product: 'subscription', deal: `${cents(k.specialRate)} × ${k.specialTermMonths} mo`, book: '—', differs: false });
     price('install', 'Installation per bed', 'subscription', k.installRate, list(SKU.install));
-    if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: `${Math.round(k.installCreditPct * 100)}%`, book: '—', differs: false });
-    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: `${Math.round(sensorCreditPctOf(k) * 100)}%`, book: '—', differs: false });
+    if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: `${Math.round(k.installCreditPct * 100)}%${installCreditKeptOf(k) < k.installCreditPct ? ` → ${Math.round(installCreditKeptOf(k) * 100)}% after the pilot` : ''}`, book: '—', differs: false });
+    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: `${Math.round(sensorCreditPctOf(k) * 100)}%${sensorCreditKeptOf(k) < sensorCreditPctOf(k) ? ` → ${Math.round(sensorCreditKeptOf(k) * 100)}% after the pilot` : ''}`, book: '—', differs: false });
     price('sensor', 'Additional sensor, each', 'subscription', k.sensorPrice, list(SKU.sensor));
     if (anyFull) price('full', 'Full-facility coverage multiplier (older deals)', 'subscription', k.fullFacilityMultiplier, list(SKU.fullFacility), (n) => `${n}×`);
     const anySnf = draft.communities.some((c) => scopeOf(c, ecallOn).monitoredByCare.snf > 0);
@@ -262,7 +262,8 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
         const rateWord = l0.billing === 'monthly' ? 'rate' : 'price';
         // Credits: −(quantity × price × credit %), from the line's net (−price × credit). Only real credits: other lines
         // below zero (a discount or adjustment) show quantity × rate like any other line.
-        const pct = k.installCreditPct;
+        // The credit billed (kept after the pilot): the sensor credit on sensor lines, else the install credit.
+        const pct = l0.sku === SKU.sensor ? sensorCreditKeptOf(k) : installCreditKeptOf(k);
         const isCredit = /CREDIT/.test(l0.concessionCode ?? '');
         const formula: Piece[] =
           l0.unitNet < 0 && pct > 0 && isCredit
