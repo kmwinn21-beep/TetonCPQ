@@ -1570,6 +1570,11 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-doc[data-insp] .bc-block[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 6px; border-radius: 4px; }
 .bc-doc[data-insp] table[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: -2px; }
 .bc-doc[data-insp] .bc-page[data-insp-sel] { outline: 2px solid #3F8CEA; outline-offset: 4px; }
+/* Touch screens: the text being edited from the options panel's Text tab (touchText.ts). */
+.bc-doc [data-touch-text] { transition: background-color .2s, box-shadow .2s; }
+.bc-doc [data-touch-text][data-text-sel], .bc-doc [data-touch-text][data-text-sel] * { color: #1F2328 !important; -webkit-text-fill-color: #1F2328; }
+.bc-doc [data-touch-text][data-text-sel] { background: #FFF5A8; box-shadow: 0 0 0 2px #F2D640; border-radius: 3px; }
+@media (prefers-reduced-motion: reduce) { .bc-doc [data-touch-text] { transition: none; } }
 .bc-doc[data-insp] table[data-rtable] button[data-edit-ui]:not(.bc-imp-add):not(.bc-we-add), .bc-doc[data-insp] table[data-rtable] th span[data-edit-ui] { display: none !important; }
 .insp-hide-empty:has(.insp-slot:empty) { display: none; }
 .proposal-doc { transition: margin .3s ease-out; }
@@ -1577,7 +1582,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   html.bc-insp-open .proposal-doc { margin-left: max(16px, calc((100% - 8.5in - 360px) / 2)); margin-right: auto; }
 }
 @media (prefers-reduced-motion: reduce) { .proposal-doc { transition: none; } }
-@media print { .bc-doc [data-insp-sel] { outline: none !important; } .bc-doc .bc-block:hover { outline: none !important; } }
+@media print { .bc-doc [data-text-sel] { background: none !important; box-shadow: none !important; } .bc-doc [data-insp-sel] { outline: none !important; } .bc-doc .bc-block:hover { outline: none !important; } }
 
 /* Business case: the floating Add button and its menu (bottom right; beside the options panel when it's open). */
 .bc-addfab { right: 16px; bottom: max(16px, env(safe-area-inset-bottom)); transition: right .3s ease-out, opacity .2s; }
