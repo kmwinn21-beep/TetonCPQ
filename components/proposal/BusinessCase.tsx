@@ -413,6 +413,7 @@ function Blocks({ page, children, edge }: { page: string; children: React.ReactN
             key={id}
             data-bc-blocks={page}
             data-bc-label={blockNameOf(defaults, page, id) ?? c.props.label}
+            data-bc-label0={c.props.label}
             className={`bc-block group/bcb ${c.props.wide ? 'bc-wide' : ''} ${dragId === id ? 'bc-dragging' : ''} ${over?.id === id ? `bc-drop-${over.beside ? (over.side === 'before' ? 'left' : 'right') : over.side === 'before' ? 'top' : 'bottom'}` : ''} transition-[padding] duration-200 motion-reduce:transition-none`}
             data-bc-block={id}
             style={gap ? { paddingTop: gap } : undefined}

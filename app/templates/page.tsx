@@ -21,6 +21,7 @@ export default async function TemplatesPage({ searchParams }: { searchParams?: {
       <div role="tablist" aria-label="Templates" className="inline-flex gap-1 rounded-xl bg-[#F1EEE8] p-1 mb-5">
         {tab(!emails, '/templates', 'Business case')}
         {tab(emails, '/templates?tab=emails', 'Emails')}
+        {tab(false, '/templates/defaults', 'Default text')}
       </div>
       {emails ? (
         <>
