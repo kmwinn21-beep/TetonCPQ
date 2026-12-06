@@ -2,8 +2,9 @@
 
 /**
  * The business case's floating "+ Add" button (bottom right, while editing): it opens a list of everything that can
- * be added (one pagers, removed pages, sections, table rows and columns, figures), searchable and grouped. Adding
- * one goes to it on the page and selects it, so its options are ready in the options panel.
+ * be added here (pages after the page in view; sections, elements and text onto it), searchable and grouped. Things
+ * removed from a page or table come back from its options drawer instead. Adding one goes to it on the page and
+ * selects it, so its options are ready in the options panel.
  */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Collapse } from '@/components/form/fields';
@@ -116,13 +117,10 @@ const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip:
   { key: 'onepager', title: 'One pagers', note: 'budgetary quotes', chip: 'One pagers', icon: '$', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'page', title: 'Pages', chip: 'Pages', icon: '▤', tone: 'bg-[#EEF5FE] text-[#1F5FB5]' },
   { key: 'scope', title: 'Floor plans & scope', chip: 'Floor plans', icon: '⌗', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
-  { key: 'section', title: 'Sections', chip: 'Sections', icon: '▦', tone: 'bg-[#EEF8F1] text-[#1F6B3A]' },
   { key: 'blank', title: 'Blank elements', note: 'your own cards, tables, boxes', chip: 'Blank', icon: '▢', tone: 'bg-[#FFF4D6] text-[#8A5A00]' },
   { key: 'case', title: 'Case study', note: 'results from Teton’s published case studies', chip: 'Case study', icon: '★', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'copy', title: 'Sections from other pages', chip: 'From other pages', icon: '⧉', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
   { key: 'text', title: 'Text', chip: 'Text', icon: '•', tone: 'bg-[#EEF4FD] text-[#1F5FB5]' },
-  { key: 'row', title: 'Table rows & columns', chip: 'Rows', icon: '≡', tone: 'bg-[#F1F0FC] text-[#3F3A8A]' },
-  { key: 'figure', title: 'Figures', chip: 'Figures', icon: '#', tone: 'bg-[#FFF6DE] text-[#8A5A00]' },
 ];
 
 /** The hover preview's width, and its picture's height: a whole page, or the part of one around a section. */
@@ -165,14 +163,10 @@ function scopeAddables(info: ScopeInfo | null, plans: Array<{ id: number; commun
 }
 
 export function AddMenu({
-  bothPricing,
-  ecallOnly,
   onePagers,
   scope = null,
   preview,
 }: {
-  bothPricing: boolean;
-  ecallOnly: boolean;
   onePagers: OnePagerInfo | null;
   /** The deal's communities, for the scope pages. */
   scope?: ScopeInfo | null;
@@ -181,13 +175,13 @@ export function AddMenu({
 }) {
   const { editable, setLayout } = useProposalText();
   const insp = useInspector();
-  const own = useAddables({ bothPricing, ecallOnly, onePagers });
   const { layout } = useProposalText();
   const scopeData = useScopeData();
   const [picker, setPicker] = useState(false);
   const reg = useBcRegistry();
-  // Where "Sections from other pages" go: picked when the menu opens.
+  // The page in view when the menu opens: new pages go after it, everything else onto it.
   const [here, setHere] = useState<string | null>(null);
+  const own = useAddables({ onePagers, here });
   const copies = useMemo(() => (reg && here ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
   const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
   const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here) : []), [reg, here, layout]);
@@ -431,7 +425,7 @@ export function AddMenu({
                                   </button>
                                 )}
                                 <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
-                                  {it.opens ? 'Open ›' : it.group === 'copy' ? '+ Add here' : '+ Add'}
+                                  {it.opens ? 'Open ›' : '+ Add here'}
                                 </button>
                               </div>
                               {canPeek && (
@@ -489,7 +483,7 @@ export function AddMenu({
           setOpen(true);
         }}
         className={`bc-addfab fixed z-[36] inline-flex items-center gap-2 h-[46px] pl-3.5 pr-4 rounded-full bg-teton-ink text-white text-[14px] font-semibold shadow-[0_10px_28px_rgba(15,23,32,.28),0_2px_6px_rgba(15,23,32,.18)] hover:bg-black ${isOpen ? 'max-sm:hidden' : ''}`}
-        title="Add pages, sections, rows and figures"
+        title="Add pages after this one, or sections and elements onto it"
       >
         <span className={`w-6 h-6 rounded-full bg-white text-teton-ink grid place-items-center text-[17px] leading-none transition-transform duration-200 motion-reduce:transition-none ${isOpen ? 'rotate-45' : ''}`} aria-hidden="true">+</span>
         Add
