@@ -1,0 +1,236 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Blank page</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+  .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5;max-width:900px}
+  .lbl{margin:30px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+  .newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:10px}
+  .frame{background:#F7F5F1;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;position:relative}
+  .note{font-size:12px;color:#6B7380;line-height:1.55;margin-top:8px;max-width:960px}
+  .note b{color:#15181d}
+  .pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+  .ppur{background:#EFEAFC;color:#6E5BD0} .pgray{background:#F1EEE8;color:#5A6270}
+  .btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid #DCD6CB;background:#fff;padding:0 11px;font:600 12px Inter;color:#15181d;white-space:nowrap}
+  .btnk{display:inline-flex;align-items:center;height:34px;border-radius:10px;background:#16181D;color:#fff;border:0;padding:0 14px;font:600 12.5px Inter;white-space:nowrap}
+  .eb{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A919C}
+
+  /* proposal page (matches .bc-page) */
+  .doc{--cream:#FBF8F3;--ink:#16181D;--body:#3A3F47;--muted:#6E737B;--line:#ECE7DF;--coral:#D9553F;font-family:Figtree,Inter,sans-serif;color:var(--ink)}
+  .page{background:var(--cream);box-shadow:0 4px 18px rgba(0,0,0,.12);width:100%;max-width:640px;aspect-ratio:8.5/11;position:relative;margin:0 auto;overflow:hidden}
+  .pad{padding:30px 46px}
+  .top{display:flex;justify-content:space-between;align-items:center;gap:12px;padding-bottom:15px;border-bottom:1px solid var(--line)}
+  .logo{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:19px;letter-spacing:-.4px}
+  .logo i{width:19px;height:19px;border-radius:50%;background:var(--ink);display:inline-block;position:relative}
+  .logo i::after{content:'';position:absolute;left:5px;top:3px;width:9px;height:5px;border-radius:9px 9px 0 0;background:var(--cream)}
+  .crumb{font-size:8.5px;letter-spacing:1.8px;color:var(--muted);text-transform:uppercase}
+  .eyebrow{font-size:9px;letter-spacing:2.6px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:22px 0 8px}
+  .h1{font-size:28px;line-height:1.13;font-weight:500;letter-spacing:-.6px;margin:0}
+  .lede{font-size:11.5px;line-height:1.55;color:var(--body);margin:11px 0 0;max-width:500px}
+  .ph{color:#B4AEA4}
+  .ed{border-radius:3px;outline:1px dashed rgba(63,140,234,.55);outline-offset:3px}
+  .ed.sel{outline:2px solid #3F8CEA}
+  .empty{margin-top:22px;border:1.5px dashed #D8D1C4;border-radius:10px;padding:18px;text-align:center;color:#8A919C;font-family:Inter;font-size:11.5px}
+  .empty .opts{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+  .empty .opts span{background:#fff;border:1px solid #E2DDD3;border-radius:8px;padding:5px 9px;color:#15181d;font-weight:600;font-size:11px}
+  .foot{position:absolute;left:46px;right:46px;bottom:18px;display:flex;justify-content:space-between;font-size:8px;letter-spacing:1.8px;color:var(--muted)}
+  .callout{position:absolute;font-family:Inter;font-size:10.5px;font-weight:700;color:#6E5BD0;background:#EFEAFC;border-radius:6px;padding:2px 6px;white-space:nowrap}
+
+  /* layout grids */
+  .ws{display:grid;grid-template-columns:minmax(0,1fr) 340px;min-height:840px}
+  .cv{padding:24px;background:#EFEBE4}
+  .side{background:#fff;border-left:1px solid #ECE8DF;display:flex;flex-direction:column}
+  .side .hd{padding:14px 18px 12px;border-bottom:1px solid #F1EEE7}
+  .side .hd p{margin:0;font-size:11px;color:#8A919C} .side .hd h3{margin:3px 0 0;font-size:15px}
+  .seg{display:flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px;margin-top:10px}
+  .seg span{flex:1;text-align:center;padding:6px 8px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380}
+  .seg span.on{background:#fff;color:#15181d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .side .bd{padding:14px 18px;display:flex;flex-direction:column;gap:14px}
+  .grp{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8A919C;margin-bottom:6px}
+  .fl{display:flex;justify-content:space-between;font-size:11.5px;font-weight:600;color:#4A515C;margin-bottom:6px}
+  .fl em{font-style:normal;font-weight:500;color:#8A919C}
+  .ff{width:100%;height:36px;border:1px solid #DCD6CB;border-radius:9px;padding:0 10px;font:13px Inter;color:#15181d;background:#fff}
+  .ff.on{border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15)}
+  .hint{font-size:11.5px;color:#8A919C;line-height:1.45;margin:5px 0 0}
+  .tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px}
+  .tg small{display:block;color:#8A919C;font-size:11px}
+  .sw{display:inline-block;width:36px;height:21px;border-radius:99px;background:#2F62C8;position:relative;flex:none}
+  .sw::after{content:'';position:absolute;top:2px;left:17px;width:17px;height:17px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw.off{background:#D9D4CA} .sw.off::after{left:2px}
+
+  /* add menu */
+  .menu{width:340px;background:#fff;border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.16);padding:8px;font-size:12.5px}
+  .menu .t{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8A919C;padding:8px 8px 4px}
+  .mi{display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:9px}
+  .mi.hl{background:#F5F2FD}
+  .mi b{display:block;font-size:12.5px} .mi small{display:block;color:#8A919C;font-size:11px}
+  .thumb{width:44px;height:56px;flex:none;border-radius:4px;background:#FBF8F3;border:1px solid #E6E0D4;padding:5px;display:flex;flex-direction:column;gap:3px}
+  .thumb i{display:block;height:3px;border-radius:2px;background:#D7D0C3}
+  .thumb i.r{background:#D9553F;width:45%} .thumb i.k{background:#16181D;height:5px;width:85%} .thumb i.top{display:flex;justify-content:space-between;background:none;height:4px;border-bottom:1px solid #E6E0D4;padding-bottom:5px;margin-bottom:2px}
+  .two{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:start;padding:24px;background:#EFEBE4}
+
+  /* templates list */
+  .tws{display:grid;grid-template-columns:250px minmax(0,1fr);background:#fff}
+  .pg{background:#FBFAF7;border-right:1px solid #ECE8DF;padding:14px 10px}
+  .pg .g{margin:12px 6px 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A0A6AF;font-weight:700}
+  .pg a{display:flex;justify-content:space-between;align-items:center;padding:6px 8px;border-radius:8px;color:#4A515C;font-size:12.5px}
+  .pg a.on{background:#fff;color:#15181d;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .tbd{padding:18px 22px;display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:22px}
+
+  /* phone */
+  .phone{width:min(390px,100%);height:780px;border-radius:38px;background:#16181D;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.18)}
+  .scr{width:100%;height:100%;border-radius:28px;overflow:hidden;background:#EFEBE4;position:relative}
+  .status{height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:12px;font-weight:600;background:#16181D;color:#fff}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.14);padding:8px 16px 18px}
+  .grab{width:38px;height:4px;border-radius:99px;background:#D9D4CA;margin:0 auto 10px}
+  @media (max-width:1000px){.ws,.tbd,.two,.tws{grid-template-columns:1fr}.side{border-left:0;border-top:1px solid #ECE8DF}.menu{width:100%}}
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>Blank page <span class="pill ppur">Mock · v1</span></h1>
+  <p>A new page that looks like every other page: the logo in the upper left with the page name in the same row, a red eyebrow, a black heading and subtext. Below that is an empty area to fill with sections. Reps add one in a deal; RevOps, VP Sales and Admins can also make company pages in <b>Templates → Default text</b> that every deal can add.</p>
+</div>
+
+<!-- A -->
+<div class="lbl">A · Add → Pages → Blank page (in a deal)</div>
+<div class="frame two">
+  <div class="menu">
+    <div class="t">Pages</div>
+    <div class="mi hl newring"><span class="thumb"><i class="top"></i><i class="r"></i><i class="k"></i><i class="k" style="width:60%"></i><i></i><i style="width:80%"></i></span><div><b>Blank page <span class="new">NEW</span></b><small>Standard header: eyebrow, heading and subtext. You add the rest.</small></div></div>
+    <div class="mi"><span class="thumb"><i class="top"></i><i class="k"></i><i></i><i></i><i></i><i style="width:70%"></i></span><div><b>Page of text</b><small>Heading and formatted text (today’s “Add page”)</small></div></div>
+    <div class="t">Company pages</div>
+    <div class="mi"><span class="thumb"><i class="top"></i><i class="r"></i><i class="k"></i><i></i><i></i></span><div><b>Why Teton</b><small>Introduction · set by RevOps</small></div></div>
+    <div class="mi"><span class="thumb"><i class="top"></i><i class="r"></i><i class="k"></i><i></i><i></i></span><div><b>Security &amp; privacy</b><small>Delivery · set by RevOps</small></div></div>
+    <div class="t">Teton pages</div>
+    <div class="mi"><span class="thumb"><i class="top"></i><i class="r"></i><i class="k"></i><i></i></span><div><b>Measuring success</b><small>Hidden in this proposal</small></div></div>
+  </div>
+  <div class="note" style="margin:0">
+    <b>Blank page</b> sits first in the Add menu's Pages group, with a thumbnail of the standard header. It goes in after the selected page, or wherever the + between pages was clicked, and opens selected with its heading ready to type.<br><br>
+    <b>Company pages</b> are the blank pages RevOps built in Default text (panel C). They're added with their default wording already filled in.
+  </div>
+</div>
+
+<!-- B -->
+<div class="lbl">B · The new page, selected (desktop)</div>
+<div class="frame ws">
+  <div class="cv doc">
+    <div class="page">
+      <div class="pad">
+        <div class="top">
+          <span class="logo"><i></i>Teton</span>
+          <span class="crumb ed">Training plan</span>
+        </div>
+        <p class="eyebrow ed">Eyebrow</p>
+        <h2 class="h1 ed sel">Training your night staff</h2>
+        <p class="lede ed"><span class="ph">Add a short intro to this page (optional)</span></p>
+        <div class="empty">
+          This page is ready for content
+          <div class="opts"><span>＋ Text</span><span>＋ Two columns</span><span>＋ Stats row</span><span>＋ Table</span><span>＋ Image</span><span>＋ Callout</span><span>⧉ Copy a section from another page</span></div>
+        </div>
+      </div>
+      <div class="foot"><span>TETON.AI</span><span>07</span></div>
+      <span class="callout" style="left:10px;top:34px">Logo</span>
+      <span class="callout" style="right:10px;top:8px">Page name, same row</span>
+      <span class="callout" style="right:10px;top:84px">Red eyebrow</span>
+      <span class="callout" style="right:10px;top:114px">Black heading</span>
+      <span class="callout" style="right:10px;top:160px">Subtext</span>
+    </div>
+  </div>
+  <aside class="side">
+    <div class="hd"><p>Page 7 › Training plan</p><h3>Training plan</h3>
+      <div class="seg"><span>Text</span><span class="on">Page</span></div>
+    </div>
+    <div class="bd">
+      <div>
+        <div class="fl">Page name <em>Top right · Contents</em></div>
+        <input class="ff on" value="Training plan">
+        <p class="hint">Starts as the heading’s wording. Change it if the page needs a shorter name in the header and Contents.</p>
+      </div>
+      <div>
+        <div class="grp">Header</div>
+        <div class="tg"><span>Eyebrow<small>Red label above the heading</small></span><i class="sw"></i></div>
+        <div class="tg"><span>Subtext<small>Hidden on the page when left empty</small></span><i class="sw"></i></div>
+        <div class="tg"><span>List in Contents</span><i class="sw"></i></div>
+      </div>
+      <div>
+        <div class="grp">Display</div>
+        <div class="tg"><span>Products shown<small>Same as the proposal</small></span><span class="pill pgray">Both ▾</span></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn2">Duplicate page</span><span class="btn2">Save as company page…</span><span class="btn2" style="color:#B34A3A">Remove</span></div>
+    </div>
+  </aside>
+</div>
+<p class="note">The header uses the same styles as the built-in pages (logo, page name in the top row, coral eyebrow, 36px heading, subtext), so it matches in the app, the prospect view and the PDF. Each piece is ordinary proposal text, so it's edited in place on desktop and through the Text tab on phones. An empty eyebrow or subtext shows a grey placeholder while editing and disappears in the shared view and PDF. The empty area takes the same sections as any page, including copies from other pages. <b>Save as company page…</b> is only offered to roles with the Default text permission.</p>
+
+<!-- C -->
+<div class="lbl">C · Templates → Default text: company pages</div>
+<div class="frame tws">
+  <nav class="pg">
+    <div class="g">Introduction</div>
+    <a>Cover</a><a>Executive summary</a>
+    <a class="on">Why Teton <span class="pill ppur" style="font-size:10px;padding:0 6px">Company</span></a>
+    <a>Contents</a>
+    <div class="g">The offer</div>
+    <a>Scope</a><a>The pilot</a><a>The investment</a>
+    <div class="g">Delivery</div>
+    <a>Implementation</a><a>Security &amp; privacy <span class="pill ppur" style="font-size:10px;padding:0 6px">Company</span></a>
+    <div style="margin-top:12px" class="newring"><span class="btn2" style="width:100%;justify-content:center">＋ New blank page</span></div>
+  </nav>
+  <div class="tbd">
+    <div class="doc">
+      <div class="page">
+        <div class="pad">
+          <div class="top"><span class="logo"><i></i>Teton</span><span class="crumb">Why Teton</span></div>
+          <p class="eyebrow">Why Teton</p>
+          <h2 class="h1">Built with operators, proven across <span style="background:#E8F2FD;color:#2F74C0;border-radius:5px;padding:0 4px;font-size:22px">{Communities}</span> like yours</h2>
+          <p class="lede">Teton was designed alongside senior living teams to give night staff eyes in every room without cameras.</p>
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:20px">
+            <div style="background:#fff;border:1px solid #ECE6DA;border-radius:10px;padding:10px"><b style="font-size:18px">−38%</b><div style="font-size:10px;color:#6E737B">Falls with injury</div></div>
+            <div style="background:#fff;border:1px solid #ECE6DA;border-radius:10px;padding:10px"><b style="font-size:18px">4 min</b><div style="font-size:10px;color:#6E737B">Faster response</div></div>
+            <div style="background:#fff;border:1px solid #ECE6DA;border-radius:10px;padding:10px"><b style="font-size:18px">0</b><div style="font-size:10px;color:#6E737B">Cameras</div></div>
+          </div>
+        </div>
+        <div class="foot"><span>TETON.AI</span><span>03</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="grp">Company page</div>
+      <div class="fl">Category</div><span class="btn2" style="width:100%;justify-content:space-between">Introduction <span>▾</span></span>
+      <div class="tg" style="margin-top:10px"><span>Include in new deals<small>Otherwise reps add it from Add → Company pages</small></span><i class="sw"></i></div>
+      <div class="tg"><span>Position in new deals<small>After this page</small></span><span class="pill pgray">Executive summary ▾</span></div>
+      <div class="tg"><span>Reps can reword it<small>Off: wording locked in deals (layout too)</small></span><i class="sw"></i></div>
+      <p class="hint" style="margin-top:12px">Wording, names and sections follow the same draft → Publish flow as the rest of Default text. Deleting a company page removes it from the Add menu; deals that already have it keep their copy.</p>
+    </div>
+  </div>
+</div>
+<p class="note"><b>＋ New blank page</b> in the Default text page list makes a company page with the same standard header. It can be renamed and moved between categories in ✎ Names like any page. It can go into every new deal automatically, or wait in the Add menu under <b>Company pages</b>. Values in blue come from the deal.</p>
+
+<!-- D -->
+<div class="lbl">D · Phone</div>
+<div class="phone"><div class="scr doc">
+  <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+  <div style="padding:14px;transform-origin:top left">
+    <div class="page" style="aspect-ratio:auto;min-height:420px">
+      <div class="pad" style="padding:20px 22px">
+        <div class="top"><span class="logo" style="font-size:16px"><i style="width:16px;height:16px"></i>Teton</span><span class="crumb">Training plan</span></div>
+        <p class="eyebrow">Eyebrow</p>
+        <h2 class="h1" style="font-size:24px"><span style="background:#FFF5A8;box-shadow:0 0 0 2px #F2D640;border-radius:3px;color:#1F2328">Training your night staff</span></h2>
+        <p class="lede ph">Add a short intro to this page (optional)</p>
+        <div class="empty" style="padding:12px">＋ Add a section</div>
+      </div>
+    </div>
+  </div>
+  <div class="sheet">
+    <div class="grab"></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1;font-size:15px">Heading</b><span class="btnk" style="height:36px">Done</span></div>
+    <div style="border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15);border-radius:12px;padding:10px 12px;font-size:16px">Training your night staff|</div>
+  </div>
+</div></div>
+<p class="note">On a phone, a new blank page opens with its heading selected in the Text tab sheet, so typing doesn't zoom the page. The eyebrow and subtext are tapped and edited the same way.</p>
+
+</div></body></html>
