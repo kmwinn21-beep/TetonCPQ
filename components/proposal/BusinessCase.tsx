@@ -1665,7 +1665,10 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       return { c, i, p, types, mon: roomScope(monitoredTypes(all, c), normalizeAllowance(c.sensorAllowancePct)), pend, ca, caIds, areas };
     })
     .filter((x) => x.types.length || (x.pend.total > 0 && !normalizeRoomTypes(x.c.roomTypes).length));
-  if (scopeSites.some((x) => x.types.length)) {
+  // Scoped from floor plans (room types), or, without them, from the beds typed in: the Scope page shows the table by
+  // community then (bed counts stand in for rooms).
+  const fromPlans = scopeSites.some((x) => x.types.length);
+  if (fromPlans || scopeByCommunity(draft).rows.length > 0) {
     const all = draft.communities.filter((c) => monitors(c));
     // Rooms (one Edge unit each): residents less those sharing a room.
     const roomsTotal = sum(all.map((c) => scopeOf(c).monitored - sharedResidents(c).monitored));
@@ -1897,7 +1900,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         : []),
     ];
     // The table by community (one row each): units by care setting, beds, sensors with their make-up, Edge units, E-Call.
-    const byComm = layout.bcSiteTable === 'community';
+    const byComm = layout.bcSiteTable === 'community' || !fromPlans;
     const commCards = layout.bcSiteCommCards ?? 'condensed';
     const comm = byComm ? scopeByCommunity(draft, { roomsOnly: foldAreas }) : null;
     type CommRow = ReturnType<typeof scopeByCommunity>['rows'][number];
@@ -1978,17 +1981,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <p className="bc-eyebrow"><T k="bc.site.eyebrow" d="Scope" /></p>
         <h1 className="bc-h1">
           {scopeMode === 'mon' && caTitle ? (
-            <T k="bc.site.title.ca" d="Scoped from your floor plans: {rooms} rooms, {areas} common areas, {sensors} sensors." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title.ca' : 'bc.site.title.ca.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {areas} common areas, {sensors} sensors.' : 'The scope: {rooms} rooms, {areas} common areas, {sensors} sensors.'} v={titleVars} />
           ) : scopeMode === 'mon' ? (
-            <T k="bc.site.title" d="Scoped from your floor plans: {rooms} rooms, {sensors} sensors." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title' : 'bc.site.title.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {sensors} sensors.' : 'The scope: {rooms} rooms, {sensors} sensors.'} v={titleVars} />
           ) : scopeMode === 'both' && caTitle ? (
-            <T k="bc.site.title.both.ca" d="Scoped from your floor plans: {rooms} rooms, {areas} common areas, {sensors} sensors, {devices} {dev}." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title.both.ca' : 'bc.site.title.both.ca.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {areas} common areas, {sensors} sensors, {devices} {dev}.' : 'The scope: {rooms} rooms, {areas} common areas, {sensors} sensors, {devices} {dev}.'} v={titleVars} />
           ) : scopeMode === 'both' ? (
-            <T k="bc.site.title.both" d="Scoped from your floor plans: {rooms} rooms, {sensors} sensors, {devices} {dev}." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title.both' : 'bc.site.title.both.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {sensors} sensors, {devices} {dev}.' : 'The scope: {rooms} rooms, {sensors} sensors, {devices} {dev}.'} v={titleVars} />
           ) : ecCompare ? (
-            <T k="bc.site.title.compare" d="Scoped from your floor plans: {rooms} rooms, {devices} E-Call devices." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title.compare' : 'bc.site.title.compare.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {devices} E-Call devices.' : 'The scope: {rooms} rooms, {devices} E-Call devices.'} v={titleVars} />
           ) : (
-            <T k="bc.site.title.ecall" d="Scoped from your floor plans: {rooms} rooms, {devices} {dev}." v={titleVars} />
+            <T k={fromPlans ? 'bc.site.title.ecall' : 'bc.site.title.ecall.beds'} d={fromPlans ? 'Scoped from your floor plans: {rooms} rooms, {devices} {dev}.' : 'The scope: {rooms} rooms, {devices} {dev}.'} v={titleVars} />
           )}
         </h1>
         <p className="bc-lede">
@@ -2030,7 +2033,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       {caAll > 0 ? (
                         <T k="bc.site.sensors.ca" d="sensors: {rooms} in resident rooms (with a {pct} allowance) and {ca} in common areas" v={{ rooms: count(roomSensors), ca: count(caAll), pct: pctText }} />
                       ) : (
-                        <T k="bc.site.sensors" d="sensors: {plan} from the plan, plus a {pct} allowance for site conditions" v={{ plan: count(planTotal), pct: pctText }} />
+                        fromPlans ? <T k="bc.site.sensors" d="sensors: {plan} from the plan, plus a {pct} allowance for site conditions" v={{ plan: count(planTotal), pct: pctText }} /> : (extraTotal > 0 ? <T k="bc.site.sensors.beds" d="sensors: one for each resident, plus {extra} additional" v={{ extra: count(extraTotal) }} /> : <T k="bc.site.sensors.beds.one" d="sensors, one for each resident" />)
                       )}
                     </span>
                   </div>
@@ -2044,7 +2047,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     </Stat>
                   ) : (
                     <Stat ck="site.extra" value={count(extraTotal)}>
-                      <T k="bc.site.extra" d="additional sensors beyond the first in each room, including the allowance of {allowance}" v={{ allowance: count(allowanceTotal) }} />
+                      fromPlans ? <T k="bc.site.extra" d="additional sensors beyond the first in each room, including the allowance of {allowance}" v={{ allowance: count(allowanceTotal) }} /> : <T k="bc.site.extra.beds" d="additional sensors beyond the first in each room" />
                     </Stat>
                   )}
                 </>
@@ -2059,13 +2062,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                       {caAll > 0 ? (
                         <T k="bc.site.sensors.both.ca" d="sensors: {rooms} in resident rooms, {ca} in common areas" v={{ rooms: count(roomSensors), ca: count(caAll) }} />
                       ) : (
-                        <T k="bc.site.sensors.both" d="sensors: {plan} from the plan, plus a {pct} allowance" v={{ plan: count(planTotal), pct: pctText }} />
+                        fromPlans ? <T k="bc.site.sensors.both" d="sensors: {plan} from the plan, plus a {pct} allowance" v={{ plan: count(planTotal), pct: pctText }} /> : (extraTotal > 0 ? <T k="bc.site.sensors.both.beds" d="sensors: one for each resident, plus {extra} additional" v={{ extra: count(extraTotal) }} /> : <T k="bc.site.sensors.both.beds.one" d="sensors, one for each resident" />)
                       )}
                     </span>
                   </div>
                   <div className="bc-dark bc-dark-hot">
                     <b><CallOut k="site.devices">{count(devTotal)}</CallOut></b>
-                    <span><T k="bc.site.devices.both" d="{dev}: {plan} from the plan{areas}, plus a {pct} allowance" v={{ dev: DEV.many, plan: count(devPlan), areas: devAreas ? ` (${count(devAreas)} in common areas)` : '', pct: devPctText }} /></span>
+                    <span>{fromPlans ? <T k="bc.site.devices.both" d="{dev}: {plan} from the plan{areas}, plus a {pct} allowance" v={{ dev: DEV.many, plan: count(devPlan), areas: devAreas ? ` (${count(devAreas)} in common areas)` : '', pct: devPctText }} /> : <T k="bc.site.devices.both.beds" d="{dev} where residents call for help{areas}" v={{ dev: DEV.many, areas: devAreas ? `, ${count(devAreas)} of them in common areas` : '' }} />}</span>
                   </div>
                   <Stat ck="site.edge" value={count(edgeTotal)}>
                     <T k="bc.site.edge" d="Edge units, one in every resident room" />
@@ -2097,14 +2100,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             {editable && (
               <div className="absolute right-0 -top-1 z-[5] flex flex-wrap justify-end gap-1.5">
                 {/* With the scope cards removed there's room for full-height rows. */}
-                <ViewSwitch
+                {fromPlans && <ViewSwitch
                   field="bcSiteTable"
                   position="relative"
                   label="Table"
                   options={[['type', 'Table: By room type'], ['community', 'By community']] as const}
                   value={byComm ? 'community' : 'type'}
                   onChange={(v) => setLayout((l) => ({ ...l, bcSiteTable: v === 'community' ? 'community' : undefined }))}
-                />
+                />}
                 {byComm ? (
                   <ViewSwitch
                     field="bcSiteCommCards"
