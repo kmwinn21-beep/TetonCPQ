@@ -7,7 +7,7 @@
  */
 import { useEffect, useState } from 'react';
 import { listHeadingKey, listItemKey, listTitleKey, newItemId, updateList, MAX_ITEMS, type BcList } from '@/lib/proposal/bcLists';
-import { T, useProposalText } from './EditableText';
+import { T, TouchTextOr, useProposalText } from './EditableText';
 import { V } from './ProposalSections';
 import { ViewSwitch } from './ViewSwitch';
 
@@ -83,6 +83,7 @@ export function BulletBox({ page, box }: { page: string; box: BcList }) {
                   <li key={id} className="group/li">
                     {editable ? (
                       <>
+                        <TouchTextOr entry={{ label: 'List item', value: textOf(id), vars: {}, placeholder: 'List item', save: (next) => set(listItemKey(box.key, id), clean(next ?? '') || null) }} className="bc-ls-text">
                         <span
                           contentEditable
                           suppressContentEditableWarning
@@ -112,6 +113,7 @@ export function BulletBox({ page, box }: { page: string; box: BcList }) {
                         >
                           {textOf(id)}
                         </span>
+                        </TouchTextOr>
                         <button
                           type="button"
                           data-edit-ui

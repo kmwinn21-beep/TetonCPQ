@@ -12,6 +12,7 @@ import { MixContext } from './mixContext';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { fillTemplate, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
+import { useTouchText, type TouchText } from './touchText';
 
 type SaveState = 'saved' | 'saving' | 'error';
 
@@ -172,6 +173,21 @@ export function serialize(el: HTMLElement): string {
   return out;
 }
 
+/** Text edited from the panel on touch screens: tappable (no long-press selecting), placeholder when empty. */
+export const TOUCH_TEXT =
+  'proposal-touch rounded-sm select-none [-webkit-touch-callout:none] empty:inline-block empty:min-w-[3rem] empty:before:content-[attr(data-placeholder)] empty:before:text-teton-light-gray print:empty:before:content-none';
+
+/** On touch screens, plain text edited from the options panel (touchText.ts); elsewhere, `children` (the in-place editor). */
+export function TouchTextOr({ entry, className, children }: { entry: TouchText; className?: string; children: React.ReactNode }) {
+  const id = useTouchText(entry);
+  if (!id) return <>{children}</>;
+  return (
+    <span data-touch-text={id} data-placeholder={entry.placeholder} className={`${TOUCH_TEXT} ${className ?? ''}`}>
+      {renderText(entry.value, entry.vars)}
+    </span>
+  );
+}
+
 /**
  * Editable text. `d` is the default wording; `v` holds the values for its
  * {tokens}. Without a provider (or when not editable) it renders plain text.
@@ -191,9 +207,17 @@ export function T({ k: k0, d, v, placeholder = 'Add text', mix: perMix = false }
   const base = scope ? edits[k] ?? d : d;
   const template = edits[own] ?? base;
   const vars = { ...deal, ...(v ?? {}) };
+  // Touch screens: edited from the options panel's Text tab, not in place (see touchText.ts).
+  const touchId = useTouchText({ label: 'Text', value: template, base, vars, placeholder, save: (next) => set(own, next == null || next === base ? null : next) });
   if (!editable) return <>{renderText(template, vars)}</>;
 
   const segments = fillTemplate(template, vars);
+  if (touchId)
+    return (
+      <span data-touch-text={touchId} data-edit-key={own} data-placeholder={placeholder} className={TOUCH_TEXT}>
+        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} className="proposal-value rounded-sm">{s.value}</span> : s.text))}
+      </span>
+    );
   // Reworded here: a small ↺ beside it (on hover or focus) puts back the standard wording.
   const edited = edits[own] != null;
   const text = (

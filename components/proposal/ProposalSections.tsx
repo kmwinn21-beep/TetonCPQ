@@ -13,7 +13,8 @@ import { renderText } from '@/lib/proposal/text';
 import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
 import { OP_MODES, onePagerId, type OnePagerInfo } from '@/lib/proposal/onePager';
 import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
-import { T, useKeyScope, useProposalText } from './EditableText';
+import { T, TOUCH_TEXT, useKeyScope, useProposalText } from './EditableText';
+import { useTouchText } from './touchText';
 import { scoped, scopedTable } from '@/lib/proposal/bcCopies';
 import { useFigure } from './WhatIf';
 
@@ -605,7 +606,15 @@ export function RichBody({ id, html, store = 'custom', className: cls }: { id: s
 /** Plain editable heading for an added section. */
 export function CustomTitle({ id, title, store = 'custom' }: { id: string; title: string; store?: CustomStore }) {
   const { editable, setLayout } = useProposalText();
+  // Touch screens: edited from the options panel's Text tab (touchText.ts).
+  const touchId = useTouchText({ label: 'Section heading', value: title, vars: {}, placeholder: 'Section heading', save: (next) => setLayout(patchCustom(store, id, { title: next ?? '' })) });
   if (!editable) return <>{title}</>;
+  if (touchId)
+    return (
+      <span data-touch-text={touchId} data-placeholder="Section heading" className={TOUCH_TEXT}>
+        {title}
+      </span>
+    );
   return (
     <span
       contentEditable

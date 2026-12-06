@@ -3,7 +3,7 @@
 /** Shared state for the business case's options panel (Inspector.tsx), kept apart so any component can read it. */
 import { createContext, useContext } from 'react';
 
-export type InspTab = 'table' | 'section' | 'page' | 'removed';
+export type InspTab = 'text' | 'table' | 'section' | 'page' | 'removed';
 export interface InspSel {
   tab: InspTab;
   /** The page slot (data-bc-page) and its title. */
@@ -16,6 +16,8 @@ export interface InspSel {
   /** The table (data-rtable) and its name. */
   table: string | null;
   tableName: string | null;
+  /** Touch screens: the text tapped (its data-touch-text id; touchText.ts), edited in the Text tab. */
+  text?: string | null;
 }
 
 interface Ctx {

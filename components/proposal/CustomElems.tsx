@@ -7,7 +7,8 @@
  */
 import { useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { DealVarsContext, serialize, useProposalText } from './EditableText';
+import { DealVarsContext, serialize, TOUCH_TEXT, useProposalText } from './EditableText';
+import { useTouchText } from './touchText';
 import { CaseStudyOptions, ImpactBody, ResultsBody, StatsBody } from './CaseStudyElems';
 import { InPanelCtx, InspRow, InspSeg, InspToggle, inspBtn, inspIconBtn } from './Inspector';
 import { fillTemplate, renderText, tidy } from '@/lib/proposal/text';
@@ -42,8 +43,16 @@ export function ElemText({ value, onSave, placeholder = 'Add text', className }:
   const vars = useContext(DealVarsContext);
   const [rev, setRev] = useState(0);
   const text = value ?? '';
+  // Touch screens: edited from the options panel's Text tab (touchText.ts).
+  const touchId = useTouchText({ label: placeholder === 'Add text' ? 'Text' : placeholder.replace(/ \(optional\)$/, ''), value: text, vars, placeholder, save: (next) => onSave(next ?? '') });
   if (!editable) return text ? <span className={className}>{renderText(text, vars)}</span> : null;
   const segments = fillTemplate(text, vars);
+  if (touchId)
+    return (
+      <span data-touch-text={touchId} data-placeholder={placeholder} className={`${TOUCH_TEXT} bc-x-text ${className ?? ''}`}>
+        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} className="proposal-value rounded-sm">{s.value}</span> : s.text))}
+      </span>
+    );
   return (
     <span
       key={`${rev}:${text}`}
