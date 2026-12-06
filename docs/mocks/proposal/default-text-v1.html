@@ -1,0 +1,426 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Default proposal text</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+  .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5;max-width:880px}
+  .lbl{margin:30px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+  .newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:10px}
+  .frame{background:#F7F5F1;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;position:relative}
+  .note{font-size:12px;color:#6B7380;line-height:1.55;margin-top:8px;max-width:960px}
+  .note b{color:#15181d}
+  .eb{font-size:10.5px;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#8A919C}
+  .pill{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:600;white-space:nowrap}
+  .pblue{background:#E8F2FD;color:#2F74C0} .ppur{background:#EFEAFC;color:#6E5BD0} .pgray{background:#F1EEE8;color:#5A6270} .pgreen{background:#E3F4EA;color:#23804B} .pamb{background:#FFF3D9;color:#9A6B12}
+  .btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid #DCD6CB;background:#fff;padding:0 11px;font:600 12px Inter;color:#15181d;white-space:nowrap}
+  .btnk{display:inline-flex;align-items:center;height:34px;border-radius:10px;background:#16181D;color:#fff;border:0;padding:0 14px;font:600 12.5px Inter;white-space:nowrap}
+  .tok{display:inline;border-radius:5px;background:#E8F2FD;color:#2F74C0;font-weight:600;padding:0 4px}
+  .seg{display:inline-flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px}
+  .seg span{padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380;white-space:nowrap}
+  .seg span.on{background:#16181D;color:#fff}
+  .seg.light span.on{background:#fff;color:#15181d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+  /* app chrome */
+  .app{display:grid;grid-template-columns:56px minmax(0,1fr)}
+  .rail{background:#16181D;min-height:100%;display:flex;flex-direction:column;align-items:center;gap:14px;padding-top:16px}
+  .rail i{width:22px;height:22px;border-radius:6px;background:#2C2F36;display:block}
+  .rail i.on{background:#F2F0EB}
+  .main{padding:22px 24px 0}
+  .main h2{margin:0 0 4px;font-size:20px}
+  .main .sub{margin:0 0 14px;color:#6B7380;font-size:12.5px}
+
+  /* default text workspace */
+  .ws{display:grid;grid-template-columns:236px minmax(0,1fr) 380px;border-top:1px solid #ECE8DF;margin:0 -24px;min-height:760px;background:#fff}
+  .pg{border-right:1px solid #ECE8DF;background:#FBFAF7;padding:14px 10px;overflow:hidden}
+  .pg .srch{display:flex;align-items:center;gap:6px;height:32px;border:1px solid #E2DDD3;border-radius:9px;background:#fff;padding:0 10px;color:#A0A6AF;font-size:12px;margin-bottom:10px}
+  .pg .grp{margin:12px 6px 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A0A6AF;font-weight:700}
+  .pg a{display:flex;justify-content:space-between;align-items:center;gap:6px;padding:6px 8px;border-radius:8px;color:#4A515C;text-decoration:none;font-size:12.5px}
+  .pg a.on{background:#fff;color:#15181d;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .pg a .c{font-size:10.5px;font-weight:700;color:#6E5BD0;background:#EFEAFC;border-radius:99px;padding:0 6px}
+  .pg .kids{margin:2px 0 6px 12px;border-left:1px solid #E6E1D7;padding-left:6px}
+  .pg .kids a{font-size:12px;padding:4px 8px}
+  .pg .kids a.on{background:#FFF8CC;box-shadow:none}
+
+  .cv{padding:16px 22px 26px;background:#EFEBE4;overflow:hidden}
+  .cvbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+  .cvbar .sp{flex:1}
+  .cvbar small{color:#6B7380;font-size:11.5px}
+  .paper{background:#FBF8F3;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:40px 46px;max-width:640px;margin:0 auto;font-size:12.5px;line-height:1.6;color:#2B2F36}
+  .paper .kick{font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:#C2684F;font-weight:700}
+  .paper h3{font-size:26px;line-height:1.15;margin:8px 0 14px;font-weight:700;color:#15181d}
+  .paper h4{font-size:13.5px;margin:20px 0 6px;color:#15181d}
+  .paper p{margin:0 0 10px}
+  .ed{border-radius:3px;outline:1px dashed transparent;outline-offset:2px;cursor:pointer}
+  .ed:hover{outline-color:#3F8CEA}
+  .ed.mark{box-shadow:inset 3px 0 0 #A99CE6;padding-left:6px;margin-left:-6px}
+  .ed.sel{background:#FFF5A8;box-shadow:0 0 0 2px #F2D640}
+  .paper .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}
+  .paper .stats div{background:#fff;border:1px solid #ECE6DA;border-radius:10px;padding:10px 12px}
+  .paper .stats b{display:block;font-size:18px;color:#15181d}
+  .paper .stats span{font-size:11px;color:#6B7380}
+  .legend{display:flex;gap:14px;justify-content:center;margin-top:12px;font-size:11px;color:#6B7380;flex-wrap:wrap}
+  .legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+
+  .side{border-left:1px solid #ECE8DF;display:flex;flex-direction:column}
+  .side .hd{padding:14px 18px 12px;border-bottom:1px solid #F1EEE7}
+  .side .hd p{margin:0;font-size:11px;color:#8A919C}
+  .side .hd h3{margin:3px 0 0;font-size:16px}
+  .side .bd{padding:14px 18px;display:flex;flex-direction:column;gap:14px;flex:1}
+  .fl{display:flex;justify-content:space-between;align-items:baseline;font-size:11.5px;font-weight:600;color:#4A515C;margin-bottom:6px}
+  .fl em{font-style:normal;font-weight:500;color:#8A919C}
+  .box{border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15);border-radius:11px;padding:10px 12px;font-size:13.5px;line-height:1.55;background:#fff}
+  .box.ro{border:1px solid #E2DDD3;box-shadow:none;background:#FBFAF7;color:#5A6270;font-size:12.5px}
+  .tools{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+  .menu{border:1px solid #E2DDD3;border-radius:11px;box-shadow:0 10px 30px rgba(0,0,0,.12);background:#fff;padding:6px;margin-top:6px}
+  .menu .q{height:30px;border-radius:8px;background:#F6F4F0;display:flex;align-items:center;padding:0 9px;color:#8A919C;font-size:12px;margin-bottom:4px}
+  .menu div.it{display:flex;justify-content:space-between;padding:6px 8px;border-radius:7px;font-size:12px}
+  .menu div.it:nth-child(3){background:#F1F6FD}
+  .menu div.it span{color:#8A919C}
+  .hint{font-size:11.5px;color:#8A919C;line-height:1.45}
+  .diff{border:1px solid #ECE8DF;border-radius:11px;padding:10px 12px;font-size:12px;line-height:1.55;color:#5A6270;background:#FBFAF7}
+  .diff del{color:#B34A3A;background:#FBE9E5;text-decoration:line-through}
+  .diff ins{color:#23804B;background:#E3F4EA;text-decoration:none}
+  .who{display:flex;align-items:center;gap:8px;font-size:11.5px;color:#6B7380}
+  .av{width:24px;height:24px;border-radius:7px;background:#E0F3F2;color:#23847E;display:grid;place-items:center;font-size:9.5px;font-weight:700;flex:none}
+  .side .ft{border-top:1px solid #ECE8DF;padding:12px 18px;display:flex;align-items:center;gap:8px}
+  .side .ft .sp{flex:1}
+
+  /* modal */
+  .scrim{position:relative;background:rgba(22,24,29,.35);padding:40px 16px;display:grid;place-items:center}
+  .modal{width:min(520px,100%);background:#fff;border-radius:16px;box-shadow:0 20px 60px rgba(0,0,0,.25);overflow:hidden}
+  .modal .hd{padding:18px 20px 6px} .modal .hd h3{margin:0;font-size:17px} .modal .hd p{margin:4px 0 0;color:#6B7380;font-size:12.5px;line-height:1.5}
+  .modal .bd{padding:12px 20px;display:flex;flex-direction:column;gap:10px}
+  .imp{border:1px solid #ECE8DF;border-radius:12px;overflow:hidden}
+  .imp div{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border-bottom:1px solid #F1EEE7;font-size:12.5px;line-height:1.45}
+  .imp div:last-child{border-bottom:0}
+  .imp b{display:block}
+  .imp span{color:#6B7380;font-size:11.5px}
+  .dot{width:8px;height:8px;border-radius:99px;margin-top:5px;flex:none}
+  .modal .ft{padding:12px 20px 16px;display:flex;justify-content:flex-end;gap:8px}
+  textarea.f{width:100%;border:1px solid #DCD6CB;border-radius:9px;padding:8px 10px;font:12.5px Inter;min-height:60px;resize:none}
+  .chk{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.45}
+  .chk i{width:16px;height:16px;border-radius:5px;border:1.5px solid #B9B2A6;flex:none;margin-top:1px}
+  .chk i.on{background:#16181D;border-color:#16181D}
+
+  /* permissions */
+  .perm{background:#fff;overflow-x:auto}
+  .perm table{width:100%;border-collapse:collapse;font-size:12.5px}
+  .perm th{font-size:11px;color:#6B7380;font-weight:600;text-align:center;padding:10px 8px;border-bottom:1px solid #ECE8DF}
+  .perm th:first-child{text-align:left;padding-left:20px}
+  .perm td{padding:10px 8px;border-bottom:1px solid #F1EEE7;text-align:center}
+  .perm td:first-child{text-align:left;padding-left:20px}
+  .perm td small{display:block;color:#8A919C;font-size:11.5px;margin-top:1px}
+  .perm tr.grp td{background:#FBFAF7;font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;font-weight:800;color:#8A919C;padding-top:8px;padding-bottom:8px}
+  .perm tr.hl td{background:#FAF8FE}
+  .sw{display:inline-block;width:36px;height:21px;border-radius:99px;background:#2F62C8;position:relative;vertical-align:middle}
+  .sw::after{content:'';position:absolute;top:2px;left:17px;width:17px;height:17px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)}
+  .sw.off{background:#D9D4CA} .sw.off::after{left:2px}
+  .sw.lock{opacity:.45}
+
+  /* deal-side */
+  .twoup{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .card{background:#fff;border:1px solid #ECE8DF;border-radius:14px;padding:16px}
+  .ro-banner{display:flex;gap:10px;align-items:center;background:#F6F4F0;border:1px solid #ECE8DF;border-radius:11px;padding:10px 12px;font-size:12px;color:#5A6270;line-height:1.45}
+
+  /* phone */
+  .phones{display:flex;gap:24px;flex-wrap:wrap}
+  .phone{width:min(390px,100%);height:800px;border-radius:38px;background:#16181D;padding:12px;box-shadow:0 10px 30px rgba(0,0,0,.18);flex:none}
+  .scr{width:100%;height:100%;border-radius:28px;overflow:hidden;background:#F7F5F1;position:relative;display:flex;flex-direction:column}
+  .status{height:40px;display:flex;justify-content:space-between;align-items:center;padding:0 24px;font-size:12px;font-weight:600;background:#F7F5F1}
+  .pbar{display:flex;align-items:center;gap:8px;padding:6px 16px 10px}
+  .pbar b{font-size:16px;flex:1}
+  .plist{padding:0 16px;display:flex;flex-direction:column;gap:8px;overflow:hidden}
+  .prow{background:#fff;border:1px solid #ECE8DF;border-radius:12px;padding:11px 12px}
+  .prow .t{display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:600}
+  .prow p{margin:5px 0 0;font-size:12px;color:#5A6270;line-height:1.45;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .prow.sel{border-color:#F2D640;box-shadow:0 0 0 2px #FFF5A8}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.14);padding:8px 16px 18px}
+  .grab{width:38px;height:4px;border-radius:99px;background:#D9D4CA;margin:0 auto 10px}
+  .pbox{border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15);border-radius:12px;padding:10px 12px;font-size:16px;line-height:1.45}
+  .nm{display:grid;grid-template-columns:300px minmax(0,1fr);background:#fff}
+  .nm .pg{border-right:1px solid #ECE8DF}
+  .nmrow{display:flex;align-items:center;gap:6px;padding:5px 6px;border-radius:8px;font-size:12.5px;color:#4A515C}
+  .nmrow .h{color:#C4BEB3;cursor:grab;font-size:12px;width:12px;text-align:center}
+  .nmrow .ic{margin-left:auto;color:#A0A6AF;font-size:12px}
+  .nmrow.cat{margin-top:12px;font-size:10.5px;letter-spacing:.1em;text-transform:uppercase;font-weight:800;color:#8A919C}
+  .nmrow input{flex:1;min-width:0;height:28px;border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15);border-radius:7px;padding:0 8px;font:600 12.5px Inter;color:#15181d}
+  .nmrow.cat input{font:800 10.5px Inter;letter-spacing:.1em;text-transform:uppercase}
+  .nmrow.drag{background:#fff;box-shadow:0 6px 18px rgba(0,0,0,.14);transform:rotate(-1deg)}
+  .nmrow.gap{height:30px;border:1.5px dashed #C9C2F0;background:#FAF8FE}
+  .nmrow.kid{margin-left:18px;font-size:12px}
+  .nmd{padding:18px 22px;display:flex;flex-direction:column;gap:14px}
+  .ff{width:100%;height:36px;border:1px solid #DCD6CB;border-radius:9px;padding:0 10px;font:13px Inter;color:#15181d;background:#fff}
+  .ff.on{border:1.5px solid #3F8CEA;box-shadow:0 0 0 3px rgba(63,140,234,.15)}
+  .where{display:flex;flex-wrap:wrap;gap:6px}
+  @media (max-width:1100px){.nm{grid-template-columns:1fr}.ws{grid-template-columns:200px minmax(0,1fr)}.ws .side{grid-column:1/-1;border-left:0;border-top:1px solid #ECE8DF}.twoup{grid-template-columns:1fr}}
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+  <h1>Default proposal text <span class="pill ppur">Mock · v1</span></h1>
+  <p>A <b>Default text</b> tab in Templates where RevOps, VP Sales and Admins set the standard wording for every page and section a proposal can show. New deals start with it, and a rep's <b>Reset to default</b> goes back to it. They can also rename categories, pages and elements. Who can change any of this is a new row in the permission matrix.</p>
+</div>
+
+<!-- ============ A ============ -->
+<div class="lbl">A · Templates → Default text (RevOps, desktop)</div>
+<div class="frame">
+  <div class="app">
+    <div class="rail"><i></i><i></i><i></i><i class="on"></i><i></i><i></i></div>
+    <div class="main">
+      <h2>Templates</h2>
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap">
+        <div class="seg"><span>Business case</span><span class="on newring">Default text <span class="new" style="background:#fff">NEW</span></span><span>Emails</span></div>
+        <span class="sub" style="margin:0">The wording every new proposal starts with. Reps can still reword any of it in their own deal.</span>
+      </div>
+      <div class="ws">
+        <!-- page list -->
+        <nav class="pg">
+          <div style="display:flex;gap:6px;margin-bottom:8px"><div class="srch" style="flex:1;margin:0">⌕ Search all wording</div><span class="btn2 newring" title="Rename and reorder categories and pages">✎ Names</span></div>
+          <div class="grp">Opening</div>
+          <a>Cover <span class="c">1</span></a>
+          <a class="on">Executive summary <span class="c">3</span></a>
+          <div class="kids">
+            <a>Heading</a>
+            <a class="on">Opening paragraph</a>
+            <a>Why now</a>
+            <a>Key figures captions</a>
+            <a>Closing line</a>
+          </div>
+          <a>Contents</a>
+          <div class="grp">The offer</div>
+          <a>Scope</a>
+          <a>The pilot <span class="c">2</span></a>
+          <a>The investment</a>
+          <a>What the program returns</a>
+          <a>Measuring success</a>
+          <a>What if</a>
+          <a>Staff &amp; resident impact</a>
+          <div class="grp">Delivery</div>
+          <a>What to expect</a>
+          <a>Implementation <span class="c">1</span></a>
+          <a>Your team</a>
+          <a>Role descriptions</a>
+          <a>Terms</a>
+          <a>Assumptions</a>
+          <div class="grp">One pagers &amp; options</div>
+          <a>Pricing one pager</a>
+          <a>Options comparison</a>
+        </nav>
+
+        <!-- canvas -->
+        <div class="cv">
+          <div class="cvbar">
+            <span class="eb">Preview with</span>
+            <span class="btn2">Sample deal · Northwind Senior Living ▾</span>
+            <div class="seg light" title="Some wording has a version per product mix"><span class="on">Both products</span><span>Monitoring only</span><span>E-Call only</span></div>
+            <span class="sp"></span>
+            <small>Click any text to set its default</small>
+          </div>
+          <div class="paper">
+            <div class="kick">Executive summary</div>
+            <h3 class="ed">A safer night, every night, across <span class="tok">3 communities</span></h3>
+            <p class="ed sel">Northwind Senior Living cares for <span class="tok">214 residents</span> across <span class="tok">3 communities</span>. Teton’s ambient monitoring gives your night staff eyes in every room without cameras, so falls are caught in seconds and rounds go where they’re needed.</p>
+            <div class="stats">
+              <div><b>$1.2M</b><span class="ed mark">Four-year net return</span></div>
+              <div><b>11 mo</b><span class="ed">Payback</span></div>
+              <div><b>−38%</b><span class="ed">Falls with injury</span></div>
+            </div>
+            <h4 class="ed">Why now</h4>
+            <p class="ed mark">Staffing is the constraint every operator names first. The pilot at <span class="tok">Northwind Oaks</span> proves the program on one floor in <span class="tok">90 days</span>, with success measures agreed before go-live.</p>
+            <p class="ed">We’ll walk your team through the numbers and the plan, and answer anything this document leaves open.</p>
+          </div>
+          <div class="legend">
+            <span><i style="background:#FFF5A8;box-shadow:0 0 0 1.5px #F2D640"></i>Editing</span>
+            <span><i style="background:#A99CE6"></i>Changed from Teton’s standard</span>
+            <span><i style="background:#E8F2FD"></i>Value from the deal</span>
+          </div>
+        </div>
+
+        <!-- editor -->
+        <aside class="side">
+          <div class="hd">
+            <p>Executive summary › Opening paragraph</p>
+            <h3>Opening paragraph</h3>
+          </div>
+          <div class="bd">
+            <div class="newring" style="padding:10px;margin:-4px">
+              <div class="fl">Element name <em><span class="new" style="margin:0">NEW</span></em></div>
+              <input class="ff" value="Opening paragraph">
+              <p class="hint" style="margin:5px 0 0">What reps see in the options panel and the Add menu. Not shown to prospects.</p>
+            </div>
+            <div>
+              <div class="fl">Default wording <em>Both products</em></div>
+              <div class="box"><span class="tok">{Prospect}</span> cares for <span class="tok">{Residents}</span> across <span class="tok">{Communities}</span>. Teton’s ambient monitoring gives your night staff eyes in every room without cameras, so falls are caught in seconds and rounds go where they’re needed.|</div>
+              <div class="tools">
+                <span class="btn2">＋ Insert value</span>
+                <span class="btn2">Copy to other mixes</span>
+              </div>
+              <div class="menu">
+                <div class="q">⌕ residents</div>
+                <div class="it">Residents <span>Inputs · 214</span></div>
+                <div class="it">Residents per community <span>Inputs · 71</span></div>
+                <div class="it">Beds <span>Quantities · 236</span></div>
+              </div>
+              <p class="hint" style="margin:6px 0 0">Blue values fill in from each deal. Same list as the rep’s Insert value.</p>
+            </div>
+            <div>
+              <div class="fl">Compared with Teton’s standard <em>Reset to standard</em></div>
+              <div class="diff">{Prospect} <del>has</del> <ins>cares for</ins> {Residents} across {Communities}. Teton’s ambient monitoring gives your night staff eyes in every room<ins> without cameras</ins>, so falls are caught in seconds<del> and</del><ins>, and</ins> rounds go where they’re needed.</div>
+            </div>
+            <div>
+              <div class="fl">Also on this page</div>
+              <div class="who"><span class="pill pgray">Hidden by default</span> Why now <span class="pill pgreen" style="margin-left:auto">Show by default ▾</span></div>
+            </div>
+            <div class="who" style="margin-top:auto"><span class="av">JM</span> Last published by Jordan M. (RevOps) · Nov 18 · “Shorter opener for SNF deals”</div>
+          </div>
+          <div class="ft">
+            <span class="pill pamb">3 unpublished changes</span>
+            <span class="sp"></span>
+            <span class="btn2">Discard</span>
+            <span class="btnk">Publish…</span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+<p class="note"><b>How it works.</b> The page list covers every built-in page and its sections, including optional pages that are hidden by default. Clicking text in the preview opens it in the editor, the same way text is selected in a proposal. Wording that already has a version per product mix (Both / Monitoring only / E-Call only) gets the mix switch, and <b>Copy to other mixes</b> fills in the other versions. Edits stay as a draft until <b>Publish</b>. Purple marks show where the wording differs from what ships with the app, and <b>Reset to standard</b> puts that wording back.</p>
+
+<!-- ============ A2 ============ -->
+<div class="lbl">A2 · ✎ Names: rename categories, pages and elements <span class="new">NEW</span></div>
+<div class="frame nm">
+  <nav class="pg" style="background:#FBFAF7">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:6px"><b style="flex:1;font-size:13px">Names &amp; categories</b><span class="btn2">Done</span></div>
+    <div class="nmrow cat"><span class="h">⋮⋮</span><input value="Introduction"><span class="ic">⌫</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>Cover<span class="ic">✎</span></div>
+    <div class="nmrow" style="background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.06);color:#15181d;font-weight:600"><span class="h">⋮⋮</span>Executive summary<span class="ic">✎</span></div>
+    <div class="nmrow kid"><span class="h">⋮⋮</span>Heading<span class="ic">✎</span></div>
+    <div class="nmrow kid"><span class="h">⋮⋮</span><input value="Opening paragraph"></div>
+    <div class="nmrow kid"><span class="h">⋮⋮</span>Why now<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>Contents<span class="ic">✎</span></div>
+    <div class="nmrow cat"><span class="h">⋮⋮</span>The offer<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>Scope<span class="ic">✎</span></div>
+    <div class="nmrow gap"></div>
+    <div class="nmrow drag"><span class="h">⋮⋮</span>The pilot<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>The investment<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>What the program returns<span class="ic">✎</span></div>
+    <div class="nmrow cat"><span class="h">⋮⋮</span>Delivery<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>What to expect<span class="ic">✎</span></div>
+    <div class="nmrow"><span class="h">⋮⋮</span>Implementation<span class="ic">✎</span></div>
+    <div style="margin-top:10px"><span class="btn2">＋ New category</span></div>
+  </nav>
+  <div class="nmd">
+    <div><div class="eb">Page</div><h3 style="margin:3px 0 0;font-size:17px">Executive summary</h3></div>
+    <div>
+      <div class="fl">Page name <em>Shown to prospects</em></div>
+      <input class="ff on" value="Executive summary">
+      <p class="hint" style="margin:5px 0 0">Used as the page's eyebrow, in Contents, in the prospect's page list and in PDF bookmarks.</p>
+      <div class="where" style="margin-top:7px"><span class="pill pgray">Page eyebrow</span><span class="pill pgray">Contents</span><span class="pill pgray">Prospect page list</span><span class="pill pgray">Add page menu</span></div>
+    </div>
+    <div>
+      <div class="fl">Short name <em>Optional</em></div>
+      <input class="ff" value="Summary">
+      <p class="hint" style="margin:5px 0 0">For tight spots: the phone page list and the options panel breadcrumb.</p>
+    </div>
+    <div>
+      <div class="fl">Category</div>
+      <span class="btn2" style="width:100%;justify-content:space-between">Introduction <span>▾</span></span>
+      <p class="hint" style="margin:5px 0 0">Categories group pages here and in the Add page menu. Prospects don't see them.</p>
+    </div>
+    <div class="diff"><b style="color:#15181d">Teton’s standard:</b> Executive summary · Opening. <u>Reset names</u></div>
+    <div class="ro-banner">ⓘ <span>Deals keep any page names a rep changed. Pages with the default name show the new one in their next version, the same as default wording.</span></div>
+  </div>
+</div>
+<p class="note"><b>✎ Names</b> switches the page list into rename mode. Click a category, page or element to rename it in place, drag ⋮⋮ to reorder, or drag a page into another category. <b>New category</b> adds one, and deleting a category moves its pages to the one above. <b>Page names</b> are what prospects see. <b>Element names</b> and <b>categories</b> are internal and only change what reps see in the options panel, the Add menu and this list. Renames are part of the same draft and go out with <b>Publish</b>, and Reset names puts back Teton's standard names.</p>
+
+<!-- ============ B ============ -->
+<div class="lbl">B · Publish: what it reaches</div>
+<div class="frame scrim">
+  <div class="modal">
+    <div class="hd"><h3>Publish 3 changes to default text</h3><p>Executive summary · Opening paragraph, Why now, Four-year net return caption</p></div>
+    <div class="bd">
+      <div class="imp">
+        <div><i class="dot" style="background:#23804B"></i><div><b>New deals</b><span>Start with the new wording.</span></div></div>
+        <div><i class="dot" style="background:#2F74C0"></i><div><b>14 open deals that haven’t reworded these</b><span>Pick it up in their next version. Their active version doesn’t change until a rep saves a new one.</span></div></div>
+        <div><i class="dot" style="background:#8A919C"></i><div><b>5 deals with their own wording</b><span>Keep it. “Reset to default” there now resets to this wording.</span></div></div>
+        <div><i class="dot" style="background:#8A919C"></i><div><b>Sent proposals and signed deals</b><span>Never change. Prospects see what was sent.</span></div></div>
+      </div>
+      <div class="chk"><i class="on"></i><span>Tell the reps on those 14 deals (one notification each, with what changed)</span></div>
+      <div><div class="fl">What changed and why <em>Shown in history</em></div><textarea class="f">Shorter opener; adds “without cameras” per Q4 messaging.</textarea></div>
+    </div>
+    <div class="ft"><span class="btn2">Cancel</span><span class="btnk">Publish</span></div>
+  </div>
+</div>
+<p class="note">Publishing never changes something a prospect has already seen. Open deals pick up the new wording when they next save a version, the same way live fields work. A <b>History</b> view lists each publish with its note and lets you roll one back.</p>
+
+<!-- ============ C ============ -->
+<div class="lbl">C · Settings → Permissions: the new row</div>
+<div class="frame perm">
+  <table>
+    <thead><tr><th>Permission</th><th>Sales rep</th><th>RevOps</th><th>VP Sales</th><th>CEO</th><th>Admin</th></tr></thead>
+    <tbody>
+      <tr class="grp"><td colspan="6">Templates</td></tr>
+      <tr><td>Create templates<small>From a business case, or by duplicating one</small></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw lock"></i></td></tr>
+      <tr><td>Share templates with everyone</td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw lock"></i></td></tr>
+      <tr><td>Edit or delete anyone’s templates</td><td><i class="sw off"></i></td><td><i class="sw off"></i></td><td><i class="sw off"></i></td><td><i class="sw off"></i></td><td><i class="sw lock"></i></td></tr>
+      <tr class="hl"><td><span class="newring" style="padding:2px 4px">Set default proposal text <span class="new">NEW</span></span><small>The starting wording of every page and section, page and element names, categories, and which optional ones show. Publish, roll back.</small></td><td><i class="sw off"></i></td><td><i class="sw"></i></td><td><i class="sw"></i></td><td><i class="sw off"></i></td><td><i class="sw lock"></i></td></tr>
+    </tbody>
+  </table>
+</div>
+<p class="note">Defaults are <b>RevOps on</b> and <b>VP Sales on</b>, with Sales rep and CEO off. Admins always have it (shown locked, like every other row). It sits in the existing Templates group, and anyone with it can also roll back a publish.</p>
+
+<!-- ============ D ============ -->
+<div class="lbl">D · Without the permission, and inside a deal</div>
+<div class="twoup">
+  <div class="card">
+    <div class="eb" style="margin-bottom:8px">Sales rep opens Templates → Default text</div>
+    <div class="ro-banner">🔒 <span>You can read the default wording. RevOps, VP Sales and Admins can change it. To suggest a change, comment on any text.</span></div>
+    <div style="margin-top:12px"><div class="fl">Opening paragraph <em>Read-only</em></div>
+      <div class="box ro"><span class="tok">{Prospect}</span> cares for <span class="tok">{Residents}</span> across <span class="tok">{Communities}</span>. Teton’s ambient monitoring gives your night staff…</div>
+      <div class="tools"><span class="btn2">💬 Suggest a change</span></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="eb" style="margin-bottom:8px">In a deal’s proposal: options panel → Text</div>
+    <div class="fl">Text <em>Reworded for this deal</em></div>
+    <div class="box ro" style="color:#15181d">Northwind Senior Living cares for <span class="tok">214 residents</span> across <span class="tok">3 communities</span>, and wants fewer night-time falls…</div>
+    <div style="display:flex;gap:10px;align-items:center;margin-top:9px;flex-wrap:wrap">
+      <span class="btn2">↺ Reset to default</span>
+      <span class="hint">Default set by RevOps · Nov 18</span>
+    </div>
+    <div class="ro-banner" style="margin-top:12px;background:#F1F6FD;border-color:#D8E6F8;color:#2F5E94">ⓘ <span>The default changed since this deal reworded it. <u>See the new default</u></span></div>
+  </div>
+</div>
+<p class="note">Reps don't lose anything: they can still reword any text in their own deals. <b>Reset to default</b> now goes back to the company default instead of the wording built into the app. When the default changes after a rep has reworded that text, a quiet note lets them compare the two.</p>
+
+<!-- ============ E ============ -->
+<div class="lbl">E · Phone</div>
+<div class="phones">
+  <div class="phone"><div class="scr">
+    <div class="status"><span>9:41</span><span>●●● ▮</span></div>
+    <div class="pbar"><span>‹</span><b>Executive summary</b><span class="pill pamb">3 unpublished</span></div>
+    <div style="padding:0 16px 10px"><div class="seg light" style="display:flex"><span class="on" style="flex:1;text-align:center">Both</span><span style="flex:1;text-align:center">Monitoring</span><span style="flex:1;text-align:center">E-Call</span></div></div>
+    <div class="plist">
+      <div class="prow"><div class="t">Heading</div><p>A safer night, every night, across {Communities}</p></div>
+      <div class="prow sel"><div class="t">Opening paragraph <span class="pill ppur">Changed</span></div><p>{Prospect} cares for {Residents} across {Communities}. Teton’s ambient monitoring gives your night staff…</p></div>
+      <div class="prow"><div class="t">Why now <span class="pill pgray">Hidden</span></div><p>Staffing is the constraint every operator names first…</p></div>
+      <div class="prow"><div class="t">Closing line</div><p>We’ll walk your team through the numbers and the plan…</p></div>
+    </div>
+    <div class="sheet">
+      <div class="grab"></div>
+      <div style="display:flex;align-items:center;gap:8px;margin-bottom:10px"><b style="flex:1;font-size:15px">Opening paragraph</b><span class="btnk" style="height:36px">Done</span></div>
+      <div class="pbox"><span class="tok">Prospect</span> cares for <span class="tok">Residents</span> across <span class="tok">Communities</span>. Teton’s ambient monitoring gives your night staff eyes in every room without cameras…</div>
+      <div class="tools" style="margin-top:9px"><span class="btn2">＋ Insert value</span><span class="btn2">Reset to standard</span></div>
+    </div>
+  </div></div>
+</div>
+<p class="note">On a phone, each page shows a list of its text pieces instead of the full-page preview. Tapping one opens the same bottom sheet as the proposal's Text tab: a 16px field, so no zoom, with values as chips. <b>Publish</b> sits in the page header.</p>
+
+<div class="lbl">Why Templates, not the content library</div>
+<p class="note" style="margin-top:0">The content library holds files and links for deal rooms. Templates already hold proposal wording (saved business cases) and email wording, so default text fits there as a third tab. Saved templates still work on top of it: a template's own wording wins, and anything it leaves alone uses the default.</p>
+
+</div></body></html>

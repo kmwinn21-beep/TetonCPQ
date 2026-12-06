@@ -1501,4 +1501,27 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
         BEGIN SELECT RAISE(ABORT, 'quote version is frozen'); END`,
     ],
   },
+  {
+    id: 59,
+    name: 'default proposal text',
+    sql: [
+      // The company's default proposal text (lib/proposal/defaults.ts): the draft being edited in Templates → Default
+      // text (one row), and each published revision (the newest is in use; a rollback publishes an older one again).
+      `CREATE TABLE proposal_defaults_draft (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        data_json TEXT NOT NULL DEFAULT '{}',
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE TABLE proposal_defaults_revs (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        data_json TEXT NOT NULL,
+        note TEXT,
+        published_by INTEGER REFERENCES users(id),
+        published_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // The defaults revision a version's proposal was made with (null: the built-in wording, revision 0).
+      `ALTER TABLE proposal_text ADD COLUMN defaults_rev INTEGER`,
+    ],
+  },
 ];

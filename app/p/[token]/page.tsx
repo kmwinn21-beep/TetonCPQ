@@ -70,6 +70,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       lines={hideProposal ? [] : lines}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}
+      defaults={custom.defaults}
       dealName={l.dealName}
       team={!!who.team}
       ownerName={l.ownerName}

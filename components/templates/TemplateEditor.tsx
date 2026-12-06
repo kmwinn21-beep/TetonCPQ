@@ -9,6 +9,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import type { BcTemplate } from '@/lib/data/bcTemplates';
+import type { ProposalDefaults } from '@/lib/proposal/defaults';
 import { isEcallOnlyDeal, type QuoteDraft } from '@/lib/quote/draft';
 import { onePagerInfo } from '@/lib/proposal/onePager';
 import type { StoredOutputs } from '@/lib/quote/outputs';
@@ -21,10 +22,10 @@ import { BusinessCaseDocument } from '@/components/proposal/BusinessCase';
 import { SegGroup } from '@/components/form/SegGroup';
 import { personaTone, usePersonas } from '@/components/proposal/TemplateMenu';
 
-export function TemplateEditor({ template, deals, preview }: { template: BcTemplate; deals: Array<{ quoteId: number; name: string }>; preview: { source: number | null; draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] } }) {
+export function TemplateEditor({ template, deals, preview, defaults = null }: { template: BcTemplate; deals: Array<{ quoteId: number; name: string }>; preview: { source: number | null; draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] }; defaults?: ProposalDefaults | null }) {
   const layout = { ...structuredClone(DEFAULT_LAYOUT), ...template.layout, format: 'businessCase' } as ProposalLayout;
   return (
-    <ProposalTextProvider versionId={0} saveUrl={`/api/templates/${template.id}`} initial={template.edits} initialLayout={layout} editable={template.canEdit}>
+    <ProposalTextProvider versionId={0} saveUrl={`/api/templates/${template.id}`} initial={template.edits} initialLayout={layout} editable={template.canEdit} defaults={defaults}>
       <ValueLabelsProvider>
         <Editor template={template} deals={deals} preview={preview} />
       </ValueLabelsProvider>

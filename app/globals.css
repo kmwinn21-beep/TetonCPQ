@@ -194,7 +194,7 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .bc-toc-tight .bc-toc-t small { font-size: 11px; margin-top: 1px; }
 .bc-crumb { font-size: 10.5px; letter-spacing: 2px; color: var(--bc-muted); text-transform: uppercase; text-align: right; }
 .bc-eyebrow { font-size: 11px; letter-spacing: 3px; font-weight: 800; color: var(--bc-coral); text-transform: uppercase; margin: 28px 0 10px; }
-.bc-eyebrow.bc-gray { color: var(--bc-muted); margin: 18px 0 9px; font-size: 10px; }
+.bc-eyebrow.bc-gray { color: var(--bc-muted); margin: 18px 0 6px; font-size: 10px; }
 .bc-h1 { font-size: 36px; line-height: 1.13; font-weight: 500; letter-spacing: -.8px; }
 .bc-lede { font-size: 14.5px; line-height: 1.55; color: var(--bc-body); margin-top: 14px; max-width: 690px; }
 .bc-note { font-size: 12.5px; line-height: 1.6; color: var(--bc-body); margin-top: 16px; }
@@ -1086,9 +1086,9 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 
 /* Scope table: eyebrow line with the dots legend (right), one "Per room" column, and the totals strip. */
 .bc-site-eb { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.bc-site-eb .bc-eyebrow { margin-bottom: 0; }
-.bc-site-eb { margin-bottom: 8px; }
-.bc-site-leg { display: inline-flex; gap: 12px; font-size: 10px; color: #5E6670; white-space: nowrap; }
+.bc-site-eb .bc-eyebrow, [data-bc-page] .bc-site-eb .bc-eyebrow.bc-gray.bc-gray { margin-bottom: 0; }
+.bc-site-eb { margin-bottom: 6px; }
+.bc-site-leg { display: inline-flex; line-height: 1; gap: 12px; font-size: 10px; color: #5E6670; white-space: nowrap; }
 .bc-site-leg .bc-dots { letter-spacing: 0; }
 .bc-pr { display: inline-flex; align-items: center; gap: 8px; justify-content: flex-end; white-space: nowrap; }
 .bc-pr-sep { width: 1px; height: 12px; background: #E2DED5; }
@@ -2047,3 +2047,12 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   .bc-res-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .bc-res-ax { margin-left: 0; margin-right: 26px; }
 }
+
+/*
+ * Gray eyebrows: the same 6px down to the element under them on every page (as "Pricing after the pilot" on a one
+ * pager). Tables and cards drop their own top margin there (a table's 24px made "ROI sensitivity" float off its table).
+ */
+.bc-doc .bc-eyebrow.bc-gray + *,
+.bc-doc .bc-eyebrow.bc-gray + [hidden] + *,
+.bc-doc .bc-eyebrow.bc-gray + * > :first-child,
+.bc-doc .bc-eyebrow.bc-gray + * > [data-edit-ui]:first-child + * { margin-top: 0; }

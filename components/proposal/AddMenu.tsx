@@ -8,7 +8,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { PagePeek } from './AddPreview';
-import { useProposalText } from './EditableText';
+import { useNewPageId, useProposalText } from './EditableText';
 import { useInspector } from './inspectorContext';
 import { useAddables, type Addable } from './ProposalSections';
 import type { OnePagerInfo } from '@/lib/proposal/onePager';
@@ -16,10 +16,10 @@ import { useBcRegistry, type BcRegistry } from './bcRegistry';
 import { addCopy, copyBlockId, hasCopy, newCopyKey } from '@/lib/proposal/bcCopies';
 import { addList, listBlockId, newListKey } from '@/lib/proposal/bcLists';
 import { addElem, CASE_KINDS, elemBlockId, ELEM_KINDS, ELEM_NAMES, MAX_ELEMS_PER_PAGE, newElemKey } from '@/lib/proposal/elems';
-import type { ProposalLayout } from '@/lib/proposal/layout';
+import type { CustomSection, ProposalLayout } from '@/lib/proposal/layout';
 import { ScopePicker, usePlanPageCounts, withScopePages, type ScopeInfo } from './ScopePicker';
 import { useScopeData } from './ScopeData';
-import { bcPagesOf } from '@/lib/proposal/bcPages';
+import { bcPagesOf, insertBcPage } from '@/lib/proposal/bcPages';
 import { scopePageOrder, scopePlanId, scopeSumId, SCOPE_ALL } from '@/lib/proposal/scopePages';
 
 /** The page "here" is: the one selected in the options panel, else the one in the middle of the screen. */
@@ -76,6 +76,40 @@ export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcE
     const key = newElemKey();
     return { key: `blank-${kind}`, group: CASE_KINDS.includes(kind) ? ('case' as const) : ('blank' as const), name: ELEM_NAMES[kind].name, sub: ELEM_NAMES[kind].sub, add: (l: ProposalLayout) => addElem(l, bp, kind, key), go: { page: here, blocksPage: bp, block: elemBlockId(key) } };
   });
+}
+
+/** A company page from Templates → Default text (published). */
+export interface CompanyPageInfo {
+  id: string;
+  title: string;
+  category: string | null;
+  page: CustomSection | null;
+}
+
+/** Add `section` as page `id`, right after `here` (at the end when there's no page here). */
+const addPageAfter = (here: string | null, id: string, section: CustomSection) => (l: ProposalLayout): ProposalLayout => {
+  const pages = bcPagesOf(l);
+  const i = here ? pages.indexOf(here) : -1;
+  return { ...l, bcPages: insertBcPage(pages, i < 0 ? pages.length : i + 1, id), bcCustom: { ...(l.bcCustom ?? {}), [id]: structuredClone(section) } };
+};
+
+/**
+ * New pages: a blank page with the standard header (eyebrow, heading, subtext), a page of text, and the company's
+ * pages not already in the proposal (copied with their id, so one appears once).
+ */
+export function pageAddables(here: string | null, newId: () => string, company: CompanyPageInfo[], layout: Pick<ProposalLayout, 'bcCustom'>): Addable[] {
+  const after = here ? 'after this page' : 'at the end';
+  const blank = newId();
+  const text = newId();
+  const out: Addable[] = [
+    { key: 'page-blank', group: 'page', name: 'Blank page', sub: `Logo, page name, eyebrow, heading and subtext · adds ${after}`, add: addPageAfter(here, blank, { title: '', html: '', header: { eyebrow: '', lede: '' } }), go: { page: blank } },
+    { key: 'page-text', group: 'page', name: 'Page of text', sub: `A heading and formatted text · adds ${after}`, add: addPageAfter(here, text, { title: 'New page', html: '' }), go: { page: text } },
+  ];
+  for (const c of company) {
+    if (!c.page || layout.bcCustom?.[c.id]) continue;
+    out.push({ key: `page-co-${c.id}`, group: 'page', name: c.title, sub: `Company page${c.category ? ` · ${c.category}` : ''}`, add: addPageAfter(here, c.id, c.page), go: { page: c.id } });
+  }
+  return out;
 }
 
 const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip: string; icon: string; tone: string }> = [
@@ -158,10 +192,26 @@ export function AddMenu({
   const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
   const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here) : []), [reg, here, layout]);
   const [open, setOpen] = useState(false);
+  const newPageId = useNewPageId();
+  // Company pages (Templates → Default text), read when the menu opens.
+  const [company, setCompany] = useState<CompanyPageInfo[]>([]);
+  useEffect(() => {
+    if (!open || !editable) return;
+    let gone = false;
+    fetch('/api/proposal-defaults/company')
+      .then((r) => (r.ok ? r.json() : { pages: [] }))
+      .then((j: { pages?: CompanyPageInfo[] }) => !gone && setCompany(j.pages ?? []))
+      .catch(() => {});
+    return () => {
+      gone = true;
+    };
+  }, [open, editable]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const newPages = useMemo(() => (editable ? pageAddables(here, newPageId, company, layout) : []), [editable, here, company, layout]);
   const plans = useMemo(() => scopeData?.plans ?? [], [scopeData]);
   const pageCounts = usePlanPageCounts(plans, scopeData?.fileUrl ?? null, open);
   const scoped = useMemo(() => (editable ? scopeAddables(scope, plans, pageCounts, bcPagesOf(layout)) : []), [editable, scope, plans, pageCounts, layout]);
-  const items = useMemo(() => [...own, ...scoped, ...blanks, ...texts, ...copies], [own, scoped, blanks, texts, copies]);
+  const items = useMemo(() => [...newPages, ...own, ...scoped, ...blanks, ...texts, ...copies], [newPages, own, scoped, blanks, texts, copies]);
   const [closing, setClosing] = useState(false);
   const [q, setQ] = useState('');
   // The filters picked in the rail (none: everything).

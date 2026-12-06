@@ -73,7 +73,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
   return (
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white">
       {/* Wording and layout are editable on screen; figures come from the saved version, or a preview of input changes. */}
-      <ProposalTextProvider versionId={id} initial={custom.edits} initialLayout={custom.layout} editable={access.deliverables}>
+      <ProposalTextProvider versionId={id} initial={custom.edits} initialLayout={custom.layout} editable={access.deliverables} defaults={custom.defaults}>
         <ValueLabelsProvider>
           <FloorPlanStatusProvider communityIds={planIds}>
           <ScopeStampProvider value={scopeStamp}>
