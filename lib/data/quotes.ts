@@ -364,9 +364,9 @@ export async function writeVersionRows(tx: Pick<Client, 'execute'>, versionId: n
   }
   for (const l of lines) {
     await tx.execute({
-      sql: `INSERT INTO quote_version_lines (quote_version_id, community_position, sku, description, qty, unit_list, unit_net, billing, start_month, term_months, concession_code)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-      args: [versionId, l.communityPosition, l.sku, l.description, l.qty, l.unitList, l.unitNet, l.billing, l.startMonth, l.termMonths, l.concessionCode],
+      sql: `INSERT INTO quote_version_lines (quote_version_id, community_position, sku, description, qty, unit_list, unit_net, billing, start_month, term_months, concession_code, phase)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      args: [versionId, l.communityPosition, l.sku, l.description, l.qty, l.unitList, l.unitNet, l.billing, l.startMonth, l.termMonths, l.concessionCode, l.phase ?? null],
     });
   }
 }
@@ -519,6 +519,7 @@ export async function getVersionLines(db: Client, versionId: number, communityNa
     startMonth: Number(r.start_month),
     termMonths: r.term_months == null ? null : Number(r.term_months),
     concessionCode: r.concession_code ? String(r.concession_code) : null,
+    ...(r.phase === 'pilot' || r.phase === 'conversion' ? { phase: r.phase as PriceLine['phase'] } : {}),
   }));
 }
 

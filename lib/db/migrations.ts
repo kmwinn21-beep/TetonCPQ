@@ -1524,4 +1524,13 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE proposal_text ADD COLUMN defaults_rev INTEGER`,
     ],
   },
+  {
+    id: 60,
+    name: 'price_line_phase',
+    sql: [
+      // A separate after-pilot credit: 'pilot' (the pilot units' charge for the pilot) or 'conversion' (their charge
+      // when the pilot converts); null for every other line.
+      `ALTER TABLE quote_version_lines ADD COLUMN phase TEXT`,
+    ],
+  },
 ];

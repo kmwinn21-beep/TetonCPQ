@@ -15,7 +15,7 @@ import { subscriptionTotals } from '@/lib/model';
 import { basePackageRows, renewalsWithin, sensorRows, type CapexResult } from '@/lib/pricing/capex';
 import { COUNT_LABEL, POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
-import { bedsByCare, installCreditKeptOf, sensorCreditKeptOf, sensorCreditPctOf, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
+import { bedsByCare, installCreditPhases, sensorCreditPhases, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
 import { deviceNames, ecallUnits, extrasTotal, pendantScope } from './roomTypes';
 
@@ -154,13 +154,15 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const anyFull = draft.communities.some((c) => c.coverage === 'full_facility');
   const anyEcallOnly = draft.communities.some((c) => scopeOf(c, ecallOn).ecallOnly > 0);
   const anyPilot = cf.communities.some((c) => c.inPilot);
+  // "100%", or with a separate after-pilot charge "100% during the pilot → 0% at conversion".
+  const creditText = (p: { pilot: number; after: number | null }) => (p.after == null ? `${Math.round(p.pilot * 100)}%` : `${Math.round(p.pilot * 100)}% during the pilot → ${Math.round(p.after * 100)}% at conversion`);
   if (anyMonitoring) {
     price('platform', 'Subscription per bed / month', 'subscription', k.platformRate, list(SKU.platform));
     if (anyPilot) inRows.push({ key: 'pilotRate', label: 'Pilot rate per bed / month', product: 'subscription', deal: cents(k.pilotRate), book: `${cents(POLICY.standardPilotRate)} standard`, differs: false });
     if (k.specialRate != null && k.specialTermMonths > 0) inRows.push({ key: 'intro', label: 'Introductory rate per bed / month', product: 'subscription', deal: `${cents(k.specialRate)} × ${k.specialTermMonths} mo`, book: '—', differs: false });
     price('install', 'Installation per bed', 'subscription', k.installRate, list(SKU.install));
-    if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: `${Math.round(k.installCreditPct * 100)}%${installCreditKeptOf(k) < k.installCreditPct ? ` → ${Math.round(installCreditKeptOf(k) * 100)}% after the pilot` : ''}`, book: '—', differs: false });
-    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: `${Math.round(sensorCreditPctOf(k) * 100)}%${sensorCreditKeptOf(k) < sensorCreditPctOf(k) ? ` → ${Math.round(sensorCreditKeptOf(k) * 100)}% after the pilot` : ''}`, book: '—', differs: false });
+    if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: creditText(installCreditPhases(k)), book: '—', differs: false });
+    if (anyPilot) inRows.push({ key: 'sensorCredit', label: 'Additional sensor credit (pilot sites)', product: 'subscription', deal: creditText(sensorCreditPhases(k)), book: '—', differs: false });
     price('sensor', 'Additional sensor, each', 'subscription', k.sensorPrice, list(SKU.sensor));
     if (anyFull) price('full', 'Full-facility coverage multiplier (older deals)', 'subscription', k.fullFacilityMultiplier, list(SKU.fullFacility), (n) => `${n}×`);
     const anySnf = draft.communities.some((c) => scopeOf(c, ecallOn).monitoredByCare.snf > 0);
@@ -250,7 +252,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const lineRows = (ls: PriceLine[], prefix: string): CheckRow[] => {
     const groups = new Map<string, PriceLine[]>();
     for (const l of ls) {
-      const key = `${l.description}|${l.unitNet}|${l.billing}|${l.termMonths ?? ''}`;
+      const key = `${l.description}|${l.unitNet}|${l.billing}|${l.termMonths ?? ''}|${l.phase ?? ''}`;
       groups.set(key, [...(groups.get(key) ?? []), l]);
     }
     return Array.from(groups.values()).flatMap((g) => {
@@ -262,8 +264,10 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
         const rateWord = l0.billing === 'monthly' ? 'rate' : 'price';
         // Credits: −(quantity × price × credit %), from the line's net (−price × credit). Only real credits: other lines
         // below zero (a discount or adjustment) show quantity × rate like any other line.
-        // The credit billed (kept after the pilot): the sensor credit on sensor lines, else the install credit.
-        const pct = l0.sku === SKU.sensor ? sensorCreditKeptOf(k) : installCreditKeptOf(k);
+        // The credit on this line: the sensor credit on sensor lines, else the install credit; the after-pilot one on
+        // lines billed at conversion.
+        const ph = l0.sku === SKU.sensor ? sensorCreditPhases(k) : installCreditPhases(k);
+        const pct = l0.phase === 'conversion' ? ph.after ?? 0 : ph.pilot;
         const isCredit = /CREDIT/.test(l0.concessionCode ?? '');
         const formula: Piece[] =
           l0.unitNet < 0 && pct > 0 && isCredit
@@ -271,7 +275,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
             : l0.billing === 'monthly'
             ? [`${what} × ${rateWord} × months = `, ...qty, ' × ', { v: cents(l0.unitNet) }, ' × ', { v: count(l0.termMonths ?? 0) }]
             : [`${what} × ${rateWord} = `, ...qty, ' × ', { v: cents(l0.unitNet) }];
-        return { key: `${prefix}.${idx}`, label: l0.description, community, formula, result: total, unit: 'usd', calc: { qty: sum(qtys), unit: l0.unitNet, ...(l0.billing === 'monthly' ? { months: l0.termMonths ?? 0 } : {}) } };
+        return { key: `${prefix}.${idx}${l0.phase ?? ''}`, label: l0.phase && l0.unitNet > 0 ? `${l0.description} (${l0.phase === 'pilot' ? 'pilot' : 'at conversion'})` : l0.description, community, formula, result: total, unit: 'usd', calc: { qty: sum(qtys), unit: l0.unitNet, ...(l0.billing === 'monthly' ? { months: l0.termMonths ?? 0 } : {}) } };
       };
       // One row for the deal, plus one per community (the view filters by community).
       return [

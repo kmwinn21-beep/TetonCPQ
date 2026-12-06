@@ -10,7 +10,7 @@
  */
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import type { DraftCommunity, QuoteDraft } from '@/lib/quote/draft';
-import { installCreditKeptOf, scopeOf } from '@/lib/quote/draft';
+import { installCreditNetOf, scopeOf } from '@/lib/quote/draft';
 import { choicesOf } from '@/lib/quote/products';
 import type { CountBasis } from './catalog';
 import { OFFER_LOCKED, SIDES, type ItemSpec, type Side } from './lineup';
@@ -116,5 +116,5 @@ export const itemPilotCredit = (d: Pick<QuoteDraft, 'commercial'>, sku: string, 
   if (spec.pilot === 'waived') return 1;
   if (spec.pilot !== 'credited') return 0;
   const own = set(d.commercial.pilotCredits?.[sku]) ?? spec.pilotCredit ?? null;
-  return Math.min(1, own ?? installCreditKeptOf(d.commercial));
+  return Math.min(1, own ?? installCreditNetOf(d.commercial));
 };

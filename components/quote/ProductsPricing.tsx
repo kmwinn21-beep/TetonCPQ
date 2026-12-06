@@ -10,7 +10,7 @@ import { pilotOf } from '@/lib/pricing/pilot';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
-import { installCreditKeptOf, monitors, scopeOf, sensorCreditKeptOf, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
+import { clawbackOn, creditSplits, installCreditPhases, monitors, scopeOf, sensorCreditPhases, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonAreaOffered, dealProducts, hasImplementation, hasSensors, KITS, sensorCounts, visibleSettings, type Choices, type DealProduct, type Structure } from '@/lib/quote/products';
 import { usd } from '@/lib/format';
@@ -429,9 +429,11 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   // The additional-sensor rows open the same way: their own credit at pilot sites.
   const [sensorOpen, setSensorOpen] = useState<Record<string, boolean>>({});
   const sensorPct = sensorCreditPctOf(d.commercial);
-  // Credits kept once the pilot converts (what's billed): smaller than the pilot credits when the deal splits them.
-  const installKept = installCreditKeptOf(d.commercial);
-  const sensorKept = sensorCreditKeptOf(d.commercial);
+  // The pilot credits in two parts: during the pilot, and (with a separate after-pilot credit) on the charge billed
+  // when the pilot converts.
+  const instPh = installCreditPhases(d.commercial);
+  const senPh = sensorCreditPhases(d.commercial);
+  const ph = (p: { pilot: number; after: number | null }) => `${Math.round(p.pilot * 100)}%${p.after != null ? ` → ${Math.round(p.after * 100)}%` : ''}`;
   const cx = d.commercial.capex ?? ({} as NonNullable<QuoteDraft['commercial']['capex']>);
   const convBase = Math.max(0, Number(cx.conversionCredit) || 0);
   const convSensor = cx.sensorConversionCredit == null ? convBase : Math.max(0, Number(cx.sensorConversionCredit) || 0);
@@ -637,12 +639,8 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                         return (
                           <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
                             <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price)}</b></span>
-                            {l.key === 'sensor' && sensorKept < sensorPct ? (
-                              <>
-                                <span>Pilot credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
-                                <span>Kept after converting <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * price * sensorKept)}</b></span>
-                                <span>Billed at conversion <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price * (1 - sensorKept))}</b></span>
-                              </>
+                            {l.key === 'sensor' && senPh.after != null ? (
+                              <SplitStrip units={n.pilotSensors} price={price} p={{ pilot: senPh.pilot, after: senPh.after }} />
                             ) : (
                               <>
                                 <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
@@ -662,7 +660,8 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       <SettingRow label="Credit on pilot sites" hint="Discount it; implementation is never removed">
                         {pilot ? <PilotCredit /> : <span className="text-[12.5px] text-[#6B7380]">Turn on a pilot below to credit pilot sites.</span>}
                       </SettingRow>
-                      {pilot && (
+                      {/* No clawback with a separate after-pilot credit: stopping costs the pilot charge. */}
+                      {pilot && !creditSplits(k) && (
                         <SettingRow label="Clawback" hint="Charged if they don’t convert">
                           <Switch name="commercial.installClawback" label="Clawback if they don’t convert" disabled={!k.installCreditPct && !(hasSensors(d) && sensorPct)} />
                         </SettingRow>
@@ -673,12 +672,8 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                       {pilot && n.pilotBeds > 0 && (
                         <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
                           <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate)}</b></span>
-                          {installKept < k.installCreditPct ? (
-                            <>
-                              <span>Pilot credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
-                              <span>Kept after converting <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * installKept)}</b></span>
-                              <span>Billed at conversion <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate * (1 - installKept))}</b></span>
-                            </>
+                          {instPh.after != null ? (
+                            <SplitStrip units={n.pilotBeds} price={k.installRate} p={{ pilot: instPh.pilot, after: instPh.after }} />
                           ) : (
                             <>
                               <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
@@ -799,10 +794,10 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
   function pilotCell(l: Line): React.ReactNode {
     // Just the value: no notes under it (the subtitle-free cells match the editable ones).
     const text = (main: React.ReactNode, _sub?: React.ReactNode) => <span className="block text-[12.5px] leading-tight font-semibold tabular-nums">{main}</span>;
-    const credit = (pct: number, onOpen: (() => void) | null, sub: string, editable: boolean, kept = pct) => {
+    const credit = (p: { pilot: number; after: number | null }, onOpen: (() => void) | null, sub: string, editable: boolean) => {
       const label = (
         <>
-          {Math.round(pct * 100)}%{kept < pct ? ` → ${Math.round(kept * 100)}%` : ''} <small className="font-normal text-[#8A919C]">credit{k.installClawback && pct > 0 ? ' · repayable' : ''}</small>
+          {ph(p)} <small className="font-normal text-[#8A919C]">credit{clawbackOn(k) && p.pilot > 0 ? ' · repayable' : ''}</small>
         </>
       );
       return editable && onOpen && !readOnly ? (
@@ -838,9 +833,9 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       }
       case 'impl':
         if (!l.field) return text('—');
-        return credit(k.installCreditPct, () => setImplOpen((o) => !o), installKept > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - installKept))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable, installKept);
+        return credit(instPh, () => setImplOpen((o) => !o), instPh.pilot > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - instPh.pilot))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable);
       case 'sensor':
-        return credit(sensorPct, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), sensorKept > 0 ? `${money(k.sensorPrice * (1 - sensorKept))} on pilot sites` : '', pinfo(SKU.sensor).editable, sensorKept);
+        return credit(senPh, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), senPh.pilot > 0 ? `${money(k.sensorPrice * (1 - senPh.pilot))} on pilot sites` : '', pinfo(SKU.sensor).editable);
       case 'sensorCx':
         return text(`${money(convSensor)} credit`, 'per sensor on pilot sites');
       case 'capex':
@@ -849,7 +844,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
       case 'ca2':
         return text('Free', 'billing starts after the pilot');
       case 'ca1':
-        return text(`${Math.round(k.installCreditPct * 100)}%${installKept < k.installCreditPct ? ` → ${Math.round(installKept * 100)}%` : ''} credit`, 'uses the install credit');
+        return text(`${ph(instPh)} credit`, 'uses the install credit');
     }
     if (l.spec) {
       const sp = l.spec;
@@ -1069,3 +1064,15 @@ function CapexSettings({ book }: { book: PriceBook }) {
   );
 }
 
+/** With a separate after-pilot credit: what pilot units are charged for the pilot and again when it converts. */
+function SplitStrip({ units, price, p }: { units: number; price: number; p: { pilot: number; after: number } }) {
+  const pilotCharge = units * price * (1 - p.pilot);
+  const atConversion = units * price * (1 - p.after);
+  return (
+    <>
+      <span>Pilot charge ({Math.round(p.pilot * 100)}% credit) <b className="tabular-nums text-teton-ink">{usd(pilotCharge)}</b></span>
+      <span>At conversion ({Math.round(p.after * 100)}% credit) <b className="tabular-nums text-teton-ink">{usd(atConversion)}</b></span>
+      <span>Total billed <b className="tabular-nums text-teton-ink">{usd(pilotCharge + atConversion)}</b></span>
+    </>
+  );
+}

@@ -10,7 +10,7 @@ import type { RoiCase } from '@/lib/model';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { POLICY } from '@/lib/pricing/catalog';
 import { capexFor } from '@/lib/quote/outputs';
-import { hasEcall, installCreditKeptOf, sensorCreditKeptOf, placeOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { hasEcall, installCreditNetOf, sensorCreditNetOf, placeOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { count, monthName, multiple, pct, usd } from '@/lib/format';
 import { longDate } from '@/components/implementation/ImplementationGantt';
@@ -51,7 +51,7 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
   const pilotEndMonth = anyPilot ? Math.max(...cf.communities.filter((c) => c.inPilot).map((c) => c.firstPostPilotMonth - 1)) : null;
   const term = POLICY.serviceTermMonths;
   // Any pilot credit (installation or additional sensors): the one-time figures are then after credits.
-  const credit = Math.max(installCreditKeptOf(draft.commercial), sensorCreditKeptOf(draft.commercial));
+  const credit = Math.max(installCreditNetOf(draft.commercial), sensorCreditNetOf(draft.commercial));
 
   const oneTime = sum(lines.filter((l) => l.billing === 'one_time').map(lineTotal));
   const pilotMonthly = sum(lines.filter((l) => l.billing === 'monthly' && l.description.includes('pilot')).map((l) => l.qty * l.unitNet));

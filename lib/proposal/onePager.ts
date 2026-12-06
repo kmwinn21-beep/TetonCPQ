@@ -9,7 +9,7 @@
 import { displayName } from './names';
 import { deviceSkus } from './devices';
 export { DEVICE_SKUS } from './devices';
-import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
+import { buildPriceLines, postPilotLines, type PriceLine } from '@/lib/pricing/lines';
 import { computeCapex, partsOf } from '@/lib/pricing/capex';
 import { SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
@@ -136,7 +136,8 @@ function onceGroup(key: string, label: string, rows: ReturnType<typeof netOneTim
   const total = rows.reduce((s, r) => s + r.line.qty * (r.line.unitNet - r.creditPer), 0);
   const credited = rows.filter((r) => r.creditPer > 0);
   const pcts = Array.from(new Set(credited.map((r) => Math.round((r.creditPer / r.line.unitNet) * 100))));
-  const note = credited.length ? `${pcts.length === 1 ? `After ${pcts[0]}% pilot credit` : 'After pilot credits'}${credited.length < rows.length ? ' at pilot sites' : ''}` : undefined;
+  const what = credited.length && credited.every((r) => r.line.phase === 'conversion') ? 'credit' : 'pilot credit';
+  const note = credited.length ? `${pcts.length === 1 ? `After ${pcts[0]}% ${what}` : `After ${what}s`}${credited.length < rows.length ? ' at pilot sites' : ''}` : undefined;
   return { key, label, qty, min: per.length ? Math.min(...per) : 0, max: per.length ? Math.max(...per) : 0, total, kind: 'once', ...(note ? { note } : {}) };
 }
 
@@ -146,7 +147,8 @@ export function subscriptionTable(draft: QuoteDraft, sys: OpSys | null, opts: Op
   const lines = buildPriceLines(d, toModelInputs(d), {});
   const pilotish = (l: PriceLine) => l.description.includes('pilot') || l.description.includes('introductory');
   const monthly = lines.filter((l) => l.billing === 'monthly' && !pilotish(l));
-  const once = netOneTime(lines);
+  // After the pilot: pilot units at their charge on conversion (a separate after-pilot credit), not their pilot charge.
+  const once = netOneTime(postPilotLines(lines));
   const onceOf = (f: (l: PriceLine) => boolean) => once.filter((r) => f(r.line));
   const isEc = (l: PriceLine) => l.sku === SKU.ecallBle || l.sku === SKU.ecallInovonics;
   const perRoom = d.commercial.ecallBilling !== 'device';

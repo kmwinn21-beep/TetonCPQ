@@ -327,22 +327,35 @@ export const sensorCreditPctOf = (k: Pick<Commercial, 'installCreditPct' | 'sens
 const pct01 = (v: unknown) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : 0);
 type CreditKeys = 'installCreditPct' | 'installCreditSplit' | 'installCreditAfterPct' | 'sensorCreditPct' | 'sensorCreditSame' | 'sensorCreditSplit' | 'sensorCreditAfterPct' | 'sensorCreditAfterSame';
 /**
- * The install credit kept once the pilot converts: what's actually billed at pilot sites. The pilot credit itself,
- * unless the deal sets a separate after-pilot credit (never more than the pilot credit).
+ * A pilot-site credit in its two parts. `pilot`: the credit on what's billed for the pilot (at pilot end). `after`:
+ * null when the credit simply carries over (charged once); otherwise the credit on a second charge billed when the
+ * pilot converts. Together the two charges never exceed the price: pilot + after is at least 100%.
  */
-export const installCreditKeptOf = (k: Pick<Commercial, CreditKeys>) => {
-  const pilot = pct01(k.installCreditPct);
-  return k.installCreditSplit ? Math.min(pilot, pct01(k.installCreditAfterPct)) : pilot;
-};
-/** The additional-sensor credit kept once the pilot converts ("Same as installation" follows installation's). */
-export const sensorCreditKeptOf = (k: Pick<Commercial, CreditKeys>) => {
+export interface CreditPhases { pilot: number; after: number | null }
+export const installCreditPhases = (k: Pick<Commercial, CreditKeys>): CreditPhases => ({
+  pilot: pct01(k.installCreditPct),
+  after: k.installCreditSplit ? Math.max(pct01(k.installCreditAfterPct), 1 - pct01(k.installCreditPct)) : null,
+});
+/** The additional-sensor credit's parts ("Same as installation" follows installation's, split included). */
+export const sensorCreditPhases = (k: Pick<Commercial, CreditKeys>): CreditPhases => {
+  if (!k.sensorCreditSplit) return k.sensorCreditSame ? installCreditPhases(k) : { pilot: pct01(k.sensorCreditPct), after: null };
   const pilot = pct01(sensorCreditPctOf(k));
-  if (!k.sensorCreditSplit) return k.sensorCreditSame ? installCreditKeptOf(k) : pilot;
-  return Math.min(pilot, k.sensorCreditAfterSame ? installCreditKeptOf(k) : pct01(k.sensorCreditAfterPct));
+  // "Same as installation" after the pilot: installation's conversion credit (all of it when installation has none).
+  const after = k.sensorCreditAfterSame ? installCreditPhases(k).after ?? 1 : pct01(k.sensorCreditAfterPct);
+  return { pilot, after: Math.max(after, 1 - pilot) };
 };
-/** Whether either credit is smaller after the pilot converts than during it (a balance is billed at conversion). */
-export const creditSplits = (k: Pick<Commercial, CreditKeys>) =>
-  installCreditKeptOf(k) < pct01(k.installCreditPct) || sensorCreditKeptOf(k) < pct01(sensorCreditPctOf(k));
+/** The least the after-pilot credit can be, so both charges together stay within the price. */
+export const minAfterCredit = (pilot: number) => Math.max(0, Math.round((1 - pct01(pilot)) * 10000) / 10000);
+/** The share of the price credited in all (0–1): what's billed for pilot units is the price × (1 − this). */
+export const netCreditOf = (p: CreditPhases) => (p.after == null ? p.pilot : Math.min(1, Math.max(0, p.pilot + p.after - 1)));
+/** The installation credit at pilot sites in all (pilot charge + conversion charge = price × (1 − this)). */
+export const installCreditNetOf = (k: Pick<Commercial, CreditKeys>) => netCreditOf(installCreditPhases(k));
+/** The same for additional sensors. */
+export const sensorCreditNetOf = (k: Pick<Commercial, CreditKeys>) => netCreditOf(sensorCreditPhases(k));
+/** Whether either credit has a separate after-pilot charge (then there's no clawback: stopping costs the pilot charge). */
+export const creditSplits = (k: Pick<Commercial, CreditKeys>) => installCreditPhases(k).after != null || sensorCreditPhases(k).after != null;
+/** Clawback applies only when no credit is split. */
+export const clawbackOn = (k: Pick<Commercial, CreditKeys | 'installClawback'>) => !!k.installClawback && !creditSplits(k);
 
 export function normalizeDraft(d: QuoteDraft): QuoteDraft {
   return {

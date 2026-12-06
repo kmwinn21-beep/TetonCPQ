@@ -4,7 +4,7 @@
  */
 import { addMonths, firstOfMonth } from '@/lib/model/excel';
 import { uniformCaseMetrics, type CommunityExtra, type CommunityRates, type ModelInputs } from '@/lib/model';
-import { installCreditKeptOf, scopeOf, sensorCreditKeptOf, subscriptionCover, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
+import { installCreditNetOf, scopeOf, sensorCreditNetOf, subscriptionCover, type BedProducts, type DraftCommunity, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
 import { communityEdges, ecallUnits, pendantScope, roomDerived, sharedResidents } from './roomTypes';
 import { pricedDraft } from '@/lib/pricing/lineup';
@@ -38,7 +38,7 @@ export function communityRates(d: QuoteDraft, c: DraftCommunity, products?: BedP
       pilotFeePerBedMonth: 0,
       postPilotFeePerBedMonth: 0,
       specialFeePerBedMonth: null,
-      pilotInstallPerBed: install * (1 - installCreditKeptOf(k)),
+      pilotInstallPerBed: install * (1 - installCreditNetOf(k)),
       postPilotInstallPerBed: install,
     };
   }
@@ -47,7 +47,7 @@ export function communityRates(d: QuoteDraft, c: DraftCommunity, products?: BedP
     postPilotFeePerBedMonth: k.platformRate * mult,
     specialFeePerBedMonth: k.specialRate != null && k.specialTermMonths > 0 ? k.specialRate * mult : null,
     // Install credits apply to pilot communities (the workbook's pilot install discount).
-    pilotInstallPerBed: k.installRate * mult * (1 - installCreditKeptOf(k)),
+    pilotInstallPerBed: k.installRate * mult * (1 - installCreditNetOf(k)),
     postPilotInstallPerBed: k.installRate * mult,
   };
 }
@@ -91,12 +91,12 @@ export function communityExtras(d: QuoteDraft, c: DraftCommunity): CommunityExtr
   if (u.monthly > 0) out.push({ units: u.monthly, rates: { pilotFeePerBedMonth: k.ecallPilotRate, postPilotFeePerBedMonth: k.ecallRate, specialFeePerBedMonth: null, pilotInstallPerBed: 0, postPilotInstallPerBed: 0 } });
   const price = devicePricesOf(k);
   for (const [units, each] of [[u.extra.wear, price.wear], [u.extra.wall, price.wall]] as const)
-    if (units > 0) out.push({ units, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: each * (1 - installCreditKeptOf(k)), postPilotInstallPerBed: each } });
+    if (units > 0) out.push({ units, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: each * (1 - installCreditNetOf(k)), postPilotInstallPerBed: each } });
   out.push(...pricingAdjustments(d, c).map((a) => ({ units: a.units, rates: a.rates })));
   out.push(...genericExtras(d, c));
   if (s.uniform) return out;
   const install = Number(k.ecallInstallRate) || 0;
-  if (s.ecallOnly > 0) out.push({ units: s.ecallOnly, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: install * (1 - installCreditKeptOf(k)), postPilotInstallPerBed: install } });
+  if (s.ecallOnly > 0) out.push({ units: s.ecallOnly, rates: { pilotFeePerBedMonth: 0, postPilotFeePerBedMonth: 0, specialFeePerBedMonth: null, pilotInstallPerBed: install * (1 - installCreditNetOf(k)), postPilotInstallPerBed: install } });
   return out;
 }
 
@@ -182,7 +182,7 @@ export function pricingAdjustments(d: QuoteDraft, c: DraftCommunity): PricingAdj
   if (ca > 0 && c.coverage !== 'full_facility') {
     const setup = Math.max(0, Number(k.commonArea?.setup) || 0);
     const monthly = Math.max(0, Number(k.commonArea?.monthly) || 0);
-    out.push({ kind: 'commonArea', units: ca, rates: { ...zero, postPilotFeePerBedMonth: monthly, pilotInstallPerBed: setup * (1 - installCreditKeptOf(k)), postPilotInstallPerBed: setup } });
+    out.push({ kind: 'commonArea', units: ca, rates: { ...zero, postPilotFeePerBedMonth: monthly, pilotInstallPerBed: setup * (1 - installCreditNetOf(k)), postPilotInstallPerBed: setup } });
   }
   return out;
 }
@@ -223,7 +223,7 @@ export function toModelInputs(d: QuoteDraft): ModelInputs {
         };
       })(),
       // Pilot sites' additional sensors carry the sensor credit (they keep it after converting).
-      pilotSensorPrice: d.commercial.sensorPrice * (1 - sensorCreditKeptOf(d.commercial)),
+      pilotSensorPrice: d.commercial.sensorPrice * (1 - sensorCreditNetOf(d.commercial)),
       postPilotSensorPrice: d.commercial.sensorPrice,
       specialTermMonths: d.commercial.specialRate != null ? d.commercial.specialTermMonths : 0,
     },

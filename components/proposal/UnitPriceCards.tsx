@@ -37,6 +37,16 @@ export function unitPriceOf(lines: PriceLine[], pick: (l: PriceLine) => boolean,
   const pcts = Array.from(new Set(credited.map((r) => Math.round((r.creditPer / r.line.unitNet) * 100))));
   const some = credited.length > 0 && credited.length < rows.length;
   const pct = pcts.length === 1 ? `${pcts[0]}%` : null;
+  // Credits on the charge billed when the pilot converts (a separate after-pilot credit): not a pilot credit.
+  if (credited.length && credited.every((r) => r.line.phase === 'conversion'))
+    return {
+      now: lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`,
+      was: money(list),
+      tag: some ? `${pct ?? 'Credit'} at pilot sites` : `${pct ?? ''} credit`.trim(),
+      credit: some ? `${pct ?? 'A'} credit at pilot sites, when the pilot converts` : pct ? `After the ${pct} credit at conversion` : 'After the credits at conversion',
+      qty: rows.reduce((s, r) => s + r.line.qty, 0),
+      total: rows.reduce((s, r) => s + r.line.qty * (r.line.unitNet - r.creditPer), 0),
+    };
   return {
     now: lo === hi ? money(lo) : `${money(lo)}–${money(hi)}`,
     was: credited.length ? money(list) : null,

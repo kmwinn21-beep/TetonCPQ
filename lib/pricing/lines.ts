@@ -6,7 +6,7 @@
 import { communitySchedule } from '@/lib/model/cashflow';
 import { annualForCase } from '@/lib/model/annual';
 import type { ModelInputs } from '@/lib/model';
-import { installCreditKeptOf, scopeOf, sensorCreditKeptOf, sensorCreditPctOf, subscriptionCover, type QuoteDraft } from '@/lib/quote/draft';
+import { clawbackOn, installCreditPhases, scopeOf, sensorCreditPhases, subscriptionCover, type CreditPhases, type QuoteDraft } from '@/lib/quote/draft';
 import { devicePricesOf } from '@/lib/quote/devicePrices';
 import { pricingAdjustments } from '@/lib/quote/toModelInputs';
 import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
@@ -30,7 +30,18 @@ export interface PriceLine {
   concessionCode: string | null;
   /** Billed during the pilot (pilot rates and pilot-period adjustments). */
   pilot?: true;
+  /**
+   * Only where a credit has a separate after-pilot charge: 'pilot' marks the pilot units' charge for the pilot (and
+   * its credit), 'conversion' their second charge when the pilot converts (and its credit). Pages about the pilot
+   * leave out 'conversion' lines; pages about after the pilot leave out 'pilot' lines; totals take both.
+   */
+  phase?: 'pilot' | 'conversion';
 }
+
+/** Lines for the pilot itself: without the charges billed at conversion. */
+export const pilotPhaseLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !== 'conversion');
+/** Lines for after the pilot: without the pilot units' pilot charge (their charge at conversion stands instead). */
+export const postPilotLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !== 'pilot');
 
 const money = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
 
@@ -42,13 +53,31 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
   const removed = removedRoles(draft.lineup);
   const gone = (role: Parameters<typeof isRemoved>[1], sku?: string) => removed.size > 0 && isRemoved(removed, role, sku);
   const k = draft.commercial;
-  // The credits billed at pilot sites: what's kept once the pilot converts (the pilot credit, unless the deal sets a
-  // smaller after-pilot one). The note says what the pilot credit was when it differs.
-  const ic = installCreditKeptOf(k);
-  const sk = sensorCreditKeptOf(k);
+  // The credits at pilot sites. One credit (the usual case): the charge, less the credit on the pilot units. A separate
+  // after-pilot credit: the pilot units are charged twice, for the pilot (less the pilot credit) and when it converts
+  // (less the after-pilot credit), each on its own pair of lines (see PriceLine.phase).
+  const ip = installCreditPhases(k);
+  const sp = sensorCreditPhases(k);
   const pc = (n: number) => `${Math.round(n * 100)}%`;
-  const creditNote = (kept: number, pilot: number) =>
-    `${kept < pilot ? ` after the pilot (${pc(pilot)} during it)` : ''}${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`;
+  const repay = clawbackOn(k) ? ' — repayable if the pilot does not convert' : '';
+  type Charge = Omit<PriceLine, 'qty'>;
+  /** A one-time charge on `qty` units, `pilotQty` of them credited (`cr`); `credit(pct, when)` names the credit line. */
+  const credited = (line: Charge, qty: number, pilotQty: number, inPilot: boolean, cr: CreditPhases, credit: (pct: string, when: string) => string, code: string) => {
+    const per = line.unitNet;
+    const creditLine = (pct: number, n: number, when: string, phase?: PriceLine['phase']) =>
+      lines.push({ ...line, description: `${credit(pc(pct), when)}${phase ? '' : repay}`, qty: n, unitList: 0, unitNet: -per * pct, concessionCode: phase || !clawbackOn(k) ? code : `${code}_CLAWBACK`, ...(phase ? { phase } : {}) });
+    const pq = inPilot && per > 0 ? Math.min(qty, pilotQty) : 0;
+    if (cr.after == null || pq <= 0) {
+      lines.push({ ...line, qty });
+      if (pq > 0 && cr.pilot > 0) creditLine(cr.pilot, pq, '');
+      return;
+    }
+    if (qty > pq) lines.push({ ...line, qty: qty - pq });
+    lines.push({ ...line, qty: pq, phase: 'pilot' });
+    if (cr.pilot > 0) creditLine(cr.pilot, pq, ' during the pilot', 'pilot');
+    lines.push({ ...line, qty: pq, phase: 'conversion' });
+    if (cr.after > 0) creditLine(cr.after, pq, ' at conversion', 'conversion');
+  };
   const generic = itemsOn(draft, 'subscription');
   const listPlatform = book[SKU.platform]?.list ?? 99;
   const listInstall = book[SKU.install]?.list ?? 400;
@@ -113,10 +142,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     const install = (monitoring: boolean, qty: number, pilotQty: number) => {
       if (gone(monitoring ? 'install' : 'ecallInstall')) return;
       const per = monitoring ? k.installRate * mult : ecallInstall;
-      lines.push({ ...base, sku: SKU.install, description: monitoring ? `Installation & implementation${cov}` : 'E-Call installation', qty, unitList: monitoring ? listInstall * mult : per, unitNet: per, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: monitoring && k.installRate < listInstall ? 'INSTALL_DISCOUNT' : null });
-      if (s.inPilot && ic > 0 && per > 0 && pilotQty > 0) {
-        lines.push({ ...base, sku: SKU.install, description: `Install credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty: pilotQty, unitList: 0, unitNet: -per * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
-      }
+      credited({ ...base, sku: SKU.install, description: monitoring ? `Installation & implementation${cov}` : 'E-Call installation', unitList: monitoring ? listInstall * mult : per, unitNet: per, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: monitoring && k.installRate < listInstall ? 'INSTALL_DISCOUNT' : null }, qty, pilotQty, s.inPilot, ip, (p, w) => `Install credit (${p})${w}`, 'INSTALL_CREDIT');
     };
     // Per resident/bed (residents sharing a room are each charged installation).
     install(mon, c.units, s.pilotUnits);
@@ -131,10 +157,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
     for (const [qty, each, devSku, what] of devs) {
       // The line-up's switch for additional devices sits on the system's wall device.
       if (qty <= 0 || gone('ecallDevice', k.ecall === 'inovonics' ? SKU.ecallInoPullcord : SKU.ecallBleButton)) continue;
-      lines.push({ ...base, sku: devSku, description: `Additional E-Call devices (${what})`, qty, unitList: book[devSku]?.list ?? each, unitNet: each, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-      if (s.inPilot && ic > 0 && each > 0) {
-        lines.push({ ...base, sku: devSku, description: `Device credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty, unitList: 0, unitNet: -each * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'DEVICE_CREDIT_CLAWBACK' : 'DEVICE_CREDIT' });
-      }
+      credited({ ...base, sku: devSku, description: `Additional E-Call devices (${what})`, unitList: book[devSku]?.list ?? each, unitNet: each, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null }, qty, qty, s.inPilot, ip, (p, w) => `Device credit (${p})${w}`, 'DEVICE_CREDIT');
     }
     // Adjustments (the same figures the model bills): skilled nursing rate, bundle discount, common-area sensors.
     for (const a of adjs) {
@@ -163,17 +186,11 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
         const setup = r.postPilotInstallPerBed;
         if (!gone('commonAreaMonthly')) lines.push({ ...base, sku: SKU.commonAreaMonthly, description: 'Common-area sensors', qty: a.units, unitList: book[SKU.commonAreaMonthly]?.list ?? 50, unitNet: r.postPilotFeePerBedMonth, billing: 'monthly', startMonth: s.firstPostPilotMonth, termMonths: serviceTermMonths, concessionCode: null });
         if (gone('commonAreaSetup')) continue;
-        lines.push({ ...base, sku: SKU.commonAreaSetup, description: 'Common-area sensor setup', qty: a.units, unitList: book[SKU.commonAreaSetup]?.list ?? 200, unitNet: setup, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-        if (s.inPilot && ic > 0 && setup > 0) {
-          lines.push({ ...base, sku: SKU.commonAreaSetup, description: `Common-area setup credit (${pc(ic)})${creditNote(ic, k.installCreditPct)}`, qty: a.units, unitList: 0, unitNet: -setup * ic, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
-        }
+        credited({ ...base, sku: SKU.commonAreaSetup, description: 'Common-area sensor setup', unitList: book[SKU.commonAreaSetup]?.list ?? 200, unitNet: setup, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null }, a.units, a.units, s.inPilot, ip, (p, w) => `Common-area setup credit (${p})${w}`, 'INSTALL_CREDIT');
       }
     }
     if (c.additionalSensors > 0 && !gone('sensor')) {
-      lines.push({ ...base, sku: SKU.sensor, description: 'Additional sensors', qty: c.additionalSensors, unitList: book[SKU.sensor]?.list ?? 300, unitNet: k.sensorPrice, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null });
-      if (s.inPilot && sk > 0 && k.sensorPrice > 0) {
-        lines.push({ ...base, sku: SKU.sensor, description: `Sensor credit (${pc(sk)})${creditNote(sk, sensorCreditPctOf(k))}`, qty: c.additionalSensors, unitList: 0, unitNet: -k.sensorPrice * sk, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'SENSOR_CREDIT_CLAWBACK' : 'SENSOR_CREDIT' });
-      }
+      credited({ ...base, sku: SKU.sensor, description: 'Additional sensors', unitList: book[SKU.sensor]?.list ?? 300, unitNet: k.sensorPrice, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: null }, c.additionalSensors, c.additionalSensors, s.inPilot, sp, (p, w) => `Sensor credit (${p})${w}`, 'SENSOR_CREDIT');
     }
     // Generic items sold with the subscription (the same figures the model bills, see genericExtras).
     for (const it of generic) {
@@ -191,7 +208,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       lines.push({ ...base, sku: it.sku, description: name, qty, unitList: it.spec.list, unitNet: p, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: disc });
       const cr = itemPilotCredit(draft, it.sku, it.spec);
       if (s.inPilot && cr > 0 && p > 0) {
-        lines.push({ ...base, sku: it.sku, description: `${name} credit (${Math.round(cr * 100)}%)${k.installClawback ? ' — repayable if the pilot does not convert' : ''}`, qty, unitList: 0, unitNet: -p * cr, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: k.installClawback ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
+        lines.push({ ...base, sku: it.sku, description: `${name} credit (${Math.round(cr * 100)}%)${repay}`, qty, unitList: 0, unitNet: -p * cr, billing: 'one_time', startMonth: once, termMonths: null, concessionCode: clawbackOn(k) ? 'INSTALL_CREDIT_CLAWBACK' : 'INSTALL_CREDIT' });
       }
       // Every N years: charged again inside the service term.
       if (it.spec.billing === 'years') {

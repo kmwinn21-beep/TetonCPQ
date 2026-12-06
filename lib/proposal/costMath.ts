@@ -20,7 +20,9 @@ export function installMath(ls: PriceLine[]): { gross: number; credit: number; t
   install.forEach((l) => groups.set(l.unitNet, (groups.get(l.unitNet) ?? 0) + l.qty));
   const parts = Array.from(groups.entries()).map(([unit, qty]) => `${count(qty)} beds × ${usd(unit, { cents: !Number.isInteger(unit) })}`);
   const gross = sum(install.map(lineTotal));
-  const text = (parts.join(' + ') || 'No installation') + (credit > 0 ? ` − ${usd(credit)} pilot credit` : '');
+  // A credit on the charge billed at conversion (a separate after-pilot credit) isn't a pilot credit.
+  const conv = ls.some((l) => isInstallCredit(l) && l.sku === SKU.install && l.phase === 'conversion');
+  const text = (parts.join(' + ') || 'No installation') + (credit > 0 ? ` − ${usd(credit)} ${conv ? 'credit' : 'pilot credit'}` : '');
   return { gross, credit, text };
 }
 
@@ -42,7 +44,7 @@ export function sensorMath(ls: PriceLine[], isPilot: (position: number | null | 
   const discounted = sensors.filter((l) => l.unitList > l.unitNet);
   const credit = sum(discounted.map((l) => l.qty * (l.unitList - l.unitNet))) - sum(sensorCredit.map(lineTotal));
   const credited = [...discounted, ...sensorCredit];
-  const label = credited.length && credited.every((l) => isPilot(l.communityPosition)) ? 'pilot credit' : 'credit';
+  const label = credited.length && credited.every((l) => isPilot(l.communityPosition) && l.phase !== 'conversion') ? 'pilot credit' : 'credit';
   const text = (parts.join(' + ') || 'None included') + (credit > 0 ? ` − ${usd(credit)} ${label}` : '');
   return { total: sum([...sensors, ...sensorCredit].map(lineTotal)), text };
 }
