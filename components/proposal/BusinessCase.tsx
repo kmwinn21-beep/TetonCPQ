@@ -5929,7 +5929,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         return (
         <PageSlot key={id} id={id} index={i} order={order}>
           {custom[id] ? (
-            <Page no={no} crumb={custom[id].title || 'Added page'}>
+            <Page no={no} crumb={custom[id].header?.eyebrow?.trim() || custom[id].title || 'Added page'}>
               {custom[id].header && editable ? (
                 <span className="contents">
                   {(['eyebrow', 'lede'] as const).map((f, n) => (
@@ -5972,7 +5972,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       })}
       <AddPageZone at={null} />
     </article>
-    <AddMenu bothPricing={draft.presentation === 'both'} ecallOnly={isEcallOnlyDeal(draft)} onePagers={onePagerInfo(draft)} scope={scopeInfo} preview={(l, page) => <AddPreviewPage props={{ draft, outputs, lines, versionNo, savedAt }} layout={l} page={page} />} />
+    <AddMenu onePagers={onePagerInfo(draft)} scope={scopeInfo} preview={(l, page) => <AddPreviewPage props={{ draft, outputs, lines, versionNo, savedAt }} layout={l} page={page} />} />
     </InspectorProvider>
     </ScopeTitlesCtx.Provider>
     </BcRegistryContext.Provider>

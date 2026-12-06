@@ -10,7 +10,7 @@
 import { ONE_PAGE_INCLUDED, cmpMode, withCmpPages } from '@/lib/proposal/comparison';
 import { Children, cloneElement, createContext, Fragment, isValidElement, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { renderText } from '@/lib/proposal/text';
-import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, removedBcPages } from '@/lib/proposal/bcPages';
+import { addBackBcPage, addOnePager, BC_PAGE_TITLES, bcPageTitle, bcPagesOf, insertBcPage, removedBcPages } from '@/lib/proposal/bcPages';
 import { OP_MODES, onePagerId, type OnePagerInfo } from '@/lib/proposal/onePager';
 import { BC_PAGES, DEFAULT_HIDDEN_COLS, hiddenColsOf, type CustomSection, type ProposalLayout, type StandardSection } from '@/lib/proposal/layout';
 import { T, TOUCH_TEXT, useKeyScope, usePageTitle, useProposalText } from './EditableText';
@@ -657,7 +657,7 @@ export function CustomTitle({ id, title, store = 'custom', field = 'title', labe
 /** Something that can be added to the business case (the floating Add menu): what it is, where it goes, how. */
 export interface Addable {
   key: string;
-  group: 'onepager' | 'page' | 'scope' | 'section' | 'blank' | 'case' | 'copy' | 'text' | 'row' | 'figure';
+  group: 'onepager' | 'page' | 'scope' | 'blank' | 'case' | 'copy' | 'text';
   /** Opens a picker instead of adding (Floor plans & scope → Choose scope pages…). */
   opens?: boolean;
   name: string;
@@ -667,35 +667,16 @@ export interface Addable {
   go: { page?: string; blocksPage?: string; block?: string; table?: string; fig?: string };
 }
 
-/** Business-case page keys of sections that live on another page's slot. */
-const BC_BLOCKS_PAGE_OF: Record<string, string> = { 'scope-capex': 'scope', 'scope-both': 'scope', 'scope-compare': 'scope', 'roi-both': 'roi', 'cashflow-both': 'cashflow' };
 
 /**
- * Everything that can be added to the business case: one pagers for the deal's products, removed pages, removed
- * sections (and ones that start out off), removed table rows and columns, removed figures. The same rules as the
- * Removed list.
+ * Pages that can be added after the page in view (`here`): one pagers for the deal's products, the options
+ * comparison, and standard pages not in the proposal. Removed sections, rows, columns and figures come back from
+ * their page's or table's options drawer, not from + Add.
  */
-export function useAddables({ bothPricing = false, ecallOnly = false, onePagers = null }: { bothPricing?: boolean; ecallOnly?: boolean; onePagers?: OnePagerInfo | null }): Addable[] {
-  const { layout, edits } = useProposalText();
+export function useAddables({ onePagers = null, here = null }: { onePagers?: OnePagerInfo | null; here?: string | null }): Addable[] {
+  const { layout } = useProposalText();
   const bcPageTitle = usePageTitle();
-  const { labels } = useContext(LabelsCtx);
-  const [presentTables, setPresentTables] = useState<string[]>([]);
-  const [pageNos, setPageNos] = useState<Record<string, number>>({});
-  useEffect(() => {
-    const ids = Array.from(document.querySelectorAll<HTMLElement>('table[data-rtable]')).map((t) => t.dataset.rtable ?? '').sort();
-    setPresentTables((p) => (p.join() === ids.join() ? p : ids));
-    const nos: Record<string, number> = {};
-    document.querySelectorAll<HTMLElement>('[data-bc-page]').forEach((e, i) => (nos[e.dataset.bcPage ?? ''] = i + 1));
-    setPageNos((p) => (JSON.stringify(p) === JSON.stringify(nos) ? p : nos));
-  }, [layout, edits]);
   const pages = bcPagesOf(layout);
-  const where = (page: string) => `${bcPageTitle(page)}${pageNos[page] ? ` · page ${pageNos[page]}` : ''}`;
-  const tablePage = (table: string) =>
-    typeof document === 'undefined' ? null : document.querySelector<HTMLElement>(`table[data-rtable="${CSS.escape(table)}"]`)?.closest<HTMLElement>('[data-bc-page]')?.dataset.bcPage ?? null;
-  const split = (label: string) => {
-    const [a, ...b] = label.split(' · ');
-    return { name: a, sub: b.join(' · ') };
-  };
   const out: Addable[] = [];
   // One pagers.
   const OP_LABEL = { both: 'Purchase and subscription', opex: 'Subscription only (OpEx)', capex: 'Purchase only (CapEx)' } as const;
@@ -712,70 +693,20 @@ export function useAddables({ bothPricing = false, ecallOnly = false, onePagers 
   if (!cmpMode(pages))
     for (const [m, name, sub] of [['full', 'Options comparison · 3 pages', 'Scope and what’s included, line items, four-year comparison'], ['one', 'Options comparison · one page', 'Scope, what gets installed, the pilot and both pricing tables']] as const)
       out.push({ key: `cmp-${m}`, group: 'page', name, sub, add: (l) => ({ ...l, bcPages: withCmpPages(bcPagesOf(l), m) }), go: { page: m === 'one' ? 'cmp-one' : 'cmp-1' } });
-  // Removed pages: they go back after the nearest standard page before them.
-  for (const id of removedBcPages(pages)) {
-    const k = (BC_PAGES as readonly string[]).indexOf(id);
-    const before = BC_PAGES.slice(0, k).reverse().find((x) => pages.includes(x));
-    out.push({ key: `page-${id}`, group: 'page', name: bcPageTitle(id), sub: before ? `Goes back after ${bcPageTitle(before)}` : 'Goes back at the start', add: (l) => ({ ...l, bcPages: addBackBcPage(bcPagesOf(l), id) }), go: { page: id } });
-  }
-  // Removed sections.
-  for (const [bp, m] of Object.entries(layout.bcHiddenBlocks ?? {}))
-    for (const [id, label] of Object.entries(m)) {
-      const slot = BC_BLOCKS_PAGE_OF[bp] ?? bp;
-      out.push({
-        key: `block-${bp}-${id}`,
-        group: 'section',
-        name: split(label).name,
-        sub: where(slot),
-        add: (l) => {
-          const all = { ...(l.bcHiddenBlocks ?? {}) };
-          const mm = { ...(all[bp] ?? {}) };
-          delete mm[id];
-          if (Object.keys(mm).length) all[bp] = mm;
-          else delete all[bp];
-          return { ...l, bcHiddenBlocks: all };
-        },
-        go: { page: slot, blocksPage: bp, block: id },
-      });
-    }
-  // Sections that start out off.
-  const opt: Array<[string, string, string, (l: ProposalLayout) => ProposalLayout]> = [
-    ...(bothPricing && !layout.bcFourYears ? [['fourYears', 'Four years from go-live', 'scope', (l: ProposalLayout) => ({ ...l, bcFourYears: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(!layout.bcExecHardware ? [['execHardware', 'What gets installed', 'execsum', (l: ProposalLayout) => ({ ...l, bcExecHardware: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(ecallOnly && !layout.bcEcDash ? [['ecDash', 'E-Call dashboard', 'scope', (l: ProposalLayout) => ({ ...l, bcEcDash: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...((ecallOnly || layout.bcMix === 'ecall') && !layout.bcEcRoi ? [['ecRoi', 'ROI pages (return, four cases, cash flow)', 'scope', (l: ProposalLayout) => ({ ...l, bcEcRoi: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(!layout.bcCases ? [['cases', 'All four cases', 'roi', (l: ProposalLayout) => ({ ...l, bcCases: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(!layout.bcRoiKey ? [['roiKey', 'ROI component key', 'roi', (l: ProposalLayout) => ({ ...l, bcRoiKey: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(layout.bcExecNoPageRefs ? [['execPageRefs', 'Page numbers', 'execsum', (l: ProposalLayout) => ({ ...l, bcExecNoPageRefs: undefined })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-    ...(onePagers?.scope === 'rm' && onePagers.pilot
-      ? OP_MODES.map((m) => onePagerId('rm', m))
-          .filter((id) => pages.includes(id) && !(layout.bcOpPilotTable ?? []).includes(id))
-          .map((id) => [`opPilot-${id}`, 'Pilot community table', id, (l: ProposalLayout) => ({ ...l, bcOpPilotTable: [...(l.bcOpPilotTable ?? []), id] })] as [string, string, string, (l: ProposalLayout) => ProposalLayout])
-      : []),
-    // The options comparison: option cards (either version) and What's included on the one page, off until added.
-    ...(!layout.bcCmpSelect ? (['cmp-3', 'cmp-one'] as const).filter((p) => pages.includes(p)).map((p) => ['cmpSelect', 'Select an option', p, (l: ProposalLayout) => ({ ...l, bcCmpSelect: true as const })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]) : []),
-    ...(!layout.bcCmpInclOne ? [['cmpInclOne', "What's included", 'cmp-one', (l: ProposalLayout) => ({ ...l, bcCmpInclOne: true as const, bcCmpIncl: l.bcCmpIncl ?? ONE_PAGE_INCLUDED.map((id) => ({ id })) })] as [string, string, string, (l: ProposalLayout) => ProposalLayout]] : []),
-  ];
-  for (const [key, name, page, add] of opt) if (pages.includes(page)) out.push({ key: `opt-${key}`, group: 'section', name, sub: where(page), add, go: { page } });
-  // Removed table rows and columns.
-  for (const [k, label] of Object.entries(layout.hiddenRows ?? {})) {
-    const t = k.split('.')[0];
-    const pg = tablePage(t);
-    const { name, sub } = split(label);
-    out.push({ key: `row-${k}`, group: 'row', name, sub: [sub, pg ? where(pg) : ''].filter(Boolean).join(' · '), add: (l) => addBackRow(l, k), go: { table: t, page: pg ?? undefined } });
-  }
-  for (const [k, label] of Object.entries(hiddenColsOf(layout))) {
-    const t = k.split('.')[0];
-    if (k in DEFAULT_HIDDEN_COLS && !presentTables.includes(t)) continue;
-    const pg = tablePage(t);
-    const { name, sub } = split(label);
-    out.push({ key: `col-${k}`, group: 'row', name, sub: [sub, pg ? where(pg) : ''].filter(Boolean).join(' · '), add: (l) => addBackCol(l, k), go: { table: t, page: pg ?? undefined } });
-  }
-  // Removed figures.
-  for (const k of layout.hiddenValues) {
-    const { name, sub } = split(labels[k] ?? k);
-    out.push({ key: `fig-${k}`, group: 'figure', name, sub, add: (l) => ({ ...l, hiddenValues: l.hiddenValues.filter((x) => x !== k) }), go: { fig: k } });
-  }
+  // Standard pages not in the proposal: added after the page in view, like any new page.
+  for (const id of removedBcPages(pages))
+    out.push({
+      key: `page-${id}`,
+      group: 'page',
+      name: bcPageTitle(id),
+      sub: 'Standard page not in this proposal',
+      add: (l) => {
+        const ps = bcPagesOf(l);
+        const i = here ? ps.indexOf(here) : -1;
+        return { ...l, bcPages: i < 0 ? addBackBcPage(ps, id) : insertBcPage(ps, i + 1, id) };
+      },
+      go: { page: id },
+    });
   return out;
 }
 
