@@ -1,0 +1,160 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Pilot credit structure</title>
+<style>
+  body{margin:0;background:#F4F1EB;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1240px;margin:0 auto;padding:28px 24px 44px}
+  h1{font-size:20px;margin:0 0 4px}.lede{color:#6B7380;margin:0 0 20px;max-width:920px;line-height:1.5}
+  .sec{font-size:15px;font-weight:700;margin:28px 0 10px;display:flex;gap:10px;align-items:baseline;flex-wrap:wrap}
+  .sec span{font-size:12px;font-weight:500;color:#6B7380}
+  .card{background:#fff;border:1px solid #ECE8DF;border-radius:14px;overflow:hidden}
+  .row2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C;margin:0 0 8px}
+  .lbl.good{color:#1E7A4C}.lbl.muted{color:#8A919C}
+  .line{display:grid;grid-template-columns:34px 1.5fr .8fr .6fr 1fr .9fr .8fr;gap:8px;align-items:center;padding:12px 14px;background:#FBF8F2;border-bottom:1px solid #ECE8DF}
+  .ic{width:28px;height:28px;border-radius:8px;background:#EFEAFC;color:#6E5BD0;display:grid;place-items:center;font-weight:700}
+  .nm b{display:block;font-size:13.5px}.nm small{color:#8A919C;font-size:11px}
+  .pill{display:inline-block;border-radius:99px;padding:2px 8px;font-size:11px;font-weight:700}
+  .ot{background:#FBEFD9;color:#9A6512}
+  .inp{border:1px dashed #C9CED6;border-radius:8px;padding:7px 10px;font-weight:600;background:#fff}
+  .cr{display:inline-flex;gap:5px;align-items:baseline;border:1px dashed #B9A8EE;background:#F6F3FE;border-radius:7px;padding:3px 8px;font-weight:700;white-space:nowrap}
+  .cr small{color:#8A7FC4;font-weight:500;font-size:10.5px}
+  .muted{color:#8A919C}
+  .body{background:#FCFBF8;padding:6px 16px 14px 58px}
+  .set{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:12px 0;border-top:1px solid #F1EEE8}
+  .set:first-child{border-top:0}
+  .set .t{font-weight:600;font-size:13px}.set .d{font-size:11.5px;color:#6B7380;margin-top:2px}
+  .ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
+  .seg{display:inline-flex;background:#F1EEE8;border-radius:9px;padding:3px;gap:2px}
+  .seg i{font-style:normal;padding:6px 11px;border-radius:7px;font-size:12.5px;white-space:nowrap;color:#4E5562}
+  .seg i.on{background:#15181d;color:#fff;font-weight:600}
+  .sw{display:inline-flex;align-items:center;gap:7px;font-size:12px;color:#4E5562;white-space:nowrap}
+  .sw s{width:34px;height:20px;border-radius:99px;background:#D5D9DE;position:relative;display:inline-block;flex:none;text-decoration:none}
+  .sw s:after{content:'';position:absolute;top:3px;left:3px;width:14px;height:14px;border-radius:99px;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .sw.on s{background:#15181d}.sw.on s:after{left:17px}
+  .vbar{width:1px;height:26px;background:#E3DED4}
+  .num{border:1px solid #D5D9DE;border-radius:8px;padding:6px 9px;font-weight:600;background:#fff;width:62px;text-align:right}
+  .sub{margin:4px 0 0;padding:10px 12px;border:1px solid #ECE8DF;border-radius:10px;background:#fff}
+  .sub .set{padding:9px 0}
+  .tag{font-size:10px;font-weight:800;letter-spacing:.6px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  .strip{display:flex;flex-wrap:wrap;gap:6px 20px;border:1px solid #ECE8DF;border-radius:10px;background:#fff;padding:9px 12px;font-size:12px;color:#6B7380;margin-top:8px}
+  .strip b{color:#15181d;font-variant-numeric:tabular-nums}.strip .g{color:#2F8F5B}
+  .strip .r{margin-left:auto}
+  .tl{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:10px;border:1px solid #ECE8DF;border-radius:10px;overflow:hidden;background:#fff}
+  .tl div{padding:10px 12px;border-left:1px solid #F1EEE8;font-size:12px;color:#4E5562;line-height:1.5}
+  .tl div:first-child{border-left:0}
+  .tl h5{margin:0 0 3px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C}
+  .tl b{color:#15181d}
+  .note{background:#FFF8E6;border:1px solid #F3E2B3;border-radius:10px;padding:10px 12px;color:#6B5418;margin-top:10px;font-size:12px;line-height:1.55}
+  .facts{background:#fff;border:1px solid #ECE8DF;border-radius:14px;padding:14px 18px}
+  .facts li{margin:4px 0;line-height:1.5;color:#33383F}
+  .facts ul{margin:0;padding-left:18px}
+  .terms{background:#fff;border:1px solid #ECE8DF;border-radius:14px;padding:16px 20px}
+  .terms p{margin:6px 0;line-height:1.55}
+  .terms .old{color:#8A919C;text-decoration:line-through}
+  .hl{background:#EEF8F1;border-radius:4px;padding:0 3px}
+  .phones{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+  .phone{width:100%;max-width:390px;box-sizing:border-box;border-radius:30px;border:10px solid #15181d;background:#FCFBF8;overflow:hidden}
+  .phone .in{padding:14px}
+  .phone .set{flex-direction:column;align-items:stretch;gap:8px}
+  .phone .ctl{justify-content:flex-start}
+  .phone .seg{width:100%;justify-content:space-between}
+  .phone .seg i{flex:1;text-align:center;padding:9px 4px}
+  .phone .sw{font-size:12.5px}
+  @media (max-width:900px){.wrap{padding:20px 12px}.seg{flex-wrap:wrap}.row2{grid-template-columns:1fr}.line{grid-template-columns:34px 1fr}.line>*:nth-child(n+3){display:none}.body{padding-left:16px}.set{flex-direction:column;align-items:stretch}.ctl{justify-content:flex-start}.tl{grid-template-columns:1fr}.tl div{border-left:0;border-top:1px solid #F1EEE8}}
+</style></head><body><div class="wrap">
+<h1>Pilot credit: same after the pilot, or its own credit</h1>
+<p class="lede">Today one credit % is set for pilot sites and it’s permanent: the credited part is never billed, even after the pilot converts. That stays the default. A new switch beside the credit buttons, <b>Separate after-pilot credit</b>, lets the rep set a second credit for when the pilot converts. The difference is billed at conversion. The same switch is on the installation credit and the additional-sensor credit.</p>
+
+<div class="sec">How it works today <span>confirmed in the code</span></div>
+<div class="facts"><ul>
+  <li><b>Only pilot beds get the credit.</b> Installation for pilot beds is priced at list × (1 − credit). Communities that aren’t pilots, and beds above the pilot count at a pilot community, always pay the full price.</li>
+  <li><b>The credit is permanent.</b> Pilot-site installation and sensors are billed once, when the pilot ends, at the credited price. Nothing more is billed when the pilot converts.</li>
+  <li><b>The same % covers the other pilot-site one-time items:</b> common-area setup and E-Call install or devices. Additional sensors have their own credit, or “Same as installation”.</li>
+  <li><b>Clawback</b> only changes the terms wording (“repayable if the pilot does not convert”). It doesn’t change any figures.</li>
+</ul>
+<p class="muted" style="margin:10px 0 0">So yes: today the pilot credit carries over and the prospect never pays the credited part. Equipment purchase deals work differently (a $ conversion credit per item) and aren’t covered here.</p></div>
+
+<div class="sec">A · Installation credit, switch off (default) <span>exactly today’s behaviour</span></div>
+<div class="card">
+  <div class="line"><div class="ic">≡</div><div class="nm"><b>Installation &amp; implementation</b><small>TT-PLT-SET · per bed, one-time</small></div><div><span class="pill ot">One-time</span></div><div class="muted">$400</div><div><span class="inp">$ 400</span></div><div><span class="cr">100% <small>credit</small></span></div><div class="muted">1,101 beds</div></div>
+  <div class="body">
+    <div class="set"><div><div class="t">Credit on pilot sites</div><div class="d">Discount it; implementation is never removed</div></div>
+      <div class="ctl"><span class="sw"><s></s>Separate after-pilot credit</span><span class="vbar"></span><span class="seg"><i>None</i><i>50%</i><i class="on">100%</i><i>Custom</i></span></div></div>
+    <div class="set"><div><div class="t">Clawback</div><div class="d">Charged if they don’t convert</div></div><div class="ctl"><span class="sw"><s></s></span></div></div>
+    <div class="strip"><span>List value <b>$51,600</b></span><span>Credit <b class="g">−$51,600</b></span><span>They pay <b>$0</b></span><span class="r">129 pilot beds × $400</span></div>
+  </div>
+</div>
+
+<div class="sec">B · Switch on: a credit for the pilot and one for after it converts <span>new</span></div>
+<div class="card">
+  <div class="line"><div class="ic">≡</div><div class="nm"><b>Installation &amp; implementation</b><small>TT-PLT-SET · per bed, one-time</small></div><div><span class="pill ot">One-time</span></div><div class="muted">$400</div><div><span class="inp">$ 400</span></div><div><span class="cr">100% → 50% <small>credit</small></span></div><div class="muted">1,101 beds</div></div>
+  <div class="body">
+    <div class="set"><div><div class="t">Credit on pilot sites</div><div class="d">Set the pilot and after-pilot credits separately</div></div>
+      <div class="ctl"><span class="sw on"><s></s>Separate after-pilot credit</span></div></div>
+    <div class="sub">
+      <div class="set"><div><div class="t">During the pilot</div><div class="d">What they’d owe if they stop at the end of the pilot</div></div>
+        <div class="ctl"><span class="seg"><i>None</i><i>50%</i><i class="on">100%</i><i>Custom</i></span></div></div>
+      <div class="set"><div><div class="t">After the pilot converts <span class="tag">NEW</span></div><div class="d">Can’t be more than the pilot credit</div></div>
+        <div class="ctl"><span class="seg"><i>None</i><i class="on">50%</i><i>100%</i><i>Custom</i></span></div></div>
+    </div>
+    <div class="set"><div><div class="t">Clawback</div><div class="d">Charged if they don’t convert</div></div><div class="ctl"><span class="sw"><s></s></span></div></div>
+    <div class="strip"><span>List value <b>$51,600</b></span><span>Pilot credit <b class="g">−$51,600</b></span><span>Kept after converting <b class="g">−$25,800</b></span><span>Billed at conversion <b>$25,800</b></span><span class="r">129 pilot beds × $400</span></div>
+    <div class="tl">
+      <div><h5>During the pilot</h5><b>$0</b> for installation (100% credit).</div>
+      <div><h5>Pilot converts</h5><b>$25,800</b> billed with the first service-term invoice (the 50% no longer credited).</div>
+      <div><h5>Pilot doesn’t convert</h5><b>$0</b>, or <b>$51,600</b> with Clawback on.</div>
+    </div>
+  </div>
+</div>
+<p class="muted" style="margin:8px 2px 0">With Custom selected, a % box appears beside that row’s buttons, as it does today. The Pilot column chip reads “100% → 50%” so the split can be seen with the drawer closed.</p>
+
+<div class="sec">C · Additional sensor credit <span>same switch; “Same as installation” follows both installation credits</span></div>
+<div class="row2">
+  <div>
+    <p class="lbl muted">Following installation</p>
+    <div class="card"><div class="body" style="padding-left:16px">
+      <div class="set"><div><div class="t">Additional sensor credit on pilot sites</div><div class="d">Follows installation: 100% → 50%</div></div>
+        <div class="ctl"><span class="seg"><i class="on">Same as installation</i><i>None</i><i>50%</i><i>100%</i><i>Custom</i></span></div></div>
+      <div class="strip"><span>List value <b>$16,200</b></span><span>Billed at conversion <b>$8,100</b></span><span class="r">81 pilot sensors × $200</span></div>
+    </div></div>
+  </div>
+  <div>
+    <p class="lbl good">Its own split</p>
+    <div class="card"><div class="body" style="padding-left:16px">
+      <div class="set"><div><div class="t">Additional sensor credit on pilot sites</div></div>
+        <div class="ctl"><span class="sw on"><s></s>Separate after-pilot credit</span></div></div>
+      <div class="sub">
+        <div class="set"><div class="t">During the pilot</div><div class="ctl"><span class="seg"><i>Same</i><i>None</i><i>50%</i><i class="on">100%</i><i>Custom</i></span></div></div>
+        <div class="set"><div class="t">After the pilot converts</div><div class="ctl"><span class="seg"><i>Same</i><i class="on">None</i><i>50%</i><i>100%</i><i>Custom</i></span></div></div>
+      </div>
+      <div class="strip"><span>List value <b>$16,200</b></span><span>Billed at conversion <b>$16,200</b></span><span class="r">81 pilot sensors × $200</span></div>
+    </div></div>
+  </div>
+</div>
+
+<div class="sec">D · What changes downstream <span>proposal terms, figures, internal cost analysis</span></div>
+<div class="terms">
+  <p class="lbl">Key Terms · credit line</p>
+  <p class="old">Installation credit of 100% on pilot beds and their additional sensors.</p>
+  <p><span class="hl">Installation credit of 100% on pilot beds and their additional sensors during the pilot; 50% of it is kept when the pilot converts, and the rest is billed with the first service-term invoice.</span></p>
+  <p class="muted" style="margin-top:12px">• The one-time charges, cash flow, 4-year cost and ROI move the balance into the conversion month at each pilot community.<br>• The one-time table gets a row such as “Installation balance at conversion · $25,800”.<br>• Margin and sensitivity read the after-pilot credit, because that’s what the prospect pays if they convert.</p>
+</div>
+
+<div class="sec">E · Phone <span>switch on its own line, buttons full width</span></div>
+<div class="phones">
+  <div class="phone"><div class="in">
+    <div class="set" style="border:0;padding-top:0"><div><div class="t">Credit on pilot sites</div><div class="d">Set the pilot and after-pilot credits separately</div></div>
+      <div class="ctl"><span class="sw on"><s></s>Separate after-pilot credit</span></div></div>
+    <div class="sub">
+      <div class="set"><div class="t">During the pilot</div><div class="ctl" style="width:100%"><span class="seg"><i>None</i><i>50%</i><i class="on">100%</i><i>Custom</i></span></div></div>
+      <div class="set"><div class="t">After the pilot converts</div><div class="ctl" style="width:100%"><span class="seg"><i>None</i><i class="on">50%</i><i>100%</i><i>Custom</i></span></div></div>
+    </div>
+    <div class="strip"><span>Pilot credit <b class="g">−$51,600</b></span><span>Billed at conversion <b>$25,800</b></span></div>
+  </div></div>
+  <div style="flex:1;min-width:280px;max-width:560px">
+    <div class="note"><b>Two questions before building</b><br>
+    1. <b>When is the balance billed?</b> Pilot-site installation is already billed when the pilot ends, which is also when it converts. The mock bills the balance with the first service-term invoice (the same month). Should it be spread out instead?<br>
+    2. <b>Can the after-pilot credit be higher than the pilot credit?</b> The mock caps it at the pilot credit, because a higher credit would mean refunding money after conversion.</div>
+  </div>
+</div>
+</div></body></html>
