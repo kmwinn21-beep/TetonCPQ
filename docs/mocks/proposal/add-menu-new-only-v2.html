@@ -1,0 +1,248 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Add menu: add here only</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:#15181d;font-size:13px}
+  .wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+  .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:#6B7380;margin:0;line-height:1.5;max-width:920px}
+  .lbl{margin:30px 0 8px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+  .new{font-size:9px;font-weight:800;letter-spacing:.8px;color:#6E5BD0;background:#EFEAFC;border-radius:5px;padding:1px 5px;margin-left:5px;vertical-align:middle}
+  .note{font-size:12px;color:#6B7380;line-height:1.55;margin-top:8px;max-width:980px}
+  .note b{color:#15181d}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+  @media (max-width:900px){.two{grid-template-columns:1fr}}
+  .cap{font-size:12px;font-weight:700;margin:0 0 8px;display:flex;align-items:center;gap:8px}
+  .cap .x{color:#9A2E1C;background:#FBEAE6;border-radius:6px;padding:1px 6px;font-size:10.5px}
+  .cap .ok{color:#1F6B3A;background:#EEF8F1;border-radius:6px;padding:1px 6px;font-size:10.5px}
+
+  /* + Add popover (matches the app's) */
+  .pop{background:#fff;border-radius:16px;box-shadow:0 18px 48px rgba(15,23,32,.22);overflow:hidden;display:grid;grid-template-columns:150px minmax(0,1fr);min-height:560px}
+  .rail{background:#FAF8F4;border-right:1px solid #F0ECE4;padding:10px 8px;display:flex;flex-direction:column;gap:2px}
+  .rail .s{height:32px;border:1px solid #E5E0D6;border-radius:9px;background:#fff;display:flex;align-items:center;padding:0 9px;color:#9AA0A8;font-size:12px;margin-bottom:8px}
+  .chip{display:flex;align-items:center;gap:7px;padding:6px 7px;border-radius:8px;font-size:12px;font-weight:600;color:#4A515C}
+  .chip i{width:20px;height:20px;border-radius:6px;display:grid;place-items:center;font-style:normal;font-size:11px;flex:none}
+  .chip b{margin-left:auto;font-size:10.5px;color:#8A919C;font-weight:700}
+  .chip.on{background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.08);color:#15181d}
+  .chip.gone{text-decoration:line-through;color:#B9B3A8}
+  .list{padding:10px 14px;overflow:hidden}
+  .crumbs{font-size:11px;color:#8A919C;margin-bottom:8px}
+  .crumbs b{color:#15181d}
+  .gh{font-size:10px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8A919C;margin:12px 0 4px;display:flex;gap:6px;align-items:center}
+  .gh em{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:#A3A9B1}
+  .row{display:flex;align-items:center;gap:10px;padding:7px 6px;border-radius:9px}
+  .row:hover{background:#FAF8F4}
+  .row i{width:26px;height:26px;border-radius:7px;display:grid;place-items:center;font-style:normal;font-size:12px;flex:none}
+  .row .t{min-width:0;flex:1}
+  .row .t b{display:block;font-size:12.5px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .t small{display:block;font-size:11px;color:#8A919C;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .row .a{font-size:11.5px;font-weight:700;color:#1F5FB5;white-space:nowrap}
+  .row.bad{background:#FDF4F1;outline:1.5px dashed #E39A88}
+  .row.bad small{color:#A63A22}
+  .tone-pg{background:#EEF5FE;color:#1F5FB5} .tone-op{background:#FDF0EE;color:#A63A22} .tone-sc{background:#E9F6F6;color:#0F6B6E}
+  .tone-se{background:#EEF8F1;color:#1F6B3A} .tone-bl{background:#FFF4D6;color:#8A5A00} .tone-cp{background:#E9F6F6;color:#0F6B6E}
+  .tone-tx{background:#EEF4FD;color:#1F5FB5} .tone-rw{background:#F1F0FC;color:#3F3A8A} .tone-fg{background:#FFF6DE;color:#8A5A00}
+  .here{display:inline-flex;align-items:center;gap:5px;background:#EEF5FE;color:#1F5FB5;border-radius:99px;padding:2px 9px;font-size:11px;font-weight:700}
+  .tail{margin:14px 0 2px;border-top:1px solid #F1EEE7;padding-top:10px;display:flex;align-items:center;gap:10px}
+  .tail .t{flex:1;font-size:11.5px;color:#6B7380;line-height:1.45}
+  .tail .t b{color:#15181d}
+  .btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid #DCD6CB;background:#fff;padding:0 11px;font:600 12px Inter;color:#15181d;white-space:nowrap}
+  .fab{display:inline-flex;align-items:center;gap:8px;height:44px;border-radius:99px;background:#16181D;color:#fff;padding:0 16px 0 10px;font:600 14px Inter;box-shadow:0 8px 20px rgba(0,0,0,.25)}
+  .fab .p{width:24px;height:24px;border-radius:50%;background:#fff;color:#16181D;display:grid;place-items:center;font-weight:800}
+  .fab .n{background:#3F8CEA;border-radius:99px;padding:1px 7px;font-size:11.5px}
+  .callout{display:inline-block;font-size:10.5px;font-weight:700;color:#6E5BD0;background:#EFEAFC;border-radius:6px;padding:2px 6px;white-space:nowrap}
+
+  /* options drawer (matches the Inspector) */
+  .ws{display:grid;grid-template-columns:minmax(0,1fr) 340px;background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;min-height:600px}
+  @media (max-width:900px){.ws{grid-template-columns:1fr}}
+  .cv{padding:22px;background:#EFEBE4}
+  .side{border-left:1px solid #ECE8DF;display:flex;flex-direction:column}
+  .side .hd{padding:14px 18px 12px;border-bottom:1px solid #F1EEE7}
+  .side .hd p{margin:0;font-size:11px;color:#1F5FB5} .side .hd h3{margin:3px 0 0;font-size:15px}
+  .seg{display:flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px;margin-top:10px}
+  .seg span{flex:1;text-align:center;padding:6px 8px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380}
+  .seg span.on{background:#fff;color:#15181d;box-shadow:0 1px 2px rgba(0,0,0,.08)}
+  .side .bd{padding:14px 18px;display:flex;flex-direction:column;gap:16px}
+  .grp{font-size:10.5px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:#8A919C;margin-bottom:6px}
+  .rm{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px}
+  .rm span{flex:1;min-width:0}
+  .rm small{display:block;color:#8A919C;font-size:11px}
+  .rm .back{font-size:11.5px;font-weight:700;color:#1F5FB5;white-space:nowrap}
+  .tgl{width:34px;height:20px;border-radius:99px;background:#D8D3CA;position:relative;flex:none}
+  .tgl::after{content:'';position:absolute;left:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.2)}
+  .tgl.on{background:#3F8CEA} .tgl.on::after{left:16px}
+
+  .doc{--cream:#FBF8F3;--ink:#16181D;--muted:#6E737B;--line:#ECE7DF;--coral:#D9553F;font-family:Figtree,Inter,sans-serif;color:var(--ink)}
+  .page{background:var(--cream);box-shadow:0 4px 18px rgba(0,0,0,.12);max-width:600px;margin:0 auto;padding:26px 40px 34px;position:relative}
+  .top{display:flex;justify-content:space-between;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--line)}
+  .logo{font-weight:600;font-size:17px} .crumb{font-size:8.5px;letter-spacing:1.8px;color:var(--muted);text-transform:uppercase}
+  .eyebrow{font-size:9px;letter-spacing:2.6px;font-weight:800;color:var(--coral);text-transform:uppercase;margin:20px 0 6px}
+  .h1{font-size:24px;line-height:1.15;font-weight:500;letter-spacing:-.5px;margin:0}
+  .gray{font-size:8.5px;letter-spacing:2.4px;font-weight:800;color:#6E737B;text-transform:uppercase;margin:16px 0 6px}
+  .tbl{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;font-size:11px}
+  .tbl.sel{outline:2px solid #3F8CEA;outline-offset:3px}
+  .tbl .r{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr;padding:8px 12px;border-top:1px solid var(--line)}
+  .tbl .r:first-child{border-top:0;font-size:8.5px;letter-spacing:1.4px;color:#6E737B;font-weight:700;text-transform:uppercase}
+  .pagesel{outline:2px solid #3F8CEA;outline-offset:4px;border-radius:2px}
+
+  /* phone */
+  .phones{display:flex;gap:22px;flex-wrap:wrap}
+  .phone{width:min(390px,100%);border-radius:30px;background:#16181D;padding:10px;box-shadow:0 10px 30px rgba(0,0,0,.2)}
+  .scr{background:#F7F5F1;border-radius:22px;overflow:hidden;height:760px;position:relative}
+  .sheet{position:absolute;left:0;right:0;bottom:0;top:120px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -8px 24px rgba(0,0,0,.15);padding:10px 16px}
+  .grab{width:38px;height:4px;border-radius:9px;background:#DDD8CF;margin:0 auto 10px}
+  .sel1{height:40px;border:1px solid #DCD6CB;border-radius:10px;display:flex;align-items:center;padding:0 12px;justify-content:space-between;font-size:13px;font-weight:600;margin-bottom:6px}
+  .dim{position:absolute;inset:0;background:rgba(28,31,36,.3)}
+</style></head>
+<body><div class="wrap">
+  <div class="intro">
+    <h1>+ Add: only what adds here <span class="new">MOCK v2</span></h1>
+    <p>+ Add lists only things that land on the page you’re on: new pages after it, and sections, elements and text onto it. Anything removed from a page, section or table already in the proposal comes back from that element’s <b>options drawer</b>, not from + Add. No “Add back”, no Removed button, no hint.</p>
+  </div>
+
+  <div class="lbl">A · + Add (page in view: The investment)</div>
+  <div class="two">
+    <div>
+      <p class="cap"><span class="x">Today</span> Mixes “add here” with “goes back somewhere else”</p>
+      <div class="pop">
+        <div class="rail">
+          <div class="s">Search</div>
+          <div class="chip on"><i class="tone-pg">∗</i>All<b>32</b></div>
+          <div class="chip"><i class="tone-pg">▤</i>Pages<b>4</b></div>
+          <div class="chip"><i class="tone-sc">⌗</i>Floor plans<b>2</b></div>
+          <div class="chip"><i class="tone-se">▦</i>Sections<b>6</b></div>
+          <div class="chip"><i class="tone-bl">▢</i>Blank<b>5</b></div>
+          <div class="chip"><i class="tone-cp">⧉</i>From other pages<b>7</b></div>
+          <div class="chip"><i class="tone-tx">•</i>Text<b>1</b></div>
+          <div class="chip"><i class="tone-rw">≡</i>Rows<b>5</b></div>
+          <div class="chip"><i class="tone-fg">#</i>Figures<b>2</b></div>
+        </div>
+        <div class="list">
+          <div class="gh">Sections</div>
+          <div class="row bad"><i class="tone-se">▦</i><span class="t"><b>Fine print</b><small>Goes back on One pager · Resident Monitoring</small></span><span class="a">+ Add</span></div>
+          <div class="row bad"><i class="tone-se">▦</i><span class="t"><b>What gets installed</b><small>Goes back on Scope</small></span><span class="a">+ Add</span></div>
+          <div class="gh">Sections from other pages</div>
+          <div class="row"><i class="tone-cp">⧉</i><span class="t"><b>What gets installed</b><small>From Scope</small></span><span class="a">+ Add here</span></div>
+          <div class="gh">Table rows &amp; columns</div>
+          <div class="row bad"><i class="tone-rw">≡</i><span class="t"><b>Average column</b><small>Goes back in ROI sensitivity on What if</small></span><span class="a">+ Add</span></div>
+          <div class="row bad"><i class="tone-rw">≡</i><span class="t"><b>Installation row</b><small>Goes back in The pilot table</small></span><span class="a">+ Add</span></div>
+          <div class="gh">Figures</div>
+          <div class="row bad"><i class="tone-fg">#</i><span class="t"><b>Payback figure</b><small>Goes back on Executive summary</small></span><span class="a">+ Add</span></div>
+          <p class="note" style="margin-top:12px">Red rows: removed items that go back elsewhere. In v2 they leave + Add entirely: they’re already in their element’s drawer (B).</p>
+        </div>
+      </div>
+    </div>
+    <div>
+      <p class="cap"><span class="ok">Proposed</span> Everything adds here</p>
+      <div class="pop">
+        <div class="rail">
+          <div class="s">Search</div>
+          <div class="chip on"><i class="tone-pg">∗</i>All<b>23</b></div>
+          <div class="chip"><i class="tone-pg">▤</i>Pages<b>5</b></div>
+          <div class="chip"><i class="tone-op">$</i>One pagers<b>2</b></div>
+          <div class="chip"><i class="tone-sc">⌗</i>Floor plans<b>2</b></div>
+          <div class="chip"><i class="tone-cp">⧉</i>From other pages<b>7</b></div>
+          <div class="chip"><i class="tone-bl">▢</i>Blank<b>3</b></div>
+          <div class="chip"><i class="tone-op">★</i>Case study<b>3</b></div>
+          <div class="chip"><i class="tone-tx">•</i>Text<b>1</b></div>
+        </div>
+        <div class="list">
+          <div class="crumbs">Adding to <span class="here">▤ The investment</span></div>
+          <div class="gh">Pages <em>· after this page</em></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Blank page</b><small>Logo, page name, eyebrow, heading and subtext</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Page of text</b><small>A heading and formatted text</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Why Teton</b><small>Company page</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Scope</b><small>Standard page not in this proposal</small></span><span class="a">+ Add here</span></div>
+          <div class="gh">Sections from other pages <em>· onto this page</em></div>
+          <div class="row"><i class="tone-cp">⧉</i><span class="t"><b>What gets installed</b><small>From Scope</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-cp">⧉</i><span class="t"><b>ROI sensitivity</b><small>From What if</small></span><span class="a">+ Add here</span></div>
+          <div class="gh">Blank elements <em>· onto this page</em></div>
+          <div class="row"><i class="tone-bl">▢</i><span class="t"><b>Cards</b><small>Your own figures in a row of cards</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-bl">▢</i><span class="t"><b>Table</b><small>Your own rows and columns</small></span><span class="a">+ Add here</span></div>
+        </div>
+      </div>
+      <p class="note">Every button reads <b>+ Add here</b>. Pages go right after the page you’re on (a standard page that was removed included); everything else goes onto it. The count on the button (<b>23</b>) only counts these.</p>
+    </div>
+  </div>
+
+  <div class="lbl">B · Removed items stay in the drawer of the element they came from (already built, unchanged)</div>
+  <div class="two">
+    <div class="ws" style="grid-template-columns:minmax(0,1fr) 300px">
+      <div class="cv doc">
+        <div class="page pagesel">
+          <div class="top"><span class="logo">● Teton</span><span class="crumb">What if</span></div>
+          <p class="eyebrow">What if</p>
+          <p class="h1">The return holds up even when results fall short.</p>
+          <p class="gray">Stress test scenarios</p>
+          <div class="tbl"><div class="r"><span>Scenario</span><span>Return</span><span>Payback</span><span></span></div><div class="r"><span>Under perform</span><span>2.4×</span><span>11 mo</span><span></span></div></div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="hd"><p>Page 7 · What if</p><h3>What if</h3><div class="seg"><span>Section</span><span class="on">Page</span></div></div>
+        <div class="bd">
+          <div><div class="grp">Sections</div>
+            <div class="rm"><span>Stress test scenarios</span><i class="tgl on"></i></div>
+            <div class="rm" style="color:#9AA0A8"><span><s>ROI sensitivity</s></span><i class="tgl"></i></div>
+          </div>
+          <div><div class="grp">Removed from this page</div>
+            <div class="rm"><span>ROI sensitivity<small>Section</small></span><span class="back">Add back</span></div>
+            <div class="rm"><span>Break-even note<small>Text</small></span><span class="back">Add back</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="ws" style="grid-template-columns:minmax(0,1fr) 300px">
+      <div class="cv doc">
+        <div class="page">
+          <div class="top"><span class="logo">● Teton</span><span class="crumb">What if</span></div>
+          <p class="gray">ROI sensitivity</p>
+          <div class="tbl sel"><div class="r"><span>Source of value</span><span>Target</span><span>Base</span><span>Under</span></div><div class="r"><span>Move-in impact</span><span>$248,976</span><span>$174,283</span><span>$74,693</span></div><div class="r"><span>Staffing alignment</span><span>$180,943</span><span>$144,754</span><span>$0</span></div></div>
+        </div>
+      </div>
+      <div class="side">
+        <div class="hd"><p>Page 7 · What if › ROI sensitivity</p><h3>ROI sensitivity table</h3><div class="seg"><span class="on">Table</span><span>Section</span><span>Page</span></div></div>
+        <div class="bd">
+          <div><div class="grp">Removed from this table</div>
+            <div class="rm"><span>Average<small>Column</small></span><span class="back">Add back</span></div>
+            <div class="rm"><span>Stretch<small>Column</small></span><span class="back">Add back</span></div>
+            <div class="rm"><span>Tech replacement<small>Row</small></span><span class="back">Add back</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <p class="note">Select a page and its removed sections are under <b>Removed from this page</b>. Select a table and its removed rows and columns are under <b>Removed from this table</b>. That’s where they come back, so they always return to the right place. A removed figure comes back from its section’s options the same way.</p>
+
+    <div class="lbl">C · Phone: the same list</div>
+  <div class="phones">
+    <div class="phone"><div class="scr">
+      <div class="dim"></div>
+      <div class="sheet">
+        <div class="grab"></div>
+        <div class="crumbs" style="font-size:11.5px">Adding to <span class="here">▤ The investment</span></div>
+        <div class="sel1"><span>All · 23</span><span style="color:#8A919C">▾</span></div>
+        <div class="list" style="padding:0">
+          <div class="gh">Pages <em>· after this page</em></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Blank page</b><small>Logo, page name, eyebrow, heading…</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Page of text</b><small>A heading and formatted text</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-pg">▤</i><span class="t"><b>Scope</b><small>Standard page not in this proposal</small></span><span class="a">+ Add here</span></div>
+          <div class="gh">Sections from other pages</div>
+          <div class="row"><i class="tone-cp">⧉</i><span class="t"><b>What gets installed</b><small>From Scope</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-cp">⧉</i><span class="t"><b>ROI sensitivity</b><small>From What if</small></span><span class="a">+ Add here</span></div>
+          <div class="gh">Blank elements</div>
+          <div class="row"><i class="tone-bl">▢</i><span class="t"><b>Cards</b><small>Your own figures in cards</small></span><span class="a">+ Add here</span></div>
+          <div class="row"><i class="tone-bl">▢</i><span class="t"><b>Table</b><small>Your own rows and columns</small></span><span class="a">+ Add here</span></div>
+        </div>
+      </div>
+    </div></div>
+    <div style="flex:1;min-width:260px;max-width:520px">
+      <p class="note" style="margin-top:0"><b>What changes</b></p>
+      <p class="note">• + Add loses <b>Sections</b>, <b>Rows &amp; columns</b> and <b>Figures</b>. Those removed items are only in their element’s drawer.</p>
+      <p class="note">• No “Add back” wording, no Removed button and no hint in + Add.</p>
+      <p class="note">• A standard page that’s not in the proposal is just another page to add: it goes <b>after the page you’re on</b>, like a blank page.</p>
+      <p class="note">• Every row says <b>+ Add here</b>; the button count only counts these.</p>
+      <p class="note" style="margin-top:14px"><b>Kept as is</b>: the drawers’ “Removed from this page / table” lists, search in + Add, and the hover previews.</p>
+    </div>
+  </div>
+</div></body></html>
