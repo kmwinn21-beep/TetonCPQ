@@ -3,7 +3,7 @@
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
 import { ROI_CASES, STANDARD_CASE_METRICS, uniformCaseMetrics, type CaseMetrics, type ModelInputs, type ModelResult, type RoiCase } from '@/lib/model';
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
-import { extraDevicePrice, pricedBedsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { extraDevicePrice, minAfterCredit, pricedBedsOf, scopeOf, sensorCreditPctOf, type QuoteDraft } from '@/lib/quote/draft';
 import { communityRates } from '@/lib/quote/toModelInputs';
 import { count, dateLabel, pct, usd } from '@/lib/format';
 import { Collapse, DerivedField, Grid, MoneyField, NumberField, PercentField, ReadOnlyContext, ResetDefaults, Section, SegmentedField, ToggleField } from '@/components/form/fields';
@@ -119,43 +119,60 @@ function ComponentRow({ k, label, hint }: { k: RoiComponentKey; label: string; h
   );
 }
 
+/** The form fields behind one credit choice: installation or additional sensors, during the pilot or after it converts. */
+function creditFields(kind: 'install' | 'sensor', phase: 'pilot' | 'after') {
+  if (kind === 'install')
+    return phase === 'pilot'
+      ? ({ pct: 'commercial.installCreditPct', custom: 'commercial.installCreditCustom', customPct: 'commercial.installCreditCustomPct', same: null, label: 'Install credit on pilot sites', aria: 'Custom install credit' } as const)
+      : ({ pct: 'commercial.installCreditAfterPct', custom: 'commercial.installCreditAfterCustom', customPct: 'commercial.installCreditAfterCustomPct', same: null, label: 'Install credit after the pilot converts', aria: 'Custom install credit after the pilot' } as const);
+  return phase === 'pilot'
+    ? ({ pct: 'commercial.sensorCreditPct', custom: 'commercial.sensorCreditCustom', customPct: 'commercial.sensorCreditCustomPct', same: 'commercial.sensorCreditSame', label: 'Additional sensor credit on pilot sites', aria: 'Custom sensor credit' } as const)
+    : ({ pct: 'commercial.sensorCreditAfterPct', custom: 'commercial.sensorCreditAfterCustom', customPct: 'commercial.sensorCreditAfterCustomPct', same: 'commercial.sensorCreditAfterSame', label: 'Additional sensor credit after the pilot converts', aria: 'Custom sensor credit after the pilot' } as const);
+}
+
 /** A pilot-site credit: None, 50%, 100% or a custom percentage typed beside the buttons (required once Custom is chosen).
- *  `install` is the installation credit; `sensor` the additional-sensor credit (same choices, its own setting). */
-export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | 'sensor' }) {
-  const { control, setValue } = useFormContext<QuoteDraft>();
+ *  `install` is the installation credit; `sensor` the additional-sensor credit (same choices, its own setting, or the
+ *  same as installation). `phase` "after" is the credit on the charge billed when the pilot converts (at least `min`,
+ *  so the pilot charge and that charge never add up to more than the price). */
+export function InstallCreditChoice({ kind = 'install', phase = 'pilot', min = 0, sameLabel = 'Same as installation' }: { kind?: 'install' | 'sensor'; phase?: 'pilot' | 'after'; /** The least it can be (after the pilot: 100% less the pilot credit). */ min?: number; sameLabel?: string }) {
+  const { control, setValue, getValues } = useFormContext<QuoteDraft>();
   const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
-  const f = kind === 'install'
-    ? { pct: 'commercial.installCreditPct', custom: 'commercial.installCreditCustom', customPct: 'commercial.installCreditCustomPct', label: 'Install credit on pilot sites', aria: 'Custom install credit' } as const
-    : { pct: 'commercial.sensorCreditPct', custom: 'commercial.sensorCreditCustom', customPct: 'commercial.sensorCreditCustomPct', label: 'Additional sensor credit on pilot sites', aria: 'Custom sensor credit' } as const;
-  const value = (kind === 'install' ? k.installCreditPct : k.sensorCreditPct) ?? 0;
-  const custom = !!(kind === 'install' ? k.installCreditCustom : k.sensorCreditCustom);
-  const customPct = kind === 'install' ? k.installCreditCustomPct : k.sensorCreditCustomPct;
-  const same = kind === 'sensor' && !!k.sensorCreditSame;
+  const f = creditFields(kind, phase);
+  const read = (name: string) => (k as unknown as Record<string, unknown>)[name.replace('commercial.', '')];
+  const value = Number(read(f.pct)) || 0;
+  const custom = !!read(f.custom);
+  const customPct = read(f.customPct) as number | null | undefined;
+  const same = !!(f.same && read(f.same));
+  const set = (name: string, v: unknown) => setValue(name as FieldName, v as never, { shouldDirty: true });
   const pick = (v: number | 'custom' | 'same') => {
-    if (kind === 'sensor') setValue('commercial.sensorCreditSame', v === 'same', { shouldDirty: true });
+    if (f.same) set(f.same, v === 'same');
     if (v === 'same') return;
     if (v === 'custom') {
-      setValue(f.custom, true, { shouldDirty: true });
-      setValue(f.pct, customPct ?? 0, { shouldDirty: true });
+      set(f.custom, true);
+      set(f.pct, Math.max(min, customPct ?? min));
     } else {
-      setValue(f.custom, false, { shouldDirty: true });
-      setValue(f.pct, v, { shouldDirty: true });
+      set(f.custom, false);
+      set(f.pct, v);
     }
   };
-  const opts: Array<[number | 'custom' | 'same', string]> = [...(kind === 'sensor' ? [['same', 'Same as installation'] as [ 'same', string ]] : []), [0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
+  const opts: Array<[number | 'custom' | 'same', string]> = [...(f.same ? [['same', sameLabel] as ['same', string]] : []), [0, 'None'], [0.5, '50%'], [1, '100%'], ['custom', 'Custom']];
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SegGroup label={f.label} className="inline-flex rounded-lg bg-teton-off-white p-0.5">
         {opts.map(([v, text]) => {
           const on = v === 'same' ? same : !same && (v === 'custom' ? custom : !custom && value === v);
+          // After the pilot: at least 100% less the pilot credit (both charges together stay within the price).
+          const over = typeof v === 'number' && v < min - 1e-9;
           return (
             <button
               key={String(v)}
               type="button"
               role="radio"
               aria-checked={on}
+              disabled={over}
+              title={over ? `At least ${Math.round(min * 100)}%: the pilot and conversion charges can’t add up to more than the price` : undefined}
               onClick={() => pick(v)}
-              className={`px-3 py-1.5 sm:px-2.5 sm:py-1 text-[13px] rounded-md whitespace-nowrap transition-colors duration-200 ${on ? 'text-white font-medium' : 'text-teton-dark-gray hover:bg-white/70'}`}
+              className={`px-3 py-1.5 sm:px-2.5 sm:py-1 text-[13px] rounded-md whitespace-nowrap transition-colors duration-200 disabled:opacity-40 disabled:cursor-not-allowed ${on ? 'text-white font-medium' : 'text-teton-dark-gray hover:bg-white/70'}`}
             >
               {text}
             </button>
@@ -166,23 +183,29 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
         <Controller
           control={control}
           name={f.customPct}
-          rules={{ validate: (v) => (v != null && Number.isFinite(v as number)) || 'Enter the custom credit' }}
+          rules={{
+            validate: (v) => {
+              // An after-pilot credit only counts while its switch is on.
+              if (phase === 'after' && !getValues(kind === 'install' ? 'commercial.installCreditSplit' : 'commercial.sensorCreditSplit')) return true;
+              return (v != null && Number.isFinite(v as number)) || 'Enter the custom credit';
+            },
+          }}
           render={({ field, fieldState }) => (
             <div className="w-[5.5rem] drawer-in">
               <NumInput
                 value={field.value as number | null | undefined}
                 onChange={(v) => {
-                  const pct = v == null ? null : Math.min(1, Math.max(0, v));
+                  const pct = v == null ? null : Math.min(1, Math.max(min, v));
                   field.onChange(pct);
-                  setValue(f.pct, pct ?? 0, { shouldDirty: true });
+                  set(f.pct, pct ?? 0);
                 }}
                 onBlur={field.onBlur}
                 scale={100}
                 nullable
                 suffix="%"
-                min={0}
+                min={Math.round(min * 100)}
                 max={100}
-                placeholder="25"
+                placeholder={String(Math.max(25, Math.round(min * 100)))}
                 invalid={!!fieldState.error}
                 aria-label={f.aria}
               />
@@ -190,6 +213,85 @@ export function InstallCreditChoice({ kind = 'install' }: { kind?: 'install' | '
           )}
         />
       )}
+    </div>
+  );
+}
+
+/**
+ * A pilot-site credit with its "Separate after-pilot credit" switch. Off (the usual case): one credit, kept after the
+ * pilot converts. On: a credit during the pilot and a smaller (or equal) one kept once it converts; the difference
+ * is billed at conversion.
+ */
+export function PilotCredit({ kind = 'install' }: { kind?: 'install' | 'sensor' }) {
+  const { control, setValue } = useFormContext<QuoteDraft>();
+  const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
+  const split = !!(kind === 'install' ? k.installCreditSplit : k.sensorCreditSplit);
+  const pilotPct = kind === 'install' ? k.installCreditPct ?? 0 : sensorCreditPctOf(k);
+  const minAfter = minAfterCredit(pilotPct);
+  // A lower pilot credit raises the least the after-pilot credit can be: move it up to that.
+  const afterPct = kind === 'install' ? k.installCreditAfterPct : k.sensorCreditAfterSame ? null : k.sensorCreditAfterPct;
+  useEffect(() => {
+    if (!split || afterPct == null || afterPct >= minAfter - 1e-9) return;
+    const opts = { shouldDirty: true } as const;
+    const round = [0, 0.5, 1].includes(minAfter);
+    const pre = kind === 'install' ? 'installCreditAfter' : 'sensorCreditAfter';
+    setValue(`commercial.${pre}Pct` as FieldName, minAfter as never, opts);
+    setValue(`commercial.${pre}Custom` as FieldName, !round as never, opts);
+    setValue(`commercial.${pre}CustomPct` as FieldName, (round ? null : minAfter) as never, opts);
+  }, [split, afterPct, minAfter, kind, setValue]);
+  const turn = (on: boolean) => {
+    const opts = { shouldDirty: true } as const;
+    if (kind === 'install') {
+      setValue('commercial.installCreditSplit', on, opts);
+      // Starts at 100% after the pilot (nothing more billed at conversion): nothing changes until a lower one is picked.
+      if (on && k.installCreditAfterPct == null) {
+        setValue('commercial.installCreditAfterPct', 1, opts);
+        setValue('commercial.installCreditAfterCustom', false, opts);
+        setValue('commercial.installCreditAfterCustomPct', null, opts);
+      }
+    } else {
+      setValue('commercial.sensorCreditSplit', on, opts);
+      if (on && k.sensorCreditAfterPct == null && k.sensorCreditAfterSame == null) {
+        setValue('commercial.sensorCreditAfterSame', !!k.sensorCreditSame, opts);
+        setValue('commercial.sensorCreditAfterPct', 1, opts);
+        setValue('commercial.sensorCreditAfterCustom', false, opts);
+        setValue('commercial.sensorCreditAfterCustomPct', null, opts);
+      }
+    }
+  };
+  const row = 'flex flex-col items-start gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-4 py-2 border-t border-[#F1EEE8] first:border-t-0';
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <label className="inline-flex items-center gap-2 text-[12.5px] text-[#4E5562] whitespace-nowrap">
+          <SwitchButton label="Separate after-pilot credit" on={split} onChange={turn} />
+          Separate after-pilot credit
+        </label>
+        {!split && (
+          <>
+            <span className="max-sm:hidden w-px h-6 bg-[#E3DED4]" aria-hidden="true" />
+            <InstallCreditChoice kind={kind} />
+          </>
+        )}
+      </div>
+      <Collapse open={split}>
+        <div className="rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-1">
+          <div className={row}>
+            <div>
+              <p className="text-[12.5px] font-semibold">During the pilot</p>
+              <p className="text-[11px] text-[#8A919C]">What they’d owe if they stop at the end of the pilot</p>
+            </div>
+            <InstallCreditChoice kind={kind} sameLabel="Same" />
+          </div>
+          <div className={row}>
+            <div>
+              <p className="text-[12.5px] font-semibold">After the pilot converts</p>
+              <p className="text-[11px] text-[#8A919C]">Credit on the charge billed when it converts{minAfter > 0 ? `; at least ${Math.round(minAfter * 100)}% so both stay within the price` : ''}</p>
+            </div>
+            <InstallCreditChoice kind={kind} phase="after" min={minAfter} sameLabel="Same" />
+          </div>
+        </div>
+      </Collapse>
     </div>
   );
 }
@@ -328,7 +430,7 @@ export function PricingSection({ book }: SectionProps) {
         `${money(k.platformRate)}/bed`,
         d.schedule?.withPilot ? `pilot ${money(k.pilotRate)} for ${d.schedule.pilotLengthMonths} mo` : 'no pilot',
         k.ecall === 'none' ? 'no E-Call' : `E-Call ${k.ecall === 'ble' ? 'Bluetooth' : 'Inovonics'} ${money(k.ecallRate)}`,
-        `install ${money(k.installRate)}${k.installCreditPct ? ` (${Math.round(k.installCreditPct * 100)}% credit)` : ''}`,
+        `install ${money(k.installRate)}${k.installCreditPct ? ` (${Math.round(k.installCreditPct * 100)}%${k.installCreditSplit ? ` → ${Math.round((k.installCreditAfterPct ?? 0) * 100)}%` : ''} credit)` : ''}`,
         d.presentation === 'capex' ? 'equipment purchase' : d.presentation === 'both' ? 'subscription + equipment purchase' : false,
         k.finish?.concealed ? 'concealed finish offered' : false,
       ) : 'No products yet'}

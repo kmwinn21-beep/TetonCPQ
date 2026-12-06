@@ -6,7 +6,7 @@
  */
 import type { ModelInputs, ModelResult } from '@/lib/model';
 import type { PriceBook } from '@/lib/pricing/catalog';
-import { buildPriceLines, lineTotal, type PriceLine } from '@/lib/pricing/lines';
+import { buildPriceLines, lineTotal, pilotPhaseLines, postPilotLines, type PriceLine } from '@/lib/pricing/lines';
 import { computeCapex, grossBaseRows, grossSensorRow } from '@/lib/pricing/capex';
 import { computeFinish } from '@/lib/pricing/finish';
 import { installMath, commonAreaColumns, sensorMath } from '@/lib/proposal/costMath';
@@ -30,6 +30,7 @@ export const TERM_MONTHS = 36;
 
 export function previewTotals(draft: QuoteDraft, inputs: ModelInputs, result: ModelResult, book: PriceBook): PreviewTotals {
   const lines = buildPriceLines(draft, inputs, book);
+  const allLines = lines;
   // Generic items (lib/pricing/items) on the subscription: their one-time lines count on their own.
   const genericSkus = new Set(itemsOn(draft, 'subscription').map((x) => x.sku));
   // Edge units and sensors are resident monitoring hardware: only monitored beds get them.
@@ -64,7 +65,7 @@ export function previewTotals(draft: QuoteDraft, inputs: ModelInputs, result: Mo
   let pilot: PreviewTotals['pilot'] = null;
   const pilotPos = new Set(result.cashFlow.communities.map((c, i) => (c.inPilot ? i : -1)).filter((i) => i >= 0));
   if (pilotPos.size) {
-    const site = lines.filter((l: PriceLine) => l.communityPosition != null && pilotPos.has(l.communityPosition));
+    const site = pilotPhaseLines(lines).filter((l: PriceLine) => l.communityPosition != null && pilotPos.has(l.communityPosition));
     const fees = sum(site.filter((l) => l.billing === 'monthly' && l.description.includes('— pilot')).map(lineTotal));
     const ins = installMath(site);
     const sen = sensorMath(site, (pos) => pos != null && pilotPos.has(pos));
@@ -76,6 +77,9 @@ export function previewTotals(draft: QuoteDraft, inputs: ModelInputs, result: Mo
 
   let opex: PreviewTotals['opex'] = null;
   if (showOpex) {
+    // After the pilot: pilot units at their charge on conversion; their pilot charge is added to the contract below.
+    const lines = postPilotLines(allLines);
+    const pilotCharges = sum(allLines.filter((l) => l.phase === 'pilot').map(lineTotal));
     const ins = installMath(lines);
     opex = {
       install: ins.gross - ins.credit + commonAreaColumns(lines).total,
@@ -86,7 +90,7 @@ export function previewTotals(draft: QuoteDraft, inputs: ModelInputs, result: Mo
       contract: 0,
       termMonths: (pilot ? inputs.schedule.pilotLengthMonths : 0) + TERM_MONTHS,
     };
-    opex.contract = opex.install + opex.sensors + opex.items + (pilot?.fees ?? 0) + opex.monthly * TERM_MONTHS;
+    opex.contract = opex.install + opex.sensors + opex.items + (pilot?.fees ?? 0) + opex.monthly * TERM_MONTHS + pilotCharges;
   }
 
   const f = computeFinish(draft);

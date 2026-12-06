@@ -21,7 +21,7 @@ import { ScopeStamp } from '@/components/quote/ScopeApproval';
 import { itemsOn } from '@/lib/pricing/items';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { Children, createContext, Fragment, isValidElement, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
-import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
+import { lineTotal, pilotPhaseLines, postPilotLines, type PriceLine } from '@/lib/pricing/lines';
 import { capexDeviceRows, deviceSkus } from '@/lib/proposal/devices';
 import { capexSoftwareRows, capexUnitCards, deviceWords, mixOf, narrowDraft, viewOrOwn, viewsOf, MIX_SHORT, type Mix } from '@/lib/proposal/offer';
 import { MixContext, useMix } from './mixContext';
@@ -34,7 +34,7 @@ import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { rangeText } from '@/lib/pricing/finish';
 import { priceBook, SEED_PRODUCTS, SKU } from '@/lib/pricing/catalog';
 import type { StoredOutputs } from '@/lib/data/quotes';
-import { extraDevicePrice, sensorCreditPctOf, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
+import { extraDevicePrice, installCreditPhases, sensorCreditPhases, hasEcall, isEcallOnlyDeal, monitors, productsOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { count, dateLabel, monthName, multiple, usd } from '@/lib/format';
 import { weekLabel } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
@@ -1449,6 +1449,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   // "+" on the community tables: add a community in the drawer (a pilot site from the pilot table).
   const addCommunity = whatIf && editable ? (pilot: boolean) => () => whatIf.addCommunity(pilot) : null;
   const d = buildProposalData(draft, outputs, lines);
+  // After the pilot: pilot units carry their charge at conversion, not their pilot charge (only differs with a separate after-pilot credit).
+  const postLines = postPilotLines(lines);
   const { finish, kp, cf, sel, capex, inputs, units, anyPilot, pilots, hasResources, costOfMoney, capRate, caseName, term } = d;
   // Edge units: one per room; residents sharing a room (companion suites, semi-private) share it.
   const edgeUnits = sum(draft.communities.filter((c) => monitors(c)).map((c) => communityEdges(c)));
@@ -2437,7 +2439,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   let pilotCostsCard: ((heading?: React.ReactNode) => React.ReactNode) | null = null;
   if (pilotSites.length) {
     const pos = new Set(pilotSites.map((x) => x.i));
-    const siteLines = lines.filter((l) => l.communityPosition != null && pos.has(l.communityPosition));
+    const siteLines = pilotPhaseLines(lines).filter((l) => l.communityPosition != null && pos.has(l.communityPosition));
     const pilotFeeLines = siteLines.filter((l) => l.billing === 'monthly' && l.description.includes('— pilot'));
     const pilotFees = sum(pilotFeeLines.map(lineTotal));
     const pilotMonthlyTotal = sum(pilotFeeLines.map((l) => l.qty * l.unitNet));
@@ -2756,8 +2758,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
 
   // ---------- The investment ----------
   // Investment page (subscription): the math behind each line, and all-in cost per bed per month over each community's pilot and term.
-  const allIns = installMath(lines);
-  const allSen = sensorMath(lines, (pos) => pos != null && !!d.perCommunity[pos]?.pilot);
+  const allIns = installMath(postLines);
+  const allSen = sensorMath(postLines, (pos) => pos != null && !!d.perCommunity[pos]?.pilot);
   const anyEcall = draft.commercial.ecall !== 'none' && draft.communities.some((c) => hasEcall(c));
   // Resident monitoring is in scope unless every community is E-Call only.
   const anyMonitoring = draft.communities.some((c) => monitors(c));
@@ -2768,8 +2770,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const isMonInstall = (l: PriceLine) => l.sku === SKU.install && l.description !== 'E-Call installation';
   const isSensorLine = (l: PriceLine) => l.sku === SKU.sensor;
   const invUnit = {
-    install: unitPriceOf(lines, isMonInstall, unitMoney, draft.commercial.installRate),
-    sensors: unitPriceOf(lines, isSensorLine, unitMoney, draft.commercial.sensorPrice),
+    install: unitPriceOf(postLines, isMonInstall, unitMoney, draft.commercial.installRate),
+    sensors: unitPriceOf(postLines, isSensorLine, unitMoney, draft.commercial.sensorPrice),
   };
   const invUnitDiscount = !!(invUnit.install.was || invUnit.sensors.was);
   const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
@@ -2916,7 +2918,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       let termTotal = 0;
       let monthly = 0;
       const per = draft.communities.map(() => ({ monthly: 0, oneTime: 0 }));
-      for (const l of lines) {
+      for (const l of postLines) {
         const chosenDev = devFor(chosenSys);
         const amt = l.qty * (isEcLine(l) && !l.description.includes('pilot') ? rate : isDevLine(l) && chosenDev > 0 ? (l.unitNet * devFor(sys)) / chosenDev : l.unitNet);
         const at = per[l.communityPosition];
@@ -2951,14 +2953,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const cmpRowHidden = (k: string) => `cmpcost.${k}` in (layout.hiddenRows ?? {});
     const removeCmpRow = (k: string, label: string) => setLayout((l) => ({ ...l, hiddenRows: { ...(l.hiddenRows ?? {}), [`cmpcost.${k}`]: `${label} · Costs, both systems` } }));
     const cardsView = layout.bcCompareCosts !== 'table';
-    const ecMonthlyLines = lines.filter((l) => isEcLine(l) && !isPilotish(l));
+    const ecMonthlyLines = postLines.filter((l) => isEcLine(l) && !isPilotish(l));
     void ecMonthlyLines;
     // The wording keeps beds and common areas; the fee is per device (devices × rate).
     const cmpBeds = sum(pendBy.map((x) => x.rooms));
     const cmpAreas = sum(pendBy.map((x) => x.areas));
     const cmpDevices = sum(pendBy.map((x) => x.plan));
     const cmpQtyText = ecPerRoom ? `${count(cmpBeds)} rooms${cmpAreas ? ` + ${count(cmpAreas)} common areas` : ''}` : `${count(cmpDevices)} devices`;
-    const cmpInstallQty = sum(lines.filter((l) => l.billing === 'one_time' && l.unitNet > 0).map((l) => l.qty));
+    const cmpInstallQty = sum(postLines.filter((l) => l.billing === 'one_time' && l.unitNet > 0).map((l) => l.qty));
     const sysHead = (sys: 'ble' | 'inov') => (
       <span className={`bc-sys bc-sys-${sys}`}><T k={`bc.cmp.sys.${sys}`} d={SYS_NAME[sys]} /></span>
     );
@@ -3543,9 +3545,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             </B>
             <B id="costs" label="Costs">
             {(() => {
-              const ins = installColumns(lines);
-              const sen = sensorColumns(lines);
-              const ca = commonAreaColumns(lines);
+              const ins = installColumns(postLines);
+              const sen = sensorColumns(postLines);
+              const ca = commonAreaColumns(postLines);
               const range = (a: number, b: number) => (a === b ? money(a) : `${money(a)}–${money(b)}`);
               // Conversion credits: per unit, in red, with how many pilot units they cover; a dash when no pilot site gets one.
               const credit = (r: typeof ins, what: string) =>
@@ -3597,7 +3599,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                           </tr>
                         )}
                         {(() => {
-                          const dv = deviceColumns(lines);
+                          const dv = deviceColumns(postLines);
                           return dv.units > 0 ? (
                             <tr>
                               <td className="bc-m"><T k="bc.devices" d={dn(wallSku, 'Extra E-Call devices')} /><small><T k="bc.inv.oneTime" d="One-time" /></small></td>
@@ -3609,7 +3611,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                           ) : null;
                         })()}
                         {itemsOn(draft, 'subscription').filter((it) => it.spec.billing !== 'monthly').map((it) => {
-                          const ls = lines.filter((l) => l.sku === it.sku && l.billing === 'one_time');
+                          const ls = postLines.filter((l) => l.sku === it.sku && l.billing === 'one_time');
                           const gross = ls.filter((l) => l.unitNet > 0);
                           const cr = ls.filter((l) => l.unitNet < 0);
                           if (!gross.length) return null;
@@ -5789,8 +5791,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const quoteDate = savedAt ? new Date(savedAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : '';
     // The pilot's one-time charges: say how they're credited (installation and additional sensors have their own credits).
     const pilotNote = (() => {
-      const ip = draft.commercial.installCreditPct;
-      const sp = sensorCreditPctOf(draft.commercial);
+      const ip = installCreditPhases(draft.commercial).pilot;
+      const sp = sensorCreditPhases(draft.commercial).pilot;
       const pilotSensors = pilotSites.some((x) => (Number(x.dc.additionalSensors) || 0) > 0);
       if (pilotSensors && sp !== ip && (ip > 0 || sp > 0)) return 'one-time, after pilot credits';
       return ip > 0 ? `one-time, ${Math.round(ip * 100)}% credited` : 'one-time';

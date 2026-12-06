@@ -12,7 +12,7 @@ import { pricedDraft } from '@/lib/pricing/lineup';
 import { POLICY } from '@/lib/pricing/catalog';
 import { usd } from '@/lib/format';
 import { renderText } from '@/lib/proposal/text';
-import { sensorCreditPctOf, type QuoteDraft } from './draft';
+import { clawbackOn, installCreditPhases, sensorCreditPctOf, sensorCreditPhases, type QuoteDraft } from './draft';
 
 export const STANDARD_TERM_IDS = ['pilot', 'service', 'credit', 'intro', 'billing'] as const;
 export type StandardTermId = (typeof STANDARD_TERM_IDS)[number];
@@ -106,22 +106,47 @@ export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ 
   });
   const pilotSensors = (d.communities ?? []).some((c) => c?.pilot && Number(c.additionalSensors) > 0);
   const sensorPct = pilotSensors ? sensorCreditPctOf(k) : 0;
-  const repay = k.installClawback ? ', repayable if the pilot does not convert to the service term' : '';
+  const repay = clawbackOn(k) ? ', repayable if the pilot does not convert to the service term' : '';
   if (pilot && (k.installCreditPct > 0 || sensorPct > 0)) {
     const pct = (n: number) => `${Math.round(n * 100)}%`;
     const same = sensorPct === k.installCreditPct;
-    out.push({
-      id: 'credit',
-      template:
-        k.installCreditPct > 0 && same
-          ? `Installation credit of {credit} on pilot beds and their additional sensors${repay}.`
-          : k.installCreditPct > 0 && sensorPct > 0
-            ? `Installation credit of {credit} on pilot beds and {sensorCredit} on their additional sensors${repay}.`
-            : k.installCreditPct > 0
-              ? `Installation credit of {credit} on pilot beds${repay}.`
-              : `Credit of {sensorCredit} on additional sensors at pilot sites${repay}.`,
-      vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct) },
-    });
+    // A separate after-pilot credit: the pilot units are charged for the pilot (less the pilot credit) and again when
+    // the pilot converts (less the after-pilot credit).
+    const ip = installCreditPhases(k);
+    const sp = pilotSensors ? sensorCreditPhases(k) : { pilot: 0, after: null };
+    const installSplit = ip.after != null;
+    const sensorSplit = sp.after != null && sensorPct > 0;
+    if (installSplit || sensorSplit) {
+      const atConversion = (after: number, key: string) =>
+        after >= 1 ? 'nothing more is billed for it when the pilot converts' : after > 0 ? `when the pilot converts, it is billed with the first service-term invoice, less a {${key}} credit` : 'when the pilot converts, it is billed in full with the first service-term invoice';
+      const parts: string[] = [];
+      if (installSplit && sensorSplit && same && ip.after === sp.after)
+        parts.push(`Installation on pilot beds and their additional sensors is credited {credit} during the pilot; ${atConversion(ip.after as number, 'creditAfter')}`);
+      else {
+        if (installSplit) parts.push(`Installation on pilot beds is credited {credit} during the pilot; ${atConversion(ip.after as number, 'creditAfter')}`);
+        else if (k.installCreditPct > 0) parts.push('Installation credit of {credit} on pilot beds');
+        if (sensorSplit) parts.push(`Additional sensors at pilot sites are credited {sensorCredit} during the pilot; ${atConversion(sp.after as number, 'sensorCreditAfter')}`);
+        else if (sensorPct > 0) parts.push('Credit of {sensorCredit} on additional sensors at pilot sites');
+      }
+      out.push({
+        id: 'credit',
+        template: `${parts.join('. ')}.`,
+        vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct), creditAfter: pct(ip.after ?? 0), sensorCreditAfter: pct(sp.after ?? 0) },
+      });
+    } else {
+      out.push({
+        id: 'credit',
+        template:
+          k.installCreditPct > 0 && same
+            ? `Installation credit of {credit} on pilot beds and their additional sensors${repay}.`
+            : k.installCreditPct > 0 && sensorPct > 0
+              ? `Installation credit of {credit} on pilot beds and {sensorCredit} on their additional sensors${repay}.`
+              : k.installCreditPct > 0
+                ? `Installation credit of {credit} on pilot beds${repay}.`
+                : `Credit of {sensorCredit} on additional sensors at pilot sites${repay}.`,
+        vars: { credit: pct(k.installCreditPct), sensorCredit: pct(sensorPct) },
+      });
+    }
   }
   if (k.specialRate != null && k.specialTermMonths > 0)
     out.push({

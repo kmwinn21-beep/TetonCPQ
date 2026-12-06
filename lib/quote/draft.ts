@@ -135,6 +135,18 @@ export interface Commercial {
   sensorCreditCustomPct?: number | null;
   /** @deprecated Older deals: on = the install credit also applied to sensors. Read into sensorCreditPct. */
   sensorCredit?: boolean;
+  /** The install credit has its own after-pilot credit: installCreditPct holds during the pilot, installCreditAfterPct
+   *  is kept once the pilot converts (the difference is billed at conversion). Off: the pilot credit is kept. */
+  installCreditSplit?: boolean;
+  installCreditAfterPct?: number;
+  installCreditAfterCustom?: boolean;
+  installCreditAfterCustomPct?: number | null;
+  /** The same for the additional-sensor credit. Its after-pilot credit can follow installation's (sensorCreditAfterSame). */
+  sensorCreditSplit?: boolean;
+  sensorCreditAfterPct?: number;
+  sensorCreditAfterSame?: boolean;
+  sensorCreditAfterCustom?: boolean;
+  sensorCreditAfterCustomPct?: number | null;
   /** Optional introductory platform rate for the first months of the service term. */
   specialRate: number | null;
   specialTermMonths: number;
@@ -311,6 +323,39 @@ export function defaultDraft(customerName: string, book: PriceBook, today = new 
  */
 /** The credit on pilot sites' additional sensors: the installation credit's when it follows it, else its own. */
 export const sensorCreditPctOf = (k: Pick<Commercial, 'installCreditPct' | 'sensorCreditPct' | 'sensorCreditSame'>) => (k.sensorCreditSame ? k.installCreditPct ?? 0 : k.sensorCreditPct ?? 0);
+
+const pct01 = (v: unknown) => (Number.isFinite(Number(v)) ? Math.min(1, Math.max(0, Number(v))) : 0);
+type CreditKeys = 'installCreditPct' | 'installCreditSplit' | 'installCreditAfterPct' | 'sensorCreditPct' | 'sensorCreditSame' | 'sensorCreditSplit' | 'sensorCreditAfterPct' | 'sensorCreditAfterSame';
+/**
+ * A pilot-site credit in its two parts. `pilot`: the credit on what's billed for the pilot (at pilot end). `after`:
+ * null when the credit simply carries over (charged once); otherwise the credit on a second charge billed when the
+ * pilot converts. Together the two charges never exceed the price: pilot + after is at least 100%.
+ */
+export interface CreditPhases { pilot: number; after: number | null }
+export const installCreditPhases = (k: Pick<Commercial, CreditKeys>): CreditPhases => ({
+  pilot: pct01(k.installCreditPct),
+  after: k.installCreditSplit ? Math.max(pct01(k.installCreditAfterPct), 1 - pct01(k.installCreditPct)) : null,
+});
+/** The additional-sensor credit's parts ("Same as installation" follows installation's, split included). */
+export const sensorCreditPhases = (k: Pick<Commercial, CreditKeys>): CreditPhases => {
+  if (!k.sensorCreditSplit) return k.sensorCreditSame ? installCreditPhases(k) : { pilot: pct01(k.sensorCreditPct), after: null };
+  const pilot = pct01(sensorCreditPctOf(k));
+  // "Same as installation" after the pilot: installation's conversion credit (all of it when installation has none).
+  const after = k.sensorCreditAfterSame ? installCreditPhases(k).after ?? 1 : pct01(k.sensorCreditAfterPct);
+  return { pilot, after: Math.max(after, 1 - pilot) };
+};
+/** The least the after-pilot credit can be, so both charges together stay within the price. */
+export const minAfterCredit = (pilot: number) => Math.max(0, Math.round((1 - pct01(pilot)) * 10000) / 10000);
+/** The share of the price credited in all (0–1): what's billed for pilot units is the price × (1 − this). */
+export const netCreditOf = (p: CreditPhases) => (p.after == null ? p.pilot : Math.min(1, Math.max(0, p.pilot + p.after - 1)));
+/** The installation credit at pilot sites in all (pilot charge + conversion charge = price × (1 − this)). */
+export const installCreditNetOf = (k: Pick<Commercial, CreditKeys>) => netCreditOf(installCreditPhases(k));
+/** The same for additional sensors. */
+export const sensorCreditNetOf = (k: Pick<Commercial, CreditKeys>) => netCreditOf(sensorCreditPhases(k));
+/** Whether either credit has a separate after-pilot charge (then there's no clawback: stopping costs the pilot charge). */
+export const creditSplits = (k: Pick<Commercial, CreditKeys>) => installCreditPhases(k).after != null || sensorCreditPhases(k).after != null;
+/** Clawback applies only when no credit is split. */
+export const clawbackOn = (k: Pick<Commercial, CreditKeys | 'installClawback'>) => !!k.installClawback && !creditSplits(k);
 
 export function normalizeDraft(d: QuoteDraft): QuoteDraft {
   return {
