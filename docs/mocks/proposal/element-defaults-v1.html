@@ -1,0 +1,327 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Element defaults</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16181D;--muted:#4E5562;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD6CB;--blue:#3F8CEA;--bluedk:#1F5FB5;--bluebg:#E5EEFC;--violet:#6E5BD0;--violetbg:#EFEAFC;--green:#23804B;--greenbg:#E3F4EA;--amber:#9A6B12;--amberbg:#FFF3D9;--red:#9A2E1C}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+.intro h1{font-size:20px;margin:0 0 4px}.intro p{color:#6B7380;margin:0;line-height:1.5;max-width:900px}
+.sec{padding:6px 0 18px}
+.lbl{margin:26px 0 10px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+.lbl span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:var(--muted);line-height:1.55;flex:1;min-width:260px;max-width:400px}.side p{margin:0 0 10px}.side b{color:var(--ink)}
+.chip{display:inline-block;border-radius:99px;padding:1px 7px;font-size:9.5px;font-weight:800;letter-spacing:.6px;text-transform:uppercase;white-space:nowrap}
+.c-new{background:var(--violetbg);color:var(--violet)}
+.c-yours{background:var(--greenbg);color:var(--green)}
+.c-draft{background:var(--amberbg);color:var(--amber)}
+.c-built{background:#F1EEE8;color:#5A6270}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid var(--pale);background:#fff;padding:0 11px;font:600 12px Inter;color:var(--ink);white-space:nowrap}
+.btnk{display:inline-flex;align-items:center;height:32px;border-radius:9px;background:var(--ink);color:#fff;border:0;padding:0 14px;font:600 12px Inter;white-space:nowrap}
+.tok{border-radius:5px;background:var(--bluebg);color:var(--bluedk);font-weight:600;padding:0 4px}
+.seg{display:inline-flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px}
+.seg span{padding:5px 12px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380;white-space:nowrap}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:10px}
+
+/* app */
+.frame{background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;width:100%}
+.top{display:flex;align-items:center;gap:10px;padding:14px 18px;border-bottom:1px solid var(--line)}
+.top h2{margin:0;font-size:17px}.top .tabs{display:flex;gap:16px;margin-left:18px;font-size:12.5px;color:var(--soft);font-weight:600}
+.top .tabs b{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:13px;margin-bottom:-15px}
+.top .sp{flex:1}.top small{color:var(--soft);font-size:11.5px}
+.ws{display:grid;grid-template-columns:250px minmax(0,1fr) 300px;min-height:690px}
+.left{border-right:1px solid var(--line);background:#FBFAF7;padding:12px 10px}
+.left .srch{display:flex;align-items:center;gap:6px;height:32px;border:1px solid #E2DDD3;border-radius:9px;background:#fff;padding:0 10px;color:#A0A6AF;font-size:12px;margin:10px 0 4px}
+.grp{margin:12px 6px 4px;font-size:10px;letter-spacing:.1em;text-transform:uppercase;color:#A0A6AF;font-weight:700;display:flex;justify-content:space-between}
+.el{display:flex;align-items:center;gap:8px;padding:5px 7px;border-radius:8px;color:#4A515C;font-size:12.5px}
+.el .ic{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.el .nm{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.el.on{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.06)}
+.dot{width:7px;height:7px;border-radius:99px;flex:none}
+.d-y{background:var(--green)}.d-d{background:#E0A531}
+.t-am{background:#FFF4D6;color:#8A5A00}.t-red{background:#FDF0EE;color:#A63A22}.t-bl{background:#EEF4FD;color:#1F5FB5}
+
+.cv{background:#EFEBE4;padding:14px 22px 26px}
+.cvbar{display:flex;align-items:center;gap:8px;margin-bottom:12px;flex-wrap:wrap}
+.cvbar .sp{flex:1}.cvbar small{color:#6B7380;font-size:11.5px}
+.paper{background:#FBF8F3;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:30px 38px 34px;max-width:620px;margin:0 auto;font-size:12.5px;line-height:1.55;color:#2B2F36}
+.paper .ph{display:flex;justify-content:space-between;color:#B3AA9C;font-size:9.5px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;border-bottom:1px solid #EAE3D7;padding-bottom:10px;margin-bottom:16px}
+.ghost{color:#B9B2A5;font-size:11px;text-align:center;border:1px dashed #DDD5C7;border-radius:8px;padding:10px;margin:10px 0}
+.elbox{position:relative;border-radius:8px;box-shadow:0 0 0 2px #3F8CEA;padding:12px;background:#fff}
+.elbox .tag{position:absolute;top:-11px;left:10px;background:#3F8CEA;color:#fff;font-size:10px;font-weight:700;border-radius:5px;padding:2px 7px}
+.ebw{font-size:9.5px;letter-spacing:.18em;text-transform:uppercase;font-weight:700;color:#3B9B87;margin-bottom:6px}
+table.t{width:100%;border-collapse:collapse;font-size:11.5px}
+table.t th{text-align:left;font-size:9.5px;letter-spacing:.06em;text-transform:uppercase;color:#7A8290;padding:6px 8px;border-bottom:1.5px solid #15181d;font-weight:700}
+table.t th.f,table.t td.f{background:#E9F6F0}
+table.t td{padding:7px 8px;border-bottom:1px solid #EEE8DD}
+table.t tr.tot td{font-weight:700;border-top:1.5px solid #15181d;border-bottom:0}
+.ed{outline:1px dashed #9CC2F2;outline-offset:1px;border-radius:2px}
+.ed.hl{background:#FFF8CC;outline:1.5px solid #E0B400}
+.caret{display:inline-block;width:1px;height:12px;background:#15181d;vertical-align:-2px;margin-left:1px}
+.right{border-left:1px solid var(--line);padding:16px}
+.right h4{margin:0 0 2px;font-size:14px}.right .meta{color:var(--soft);font-size:11.5px;margin-bottom:12px}
+.box{border:1px solid var(--line);border-radius:12px;padding:11px 12px;margin-bottom:12px;font-size:12px;line-height:1.5;color:var(--muted)}
+.box .h{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--soft);margin-bottom:6px}
+.box b{color:var(--ink)}
+.toks{display:flex;flex-wrap:wrap;gap:5px;margin-top:6px}
+.toks span{border-radius:6px;background:var(--bluebg);color:var(--bluedk);font-weight:600;font-size:11px;padding:2px 6px}
+.hist div{display:flex;gap:8px;padding:4px 0;font-size:11.5px}.hist i{font-style:normal;color:var(--soft);width:64px;flex:none}
+
+/* small stage: + Add */
+.stage{position:relative;width:820px;max-width:100%;height:560px;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);overflow:hidden}
+.stage .doc{position:absolute;left:30px;top:26px;width:400px;bottom:0;background:#FBF9F4;border-radius:8px 8px 0 0;padding:24px 26px}
+.doc h2{font-size:20px;line-height:1.15;margin:30px 0 10px}
+.doc .ln{height:7px;background:#ECE7DD;border-radius:4px;margin:7px 0}
+.panel{position:absolute;right:16px;bottom:70px;width:372px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.18);padding:14px}
+.panel h3{margin:0;font-size:14px}
+.search{margin-top:10px;height:34px;border:1px solid var(--pale);border-radius:9px;display:flex;align-items:center;padding:0 10px;color:var(--soft);font-size:12.5px}
+.gh{margin-top:12px;display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--soft)}
+.gh small{text-transform:none;letter-spacing:0;font-weight:500;font-size:11px}
+.it{display:flex;align-items:center;gap:9px;padding:7px 9px;margin-top:6px;border:1px solid var(--line);border-radius:10px}
+.it.hov{border-color:#C9D8F2;background:#F7FAFF}
+.it .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;flex:none}
+.it .tx{flex:1;min-width:0}.it b{display:block;font-size:12.5px;font-weight:600}.it small{display:block;font-size:11px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.add{height:26px;padding:0 9px;border-radius:8px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center;white-space:nowrap}
+.peek{position:absolute;right:400px;top:150px;width:300px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:12px}
+.fab{position:absolute;right:16px;bottom:16px;height:44px;padding:0 16px 0 10px;border-radius:99px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px;font-weight:700}
+.fab .pl{width:24px;height:24px;border-radius:99px;background:#fff;color:var(--ink);display:grid;place-items:center;font-size:16px}
+
+/* dialog */
+.dlg{width:460px;max-width:100%;background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.2);padding:20px}
+.dlg h3{margin:0 0 4px;font-size:16px}.dlg p{margin:0 0 10px;color:var(--muted);font-size:12.5px;line-height:1.5}
+.chg{border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin-bottom:12px}
+.chg div{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px}.chg div:last-child{border-bottom:0}
+.chg small{color:var(--soft);margin-left:auto;font-size:11.5px}
+
+/* phone */
+.phone{width:390px;max-width:100%;height:800px;border-radius:40px;background:var(--ink);padding:12px;flex:none}
+.scr{background:#fff;border-radius:30px;height:100%;overflow:hidden;display:flex;flex-direction:column}
+.scr .hd{padding:16px 16px 10px;border-bottom:1px solid var(--line)}
+.scr .hd b{font-size:15px}
+.acc{border:1px solid var(--line);border-radius:12px;margin:10px 12px 0;padding:10px 12px;display:flex;align-items:center;gap:8px;font-weight:600;font-size:13px}
+.scr .body{background:#EFEBE4;flex:1;padding:12px;overflow:hidden}
+.scr .paper{padding:18px 16px;font-size:11.5px}
+.bar{position:sticky;bottom:0;display:flex;gap:8px;padding:10px 12px 18px;background:#fff;border-top:1px solid var(--line)}
+.bar span{flex:1;height:40px;border-radius:10px;display:grid;place-items:center;font-weight:600;font-size:13px}
+
+table.cost{display:block;overflow-x:auto;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.06);font-size:12.5px;max-width:1000px;width:100%}
+table.cost th,table.cost td{text-align:left;padding:10px 14px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.5}
+table.cost th{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);background:#FAF9F6}
+@media (max-width:700px){.ws{grid-template-columns:1fr}.left,.right{border:0}}
+</style></head>
+<body><div class="wrap">
+<div class="intro">
+  <h1>Element defaults in Templates → Default text <span class="chip c-new">Mock · v1</span></h1>
+  <p>Today every element in + Add (tables, unit price cards, quotes, bulleted lists, case study cards…) starts from wording built into the app. This adds an <b>Elements</b> list to Default text: edit an element's starting content once, publish, and the next one any rep adds starts that way. Elements already in proposals don't change.</p>
+</div>
+
+<!-- 1 -->
+<section class="sec" id="s1">
+<p class="lbl">1 · Elements in Default text <span>a second list beside Pages; each element opens on a blank page to edit</span></p>
+<div class="frame">
+  <div class="top">
+    <h2>Templates</h2>
+    <div class="tabs"><span>Templates</span><b>Default text</b><span>Emails</span></div>
+    <span class="sp"></span>
+    <small>Draft · 2 changes not published</small>
+    <span class="btn2">History</span><span class="btnk">Publish…</span>
+  </div>
+  <div class="ws">
+    <div class="left">
+      <span class="seg newring"><span>Pages</span><span class="on">Elements</span></span>
+      <div class="srch">⌕ Search elements…</div>
+      <div class="grp"><span>Cards &amp; figures</span></div>
+      <div class="el"><span class="ic t-am">$</span><span class="nm">Unit price cards</span><span class="dot d-y" title="Yours"></span></div>
+      <div class="el"><span class="ic t-am">#</span><span class="nm">Figure tiles</span></div>
+      <div class="el"><span class="ic t-am">◔</span><span class="nm">Count cards</span></div>
+      <div class="el"><span class="ic t-am">!</span><span class="nm">Callout box</span></div>
+      <div class="el"><span class="ic t-am">☐</span><span class="nm">Option cards</span></div>
+      <div class="grp"><span>Tables</span></div>
+      <div class="el on"><span class="ic t-am">▦</span><span class="nm">Table</span><span class="dot d-d" title="Draft"></span></div>
+      <div class="el"><span class="ic t-am">✓</span><span class="nm">Check-mark table</span></div>
+      <div class="el"><span class="ic t-am">═</span><span class="nm">Cost strip</span></div>
+      <div class="grp"><span>Text</span></div>
+      <div class="el"><span class="ic t-bl">T</span><span class="nm">Text block</span><span class="dot d-y"></span></div>
+      <div class="el"><span class="ic t-bl">•</span><span class="nm">Bulleted list</span><span class="dot d-d"></span></div>
+      <div class="el"><span class="ic t-bl">“</span><span class="nm">Quote</span></div>
+      <div class="el"><span class="ic t-bl">ᵃ</span><span class="nm">Note · Eyebrow · Prepared-for…</span></div>
+      <div class="grp"><span>Case study</span></div>
+      <div class="el"><span class="ic t-red">★</span><span class="nm">Impact cards</span></div>
+      <div class="el"><span class="ic t-red">★</span><span class="nm">Results by customer</span></div>
+      <div class="el"><span class="ic t-red">★</span><span class="nm">Callout cards</span></div>
+      <p style="margin:14px 6px 0;font-size:11px;color:var(--soft);line-height:1.45"><span class="dot d-y" style="display:inline-block"></span> your default published &nbsp;<span class="dot d-d" style="display:inline-block"></span> draft change<br>No dot: the built-in starting content.</p>
+    </div>
+    <div class="cv">
+      <div class="cvbar">
+        <b style="font-size:13px">Table</b><span class="chip c-draft">Draft</span>
+        <small>· how a new Table starts when someone adds it</small>
+        <span class="sp"></span>
+        <span class="btn2">Mix: Monitoring ▾</span>
+        <span class="btn2">↺ Back to built-in</span>
+      </div>
+      <div class="paper">
+        <div class="ph"><span>Teton</span><span>Any page</span></div>
+        <div class="ghost">The rest of the page goes here · the element is shown on its own</div>
+        <div class="elbox">
+          <span class="tag">Table · starting content</span>
+          <div class="ebw"><span class="ed">Pricing by community</span></div>
+          <table class="t">
+            <tr><th><span class="ed">Community</span></th><th><span class="ed">Beds</span></th><th><span class="ed">Monthly per bed</span></th><th class="f"><span class="ed hl">Monthly total<span class="caret"></span></span></th></tr>
+            <tr><td><span class="ed"><span class="tok">{customer}</span> community</span></td><td><span class="ed">—</span></td><td><span class="ed">—</span></td><td class="f"><span class="ed">—</span></td></tr>
+            <tr><td><span class="ed">Second community</span></td><td>—</td><td>—</td><td class="f">—</td></tr>
+            <tr class="tot"><td><span class="ed">Total for <span class="tok">{communities}</span> communities</span></td><td></td><td></td><td class="f">Sum</td></tr>
+          </table>
+          <p style="margin:8px 0 0;font-size:10.5px;color:#8A919C"><span class="ed">Prices exclude tax. Billing starts at go-live.</span></p>
+        </div>
+        <div class="ghost">Columns, rows, fills and the total row are edited from the element's options, as on a proposal</div>
+      </div>
+    </div>
+    <div class="right">
+      <h4>Table</h4>
+      <div class="meta">Blank elements · added 41 times in the last 90 days</div>
+      <div class="box"><div class="h">What this sets</div>The wording, columns, rows, fills and total row a <b>new</b> Table starts with. Reps change it on their proposal as usual.</div>
+      <div class="box"><div class="h">Changes from built-in</div>
+        Heading <b>Pricing by community</b> · columns renamed (4) · 2 starter rows · note under the table</div>
+      <div class="box"><div class="h">Placeholders</div>Filled in from each deal when the element is added, and kept live after.
+        <div class="toks"><span>{customer}</span><span>{communities}</span><span>{bedCount}</span><span>+ variables</span></div></div>
+      <div class="box"><div class="h">Already in proposals</div>Not changed. The new start applies to Tables added after you publish.</div>
+      <div class="box hist"><div class="h">History</div>
+        <div><i>Draft</i>Table, Bulleted list · you</div>
+        <div><i>Rev 7 · Nov 30</i>Unit price cards, Text block · Dana Lee</div>
+        <div><i>Rev 6 · Nov 12</i>Pages only</div></div>
+    </div>
+  </div>
+</div>
+<div class="row" style="margin-top:10px"><div class="side" style="max-width:900px">
+  <p><b>Pages | Elements</b> switches the left list. Elements are grouped like + Add (and use its names, so renaming one in Names mode renames it everywhere). A dot shows which ones have your own default.</p>
+  <p>The selected element opens on a blank page, editable exactly like on a proposal: click text to type, and its options panel for columns, rows, fills, pictures. <b>Mix</b> previews it with Monitoring, E-Call or both, for wording that differs by product mix. <b>Back to built-in</b> drops your version.</p>
+</div></div>
+</section>
+
+<!-- 2 -->
+<section class="sec" id="s2">
+<p class="lbl">2 · Bulleted list and case study cards <span>wording-only elements and the ones that start filled in</span></p>
+<div class="row">
+  <div class="frame" style="width:440px;max-width:100%;padding:16px;background:#EFEBE4">
+    <div class="paper" style="padding:22px 24px">
+      <div class="elbox"><span class="tag">Bulleted list · starting content</span>
+        <div class="ebw" style="color:#8A919C"><span class="ed">Why now</span></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;font-size:11.5px">
+          <div><b class="ed" style="display:block;margin-bottom:4px">For your residents</b>
+            <div>• <span class="ed">Fewer unwitnessed falls</span></div><div>• <span class="ed">Help arrives faster at night</span></div><div>• <span class="ed">Privacy: no cameras</span></div></div>
+          <div><b class="ed" style="display:block;margin-bottom:4px">For your team</b>
+            <div>• <span class="ed">Less time on rounds</span></div><div>• <span class="ed">Alerts sent to the right staff</span></div></div>
+        </div>
+      </div>
+    </div>
+    <p style="font-size:11.5px;color:var(--muted);margin:10px 4px 0;line-height:1.5">Today a new list always starts as “Key points” with three empty bullets, and its wording can't carry over because each list gets a new key. With a default, its heading, columns and bullets are copied into the new list.</p>
+  </div>
+  <div class="frame" style="width:440px;max-width:100%;padding:16px;background:#EFEBE4">
+    <div class="paper" style="padding:22px 24px">
+      <div class="elbox"><span class="tag">Impact cards · starting content</span>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+          <div style="background:#16181D;color:#fff;border-radius:8px;padding:10px"><div style="font-size:20px;font-weight:800" class="ed hl">38%</div><div style="font-size:10px;color:#C9CDD3" class="ed">fewer falls with injury</div></div>
+          <div style="background:#16181D;color:#fff;border-radius:8px;padding:10px"><div style="font-size:20px;font-weight:800">2.1 hrs</div><div style="font-size:10px;color:#C9CDD3">saved per night shift</div></div>
+          <div style="background:#16181D;color:#fff;border-radius:8px;padding:10px"><div style="font-size:20px;font-weight:800">$214k</div><div style="font-size:10px;color:#C9CDD3">yearly value per community</div></div>
+        </div>
+        <p style="margin:8px 0 0;font-size:10px;color:#8A919C"><span class="ed">Source: Teton case studies, 2026</span></p>
+      </div>
+    </div>
+    <p style="font-size:11.5px;color:var(--muted);margin:10px 4px 0;line-height:1.5">Case study cards start filled in from figures built into the app. Here those figures become editable, so a new published result is a Default text change, not a code change. A note shows when the built-in figures differ from yours.</p>
+  </div>
+</div>
+</section>
+
+<!-- 3 -->
+<section class="sec" id="s3">
+<p class="lbl">3 · What reps see in + Add <span>nothing new to learn: the element just starts with your content</span></p>
+<div class="row">
+  <div class="stage">
+    <div class="doc"><div style="font-size:9px;letter-spacing:1.5px;color:var(--soft);text-align:right">THE INVESTMENT</div><h2>What it costs, community by community</h2><div class="ln"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:60%"></div></div>
+    <div class="peek">
+      <span class="chip" style="background:#FFF4D6;color:#8A5A00">Blank</span>
+      <div style="font-weight:700;font-size:12.5px;margin-top:6px">Table</div>
+      <div style="font-size:11px;color:var(--soft);margin:2px 0 8px">Company default · adds to The investment</div>
+      <div style="border:1px solid var(--line);border-radius:8px;padding:10px;background:#FBF8F3">
+        <div class="ebw" style="font-size:8px">Pricing by community</div>
+        <table class="t" style="font-size:9.5px"><tr><th style="font-size:7.5px">Community</th><th style="font-size:7.5px">Beds</th><th style="font-size:7.5px">Per bed</th><th class="f" style="font-size:7.5px">Monthly total</th></tr>
+        <tr><td>Maple Grove community</td><td>—</td><td>—</td><td class="f">—</td></tr><tr><td>Second community</td><td>—</td><td>—</td><td class="f">—</td></tr>
+        <tr class="tot"><td>Total for 3 communities</td><td></td><td></td><td class="f">Sum</td></tr></table>
+      </div>
+    </div>
+    <div class="panel">
+      <h3>Add to this proposal</h3>
+      <div class="search">⌕ Search templates, pages, sections…</div>
+      <div class="gh">Blank elements <small>your own cards, tables, boxes</small></div>
+      <div class="it"><span class="ic t-am">$</span><span class="tx"><b>Unit price cards <span class="chip c-yours">Company default</span></b><small>Dark cards: title, price, unit, description</small></span><span class="add">+ Add here</span></div>
+      <div class="it hov"><span class="ic t-am">▦</span><span class="tx"><b>Table <span class="chip c-yours">Company default</span></b><small>Pricing by community · 4 columns, total row</small></span><span class="add">+ Add here</span></div>
+      <div class="it"><span class="ic t-am">#</span><span class="tx"><b>Figure tiles</b><small>Big figure + caption</small></span><span class="add">+ Add here</span></div>
+      <div class="it"><span class="ic t-am">✓</span><span class="tx"><b>Check-mark table</b><small>Like What's included: ✓ / – per column</small></span><span class="add">+ Add here</span></div>
+    </div>
+    <div class="fab"><span class="pl">×</span>Add</div>
+  </div>
+  <div class="side">
+    <p><b>Company default</b> tags the elements that start from your content, and the hover preview shows it with this deal's names filled in (here “Maple Grove”, 3 communities).</p>
+    <p>Adding it copies the starting content in. From then on it's the rep's to change, exactly like today.</p>
+    <p><b>Optional:</b> a small “Start blank instead” link in the element's options, for the rare time a rep wants the built-in empty version.</p>
+  </div>
+</div>
+</section>
+
+<!-- 4 -->
+<section class="sec" id="s4">
+<p class="lbl">4 · Publishing <span>same Publish as today, listing element changes with page changes</span></p>
+<div class="row">
+  <div class="dlg">
+    <h3>Publish default text?</h3>
+    <p>New deals and each deal's next version pick up page wording. Element defaults apply to elements added from now on.</p>
+    <div class="chg">
+      <div><span class="chip" style="background:#EEF5FE;color:#1F5FB5">Page</span>Executive summary · 2 wording changes<small>Dana Lee</small></div>
+      <div><span class="chip c-yours">Element</span>Table · starting content<small>you</small></div>
+      <div><span class="chip c-yours">Element</span>Bulleted list · starting content<small>you</small></div>
+    </div>
+    <p style="font-size:11.5px">Elements already in proposals, sent or not, don't change.</p>
+    <div style="display:flex;justify-content:flex-end;gap:8px"><span class="btn2">Cancel</span><span class="btnk">Publish rev 8</span></div>
+  </div>
+  <div class="side"><p>Element defaults ride on the same revisions as page wording, so <b>History</b> shows them and an older revision can be restored the same way.</p><p>They follow the same permission as Default text (“Set default proposal text”).</p></div>
+</div>
+</section>
+
+<!-- 5 -->
+<section class="sec" id="s5">
+<p class="lbl">5 · Phone <span>the list folds above the element, like Pages does today</span></p>
+<div class="row">
+  <div class="phone"><div class="scr">
+    <div class="hd"><b>Default text</b><div style="margin-top:8px"><span class="seg"><span>Pages</span><span class="on">Elements</span></span></div></div>
+    <div class="acc"><span style="color:var(--soft)">›</span> Table <span class="chip c-draft">Draft</span><span style="margin-left:auto;color:var(--soft);font-weight:500;font-size:12px">18 elements</span></div>
+    <div class="body">
+      <div class="paper"><div class="elbox"><span class="tag">Table</span>
+        <div class="ebw">Pricing by community</div>
+        <table class="t" style="font-size:10px"><tr><th>Community</th><th>Beds</th><th class="f">Monthly</th></tr>
+        <tr><td><span class="tok">{customer}</span> community</td><td>—</td><td class="f">—</td></tr><tr><td>Second community</td><td>—</td><td class="f">—</td></tr>
+        <tr class="tot"><td>Total</td><td></td><td class="f">Sum</td></tr></table></div>
+        <p style="font-size:10.5px;color:var(--soft);margin:12px 0 0">Tap text to edit · options for columns and rows</p></div>
+    </div>
+    <div class="bar"><span style="border:1px solid var(--pale)">↺ Built-in</span><span style="background:var(--ink);color:#fff">Publish…</span></div>
+  </div></div>
+  <div class="side"><p>Same editor, one column. Tap targets are at least 44 px and nothing scrolls sideways.</p></div>
+</div>
+</section>
+
+<!-- 6 -->
+<section class="sec" id="s6">
+<p class="lbl">6 · What it takes <span>mostly reuse of Default text and the element editor</span></p>
+<table class="cost">
+  <tr><th>Part</th><th>What changes</th></tr>
+  <tr><td><b>Data</b></td><td>Published defaults gain <code>elements</code>: starting content by element kind (and by mix where it differs), saved in the same numbered revisions as page wording. Cleaned with the same rules as a proposal's elements.</td></tr>
+  <tr><td><b>Adding an element</b></td><td>+ Add uses the published starting content when there is one, with fresh ids; otherwise today's built-in. Bulleted lists copy their heading and bullets under the new list's own key.</td></tr>
+  <tr><td><b>Case study cards</b></td><td>Their built-in figures become the fallback; your version replaces them for new cards.</td></tr>
+  <tr><td><b>Default text page</b></td><td>Pages | Elements switch, the element list, a blank-page canvas reusing the proposal's element editor and options panel, and the side panel. Publish dialog and History list element changes.</td></tr>
+  <tr><td><b>+ Add</b></td><td>“Company default” tag; hover preview already draws what will be added.</td></tr>
+  <tr><td><b>Not changed</b></td><td>Elements already in proposals, templates, and sent versions.</td></tr>
+</table>
+</section>
+</div></body></html>
