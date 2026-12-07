@@ -6,10 +6,11 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { SESSION_COOKIE, verifySession } from '@/lib/auth/session';
 
+// One-time invite / password reset links and the forgot-password form check their own token.
 // The web app manifest is fetched by the phone without a session.
 // Proposal links shared with prospects (/p/…) check their own access (email, and code if set).
 // SignuDoc's updates and the daily job check their own signature or secret; the test signing stand-in checks its key.
-const PUBLIC = ['/login', '/setup', '/api/auth/login', '/api/auth/setup', '/manifest.webmanifest', '/p', '/api/share', '/api/esign/webhook', '/api/esign/cron', '/api/esign/test', '/esign/test'];
+const PUBLIC = ['/login', '/setup', '/api/auth/login', '/api/auth/setup', '/invite', '/forgot', '/api/auth/invite', '/api/auth/forgot', '/manifest.webmanifest', '/p', '/api/share', '/api/esign/webhook', '/api/esign/cron', '/api/esign/test', '/esign/test'];
 
 export async function middleware(req: NextRequest) {
   const { pathname, search } = req.nextUrl;

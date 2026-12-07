@@ -8,6 +8,7 @@ import { markMentionsRead, unreadMentions, type MentionItem } from './proposalCo
 import { markTaskNotificationsRead, taskNotifications, todayIso, type TaskNotification } from './tasks';
 import { markProspectNotificationsRead, prospectNotifications, type ProspectNotification } from './shareLinks';
 import { agreementNotifications } from './agreementDocs';
+import { markTeamNoticesRead, unreadTeamNotices, type TeamNotice } from './teamNotices';
 
 export interface DealNotifications {
   quoteId: number;
@@ -34,7 +35,7 @@ async function myDeals(db: Client, v: Viewer): Promise<Array<{ quoteId: number; 
 }
 
 /** Unread items per deal (deals with nothing unread left out), and the total. */
-export async function allNotifications(db: Client, v: Viewer, today = todayIso()): Promise<{ deals: DealNotifications[]; total: number }> {
+export async function allNotifications(db: Client, v: Viewer, today = todayIso()): Promise<{ deals: DealNotifications[]; team: TeamNotice[]; total: number }> {
   const tasks = await taskNotifications(db, v, undefined, today);
   const deals: DealNotifications[] = [];
   for (const d of await myDeals(db, v)) {
@@ -42,7 +43,8 @@ export async function allNotifications(db: Client, v: Viewer, today = todayIso()
     const t = tasks.filter((x) => x.quoteId === d.quoteId);
     if (t.length || mentions.length || plan.length || prospect.length || agreement.length) deals.push({ ...d, tasks: t, mentions, plan, prospect, agreement });
   }
-  return { deals, total: deals.reduce((s, d) => s + d.tasks.length + d.mentions.length + d.plan.length + d.prospect.length + d.agreement.length, 0) };
+  const team = await unreadTeamNotices(db, v.id);
+  return { deals, team, total: team.length + deals.reduce((s, d) => s + d.tasks.length + d.mentions.length + d.plan.length + d.prospect.length + d.agreement.length, 0) };
 }
 
 export interface ReadRequest {
@@ -52,12 +54,14 @@ export interface ReadRequest {
   mentions?: number[];
   plan?: Array<{ kind: string; id: number }>;
   prospect?: number[];
+  team?: number[];
 }
 /** Marks items read: listed ones (plan items need their deal), one deal's everything, or everything. */
 export async function markNotificationsRead(db: Client, v: Viewer, b: ReadRequest): Promise<void> {
   if (b.all) {
     const quotes = b.quoteId ? [b.quoteId] : (await myDeals(db, v)).map((d) => d.quoteId);
     await markTaskNotificationsRead(db, v, 'all', b.quoteId);
+    if (!b.quoteId) await markTeamNoticesRead(db, v.id, 'all');
     for (const q of quotes) {
       await markMentionsRead(db, q, v, 'all');
       await markPlanItemsRead(db, q, v, 'all');
@@ -68,4 +72,5 @@ export async function markNotificationsRead(db: Client, v: Viewer, b: ReadReques
   if (b.mentions?.length && b.quoteId) await markMentionsRead(db, b.quoteId, v, b.mentions);
   if (b.plan?.length && b.quoteId) await markPlanItemsRead(db, b.quoteId, v, b.plan);
   if (b.prospect?.length) await markProspectNotificationsRead(db, v.id, b.prospect);
+  if (b.team?.length) await markTeamNoticesRead(db, v.id, b.team);
 }

@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import type { DealNotifications } from '@/lib/data/notifications';
+import type { TeamNotice } from '@/lib/data/teamNotices';
 import type { ProspectNotification } from '@/lib/data/shareLinks';
 import { CARE, PRICING, PRODUCTS } from '@/lib/data/proposalRequestModel';
 import type { Task } from '@/lib/data/tasks';
@@ -244,7 +245,7 @@ function TasksDrawer({ onClose, onChanged }: { onClose: () => void; onChanged: (
 
 function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onChanged: () => void }) {
   const router = useRouter();
-  const [data, setData] = useState<{ deals: DealNotifications[]; total: number } | null>(null);
+  const [data, setData] = useState<{ deals: DealNotifications[]; team?: TeamNotice[]; total: number } | null>(null);
   const load = useCallback(async () => {
     const r = await fetch('/api/me/notifications', { cache: 'no-store' });
     setData(r.ok ? await r.json() : { deals: [], total: 0 });
@@ -295,6 +296,27 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
       <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain border-t border-teton-off-white pb-[env(safe-area-inset-bottom)]">
         {data === null && <p className="px-4 py-8 text-center text-sm text-teton-ui-gray">Loading…</p>}
         {data?.total === 0 && <p className="px-4 py-10 text-center text-sm text-teton-ui-gray">You’re all caught up.</p>}
+        {!!data?.team?.length && (
+          <section className="pt-2">
+            <div className="flex items-center px-4 pb-1 pt-1">
+              <h3 className="text-[10px] font-extrabold uppercase tracking-[.7px] text-teton-ui-gray truncate">Team</h3>
+            </div>
+            <ul className="divide-y divide-white">
+              {data.team.map((n) =>
+                row(
+                  `team${n.id}`,
+                  <span className="w-full h-full rounded-full flex items-center justify-center bg-[#E6F4EC] text-[#1E7A4C]" aria-hidden="true">✓</span>,
+                  <>
+                    <b>{n.who?.name.split(' ')[0] || 'Someone'}</b> accepted your invite
+                  </>,
+                  `${n.who?.name ?? ''} · ${ago(n.createdAt)}`,
+                  () => go('/settings/users', { team: [n.id] }),
+                  () => void read({ team: [n.id] }),
+                ),
+              )}
+            </ul>
+          </section>
+        )}
         {data?.deals.map((d) => (
           <section key={d.quoteId} className="pt-2">
             <div className="flex items-center px-4 pb-1 pt-1">

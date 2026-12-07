@@ -142,7 +142,7 @@ export function EmailTemplates() {
   };
 
   if (!emails) return <p className="text-sm text-teton-ui-gray">{msg?.text ?? 'Loading…'}</p>;
-  const groups: Array<['proposal' | 'agreement', string]> = [['proposal', 'Proposal'], ['agreement', 'Agreement']];
+  const groups: Array<['proposal' | 'agreement' | 'team', string]> = [['proposal', 'Proposal'], ['agreement', 'Agreement'], ['team', 'Team']];
   const edited = (k: string) => Object.keys(settings[k]?.text ?? {}).length > 0;
 
   return (
@@ -152,7 +152,7 @@ export function EmailTemplates() {
         <aside className="border-b md:border-b-0 md:border-r border-[#E7E2D9] bg-[#FBF9F5] p-3">
           <label className="md:hidden block text-[12px] font-semibold text-teton-dark-gray">Email
             <select value={sel} onChange={(e) => pick(e.target.value)} className="input-field mt-1">
-              {emails.map((e) => <option key={e.key} value={e.key}>{e.group === 'proposal' ? 'Proposal' : 'Agreement'} · {e.name}{settings[e.key]?.enabled ? '' : ' (off)'}</option>)}
+              {emails.map((e) => <option key={e.key} value={e.key}>{e.group === 'proposal' ? 'Proposal' : e.group === 'team' ? 'Team' : 'Agreement'} · {e.name}{settings[e.key]?.enabled ? '' : ' (off)'}</option>)}
             </select>
           </label>
           <div className="max-md:hidden">

@@ -1,4 +1,5 @@
 import { Suspense } from 'react';
+import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { getDb } from '@/lib/db/client';
 import { countUsers } from '@/lib/data/users';
@@ -23,6 +24,9 @@ export default async function LoginPage() {
           ]}
         />
       </Suspense>
+      <p className="mt-4 text-center text-sm">
+        <Link href="/forgot" className="text-[#1F5FB5] hover:underline">Forgot password?</Link>
+      </p>
     </AuthCard>
   );
 }

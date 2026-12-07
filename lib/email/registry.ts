@@ -21,7 +21,7 @@ export type EmailField = keyof EmailText;
 
 export interface EmailDef {
   key: string;
-  group: 'proposal' | 'agreement';
+  group: 'proposal' | 'agreement' | 'team';
   name: string;
   /** When it goes, and to whom. */
   when: string;
@@ -40,6 +40,7 @@ export interface EmailDef {
   from: string;
 }
 
+const TEAM = ['first name', 'name', 'inviter', 'inviter first name', 'role', 'expires'];
 const COMMON = ['first name', 'rep name', 'rep first name', 'deal'];
 const FOOT_AG = 'You’re getting this because you have access to {deal}’s agreement with Teton. Questions? Reply to this email.';
 
@@ -238,6 +239,32 @@ export const EMAILS: EmailDef[] = [
     canDisable: true,
     defaultOn: false,
     from: 'The rep',
+  },
+  {
+    key: 'invite',
+    group: 'team',
+    name: 'Invite',
+    when: 'An admin adds someone on Settings → Users (and each resend)',
+    who: 'The new team member',
+    defaults: { subject: '{inviter first name} added you to Teton Proposal Generator', eyebrow: 'Invite', heading: 'You’re invited, {first name}', intro: '{inviter} added you to the Teton Proposal Generator as {role}. Set up your account to start building deals and proposals.', button: 'Set up your account', after: 'This link works once and expires on {expires}. If it has expired, ask {inviter first name} to send a new one.', footer: 'Didn’t expect this? You can ignore this email.' },
+    vars: TEAM,
+    auto: ['The one-time link'],
+    canDisable: false,
+    defaultOn: true,
+    from: 'Teton Proposals',
+  },
+  {
+    key: 'reset',
+    group: 'team',
+    name: 'Password reset',
+    when: 'An admin sends a password reset, or someone uses “Forgot password?” on sign-in',
+    who: 'That team member',
+    defaults: { subject: 'Choose a new password for Teton Proposal Generator', eyebrow: 'Password reset', heading: 'Choose a new password', intro: 'Hi {first name}, use the button below to choose a new password for the Teton Proposal Generator.', button: 'Choose a new password', after: 'This link works once and expires on {expires}. Your current password keeps working until you choose a new one.', footer: 'Didn’t ask for this? You can ignore this email.' },
+    vars: TEAM,
+    auto: ['The one-time link'],
+    canDisable: false,
+    defaultOn: true,
+    from: 'Teton Proposals',
   },
 ];
 

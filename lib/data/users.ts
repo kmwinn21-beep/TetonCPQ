@@ -48,18 +48,20 @@ export async function countByRole(db: Client): Promise<Record<string, number>> {
   return Object.fromEntries(r.rows.map((x) => [String(x.role), Number(x.n)]));
 }
 
-export async function createUser(db: Client, u: { email: string; name: string; role: Role; password: string }): Promise<User> {
+/** A new account. Without a password (an invite) it can't sign in until the person sets one from their link. */
+export async function createUser(db: Client, u: { email: string; name: string; role: Role; password?: string | null }): Promise<User> {
   const email = normalizeEmail(u.email);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error('Enter a valid email');
   if (!u.name.trim()) throw new Error('Name is required');
   const role = await roleRow(db, u.role);
-  const bad = checkPasswordRules(u.password);
+  const withPassword = u.password != null;
+  const bad = withPassword ? checkPasswordRules(u.password as string) : null;
   if (bad) throw new Error(bad);
   const exists = await db.execute({ sql: 'SELECT 1 FROM users WHERE email = ?', args: [email] });
   if (exists.rows.length) throw new Error('A user with that email already exists');
   const rs = await db.execute({
     sql: 'INSERT INTO users (email, name, role, role_key, password_hash) VALUES (?, ?, ?, ?, ?) RETURNING *',
-    args: [email, u.name.trim(), legacyRole(role.key, role.basedOn), role.key, await hashPassword(u.password)],
+    args: [email, u.name.trim(), legacyRole(role.key, role.basedOn), role.key, withPassword ? await hashPassword(u.password as string) : null],
   });
   return toUser(rs.rows[0]);
 }
