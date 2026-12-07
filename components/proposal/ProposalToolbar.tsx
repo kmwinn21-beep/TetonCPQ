@@ -252,7 +252,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
               {/* Back to the deal: its inputs, or the results of this version. */}
               <Link href={`/quotes/${quoteId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Inputs</Link>
               <Link href={`/quotes/${quoteId}/results?v=${versionId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Results</Link>
-              {text.editable && <TemplateMenu versionId={versionId} />}
+              {text.editable && <TemplateMenu />}
               {text.editable && mix && <ProductsShown mix={mix} />}
               {text.editable && options && <ProposalOptions draft={options.draft} book={options.book} />}
               <RemovedSheetButton bothPricing={bothPricing} ecallOnly={ecallOnly} onePagers={onePagers} />
