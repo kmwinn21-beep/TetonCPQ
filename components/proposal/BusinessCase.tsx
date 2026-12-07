@@ -66,7 +66,7 @@ import { BC_GAP_STEP, MAX_BC_GAP, type ProposalLayout } from '@/lib/proposal/lay
 import { QuarterlyWaterfall } from './QuarterlyWaterfall';
 import { TermsList } from './TermControls';
 import { resolveTerms } from '@/lib/quote/terms';
-import { renderText } from '@/lib/proposal/text';
+import { renderText, type TextEdits } from '@/lib/proposal/text';
 import { commonAreaColumns, deviceColumns, installColumns, installMath, sensorColumns, sensorMath } from '@/lib/proposal/costMath';
 import { buildProposalData } from './proposalData';
 import { useWhatIf } from './WhatIf';
@@ -1428,9 +1428,9 @@ function AltMixPage({ id, no, view }: { id: string; no: number; view: Mix }) {
 }
 
 /** The + Add panel's preview: one page as it would look with the item added (read-only). */
-function AddPreviewPage({ props, layout, page }: { props: BcProps; layout: ProposalLayout; page: string }) {
+function AddPreviewPage({ props, layout, page, edits }: { props: BcProps; layout: ProposalLayout; page: string; edits?: TextEdits }) {
   return (
-    <ProposalTextPreview layout={layout}>
+    <ProposalTextPreview layout={layout} edits={edits}>
       <BusinessCaseBody {...props} only={page} onlyNo={1} />
     </ProposalTextPreview>
   );
@@ -5974,7 +5974,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       })}
       <AddPageZone at={null} />
     </article>
-    <AddMenu onePagers={onePagerInfo(draft)} scope={scopeInfo} preview={(l, page) => <AddPreviewPage props={{ draft, outputs, lines, versionNo, savedAt }} layout={l} page={page} />} />
+    <AddMenu onePagers={onePagerInfo(draft)} scope={scopeInfo} preview={(l, page, e) => <AddPreviewPage props={{ draft, outputs, lines, versionNo, savedAt }} layout={l} page={page} edits={e} />} />
     </InspectorProvider>
     </ScopeTitlesCtx.Provider>
     </BcRegistryContext.Provider>

@@ -6,7 +6,8 @@
  * removed from a page or table come back from its options drawer instead. Adding one goes to it on the page and
  * selects it, so its options are ready in the options panel.
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { PagePeek } from './AddPreview';
 import { useNewPageId, useProposalText } from './EditableText';
@@ -22,6 +23,41 @@ import { ScopePicker, usePlanPageCounts, withScopePages, type ScopeInfo } from '
 import { useScopeData } from './ScopeData';
 import { bcPagesOf, insertBcPage } from '@/lib/proposal/bcPages';
 import { scopePageOrder, scopePlanId, scopeSumId, SCOPE_ALL } from '@/lib/proposal/scopePages';
+import { defaultBcPages } from '@/lib/proposal/bcPages';
+import { matchesTemplate } from '@/lib/proposal/templates';
+import type { BcTemplate } from '@/lib/data/bcTemplates';
+import { TemplatePreview, TemplateQuick, tplIcon, tplKey, useTemplates, useTemplateUse, type PreviewFn, type TplChoice } from './TemplatePicker';
+import { personaTone, SaveTemplateDialog } from './TemplateMenu';
+
+/** Opens + Add from elsewhere (the toolbar's Template button): window.dispatchEvent(new CustomEvent(ADD_OPEN, { detail: { group } })). */
+export const ADD_OPEN = 'bc-add-open';
+/** Set once someone has seen (or dismissed) the "Templates are in + Add now" tip. */
+const TIP_KEY = 'bc-tpl-tip-seen';
+const readTip = () => {
+  try {
+    return window.localStorage.getItem(TIP_KEY) === '1';
+  } catch {
+    return true;
+  }
+};
+const markTip = () => {
+  try {
+    window.localStorage.setItem(TIP_KEY, '1');
+  } catch {
+    /* private window: the tip just shows again */
+  }
+};
+
+/** The Templates group: the standard business case, then every template the viewer can use. */
+function templateAddables(templates: BcTemplate[] | null, layout: ProposalLayout): Addable[] {
+  if (!templates) return [];
+  const stdPages = defaultBcPages(layout).length;
+  const std: Addable = { key: tplKey('standard'), group: 'template', tpl: 'standard', opens: true, name: 'Standard', sub: `The default business case · ${stdPages} pages`, add: (l) => l, go: {} };
+  return [
+    std,
+    ...templates.map((t): Addable => ({ key: tplKey(t), group: 'template', tpl: t, opens: true, name: t.name, sub: [t.persona, t.description, `${t.pages ?? stdPages} pages`].filter(Boolean).join(' · '), add: (l) => l, go: {} })),
+  ];
+}
 
 /** The page "here" is: the one selected in the options panel, else the one in the middle of the screen. */
 function pageHere(selected: string | null | undefined): string | null {
@@ -114,6 +150,7 @@ export function pageAddables(here: string | null, newId: () => string, company: 
 }
 
 const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip: string; icon: string; tone: string }> = [
+  { key: 'template', title: 'Templates', note: 'replace the layout, or add their pages', chip: 'Templates', icon: '▦', tone: 'bg-[#F1E9FB] text-[#6A3FB0]' },
   { key: 'onepager', title: 'One pagers', note: 'budgetary quotes', chip: 'One pagers', icon: '$', tone: 'bg-[#FDF0EE] text-[#A63A22]' },
   { key: 'page', title: 'Pages', chip: 'Pages', icon: '▤', tone: 'bg-[#EEF5FE] text-[#1F5FB5]' },
   { key: 'scope', title: 'Floor plans & scope', chip: 'Floor plans', icon: '⌗', tone: 'bg-[#E9F6F6] text-[#0F6B6E]' },
@@ -127,6 +164,8 @@ const GROUPS: Array<{ key: Addable['group']; title: string; note?: string; chip:
 const PEEK_W = 300;
 const PEEK_PAGE_H = 357;
 const PEEK_PART_H = 220;
+/** A template's quick preview is wider: its pages side by side. */
+const TPL_PEEK_W = 340;
 /** A mouse or trackpad (phones open previews with the eye button instead). */
 const canHover = () => typeof window !== 'undefined' && window.matchMedia('(hover: hover) and (pointer: fine)').matches;
 
@@ -171,9 +210,9 @@ export function AddMenu({
   /** The deal's communities, for the scope pages. */
   scope?: ScopeInfo | null;
   /** One page of the proposal drawn with this layout, read-only: the previews of what an item adds. */
-  preview?: (layout: ProposalLayout, page: string) => ReactNode;
+  preview?: PreviewFn;
 }) {
-  const { editable, setLayout } = useProposalText();
+  const { editable, setLayout, versionId } = useProposalText();
   const insp = useInspector();
   const { layout } = useProposalText();
   const scopeData = useScopeData();
@@ -205,7 +244,20 @@ export function AddMenu({
   const plans = useMemo(() => scopeData?.plans ?? [], [scopeData]);
   const pageCounts = usePlanPageCounts(plans, scopeData?.fileUrl ?? null, open);
   const scoped = useMemo(() => (editable ? scopeAddables(scope, plans, pageCounts, bcPagesOf(layout)) : []), [editable, scope, plans, pageCounts, layout]);
-  const items = useMemo(() => [...newPages, ...own, ...scoped, ...blanks, ...texts, ...copies], [newPages, own, scoped, blanks, texts, copies]);
+  // Templates: read when the menu opens (and after one is saved or used).
+  const { templates, reload } = useTemplates(open && editable);
+  const tplItems = useMemo(() => (editable ? templateAddables(templates, layout) : []), [editable, templates, layout]);
+  const [tpl, setTpl] = useState<{ t: TplChoice; here: string | null } | null>(null);
+  const [saving, setSaving] = useState(false);
+  const tplUse = useTemplateUse(() => void reload());
+  const applied = layout.bcTemplate;
+  const appliedTpl = applied ? templates?.find((t) => t.id === applied.id) : undefined;
+  const { edits } = useProposalText();
+  const edited = !!(applied && appliedTpl && !matchesTemplate({ edits, layout }, appliedTpl));
+  // The one-time "Templates are in + Add now" tip (read after mount: it's per browser).
+  const [tip, setTip] = useState(false);
+  useEffect(() => setTip(editable && !readTip()), [editable]);
+  const items = useMemo(() => [...tplItems, ...newPages, ...own, ...scoped, ...blanks, ...texts, ...copies], [tplItems, newPages, own, scoped, blanks, texts, copies]);
   const [closing, setClosing] = useState(false);
   const [q, setQ] = useState('');
   // The filters picked in the rail (none: everything).
@@ -228,11 +280,28 @@ export function AddMenu({
       setClosing(false);
     }, 180);
   };
+  const openOn = (group: Addable['group'] | null) => {
+    setHere(pageHere(insp.sel?.page));
+    setChips(group ? [group] : []);
+    setQ('');
+    setOpen(true);
+    if (group === 'template') {
+      setTip(false);
+      markTip();
+    }
+  };
+  // The toolbar's Template button opens + Add on Templates.
+  useEffect(() => {
+    const on = (e: Event) => openOn(((e as CustomEvent).detail?.group as Addable['group'] | undefined) ?? null);
+    window.addEventListener(ADD_OPEN, on);
+    return () => window.removeEventListener(ADD_OPEN, on);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [insp.sel?.page]);
   // Esc or a click elsewhere closes it.
   useEffect(() => {
     if (!open) return;
     const key = (e: KeyboardEvent) => e.key === 'Escape' && close();
-    const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && close();
+    const down = (e: PointerEvent) => !root.current?.contains(e.target as Node) && !(e.target as HTMLElement)?.closest?.('[role="dialog"][aria-modal="true"]') && close();
     window.addEventListener('keydown', key);
     document.addEventListener('pointerdown', down);
     return () => {
@@ -249,6 +318,12 @@ export function AddMenu({
 
   // Add it, then go to it on the page and select it.
   const add = (it: Addable) => {
+    if (it.tpl) {
+      const t = it.tpl;
+      close();
+      setTpl({ t, here });
+      return;
+    }
     if (it.opens) {
       close();
       setPicker(true);
@@ -296,6 +371,7 @@ export function AddMenu({
     return here;
   };
   const peekOf = (it: Addable, width: number, height: number) => {
+    if (it.tpl) return <TemplateQuick t={it.tpl} preview={preview} width={width} />;
     const page = preview && pageFor(it);
     if (!page || !preview) return null;
     return <PagePeek page={preview(it.add(layout), page)} go={it.go} width={width} height={height} />;
@@ -309,7 +385,7 @@ export function AddMenu({
       const pop = row.closest<HTMLElement>('.bc-addpop')?.getBoundingClientRect();
       const r = row.getBoundingClientRect();
       // No room to the left of the panel: no preview.
-      if (!pop || pop.left < PEEK_W + 24) return;
+      if (!pop || pop.left < (it.tpl ? TPL_PEEK_W : PEEK_W) + 24) return;
       setHov({ it, mid: r.top + r.height / 2, right: window.innerWidth - pop.left + 12 });
     }, hov ? 60 : 260);
   };
@@ -317,18 +393,19 @@ export function AddMenu({
     if (hoverTimer.current) clearTimeout(hoverTimer.current);
     hoverTimer.current = setTimeout(() => setHov(null), 120);
   };
-  const hovH = hov ? (whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H) + 96 : 0;
+  const hovH = hov ? (hov.it.tpl ? 330 : (whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H) + 96) : 0;
   const hovTop = hov ? Math.max(72, Math.min(hov.mid - hovH / 2, window.innerHeight - hovH - 12)) : 0;
   return (
     <div ref={root} data-edit-ui className="no-print bc-addmenu" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       {scope && <ScopePicker open={picker} onClose={() => setPicker(false)} info={scope} />}
       {open && hov && (
-        <div key={hov.it.key} className="bc-addpeek fixed z-[37] w-[300px] rounded-[14px] border border-teton-off-white bg-white p-3 text-teton-ink shadow-[0_18px_48px_rgba(15,23,32,.25)] pointer-events-none" style={{ top: hovTop, right: hov.right }} role="tooltip">
+        <div key={hov.it.key} className="bc-addpeek fixed z-[37] rounded-[14px] border border-teton-off-white bg-white p-3 text-teton-ink shadow-[0_18px_48px_rgba(15,23,32,.25)] pointer-events-none" style={{ top: hovTop, right: hov.right, width: hov.it.tpl ? TPL_PEEK_W : PEEK_W }} role="tooltip">
           <span className="absolute -right-[7px] h-3 w-3 rotate-45 border-r border-t border-teton-off-white bg-white" style={{ top: Math.max(16, Math.min(hov.mid - hovTop - 6, hovH - 28)) }} aria-hidden="true" />
-          <span className={`inline-block rounded-full px-2 py-px text-[9px] font-extrabold uppercase tracking-[.8px] ${groupOf(hov.it.group).tone}`}>{groupOf(hov.it.group).chip}</span>
+          <span className={`inline-block rounded-full px-2 py-px text-[9px] font-extrabold uppercase tracking-[.8px] ${groupOf(hov.it.group).tone}`}>{hov.it.tpl ? 'Template' : groupOf(hov.it.group).chip}</span>
           <h4 className="mt-1.5 text-[12.5px] font-bold leading-tight">{hov.it.name}</h4>
           {hov.it.sub && <p className="mt-0.5 mb-2 text-[11px] leading-snug text-teton-ui-gray">{hov.it.sub}</p>}
-          {peekOf(hov.it, PEEK_W - 24, whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H)}
+          {peekOf(hov.it, (hov.it.tpl ? TPL_PEEK_W : PEEK_W) - 24, whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H)}
+          {hov.it.tpl && <p className="mt-2 text-[11px] text-teton-ui-gray">Click Use… for the full preview. Nothing changes until you confirm.</p>}
         </div>
       )}
       {open && (
@@ -349,7 +426,7 @@ export function AddMenu({
               </div>
               <label className="mt-3 flex items-center gap-2 h-[34px] rounded-[9px] border border-teton-pale-gray px-2.5 text-[12.5px] focus-within:border-[#3F8CEA]">
                 <svg className="w-3.5 h-3.5 text-teton-light-gray" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><circle cx="9" cy="9" r="6" /><path d="M14 14l4 4" strokeLinecap="round" /></svg>
-                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search pages, sections, rows…" className="flex-1 min-w-0 outline-none bg-transparent placeholder:text-teton-light-gray" aria-label="Search what can be added" />
+                <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search templates, pages, sections…" className="flex-1 min-w-0 outline-none bg-transparent placeholder:text-teton-light-gray" aria-label="Search what can be added" />
               </label>
               {/* Narrow screens: the filters as one "Show" list. */}
               <label className="bc-addsel mt-2 items-center gap-2 h-[34px] rounded-[9px] border border-teton-pale-gray px-2.5 text-[12.5px] font-semibold">
@@ -402,7 +479,8 @@ export function AddMenu({
                     <Collapse open={!isFolded}>
                       <ul className="pt-1">
                         {list.map((it) => {
-                          const canPeek = !!preview && !it.opens && (it.go.page || it.go.fig || here);
+                          const canPeek = !!it.tpl || (!!preview && !it.opens && (it.go.page || it.go.fig || here));
+                          const inUse = it.tpl ? (it.tpl === 'standard' ? !applied : applied?.id === it.tpl.id) : false;
                           const peeking = peek === it.key;
                           const on = hov?.it.key === it.key || peeking;
                           return (
@@ -414,9 +492,13 @@ export function AddMenu({
                                 onFocus={(e) => canPeek && hoverOn(it, e.currentTarget)}
                                 onBlur={hoverOff}
                               >
-                                <span className={`w-[30px] h-[30px] flex-shrink-0 rounded-lg grid place-items-center text-[13px] ${g.tone}`} aria-hidden="true">{g.icon}</span>
+                                <span className={`w-[30px] h-[30px] flex-shrink-0 rounded-lg grid place-items-center text-[13px] ${it.tpl ? (it.tpl === 'standard' ? 'bg-teton-almost-white text-teton-ui-gray' : personaTone(it.tpl.persona)) : g.tone}`} aria-hidden="true">{it.tpl ? tplIcon(it.tpl) : g.icon}</span>
                                 <span className="flex-1 min-w-0">
-                                  <b className="block truncate text-[12.5px] font-semibold">{it.name}</b>
+                                  <b className="flex items-center gap-1.5 min-w-0 text-[12.5px] font-semibold">
+                                    <span className="truncate">{it.name}</span>
+                                    {inUse && <span className="flex-none rounded-full bg-[#E5EEFC] px-1.5 text-[9.5px] font-bold uppercase text-[#1F5FB5]">{edited && it.tpl !== 'standard' ? 'In use · edited' : 'In use'}</span>}
+                                    {it.tpl && it.tpl !== 'standard' && !it.tpl.shared && <span className="flex-none rounded-full bg-teton-almost-white px-1.5 text-[9.5px] font-bold text-teton-ui-gray">Just me</span>}
+                                  </b>
                                   {it.sub && <small className="block truncate text-[11px] text-teton-ui-gray" title={it.sub}>{it.sub}</small>}
                                 </span>
                                 {canPeek && (
@@ -424,19 +506,48 @@ export function AddMenu({
                                     <svg className="w-4 h-4" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true"><path d="M1.8 10S4.8 4.5 10 4.5 18.2 10 18.2 10 15.2 15.5 10 15.5 1.8 10 1.8 10z" /><circle cx="10" cy="10" r="2.6" /></svg>
                                   </button>
                                 )}
-                                <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
-                                  {it.opens ? 'Open ›' : '+ Add here'}
+                                <button type="button" className="flex-shrink-0 inline-flex items-center h-7 px-2.5 rounded-lg bg-teton-ink text-white text-[12px] font-semibold hover:bg-black" onClick={() => add(it)} aria-label={`${it.tpl ? 'Preview and use' : it.opens ? 'Open' : 'Add'} ${it.name}${it.sub ? ` (${it.sub})` : ''}`}>
+                                  {it.tpl ? 'Use…' : it.opens ? 'Open ›' : '+ Add here'}
                                 </button>
                               </div>
                               {canPeek && (
                                 <Collapse open={peeking}>
-                                  {peeking && <div className="mt-1.5 grid place-items-center rounded-[10px] border border-[#C9D8F2] bg-[#F7FAFF] p-2">{peekOf(it, PEEK_W - 24, whole(it) ? PEEK_PAGE_H : PEEK_PART_H)}</div>}
+                                  {peeking &&
+                                    (it.tpl ? (
+                                      <div className="mt-1.5 rounded-[10px] border border-[#C9D8F2] bg-[#F7FAFF] p-2.5">
+                                        <TemplateQuick
+                                          t={it.tpl}
+                                          preview={preview}
+                                          width={PEEK_W - 24}
+                                          action={
+                                            <button type="button" className="mt-2.5 h-10 w-full rounded-lg bg-teton-ink text-[13px] font-semibold text-white" onClick={() => add(it)}>
+                                              Preview and use…
+                                            </button>
+                                          }
+                                        />
+                                      </div>
+                                    ) : (
+                                      <div className="mt-1.5 grid place-items-center rounded-[10px] border border-[#C9D8F2] bg-[#F7FAFF] p-2">{peekOf(it, PEEK_W - 24, whole(it) ? PEEK_PAGE_H : PEEK_PART_H)}</div>
+                                    ))}
                                 </Collapse>
                               )}
                             </li>
                           );
                         })}
                       </ul>
+                      {g.key === 'template' && (
+                        <>
+                          {templates?.length === 0 && <p className="mt-2 text-[11.5px] text-teton-ui-gray">Save this layout as a template to reuse it on other deals.</p>}
+                          <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-[12px] font-semibold text-[#1F5FB5]">
+                            <button type="button" className="py-1 hover:underline" onClick={() => (close(), setSaving(true))}>
+                              + Save this layout as a template…
+                            </button>
+                            <Link href="/templates" className="py-1 hover:underline">
+                              Manage →
+                            </Link>
+                          </div>
+                        </>
+                      )}
                     </Collapse>
                   </section>
                 );
@@ -473,14 +584,37 @@ export function AddMenu({
           </nav>
         </div>
       )}
+      {tpl && <TemplatePreview t={tpl.t} here={tpl.here} preview={preview} onClose={() => setTpl(null)} onUse={(t, mode, pages) => tplUse.use(t, mode, pages, tpl.here)} />}
+      {saving && <SaveTemplateDialog versionId={versionId} onClose={() => setSaving(false)} onSaved={() => void reload()} />}
+      {tplUse.bar}
+      {tip && !open && (
+        <div className="bc-addtip fixed z-[36] w-[min(300px,calc(100vw-32px))] rounded-xl bg-teton-ink px-3.5 py-3 text-[12.5px] leading-snug text-white shadow-[0_14px_34px_rgba(0,0,0,.3)] [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none]" role="status">
+          <b className="block text-[13px]">Templates are in + Add now</b>
+          Preview a template on this deal’s numbers before you use it.{' '}
+          <button type="button" className="font-semibold text-[#8DB8F2] hover:underline" onClick={() => openOn('template')}>
+            Show me
+          </button>{' '}
+          ·{' '}
+          <button
+            type="button"
+            className="font-semibold hover:underline"
+            onClick={() => {
+              setTip(false);
+              markTip();
+            }}
+          >
+            Got it
+          </button>
+          <span className="absolute -bottom-1.5 right-10 h-3 w-3 rotate-45 bg-teton-ink" aria-hidden="true" />
+        </div>
+      )}
       <button
         type="button"
         aria-haspopup="dialog"
         aria-expanded={isOpen}
         onClick={() => {
           if (open) return close();
-          setHere(pageHere(insp.sel?.page));
-          setOpen(true);
+          openOn(null);
         }}
         className={`bc-addfab fixed z-[36] inline-flex items-center gap-2 h-[46px] pl-3.5 pr-4 rounded-full bg-teton-ink text-white text-[14px] font-semibold shadow-[0_10px_28px_rgba(15,23,32,.28),0_2px_6px_rgba(15,23,32,.18)] hover:bg-black ${isOpen ? 'max-sm:hidden' : ''}`}
         title="Add pages after this one, or sections and elements onto it"

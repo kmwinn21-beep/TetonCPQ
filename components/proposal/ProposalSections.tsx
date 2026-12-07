@@ -657,7 +657,9 @@ export function CustomTitle({ id, title, store = 'custom', field = 'title', labe
 /** Something that can be added to the business case (the floating Add menu): what it is, where it goes, how. */
 export interface Addable {
   key: string;
-  group: 'onepager' | 'page' | 'scope' | 'blank' | 'case' | 'copy' | 'text';
+  group: 'template' | 'onepager' | 'page' | 'scope' | 'blank' | 'case' | 'copy' | 'text';
+  /** A business case template (group 'template'): opens its preview instead of adding. */
+  tpl?: import('./TemplatePicker').TplChoice;
   /** Opens a picker instead of adding (Floor plans & scope → Choose scope pages…). */
   opens?: boolean;
   name: string;

@@ -5,6 +5,7 @@
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { TextEdits } from './text';
 import type { ProposalLayout } from './layout';
+import { bcPagesOf, defaultBcPages, insertBcPage } from './bcPages';
 
 export interface TemplateContent {
   /** Business case wording (keys "bc.…"), with deal names and counts as {placeholders}. */
@@ -79,6 +80,8 @@ export function templateFrom(edits: TextEdits, layout: ProposalLayout, vars: Dea
 }
 
 export type ApplyMode = 'all' | 'layout';
+/** How a template is used from the preview: these two, or 'pages' (just add the pages ticked). */
+export type UseMode = ApplyMode | 'pages';
 /**
  * A deal's business case formatted from a template. 'all': the template's layout and wording replace the business
  * case's (the standard format's wording and layout are left alone). 'layout': only the layout; the deal's wording
@@ -126,3 +129,61 @@ export function matchesTemplate(current: { edits: TextEdits; layout: ProposalLay
 
 /** How many pages a template lays out (null: the standard set). */
 export const templatePages = (t: TemplateContent) => (Array.isArray(t.layout.bcPages) ? t.layout.bcPages.length : null);
+
+/** The pages a template lays out, in order: its own list, or the standard set for this business case. */
+export function templatePageList(tpl: TemplateContent | 'standard', current: ProposalLayout): string[] {
+  if (tpl === 'standard' || !Array.isArray(tpl.layout.bcPages)) return defaultBcPages(current);
+  return tpl.layout.bcPages;
+}
+
+/** How a template's pages compare with the business case on screen: pages it adds, takes out and keeps. */
+export function comparePages(tplPages: string[], currentPages: string[]): { adds: string[]; removes: string[]; keeps: string[] } {
+  return {
+    adds: tplPages.filter((p) => !currentPages.includes(p)),
+    removes: currentPages.filter((p) => !tplPages.includes(p)),
+    keeps: tplPages.filter((p) => currentPages.includes(p)),
+  };
+}
+
+/** Layout parts kept per page (keyed by the page's id, or "<page>-<part>" for a page's sub-areas). */
+const PER_PAGE_KEYS = ['bcBlocks', 'bcHiddenBlocks', 'bcCopies', 'bcLists', 'bcElems', 'bcGaps'] as const;
+const ofPage = (key: string, page: string) => key === page || key.startsWith(`${page}-`);
+
+/**
+ * "Just add pages": the chosen template pages that aren't in the business case yet, added after `after` (at the end
+ * when it's null or not a page here), in the template's order. Nothing is removed or moved. An added page brings
+ * its own sections, elements and spacing from the template, and its wording where the business case has none.
+ */
+export function addTemplatePages(current: { edits: TextEdits; layout: ProposalLayout }, tpl: TemplateContent | 'standard', pick: string[], after: string | null): { edits: TextEdits; layout: ProposalLayout } {
+  const have = bcPagesOf(current.layout);
+  const order = templatePageList(tpl, current.layout);
+  const add = order.filter((p) => pick.includes(p) && !have.includes(p));
+  if (!add.length) return current;
+  let pages = have;
+  const at = after ? have.indexOf(after) : -1;
+  let i = at < 0 ? have.length : at + 1;
+  for (const p of add) pages = insertBcPage(pages, i++, p);
+  const layout = { ...current.layout, bcPages: pages } as unknown as Record<string, unknown>;
+  const edits = { ...current.edits };
+  if (tpl !== 'standard') {
+    const src = tpl.layout as unknown as Record<string, Record<string, unknown> | undefined>;
+    const custom = tpl.layout.bcCustom ?? {};
+    const own = { ...(current.layout.bcCustom ?? {}) };
+    for (const p of add) if (custom[p]) own[p] = structuredClone(custom[p]);
+    layout.bcCustom = own;
+    for (const k of PER_PAGE_KEYS) {
+      const from = src[k];
+      if (!from) continue;
+      const next = { ...((layout[k] as Record<string, unknown> | undefined) ?? {}) };
+      let changed = false;
+      for (const [key, v] of Object.entries(from))
+        if (add.some((p) => ofPage(key, p)) && next[key] === undefined) {
+          next[key] = structuredClone(v);
+          changed = true;
+        }
+      if (changed) layout[k] = next;
+    }
+    for (const [k, t] of Object.entries(tpl.edits)) if (add.some((p) => k.startsWith(`bc.${p}.`)) && edits[k] === undefined) edits[k] = t;
+  }
+  return { edits, layout: layout as unknown as ProposalLayout };
+}

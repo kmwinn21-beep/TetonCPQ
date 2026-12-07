@@ -332,8 +332,8 @@ export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = fal
  * A read-only look at the proposal with a different layout (the + Add panel's previews): the same wording, the given
  * layout, nothing editable and nothing saved.
  */
-export function ProposalTextPreview({ layout, children }: { layout: ProposalLayout; children: React.ReactNode }) {
+export function ProposalTextPreview({ layout, edits, children }: { layout: ProposalLayout; /** Other wording (a template's); default: the proposal's own. */ edits?: TextEdits; children: React.ReactNode }) {
   const outer = useContext(ProposalTextContext);
-  const value = useMemo(() => ({ ...outer, editable: false, layout, set: () => {}, setLayout: () => {}, resetAll: () => {}, saveNow: () => {}, replace: () => {} }), [outer, layout]);
+  const value = useMemo(() => ({ ...outer, ...(edits ? { edits } : {}), editable: false, layout, set: () => {}, setLayout: () => {}, resetAll: () => {}, saveNow: () => {}, replace: () => {} }), [outer, layout, edits]);
   return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
 }
