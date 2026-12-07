@@ -1,26 +1,53 @@
 import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
-import { logProspectRound, sendTetonRoundOutside } from '@/lib/data/agreementDocs';
+import { correctOutsideStep, dealContacts, outsideDocs, teamToday, logProspectAcceptance, logProspectRound, sendTetonRoundOutside, type OutsideInput } from '@/lib/data/agreementDocs';
+
+const bad = (m: string) => Object.assign(new Error(m), { status: 400 });
+
+/** For the log dialogs: who Teton could have heard from (the "Received from" menu), the documents, and today. */
+export async function GET(_req: Request, { params }: { params: { id: string } }) {
+  try {
+    const { db, dealId } = await teamActor(params.id);
+    return NextResponse.json({ contacts: await dealContacts(db, dealId), docs: await outsideDocs(db, dealId), today: teamToday() }, { headers: { 'cache-control': 'no-store' } });
+  } catch (e) {
+    return jsonError(e);
+  }
+}
 
 /**
- * Steps done outside the app, logged by Teton (no emails go out). The Word file (optional for "sent") is the body.
- * ?kind=sent: Teton's round was emailed directly · ?kind=received: the prospect's redlines came back by email.
- * Also ?doc=ID&name=file.docx&note=…&who=(sent to / received from)
+ * Steps done outside the app, logged by Teton with an audit record (no emails go out). A form with: kind
+ * (sent · received · accepted · correct), doc, file (the Word file; optional for "sent"), on (YYYY-MM-DD), email, name,
+ * title, organization, newPerson, grantAccess, proof (PDF / .eml), note, confirm and round (accepted), step (correct).
  */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, dealId, actor } = await teamActor(params.id);
-    const q = new URL(req.url).searchParams;
-    const data = new Uint8Array(await req.arrayBuffer());
-    const file = data.byteLength ? { name: q.get('name') || 'agreement.docx', data } : null;
-    const docId = Number(q.get('doc')) || null;
-    if (q.get('kind') === 'received') {
-      if (!file) throw Object.assign(new Error('Pick their redlined Word file'), { status: 400 });
-      await logProspectRound(db, dealId, actor, file, docId, { from: q.get('who'), note: q.get('note') });
-    } else if (q.get('kind') === 'sent') {
-      await sendTetonRoundOutside(db, dealId, actor, docId, { file, note: q.get('note'), to: q.get('who') });
-    } else throw Object.assign(new Error('Unknown step'), { status: 400 });
+    const f = await req.formData().catch(() => {
+      throw bad('Send the step as a form');
+    });
+    const text = (k: string) => {
+      const v = f.get(k);
+      return typeof v === 'string' ? v : undefined;
+    };
+    const fileOf = async (k: string) => {
+      const v = f.get(k);
+      return v && typeof v !== 'string' && v.size ? { name: v.name, mime: v.type, data: new Uint8Array(await v.arrayBuffer()) } : null;
+    };
+    const file = await fileOf('file');
+    const audit: OutsideInput = { on: text('on'), email: text('email'), name: text('name'), title: text('title'), organization: text('organization'), newPerson: text('newPerson'), grantAccess: text('grantAccess'), note: text('note'), confirm: text('confirm'), round: text('round'), proof: await fileOf('proof') };
+    const docId = Number(text('doc')) || null;
+    const kind = text('kind');
+    if (kind === 'received') {
+      if (!file) throw bad('Pick their redlined Word file');
+      await logProspectRound(db, dealId, actor, file, docId, audit);
+    } else if (kind === 'sent') {
+      await sendTetonRoundOutside(db, dealId, actor, docId, { file, audit });
+    } else if (kind === 'accepted') {
+      await logProspectAcceptance(db, dealId, actor, docId, audit);
+    } else if (kind === 'correct') {
+      await correctOutsideStep(db, dealId, actor, Number(text('step')), audit);
+    } else throw bad('Unknown step');
     return NextResponse.json({ ok: true }, { status: 201 });
   } catch (e) {
     return jsonError(e);

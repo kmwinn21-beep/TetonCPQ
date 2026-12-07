@@ -16,6 +16,7 @@ import { DocSwitcher, docNeedingYou, docState, shortName } from './DocSwitcher';
 import { TestEmail } from './TestEmail';
 import { SendDialog } from './SendDialog';
 import { ActivityPanel } from './ActivityPanel';
+import { OutsideStepDialog, type OutsideKind } from './OutsideStepDialog';
 import { FinalPdfRow, SigningBox, SigningCtx, useSigning } from './Signing';
 import { FinalPdfsBanner } from './FinalPdfs';
 import { ScrollPanel } from '@/components/form/ScrollPanel';
@@ -38,6 +39,7 @@ const ago = (s: string) => {
   if (m < 60 * 24) return `${Math.round(m / 60)} h ago`;
   return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 };
+const emailDay = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const LEVEL_LABEL: Record<Level, string> = { none: 'No agreement access', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 
 export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: number; dealName: string; onClose: () => void }) {
@@ -51,6 +53,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const [adding, setAdding] = useState(false);
   const [emailing, setEmailing] = useState(false);
   const [activity, setActivity] = useState(false);
+  const [outside, setOutside] = useState<OutsideKind | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const docRef = useRef<number | null>(null);
   // A previous version being looked at (read-only); null: the current one.
@@ -193,6 +196,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
           {caps?.upload && v.status !== 'signed' && (
             <button type="button" disabled={busy} onClick={() => setAdding(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">＋ Add document</button>
           )}
+          {caps?.log && live && !skipped && v.doc && <EmailMenu withProspect={v.status === 'with_prospect'} round={last?.side === 'teton' && last.sent ? last.no : null} onPick={setOutside} />}
           {(caps?.upload || caps?.finish) && v.doc && v.status !== 'signed' && !v.readOnly && <DocMenu doc={v.doc} count={v.documents.length} neededCount={needed.length} act={act} busy={busy} canUpload={!!caps?.upload} canStartOver={!!caps?.finish} onStartOver={() => setStartingOver('doc')} />}
           <button type="button" onClick={() => setActivity(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">◷ Activity</button>
           {caps?.review && (
@@ -202,7 +206,8 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
       )}
       {adding && v && <AddDocument onClose={() => setAdding(false)} act={act} upload={upload} busy={busy} />}
       {startingOver && v && <StartOverDialog scope={startingOver} doc={v.doc} docs={v.documents.filter((d) => !d.skipped)} act={act} upload={upload} onClose={() => setStartingOver(null)} />}
-      {activity && <ActivityPanel quoteId={quoteId} dealName={dealName} onClose={() => setActivity(false)} />}
+      {activity && <ActivityPanel quoteId={quoteId} dealName={dealName} canLog={!!caps?.log} onClose={() => setActivity(false)} />}
+      <OutsideStepDialog quoteId={quoteId} kind={outside} docId={v?.doc?.id ?? null} onClose={() => setOutside(null)} onDone={() => void load()} />
       {emailing && v && <TestEmail quoteId={quoteId} docs={v.documents} current={v.doc?.id ?? null} onClose={() => setEmailing(false)} />}
       {err && <p role="alert" className="mx-4 sm:mx-5 mt-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C] [animation:fadeIn_.2s_ease-out]">{err}</p>}
       {!v ? (
@@ -219,9 +224,9 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
             {[...v.rounds].reverse().map((r) => (
               <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setMode('round'), setSel(null))} className={`text-left rounded-xl bg-white border px-3 py-2.5 transition-colors ${mode === 'round' && round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
                 <b className="block text-[12.5px]">Round {r.no} · {r.side === 'teton' ? 'Teton' : 'Prospect'}</b>
-                <small className="block text-[11.5px] text-teton-ui-gray truncate">{r.uploadedBy} · {ago(r.createdAt)}</small>
+                <small className="block text-[11.5px] text-teton-ui-gray truncate">{r.uploadedBy} · {r.byEmail ? `by email ${emailDay(r.byEmail.on)}` : ago(r.createdAt)}</small>
                 <small className={`block text-[11px] font-semibold mt-0.5 ${!r.sent ? 'text-[#8A5A00]' : r.side === 'prospect' && r.changes.some((c) => !c.decision) && r.id === last?.id ? 'text-[#A63A22]' : 'text-[#1F6B3A]'}`}>
-                  {!r.sent ? 'Not sent yet' : r.side === 'prospect' ? `${r.changes.filter((c) => !c.decision).length} of ${r.changes.length} open` : v.prospectAccepted?.round === r.no ? '✓ Accepted by the prospect' : 'Sent'}
+                  {!r.sent ? 'Not sent yet' : r.side === 'prospect' ? `${r.changes.filter((c) => !c.decision).length} of ${r.changes.length} open` : v.prospectAccepted?.round === r.no ? (v.prospectAccepted.byEmail ? '✓ Accepted · logged by email' : '✓ Accepted by the prospect') : 'Sent'}
                 </small>
               </button>
             ))}
@@ -327,7 +332,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
     : reviewable
       ? { tone: open ? 'coral' : 'blue', title: open ? `Teton Review: ${open} of ${round.changes.length} changes open` : 'Every change is decided', body: open ? 'Accept or reject each change. Download the response with your decisions applied, write any counters in Word, and upload it as Teton’s next round.' : `Download Teton’s response, add any counters in Word, and upload it as the next round, or mark the ${v.doc ? shortName(v.doc) : 'agreement'} final if nothing was rejected.` }
       : round.side === 'teton'
-        ? { tone: 'blue', title: v.prospectAccepted?.round === round.no ? 'The prospect accepted this round' : isLast ? 'Prospect Review' : 'Teton’s round', body: v.prospectAccepted?.round === round.no ? v.doc?.kind === 'order_form' ? 'Mark the Order Form final when the deal’s active version matches.' : `Mark the ${v.doc ? shortName(v.doc) : 'agreement'} final.` : isLast ? 'Waiting for their redlines or their acceptance.' : '' }
+        ? { tone: 'blue', title: v.prospectAccepted?.round === round.no ? (v.prospectAccepted.byEmail ? `${v.prospectAccepted.by} accepted this round by email (${emailDay(v.prospectAccepted.byEmail.on)}, logged)` : 'The prospect accepted this round') : isLast ? 'Prospect Review' : 'Teton’s round', body: v.prospectAccepted?.round === round.no ? v.doc?.kind === 'order_form' ? 'Mark the Order Form final when the deal’s active version matches.' : `Mark the ${v.doc ? shortName(v.doc) : 'agreement'} final.` : isLast ? 'Waiting for their redlines or their acceptance.' : '' }
         : { tone: 'blue', title: `Round ${round.no} · the prospect’s redlines`, body: 'A later round answers it.' };
   // Mark final and the whole agreement sit in the right panel: under the notes while negotiating, at the top once final.
   const done = isLast && !live && !v.readOnly;
@@ -566,6 +571,38 @@ function Skipped({ doc, can, act, busy }: { doc: DocMeta; can: boolean; act: (b:
 }
 
 /** "⋯ Document": rename, not needed for this deal (with a note), remove (only before its first round is sent). */
+/** Steps that happened by email: the prospect's redlines or acceptance (while it's with them), or Teton's round sent directly. */
+function EmailMenu({ withProspect, round, onPick }: { withProspect: boolean; round: number | null; onPick: (k: OutsideKind) => void }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const off = (e: MouseEvent) => !ref.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('mousedown', off);
+    return () => document.removeEventListener('mousedown', off);
+  }, [open]);
+  const item = 'w-full text-left px-3 py-2 min-h-[40px] rounded-lg hover:bg-[#F7F4EE]';
+  const pick = (k: OutsideKind) => (setOpen(false), onPick(k));
+  if (!withProspect) {
+    return <button type="button" onClick={() => onPick('sent')} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]" title="Teton’s round went to the prospect by email, outside the app">✉ Sent by email…</button>;
+  }
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-expanded={open} aria-haspopup="menu" onClick={() => setOpen((x) => !x)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">✉ Received by email <span aria-hidden="true" className={`inline-block transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`}>▾</span></button>
+      <div role="menu" className={`absolute right-0 top-full mt-1 z-10 w-[min(18rem,calc(100vw-2rem))] rounded-xl border border-[#E7E2D9] bg-white p-1 shadow-lg text-[12.5px] origin-top-right transition-all duration-200 motion-reduce:transition-none ${open ? 'opacity-100 scale-100' : 'opacity-0 scale-95 pointer-events-none'}`}>
+        <button role="menuitem" type="button" className={item} onClick={() => pick('received')}>
+          Log their redlines…
+          <small className="block text-[11px] text-teton-ui-gray">They sent back a marked-up Word file</small>
+        </button>
+        <button role="menuitem" type="button" className={item} onClick={() => pick('accepted')}>
+          Log their acceptance…
+          <small className="block text-[11px] text-teton-ui-gray">They accepted {round ? `round ${round}` : 'Teton’s round'} as it is, by email</small>
+        </button>
+      </div>
+    </div>
+  );
+}
+
 function DocMenu({ doc, count, neededCount, act, busy, canUpload, canStartOver, onStartOver }: { doc: DocMeta; count: number; neededCount: number; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; canUpload: boolean; canStartOver: boolean; onStartOver: () => void }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLDivElement>(null);

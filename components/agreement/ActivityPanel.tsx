@@ -9,7 +9,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SegGroup } from '@/components/form/SegGroup';
-import type { ActivityPerson, EventView, Level } from '@/lib/data/agreementDocs';
+import { Collapse } from '@/components/form/fields';
+import { OutsideStepDialog } from './OutsideStepDialog';
+import type { ActivityPerson, EventView, Level, OutsideView } from '@/lib/data/agreementDocs';
 
 interface Data {
   people: ActivityPerson[];
@@ -43,6 +45,10 @@ const ICON: Record<string, [string, string]> = {
   prospect_send: ['↗', 'bg-[#E8F1FD] text-[#1F5FB5]'],
   teton_upload: ['⤒', 'bg-[#F1EEE8] text-teton-dark-gray'],
   prospect_accept: ['✓', 'bg-[#E3F4E8] text-[#1F6B3A]'],
+  prospect_accept_logged: ['✓', 'bg-[#E3F4E8] text-[#1F6B3A]'],
+  prospect_logged: ['✎', 'bg-[#E8F1FD] text-[#1F5FB5]'],
+  teton_send_outside: ['↗', 'bg-teton-ink text-white'],
+  outside_corrected: ['✎', 'bg-[#FFF3D6] text-[#8A5A00]'],
   final: ['✓', 'bg-[#E3F4E8] text-[#1F6B3A]'],
   signed: ['✍', 'bg-[#E3F4E8] text-[#1F6B3A]'],
   reopened: ['↺', 'bg-[#FFF3D6] text-[#8A5A00]'],
@@ -57,8 +63,43 @@ const ICON: Record<string, [string, string]> = {
 };
 const iconOf = (k: string): [string, string] => ICON[k] ?? (k.startsWith('doc_') ? ['📄', 'bg-[#F1EEE8] text-teton-dark-gray'] : ['•', 'bg-[#F1EEE8] text-teton-dark-gray']);
 
-export function ActivityPanel({ quoteId, dealName, onClose }: { quoteId: number; dealName: string; onClose: () => void }) {
+const SOURCE: Record<string, string> = { agreement: 'Agreement access', proposal: 'Proposal link', room: 'Deal room', teton: 'Added by Teton' };
+const day = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const dayYear = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const stamp = (s: string) => toDate(s).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+
+/** A logged step's audit record: who, when, the proof, the confirmation, who logged it (Teton only). */
+function AuditRecord({ o, quoteId, canLog, onCorrect }: { o: OutsideView; quoteId: number; canLog: boolean; onCorrect: () => void }) {
+  const row = (k: string, v: React.ReactNode) => (
+    <>
+      <b className="font-semibold text-teton-ui-gray">{k}</b>
+      <span className="min-w-0 break-words">{v}</span>
+    </>
+  );
+  return (
+    <div className="mt-2 rounded-lg border border-[#ECE8DF] bg-[#FBFAF7] px-2.5 py-2 text-[11.5px] text-teton-dark-gray grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-0.5">
+      {o.person && row(o.kind === 'sent_outside' ? 'To' : 'From', <>{o.person.name}{o.person.title ? ` · ${o.person.title}` : ''} · {o.person.email}{o.person.source ? <span className="text-teton-ui-gray"> ({SOURCE[o.person.source] ?? o.person.source})</span> : null}</>)}
+      {row(o.kind === 'sent_outside' ? 'Sent' : 'Received', dayYear(o.on))}
+      {o.proof && row('Proof', <a className="font-semibold text-[#1F5FB5] underline-offset-2 hover:underline" href={`/api/quotes/${quoteId}/agreement-doc/outside/proof?step=${o.id}`}>{o.proof.name} ↓</a>)}
+      {o.confirmation && row('Confirmed', <>“{o.confirmation}”</>)}
+      {o.note && row('Note', o.note)}
+      {row('Logged', `${o.loggedBy} · ${stamp(o.loggedAt)}`)}
+      {o.corrects && row('Corrects', `the entry logged ${stamp(o.corrects.loggedAt)}`)}
+      {o.correctedBy && row('Corrected', `by ${o.correctedBy.by} · ${stamp(o.correctedBy.loggedAt)} (see the correction)`)}
+      {canLog && !o.correctedBy && (
+        <span className="col-span-2 mt-1">
+          <button type="button" onClick={onCorrect} className="min-h-[32px] rounded-md border border-[#DCD6CC] bg-white px-2.5 text-[11.5px] font-semibold hover:bg-[#F7F4EE]">Correct this record…</button>
+        </span>
+      )}
+    </div>
+  );
+}
+
+export function ActivityPanel({ quoteId, dealName, canLog = false, onClose }: { quoteId: number; dealName: string; canLog?: boolean; onClose: () => void }) {
   const [data, setData] = useState<Data | null>(null);
+  const [openRec, setOpenRec] = useState<number | null>(null);
+  const [correcting, setCorrecting] = useState<{ record: OutsideView; docId: number | null; docName: string | null } | null>(null);
+  const [tick, setTick] = useState(0);
   const [err, setErr] = useState<string | null>(null);
   const [side, setSide] = useState<'all' | 'prospect' | 'team'>('all');
   const [doc, setDoc] = useState<number | 'all'>('all');
@@ -75,7 +116,7 @@ export function ActivityPanel({ quoteId, dealName, onClose }: { quoteId: number;
         setData(j as Data);
       })
       .catch((e) => setErr(e instanceof Error ? e.message : String(e)));
-  }, [quoteId]);
+  }, [quoteId, tick]);
   useEffect(() => {
     const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close());
     window.addEventListener('keydown', k, true);
@@ -86,7 +127,7 @@ export function ActivityPanel({ quoteId, dealName, onClose }: { quoteId: number;
   const days = useMemo(() => {
     const out: Array<{ day: string; items: EventView[] }> = [];
     for (const e of shown) {
-      const d = dayOf(e.createdAt);
+      const d = dayOf(e.at ?? e.createdAt);
       if (out[out.length - 1]?.day !== d) out.push({ day: d, items: [] });
       out[out.length - 1].items.push(e);
     }
@@ -155,7 +196,26 @@ export function ActivityPanel({ quoteId, dealName, onClose }: { quoteId: number;
                           <span className="min-w-0">
                             <b className="font-semibold">{e.who}</b> {e.message}
                             {e.doc && doc === 'all' && <span className="ml-1 inline-block rounded border border-[#E7E2D9] px-1 text-[10.5px] font-semibold text-teton-dark-gray">{/^master services agreement$/i.test(e.doc) ? 'MSA' : e.doc}</span>}
-                            <small className="block mt-0.5 text-[11px] text-teton-ui-gray">{timeOf(e.createdAt)} · {ago(e.createdAt)}</small>
+                            {e.outside && (
+                              <span className={`ml-1 inline-block rounded px-1.5 py-px text-[10.5px] font-bold bg-[#ECEEF1] text-[#4A5563]`}>
+                                {e.kind === 'outside_corrected' ? 'Correction' : e.outside.kind === 'sent_outside' ? 'Logged · outside the app' : 'Logged · by email'}
+                              </span>
+                            )}
+                            {e.outside ? (
+                              <>
+                                <small className="block mt-0.5 text-[11px] text-teton-ui-gray">
+                                  {e.outside.kind === 'sent_outside' ? 'Sent' : 'Received'} {day(e.outside.on)}{e.outside.person && e.outside.kind !== 'sent_outside' ? ` from ${e.outside.person.name}${e.outside.person.title ? ` (${e.outside.person.title})` : ''}` : ''} · logged by {e.outside.loggedBy} {stamp(e.createdAt)}
+                                </small>
+                                <button type="button" aria-expanded={openRec === e.id} onClick={() => setOpenRec((x) => (x === e.id ? null : e.id))} className="mt-1 inline-flex min-h-[28px] items-center gap-1 text-[11.5px] font-semibold text-[#1F5FB5]">
+                                  {openRec === e.id ? 'Hide the record' : 'Audit record'} <span aria-hidden="true" className={`inline-block transition-transform duration-200 motion-reduce:transition-none ${openRec === e.id ? 'rotate-180' : ''}`}>▾</span>
+                                </button>
+                                <Collapse open={openRec === e.id}>
+                                  <AuditRecord o={e.outside} quoteId={quoteId} canLog={canLog} onCorrect={() => setCorrecting({ record: e.outside!, docId: e.docId, docName: e.doc })} />
+                                </Collapse>
+                              </>
+                            ) : (
+                              <small className="block mt-0.5 text-[11px] text-teton-ui-gray">{timeOf(e.createdAt)} · {ago(e.createdAt)}</small>
+                            )}
                           </span>
                         </div>
                       );
@@ -167,6 +227,7 @@ export function ActivityPanel({ quoteId, dealName, onClose }: { quoteId: number;
           )}
         </div>
       </aside>
+      <OutsideStepDialog quoteId={quoteId} kind={correcting ? 'correct' : null} correcting={correcting} onClose={() => setCorrecting(null)} onDone={() => setTick((x) => x + 1)} />
     </div>,
     document.body,
   );

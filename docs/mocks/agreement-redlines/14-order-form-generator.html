@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order form generator</title>
+<style>
+:root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--bg:#F7F5F1;--blue:#2F62C8;--bluebg:#EEF4FD;--green:#1E7A4C;--greenbg:#E6F4EC;--amber:#8A5A0E;--amberbg:#FBEFD9;--violet:#5B47C2;--violetbg:#EFEAFC;--coral:#B3402A;--coralbg:#FDECE7}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 48px}
+h1{font-size:20px;margin:0 0 4px} .lede{color:var(--muted);margin:0 0 4px;line-height:1.5;max-width:900px}
+.lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:30px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pad{padding:16px 18px}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid #F1EEE8;background:#FBFAF7}
+td{padding:8px 10px;border-bottom:1px solid #F5F2EC;vertical-align:top;font-size:12.5px;line-height:1.45}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:#F4F2EE;border-radius:4px;padding:1px 5px;white-space:nowrap}
+.tag{font-size:10px;font-weight:700;border-radius:5px;padding:2px 6px;white-space:nowrap;display:inline-block}
+.have{background:var(--greenbg);color:var(--green)} .calc{background:var(--bluebg);color:var(--blue)} .new{background:var(--violetbg);color:var(--violet)} .fix{background:var(--amberbg);color:var(--amber)}
+.grp td{background:#FBFAF7;font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#7D7466}
+.row{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:#4E5562;line-height:1.55;flex:1;min-width:260px} .side p{margin:0 0 10px} .side b{color:var(--ink)}
+/* The document */
+.doc{background:#fff;width:720px;max-width:100%;box-shadow:0 2px 14px rgba(0,0,0,.08);border-radius:6px;padding:34px 40px;font-family:Georgia,'Times New Roman',serif;font-size:12.5px;color:#222}
+.doc h3{font-family:Inter,sans-serif;font-size:13px;margin:16px 0 6px}
+.doc p{line-height:1.55;margin:0 0 10px}
+.doc table{font-family:Inter,sans-serif;margin:8px 0 16px;border:1px solid #CFCAC0}
+.doc caption{font-family:Inter,sans-serif;font-weight:700;font-size:12px;text-align:left;padding:6px 8px;background:#1C1F24;color:#fff;caption-side:top}
+.doc th{background:#F1EEE8;color:#333;text-transform:none;letter-spacing:0;font-size:10.5px;border:1px solid #DDD8CE;vertical-align:bottom}
+.doc td{border:1px solid #E5E1D8;font-size:11.5px;padding:6px 8px}
+.doc td.n{text-align:right;white-space:nowrap}
+.doc tr.tot td{font-weight:700;background:#FAF8F4}
+.doc tr.due td{font-weight:800;background:#F1EEE8}
+.doc tr.newrow td{background:#F3F0FD}
+.doc tr.newrow td:first-child{box-shadow:inset 3px 0 0 var(--violet)}
+.v{background:#FFF6D6;border-radius:3px;padding:0 2px;font-family:inherit}
+.f{display:block;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:var(--violet);margin-top:2px;white-space:normal}
+.cond{border-left:3px solid var(--blue);padding-left:10px;margin-left:-13px}
+.cond small{display:block;font-family:Inter,sans-serif;font-size:10px;font-weight:700;color:var(--blue);letter-spacing:.4px;text-transform:uppercase;margin-bottom:2px}
+/* App screens */
+.app{background:var(--bg);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:18px;width:560px;max-width:100%;font-family:Inter,sans-serif}
+.app h4{margin:0 0 2px;font-size:16px} .app .s{color:var(--muted);margin:0 0 12px;font-size:12px}
+.chk{background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin-bottom:12px}
+.chk div{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px} .chk div:last-child{border-bottom:0}
+.chk i{width:16px;height:16px;border-radius:99px;font-style:normal;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ok i{background:var(--greenbg);color:var(--green)} .miss i{background:var(--coralbg);color:var(--coral)}
+.chk em{margin-left:auto;font-style:normal;color:var(--blue);font-weight:600;font-size:12px}
+.btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid #DCD8D0;background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)} .btn.off{opacity:.45}
+.steps{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.steps ol{margin:0;padding-left:18px;line-height:1.6;color:#3A3F47} .steps li{margin-bottom:8px} .steps li b{color:var(--ink)}
+@media (max-width:700px){code{white-space:normal;word-break:break-all}.doc{overflow-x:auto}.card{overflow-x:auto}.wrap{padding:16px}.doc{padding:20px 16px}.app{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Order form generator</h1>
+  <p class="lede">Teton’s standard subscription Order Form, filled in from a saved deal version instead of by hand. Below: every field in the form and where its value would come from, the fields the app doesn’t have yet, the two fee tables with the new <b>Additional sensors</b> rows and their formulas, and how generating the form would work. Sample deal: ABC Senior Living, two pilot communities.</p>
+
+  <!-- 1. Variable map -->
+  <div class="lbl">1 · Every field in the form <span>where each value comes from</span></div>
+  <div class="card">
+    <table>
+      <thead><tr><th style="width:24%">In the form</th><th style="width:24%">Placeholder</th><th>Where it comes from</th><th style="width:96px">Status</th></tr></thead>
+      <tbody>
+        <tr class="grp"><td colspan="4">Header and parties</td></tr>
+        <tr><td>“ORDER FORM #1”</td><td><code>{order_form_number}</code></td><td>The Order Form’s number on the deal: 1 for the first, 2 for an expansion later.</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>“…between Teton.ai US Inc. and <i>Client</i>”</td><td><code>{client.legal_name}</code></td><td>Deal details → Legal entity (confirmed by the prospect in the agreement request).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Signature block: client name / title</td><td><code>{client.signer.name}</code>, <code>{client.signer.title}</code></td><td>Deal details → Signatories (first one).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Signature block: Teton name / title</td><td><code>{teton.signer.name}</code>, <code>{teton.signer.title}</code></td><td>The e-signature countersigner. Needs a default in Settings → Agreement (with each signer’s title).</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>Legal entity address</td><td><code>{client.address}</code></td><td>Not collected anywhere today.</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>Billing contact name / email</td><td><code>{billing.name}</code>, <code>{billing.email}</code></td><td>Not collected today. Could be asked in the agreement request form, or left blank for the client to fill in.</td><td><span class="tag new">New</span></td></tr>
+
+        <tr class="grp"><td colspan="4">Core Recurring Fees table (one row per community)</td></tr>
+        <tr><td>Community Name</td><td><code>{site.name}</code></td><td>Communities → name.</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Bed Count</td><td><code>{site.beds}</code></td><td>Communities → monitored beds (from room types / bed mix).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Service Term (months), “3+36”</td><td><code>{site.pilot_months}+{term_months}</code></td><td>Pilot length (Schedule) + the service term. The term is a fixed company setting (36) today, not per deal.</td><td><span class="tag fix">Per deal</span></td></tr>
+        <tr><td>Per Bed Rate (first 3 months)</td><td><code>{pilot_rate}</code></td><td>Pricing → pilot rate ($0 for a free pilot). Header’s “3” = pilot length.</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Per Bed Rate (after 3 months)</td><td><code>{rate}</code></td><td>Pricing → platform rate (or the SNF rate for SNF beds; an introductory rate adds a row).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>First Invoice (covering first 3 months)</td><td><code>{site.first_invoice}</code></td><td>= beds × pilot rate × pilot months.</td><td><span class="tag calc">Calculated</span></td></tr>
+        <tr><td>Total row</td><td><code>{total.beds}</code>, <code>{total.first_invoice}</code></td><td>Sums of the rows.</td><td><span class="tag calc">Calculated</span></td></tr>
+
+        <tr class="grp"><td colspan="4">Implementation Fees table (one row per community, plus sensors)</td></tr>
+        <tr><td>Installation Fee per Bed</td><td><code>{install_rate}</code></td><td>Pricing → installation per bed ($400 list).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Total Installation Cost</td><td><code>{site.install_total}</code></td><td>= beds × install rate.</td><td><span class="tag calc">Calculated</span></td></tr>
+        <tr><td><b>Additional sensors (new rows)</b></td><td><code>{site.sensors}</code>, <code>{sensor_price}</code></td><td>Communities → additional sensors; Pricing → sensor price ($300 list). Not in today’s form.</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Credits</td><td><code>{credit.install}</code>, <code>{credit.sensors}</code></td><td>Install credit % and sensor credit % (pilot communities). The form has one Credits row; it becomes one per item.</td><td><span class="tag calc">Calculated</span></td></tr>
+        <tr><td>Total One-Time Cost Due</td><td><code>{total.one_time_due}</code></td><td>= installation + sensors − credits.</td><td><span class="tag calc">Calculated</span></td></tr>
+
+        <tr class="grp"><td colspan="4">Terms</td></tr>
+        <tr><td>Renewal: “twenty-four (24) month periods”</td><td><code>{renewal_months}</code></td><td>Fixed in the form today. Add as a company default (24) with a per-deal override.</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>Non-renewal notice: “ninety (90) days”</td><td><code>{notice_days}</code></td><td>Same: company default (90), per-deal override.</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>Billing: “paid quarterly in advance”</td><td><code>{billing_frequency}</code></td><td>Matches the proposal’s Terms wording; no field. Fine as fixed text unless deals vary.</td><td><span class="tag fix">Fixed text</span></td></tr>
+        <tr><td>Add-On Services: E-call $10/bed/mo</td><td><code>{price.ecall}</code></td><td>Price book (E-Call, the deal’s system).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Add-On Services: Common area $50/mo + $200</td><td><code>{price.common_area}</code></td><td>Price book (common area monthly + setup).</td><td><span class="tag have">Have</span></td></tr>
+        <tr><td>Add-On Services: Multicam $300 one-time</td><td><code>{price.multicam}</code></td><td>Not in the price book.</td><td><span class="tag new">New SKU</span></td></tr>
+        <tr><td>Add-On Services: Phones $20/phone/mo</td><td><code>{price.phones}</code></td><td>Not in the price book.</td><td><span class="tag new">New SKU</span></td></tr>
+        <tr><td>Credits: “…signed by December 18, 2026”</td><td><code>{credit_deadline}</code></td><td>No field. Default to the deal’s close date (Deal details), editable.</td><td><span class="tag new">New</span></td></tr>
+        <tr><td>Break Clause: “first three (3) months”</td><td><code>{pilot_months_words}</code></td><td>Pilot length, written “three (3)”.</td><td><span class="tag calc">Calculated</span></td></tr>
+        <tr><td>Pilot Program: “free pilot … three (3) months … thirty-six (36) month … $99”</td><td><code>{pilot_months_words}</code>, <code>{term_months_words}</code>, <code>{rate}</code></td><td>Pilot length, service term, platform rate. “Free” and “no cost for … Implementation Fees” only hold when the pilot rate is $0 and every credit is 100%.</td><td><span class="tag calc">Calculated</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="lbl">Fields the app doesn’t have yet</div>
+  <div class="card pad" style="line-height:1.6">
+    <b>Deal details</b> (per deal): legal entity address · billing contact name and email · credit deadline (defaults to the close date) · service term in months (today a fixed 36) · Order Form number.<br>
+    <b>Settings → Agreement</b> (company defaults, per-deal override): renewal term (24 months) · non-renewal notice (90 days) · Teton signer and title.<br>
+    <b>Price book</b>: Multicam ($300 per unit, one-time) and Phones ($20 per phone per month), so the Add-On Services list comes from the price book like everything else.<br>
+    <span style="color:var(--muted)">Address and billing contact can be added to the prospect’s agreement request form, so the client supplies them before the form is drafted.</span>
+  </div>
+
+  <!-- 2. Tables -->
+  <div class="lbl">2 · The two tables, filled in <span>purple rows are new · yellow = filled from the deal · formulas under each value</span></div>
+  <div class="row">
+    <div class="doc">
+      <h3>Fees</h3>
+      <table>
+        <caption>Core Recurring Fees</caption>
+        <thead><tr><th>Community Name</th><th>Bed Count</th><th>Service Term (months)</th><th>Per Bed Rate (first <span class="v">3</span> months)</th><th>Per Bed Rate (after <span class="v">3</span> months)</th><th>First Invoice (covering first <span class="v">3</span> months)</th></tr></thead>
+        <tbody>
+          <tr><td><span class="v">Maple Grove</span></td><td class="n"><span class="v">64</span></td><td class="n"><span class="v">3+36</span></td><td class="n"><span class="v">$0</span></td><td class="n"><span class="v">$99</span></td><td class="n">$0<span class="f">64 × $0 × 3</span></td></tr>
+          <tr><td><span class="v">Cedar Point</span></td><td class="n"><span class="v">40</span></td><td class="n"><span class="v">3+36</span></td><td class="n"><span class="v">$0</span></td><td class="n"><span class="v">$99</span></td><td class="n">$0<span class="f">40 × $0 × 3</span></td></tr>
+          <tr class="tot"><td>Total</td><td class="n">104<span class="f">Σ beds</span></td><td class="n">-</td><td class="n">-</td><td class="n">-</td><td class="n">$0<span class="f">Σ first invoice</span></td></tr>
+        </tbody>
+      </table>
+
+      <table>
+        <caption>Implementation Fees</caption>
+        <thead><tr><th>Community Name</th><th>Quantity</th><th>Unit Fee</th><th>Total Cost</th></tr></thead>
+        <tbody>
+          <tr><td><span class="v">Maple Grove</span> — Installation</td><td class="n"><span class="v">64</span> beds</td><td class="n"><span class="v">$400</span></td><td class="n">$25,600<span class="f">64 × $400</span></td></tr>
+          <tr class="newrow"><td><span class="v">Maple Grove</span> — Additional sensors</td><td class="n"><span class="v">12</span> sensors</td><td class="n"><span class="v">$300</span></td><td class="n">$3,600<span class="f">12 × $300</span></td></tr>
+          <tr><td><span class="v">Cedar Point</span> — Installation</td><td class="n"><span class="v">40</span> beds</td><td class="n"><span class="v">$400</span></td><td class="n">$16,000<span class="f">40 × $400</span></td></tr>
+          <tr class="newrow"><td><span class="v">Cedar Point</span> — Additional sensors</td><td class="n"><span class="v">6</span> sensors</td><td class="n"><span class="v">$300</span></td><td class="n">$1,800<span class="f">6 × $300</span></td></tr>
+          <tr class="tot"><td>Total</td><td class="n">104 beds · 18 sensors</td><td class="n">-</td><td class="n">$47,000<span class="f">$41,600 install + $5,400 sensors</span></td></tr>
+          <tr><td>Credits — installation (<span class="v">100%</span>)</td><td class="n">104 beds</td><td class="n">($400)</td><td class="n">($41,600)<span class="f">−104 × $400 × 100%</span></td></tr>
+          <tr class="newrow"><td>Credits — additional sensors (<span class="v">50%</span>)</td><td class="n">18 sensors</td><td class="n">($150)</td><td class="n">($2,700)<span class="f">−18 × $300 × 50%</span></td></tr>
+          <tr class="due"><td>Total One-Time Cost Due</td><td class="n">-</td><td class="n">-</td><td class="n">$2,700<span class="f">$47,000 − $41,600 − $2,700</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="side">
+      <p><b>Sensors go in the Implementation Fees table</b>, because they’re a one-time charge like installation. Each community gets an “Additional sensors” row under its installation row, left out when the community has none.</p>
+      <p><b>Two column headers become generic</b>, because a row is now beds or sensors: “Bed Count” → <b>Quantity</b> (with “beds”/“sensors” after the number), “Installation Fee per Bed” → <b>Unit Fee</b>. The recurring table keeps its headers.</p>
+      <p><b>Total row</b> = every installation row + every sensor row. <b>Credits</b> split into one row per item, so a sensor credit that differs from the install credit (here 50% vs 100%) is clear. <b>Total One-Time Cost Due</b> = Total − both credit rows.</p>
+      <p><b>Same rules as the proposal.</b> Every number comes from the deal’s price lines, so the form always matches the proposal and Pricing check: the same quantities, rates, credits and rounding.</p>
+      <p><b>When a credit is split</b> (100% during the pilot, 25% at conversion), the credit rows read “during the pilot” and a “Due at conversion” row is added, matching the split wording in the proposal’s Terms.</p>
+      <p><b>Optional extras</b> use the same pattern when the deal has them: common-area sensors (setup row here, monthly row in the recurring table), extra E-Call devices, and concealed installation.</p>
+    </div>
+  </div>
+
+  <!-- 3. Conditional text -->
+  <div class="lbl">3 · Clauses that change with the deal <span>blue bar = shown only when its condition holds</span></div>
+  <div class="row">
+    <div class="doc">
+      <p><b>Special Terms</b></p>
+      <p class="cond"><small>If any credit</small><b>Credits.</b> Teton will provide the credits to be applied against any installation fees due under this Order Form, provided this Order Form is accepted and signed by <span class="v">January 15, 2027</span>.</p>
+      <p class="cond"><small>If a pilot</small><b>Break Clause.</b> The Client may terminate this Order Form for convenience at any time prior to the end of the first <span class="v">three (3)</span> months of the Service Term…</p>
+      <p class="cond"><small>If a pilot · wording follows the pilot rate and credits</small><b>Pilot Program.</b> The Solution will be deployed as a <span class="v">free</span> pilot for the Pilot Service Term of <span class="v">three (3)</span> months, during which there will be no cost for Recurring Fees<span class="v"> and Implementation Fees other than the additional sensors shown above</span>. Following the pilot, the Term will convert to a <span class="v">thirty-six (36)</span> month Continued Service Term, billed at <span class="v">$99</span> per bed per month for the Solution.</p>
+      <p><b>Add-On Services.</b> … Multicam: <span class="v">$300</span> per unit one-time · Phones: <span class="v">$20</span> per phone per month · E-call: <span class="v">$10</span> per bed per month · Common area: <span class="v">$50</span> per sensor per month, as well as a <span class="v">$200</span> per sensor one-time fee</p>
+    </div>
+    <div class="side">
+      <p><b>No pilot:</b> the Break Clause and Pilot Program paragraphs are left out, the recurring table drops the “first 3 months” column, and First Invoice covers the first quarter at the full rate.</p>
+      <p><b>No credits:</b> the Credits paragraph and the credit rows are left out.</p>
+      <p><b>A paid pilot</b> ($75 pilot rate): “free pilot” becomes “pilot at $75 per bed per month”. Credits under 100% change “no cost for … Implementation Fees” to name what is billed. In the sample above, the half-credited sensors add a clause.</p>
+      <p><b>Numbers in words</b> (“three (3)”, “thirty-six (36)”) are written by the generator, matching the form’s style.</p>
+    </div>
+  </div>
+
+  <!-- 4. Screens -->
+  <div class="lbl">4 · In the app <span>Agreement tab → Order Form → Generate from the deal</span></div>
+  <div class="row">
+    <div class="app">
+      <h4>Generate the Order Form</h4>
+      <p class="s">From version 4 (active) · Subscription · 2 pilot communities · uses the “Standard subscription Order Form” template</p>
+      <div class="chk">
+        <div class="ok"><i>✓</i>Legal entity · ABC Senior Living LLC</div>
+        <div class="ok"><i>✓</i>Signatory · Dana Lee, COO</div>
+        <div class="ok"><i>✓</i>Communities, beds, sensors and prices · from version 4</div>
+        <div class="ok"><i>✓</i>Credit deadline · Jan 15, 2027 (close date)<em>Change</em></div>
+        <div class="miss"><i>!</i>Legal entity address<em>Add</em></div>
+        <div class="miss"><i>!</i>Billing contact<em>Add or leave blank</em></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">Preview</span><span class="btn dark">Generate Word file</span></div>
+      <p class="s" style="margin:10px 0 0">Missing fields that the client fills in (address, billing contact) can be left as blank lines; the rest must be set first.</p>
+    </div>
+    <div class="side">
+      <p><b>Where:</b> the Order Form document on the deal’s Agreement tab gets a <b>Generate from the deal</b> button next to Upload, for as long as nothing has been sent to the prospect.</p>
+      <p><b>The checklist</b> shows what will go in and what’s missing, with a link to fix each item in Deal details or deal inputs.</p>
+      <p><b>The result</b> is a normal Word file, saved as the Order Form’s first draft. From there the redline flow is unchanged: review, send, track changes, final, sign.</p>
+      <p><b>If the deal changes</b> before it’s sent, a banner says “The deal changed since this was generated (version 5)” with <b>Regenerate</b>. After it’s sent, numbers change only through redlines or Start over.</p>
+    </div>
+  </div>
+
+  <!-- 5. Mechanics -->
+  <div class="lbl">5 · How generating works</div>
+  <div class="steps">
+    <ol>
+      <li><b>The template is your Word file with placeholders.</b> An admin uploads the standard Order Form under Settings → Agreement, with <code>{client.legal_name}</code>-style placeholders typed where values go. Formatting, fonts and the rest of the legal text stay exactly as written in Word. On upload the app lists every placeholder it found and flags any it doesn’t recognise.</li>
+      <li><b>Repeating rows and optional clauses are marked in Word too.</b> A table row starting with <code>{#sites}</code> repeats once per community (and <code>{#sites.sensors}</code> adds the sensor row only when there are sensors). A paragraph wrapped in <code>{#pilot}…{/pilot}</code> appears only for pilots. Total and credit rows are ordinary placeholders.</li>
+      <li><b>Values come from a saved version, not the live inputs.</b> The generator uses the active version (the one the prospect saw, or the one their agreement request named), so the Order Form matches the proposal exactly. Prices, quantities, credits and totals are read from that version’s price lines. That’s the same data behind Pricing check, so the totals can’t drift from the proposal.</li>
+      <li><b>The app does the math and the formatting:</b> totals, credit rows, “3+36”, money ($25,600 and ($25,600) for credits), dates (“December 18, 2026”) and numbers in words (“thirty-six (36)”). Word gets finished text, not formulas, so it prints the same everywhere.</li>
+      <li><b>Missing data blocks generation, except what the client supplies.</b> Anything Teton owns (entity, rates, communities) must be filled in first. Address and billing contact can stay as blank lines.</li>
+      <li><b>The file joins the existing agreement workspace.</b> It’s saved as the Order Form’s draft (round 0), linked to the version it came from. Review, send, redlines, final and e-signature work as they do for uploaded files.</li>
+      <li><b>One template per deal type.</b> Subscription and equipment purchase deals each get their own template (purchase has no recurring per-bed table). The deal’s pricing basis picks the template, and admins can add more (for example an expansion Order Form #2).</li>
+    </ol>
+  </div>
+
+  <!-- 6. Language -->
+  <div class="lbl">6 · Adding, editing and removing language <span>three levels, from company-wide to one deal</span></div>
+  <div class="row">
+    <div class="app">
+      <h4>Special terms for this deal</h4>
+      <p class="s">Order Form · ABC Senior Living · changes from the standard need Legal’s approval</p>
+      <div class="chk">
+        <div class="ok"><i>✓</i>Credits <span style="color:var(--soft)">· standard</span><em>Edit</em></div>
+        <div class="ok"><i>✓</i>Break Clause <span style="color:var(--soft)">· variant: 60 days</span><em>Change</em></div>
+        <div class="ok"><i>✓</i>Pilot Program <span style="color:var(--soft)">· standard</span><em>Edit</em></div>
+        <div class="miss"><i>!</i>Add-On Services · Phones line removed<span class="tag fix" style="margin-left:6px">Needs approval</span><em>Undo</em></div>
+        <div class="miss"><i>!</i>New clause: “Most favored pricing” · written by Kevin<span class="tag fix" style="margin-left:6px">Needs approval</span><em>Open</em></div>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><span class="btn">+ From the clause library</span><span class="btn">+ Write a clause</span><span class="btn dark off">Generate (waiting on approval)</span></div>
+    </div>
+    <div class="side">
+      <p><b>1. Company-wide: the clause library</b> (Settings → Agreement). Each standard clause (Credits, Break Clause, Pilot Program, Add-On Services, Billing…) is a named block with its wording and placeholders. The template points at it (<code>{clause:break}</code>) instead of holding the text. Legal edits a clause in the app and publishes it like Default text, with history and rollback. New deals use the new wording; forms already generated keep theirs. A clause can have <b>approved variants</b> (Break Clause: 90 days / 60 days / none) that reps pick without approval.</p>
+      <p><b>2. One deal, before generating</b>: the Special terms panel above. A rep can switch an optional clause on or off, pick an approved variant, edit a clause’s wording for this deal, remove a standard line, or add a clause from the library or written fresh. Picking an approved variant goes straight through. Free edits, removals and new clauses need approval from Legal (the same approver setup as the pricing guardrails), and the form can’t be generated until they’re approved. Each deal keeps a list of its changes from the standard, so Legal sees exactly what differs.</p>
+      <p><b>3. After the form is sent</b>: language changes go through the existing redline flow. Teton edits the Word file with Track Changes (a Teton round), or the prospect proposes changes and Teton accepts or rejects each one. The generator doesn’t touch a sent form. Regenerating is only possible through Start over, which keeps the earlier rounds.</p>
+      <p><b>Learning from deals:</b> a custom clause that keeps getting approved can be saved to the library as a new variant in one click.</p>
+    </div>
+  </div>
+</div>
+</body>
+</html>

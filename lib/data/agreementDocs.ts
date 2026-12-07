@@ -119,6 +119,8 @@ export interface RoundView {
   uploadedEmail: string | null;
   review: { by: string; byName: string; note: string | null } | null;
   returned: { by: string; note: string } | null;
+  /** Sent or received by email and logged by Teton: the day it happened. */
+  byEmail: { on: string } | null;
   /** The text, Word comments, and which change each of Word's change marks belongs to. */
   doc: Pick<ParsedDoc, 'paragraphs' | 'comments'> & { partOf?: Record<string, string> };
   changes: ChangeView[];
@@ -148,6 +150,10 @@ export interface EventView {
   docId: number | null;
   /** Done by someone on the prospect's side. */
   prospect: boolean;
+  /** A step that happened by email and was logged: its audit record (Teton only). */
+  outside?: OutsideView;
+  /** Where it sits on the timeline when that isn't when it was recorded (a logged step: the day it happened). */
+  at?: string;
 }
 /** One of the deal's documents, as the switcher shows it. */
 export interface DocMeta {
@@ -183,7 +189,7 @@ export interface AgreementView {
   rounds: RoundView[];
   people: PersonView[];
   events: EventView[];
-  prospectAccepted: { round: number; by: string; at: string } | null;
+  prospectAccepted: { round: number; by: string; at: string; byEmail: { on: string } | null } | null;
   final: { fileId: number; at: string } | null;
   signedAt: string | null;
   /** Whose turn it is, in words. */
@@ -390,6 +396,14 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
   // Teton sees its own rounds and what the prospect has sent (never their drafts or reviews); the prospect sees sent
   // rounds and their own side's round still waiting to be sent.
   const visible = rs.rows.filter((r) => (team ? r.side === 'teton' || r.sent_at != null : r.sent_at != null || r.side === 'prospect'));
+  // Steps logged by email: the day each round was sent or received, and the day an acceptance came (latest entry).
+  const logged = new Map<number, string>();
+  let acceptedOn: string | null = null;
+  for (const x of (await db.execute({ sql: 'SELECT id, kind, round_id, happened_on FROM agreement_outside_steps WHERE document_id = ? ORDER BY id', args: [did] })).rows) {
+    if (String(x.kind) === 'acceptance_received') {
+      if (Number(x.id) === Number(d.prospect_accepted_step ?? 0)) acceptedOn = String(x.happened_on);
+    } else if (x.round_id != null) logged.set(Number(x.round_id), String(x.happened_on));
+  }
   const nameOf = (email: string) => people.find((p) => p.email === email)?.name || email;
   const docs = new Map<number, RoundView['doc']>();
   for (const r of visible) {
@@ -416,6 +430,7 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
       uploadedEmail: r.uploaded_email == null ? null : String(r.uploaded_email),
       review: !team && r.sent_at == null && r.review_by != null ? { by: String(r.review_by), byName: nameOf(String(r.review_by)), note: r.review_note == null ? null : String(r.review_note) } : null,
       returned: !team && r.sent_at == null && r.review_by == null && r.returned_note != null ? { by: nameOf(String(r.returned_by ?? '')), note: String(r.returned_note) } : null,
+      byEmail: logged.has(Number(r.id)) ? { on: logged.get(Number(r.id))! } : null,
       doc,
       changes: cs.rows
         .filter((c) => Number(c.round_id) === Number(r.id))
@@ -442,7 +457,7 @@ export async function getAgreement(db: Client, dealId: number, actor: Actor, doc
     const lastTetonSent = Math.max(0, ...rounds.filter((r) => r.side === 'teton' && r.sent).map((r) => r.no));
     for (const r of rounds) if (r.side === 'prospect' && r.no > lastTetonSent) for (const c of r.changes) (c.decision = null), (c.decidedBy = null);
   }
-  const accepted = old || d.prospect_accepted_round == null ? null : { round: Number(d.prospect_accepted_round), by: String(d.prospect_accepted_by ?? ''), at: String(d.prospect_accepted_at ?? '') };
+  const accepted = old || d.prospect_accepted_round == null ? null : { round: Number(d.prospect_accepted_round), by: String(d.prospect_accepted_by ?? ''), at: String(d.prospect_accepted_at ?? ''), byEmail: acceptedOn ? { on: acceptedOn } : null };
   const status: Status = old ? old.status : dealSigned ? 'signed' : (String(d.status) as Status);
   const restart = versions.length ? (() => { const v = versions[versions.length - 1]; return { reason: v.reason, at: v.retiredAt, by: v.retiredBy, version: v.version }; })() : null;
   const lastSent = [...rounds].reverse().find((r) => r.sent);
@@ -478,7 +493,7 @@ const LOOKS = ['prospect_view', 'prospect_download'];
 
 async function events(db: Client, aid: number): Promise<EventView[]> {
   const r = await db.execute({ sql: `SELECT e.*, u.name AS uname, d.name AS dname FROM agreement_events e LEFT JOIN users u ON u.id = e.actor_id LEFT JOIN agreement_documents d ON d.id = e.document_id WHERE e.agreement_id = ? AND e.prospect_only = 0 AND e.kind NOT IN ('prospect_view', 'prospect_download') ORDER BY e.id DESC LIMIT 30`, args: [aid] });
-  return r.rows.map(eventView);
+  return withOutside(db, aid, r.rows.map(eventView));
 }
 
 const eventView = (x: Record<string, unknown>): EventView => ({ id: Number(x.id), kind: String(x.kind), message: String(x.message), who: String(x.uname ?? x.actor_name ?? x.actor_email ?? 'Someone'), createdAt: String(x.created_at), doc: x.dname == null ? null : String(x.dname), docId: x.document_id == null ? null : Number(x.document_id), prospect: x.actor_id == null && x.actor_email != null });
@@ -534,7 +549,7 @@ export async function agreementActivity(db: Client, dealId: number): Promise<{ p
     args: [Number(a.id)],
   });
   const documents = (await documentRows(db, Number(a.id))).map((d) => ({ id: Number(d.id), name: String(d.name) }));
-  return { people: withVisits, events: r.rows.map(eventView), documents };
+  return { people: withVisits, events: await withOutside(db, Number(a.id), r.rows.map(eventView)), documents };
 }
 
 /** Notes the actor can see: everything for Teton, shared ones for the prospect. */
@@ -809,52 +824,364 @@ export async function sendTetonRound(db: Client, dealId: number, actor: Extract<
   await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to ${names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}`, actor, Number(d.id));
 }
 
+// ---------------------------------------------------------------- steps done by email (logged, with an audit record)
+
+export type OutsideKind = 'sent_outside' | 'redlines_received' | 'acceptance_received';
+/** Where a person on the prospect's side is known from, in the order the "Received from" menu groups them. */
+export type ContactSource = 'agreement' | 'proposal' | 'room' | 'teton';
+export const CONTACT_SOURCES: Array<[ContactSource, string]> = [
+  ['agreement', 'Agreement access'],
+  ['proposal', 'Proposal link'],
+  ['room', 'Deal room'],
+  ['teton', 'Added by Teton'],
+];
+export interface DealContact {
+  email: string;
+  name: string | null;
+  title: string | null;
+  organization: string | null;
+  source: ContactSource;
+  level: Level;
+  signatory: boolean;
+}
+/** What Teton enters when logging a step that happened by email. */
+export interface OutsideInput {
+  /** The day it happened (YYYY-MM-DD): received, or sent. */
+  on?: unknown;
+  email?: unknown;
+  name?: unknown;
+  title?: unknown;
+  organization?: unknown;
+  /** "Someone else": a person not on any of the deal's lists (saved as a deal contact). */
+  newPerson?: unknown;
+  /** Also give the new person Comment access to the agreement (no email is sent). */
+  grantAccess?: unknown;
+  proof?: { name: string; mime?: string; data: Uint8Array } | null;
+  note?: unknown;
+  /** Acceptance: the box confirming what they accepted. */
+  confirm?: unknown;
+  /** Acceptance: the Teton round number shown when the dialog opened (refused if a newer round went out since). */
+  round?: unknown;
+}
+/** The audit record of a logged step, as Teton's timeline shows it. */
+export interface OutsideView {
+  id: number;
+  kind: OutsideKind;
+  on: string;
+  roundNo: number | null;
+  person: { email: string; name: string; title: string | null; source: ContactSource | null } | null;
+  proof: { id: number; name: string } | null;
+  confirmation: string | null;
+  note: string | null;
+  loggedBy: string;
+  loggedAt: string;
+  /** This entry corrects an earlier one (its logged time). */
+  corrects: { id: number; loggedAt: string } | null;
+  /** A later entry corrects this one. */
+  correctedBy: { id: number; loggedAt: string; by: string } | null;
+}
+
+const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
+export const MAX_PROOF_BYTES = 2 * 1024 * 1024;
+const PROOF_RE = /\.(pdf|eml|msg|png|jpe?g)$/i;
+const PROOF_MIME: Record<string, string> = { pdf: 'application/pdf', eml: 'message/rfc822', msg: 'application/vnd.ms-outlook', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg' };
+const SOURCE_LABEL = new Map(CONTACT_SOURCES);
+
+/** Today in Teton's time zone (YYYY-MM-DD). */
+export function teamToday(now = new Date()) {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Chicago', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
+}
+const addDays = (day: string, n: number) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+/** "Dec 6, 2026" */
+export const dayLabel = (day: string) => new Date(`${day}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/**
+ * Everyone Teton could have heard from on the deal, each once, under the first list they're on: agreement access
+ * (signatories included), the proposal link, the deal room link, then people Teton added by hand. Titles Teton filled
+ * in for people who had none come from the deal's contacts.
+ */
+export async function dealContacts(db: Client, dealId: number): Promise<DealContact[]> {
+  const people = await agreementPeople(db, dealId);
+  const links = await db.execute({ sql: 'SELECT lower(e.email) AS email, e.name, l.content FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id = ? ORDER BY l.id DESC, e.email', args: [dealId] });
+  const added = await db.execute({ sql: 'SELECT * FROM deal_contacts WHERE deal_id = ? ORDER BY id', args: [dealId] });
+  const extra = new Map(added.rows.map((x) => [String(x.email), x]));
+  const str = (v: unknown) => (v == null || v === '' ? null : String(v));
+  const access = new Map(people.map((p) => [p.email, p]));
+  const out = new Map<string, DealContact>();
+  const put = (email: string, source: ContactSource, name: string | null) => {
+    if (out.has(email)) return;
+    const p = access.get(email);
+    const x = extra.get(email);
+    out.set(email, { email, name: p?.name ?? name ?? str(x?.name), title: p?.title ?? str(x?.title), organization: p?.organization ?? str(x?.organization), source, level: p?.level ?? 'none', signatory: p?.signatory ?? false });
+  };
+  for (const p of people) if (p.level !== 'none') put(p.email, 'agreement', p.name);
+  for (const l of links.rows) if (String(l.content) !== 'room') put(String(l.email), 'proposal', str(l.name));
+  for (const l of links.rows) if (String(l.content) === 'room') put(String(l.email), 'room', str(l.name));
+  for (const x of added.rows) put(String(x.email), 'teton', str(x.name));
+  return [...out.values()];
+}
+
+interface Audit {
+  on: string;
+  person: { email: string; name: string; title: string; organization: string | null; source: ContactSource } | null;
+  proof: { name: string; mime: string; data: Uint8Array } | null;
+  note: string | null;
+  /** Saves the contact (and access) once everything else checks out. */
+  save: () => Promise<void>;
+}
+
+/**
+ * Check what Teton entered for a step done by email: the day (not in the future, not before `earliest`), who it was
+ * from (a known person, or someone new with a name, title and email), the proof and a note. Nothing is saved here.
+ */
+async function checkAudit(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, input: OutsideInput, opts: { person: boolean; proof: boolean; earliest?: { day: string; what: string } | null; dayWord: string }): Promise<Audit> {
+  const on = line(input.on, 10);
+  if (!DAY_RE.test(on) || Number.isNaN(Date.parse(`${on}T00:00:00Z`)) || new Date(`${on}T00:00:00Z`).toISOString().slice(0, 10) !== on) throw httpError(`Enter the date it was ${opts.dayWord}.`);
+  // A day of slack for someone logging from a time zone ahead of Teton's.
+  if (on > addDays(teamToday(), 1)) throw httpError('The date can’t be in the future.');
+  if (opts.earliest && on < addDays(opts.earliest.day, -1)) throw httpError(`The date can’t be before ${opts.earliest.what} (${dayLabel(opts.earliest.day)}).`);
+  const email = line(input.email, 200).toLowerCase();
+  let person: Audit['person'] = null;
+  let save = async () => {};
+  if (email || opts.person) {
+    if (!EMAIL_RE.test(email)) throw httpError('Enter their email address.');
+    const known = (await dealContacts(db, dealId)).find((c) => c.email === email);
+    const newPerson = input.newPerson === true || input.newPerson === 'true' || input.newPerson === '1';
+    if (!known && !newPerson) throw httpError('Pick who it was from, or choose “Someone else”.');
+    const name = line(input.name, 120) || known?.name || '';
+    if (!name) throw httpError('Enter their name.');
+    const title = line(input.title, 120);
+    if (!title) throw httpError('Enter their title.');
+    const organization = line(input.organization, 160) || known?.organization || null;
+    person = { email, name, title, organization, source: known?.source ?? 'teton' };
+    const grant = !known && (input.grantAccess === true || input.grantAccess === 'true' || input.grantAccess === '1');
+    save = async () => {
+      // Someone new is kept as a deal contact; a known person missing a title gets the one entered.
+      if (!known || !known.title || !known.name) {
+        await db.execute({
+          sql: `INSERT INTO deal_contacts (deal_id, email, name, title, organization, added_by) VALUES (?, ?, ?, ?, ?, ?)
+                ON CONFLICT (deal_id, email) DO UPDATE SET name = COALESCE(deal_contacts.name, excluded.name), title = COALESCE(deal_contacts.title, excluded.title), organization = COALESCE(deal_contacts.organization, excluded.organization)`,
+          args: [dealId, email, name, title, organization, actor.id],
+        });
+      }
+      if (grant) {
+        if (!actor.caps.people) throw httpError('You don’t have permission to give people agreement access', 403);
+        await upsertPerson(db, dealId, { email, name, organization, level: 'comment', showProposal: true, showResources: true, invitedBy: null });
+      }
+    };
+  }
+  let proof: Audit['proof'] = null;
+  if (input.proof && input.proof.data.byteLength) {
+    const ext = (/\.([a-z0-9]+)$/i.exec(input.proof.name)?.[1] ?? '').toLowerCase();
+    if (!PROOF_RE.test(input.proof.name)) throw httpError('Attach the email as a PDF or .eml file (or a screenshot).');
+    if (input.proof.data.byteLength > MAX_DOCX_BYTES) throw httpError('The proof file is over 4 MB.');
+    proof = { name: line(input.proof.name, 200), mime: PROOF_MIME[ext] ?? 'application/octet-stream', data: input.proof.data };
+  }
+  if (opts.proof && !proof) throw httpError('Attach their email (PDF or .eml) as proof.');
+  return { on, person, proof, note: para(input.note, 1000) || null, save };
+}
+
+/** Save the audit record (write-once) and return its id. */
+async function recordStep(db: Client, dealId: number, d: DocRow, kind: OutsideKind, roundId: number | null, a: Audit, actor: Extract<Actor, { kind: 'team' }>, eventId: number, extra: { confirmation?: string | null; corrects?: number | null; proofFileId?: number | null; proofName?: string | null } = {}) {
+  const proofId = a.proof ? await saveBytes(db, dealId, a.proof, actor.id) : (extra.proofFileId ?? null);
+  const r = await db.execute({
+    sql: `INSERT INTO agreement_outside_steps (deal_id, agreement_id, document_id, round_id, kind, happened_on, person_email, person_name, person_title, person_source, proof_file_id, proof_name, confirmation, note, event_id, corrects_id, logged_by)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
+    args: [dealId, Number(d.agreement_id), Number(d.id), roundId, kind, a.on, a.person?.email ?? null, a.person?.name ?? null, a.person?.title ?? null, a.person?.source ?? null, proofId, a.proof ? a.proof.name : (extra.proofName ?? null), extra.confirmation ?? null, a.note, eventId, extra.corrects ?? null, actor.id],
+  });
+  return Number(r.rows[0].id);
+}
+
+const sentDay = (r: Record<string, unknown> | null | undefined) => (r?.sent_at == null ? null : String(r.sent_at).slice(0, 10));
+
 /**
  * Teton's round went to the prospect outside the app (emailed directly): marked sent without emailing anyone. With a
- * file, it's uploaded first as Teton's round; without one, the round waiting to be sent is used.
+ * file, it's uploaded first as Teton's round; without one, the round waiting to be sent is used. The day it was sent
+ * is required; who it went to and proof are optional.
  */
-export async function sendTetonRoundOutside(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null | undefined, opts: { file?: { name: string; data: Uint8Array } | null; note?: unknown; to?: unknown } = {}) {
+export async function sendTetonRoundOutside(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null | undefined, opts: { file?: { name: string; data: Uint8Array } | null; note?: unknown; to?: unknown; audit?: OutsideInput } = {}) {
   if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
   let d = await needDoc(db, dealId, docId, false, true);
   skippedCheck(d);
   if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
   if (!live(String(d.status) as Status)) throw httpError(`The ${docName(d)} is final.`);
   if (String(d.status) === 'with_prospect') throw httpError('The prospect already has it: log their redlines instead.');
+  const audit = await checkAudit(db, dealId, actor, { ...opts.audit, on: opts.audit?.on || teamToday() }, { person: false, proof: false, dayWord: 'sent' });
+  if (!opts.file) {
+    const waiting = await latestRound(db, Number(d.id));
+    if (!waiting || waiting.side !== 'teton' || waiting.sent_at != null) throw httpError('Upload the Word file you sent.');
+  }
   if (opts.file) {
     await addRound(db, dealId, d, 'teton', opts.file, actor, line(opts.note, 500) || null);
     d = await needDoc(db, dealId, Number(d.id));
   }
   const last = await latestRound(db, Number(d.id));
   if (!last || last.side !== 'teton' || last.sent_at != null) throw httpError('Upload the Word file you sent.');
-  const to = line(opts.to, 200);
+  const to = audit.person?.name || line(opts.to, 200);
+  await audit.save();
   await db.batch(
     [
-      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_to = '[]' WHERE id = ?", args: [Number(last.id)] },
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), sent_to = ? WHERE id = ?", args: [JSON.stringify(audit.person ? [audit.person.email] : []), Number(last.id)] },
       { sql: "UPDATE agreement_documents SET status = 'with_prospect', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
     ],
     'write',
   );
-  await log(db, dealId, Number(d.agreement_id), 'teton_send_outside', `sent ${docName(d)} round ${Number(last.no)} outside the app${to ? ` to ${to}` : ''} (logged)`, actor, Number(d.id));
+  const eventId = await log(db, dealId, Number(d.agreement_id), 'teton_send_outside', `sent ${docName(d)} round ${Number(last.no)} outside the app${to ? ` to ${to}` : ''} (logged)`, actor, Number(d.id));
+  await recordStep(db, dealId, d, 'sent_outside', Number(last.id), audit, actor, eventId);
 }
 
-/** The prospect's redlines came back by email: Teton uploads their Word file as their round (sent to Teton). */
-export async function logProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, file: { name: string; data: Uint8Array }, docId: number | null | undefined, opts: { from?: unknown; note?: unknown } = {}) {
+/**
+ * The prospect's redlines came back by email: Teton uploads their Word file as their round (sent to Teton), with the
+ * audit record: the day it was received, who it came from (name, title, email), optional proof and a note.
+ */
+export async function logProspectRound(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, file: { name: string; data: Uint8Array }, docId: number | null | undefined, audit: OutsideInput) {
   if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
   const d = await needDoc(db, dealId, docId);
   skippedCheck(d);
   if (String(d.status) !== 'with_prospect') throw httpError(`The ${docName(d)} isn’t with the prospect: mark Teton’s round sent first.`);
   if (await prospectDraft(db, Number(d.id))) throw httpError('The prospect has redlines waiting on their side in the app.');
-  const from = line(opts.from, 120);
-  const r = await addRound(db, dealId, d, 'prospect', file, actor, line(opts.note, 500) || null);
+  const sent = await latestRound(db, Number(d.id));
+  const a = await checkAudit(db, dealId, actor, audit, { person: true, proof: false, dayWord: 'received', earliest: sentDay(sent) ? { day: sentDay(sent)!, what: `Teton sent round ${Number(sent!.no)}` } : null });
+  const r = await addRound(db, dealId, d, 'prospect', file, actor, null);
+  await a.save();
   await db.batch(
     [
-      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), uploaded_name = ? WHERE id = ?", args: [from || 'The prospect', r.roundId] },
+      { sql: "UPDATE agreement_rounds SET sent_at = datetime('now'), uploaded_name = ?, uploaded_email = ? WHERE id = ?", args: [a.person!.name, a.person!.email, r.roundId] },
       { sql: "UPDATE agreement_documents SET status = 'with_teton', updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] },
     ],
     'write',
   );
-  await log(db, dealId, Number(d.agreement_id), 'prospect_logged', `logged ${from ? `${from}’s` : 'the prospect’s'} ${docName(d)} redlines received by email (round ${r.no})`, actor, Number(d.id));
+  const eventId = await log(db, dealId, Number(d.agreement_id), 'prospect_logged', `logged ${a.person!.name}’s ${docName(d)} redlines received by email (round ${r.no})`, actor, Number(d.id));
+  await recordStep(db, dealId, d, 'redlines_received', r.roundId, a, actor, eventId);
   return r;
+}
+
+/** The words Teton confirms when logging an acceptance received by email. */
+export const acceptanceWords = (name: string, roundNo: number, doc: string, on: string) => `I confirm ${name} accepted round ${roundNo} of the ${doc} as it is, with no other changes, in writing on ${dayLabel(on)}.`;
+
+/**
+ * The prospect accepted Teton's latest round by email (not in the app). The same effect as their accepting it in the
+ * app (back to Teton, ready to mark final), with an audit record: the day, who accepted (name, title, email), the
+ * email as proof (required) and Teton's confirmation that they accepted that round as it is.
+ */
+export async function logProspectAcceptance(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docId: number | null | undefined, input: OutsideInput) {
+  if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
+  const d = await needDoc(db, dealId, docId);
+  skippedCheck(d);
+  const last = await latestRound(db, Number(d.id));
+  if (String(d.status) !== 'with_prospect' || !last || last.side !== 'teton' || last.sent_at == null) throw httpError(`There’s no Teton round of the ${docName(d)} with the prospect to accept.`);
+  if (input.round != null && input.round !== '' && Number(input.round) !== Number(last.no)) throw httpError(`Teton has sent round ${Number(last.no)} since: check which round they accepted.`);
+  if (await prospectDraft(db, Number(d.id))) throw httpError('The prospect has redlines waiting on their side in the app.');
+  const a = await checkAudit(db, dealId, actor, input, { person: true, proof: true, dayWord: 'accepted', earliest: { day: sentDay(last)!, what: `Teton sent round ${Number(last.no)}` } });
+  if (!(input.confirm === true || input.confirm === 'true' || input.confirm === '1')) throw httpError('Tick the box to confirm what they accepted.');
+  const confirmation = acceptanceWords(a.person!.name, Number(last.no), docName(d), a.on);
+  await a.save();
+  const eventId = await log(db, dealId, Number(d.agreement_id), 'prospect_accept_logged', `logged ${a.person!.name}’s acceptance of Teton’s ${docName(d)} (round ${Number(last.no)}), received by email`, actor, Number(d.id));
+  const stepId = await recordStep(db, dealId, d, 'acceptance_received', Number(last.id), a, actor, eventId, { confirmation });
+  await db.execute({
+    sql: "UPDATE agreement_documents SET status = 'with_teton', prospect_accepted_round = ?, prospect_accepted_by = ?, prospect_accepted_at = datetime('now'), prospect_accepted_step = ?, updated_at = datetime('now') WHERE id = ?",
+    args: [Number(last.no), a.person!.name, stepId, Number(d.id)],
+  });
+  return { stepId };
+}
+
+/**
+ * Correct a logged step's record (the date, who, their title, the proof or the note). The original stays as it was;
+ * the correction is a new entry pointing at it, and the round or acceptance shows the corrected person.
+ */
+export async function correctOutsideStep(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, stepId: number, input: OutsideInput) {
+  if (!actor.caps.log) throw httpError('You don’t have permission to log steps done outside the app', 403);
+  const s = (await db.execute({ sql: 'SELECT * FROM agreement_outside_steps WHERE id = ? AND deal_id = ?', args: [stepId, dealId] })).rows[0];
+  if (!s) throw httpError('Entry not found', 404);
+  const later = await db.execute({ sql: 'SELECT 1 FROM agreement_outside_steps WHERE corrects_id = ? LIMIT 1', args: [stepId] });
+  if (later.rows.length) throw httpError('That entry has been corrected already: correct the latest entry.');
+  const d = await needDoc(db, dealId, Number(s.document_id));
+  const kind = String(s.kind) as OutsideKind;
+  const round = s.round_id == null ? null : (await db.execute({ sql: 'SELECT * FROM agreement_rounds WHERE id = ?', args: [Number(s.round_id)] })).rows[0];
+  const earliest = kind === 'sent_outside' || !round ? null : await (async () => {
+    const prev = (await db.execute({ sql: "SELECT no, sent_at FROM agreement_rounds WHERE document_id = ? AND version = ? AND side = 'teton' AND no <= ? AND sent_at IS NOT NULL ORDER BY no DESC LIMIT 1", args: [Number(round.document_id), Number(round.version), Number(round.no)] })).rows[0];
+    return prev ? { day: String(prev.sent_at).slice(0, 10), what: `Teton sent round ${Number(prev.no)}` } : null;
+  })();
+  const a = await checkAudit(db, dealId, actor, input, { person: kind !== 'sent_outside', proof: false, dayWord: kind === 'sent_outside' ? 'sent' : 'received', earliest });
+  let confirmation: string | null = null;
+  if (kind === 'acceptance_received') {
+    if (!(input.confirm === true || input.confirm === 'true' || input.confirm === '1')) throw httpError('Tick the box to confirm what they accepted.');
+    confirmation = acceptanceWords(a.person!.name, Number(round?.no ?? 0), docName(d), a.on);
+  }
+  await a.save();
+  const what = kind === 'sent_outside' ? `sending ${docName(d)} round ${Number(round?.no ?? 0)}` : kind === 'redlines_received' ? `${docName(d)} redlines (round ${Number(round?.no ?? 0)})` : `acceptance of the ${docName(d)} (round ${Number(round?.no ?? 0)})`;
+  const eventId = await log(db, dealId, Number(d.agreement_id), 'outside_corrected', `corrected the record of the ${what} logged by email`, actor, Number(d.id));
+  const id = await recordStep(db, dealId, d, kind, s.round_id == null ? null : Number(s.round_id), a, actor, eventId, { confirmation, corrects: stepId, proofFileId: s.proof_file_id == null ? null : Number(s.proof_file_id), proofName: s.proof_name == null ? null : String(s.proof_name) });
+  if (round && a.person && kind === 'redlines_received') await db.execute({ sql: 'UPDATE agreement_rounds SET uploaded_name = ?, uploaded_email = ? WHERE id = ?', args: [a.person.name, a.person.email, Number(round.id)] });
+  if (kind === 'acceptance_received' && a.person && Number(d.prospect_accepted_step ?? 0) === stepId) await db.execute({ sql: 'UPDATE agreement_documents SET prospect_accepted_by = ?, prospect_accepted_step = ? WHERE id = ?', args: [a.person.name, id, Number(d.id)] });
+  return { id };
+}
+
+/** The deal's needed documents for the log dialogs: where each stands and its latest round. */
+export async function outsideDocs(db: Client, dealId: number): Promise<Array<{ id: number; name: string; status: Status; last: { no: number; side: 'teton' | 'prospect'; sent: boolean; sentAt: string | null } | null }>> {
+  const a = await agreementRow(db, dealId);
+  if (!a) return [];
+  const out = [];
+  for (const d of await documentRows(db, Number(a.id))) {
+    if (Number(d.skipped) === 1) continue;
+    const r = await latestRound(db, Number(d.id));
+    out.push({ id: Number(d.id), name: String(d.name), status: String(d.status) as Status, last: r ? { no: Number(r.no), side: String(r.side) as 'teton' | 'prospect', sent: r.sent_at != null, sentAt: r.sent_at == null ? null : String(r.sent_at) } : null });
+  }
+  return out;
+}
+
+/** The audit records of an agreement's logged steps, by the event they belong to. */
+async function outsideByEvent(db: Client, aid: number): Promise<Map<number, OutsideView>> {
+  const r = await db.execute({ sql: 'SELECT s.*, u.name AS lname, r.no AS round_no FROM agreement_outside_steps s LEFT JOIN users u ON u.id = s.logged_by LEFT JOIN agreement_rounds r ON r.id = s.round_id WHERE s.agreement_id = ? ORDER BY s.id', args: [aid] });
+  const byId = new Map(r.rows.map((x) => [Number(x.id), x]));
+  const correctedBy = new Map(r.rows.filter((x) => x.corrects_id != null).map((x) => [Number(x.corrects_id), x]));
+  const out = new Map<number, OutsideView>();
+  for (const x of r.rows) {
+    if (x.event_id == null) continue;
+    const c = correctedBy.get(Number(x.id));
+    const prev = x.corrects_id == null ? null : byId.get(Number(x.corrects_id));
+    out.set(Number(x.event_id), {
+      id: Number(x.id),
+      kind: String(x.kind) as OutsideKind,
+      on: String(x.happened_on),
+      roundNo: x.round_no == null ? null : Number(x.round_no),
+      person: x.person_email == null ? null : { email: String(x.person_email), name: String(x.person_name ?? x.person_email), title: x.person_title == null ? null : String(x.person_title), source: x.person_source == null ? null : (String(x.person_source) as ContactSource) },
+      proof: x.proof_file_id == null ? null : { id: Number(x.proof_file_id), name: String(x.proof_name ?? 'proof') },
+      confirmation: x.confirmation == null ? null : String(x.confirmation),
+      note: x.note == null ? null : String(x.note),
+      loggedBy: String(x.lname ?? 'Teton'),
+      loggedAt: String(x.logged_at),
+      corrects: prev ? { id: Number(prev.id), loggedAt: String(prev.logged_at) } : null,
+      correctedBy: c ? { id: Number(c.id), loggedAt: String(c.logged_at), by: String(c.lname ?? 'Teton') } : null,
+    });
+  }
+  return out;
+}
+
+/** A logged step's place on the timeline: the day it happened (at the time it was logged, if logged that same day). */
+function timelineAt(o: OutsideView, createdAt: string) {
+  const loggedDay = teamToday(new Date(createdAt.replace(' ', 'T') + 'Z'));
+  return loggedDay === o.on ? createdAt : `${o.on} 18:00:00`;
+}
+
+/** Attach audit records to events and order them by when things happened (newest first). */
+async function withOutside(db: Client, aid: number, list: EventView[]): Promise<EventView[]> {
+  const steps = await outsideByEvent(db, aid);
+  if (!steps.size) return list;
+  return list
+    .map((e) => {
+      const o = steps.get(e.id);
+      return o ? { ...e, outside: o, at: timelineAt(o, e.createdAt) } : e;
+    })
+    .sort((a, b) => (b.at ?? b.createdAt).localeCompare(a.at ?? a.createdAt) || b.id - a.id);
+}
+
+/** A proof file of a logged step (Teton only). */
+export async function outsideProof(db: Client, dealId: number, stepId: number) {
+  const s = (await db.execute({ sql: 'SELECT proof_file_id, proof_name FROM agreement_outside_steps WHERE id = ? AND deal_id = ?', args: [stepId, dealId] })).rows[0];
+  if (!s || s.proof_file_id == null) throw httpError('No proof attached', 404);
+  const f = await readBytes(db, dealId, Number(s.proof_file_id));
+  return { ...f, name: String(s.proof_name ?? f.name) };
 }
 
 /** Take back a round that hasn't been sent. */
@@ -961,7 +1288,7 @@ export async function acceptTetonRound(db: Client, dealId: number, actor: Extrac
   const last = await latestRound(db, Number(d.id));
   if (String(d.status) !== 'with_prospect' || !last || last.side !== 'teton' || last.sent_at == null) throw httpError('There’s no Teton round to accept right now.');
   await db.execute({
-    sql: "UPDATE agreement_documents SET status = 'with_teton', prospect_accepted_round = ?, prospect_accepted_by = ?, prospect_accepted_at = datetime('now'), updated_at = datetime('now') WHERE id = ?",
+    sql: "UPDATE agreement_documents SET status = 'with_teton', prospect_accepted_round = ?, prospect_accepted_by = ?, prospect_accepted_at = datetime('now'), prospect_accepted_step = NULL, updated_at = datetime('now') WHERE id = ?",
     args: [Number(last.no), actor.name || actor.email, Number(d.id)],
   });
   await log(db, dealId, Number(d.agreement_id), 'prospect_accept', `accepted Teton’s ${docName(d)} (round ${Number(last.no)})`, actor, Number(d.id));
@@ -1116,7 +1443,7 @@ export async function reopen(db: Client, dealId: number, actor: Extract<Actor, {
   const d = await needDoc(db, dealId, docId);
   if (await dealSignedOf(db, dealId)) throw httpError('The agreement is signed.');
   if (String(d.status) !== 'final') throw httpError('Only a final document can be reopened.');
-  await db.execute({ sql: "UPDATE agreement_documents SET status = 'with_teton', final_file_id = NULL, final_pdf_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] });
+  await db.execute({ sql: "UPDATE agreement_documents SET status = 'with_teton', final_file_id = NULL, final_pdf_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, prospect_accepted_step = NULL, updated_at = datetime('now') WHERE id = ?", args: [Number(d.id)] });
   await log(db, dealId, Number(d.agreement_id), 'reopened', `reopened the ${docName(d)}`, actor, Number(d.id));
 }
 
@@ -1174,7 +1501,7 @@ export async function startOver(db: Client, dealId: number, actor: Extract<Actor
           args: [did, ver, reason, String(d.status), d.title == null ? null : String(d.title), n, d.final_file_id == null ? null : Number(d.final_file_id), input.prospectSees === false ? 0 : 1, actor.id],
         },
         {
-          sql: "UPDATE agreement_documents SET version = ?, status = 'draft', title = NULL, final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, prospect_accepted_by = NULL, prospect_accepted_at = NULL, updated_at = datetime('now') WHERE id = ?",
+          sql: "UPDATE agreement_documents SET version = ?, status = 'draft', title = NULL, final_file_id = NULL, finalized_by = NULL, finalized_at = NULL, prospect_accepted_round = NULL, prospect_accepted_by = NULL, prospect_accepted_at = NULL, prospect_accepted_step = NULL, updated_at = datetime('now') WHERE id = ?",
           args: [ver + 1, did],
         },
       ],
