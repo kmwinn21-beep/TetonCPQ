@@ -27,7 +27,7 @@ export const DOC_TYPE_INFO: Record<DocType, DocTypeInfo> = {
   other: { label: 'Other', letter: '•', color: '#6B7380', sub: 'Anything else', pages: ['cover'], pagesLabel: 'A cover page' },
 };
 
-export type DocStart = 'starter' | 'blank' | 'copy';
+export type DocStart = 'starter' | 'blank' | 'copy' | 'template';
 
 /** Layout parts kept per page (keyed by page id): what a page brings with it when copied. */
 const PAGE_MAPS = ['bcCustom', 'bcBlocks', 'bcHiddenBlocks', 'bcCopies', 'bcLists', 'bcElems', 'bcGaps', 'bcPageMix'] as const;
@@ -62,12 +62,14 @@ function baseLayout(proposal: ProposalLayout, pages: string[]): ProposalLayout {
 }
 
 /**
- * A new document. 'starter': the type's pages, filled from the deal; 'blank': a cover and one blank page;
+ * A new document. 'template': a saved template's pages and wording; 'starter': the type's pages, filled from the deal; 'blank': a cover and one blank page;
  * 'copy': copies of the proposal pages picked (their sections and settings come along). The proposal's wording
  * comes along too, so the pages read as they do in the proposal.
  */
-export function createDoc(proposal: { edits: TextEdits; layout: ProposalLayout }, opts: { name: string; type: DocType; start: DocStart; pick?: string[]; id?: string }): BcDoc {
+export function createDoc(proposal: { edits: TextEdits; layout: ProposalLayout }, opts: { name: string; type: DocType; start: DocStart; pick?: string[]; id?: string; content?: { edits: TextEdits; layout: ProposalLayout } }): BcDoc {
   const name = opts.name.replace(/\s+/g, ' ').trim().slice(0, 60) || `${DOC_TYPE_INFO[opts.type].label} document`;
+  // 'template': the pages and wording a saved template makes (see templateDoc in templates.ts).
+  if (opts.start === 'template' && opts.content) return { id: opts.id ?? newDocId(), name, type: opts.type, edits: { ...opts.content.edits }, layout: prune(structuredClone(opts.content.layout)) };
   let layout: ProposalLayout;
   if (opts.start === 'copy') {
     const have = bcPagesOf(proposal.layout);

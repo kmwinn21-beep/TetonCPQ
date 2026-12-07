@@ -6,13 +6,17 @@
  * wording and pages are kept in the proposal's layout, so they save, carry to the next version and go into
  * templates with it. Only the Proposal reaches the prospect.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Fragment, createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { DOC_TYPES, type BcDoc, type DocType, type ProposalLayout } from '@/lib/proposal/layout';
 import { addDoc, canAddDoc, canHide, copyBlock, copyPage, createDoc, docsOf, dropPage, hiddenOf, newDocId, patchDoc, removeDoc, setShown, DOC_TYPE_INFO, type DocStart } from '@/lib/proposal/docs';
 import type { TextEdits } from '@/lib/proposal/text';
+import { templateDoc } from '@/lib/proposal/templates';
+import { Collapse } from '@/components/form/fields';
 import { ProposalTextProvider, usePageTitle, useProposalText } from './EditableText';
 import { InspGroup, InspRow, InspToggle, inspBtn } from './Inspector';
+import { personaTone } from './TemplateMenu';
+import { useTemplates } from './TemplatePicker';
 
 interface DocsApi {
   /** The open document (null: the Proposal). */
@@ -199,8 +203,17 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
   const label = useLabel();
   const [type, setType] = useState<DocType>('roi');
   const [name, setName] = useState('');
-  const [start, setStart] = useState<DocStart>(pick0.length ? 'copy' : 'starter');
+  const [start, setStart] = useState<DocStart>(pick0.length ? 'copy' : 'template');
   const [pick, setPick] = useState<string[]>(pick0);
+  const { templates } = useTemplates(true);
+  const [tplId, setTplId] = useState<number | null>(null);
+  const tpl = templates?.find((t) => t.id === tplId) ?? null;
+  // Saved templates read: the first one picked; none saved, so a blank page instead.
+  useEffect(() => {
+    if (!templates) return;
+    if (!templates.length) setStart((s) => (s === 'template' ? 'blank' : s));
+    else setTplId((id) => (id !== null && templates.some((t) => t.id === id) ? id : templates[0].id));
+  }, [templates]);
   const pages = d.proposalPages;
   const info = DOC_TYPE_INFO[type];
   useEffect(() => {
@@ -210,12 +223,16 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
   }, [onClose]);
   const create = () => {
     const id = newDocId();
-    d.setProposal((l) => addDoc(l, createDoc({ edits: d.proposal.edits, layout: l }, { id, name: name || `${info.label === 'ROI' ? 'ROI analysis' : info.label === 'Other' ? 'Untitled document' : info.label}`, type, start, pick })));
+    d.setProposal((l) => {
+      const proposal = { edits: d.proposal.edits, layout: l };
+      const content = start === 'template' && tpl ? templateDoc(proposal, tpl, { id: tpl.id, name: tpl.name }) : undefined;
+      return addDoc(l, createDoc(proposal, { id, name: name || (start === 'template' && tpl ? tpl.name : `${info.label === 'ROI' ? 'ROI analysis' : info.label === 'Other' ? 'Untitled document' : info.label}`), type, start, pick, content }));
+    });
     d.setOpen(id);
     onClose();
   };
   const starts: Array<[DocStart, string, string]> = [
-    ['starter', type === 'other' ? 'A cover page' : `The ${info.label === 'ROI' ? 'ROI' : info.label.toLowerCase()} pages`, `${info.pagesLabel}. Filled in from this deal.`],
+    ['template', 'A template', templates && !templates.length ? 'No saved templates yet. Save one from + Add → Templates.' : 'A saved template’s pages and wording, filled in from this deal'],
     ['blank', 'A blank page', 'A cover and a page with the standard header, to add what you need'],
     ['copy', 'Copies of Proposal pages', 'Pick from the Proposal’s pages; the Proposal keeps them'],
   ];
@@ -231,7 +248,7 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <label className="block">
             <span className="block text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray mb-1.5">Name</span>
-            <input autoFocus className="input-field w-full" value={name} maxLength={60} placeholder={type === 'roi' ? 'ROI analysis' : type === 'pricing' ? 'Pricing summary' : type === 'bc' ? 'Business case' : 'Untitled document'} onChange={(e) => setName(e.target.value)} />
+            <input autoFocus className="input-field w-full" value={name} maxLength={60} placeholder={start === 'template' && tpl ? tpl.name : type === 'roi' ? 'ROI analysis' : type === 'pricing' ? 'Pricing summary' : type === 'bc' ? 'Business case' : 'Untitled document'} onChange={(e) => setName(e.target.value)} />
           </label>
           <fieldset>
             <legend className="block text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray mb-1.5">Type</legend>
@@ -254,17 +271,42 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
               {starts.map(([k, title, sub]) => {
                 const on = start === k;
                 return (
-                  <button key={k} type="button" role="radio" aria-checked={on} onClick={() => setStart(k)} className={`w-full flex items-start gap-2.5 text-left rounded-xl border px-3 py-2.5 transition-colors duration-200 motion-reduce:transition-none ${on ? 'border-[#A99CE6] bg-[#FAF8FF]' : 'border-teton-off-white hover:border-teton-pale-gray'}`}>
+                  <Fragment key={k}>
+                  <button type="button" role="radio" aria-checked={on} disabled={k === 'template' && !!templates && !templates.length} onClick={() => setStart(k)} className={`w-full disabled:opacity-60 disabled:cursor-not-allowed flex items-start gap-2.5 text-left rounded-xl border px-3 py-2.5 transition-colors duration-200 motion-reduce:transition-none ${on ? 'border-[#A99CE6] bg-[#FAF8FF]' : 'border-teton-off-white hover:border-teton-pale-gray'}`}>
                     <span aria-hidden="true" className={`mt-0.5 h-4 w-4 flex-none rounded-full border-2 transition-[border-width,border-color] duration-200 ${on ? 'border-[5px] border-[#6E5BD0]' : 'border-teton-pale-gray'}`} />
                     <span>
                       <b className="block text-[13px]">{title}</b>
                       <small className="block text-[12px] text-teton-ui-gray">{sub}</small>
                     </span>
                   </button>
+                  {k === 'template' && (
+              <Collapse open={start === 'template'}>
+                <ul className="mt-1.5 mb-1 ml-6 max-h-56 overflow-y-auto rounded-xl border border-teton-off-white divide-y divide-teton-off-white" role="radiogroup" aria-label="Templates">
+                  {!templates && <li className="px-3 py-2.5 text-[13px] text-teton-ui-gray">Loading templates…</li>}
+                  {templates?.map((t) => {
+                    const on = t.id === tplId;
+                    return (
+                      <li key={t.id}>
+                        <button type="button" role="radio" aria-checked={on} onClick={() => setTplId(t.id)} className={`w-full flex items-center gap-2.5 px-3 min-h-[44px] py-2 text-left transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#FAF8FF]' : 'hover:bg-teton-almost-white'}`}>
+                          <span aria-hidden="true" className={`h-4 w-4 flex-none rounded-full border-2 transition-[border-width,border-color] duration-200 ${on ? 'border-[5px] border-[#6E5BD0]' : 'border-teton-pale-gray'}`} />
+                          <span className="min-w-0 flex-1">
+                            <b className="block text-[13px] truncate">{t.name}</b>
+                            {t.description && <small className="block text-[12px] text-teton-ui-gray truncate">{t.description}</small>}
+                          </span>
+                          {t.persona && <span className={`flex-none rounded-full px-2 py-0.5 text-[11px] font-semibold ${personaTone(t.persona)}`}>{t.persona}</span>}
+                          <span className="flex-none text-[11.5px] text-teton-light-gray tabular-nums">{t.pages ? `${t.pages} pages` : 'Standard pages'}</span>
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </Collapse>
+                  )}
+                  </Fragment>
                 );
               })}
             </div>
-            {start === 'copy' && (
+            <Collapse open={start === 'copy'}>
               <ul className="mt-2 max-h-56 overflow-y-auto rounded-xl border border-teton-off-white divide-y divide-teton-off-white">
                 {pages.map((p) => {
                   const on = pick.includes(p);
@@ -278,12 +320,12 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
                   );
                 })}
               </ul>
-            )}
+            </Collapse>
           </fieldset>
         </div>
         <div className="px-5 py-3 border-t border-teton-off-white flex justify-end gap-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           <button type="button" className="btn-secondary" onClick={onClose}>Cancel</button>
-          <button type="button" className="btn-primary" disabled={start === 'copy' && !pick.length} onClick={create}>Create document</button>
+          <button type="button" className="btn-primary" disabled={(start === 'copy' && !pick.length) || (start === 'template' && !tpl)} onClick={create}>Create document</button>
         </div>
       </div>
     </div>
