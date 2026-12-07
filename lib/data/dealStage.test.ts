@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
 import { createDeal } from './quotes';
 import { approveScope, dealStage, liveScopeApproval, markProposalSent, scopeApprovalOf, withdrawScope } from './dealStage';
-import { logProspectRound, markFinal, sendTetonRoundOutside, type Actor } from './agreementDocs';
+import { logProspectRound, markFinal, sendTetonRoundOutside, teamToday, type Actor } from './agreementDocs';
 import { newCommunity, normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { scopeKey } from '@/lib/quote/scopeStamp';
 import { stageView, type StageFacts } from '@/lib/quote/stages';
@@ -127,12 +127,12 @@ describe('a deal through its stages', () => {
     expect(s.view.agreementSteps.find((x) => x.id === 'requested')?.state).toBe('skipped');
     // No email went to anyone: the round was sent to nobody in the app.
     expect(String((await db.execute("SELECT sent_to FROM agreement_rounds WHERE side = 'teton'")).rows[0].sent_to)).toBe('[]');
-    await logProspectRound(db, dealId, team(owner), { name: 'MSA - TC redlines.docx', data: docx }, null, { from: 'Dana Lee' });
+    await logProspectRound(db, dealId, team(owner), { name: 'MSA - TC redlines.docx', data: docx }, null, { on: teamToday(), email: 'dana@abc.test', name: 'Dana Lee', title: 'COO', newPerson: true });
     s = await dealStage(db, dealId);
     expect(s.view.agreementStep).toBe('redlines');
     expect(s.view.subs.find((x) => x.key === 'agreement')).toMatchObject({ label: 'Teton Review · round 1', tone: 'teton' });
     expect(s.activity.agreement[0].text).toMatch(/logged Dana Lee’s Master Services Agreement redlines/);
-    await expect(logProspectRound(db, dealId, team(owner), { name: 'x.docx', data: docx }, null)).rejects.toThrow(/isn’t with the prospect/);
+    await expect(logProspectRound(db, dealId, team(owner), { name: 'x.docx', data: docx }, null, {})).rejects.toThrow(/isn’t with the prospect/);
     await expect(sendTetonRoundOutside(db, dealId, { ...team(owner), caps: { ...team(owner).caps, log: false } }, null)).rejects.toThrow(/permission/);
   });
 

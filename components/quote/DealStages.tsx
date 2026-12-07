@@ -13,6 +13,7 @@ import { Modal } from '@/components/library/LibraryParts';
 import { openPanel } from './panelNav';
 import { openShare } from './DealLinkButtons';
 import { useScopeApproval } from './ScopeApproval';
+import { OutsideStepDialog } from '@/components/agreement/OutsideStepDialog';
 import type { DealStage, StageActivity } from '@/lib/data/dealStage';
 import { AGREEMENT_STEPS, STAGE_POS, TURN_LABEL, daysSince, shortDate, type AgreementStepId, type StageId, type SubTone } from '@/lib/quote/stages';
 
@@ -72,7 +73,7 @@ export function DealStages({ quoteId, st, saved, openAgreement, onChanged }: { q
     if (sel) setShown(sel);
   }, [sel]);
   const [sheet, setSheet] = useState(false);
-  const [dialog, setDialog] = useState<null | 'proposal' | 'sent' | 'received'>(null);
+  const [dialog, setDialog] = useState<null | 'proposal' | 'sent' | 'received' | 'accepted'>(null);
   if (!st) return <div className="hidden sm:block h-[86px] mx-[46px]" aria-hidden="true" />;
   const v = st.view;
   const toggle = (s: Sel) => setSel((cur) => (cur && s && cur.stage === s.stage && cur.sub === s.sub ? null : s));
@@ -168,7 +169,7 @@ export function DealStages({ quoteId, st, saved, openAgreement, onChanged }: { q
       </div>
 
       <ProposalSentDialog open={dialog === 'proposal'} onClose={() => setDialog(null)} quoteId={quoteId} onDone={onChanged} />
-      <OutsideDialog kind={dialog === 'sent' || dialog === 'received' ? dialog : null} onClose={() => setDialog(null)} quoteId={quoteId} docs={st.detail.agreement.docs} onDone={onChanged} />
+      <OutsideStepDialog kind={dialog === 'sent' || dialog === 'received' || dialog === 'accepted' ? dialog : null} onClose={() => setDialog(null)} quoteId={quoteId} onDone={onChanged} />
     </div>
   );
 }
@@ -197,7 +198,7 @@ function PhoneStages(p: DetailProps) {
   );
 }
 
-type DetailProps = { quoteId: number; st: StageData; saved: boolean; openAgreement: () => void; onChanged: () => void; openDialog: (d: 'proposal' | 'sent' | 'received') => void };
+type DetailProps = { quoteId: number; st: StageData; saved: boolean; openAgreement: () => void; onChanged: () => void; openDialog: (d: 'proposal' | 'sent' | 'received' | 'accepted') => void };
 
 const btn = 'inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] border border-[#DCD6CC] bg-white px-3 text-[12.5px] font-semibold text-teton-ink hover:bg-teton-almost-white disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap transition-colors duration-200';
 const dark = 'inline-flex min-h-[36px] items-center justify-center gap-1.5 rounded-[9px] bg-teton-ink px-3 text-[12.5px] font-semibold text-white hover:bg-black disabled:cursor-not-allowed disabled:opacity-50 whitespace-nowrap transition-colors duration-200';
@@ -425,7 +426,12 @@ function StepDetail({ step, st, openAgreement, openDialog }: DetailProps & { ste
   ) : null;
   const open = <button type="button" className={btn} onClick={openAgreement}>Open agreement</button>;
   const sent = <button type="button" className={btn} disabled={!st.caps.logSteps} onClick={() => openDialog('sent')}>Mark sent outside the app…</button>;
-  const received = <button type="button" className={btn} disabled={!st.caps.logSteps} onClick={() => openDialog('received')}>Log their redlines…</button>;
+  const received = (
+    <>
+      <button type="button" className={btn} disabled={!st.caps.logSteps} onClick={() => openDialog('received')}>Log their redlines…</button>
+      <button type="button" className={btn} disabled={!st.caps.logSteps} onClick={() => openDialog('accepted')}>Log their acceptance…</button>
+    </>
+  );
   const now = step.state === 'now';
   let body: React.ReactNode;
   let buttons: React.ReactNode = open;
@@ -539,74 +545,3 @@ function ProposalSentDialog({ open, onClose, quoteId, onDone }: { open: boolean;
   );
 }
 
-/** Agreement steps done outside the app: Teton's round emailed directly, or the prospect's redlines received by email. */
-function OutsideDialog({ kind, onClose, quoteId, docs, onDone }: { kind: 'sent' | 'received' | null; onClose: () => void; quoteId: number; docs: StageData['detail']['agreement']['docs']; onDone: () => void }) {
-  const [last, setLast] = useState<'sent' | 'received'>('sent');
-  useEffect(() => {
-    if (kind) setLast(kind);
-  }, [kind]);
-  const k = kind ?? last;
-  const fit = docs.filter((d) => (k === 'sent' ? d.status === 'draft' || d.status === 'with_teton' : d.status === 'with_prospect'));
-  const [doc, setDoc] = useState<number | null>(null);
-  const [file, setFile] = useState<File | null>(null);
-  const [who, setWho] = useState('');
-  const [note, setNote] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    setDoc(fit[0]?.id ?? null);
-    setFile(null);
-    setError(null);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [kind]);
-  const noDoc = docs.length > 0 && !fit.length;
-  async function save() {
-    setBusy(true);
-    setError(null);
-    try {
-      const q = new URLSearchParams({ kind: k, name: file?.name ?? '', who, note, ...(doc ? { doc: String(doc) } : {}) });
-      const r = await fetch(`/api/quotes/${quoteId}/agreement-doc/outside?${q}`, { method: 'POST', body: file ? await file.arrayBuffer() : new ArrayBuffer(0) });
-      if (!r.ok) throw new Error((await r.json()).error || 'Couldn’t log it');
-      setWho('');
-      setNote('');
-      onDone();
-      onClose();
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Couldn’t log it');
-    } finally {
-      setBusy(false);
-    }
-  }
-  return (
-    <Modal open={!!kind} onClose={onClose} label={k === 'sent' ? 'Mark sent to the prospect' : 'Log the prospect’s redlines'}>
-      <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-5">
-        <h2 className="text-[17px] font-bold">{k === 'sent' ? 'Mark sent to the prospect' : 'Log the prospect’s redlines'}</h2>
-        <p className="mt-1 text-[13px] text-teton-dark-gray">
-          {k === 'sent' ? 'For a round you emailed directly. Upload the Word file you sent so the next redlines compare against it. Nobody gets an email from the app.' : 'For redlines that came back by email. Upload their Word file: its changes show up for Teton Review, like any round.'}
-        </p>
-        {docs.length > 1 && (
-          <>
-            <label className="mt-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray" htmlFor="out-doc">Document</label>
-            <select id="out-doc" className="input-field mt-1 w-full" value={doc ?? ''} onChange={(e) => setDoc(Number(e.target.value) || null)}>
-              {fit.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
-            </select>
-          </>
-        )}
-        {noDoc && <p className="mt-3 rounded-lg bg-teton-pale-yellow px-3 py-2 text-[13px]">{k === 'sent' ? 'Every document is with the prospect or final.' : 'No document is with the prospect right now: mark Teton’s round sent first.'}</p>}
-        <label className="mt-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray" htmlFor="out-file">Word file{k === 'sent' ? ' (optional if it’s already uploaded in the agreement)' : ''}</label>
-        <input id="out-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="mt-1 block w-full text-[13px] file:mr-3 file:min-h-[36px] file:rounded-[9px] file:border file:border-[#DCD6CC] file:bg-white file:px-3 file:text-[12.5px] file:font-semibold" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
-        <label className="mt-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray" htmlFor="out-who">{k === 'sent' ? 'Sent to' : 'From'} (optional)</label>
-        <input id="out-who" className="input-field mt-1 w-full" maxLength={120} value={who} onChange={(e) => setWho(e.target.value)} placeholder="e.g. Dana Lee" />
-        <label className="mt-3 block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray" htmlFor="out-note">Note (optional)</label>
-        <input id="out-note" className="input-field mt-1 w-full" maxLength={300} value={note} onChange={(e) => setNote(e.target.value)} />
-        {error && <p role="alert" className="mt-3 rounded-lg bg-teton-red/30 px-3 py-2 text-[13px]">{error}</p>}
-      </div>
-      <div className="flex justify-end gap-2 border-t border-teton-off-white px-4 py-3 sm:px-5 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-        <button type="button" className="btn-ghost min-h-[40px]" onClick={onClose}>Cancel</button>
-        <button type="button" className={dark + ' min-h-[40px]'} disabled={busy || noDoc || (k === 'received' && !file)} onClick={() => void save()}>
-          {busy ? 'Saving…' : k === 'sent' ? 'Mark sent' : 'Log redlines'}
-        </button>
-      </div>
-    </Modal>
-  );
-}

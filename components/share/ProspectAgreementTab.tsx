@@ -70,6 +70,7 @@ export function useAgreementTab(token: string) {
 }
 export type AgreementTab = ReturnType<typeof useAgreementTab>;
 
+const emailDay = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 const LEVEL_LABEL: Record<Level, string> = { none: '', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 const ago = (s: string) => {
   const d = new Date(s.includes('T') ? s : s.replace(' ', 'T') + 'Z');
@@ -167,7 +168,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
             title: answered ? `Prospect Review: Teton responded to your round ${answered.no}` : `Prospect Review: review Teton’s ${short}`,
             body: `${tally ? `${tally.accepted} of your changes accepted, ${tally.rejected} not accepted, ${tally.edits} Teton edit${tally.edits === 1 ? '' : 's'}. ` : ''}${canUpload ? `Download the Word file, redline it with Track Changes on, and upload it here. Or accept the ${short} as it is.` : 'Download and read it; your reviewers upload redlines.'}`,
           }
-        : { title: `Teton Review: they’re reviewing your ${short}`, body: v.prospectAccepted ? `You accepted Teton’s ${short}. Teton will mark it final.` : 'You’ll get an email when Teton responds. You can still read and comment.' };
+        : { title: `Teton Review: they’re reviewing your ${short}`, body: v.prospectAccepted ? (v.prospectAccepted.byEmail ? `${v.prospectAccepted.by}’s acceptance of Teton’s ${short} was received by Teton by email on ${emailDay(v.prospectAccepted.byEmail.on)}. Teton will mark it final.` : `You accepted Teton’s ${short}. Teton will mark it final.`) : 'You’ll get an email when Teton responds. You can still read and comment.' };
   const changesOf = (r: RoundView) => r.changes;
 
   return (
@@ -186,7 +187,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
           {[...v.rounds].reverse().map((r) => (
             <button key={r.id} type="button" onClick={() => (setRoundId(r.id), setSel(null))} className={`flex-shrink-0 text-left rounded-xl bg-white border px-3 py-2.5 min-w-[180px] md:min-w-0 ${round?.id === r.id ? 'border-2 border-teton-ink px-[11px] py-[9px]' : 'border-[#E7E2D9] hover:bg-[#FBFAF7]'}`}>
               <b className="block text-[12.5px]">Round {r.no} · {r.side === 'teton' ? 'Teton' : r.uploadedBy === me.email ? 'Your redlines' : 'Your side'}</b>
-              <small className="block text-[11.5px] text-teton-ui-gray truncate">{r.uploadedBy} · {ago(r.createdAt)}</small>
+              <small className="block text-[11.5px] text-teton-ui-gray truncate">{r.byEmail ? (r.side === 'teton' ? `Sent by Teton by email on ${emailDay(r.byEmail.on)}` : `${r.uploadedBy} · received by Teton by email on ${emailDay(r.byEmail.on)}`) : `${r.uploadedBy} · ${ago(r.createdAt)}`}</small>
               {!r.sent && <small className="block text-[11px] font-semibold text-[#8A5A00]">{r.review ? (r.review.by === me.email ? 'Waiting for your review' : `With ${r.review.byName.split(' ')[0]} for review`) : r.returned ? 'Sent back' : 'Draft · not sent to Teton'}</small>}
             </button>
           ))}

@@ -1566,4 +1566,53 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_team_notices_user ON team_notices(user_id, read_at)`,
     ],
   },
+  {
+    id: 62,
+    name: 'agreement_outside_steps',
+    sql: [
+      // People Teton adds to a deal by hand (e.g. someone who emailed redlines and isn't on any link). Also the titles
+      // Teton fills in for people who had none.
+      `CREATE TABLE deal_contacts (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        name TEXT,
+        title TEXT,
+        organization TEXT,
+        added_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (deal_id, email)
+      )`,
+      // The audit record of an agreement step that happened by email and was logged in the app: when it happened, who
+      // it came from (a copy of their name, title and email at the time), the proof, and who logged it. Write-once:
+      // a correction is a new row pointing at the one it corrects. (Rows go only when the whole deal is deleted.)
+      `CREATE TABLE agreement_outside_steps (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        agreement_id INTEGER NOT NULL,
+        document_id INTEGER NOT NULL,
+        round_id INTEGER,
+        kind TEXT NOT NULL CHECK (kind IN ('sent_outside', 'redlines_received', 'acceptance_received')),
+        happened_on TEXT NOT NULL,
+        person_email TEXT,
+        person_name TEXT,
+        person_title TEXT,
+        person_source TEXT,
+        proof_file_id INTEGER,
+        proof_name TEXT,
+        confirmation TEXT,
+        note TEXT,
+        event_id INTEGER,
+        corrects_id INTEGER,
+        logged_by INTEGER REFERENCES users(id),
+        logged_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_outside_steps_doc ON agreement_outside_steps(document_id)`,
+      `CREATE TRIGGER agreement_outside_steps_write_once
+        BEFORE UPDATE ON agreement_outside_steps
+        BEGIN SELECT RAISE(ABORT, 'logged steps are write-once'); END`,
+      // A logged acceptance (by email) rather than one clicked in the app.
+      `ALTER TABLE agreement_documents ADD COLUMN prospect_accepted_step INTEGER`,
+    ],
+  },
 ];
