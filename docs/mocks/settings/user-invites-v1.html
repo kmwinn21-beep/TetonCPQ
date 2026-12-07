@@ -1,0 +1,187 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>User invites</title>
+<style>
+  :root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD8D0;--bg:#F7F5F1;--blue:#2F62C8;--bluebg:#EEF4FD;--violet:#5B47C2;--violetbg:#EFEAFC;--green:#1E7A4C;--greenbg:#E6F4EC;--amber:#8A5A0E;--amberbg:#FBEFD9;--coral:#B3402A;--coralbg:#FDECE7}
+  *{box-sizing:border-box}
+  body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+  .wrap{max-width:1380px;margin:0 auto;padding:28px 24px 48px}
+  .intro{max-width:1000px} .intro h1{font-size:20px;margin:0 0 4px} .intro p{color:var(--muted);margin:0 0 4px;line-height:1.5}
+  .lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:30px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+  .row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+  .side{font-size:12.5px;color:#4E5562;line-height:1.55;max-width:330px} .side b{color:var(--ink)} .side p{margin:0 0 10px}
+  .app{display:flex;background:var(--bg);border-radius:12px;overflow:hidden;box-shadow:0 2px 14px rgba(0,0,0,.08);width:1000px;max-width:100%}
+  .rail{width:52px;background:#1C1F24;display:flex;flex-direction:column;align-items:center;gap:16px;padding:16px 0;flex-shrink:0}
+  .rail i{width:18px;height:18px;border-radius:5px;background:#3A3F47;display:block} .rail i.on{background:#fff}
+  .main{flex:1;padding:22px 24px;min-width:0}
+  .crumb{font-size:12px;color:var(--soft)} h2{font-size:22px;margin:2px 0 4px} .sub{color:var(--muted);margin:0 0 16px}
+  .stabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin-bottom:16px}
+  .stabs span{padding:8px 12px;font-size:13px;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px} .stabs span.on{color:var(--ink);font-weight:600;border-color:var(--ink)}
+  .card{background:#fff;border:1px solid var(--line);border-radius:12px}
+  .ch{padding:14px 16px;border-bottom:1px solid #F1EEE8} .ch h3{margin:0;font-size:15px} .ch p{margin:3px 0 0;color:var(--muted);font-size:12px;line-height:1.45}
+  .form{display:grid;grid-template-columns:1fr 1.3fr 150px auto;gap:10px;align-items:end;padding:14px 16px}
+  .f label{display:block;font-size:11.5px;font-weight:600;color:#4E5562;margin-bottom:4px}
+  .in{height:36px;border:1px solid var(--pale);border-radius:8px;display:flex;align-items:center;padding:0 10px;font-size:13px;background:#fff}
+  .in.ph{color:var(--soft)} .in.sel::after{content:"▾";margin-left:auto;color:var(--soft);font-size:11px}
+  .btn{height:36px;padding:0 14px;border-radius:8px;border:1px solid var(--pale);background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;white-space:nowrap;color:var(--ink)}
+  .btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)} .btn.sm{height:28px;padding:0 9px;font-size:11.5px}
+  .btn.link{border:0;background:none;color:var(--blue);padding:0 4px;height:auto}
+  .btn.red{color:var(--coral)}
+  .toast{margin:0 16px 12px;border-radius:10px;padding:9px 12px;font-size:12px;background:var(--greenbg);color:#14553A}
+  table{width:100%;border-collapse:collapse}
+  th{font-size:10px;letter-spacing:1.1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px 12px;border-bottom:1px solid #F1EEE8}
+  td{padding:10px 12px;border-bottom:1px solid #F5F2EC;vertical-align:middle;font-size:12.5px}
+  tr:last-child td{border-bottom:0}
+  .who b{display:block} .who small{color:var(--muted)}
+  .pill{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap;display:inline-block}
+  .pill.ok{background:var(--greenbg);color:var(--green)} .pill.inv{background:var(--violetbg);color:var(--violet)} .pill.exp{background:var(--amberbg);color:var(--amber)} .pill.off{background:#ECEEF1;color:#4A5563}
+  .meta{display:block;color:var(--soft);font-size:11px;margin-top:3px}
+  .acts{display:flex;gap:6px;justify-content:flex-end;flex-wrap:wrap}
+  /* Email */
+  .mail{width:560px;max-width:100%;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);overflow:hidden}
+  .mh{padding:12px 16px;border-bottom:1px solid #F1EEE8;font-size:12px;color:var(--muted);line-height:1.6} .mh b{color:var(--ink)}
+  .mb{padding:26px 30px 30px;background:#FBFAF7}
+  .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:17px;margin-bottom:22px} .logo i{width:22px;height:22px;border-radius:99px;background:var(--ink);display:block}
+  .mb h4{font-size:20px;margin:0 0 10px} .mb p{color:#3A3F47;line-height:1.6;margin:0 0 14px;font-size:13.5px}
+  .cta{display:inline-block;background:var(--ink);color:#fff;border-radius:9px;padding:11px 18px;font-weight:600;font-size:13.5px;margin:4px 0 16px}
+  .fine{font-size:11.5px;color:var(--soft);line-height:1.5}
+  /* Setup page */
+  .auth{width:460px;max-width:100%;background:var(--bg);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:34px 30px}
+  .acard{background:#fff;border:1px solid var(--line);border-radius:14px;padding:24px}
+  .acard h4{margin:0 0 4px;font-size:19px} .acard .s{color:var(--muted);margin:0 0 18px;line-height:1.5}
+  .acard .f{margin-bottom:12px} .acard .in{height:40px}
+  .in.locked{background:#F4F2EE;color:#4E5562} .in.locked::after{content:"🔒";margin-left:auto;font-size:11px;opacity:.5}
+  .hint{font-size:11px;color:var(--soft);margin-top:4px}
+  .strength{height:4px;border-radius:99px;background:#EEE;margin-top:6px;overflow:hidden} .strength i{display:block;height:100%;width:70%;background:#3FA36B}
+  .wide{width:100%;justify-content:center;height:40px;margin-top:6px}
+  .warn{background:var(--amberbg);color:#6B4A00;border-radius:10px;padding:12px;font-size:12.5px;line-height:1.5}
+  .phone{width:100%;max-width:390px;background:var(--bg);border-radius:28px;box-shadow:0 2px 14px rgba(0,0,0,.1);padding:40px 16px 28px;border:8px solid #1C1F24}
+  .phone .acard{padding:18px}
+  .steps{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 20px;max-width:1000px}
+  .steps h3{margin:0 0 10px;font-size:15px}
+  .steps ol{margin:0;padding-left:18px;line-height:1.65;color:#3A3F47} .steps li{margin-bottom:6px} .steps li b{color:var(--ink)}
+  .tag{font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+  .tag.have{background:var(--greenbg);color:var(--green)} .tag.new{background:var(--violetbg);color:var(--violet)}
+</style></head>
+<body><div class="wrap">
+  <div class="intro">
+    <h1>Invite users by email</h1>
+    <p>Today an admin types a starting password on Settings → Users and has to pass it on themselves. With invites, the admin enters only a name, email and role. Teton then emails the person a one-time link where they choose their own password.</p>
+  </div>
+
+  <div class="lbl">1 · Settings → Users <span>add someone; their invite shows in the list until they accept it</span></div>
+  <div class="row">
+    <div class="app">
+      <div class="rail"><i></i><i></i><i></i><i></i><i class="on"></i></div>
+      <div class="main">
+        <div class="crumb">Admin</div>
+        <h2>Settings</h2>
+        <p class="sub">Types, people and what each role can do.</p>
+        <div class="stabs"><span>Types</span><span class="on">Users</span><span>Permissions</span></div>
+        <div class="card">
+          <div class="ch"><h3>Invite someone</h3><p>They get an email with a link to set up their account. The link works once and expires after 7 days.</p></div>
+          <div class="form">
+            <div class="f"><label>Name</label><div class="in">Jordan Ellis</div></div>
+            <div class="f"><label>Email</label><div class="in">jordan@example.com</div></div>
+            <div class="f"><label>Role</label><div class="in sel">Rep</div></div>
+            <button class="btn dark">Send invite</button>
+          </div>
+          <div class="toast">✓ Invite sent to jordan@example.com.</div>
+          <table>
+            <thead><tr><th>Person</th><th>Role</th><th>Status</th><th></th></tr></thead>
+            <tbody>
+              <tr><td class="who"><b>Kevin Winn</b><small>kevin@teton.ai</small></td><td>Admin</td><td><span class="pill ok">Active</span></td><td><div class="acts"><button class="btn sm">Send password reset</button></div></td></tr>
+              <tr><td class="who"><b>Jordan Ellis</b><small>jordan@example.com</small></td><td>Rep</td><td><span class="pill inv">Invited</span><span class="meta">Sent just now by Kevin · expires Dec 14</span></td><td><div class="acts"><button class="btn sm">Resend</button><button class="btn sm">Copy link</button><button class="btn sm red">Cancel invite</button></div></td></tr>
+              <tr><td class="who"><b>Sam Ortiz</b><small>sam@example.com</small></td><td>Deal desk</td><td><span class="pill exp">Invite expired</span><span class="meta">Sent Nov 22 · not accepted</span></td><td><div class="acts"><button class="btn sm dark">Send a new invite</button><button class="btn sm red">Remove</button></div></td></tr>
+              <tr><td class="who"><b>Riley Chen</b><small>riley@example.com</small></td><td>VP Sales</td><td><span class="pill ok">Active</span><span class="meta">Joined Nov 3 from an invite</span></td><td><div class="acts"><button class="btn sm">Send password reset</button></div></td></tr>
+              <tr><td class="who"><b>Morgan Lee</b><small>morgan@example.com</small></td><td>Rep</td><td><span class="pill off">Switched off</span></td><td><div class="acts"><button class="btn sm">Switch on</button></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>No password field.</b> The admin never sees or sends a password.</p>
+      <p><b>Invited</b> people show in the list right away with the role chosen, so they can be added as collaborators on deals before they accept.</p>
+      <p><b>Resend</b> sends a fresh link and voids the old one. <b>Copy link</b> is for when email is slow or blocked; the link is the same one-time link.</p>
+      <p><b>Send password reset</b> replaces today's "Reset password" prompt: it emails the same kind of link, so admins never type passwords for anyone.</p>
+      <p>The old "starting password" path can stay as a hidden fallback for when email isn't set up.</p>
+    </div>
+  </div>
+
+  <div class="lbl">2 · The email <span>editable under Templates → Emails, like the other emails</span></div>
+  <div class="row">
+    <div class="mail">
+      <div class="mh"><b>From</b> Teton Proposals &lt;tetonproposals@useparlay.app&gt;<br><b>To</b> jordan@example.com<br><b>Subject</b> Kevin added you to Teton Proposal Generator</div>
+      <div class="mb">
+        <div class="logo"><i></i>Teton</div>
+        <h4>You’re invited, Jordan</h4>
+        <p>Kevin Winn added you to the Teton Proposal Generator as a <b>Rep</b>. Set up your account to start building deals and proposals.</p>
+        <span class="cta">Set up your account</span>
+        <p class="fine">This link works once and expires on December 14. If it has expired, ask Kevin to send a new one.<br>Didn’t expect this? You can ignore this email.</p>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Sent with the same sender</b> as the prospect and agreement emails (Resend), so there's nothing new to set up for delivery.</p>
+      <p>Wording uses placeholders ({name}, {inviter}, {role}, {expires}) so admins can edit it under Templates → Emails, with a test send.</p>
+      <p>A matching <b>password reset</b> email uses the same layout with "Choose a new password".</p>
+    </div>
+  </div>
+
+  <div class="lbl">3 · Setting up the account <span>the link opens /invite/…; email is fixed, they pick a password</span></div>
+  <div class="row">
+    <div class="auth">
+      <div class="acard">
+        <h4>Set up your account</h4>
+        <p class="s">Kevin invited you as a Rep. Choose a password to finish.</p>
+        <div class="f"><label>Name</label><div class="in">Jordan Ellis</div></div>
+        <div class="f"><label>Email</label><div class="in locked">jordan@example.com</div></div>
+        <div class="f"><label>Password</label><div class="in">••••••••••••</div><div class="strength"><i></i></div><div class="hint">At least 10 characters</div></div>
+        <div class="f"><label>Confirm password</label><div class="in">••••••••••••</div></div>
+        <button class="btn dark wide">Create account</button>
+      </div>
+    </div>
+    <div class="auth">
+      <div class="acard">
+        <h4>This link has expired</h4>
+        <p class="s">Invite links work once and for 7 days.</p>
+        <div class="warn">Ask <b>Kevin Winn</b> to send you a new invite. If you already set up your account, sign in instead.</div>
+        <button class="btn wide" style="margin-top:14px">Go to sign in</button>
+      </div>
+    </div>
+    <div class="side" style="max-width:260px">
+      <p><b>After Create account</b> they're signed in and land on Deals. The admin who invited them gets a notification: "Jordan accepted your invite."</p>
+      <p>Used, cancelled and expired links all show the expired card; they never say whether an email has an account.</p>
+    </div>
+  </div>
+
+  <div class="lbl">4 · Phone <span>most people open the email on their phone</span></div>
+  <div class="row">
+    <div class="phone">
+      <div class="acard">
+        <h4>Set up your account</h4>
+        <p class="s">Kevin invited you as a Rep. Choose a password to finish.</p>
+        <div class="f"><label>Name</label><div class="in">Jordan Ellis</div></div>
+        <div class="f"><label>Email</label><div class="in locked">jordan@example.com</div></div>
+        <div class="f"><label>Password</label><div class="in">••••••••••••</div><div class="hint">At least 10 characters</div></div>
+        <div class="f"><label>Confirm password</label><div class="in">••••••••••••</div></div>
+        <button class="btn dark wide">Create account</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="lbl">What it would take to build</div>
+  <div class="steps">
+    <h3>Mostly plumbing that already exists, plus one new table and one new page</h3>
+    <ol>
+      <li><b>Email sending</b> <span class="tag have">have it</span>: Resend sender, outbox for local testing, editable templates with test send.</li>
+      <li><b>Users, roles, sign-in, password rules</b> <span class="tag have">have it</span>: the users table already allows no password, and sign-in already refuses accounts without one.</li>
+      <li><b>Invite tokens</b> <span class="tag new">new</span>: a table of one-time links (user, purpose: invite or reset, a hash of the token, expiry, used/cancelled, who sent it). Only the hash is stored, so a leaked database can't be used to take over accounts.</li>
+      <li><b>APIs</b> <span class="tag new">new</span>: send invite (admin), resend / cancel / copy link (admin), check a link, and accept (set password, mark the link used, sign them in). Rate-limit the accept endpoint.</li>
+      <li><b>Users tab</b> <span class="tag new">change</span>: drop the password field, add the Invited / Expired status and actions, and swap "Reset password" for "Send password reset".</li>
+      <li><b>/invite page</b> <span class="tag new">new</span>: uses the same card as sign-in and first-time setup; plus a "Forgot password?" link on sign-in that sends a reset email (it always says "If that email has an account, we sent a link").</li>
+      <li><b>Two email templates</b> <span class="tag new">new</span>: Invite and Password reset, under Templates → Emails.</li>
+      <li><b>Notification</b> <span class="tag new">new</span>: "Jordan accepted your invite" for the inviting admin.</li>
+      <li><b>Tests and checks</b>: expiry, reuse, cancelled links, resend voiding the old link, inactive users, browser check on desktop and phone.</li>
+    </ol>
+  </div>
+</div></body></html>
