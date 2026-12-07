@@ -33,7 +33,7 @@ const READER_ID = 'room-doc';
 const PRINT_ID = 'room-doc-print';
 const shortDay = (iso: string | null) => (iso ? new Date(iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : null);
 
-function Pages({ doc, c, id }: { doc: BcDoc; c: DocReadCtx; id: string }) {
+export function DocPages({ doc, c, id }: { doc: BcDoc; c: DocReadCtx; id: string }) {
   return (
     <ArticleIdContext.Provider value={id}>
       <NoComments>
@@ -144,7 +144,7 @@ export function ProspectDocReader({ r, doc, c, canComment, phone, track, onClose
     ? createPortal(
         <div data-print-doc-portal className="proposal-page">
           <div className="proposal-doc max-w-[8.5in] mx-auto">
-            <Pages doc={doc} c={c} id={PRINT_ID} />
+            <DocPages doc={doc} c={c} id={PRINT_ID} />
           </div>
         </div>,
         document.body,
@@ -175,7 +175,7 @@ export function ProspectDocReader({ r, doc, c, canComment, phone, track, onClose
         </div>
         <div ref={body} className="flex-1 overflow-y-auto overscroll-contain px-2 py-3">
           <div className="proposal-doc mx-auto max-w-[8.5in]">
-            <Pages doc={doc} c={c} id={READER_ID} />
+            <DocPages doc={doc} c={c} id={READER_ID} />
           </div>
         </div>
         {n > 1 && (
@@ -239,7 +239,7 @@ export function ProspectDocReader({ r, doc, c, canComment, phone, track, onClose
           </nav>
         )}
         <div ref={body} className="proposal-doc min-w-0 flex-1">
-          <Pages doc={doc} c={c} id={READER_ID} />
+          <DocPages doc={doc} c={c} id={READER_ID} />
         </div>
       </div>
       {printCopy}

@@ -29,6 +29,7 @@ import { KIND_META, ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from 
 import { ActivityView, engagementLine, fmtDur } from './ActivityView';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
+import { RepDocPreview } from './RepDocPreview';
 
 interface Data {
   settings: RoomSettings;
@@ -128,6 +129,7 @@ export function ResourcesEditor({
         if (j.link) setLinkUrl(`${window.location.origin}/p/${j.link.token}`);
       });
   }, [quoteId]);
+  const reloadRef = useRef<(() => Promise<void>) | null>(null);
   const ensureLink = async (): Promise<string | null> => {
     if (linkUrl) return linkUrl;
     try {
@@ -137,6 +139,8 @@ export function ResourcesEditor({
       const u = `${window.location.origin}/p/${j.link.token}`;
       setLinkUrl(u);
       setPeople((n) => n ?? 0);
+      // The room's documents now follow the link's version: refresh what each card says.
+      void reloadRef.current?.();
       return u;
     } catch (e) {
       setError((e as Error).message);
@@ -192,6 +196,7 @@ export function ResourcesEditor({
     void libApi<LibraryData>('/api/library').then(setLib, () => {});
   }, [base, versionId]);
   const reload = useCallback(() => api<Data>(`${base}?version=${versionId}`).then(setD), [base, versionId]);
+  reloadRef.current = reload;
   const close = useCallback(() => {
     setClosing(true);
     setTimeout(onClose, 200);
@@ -373,7 +378,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? 'Click anything below the main view to change it; hover a block to move or remove it.' : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -385,6 +390,8 @@ export function ResourcesEditor({
                   </div>
                   {mode === 'settings' ? (
                     <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'document' && r.pageId ? (
+                    <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
                     <div className="mt-4 rounded-[18px] border border-[#E8E4DC] bg-white px-4 sm:px-6 pt-5 pb-6">
                       <ResourceView
@@ -420,7 +427,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? 'Click anything below the main view to change it; hover a block to move or remove it.' : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -432,6 +439,8 @@ export function ResourcesEditor({
                   </div>
                   {mode === 'settings' ? (
                     <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'document' && r.pageId ? (
+                    <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
                     <div className="mt-4 rounded-[18px] border border-[#E8E4DC] bg-white px-4 sm:px-6 pt-5 pb-6">
                       <ResourceView
