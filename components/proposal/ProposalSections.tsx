@@ -665,6 +665,10 @@ export interface Addable {
   name: string;
   sub: string;
   add: (l: ProposalLayout) => ProposalLayout;
+  /** Wording added with it (a company bulleted list's heading and bullets), by edit key. */
+  edits?: Record<string, string>;
+  /** Starts from the company's version (Templates → Default text → Elements). */
+  company?: boolean;
   /** Where it shows once added (to go to it and select it). */
   go: { page?: string; blocksPage?: string; block?: string; table?: string; fig?: string };
 }

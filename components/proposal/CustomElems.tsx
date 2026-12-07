@@ -5,13 +5,14 @@
  * tables, strips and boxes, every word editable in place (with {variables} that stay live), and their options
  * (cards per row, rows / columns, fills from the tints in use, pills, totals, pictures) in the options panel.
  */
-import { useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { DEAL_ONLY_GROUPS, isSomeDealsVar } from '@/lib/proposal/variables';
 import { createPortal } from 'react-dom';
 import { DealVarsContext, serialize, TOUCH_TEXT, useProposalText } from './EditableText';
 import { useTouchText } from './touchText';
 import { CaseStudyOptions, ImpactBody, ResultsBody, StatsBody } from './CaseStudyElems';
 import { InPanelCtx, InspRow, InspSeg, InspToggle, inspBtn, inspIconBtn } from './Inspector';
-import { fillTemplate, renderText, tidy } from '@/lib/proposal/text';
+import { fillTemplate, MISSING_TITLE, renderText, tidy } from '@/lib/proposal/text';
 import {
   BUILT_IN_PHOTOS,
   FILLS,
@@ -50,7 +51,7 @@ export function ElemText({ value, onSave, placeholder = 'Add text', className }:
   if (touchId)
     return (
       <span data-touch-text={touchId} data-placeholder={placeholder} className={`${TOUCH_TEXT} bc-x-text ${className ?? ''}`}>
-        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} className="proposal-value rounded-sm">{s.value}</span> : s.text))}
+        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : undefined}>{s.value}</span> : s.text))}
       </span>
     );
   return (
@@ -93,7 +94,7 @@ export function ElemText({ value, onSave, placeholder = 'Add text', className }:
     >
       {segments.map((s, i) =>
         'token' in s ? (
-          <span key={i} contentEditable={false} data-token={s.token} className="proposal-value rounded-sm" title="A live value from the deal">
+          <span key={i} contentEditable={false} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : 'A live value from the deal'}>
             {s.value}
           </span>
         ) : (
@@ -843,11 +844,32 @@ export interface VarEntry {
  * The value picker: type “{” in any wording you're editing (or press Insert in the options panel), search, and the
  * value goes in as a chip that stays live with the deal.
  */
+/** Set in Templates → Default text: the value picker leaves out deal-only values and tags the ones only some deals have. */
+export const ValuePickerDefaultsContext = createContext(false);
+const FMT_KEY = 'bc-value-fmt';
+
 export function ValuePicker({ entries }: { entries: VarEntry[] }) {
   const vars = useContext(DealVarsContext);
+  const forDefaults = useContext(ValuePickerDefaultsContext);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
   const [q, setQ] = useState('');
-  const [fmt, setFmt] = useState<'' | 'k' | 'c'>('');
+  // The money format sticks: the last one picked is offered next time.
+  const [fmt, setFmtState] = useState<'' | 'k' | 'c'>(() => {
+    try {
+      const v = typeof window === 'undefined' ? '' : window.localStorage.getItem(FMT_KEY);
+      return v === 'k' || v === 'c' ? v : '';
+    } catch {
+      return '';
+    }
+  });
+  const setFmt = (v: '' | 'k' | 'c') => {
+    setFmtState(v);
+    try {
+      window.localStorage.setItem(FMT_KEY, v);
+    } catch {
+      /* private window: just this session */
+    }
+  };
   const target = useRef<{ el: HTMLElement; range: Range } | null>(null);
   const last = useRef<{ el: HTMLElement; range: Range } | null>(null);
   useEffect(() => {
@@ -917,8 +939,8 @@ export function ValuePicker({ entries }: { entries: VarEntry[] }) {
   };
   const shown = useMemo(() => {
     const s = q.trim().toLowerCase();
-    return entries.filter((e) => !s || `${e.label} ${e.group}`.toLowerCase().includes(s)).slice(0, 80);
-  }, [entries, q]);
+    return entries.filter((e) => !(forDefaults && DEAL_ONLY_GROUPS.includes(e.group)) && (!s || `${e.label} ${e.group}`.toLowerCase().includes(s))).slice(0, 80);
+  }, [entries, q, forDefaults]);
   if (!at) return null;
   const groups = Array.from(new Set(shown.map((e) => e.group)));
   return createPortal(
@@ -953,6 +975,11 @@ export function ValuePicker({ entries }: { entries: VarEntry[] }) {
                 .map((e) => (
                   <button key={e.key} type="button" onMouseDown={(ev) => ev.preventDefault()} onClick={() => pick(e)} className="w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12.5px] hover:bg-[#F3F6FC]">
                     <span className="flex-1 min-w-0 truncate">{e.label}</span>
+                    {forDefaults && isSomeDealsVar(e.key) && (
+                      <span className="shrink-0 rounded-full border border-[#E3B23C] bg-[#FFF8E6] px-1.5 text-[10px] font-semibold text-[#8A5A00]" title="Not every deal has this value; deals without it show a dash">
+                        Some deals
+                      </span>
+                    )}
                     <b className="tabular-nums">{vars[e.money && fmt ? `${e.key}__${fmt}` : e.key]}</b>
                   </button>
                 ))}

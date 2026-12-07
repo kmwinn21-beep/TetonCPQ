@@ -10,7 +10,7 @@ import { leavingOnPurpose } from '@/lib/client/leave';
 import { scoped } from '@/lib/proposal/bcCopies';
 import { MixContext } from './mixContext';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fillTemplate, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
+import { fillTemplate, MISSING_TITLE, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
 import { useTouchText, type TouchText } from './touchText';
 import { pageNameOf, type ProposalDefaults } from '@/lib/proposal/defaults';
@@ -251,7 +251,7 @@ export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = fal
   if (touchId)
     return (
       <span data-touch-text={touchId} data-edit-key={own} data-placeholder={placeholder} className={TOUCH_TEXT}>
-        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} className="proposal-value rounded-sm">{s.value}</span> : s.text))}
+        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : undefined}>{s.value}</span> : s.text))}
       </span>
     );
   // Reworded here: a small ↺ beside it (on hover or focus) puts back the standard wording.
@@ -299,7 +299,7 @@ export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = fal
     >
       {segments.map((s, i) =>
         'token' in s ? (
-          <span key={i} contentEditable={false} data-token={s.token} className="proposal-value rounded-sm" title="Calculated value — can be removed, not changed">
+          <span key={i} contentEditable={false} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : 'Calculated value — can be removed, not changed'}>
             {s.value}
           </span>
         ) : (

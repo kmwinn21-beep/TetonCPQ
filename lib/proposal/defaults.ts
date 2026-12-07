@@ -6,12 +6,14 @@
  *  - pages: page names (shown to prospects) and the category each page sits in (internal);
  *  - blocks: section names, by "page/section" (internal: the options panel and the Add menu);
  *  - categories: the groups pages are listed in, in order (internal);
- *  - layout: the layout new deals start with, company pages (blank pages, "bcpage-co-…") included.
+ *  - layout: the layout new deals start with, company pages (blank pages, "bcpage-co-…") included;
+ *  - elements: the starting content of elements in + Add (a table, a bulleted list…), by kind (elementDefaults.ts).
  *
  * Published defaults are numbered revisions. Each proposal version records the revision it was made with, so a sent
  * proposal never changes; a deal's next version picks up the latest. Revision 0 is the built-in wording.
  */
 import { sanitizeEdits, type TextEdits } from './text';
+import { sanitizeElementDefaults, type ElementDefaults } from './elementDefaults';
 import { BC_PAGES, DEFAULT_LAYOUT, isBcCustomId, sanitizeLayout, type ProposalLayout } from './layout';
 
 export interface DefaultCategory {
@@ -26,6 +28,8 @@ export interface ProposalDefaults {
   categories: DefaultCategory[];
   /** The layout new deals start with (null: the standard one). */
   layout: ProposalLayout | null;
+  /** Starting content of elements added from + Add (none: the built-in blank ones). */
+  elements: ElementDefaults;
 }
 
 export const COMPANY_PAGE_PREFIX = 'bcpage-co-';
@@ -59,7 +63,7 @@ const STANDARD_CATEGORY_OF: Record<string, string> = {
   assumptions: 'delivery',
 };
 
-export const EMPTY_DEFAULTS: ProposalDefaults = { text: {}, pages: {}, blocks: {}, categories: STANDARD_CATEGORIES, layout: null };
+export const EMPTY_DEFAULTS: ProposalDefaults = { text: {}, pages: {}, blocks: {}, categories: STANDARD_CATEGORIES, layout: null, elements: {} };
 
 export const MAX_NAME = 80;
 const MAX_TEXT_KEYS = 2000;
@@ -150,7 +154,7 @@ export function sanitizeDefaults(input: unknown, cleanHtml: (html: string) => st
     // The standard layout is stored as none.
     if (layoutKey(layout) === layoutKey(null)) layout = null;
   }
-  return { text, pages, blocks, categories, layout };
+  return { text, pages, blocks, categories, layout, elements: sanitizeElementDefaults(raw.elements) };
 }
 
 /** Number of differences between two sets of defaults (for "N unpublished changes"). */
@@ -164,6 +168,7 @@ export function countChanges(a: ProposalDefaults, b: ProposalDefaults): number {
   diff(a.blocks, b.blocks);
   if (JSON.stringify(a.categories) !== JSON.stringify(b.categories)) n++;
   if (layoutKey(a.layout) !== layoutKey(b.layout)) n++;
+  diff(a.elements ?? {}, b.elements ?? {});
   return n;
 }
 
