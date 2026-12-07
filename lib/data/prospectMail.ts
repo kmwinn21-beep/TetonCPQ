@@ -258,3 +258,32 @@ export async function markSeen(db: Client, l: PublicLink, email: string, now = n
   await db.execute({ sql: 'UPDATE share_link_emails SET last_seen_at = ? WHERE link_id = ? AND email = ?', args: [sqlTime(now), l.id, e] });
   await dropPending(db, l.id, e, 'seen', now);
 }
+
+const escHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+/**
+ * "A new document is in your deal room": a short note to the people on the deal's link who were already emailed it
+ * (the others get the link itself when the rep sends it). Returns how many were sent.
+ */
+export async function sendRoomDocEmails(db: Client, quoteId: number, title: string, baseUrl: string, sender: { id: number }): Promise<number> {
+  const live = await getDealShareLink(db, quoteId);
+  const l = live ? await linkByToken(db, live.token) : null;
+  if (!l || linkState(l) !== 'ok') return 0;
+  const rep = (await userOf(db, sender.id)) ?? { name: l.ownerName, email: l.ownerEmail };
+  const url = `${linkUrl(baseUrl, l.token)}?tab=resources`;
+  let n = 0;
+  for (const p of l.people.filter((x) => x.emailedAt)) {
+    const first = firstNameOf(p.name, p.email) ?? 'there';
+    await mailer()
+      .send({
+        fromName: `${rep.name} (Teton)`,
+        to: p.email,
+        replyTo: rep.email,
+        subject: `New in your deal room: ${title}`,
+        html: `<p>Hi ${escHtml(first)},</p><p>${escHtml(rep.name)} added <b>${escHtml(title)}</b> to the ${escHtml(l.dealName)} deal room.</p><p><a href="${escHtml(url)}">Open the deal room</a></p>`,
+        text: `Hi ${first},\n\n${rep.name} added “${title}” to the ${l.dealName} deal room.\n\nOpen it: ${url}`,
+      })
+      .then(() => n++)
+      .catch(() => {});
+  }
+  return n;
+}

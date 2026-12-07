@@ -171,6 +171,13 @@ export function CommentsButton() {
   );
 }
 
+/** Inside: the proposal's own page and section comment controls are off (a deal room document comments its own way). */
+export function NoComments({ children }: { children: React.ReactNode }) {
+  const ctx = useComments();
+  const off = useMemo(() => ({ ...ctx, enabled: false }), [ctx]);
+  return <CommentsContext.Provider value={off}>{children}</CommentsContext.Provider>;
+}
+
 /** 💬 for a page's or section's hover controls: comment on it. */
 export function CommentHere({ target, className }: { target: CommentTarget; className: string }) {
   const { enabled, open } = useComments();

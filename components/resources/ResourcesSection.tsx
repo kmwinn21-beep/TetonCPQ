@@ -27,10 +27,10 @@ export function ResourcesSection({ quoteId, versionId, linkUrl, canEdit }: { quo
   useEffect(load, [load]);
   if (!d) return null;
   const s = d.settings;
-  const counts = (['file', 'video', 'embed', 'link', 'onepager', 'floorplan'] as const)
+  const counts = (['file', 'document', 'video', 'embed', 'link', 'onepager', 'floorplan'] as const)
     .map((k) => [k, d.resources.filter((r) => r.kind === k && !r.hidden).length] as const)
     .filter(([, n]) => n)
-    .map(([k, n]) => `${n} ${({ file: 'document', video: 'video', embed: 'video', link: 'link', onepager: 'one pager', floorplan: 'floor plan' } as const)[k]}${n === 1 ? '' : 's'}`);
+    .map(([k, n]) => `${n} ${({ file: 'document', document: 'document', video: 'video', embed: 'video', link: 'link', onepager: 'one pager', floorplan: 'floor plan' } as const)[k]}${n === 1 ? '' : 's'}`);
   const team = [s.contactUserId, ...s.team.map((t) => t.userId)].map((id) => d.profiles.find((p) => p.userId === id)).filter((p): p is Profile => !!p);
   const visited = a ? a.people.filter((p) => Object.keys(a.cells).some((k) => k.endsWith(`|${p.email}`))).length : 0;
   const save = async (enabled: boolean) => {

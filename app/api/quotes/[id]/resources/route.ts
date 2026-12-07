@@ -6,6 +6,9 @@ import { listProfiles } from '@/lib/data/profiles';
 import { getDealShareLink } from '@/lib/data/shareLinks';
 import { r2Configured } from '@/lib/storage/r2';
 import { repFor } from '@/lib/resources/server';
+import { getProposalCustomization } from '@/lib/data/proposalText';
+import { docPrint, docsOf } from '@/lib/proposal/docs';
+import { bcPagesOf } from '@/lib/proposal/bcPages';
 
 /** The Resources tab for the editor: settings, cards, people to pick from, and the deal's floor plans with their scope. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -14,6 +17,13 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const link = await getDealShareLink(db, quoteId);
     const vid = link?.versionId ?? (Number(new URL(req.url).searchParams.get('version')) || activeVersionId);
     const v = vid ? await getVersion(db, vid) : null;
+    // The documents in the version the link shares (their fingerprints): a card shows the rep when its document
+    // changed since, or isn't in that version yet.
+    // The documents the rep can add: those in the version they're working on (or the active one).
+    const workId = Number(new URL(req.url).searchParams.get('version')) || activeVersionId;
+    const work = workId ? await getVersion(db, workId) : null;
+    const docs = work && work.quoteId === quoteId && work.status !== 'draft' ? docsOf((await getProposalCustomization(db, work.id)).layout).map((d) => ({ id: d.id, name: d.name, type: d.type, pages: bcPagesOf(d.layout).length, print: docPrint(d) })) : [];
+    const shared = link && v && v.quoteId === quoteId ? { versionId: v.id, versionNo: v.versionNo, figures: !!v.outputs, prints: Object.fromEntries(docsOf((await getProposalCustomization(db, v.id)).layout).map((d) => [d.id, docPrint(d)])) } : null;
     return NextResponse.json(
       {
         settings: await getRoom(db, dealId, ownerId),
@@ -26,6 +36,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         canEdit: a.room,
         r2: r2Configured(),
         hasLink: !!link,
+        sharedDocs: shared,
+        docs,
+        docsVersionId: work && work.quoteId === quoteId ? work.id : null,
       },
       { headers: { 'cache-control': 'no-store' } },
     );

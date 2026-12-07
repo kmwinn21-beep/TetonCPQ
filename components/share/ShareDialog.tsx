@@ -11,6 +11,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import { useDocs } from '@/components/proposal/Documents';
+import { SHARE_THIS_VERSION } from '@/components/proposal/RoomDocs';
 import { usePageTitle } from '@/components/proposal/EditableText';
 import { canHide, hiddenOf, setShown } from '@/lib/proposal/docs';
 import { SegGroup } from '@/components/form/SegGroup';
@@ -94,13 +95,19 @@ function SharePages({ disabled }: { disabled: boolean }) {
           </li>
         )}
       </ul>
-      <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">Unticked pages stay in your Proposal; the prospect’s Proposal tab and PDF leave them out. Your documents are never shared.</p>
+      <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">Unticked pages stay in your Proposal; the prospect’s Proposal tab and PDF leave them out. Your documents reach them only through the deal room.</p>
     </div>
   );
 }
 
 export function ShareButton({ quoteId, versionId, versionNo, className }: { quoteId: number; versionId: number; versionNo: number; className: string }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<false | 'plain' | 'version'>(false);
+  // "Update the link to vN" (a document changed since the shared version): open set to show this version.
+  useEffect(() => {
+    const on = () => setOpen('version');
+    window.addEventListener(SHARE_THIS_VERSION, on);
+    return () => window.removeEventListener(SHARE_THIS_VERSION, on);
+  }, []);
   // Arriving from the deal page's "Deal Room" button (?resources=1): straight into the deal room editor.
   const [room, setRoom] = useState<string | null | false>(false);
   useEffect(() => {
@@ -117,14 +124,50 @@ export function ShareButton({ quoteId, versionId, versionNo, className }: { quot
   };
   return (
     <>
-      <button type="button" className={className} onClick={() => setOpen(true)} aria-haspopup="dialog" aria-label="Share" title="Share a link to this proposal with your prospect">
+      <button type="button" className={className} onClick={() => setOpen('plain')} aria-haspopup="dialog" aria-label="Share" title="Share a link to this proposal with your prospect">
         <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M9 7h8v8" /></svg>
         <span data-hide-at="2">Share</span>
       </button>
       {/* On the page itself, not inside the toolbar (whose no-wrap text and layout would leak in). */}
-      {open && createPortal(<ShareDialog quoteId={quoteId} versionId={versionId} versionNo={versionNo} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<ShareDialog quoteId={quoteId} versionId={versionId} versionNo={versionNo} startThisVersion={open === 'version'} onClose={() => setOpen(false)} />, document.body)}
       {room !== false && createPortal(<ResourcesEditor quoteId={quoteId} versionId={versionId} linkUrl={room} onClose={closeRoom} />, document.body)}
     </>
+  );
+}
+
+/**
+ * "Documents in the deal room": a switch per document for its card (on: in the room and shown). A document the
+ * shared version doesn't have can't go in until the link is updated. `sharedNo`: the link keeps showing that version.
+ */
+function ShareRoomDocs({ disabled, sharedNo }: { disabled: boolean; sharedNo: number | null }) {
+  const d = useDocs();
+  const room = d?.room;
+  if (!d || !room?.data || !d.docs.length) return null;
+  const shared = room.data.sharedDocs;
+  return (
+    <div className="mb-3">
+      <b className="mb-1.5 mt-1 block text-[13px]">Documents in the deal room</b>
+      <ul className="rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
+        {d.docs.map((doc) => {
+          const card = room.cardOf(doc.id);
+          const on = !!card && !card.hidden;
+          const later = sharedNo != null && !!shared && !shared.prints[doc.id];
+          const set = (v: boolean) => {
+            if (card) void room.patch(card.id, { hidden: !v });
+            else if (v) void room.add(doc, { sectionId: (room.data!.settings.sections.find((s) => /doc|deck/i.test(s.name)) ?? room.data!.settings.sections[0])?.id ?? '', allowDownload: true, notify: false });
+          };
+          return (
+            <li key={doc.id} className="flex items-center gap-2.5 px-3 min-h-[44px] py-1.5 text-[13px]">
+              <span className="min-w-0 flex-1">
+                <span className="block truncate">{doc.name}</span>
+                <small className="block text-[11px] text-teton-ui-gray">{later ? `Made after v${sharedNo}: update the link to share it` : on ? 'In the deal room' : card ? 'Hidden from the prospect' : 'Not in the deal room'}</small>
+              </span>
+              <Toggle on={on && !later} onChange={(v) => !disabled && !later && set(v)} label={`${doc.name} in the deal room`} />
+            </li>
+          );
+        })}
+      </ul>
+    </div>
   );
 }
 
@@ -140,7 +183,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  * The Share dialog. `versionId` is the saved version being viewed (null on a deal with nothing saved yet: then only
  * the deal room can be shared, and the proposal can be added once a version is saved).
  */
-export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void }) {
+export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean }) {
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [canEdit, setCanEdit] = useState(true);
@@ -156,7 +199,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
   const [expiresOn, setExpiresOn] = useState(isoDay(30));
   // Until it's first emailed, a link doesn't count down: it lasts this many days from the first email.
   const [expiryDays, setExpiryDays] = useState(30);
-  const [useThisVersion, setUseThisVersion] = useState(false);
+  const [useThisVersion, setUseThisVersion] = useState(startThisVersion);
   const [proposalName, setProposalName] = useState('');
   const [intro, setIntro] = useState(DEFAULT_INTRO);
   const [note, setNote] = useState('');
@@ -431,6 +474,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 <SharePages disabled={!canEdit} />
               </Collapse>
             )}
+            {/* The deal's documents, each with a switch for its card in the deal room. */}
+            <ShareRoomDocs disabled={!canEdit} sharedNo={link && link.content === 'both' && !useThisVersion && link.versionId !== versionId ? link.versionNo : null} />
             <Collapse open={content === 'room'}>
               <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
                 They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, switch to Proposal + deal room: same link, same people.

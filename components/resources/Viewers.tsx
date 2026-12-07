@@ -20,6 +20,7 @@ export const KIND_META: Record<Resource['kind'], { icon: string; bg: string; fg?
   link: { icon: '↗', bg: '#FFF4D6', label: 'Link' },
   onepager: { icon: '✓', bg: '#EEF8F1', label: 'One pager' },
   floorplan: { icon: '▦', bg: '#EEF5FE', fg: '#1F5FB5', label: 'Floor plan' },
+  document: { icon: '▤', bg: '#EEF8F1', label: 'Document' },
 };
 /** A card's icon and label (an embedded Canva / Slides / Pitch deck reads as a deck, not a video). */
 export const metaOf = (r: Pick<Resource, 'kind' | 'embed'>) => (r.kind === 'embed' && isDeckEmbed(r.embed) ? { icon: '▤', bg: '#E7E2FB', label: 'Deck' } : KIND_META[r.kind]);

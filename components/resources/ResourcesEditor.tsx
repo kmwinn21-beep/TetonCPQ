@@ -14,6 +14,9 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { isOnePager } from '@/lib/proposal/onePager';
+import { DOC_TYPE_INFO } from '@/lib/proposal/docs';
+import type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
+import { docState } from '@/lib/resources/roomDocs';
 import { uploadResourceFile, uploadTo } from '@/lib/resources/upload';
 import { LibraryPicker, SaveToLibraryDialog } from '@/components/library/DealRoomLibrary';
 import { api as libApi, type LibraryData } from '@/components/library/LibraryParts';
@@ -38,8 +41,20 @@ interface Data {
   canEdit: boolean;
   r2: boolean;
   hasLink: boolean;
+  /** The documents the rep can add (in the version they're working on), with a fingerprint each. */
+  docs: RoomDocOption[];
+  docsVersionId: number | null;
+  /** The version the link shares and its documents' fingerprints (null: no link yet). */
+  sharedDocs: SharedDocs | null;
 }
+export type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
+export { docState } from '@/lib/resources/roomDocs';
 type Sel = 'team' | number;
+/** A document card's line in the list: "From this deal · ROI · 7 pages". */
+function docSub(r: Resource, d: Pick<Data, 'docs'>): string {
+  const doc = d.docs.find((x) => x.id === r.pageId);
+  return doc ? `From this deal · ${DOC_TYPE_INFO[doc.type].label} · ${doc.pages} ${doc.pages === 1 ? 'page' : 'pages'}` : 'From this deal';
+}
 
 function Switch({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -89,6 +104,7 @@ export function ResourcesEditor({
   onClose,
   onAddPeople,
   startWithActivity = false,
+  focusId,
 }: {
   quoteId: number;
   versionId: number;
@@ -97,6 +113,8 @@ export function ResourcesEditor({
   /** "Add people…" (open the Share dialog); without it the strip's button just closes the editor (back to the Share dialog). */
   onAddPeople?: () => void;
   startWithActivity?: boolean;
+  /** Open with this card's settings showing (e.g. "Deal room settings" on a document). */
+  focusId?: number;
 }) {
   // The shared link (made team-only on demand: Preview and Copy link work before anyone is invited), and who's on it.
   const [linkUrl, setLinkUrl] = useState<string | null>(linkUrlIn);
@@ -135,8 +153,8 @@ export function ResourcesEditor({
   };
   const base = `/api/quotes/${quoteId}/resources`;
   const [d, setD] = useState<Data | null>(null);
-  const [sel, setSel] = useState<Sel>('team');
-  const [mode, setMode] = useState<'settings' | 'page'>('page');
+  const [sel, setSel] = useState<Sel>(focusId ?? 'team');
+  const [mode, setMode] = useState<'settings' | 'page'>(focusId ? 'settings' : 'page');
   const [state, setState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [error, setError] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
@@ -646,7 +664,11 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      {x.kind === 'document' && !x.hidden && (() => {
+                        const ds = docState(x, d.docs, d.sharedDocs);
+                        return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
+                      })()}
                       {st && <small className={`block mt-1 text-[10.5px] ${st.hot ? 'font-semibold text-[#256B41]' : 'text-[#5A6270]'}`}>{st.text}</small>}
                     </span>
                   </button>
@@ -703,7 +725,7 @@ function CardList({
 
 function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null> }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'section'>(null);
+  const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'document' | 'section'>(null);
   const [plans, setPlans] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -724,6 +746,7 @@ function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: 
     ['▤', '#E7E2FB', 'Embed a deck', 'A Canva, Google Slides or Pitch link (or Canva’s embed code); it shows right on the page.', () => setForm('deck')],
     ['▶', '#1C2430', 'Embed a video', 'A YouTube, Vimeo, Loom or Wistia link; it plays right on the page.', () => setForm('embed')],
     ['↗', '#FFF4D6', 'Add a link', 'Any web page (a case study, an article). Opens in a new tab.', () => setForm('link')],
+    ['R', '#EEF8F1', 'Add a document from this deal', d.docs.length ? 'One of the documents made beside this proposal (ROI, pricing…), as the link shares it.' : 'Create one from the proposal’s + New document first.', () => setForm('document')],
     ['✓', '#EEF8F1', 'Add a one pager', 'One of this proposal’s one pagers, always current.', () => setForm('onepager')],
     ['▦', '#EEF5FE', 'Add scoped floor plans', 'Plans tagged in Scope Mode, with their room summary.', () => (setOpen(false), setPlans(true))],
     ['＋', '#F1EEE8', 'New section', 'Group cards under your own heading.', () => setForm('section')],
@@ -800,6 +823,30 @@ function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: 
                 ))
               ) : (
                 <p className="text-[12px] text-teton-ui-gray">This proposal has no one pagers. Add one with the Add button on the proposal first.</p>
+              )}
+              <button type="button" className="mt-1 h-8 px-3 rounded-lg border border-[#D5D9DE] text-[12.5px] font-semibold" onClick={() => setForm(null)}>
+                Back
+              </button>
+            </div>
+          )}
+          {form === 'document' && (
+            <div className="p-2">
+              <b className="block text-[12.5px] mb-1.5">Add a document from this deal</b>
+              {d.docs.length ? (
+                d.docs.map((o) => {
+                  const inRoom = d.resources.some((x) => x.kind === 'document' && x.pageId === o.id);
+                  return (
+                    <button key={o.id} type="button" disabled={inRoom} onClick={async () => (await addResource({ kind: 'document', pageId: o.id, title: o.name, allowDownload: true })) && reset()} className="w-full flex items-center gap-2 text-left rounded-lg px-2.5 py-2 text-[12.5px] hover:bg-[#F3F7FD] disabled:opacity-40 disabled:hover:bg-transparent">
+                      <span aria-hidden="true" className="inline-grid h-5 w-5 flex-none place-items-center rounded text-[11px] font-extrabold text-white" style={{ background: DOC_TYPE_INFO[o.type].color }}>{DOC_TYPE_INFO[o.type].letter}</span>
+                      <span className="min-w-0 flex-1">
+                        <b className="block font-semibold truncate">{o.name}</b>
+                        <small className="block text-[11px] text-teton-ui-gray">{DOC_TYPE_INFO[o.type].label} · {o.pages} {o.pages === 1 ? 'page' : 'pages'}{inRoom ? ' · in the deal room' : ''}</small>
+                      </span>
+                    </button>
+                  );
+                })
+              ) : (
+                <p className="text-[12px] leading-snug text-teton-ui-gray">This deal has no documents yet. Create one from the proposal’s <b className="text-teton-ink">+ New document</b>.</p>
               )}
               <button type="button" className="mt-1 h-8 px-3 rounded-lg border border-[#D5D9DE] text-[12.5px] font-semibold" onClick={() => setForm(null)}>
                 Back
@@ -1106,6 +1153,21 @@ function ItemSettings({ d, r, activity, setResource, remove, upload, reload, can
                 <b className="block text-[13px]">{info ? `${info.communityName} · ${info.name}` : 'Floor plan'}</b>
                 <small className="text-[11.5px] text-teton-ui-gray">{info ? `${info.roomsTagged} rooms tagged · badges and counts come from Scope Mode` : 'This plan was removed from the deal'}</small>
               </>
+            ) : r.kind === 'document' ? (
+              (() => {
+                const ds = docState(r, d.docs, d.sharedDocs);
+                return (
+                  <>
+                    <b className="block text-[13px]">{ds.doc ? `${ds.doc.name} · ${DOC_TYPE_INFO[ds.doc.type].label} · ${ds.doc.pages} ${ds.doc.pages === 1 ? 'page' : 'pages'}` : 'A document from this deal'}</b>
+                    <small className={`text-[11.5px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-teton-ui-gray'}`}>{ds.line}</small>
+                    {d.sharedDocs && ds.doc && (
+                      <a className="ml-2 text-[11.5px] font-semibold text-[#1F5FB5] hover:underline" href={`/proposal/${d.docsVersionId}?doc=${ds.doc.id}`} target="_blank" rel="noreferrer">
+                        Open it ↗
+                      </a>
+                    )}
+                  </>
+                );
+              })()
             ) : (
               <>
                 <b className="block text-[13px]">One pager from the proposal</b>
@@ -1153,10 +1215,19 @@ function ItemSettings({ d, r, activity, setResource, remove, upload, reload, can
           )}
         </Collapse>
         {libErr && <p role="alert" className="mt-1 text-[12px] text-[#B4442C]">{libErr}</p>}
-        {(r.file || r.kind === 'floorplan') && (
+        {(r.file || r.kind === 'floorplan' || r.kind === 'document') && (
           <div className={`${row} mt-3`}>
-            <span>Let them download it{r.kind === 'floorplan' ? ' (PDF with badges)' : ''}</span>
+            <span>{r.kind === 'document' ? 'Let them download a PDF' : 'Let them download it'}{r.kind === 'floorplan' ? ' (PDF with badges)' : ''}</span>
             <Switch on={r.allowDownload} disabled={!edit} onChange={(v) => setResource(r.id, { allowDownload: v })} label="Let them download it" />
+          </div>
+        )}
+        {r.kind === 'document' && (
+          <div className={row}>
+            <span>
+              Comments on its pages
+              <small className="block text-[11.5px] leading-snug text-teton-ui-gray">When the link allows comments.</small>
+            </span>
+            <Switch on={r.comments} disabled={!edit} onChange={(v) => setResource(r.id, { comments: v })} label="Comments on its pages" />
           </div>
         )}
         <div className={row}>

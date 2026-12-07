@@ -176,6 +176,7 @@ export function iconOf(r: Resource) {
   if (picked) return picked;
   if (r.kind === 'floorplan') return I.plan;
   if (r.kind === 'onepager') return I.one;
+  if (r.kind === 'document') return I.file('DOC');
   if (r.kind === 'video' || (r.kind === 'embed' && metaOf(r).label !== 'Deck')) return I.play;
   if (r.kind === 'embed') return I.deck;
   if (r.kind === 'file') return I.file(fileKind(r) || 'FILE');

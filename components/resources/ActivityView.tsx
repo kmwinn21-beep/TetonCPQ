@@ -81,7 +81,7 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
       return `${fmtDur(c.time)} · p.${pg?.n ?? '?'} ×${c.topPage.count}`;
     }
     if (c.video) return duration ? `${fmtDur(Math.min(c.video, duration))} of ${fmtDur(duration)}` : `${fmtDur(c.video)} watched`;
-    const parts = [c.time >= 30 ? fmtDur(c.time) : c.opens ? 'opened' : null, c.downloads ? '⤓' : null, c.clicks ? '↗ clicked' : null].filter(Boolean);
+    const parts = [c.time >= 30 ? fmtDur(c.time) : c.opens ? 'opened' : null, c.pagesRead ? `${c.pagesRead} ${c.pagesRead === 1 ? 'page' : 'pages'}` : null, c.downloads ? '⤓' : null, c.clicks ? '↗ clicked' : null].filter(Boolean);
     return parts.join(' · ') || 'opened';
   };
   // Worth a follow-up.
@@ -94,6 +94,12 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
         hints.push({ icon: '🔥', text: <><b>{p.name || p.email}</b> keeps coming back to <b>{pg?.title ?? 'one page'}</b> (proposal p.{pg?.n ?? '?'}, {c.topPage.count} times).</>, sub: /invest|pric|cost|financ|cash/i.test(pg?.title ?? '') ? 'Maybe offer a pricing call or another option.' : 'Worth asking what questions they have about it.' });
       }
     }
+    // A document page they keep coming back to.
+    for (const r of rows.filter((x) => x.kind === 'document'))
+      for (const p of a.people) {
+        const c = a.cells[`${r.key}|${p.email}`];
+        if (c?.topPage && c.topPage.count >= 3) hints.push({ icon: '🔥', text: <><b>{p.name || p.email}</b> keeps coming back to <b>{c.topPage.id}</b> in {r.title} ({c.topPage.count} times).</>, sub: 'Worth asking what questions they have about it.' });
+      }
     for (const p of a.people) if (!p.firstOpenedAt && !Object.keys(a.cells).some((k) => k.endsWith(`|${p.email}`))) hints.push({ icon: '👀', text: <><b>{p.name || p.email}</b> hasn’t opened the link.</>, sub: p.emailedAt ? `Emailed ${when(p.emailedAt)} · send it again from the Share dialog` : 'Not emailed yet · email it from the Share dialog' });
     for (const r of rows) if (r.key.startsWith('r') && !a.people.some((p) => a.cells[`${r.key}|${p.email}`])) hints.push({ icon: '📭', text: <>No one has opened <b>{r.title}</b>.</>, sub: 'Mention it, or move it higher on the tab.' });
   }

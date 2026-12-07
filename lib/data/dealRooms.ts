@@ -14,6 +14,7 @@ import { deleteFile } from './storedFiles';
 import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
+import { isDocId } from '@/lib/proposal/docs';
 import { embedInput, isDeckEmbed } from '@/lib/resources/embed';
 import {
   DEFAULT_HEADING,
@@ -39,7 +40,7 @@ const json = <T,>(v: unknown, fb: T): T => {
     return fb;
   }
 };
-const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan'];
+const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan', 'document'];
 
 export async function dealOfQuote(db: Client, quoteId: number) {
   const r = await db.execute({ sql: 'SELECT q.deal_id, d.owner_id, d.customer_name, q.active_version_id FROM quotes q JOIN deals d ON d.id = q.deal_id WHERE q.id = ?', args: [quoteId] });
@@ -109,7 +110,7 @@ export function iconChoice(v: unknown): CardIconChoice | null {
 }
 
 const toResource = (r: Row): Resource => {
-  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown }>(r.meta, {});
+  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean }>(r.meta, {});
   const kind = String(r.kind) as ResourceKind;
   const url = r.url == null ? null : String(r.url);
   return {
@@ -129,6 +130,7 @@ const toResource = (r: Row): Resource => {
     roomNumbers: meta.roomNumbers !== false,
     duration: Number(meta.duration) > 0 ? Number(meta.duration) : null,
     recommended: meta.recommended === true,
+    comments: meta.comments !== false,
     icon: iconChoice(meta.icon),
     blocks: normalizeBlocks(json(r.blocks, [])),
     updatedAt: String(r.updated_at),
@@ -159,6 +161,7 @@ export interface ResourceInput {
   roomNumbers?: unknown;
   duration?: unknown;
   recommended?: unknown;
+  comments?: unknown;
   icon?: unknown;
   blocks?: unknown;
 }
@@ -193,6 +196,13 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
     if (!p.rows.length) throw httpError('Floor plan not found', 404);
     title ||= String(p.rows[0].name).replace(/\.[a-z0-9]{1,6}$/i, '');
     blocks = input.blocks ?? [{ type: 'plan' }, { type: 'summary' }];
+  } else if (kind === 'document') {
+    // One of the deal's documents (it lives in the proposal versions; the link's version decides what's shown).
+    pageId = String(input.pageId ?? '');
+    if (!isDocId(pageId)) throw httpError('Pick a document', 400);
+    const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'document' AND page_id = ? AND deleted_at IS NULL", args: [d.dealId, pageId] });
+    if (dup.rows.length) throw httpError('That document is already in the deal room', 400);
+    title ||= 'Document';
   } else if (kind === 'onepager') {
     pageId = line(input.pageId, 40).replace(/[^\w-]/g, '') || null;
     if (!pageId) throw httpError('Pick a one pager', 400);
@@ -201,7 +211,7 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
   const room = await getRoom(db, d.dealId, d.ownerId);
   const want = line(input.sectionId, 40);
   const sectionId = room.sections.some((s) => s.id === want) ? want : kind === 'embed' && isDeckEmbed(embedOf(url)) ? 'docs' : sectionFor(kind);
-  const meta = { roomNumbers: input.roomNumbers !== false };
+  const meta = { roomNumbers: input.roomNumbers !== false, ...(kind === 'document' ? { comments: input.comments !== false } : {}) };
   const r = await db.execute({
     sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by)
           VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM deal_resources WHERE deal_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -234,6 +244,7 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
     roomNumbers: input.roomNumbers === undefined ? cur.roomNumbers : input.roomNumbers !== false,
     duration: input.duration === undefined ? cur.duration : Number(input.duration) > 0 ? Math.round(Number(input.duration)) : null,
     recommended: input.recommended === undefined ? cur.recommended : input.recommended === true,
+    comments: input.comments === undefined ? cur.comments : input.comments !== false,
     icon: input.icon === undefined ? cur.icon : iconChoice(input.icon),
   };
   if (input.icon !== undefined && meta.icon && 'image' in meta.icon && !(await cardImageExists(db, meta.icon.image))) throw httpError('That image wasn’t found', 400);
@@ -364,14 +375,18 @@ export interface ProspectRoom {
   /** Teton Novelty Mode: show the cards like the Teton dashboard. */
   novelty: boolean;
 }
-export async function roomForLink(db: Client, l: PublicLink): Promise<ProspectRoom | null> {
+/**
+ * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
+ * link's version that this person may see); without it, none do.
+ */
+export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null): Promise<ProspectRoom | null> {
   const room = await getRoom(db, l.dealId, l.ownerId);
   if (!room.enabled) return null;
   const profiles = await listProfiles(db, [...new Set([room.contactUserId, ...room.team.map((t) => t.userId)].filter((n): n is number => n != null))]);
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
   // (Which library item a card came from is Teton's business.)
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden).map(({ libraryItemId: _lib, ...x }) => x);
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId)))).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),
@@ -442,6 +457,8 @@ export interface ActivityCell {
   video: number;
   /** The proposal: the page they came back to most, and how often. */
   topPage: { id: string; count: number } | null;
+  /** Documents: how many different pages they stayed on. */
+  pagesRead?: number;
 }
 export interface Activity {
   people: Array<{ email: string; name: string | null; emailedAt: string | null; firstOpenedAt: string | null; lastSeenAt: string | null }>;
@@ -502,6 +519,7 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
     const top = Object.entries(m).sort((a, b) => b[1] - a[1])[0];
     if (top && cells[k]) cells[k].topPage = { id: top[0], count: top[1] };
     else if (top) cells[k] = { time: 0, opens: 0, downloads: 0, clicks: 0, video: 0, topPage: { id: top[0], count: top[1] } };
+    if (cells[k] && !k.startsWith('proposal|')) cells[k].pagesRead = Object.keys(m).length;
   }
   const notable = ev.rows.filter((x) => x.kind !== 'time' && x.kind !== 'page' && x.kind !== 'video');
   const recent = notable

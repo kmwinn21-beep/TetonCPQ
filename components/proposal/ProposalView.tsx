@@ -57,7 +57,7 @@ export function ProposalView(p: {
       {(data, banner) => (
         <CommentsProvider versionId={p.versionId} versionNo={p.versionNo} quoteId={p.quoteId}>
           {/* The Proposal, or the rep's document open in its tab (its own pages and wording). */}
-          <DocsProvider>
+          <DocsProvider quoteId={p.quoteId} versionNo={p.versionNo}>
           <DocFrame>
           <ProposalToolbar
             below={<DocTabs />}

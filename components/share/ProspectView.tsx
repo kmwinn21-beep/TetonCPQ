@@ -53,6 +53,8 @@ interface Props {
   roomOnly?: boolean;
   /** Nobody outside the team is on the link yet. */
   teamOnly?: boolean;
+  /** The figures documents in the deal room render with (null: documents can't be shown on this link). */
+  docFigures?: { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] } | null;
 }
 
 export function ProspectView(p: Props) {
@@ -222,7 +224,7 @@ function Body(p: Props) {
           <AgreementDialog a={agreement} />
         </>
       )}
-      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} />}
+      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} docRead={p.docFigures ? { figures: p.docFigures, defaults: p.defaults ?? null, versionId: p.versionId, versionNo: p.versionNo, savedAt: p.savedAt, dealName: p.dealName } : null} />}
       {rt.tab === 'agreement' && ag.ready && <ProspectAgreementTab token={p.token} a={ag} />}
       <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${onProposal ? '' : 'hidden print:block'} ${contents.open && contents.mode === 'push' ? 'pl-[264px] print:pl-0' : ''}`}>
       <div className={`proposal-doc relative max-w-[8.5in] mx-auto pt-4 ${commenting ? 'prospect-commenting' : ''}`}>

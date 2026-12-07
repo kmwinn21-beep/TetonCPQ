@@ -2085,3 +2085,10 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-hidden-tag { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; border: 1px solid #D9D4CA; background: #fff; padding: 2px 10px; font-size: 11px; font-weight: 700; color: #5A6270; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.06); pointer-events: none; }
 @media print { .bc-hidden-tag { display: none; } }
 @media (prefers-reduced-motion: reduce) { .bc-slot[data-prospect-hidden] .bc-page { transition: none; } }
+
+/* A deal room document's Download PDF: only its print copy goes to paper. */
+[data-print-doc-portal] { display: none; }
+@media print {
+  html[data-print-doc] body > *:not([data-print-doc-portal]) { display: none !important; }
+  html[data-print-doc] [data-print-doc-portal] { display: block; }
+}

@@ -40,8 +40,13 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   // Deal room only: no proposal, so the version (often the draft) needs no figures.
   const roomOnly = l.content === 'room';
   if (!v || (!v.outputs && !roomOnly)) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
-  let lines = roomOnly ? [] : await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
-  if (!lines.length && !roomOnly) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
+  // Their access can hide the proposal (e.g. outside counsel a signatory invited sees the agreement only).
+  const canSeeProposal = !!who.team || (await prospectAccess(db, l.dealId, who.email)).showProposal;
+  // Documents in the deal room are read on the version's figures: a room-only link's people, or anyone who may see the proposal.
+  const docsOk = !!v.outputs && (roomOnly || canSeeProposal);
+  const needLines = !roomOnly || docsOk;
+  let lines = needLines ? await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community')) : [];
+  if (!lines.length && needLines) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
   // The prospect's pages only: the rep's hidden pages and documents stay on the server.
   const stored = await getProposalCustomization(db, v.id);
   const custom = { ...stored, layout: prospectLayout(stored.layout) };
@@ -52,8 +57,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   }
   // Not emailed to anyone yet: it isn't counting down.
   const left = l.expiryDays != null ? Infinity : daysLeft(l.expiresOn);
-  // Their access can hide the proposal (e.g. outside counsel a signatory invited sees the agreement only).
-  const hideProposal = roomOnly || !v.outputs || (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showProposal);
+  const hideProposal = roomOnly || !v.outputs || !canSeeProposal;
   const scopeStamp = hideProposal ? null : await stampForDraft(db, l.dealId, v.inputs);
   // Scope pages: only the plans (and notes) the proposal's pages show.
   const scopeData = hideProposal ? { plans: [], notes: [] } : await scopePageData(db, v.quoteId, custom.layout, true);
@@ -71,6 +75,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       roomOnly={roomOnly}
       teamOnly={!!who.team && !l.people.length}
       lines={hideProposal ? [] : lines}
+      docFigures={docsOk && v.outputs ? { draft: v.inputs, outputs: v.outputs, lines } : null}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}
       defaults={custom.defaults}
