@@ -1,0 +1,251 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Outside steps audit</title>
+<style>
+:root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD8D0;--bg:#F7F5F1;--blue:#2F62C8;--bluebg:#EEF4FD;--green:#1E7A4C;--greenbg:#E6F4EC;--amber:#8A5A0E;--amberbg:#FBEFD9;--violet:#5B47C2;--violetbg:#EFEAFC;--coral:#B3402A;--coralbg:#FDECE7}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+h1{font-size:20px;margin:0 0 4px} .lede{color:var(--muted);margin:0;line-height:1.5;max-width:920px}
+.lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:30px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.row{display:flex;gap:22px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:#4E5562;line-height:1.55;flex:1;min-width:260px;max-width:420px} .side p{margin:0 0 10px} .side b{color:var(--ink)}
+.btn{height:34px;padding:0 13px;border-radius:9px;border:1px solid #DCD6CC;background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--ink);white-space:nowrap}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)} .btn.off{opacity:.45}
+.btn.hl{box-shadow:0 0 0 2px var(--violet)}
+.pill{font-size:10.5px;font-weight:700;border-radius:6px;padding:2px 7px;white-space:nowrap;display:inline-block}
+.p-turn{background:var(--amberbg);color:var(--amber)} .p-ok{background:var(--greenbg);color:var(--green)} .p-log{background:#ECEEF1;color:#4A5563} .p-new{background:var(--violetbg);color:var(--violet)}
+/* workspace */
+.ws{background:var(--bg);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);width:760px;max-width:100%;overflow:hidden}
+.ws .top{padding:14px 18px;border-bottom:1px solid var(--line);background:#fff}
+.tabs{display:flex;gap:4px;margin-top:10px} .tabs span{padding:6px 10px;border-radius:8px;font-size:12px;color:var(--muted)} .tabs span.on{background:var(--ink);color:#fff;font-weight:600}
+.dochead{padding:14px 18px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.dochead h3{margin:0;font-size:16px}
+.acts{display:flex;gap:6px;flex-wrap:wrap;padding:0 18px 14px}
+.menu{background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.12);width:300px;padding:6px;margin:0 18px 16px}
+.menu div{padding:8px 10px;border-radius:7px;font-size:12.5px} .menu div small{display:block;color:var(--soft);font-size:11px;margin-top:1px} .menu div.hov{background:#F4F2EE}
+/* dialog */
+.dlg{background:#fff;border-radius:14px;box-shadow:0 10px 34px rgba(0,0,0,.18);width:480px;max-width:100%;overflow:hidden}
+.dlg .b{padding:18px 20px}
+.dlg h4{margin:0;font-size:17px} .dlg .s{color:var(--muted);margin:4px 0 12px;font-size:12.5px;line-height:1.45}
+.f{margin-top:11px} .f label{display:block;font-size:10.5px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin-bottom:4px}
+.in{min-height:38px;border:1px solid var(--pale);border-radius:9px;display:flex;align-items:center;padding:0 11px;font-size:13px;background:#fff;gap:8px}
+.in.sel::after{content:"▾";margin-left:auto;color:var(--soft);font-size:11px}
+.in.auto{background:#F7F5F1;color:#4E5562}
+.in .src{margin-left:auto;font-size:10.5px;color:var(--soft)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.dd{border:1px solid var(--pale);border-radius:10px;margin-top:4px;box-shadow:0 8px 24px rgba(0,0,0,.1);overflow:hidden}
+.dd .g{font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--soft);padding:8px 11px 3px;background:#FBFAF7}
+.dd .o{padding:7px 11px;font-size:12.5px;display:flex;gap:8px;align-items:center} .dd .o small{color:var(--soft);margin-left:auto;font-size:11px}
+.dd .o.on{background:var(--bluebg)} .dd .add{border-top:1px solid #F1EEE8;color:var(--blue);font-weight:600}
+.av{width:22px;height:22px;border-radius:99px;background:#E4E0D8;font-size:9.5px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.file{border:1.5px dashed var(--pale);border-radius:10px;padding:10px 12px;font-size:12.5px;color:var(--muted);display:flex;gap:8px;align-items:center}
+.file b{color:var(--ink)}
+.chk{display:flex;gap:9px;align-items:flex-start;background:#FBFAF7;border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin-top:12px;font-size:12.5px;line-height:1.45}
+.chk i{width:16px;height:16px;border-radius:4px;background:var(--ink);color:#fff;font-style:normal;font-size:11px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.foot{display:flex;justify-content:flex-end;gap:8px;padding:12px 20px;border-top:1px solid #F1EEE8;background:#FBFAF7}
+.new{box-shadow:inset 3px 0 0 var(--violet);padding-left:9px;margin-left:-12px}
+/* timeline */
+.tl{background:#fff;border:1px solid var(--line);border-radius:12px;width:620px;max-width:100%;padding:6px 16px}
+.ev{display:flex;gap:10px;padding:11px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px;line-height:1.45} .ev:last-child{border-bottom:0}
+.dot{width:24px;height:24px;border-radius:99px;flex-shrink:0;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:800}
+.ev small{color:var(--soft);display:block}
+.audit{margin-top:7px;background:#FBFAF7;border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:11.5px;color:#4E5562;display:grid;grid-template-columns:auto 1fr;gap:2px 12px}
+.audit b{color:var(--soft);font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff}
+th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid #F1EEE8;background:#FBFAF7}
+td{padding:7px 10px;border-bottom:1px solid #F5F2EC;font-size:12px;vertical-align:top}
+code{font-family:ui-monospace,Menlo,monospace;font-size:11.5px;background:#F4F2EE;border-radius:4px;padding:1px 5px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.phone{width:390px;max-width:100%;background:#fff;border-radius:28px;border:8px solid #1C1F24;overflow:hidden}
+@media (max-width:700px){.wrap{padding:16px}.grid2{grid-template-columns:1fr}.card{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Logging agreement steps that happen by email</h1>
+  <p class="lede">Today a rep can already log a prospect’s redlined Word file that came back by email, but only from the deal’s stage panel, and “From” is free text. This adds four things: the buttons inside the Agreement workspace, a required audit record (date received, who, title, email) on every logged step, logging an acceptance received by email, and those records shown on the agreement timeline. Sample deal: ABC Senior Living.</p>
+
+  <!-- 1 -->
+  <div class="lbl">1 · In the Agreement workspace <span>new “Received by email” menu next to Upload, shown while a document is with the prospect</span></div>
+  <div class="row">
+    <div class="ws">
+      <div class="top"><b>ABC Senior Living</b> · Agreement
+        <div class="tabs"><span>MSA</span><span class="on">Order Form</span><span>BAA</span></div>
+      </div>
+      <div class="dochead"><h3>Order Form</h3><span class="pill p-turn">Prospect Review</span><span style="color:var(--soft);font-size:12px">Teton’s round 2 sent Dec 3</span></div>
+      <div class="acts"><span class="btn">Download round 2</span><span class="btn">Upload Teton’s round</span><span class="btn hl">Received by email ▾</span></div>
+      <div class="menu">
+        <div class="hov">Log their redlines…<small>They sent back a marked-up Word file</small></div>
+        <div>Log their acceptance…<small>They accepted round 2 as it is, by email</small></div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Where:</b> one “Received by email” menu next to Upload on each document. It only appears while that document is with the prospect (Teton’s round has been sent, in the app or marked as sent outside it). The stage panel keeps its buttons; both open the same dialogs.</p>
+      <p><b>Who:</b> anyone with the “log steps done outside the app” permission, same as today.</p>
+      <p><b>Still refused</b> when the prospect has unsent redlines waiting on their side in the app, so two versions can’t compete.</p>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <div class="lbl">2 · Log their redlines <span>purple bar = new required audit fields</span></div>
+  <div class="row">
+    <div class="dlg">
+      <div class="b">
+        <h4>Log the prospect’s redlines</h4>
+        <p class="s">For redlines that came back by email. Their changes show up for Teton Review like any round. Nobody gets an email from the app.</p>
+        <div class="f"><label>Document</label><div class="in sel">Order Form · answering Teton’s round 2</div></div>
+        <div class="f"><label>Their Word file</label><div class="file">📄 <b>ABC Order Form - redlines.docx</b> · 14 tracked changes found</div></div>
+        <div class="new">
+          <div class="f"><label>Date received *</label><div class="in">Dec 6, 2026<span class="src">can’t be in the future</span></div></div>
+          <div class="f"><label>Received from *</label><div class="in sel"><span class="av">DL</span>Dana Lee</div>
+            <div class="dd">
+              <div class="g">Agreement access</div>
+              <div class="o on"><span class="av">DL</span>Dana Lee<small>Signatory</small></div>
+              <div class="o"><span class="av">RP</span>Raj Patel<small>Lead reviewer</small></div>
+              <div class="g">Proposal link</div>
+              <div class="o"><span class="av">MS</span>Maria Santos<small>Viewed Dec 1</small></div>
+              <div class="g">Deal room</div>
+              <div class="o"><span class="av">JK</span>Jamie Kim<small>Invited by Dana</small></div>
+              <div class="o add">+ Someone else…</div>
+            </div>
+          </div>
+          <div class="grid2">
+            <div class="f"><label>Title *</label><div class="in auto">COO<span class="src">from their details</span></div></div>
+            <div class="f"><label>Email *</label><div class="in auto">dana@abcsenior.com<span class="src">auto</span></div></div>
+          </div>
+          <div class="f"><label>The email itself (optional)</label><div class="file">📎 Attach the email as a PDF or .eml, kept as proof</div></div>
+        </div>
+        <div class="f"><label>Note (optional)</label><div class="in" style="color:var(--soft)">e.g. Their counsel’s comments are in the margin</div></div>
+      </div>
+      <div class="foot"><span class="btn">Cancel</span><span class="btn dark">Log redlines</span></div>
+    </div>
+    <div class="side">
+      <p><b>Received from</b> is a menu of everyone the prospect side already has on this deal, grouped by where they came from: agreement access, the proposal link, and the deal room. A person in several groups shows once, under the first group they’re in.</p>
+      <p><b>Title and email fill in</b> from the person picked (the signatory’s title from Deal details, the rest from what they entered when they joined). Both stay editable. When a title is missing it’s required here, and it’s saved back to that person.</p>
+      <p><b>Date received</b> defaults to today and can be set earlier (the date on their email), never later. It’s what the timeline shows, separate from when it was logged.</p>
+      <p><b>Attaching the email</b> is optional but recommended. It’s kept with the record and can be downloaded from the timeline.</p>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <div class="lbl">3 · “+ Someone else…” <span>for a person who isn’t on the deal yet (for example their outside counsel)</span></div>
+  <div class="row">
+    <div class="dlg">
+      <div class="b">
+        <h4>Received from someone else</h4>
+        <p class="s">They’re added to the deal’s people so they can be picked next time.</p>
+        <div class="grid2">
+          <div class="f"><label>First name *</label><div class="in">Alex</div></div>
+          <div class="f"><label>Last name *</label><div class="in">Morgan</div></div>
+        </div>
+        <div class="f"><label>Title *</label><div class="in">Outside counsel</div></div>
+        <div class="f"><label>Email *</label><div class="in">amorgan@lawfirm.example</div></div>
+        <div class="f"><label>Company</label><div class="in auto">ABC Senior Living<span class="src">change if it’s another firm</span></div></div>
+        <div class="chk"><i style="background:#fff;border:1.5px solid var(--pale)"></i><span><b>Also give them agreement access</b> (Comment). Off by default: logging them doesn’t send an email or share anything.</span></div>
+      </div>
+      <div class="foot"><span class="btn">Back</span><span class="btn dark">Use Alex Morgan</span></div>
+    </div>
+    <div class="side">
+      <p><b>Saved as a deal contact</b> (prospect side, with title, email and company), not as an app user. They appear in the “Received from” menu from then on, in an “Added by Teton” group.</p>
+      <p><b>Email is checked</b> for format, and against the deal’s existing people so the same person isn’t added twice. If it matches someone, the dialog switches to that person.</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <div class="lbl">4 · Log their acceptance <span>new: the prospect accepted Teton’s round by email</span></div>
+  <div class="row">
+    <div class="dlg">
+      <div class="b">
+        <h4>Log the prospect’s acceptance</h4>
+        <p class="s">For a prospect who accepted Teton’s round as it is, by email, instead of clicking Accept in the app.</p>
+        <div class="f"><label>Document and round</label><div class="in sel">Order Form · Teton’s round 2 (sent Dec 3)</div></div>
+        <div class="new">
+          <div class="f"><label>Date received *</label><div class="in">Dec 6, 2026</div></div>
+          <div class="f"><label>Accepted by *</label><div class="in sel"><span class="av">DL</span>Dana Lee<span class="src">Signatory</span></div></div>
+          <div class="grid2">
+            <div class="f"><label>Title *</label><div class="in auto">COO</div></div>
+            <div class="f"><label>Email *</label><div class="in auto">dana@abcsenior.com</div></div>
+          </div>
+          <div class="f"><label>Their email *</label><div class="file">📎 <b>Re: Order Form round 2.pdf</b> · attached</div></div>
+          <div class="chk"><i>✓</i><span>I confirm Dana Lee accepted <b>round 2 of the Order Form as it is</b>, with no other changes, in writing on Dec 6, 2026.</span></div>
+        </div>
+      </div>
+      <div class="foot"><span class="btn">Cancel</span><span class="btn dark">Log acceptance</span></div>
+    </div>
+    <div class="side">
+      <p><b>Same result as clicking Accept in the app:</b> the document moves to Teton Review with “Accepted round 2”, and Teton can mark it final. It’s labelled <span class="pill p-log">Logged · by email</span> everywhere it shows, so nobody mistakes it for an in-app click.</p>
+      <p><b>Stricter than redlines:</b> attaching their email and ticking the confirmation are required, because an acceptance moves the document toward final with no file to compare.</p>
+      <p><b>Only the latest sent round</b> can be accepted. If Teton has sent a newer round since, the menu says so and offers that round instead.</p>
+      <p><b>Who can accept:</b> anyone on the prospect side. When the person isn’t a signatory or lead reviewer, a yellow note says “Dana Lee is the signatory; Raj Patel accepted” so Teton can decide if that’s enough.</p>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <div class="lbl">5 · On the agreement timeline <span>Activity panel · each logged step shows its audit record</span></div>
+  <div class="row">
+    <div class="tl">
+      <div class="ev"><div class="dot" style="background:var(--greenbg);color:var(--green)">✓</div><div style="flex:1"><b>Dana Lee</b> (COO) accepted Order Form round 2 <span class="pill p-log">Logged · by email</span><small>Received Dec 6 · logged by Kevin Winn Dec 7, 9:14 AM</small>
+        <div class="audit"><b>From</b><span>Dana Lee · COO · dana@abcsenior.com (Signatory)</span><b>Received</b><span>Dec 6, 2026</span><b>Proof</b><span style="color:var(--blue)">Re: Order Form round 2.pdf ↓</span><b>Confirmed</b><span>“accepted as it is, with no other changes”</span><b>Logged</b><span>Kevin Winn · Dec 7, 2026 9:14 AM CT</span></div></div></div>
+      <div class="ev"><div class="dot" style="background:var(--bluebg);color:var(--blue)">→</div><div style="flex:1"><b>Kevin Winn</b> sent Order Form round 2 to the prospect<small>Dec 3 · in the app</small></div></div>
+      <div class="ev"><div class="dot" style="background:var(--amberbg);color:var(--amber)">✎</div><div style="flex:1"><b>Alex Morgan</b> (Outside counsel) sent Order Form redlines, round 1 <span class="pill p-log">Logged · by email</span><small>Received Nov 28 · logged by Kevin Winn Nov 29 · 14 changes</small></div></div>
+      <div class="ev"><div class="dot" style="background:var(--bluebg);color:var(--blue)">→</div><div style="flex:1"><b>Kevin Winn</b> sent Order Form round 1 <span class="pill p-log">Logged · outside the app</span><small>Sent Nov 20 to Dana Lee · logged Nov 20</small></div></div>
+    </div>
+    <div class="side">
+      <p><b>Ordered by when it happened</b> (the date received), not when it was logged. A step logged late still lands in the right place, and its line shows both dates.</p>
+      <p><b>Click a logged step</b> to open its audit record: who, title, email, where that person came from, the proof file, the confirmation wording and who logged it.</p>
+      <p><b>Prospect side:</b> the prospect sees the same steps on their Agreement tab as “Received by Teton by email on Dec 6”. They don’t see the proof file or Teton’s notes.</p>
+      <p><b>In the signed package:</b> the logged acceptances and redline rounds go in the agreement history PDF exported with the final documents.</p>
+    </div>
+  </div>
+
+  <!-- 6 -->
+  <div class="lbl">6 · Where the records are kept</div>
+  <div class="row">
+    <div class="card" style="flex:1;min-width:320px;max-width:700px">
+      <table>
+        <thead><tr><th>Field (new table <code>agreement_outside_steps</code>)</th><th>What it holds</th></tr></thead>
+        <tbody>
+          <tr><td><code>kind</code></td><td>sent_outside · redlines_received · acceptance_received</td></tr>
+          <tr><td><code>document_id</code>, <code>round_id</code></td><td>The document and the round it logged, or the round accepted</td></tr>
+          <tr><td><code>received_on</code></td><td>Date received (or sent), entered by the rep</td></tr>
+          <tr><td><code>person_id</code>, <code>person_source</code></td><td>The prospect-side person picked, and where they came from (agreement, proposal link, deal room, added by Teton)</td></tr>
+          <tr><td><code>person_name</code>, <code>person_title</code>, <code>person_email</code></td><td>A copy as entered, so the record never changes if the contact is edited later</td></tr>
+          <tr><td><code>proof_file_id</code></td><td>The attached email (PDF or .eml), stored like agreement files</td></tr>
+          <tr><td><code>confirmation</code></td><td>The exact confirmation sentence ticked (acceptances)</td></tr>
+          <tr><td><code>note</code></td><td>Teton’s note (Teton only)</td></tr>
+          <tr><td><code>logged_by</code>, <code>logged_at</code></td><td>Who logged it and when (server time)</td></tr>
+          <tr><td><code>event_id</code></td><td>The timeline entry it adds</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="side">
+      <p><b>Write-once.</b> A record can’t be edited or deleted. A mistake is fixed with a correction (“Corrects the entry of Dec 7”), and both stay on the timeline. Removing a logged round, which is allowed today before Teton responds, keeps its record marked “withdrawn”.</p>
+      <p><b>People added by Teton</b> go into a <code>deal_contacts</code> table (deal, name, title, email, company, added by) that the “Received from” menu reads together with agreement access, proposal-link viewers and deal-room viewers.</p>
+      <p><b>Existing logged steps</b> (logged before this change) keep showing, with “Received from” as their free text and no audit record.</p>
+    </div>
+  </div>
+
+  <!-- 7 phone -->
+  <div class="lbl">7 · Phone <span>the dialog becomes a full-height sheet</span></div>
+  <div class="phone">
+    <div class="dlg" style="border-radius:0;box-shadow:none;width:100%">
+      <div class="b">
+        <h4>Log the prospect’s acceptance</h4>
+        <p class="s">Order Form · Teton’s round 2</p>
+        <div class="f"><label>Date received *</label><div class="in">Dec 6, 2026</div></div>
+        <div class="f"><label>Accepted by *</label><div class="in sel"><span class="av">DL</span>Dana Lee</div></div>
+        <div class="f"><label>Title *</label><div class="in auto">COO</div></div>
+        <div class="f"><label>Email *</label><div class="in auto">dana@abcsenior.com</div></div>
+        <div class="f"><label>Their email *</label><div class="file">📎 Attach PDF or .eml</div></div>
+        <div class="chk"><i>✓</i><span>I confirm Dana Lee accepted round 2 as it is, in writing on Dec 6, 2026.</span></div>
+      </div>
+      <div class="foot"><span class="btn" style="flex:1;justify-content:center">Cancel</span><span class="btn dark" style="flex:1;justify-content:center">Log acceptance</span></div>
+    </div>
+  </div>
+</div>
+</body>
+</html>
