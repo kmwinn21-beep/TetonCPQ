@@ -116,6 +116,22 @@ export function applyTemplate(current: { edits: TextEdits; layout: ProposalLayou
 }
 
 /**
+ * A new document's pages and wording from a template: the template applied to a copy of the proposal (its table and
+ * view settings, none of its documents), with the template's own documents and hidden pages left out.
+ */
+export function templateDoc(proposal: { edits: TextEdits; layout: ProposalLayout }, tpl: TemplateContent, ref: { id: number; name: string }): { edits: TextEdits; layout: ProposalLayout } {
+  const base = structuredClone(proposal.layout);
+  delete base.bcDocs;
+  const { bcDocs: _docs, ...layout } = tpl.layout;
+  void _docs;
+  const out = applyTemplate({ edits: proposal.edits, layout: base }, { edits: tpl.edits, layout }, 'all', ref);
+  delete out.layout.bcDocs;
+  delete out.layout.bcHiddenPages;
+  delete out.layout.bcTemplate;
+  return out;
+}
+
+/**
  * The standard business case: template and business-case layout changes removed (the standard format's own layout
  * and wording kept), with every field the page expects present.
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LAYOUT, sanitizeLayout, type ProposalLayout } from './layout';
 import { addDoc, canHide, copyPage, createDoc, dropPage, prospectLayout, removeDoc, setShown } from './docs';
-import { applyTemplate, dealVars, standardBusinessCase, templateFrom } from './templates';
+import { applyTemplate, dealVars, standardBusinessCase, templateDoc, templateFrom } from './templates';
 
 const base = (extra: Partial<ProposalLayout> = {}): ProposalLayout => ({ ...structuredClone(DEFAULT_LAYOUT), bcPages: ['cover', 'execsum', 'roi', 'bcpage-x', 'terms'], bcCustom: { 'bcpage-x': { title: 'Clinical', html: '<p>x</p>' } }, bcGaps: { roi: { a: 8 } }, bcChart: 'stacked', ...extra });
 
@@ -74,5 +74,23 @@ describe('documents', () => {
     expect(applied.layout.bcDocs?.[1].id).not.toBe('doc-abcd1');
     expect(standardBusinessCase(applied).layout.bcDocs).toHaveLength(2);
     expect(removeDoc(applied.layout, 'doc-mine1').bcDocs?.map((d) => d.name)).toEqual(['ROI']);
+  });
+
+  it('starts a document from a saved template: its pages and wording, not its documents or hidden pages', () => {
+    const inner = createDoc({ edits: {}, layout: base() }, { name: 'Inner', type: 'other', start: 'blank', id: 'doc-inner1' });
+    const tpl = { edits: { 'bc.roi.lede': 'For {customer}' }, layout: { bcPages: ['cover', 'roi', 'bcpage-t'], bcCustom: { 'bcpage-t': { title: 'Why now', html: '' } }, bcHiddenPages: ['roi'], bcDocs: [inner] } as Partial<ProposalLayout> };
+    const proposal = { edits: { 'bc.roi.lede': 'Mine', 'cover.t': 'std' }, layout: addDoc(base({ bcHiddenPages: ['terms'] }), inner) };
+    const content = templateDoc(proposal, tpl, { id: 3, name: 'CFO' });
+    const doc = createDoc(proposal, { name: 'CFO pack', type: 'bc', start: 'template', content, id: 'doc-tpl01' });
+    expect(doc.layout.bcPages).toEqual(['cover', 'roi', 'bcpage-t']);
+    expect(Object.keys(doc.layout.bcCustom ?? {})).toEqual(['bcpage-t']);
+    expect(doc.layout.bcDocs).toBeUndefined();
+    expect(doc.layout.bcHiddenPages).toBeUndefined();
+    expect(doc.layout.bcTemplate).toBeUndefined();
+    expect(doc.edits).toEqual({ 'bc.roi.lede': 'For {customer}', 'cover.t': 'std' });
+    // The proposal itself is untouched.
+    expect(proposal.layout.bcPages).toEqual(['cover', 'execsum', 'roi', 'bcpage-x', 'terms']);
+    const saved = sanitizeLayout(JSON.parse(JSON.stringify(addDoc(proposal.layout, doc))), (h) => h);
+    expect(saved.bcDocs?.map((d) => d.id)).toEqual(['doc-inner1', 'doc-tpl01']);
   });
 });
