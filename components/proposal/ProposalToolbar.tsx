@@ -7,6 +7,7 @@
  */
 import { QuestionsButton } from './QuestionsPanel';
 import { ShareButton } from '@/components/share/ShareDialog';
+import { useDocs } from './Documents';
 import type { OnePagerInfo } from '@/lib/proposal/onePager';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -87,7 +88,7 @@ function useFitRow() {
   return ref;
 }
 
-export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null, mix = null, options = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null; /** The deal's product mix and the mixes it may show (Products shown). */ mix?: MixSummary | null; /** The deal and price book, for Compare options / Options. */ options?: { draft: QuoteDraft; book: PriceBook } | null }) {
+export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo, sentAt, sentBy, history, pendingChanges = 0, newerVersions = 0, banner, bothPricing = false, ecallOnly = false, onePagers = null, mix = null, options = null, below = null }: { versionId: number; quoteId: number; versionNo: number; status: string; sentTo: string | null; sentAt: string | null; sentBy: string | null; history: SentRecord[]; pendingChanges?: number; newerVersions?: number; /** Shown under the toolbar, inside its sticky area (the unsaved-changes bar). */ banner?: React.ReactNode; /** Both pricing options shown (for the Removed list). */ bothPricing?: boolean; /** An E-Call-only deal (for the Removed list). */ ecallOnly?: boolean; /** The one pagers that can be added (for the Removed list). */ onePagers?: OnePagerInfo | null; /** The deal's product mix and the mixes it may show (Products shown). */ mix?: MixSummary | null; /** The deal and price book, for Compare options / Options. */ options?: { draft: QuoteDraft; book: PriceBook } | null; /** At the bottom of the black bar (the document tabs). */ below?: React.ReactNode }) {
   const router = useRouter();
   const fitRow = useFitRow();
   const [open, setOpen] = useState(false);
@@ -111,6 +112,9 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const text = useProposalText();
+  // A document open in its tab: PDF makes that document; templates and Reset are the Proposal's.
+  const docs = useDocs();
+  const openDoc = docs?.open ?? null;
   const whatIf = useWhatIf();
   const locked = !!whatIf?.dirty;
   const lockedWhy = 'Save or discard the input changes first, so what you print or send matches a saved version';
@@ -127,7 +131,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
         text.saveNow();
         for (let i = 0; i < 40 && (textState.current as string) !== 'saved'; i++) await new Promise((r) => setTimeout(r, 100));
       }
-      const res = await fetch(`/api/proposals/${versionId}/pdf`, { cache: 'no-store' });
+      const res = await fetch(`/api/proposals/${versionId}/pdf${openDoc ? `?doc=${encodeURIComponent(openDoc)}` : ''}`, { cache: 'no-store' });
       if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Couldn’t make the PDF');
       const blob = await res.blob();
       const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '');
@@ -177,6 +181,10 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
   const editCount = Object.keys(text.edits).length + layoutChanges(text.layout);
 
   async function record() {
+    if (openDoc) {
+      setError('Switch to the Proposal tab to record it as sent: documents aren’t shared.');
+      return;
+    }
     if (text.state !== 'saved') {
       setError('Wait for the wording changes to finish saving, then record it.');
       return;
@@ -214,7 +222,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
           {/* Desktop: the changes and save state share this line (on smaller screens they're under the buttons). */}
           {text.editable && (
             <div className="hidden lg:flex flex-1 min-w-0 items-center gap-3 text-[11.5px] text-sidebar-font/70 whitespace-nowrap">
-              {editCount > 0 && (
+              {editCount > 0 && !openDoc && (
                 <span>
                   {editCount} {editCount === 1 ? 'change' : 'changes'} to this proposal ·{' '}
                   <button type="button" className="underline hover:text-sidebar-font" onClick={() => window.confirm('Put this proposal back to the standard wording and layout? Added sections will be deleted.') && text.resetAll()}>
@@ -252,7 +260,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
               {/* Back to the deal: its inputs, or the results of this version. */}
               <Link href={`/quotes/${quoteId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Inputs</Link>
               <Link href={`/quotes/${quoteId}/results?v=${versionId}`} className="px-3 py-2 rounded-lg text-sm font-medium border border-white/30 hover:bg-white/10">Results</Link>
-              {text.editable && <TemplateMenu />}
+              {text.editable && !openDoc && <TemplateMenu />}
               {text.editable && mix && <ProductsShown mix={mix} />}
               {text.editable && options && <ProposalOptions draft={options.draft} book={options.book} />}
               <RemovedSheetButton bothPricing={bothPricing} ecallOnly={ecallOnly} onePagers={onePagers} />
@@ -289,7 +297,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
           {/* Touch screens have no hover: a shorter hint, and the move / remove controls are always shown there. */}
           <span className="sm:hidden">Tap text to reword it, or a figure to change its inputs.</span>
           <span className="hidden sm:inline">Click text to reword it · click a figure to see and change its inputs · hover a page to move or remove it · hover between pages to add one.</span>
-          {editCount > 0 && (
+          {editCount > 0 && !openDoc && (
             <span>
               {editCount} {editCount === 1 ? 'change' : 'changes'} to this proposal ·{' '}
               <button type="button" className="underline hover:text-sidebar-font" onClick={() => window.confirm('Put this proposal back to the standard wording and layout? Added sections will be deleted.') && text.resetAll()}>
@@ -329,6 +337,7 @@ export function ProposalToolbar({ versionId, quoteId, versionNo, status, sentTo,
           </p>
         )}
       </div>
+      {below}
     </div>
     {banner}
     </div>

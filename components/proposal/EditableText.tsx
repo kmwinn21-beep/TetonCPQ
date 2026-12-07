@@ -16,7 +16,7 @@ import { useTouchText, type TouchText } from './touchText';
 import { pageNameOf, type ProposalDefaults } from '@/lib/proposal/defaults';
 import { bcPageTitle } from '@/lib/proposal/bcPages';
 
-type SaveState = 'saved' | 'saving' | 'error';
+export type SaveState = 'saved' | 'saving' | 'error';
 
 interface Ctx {
   editable: boolean;
@@ -106,9 +106,15 @@ export function ProposalTextProvider({
   editable = true,
   saveUrl,
   defaults = null,
+  persist,
   children,
 }: {
   versionId: number;
+  /**
+   * Instead of saving to the server: hand each change to `put` (a document's wording and pages, kept in the
+   * proposal's layout), whose provider saves it; its save state shows here.
+   */
+  persist?: { put: (next: { edits: TextEdits; layout: ProposalLayout }) => void; state: SaveState; error: string | null; saveNow: () => void };
   /** Where the wording and layout save (PUT { edits, layout }); a version's proposal by default. */
   saveUrl?: string;
   initial: TextEdits;
@@ -148,11 +154,12 @@ export function ProposalTextProvider({
     (next: Saved, delay = 600) => {
       latest.current = next;
       setDoc(next);
+      if (persist) return persist.put(next);
       setState('saving');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(next), delay);
     },
-    [save],
+    [save, persist],
   );
 
   const set = useCallback(
@@ -186,8 +193,8 @@ export function ProposalTextProvider({
   }, [state]);
 
   const value = useMemo(
-    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults }),
-    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults],
+    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow: persist?.saveNow ?? saveNow, replace, state: persist?.state ?? state, error: persist ? persist.error : error, versionId, defaults }),
+    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults, persist],
   );
   return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
 }

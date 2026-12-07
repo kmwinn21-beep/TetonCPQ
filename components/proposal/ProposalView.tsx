@@ -18,6 +18,7 @@ import { ProposalToolbar, type SentRecord } from './ProposalToolbar';
 import { RemovedPanel } from './ProposalSections';
 import { WhatIfWorkspace } from './WhatIf';
 import { CommentsProvider } from './Comments';
+import { DocFrame, DocsProvider, DocTabs, OpenDocStrip } from './Documents';
 
 export function ProposalView(p: {
   versionId: number;
@@ -55,7 +56,11 @@ export function ProposalView(p: {
     >
       {(data, banner) => (
         <CommentsProvider versionId={p.versionId} versionNo={p.versionNo} quoteId={p.quoteId}>
+          {/* The Proposal, or the rep's document open in its tab (its own pages and wording). */}
+          <DocsProvider>
+          <DocFrame>
           <ProposalToolbar
+            below={<DocTabs />}
             versionId={p.versionId}
             quoteId={p.quoteId}
             versionNo={p.versionNo}
@@ -73,6 +78,7 @@ export function ProposalView(p: {
             mix={{ own: mixOf(data.draft), views: viewsOf(data.draft) }}
             options={{ draft: data.draft, book }}
           />
+          <OpenDocStrip />
           <div className="proposal-doc relative max-w-[8.5in] mx-auto">
             {/* Removed sections and figures, to add back: beside the page on wide screens, above it otherwise. */}
             <div className="no-print hidden sm:block px-4 pt-4 2xl:p-0 2xl:absolute 2xl:right-full 2xl:top-6 2xl:mr-6 2xl:w-56 2xl:h-full">
@@ -82,6 +88,8 @@ export function ProposalView(p: {
             </div>
             <DocumentInFormat draft={data.draft} outputs={data.outputs} lines={data.lines} versionNo={p.versionNo} savedAt={p.savedAt} />
           </div>
+          </DocFrame>
+          </DocsProvider>
         </CommentsProvider>
       )}
     </WhatIfWorkspace>

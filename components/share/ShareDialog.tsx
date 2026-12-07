@@ -10,6 +10,9 @@ import { PersonAccess, usePeopleAccess } from './PersonAccess';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
+import { useDocs } from '@/components/proposal/Documents';
+import { usePageTitle } from '@/components/proposal/EditableText';
+import { canHide, hiddenOf, setShown } from '@/lib/proposal/docs';
 import { SegGroup } from '@/components/form/SegGroup';
 import { EmailPreview, type EmailPart } from './EmailPreview';
 import { ResourcesSection } from '@/components/resources/ResourcesSection';
@@ -42,6 +45,58 @@ const guessFirst = (email: string) => {
 interface Person {
   email: string;
   name: string;
+}
+
+/** The Proposal's pages with a tick each: unticked pages stay with the rep (the prospect's view and PDF leave them out). */
+function SharePages({ disabled }: { disabled: boolean }) {
+  const d = useDocs();
+  const titleOf = usePageTitle();
+  const [all, setAll] = useState(false);
+  if (!d) return null;
+  const l = d.proposal.layout;
+  const pages = d.proposalPages;
+  const hidden = hiddenOf(l);
+  const shown = pages.filter((p) => !hidden.has(p)).length;
+  const name = (id: string) => l.bcCustom?.[id]?.header?.eyebrow?.trim() || l.bcCustom?.[id]?.title?.trim() || (id.startsWith('bcpage-') ? 'Added page' : titleOf(id));
+  const list = all || pages.length <= 7 ? pages : pages.slice(0, 6);
+  return (
+    <div className="mb-3">
+      <div className="flex items-center gap-2 mb-1.5 mt-1">
+        <b className="text-[13px]">Proposal pages</b>
+        <span className="rounded-full bg-[#E3F4EA] px-2 text-[11px] font-bold text-[#23804B]">{shown} of {pages.length} shown</span>
+        {hidden.size > 0 && !disabled && (
+          <button type="button" className="ml-auto text-[12px] font-semibold text-[#1F5FB5] hover:underline" onClick={() => d.setProposal((x) => ({ ...x, bcHiddenPages: undefined }))}>
+            Show all
+          </button>
+        )}
+      </div>
+      <ul className="rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
+        {list.map((p) => {
+          const on = !hidden.has(p);
+          const locked = disabled || !canHide(l, p);
+          return (
+            <li key={p}>
+              <label className={`flex items-center gap-2.5 px-3 min-h-[40px] text-[13px] ${locked ? '' : 'cursor-pointer'}`} title={p === 'cover' ? 'The cover is always shown' : undefined}>
+                <input type="checkbox" className="h-4 w-4 accent-[#3F8CEA]" checked={on} disabled={locked} onChange={() => d.setProposal((x) => setShown(x, p, !on))} />
+                <span className={on ? '' : 'text-teton-ui-gray'}>
+                  {name(p)}
+                  {!on && <small className="block text-[11px]">Hidden from prospect</small>}
+                </span>
+              </label>
+            </li>
+          );
+        })}
+        {list.length < pages.length && (
+          <li>
+            <button type="button" className="w-full min-h-[36px] text-[12.5px] text-teton-ui-gray hover:text-teton-ink" onClick={() => setAll(true)}>
+              + {pages.length - list.length} more
+            </button>
+          </li>
+        )}
+      </ul>
+      <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">Unticked pages stay in your Proposal; the prospect’s Proposal tab and PDF leave them out. Your documents are never shared.</p>
+    </div>
+  );
 }
 
 export function ShareButton({ quoteId, versionId, versionNo, className }: { quoteId: number; versionId: number; versionNo: number; className: string }) {
@@ -370,6 +425,12 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose }: { quoteI
                 );
               })}
             </SegGroup>
+            {/* The Proposal's pages, each ticked to show it to the prospect (this version's proposal only). */}
+            {versionId && (!link || useThisVersion || link.content === 'room' || link.versionId === versionId) && (
+              <Collapse open={content === 'both'}>
+                <SharePages disabled={!canEdit} />
+              </Collapse>
+            )}
             <Collapse open={content === 'room'}>
               <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
                 They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, switch to Proposal + deal room: same link, same people.

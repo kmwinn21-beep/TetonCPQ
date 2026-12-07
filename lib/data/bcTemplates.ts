@@ -44,7 +44,7 @@ function cleanContent(input: { edits?: unknown; layout?: unknown }): TemplateCon
   const edits = Object.fromEntries(Object.entries(sanitizeEdits(input.edits ?? {})).filter(([k]) => k.startsWith('bc.')));
   const full = sanitizeLayout({ ...structuredClone(DEFAULT_LAYOUT), ...((input.layout as object) ?? {}) }, cleanRichText) as unknown as Record<string, unknown>;
   const layout: Record<string, unknown> = {};
-  for (const k of TEMPLATE_LAYOUT_KEYS) {
+  for (const k of [...TEMPLATE_LAYOUT_KEYS, 'bcDocs'] as const) {
     const v = full[k];
     if (v === undefined || v === null || (Array.isArray(v) && !v.length) || (typeof v === 'object' && !Array.isArray(v) && !Object.keys(v as object).length)) continue;
     layout[k] = v;
