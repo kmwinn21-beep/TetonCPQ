@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Deal rooms — duplicate and templates (mock v1)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --line:#E3DED4; --paper:#FAF8F4; --blue:#3F8CEA; --green:#2F9E6B; --soft:#F6F3EE; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#E9E5DE; font-size:13px; }
+  .frame { width:1440px; margin:0 auto 40px; background:var(--paper); position:relative; overflow:hidden; }
+  .label { width:1440px; margin:30px auto 10px; font-weight:800; font-size:14px; color:#5A616C; letter-spacing:.3px; }
+  .label span { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:#8A919C; margin:0; }
+  .bar { height:64px; background:#14181F; color:#fff; display:flex; align-items:center; gap:12px; padding:0 22px; }
+  .bar .t b { display:block; font-size:15px; } .bar .t small { color:#B9BFC8; font-size:12px; }
+  .bar .sp { flex:1; }
+  .dbtn { height:36px; padding:0 14px; border-radius:9px; border:1px solid #3A414C; background:transparent; color:#fff; font:inherit; font-weight:600; display:inline-flex; align-items:center; gap:6px; }
+  .dbtn.w { background:#fff; color:var(--ink); border-color:#fff; }
+  .btn { height:38px; padding:0 16px; border-radius:10px; border:1px solid #D5D9DE; background:#fff; font:inherit; font-weight:600; color:var(--ink); }
+  .btn.p { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .btn.blue { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .muted { color:var(--gray); }
+  h1 { font-size:26px; letter-spacing:-.4px; margin:6px 0 4px; } h2 { font-size:19px; margin:0; letter-spacing:-.2px; } h3 { margin:0; font-size:14.5px; }
+  /* chooser */
+  .chooser { padding:44px 0 56px; text-align:center; }
+  .opts { display:grid; grid-template-columns:repeat(3, 300px); gap:16px; justify-content:center; margin-top:26px; }
+  .opt { text-align:left; background:#fff; border:1px solid var(--line); border-radius:16px; padding:18px; position:relative; }
+  .opt.on { box-shadow:0 0 0 2px var(--blue); border-color:transparent; }
+  .opt .ic { width:38px; height:38px; border-radius:10px; display:grid; place-items:center; font-size:18px; background:var(--soft); margin-bottom:12px; }
+  .opt p { margin:6px 0 0; color:var(--gray); line-height:1.45; }
+  .rec { position:absolute; top:14px; right:14px; font-size:10.5px; font-weight:700; color:var(--green); background:#E6F4EC; border-radius:99px; padding:3px 8px; }
+  .gallery { width:940px; margin:26px auto 0; text-align:left; }
+  .tpls { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-top:10px; }
+  .tpl { background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  .tpl.on { box-shadow:0 0 0 2px var(--blue); border-color:transparent; }
+  .thumb { background:#F1EEE8; padding:12px; display:flex; gap:8px; height:118px; }
+  .thumb .col { width:42%; display:flex; flex-direction:column; gap:5px; }
+  .mini { background:#fff; border-radius:6px; height:20px; display:flex; align-items:center; gap:5px; padding:0 6px; font-size:9px; color:#5A616C; white-space:nowrap; overflow:hidden; }
+  .mini i { width:10px; height:10px; border-radius:3px; flex:none; }
+  .thumb .pg { flex:1; background:#fff; border-radius:6px; padding:8px; }
+  .thumb .pg span { display:block; height:5px; border-radius:3px; background:#ECE8DF; margin-top:5px; }
+  .tpl .b { padding:12px 14px 14px; }
+  .tpl .b p { margin:4px 0 8px; color:var(--gray); line-height:1.4; }
+  .chips { display:flex; flex-wrap:wrap; gap:5px; }
+  .chip { font-size:11px; border-radius:99px; padding:3px 8px; background:var(--soft); color:#4A515C; font-weight:600; }
+  .chip.slot { background:#EAF2FD; color:#2563B8; }
+  .foot { display:flex; justify-content:center; gap:10px; margin-top:26px; }
+  /* modal */
+  .dim { position:absolute; inset:64px 0 0 0; background:rgba(20,24,31,.38); }
+  .modal { position:absolute; left:50%; top:96px; transform:translateX(-50%); background:#fff; border-radius:18px; box-shadow:0 30px 80px rgba(0,0,0,.25); overflow:hidden; }
+  .mh { padding:18px 22px 14px; border-bottom:1px solid #EEEAE3; display:flex; align-items:flex-start; gap:12px; }
+  .mh .x { margin-left:auto; color:#8A919C; font-size:18px; }
+  .mf { padding:14px 22px; border-top:1px solid #EEEAE3; display:flex; align-items:center; gap:10px; background:#FCFBF9; }
+  .mf .sp { flex:1; }
+  .search { height:38px; border:1px solid #D5D9DE; border-radius:10px; display:flex; align-items:center; padding:0 12px; color:#8A919C; gap:8px; }
+  .deal { display:flex; align-items:center; gap:10px; padding:10px 12px; border-radius:10px; }
+  .deal.on { background:#EAF2FD; box-shadow:inset 3px 0 0 var(--blue); }
+  .deal .av { width:30px; height:30px; border-radius:8px; background:#E8E4DC; display:grid; place-items:center; font-weight:700; font-size:11px; color:#5A616C; flex:none; }
+  .deal small { display:block; color:var(--gray); font-size:11.5px; margin-top:2px; }
+  .deal .r { margin-left:auto; text-align:right; font-size:11.5px; color:var(--gray); }
+  .stage { display:inline-block; font-size:10.5px; font-weight:700; border-radius:99px; padding:2px 7px; background:#E6F4EC; color:var(--green); }
+  .card { background:#fff; border:1px solid var(--line); border-radius:10px; padding:8px 10px; display:flex; gap:8px; align-items:center; font-size:12px; margin-top:6px; }
+  .card i { width:24px; height:24px; border-radius:7px; display:grid; place-items:center; font-style:normal; flex:none; font-size:12px; }
+  .card small { display:block; color:var(--gray); font-size:11px; }
+  .card .tag { margin-left:auto; font-size:10.5px; font-weight:700; border-radius:99px; padding:2px 7px; white-space:nowrap; }
+  .tag.y { background:#E6F4EC; color:var(--green); } .tag.n { background:#F3F1EC; color:#8A919C; } .tag.s { background:#EAF2FD; color:#2563B8; }
+  .card.off { opacity:.55; }
+  .chk { display:flex; gap:10px; align-items:flex-start; padding:9px 0; border-bottom:1px solid #F1EEE8; }
+  .chk:last-child { border:0; }
+  .box { width:18px; height:18px; border-radius:5px; border:1.5px solid #C9CDD3; flex:none; margin-top:1px; display:grid; place-items:center; font-size:11px; color:#fff; }
+  .box.on { background:var(--blue); border-color:var(--blue); }
+  .chk small { display:block; color:var(--gray); margin-top:2px; line-height:1.4; }
+  .sw { width:34px; height:20px; border-radius:99px; background:#D5D9DE; position:relative; flex:none; margin-left:auto; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; transition:transform .2s; }
+  .sw.on { background:var(--green); } .sw.on::after { transform:translateX(14px); }
+  .info { background:#F6F9FE; border:1px solid #D8E6FA; color:#2D4F7C; border-radius:10px; padding:10px 12px; line-height:1.45; font-size:12.5px; }
+  .field { margin-top:12px; } .field label { display:block; font-weight:700; font-size:12px; margin-bottom:5px; }
+  .input { border:1px solid #D5D9DE; border-radius:10px; padding:9px 12px; background:#fff; }
+  .seg { display:inline-flex; background:#F1EEE8; border-radius:10px; padding:3px; gap:2px; }
+  .seg span { padding:6px 14px; border-radius:8px; font-weight:600; color:var(--gray); } .seg span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .menu { position:absolute; background:#fff; border-radius:12px; box-shadow:0 16px 40px rgba(0,0,0,.2); padding:6px; width:250px; }
+  .menu div { padding:9px 10px; border-radius:8px; display:flex; gap:9px; align-items:center; }
+  .menu div.on { background:#F1EEE8; font-weight:600; }
+  .menu hr { border:0; border-top:1px solid #EEEAE3; margin:4px 0; }
+  /* side list in editor */
+  .ed { display:flex; height:calc(100% - 64px); }
+  .side { width:300px; border-right:1px solid var(--line); background:#F6F3EE; padding:16px 14px; }
+  /* templates page */
+  .app { display:flex; }
+  .nav { width:64px; background:#14181F; min-height:760px; }
+  .tabs { display:inline-flex; gap:4px; background:#F1EEE8; border-radius:12px; padding:4px; }
+  .tabs span { padding:8px 14px; border-radius:9px; font-weight:600; color:var(--gray); }
+  .tabs span.on { background:var(--ink); color:#fff; }
+  table { width:100%; border-collapse:collapse; background:#fff; border:1px solid var(--line); border-radius:14px; overflow:hidden; }
+  th { text-align:left; font-size:10.5px; letter-spacing:1.4px; text-transform:uppercase; color:#8A919C; padding:11px 14px; border-bottom:1px solid #EEEAE3; background:#FCFBF9; }
+  td { padding:13px 14px; border-bottom:1px solid #F1EEE8; vertical-align:middle; }
+  tr:last-child td { border:0; }
+  .who { display:inline-flex; align-items:center; gap:6px; }
+  .who i { width:22px; height:22px; border-radius:50%; background:#DCE6F2; display:grid; place-items:center; font-style:normal; font-size:9.5px; font-weight:700; color:#2D4F7C; }
+  .banner { background:#EAF2FD; color:#24496F; padding:10px 22px; display:flex; align-items:center; gap:10px; font-size:13px; border-bottom:1px solid #D8E6FA; }
+  .note { position:absolute; right:18px; bottom:18px; width:330px; background:#14181F; color:#E9ECF0; font-size:12px; line-height:1.5; padding:12px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); z-index:5; }
+  .note b { color:#fff; }
+  /* phone */
+  .phone { width:390px; margin:0 auto 40px; background:var(--paper); border-radius:28px; overflow:hidden; border:8px solid #14181F; }
+  .phone .bar { height:58px; padding:0 14px; }
+  .phone .opt { margin:10px 14px 0; padding:14px; display:flex; gap:12px; align-items:flex-start; }
+  .phone .opt .ic { margin:0; flex:none; }
+</style>
+</head>
+<body>
+
+<!-- A: the starting choice -->
+<p class="label"><span>A</span>A new deal's room opens on a starting choice (Share → Deal room, or Deal room settings)</p>
+<div class="frame" id="a" style="height:900px">
+  <div class="bar"><div class="t"><b>Deal room</b><small>Cedar Ridge Senior Living · not shared yet</small></div><div class="sp"></div><button class="dbtn w">Close</button></div>
+  <div class="chooser">
+    <p class="eyebrow">New deal room</p>
+    <h1>How do you want to start?</h1>
+    <p class="muted" style="margin:0">You can change everything afterwards. Nothing is shared until you send the link.</p>
+    <div class="opts">
+      <div class="opt on"><span class="rec">Most used</span><div class="ic">🧩</div><h3>Use a template</h3><p>Your team's ready-made rooms: sections, cards, pages and the Your Team page.</p></div>
+      <div class="opt"><div class="ic">⧉</div><h3>Copy another deal's room</h3><p>Start from a room you've already built. Its prospect activity and comments stay behind.</p></div>
+      <div class="opt"><div class="ic">＋</div><h3>Start blank</h3><p>The four standard sections and the Your Team page, nothing else.</p></div>
+    </div>
+    <div class="gallery">
+      <div style="display:flex;align-items:flex-end;gap:10px"><div><p class="eyebrow">Templates</p><p class="muted" style="margin:3px 0 0">Shared with the team, plus your own.</p></div><div style="flex:1"></div><div class="search" style="width:240px">⌕ Search templates</div></div>
+      <div class="tpls">
+        <div class="tpl on">
+          <div class="thumb"><div class="col"><div class="mini"><i style="background:#FCE7D9"></i>Your Team</div><div class="mini"><i style="background:#E6F4EC"></i>ROI analysis</div><div class="mini"><i style="background:#E5EEFB"></i>Maple Grove story</div><div class="mini"><i style="background:#F3E8FB"></i>Install walkthrough</div></div><div class="pg"><span style="width:60%"></span><span></span><span style="width:80%"></span><span style="width:70%"></span></div></div>
+          <div class="b"><h3>Assisted living · first proposal</h3><p>For a first look: the numbers, one case study, how install works.</p>
+            <div class="chips"><span class="chip">4 sections</span><span class="chip">7 cards</span><span class="chip slot">1 document slot</span><span class="chip">Used 23×</span></div></div>
+        </div>
+        <div class="tpl">
+          <div class="thumb"><div class="col"><div class="mini"><i style="background:#FCE7D9"></i>Your Team</div><div class="mini"><i style="background:#E6F4EC"></i>Business case</div><div class="mini"><i style="background:#E6F4EC"></i>Pilot one pager</div><div class="mini"><i style="background:#FFF3D6"></i>Floor plans</div></div><div class="pg"><span style="width:50%"></span><span></span><span style="width:75%"></span></div></div>
+          <div class="b"><h3>Multi-community operator</h3><p>Pilot first, then rollout. Floor plans and a rollout timeline.</p>
+            <div class="chips"><span class="chip">5 sections</span><span class="chip">11 cards</span><span class="chip slot">2 document slots</span><span class="chip">Used 9×</span></div></div>
+        </div>
+        <div class="tpl">
+          <div class="thumb"><div class="col"><div class="mini"><i style="background:#FCE7D9"></i>Your Team</div><div class="mini"><i style="background:#E5EEFB"></i>E-Call overview</div><div class="mini"><i style="background:#F3E8FB"></i>Demo recording</div></div><div class="pg"><span style="width:55%"></span><span></span><span style="width:65%"></span></div></div>
+          <div class="b"><h3>E-Call only <span class="chip" style="margin-left:4px">Mine</span></h3><p>Short room for E-Call deals: overview, demo, pricing.</p>
+            <div class="chips"><span class="chip">3 sections</span><span class="chip">5 cards</span><span class="chip">Used 4×</span></div></div>
+        </div>
+      </div>
+    </div>
+    <div class="foot"><button class="btn">Preview template</button><button class="btn blue">Use “Assisted living · first proposal”</button></div>
+  </div>
+  <div class="note"><b>One starting screen.</b> It appears whenever a deal's room is still empty. Picking a template card and clicking Use builds the room at once, then opens the editor with a short “Built from a template: check these 2 things” list (see C).</div>
+</div>
+
+<!-- B: copy another deal's room -->
+<p class="label"><span>B</span>Copy another deal's room: pick a deal, see its room, choose what comes along</p>
+<div class="frame" id="b" style="height:900px">
+  <div class="bar"><div class="t"><b>Deal room</b><small>Cedar Ridge Senior Living · not shared yet</small></div><div class="sp"></div><button class="dbtn w">Close</button></div>
+  <div class="dim"></div>
+  <div class="modal" style="width:1080px">
+    <div class="mh"><div><p class="eyebrow">Copy a deal room</p><h2>Start from another deal's room</h2></div><span class="x">✕</span></div>
+    <div style="display:grid;grid-template-columns:330px 1fr 320px;height:620px">
+      <div style="border-right:1px solid #EEEAE3;padding:14px">
+        <div class="search">⌕ Search deals</div>
+        <div class="seg" style="margin:10px 0 6px"><span class="on">Mine</span><span>Everyone's</span></div>
+        <div class="deal on"><span class="av">MG</span><div><b>Maple Grove Senior Living</b><small>Dana Lee · 8 cards</small></div><div class="r"><span class="stage">Signed</span><br />Opened 41×</div></div>
+        <div class="deal"><span class="av">RB</span><div><b>Riverbend Communities</b><small>You · 6 cards</small></div><div class="r">Prospect Review<br />Opened 12×</div></div>
+        <div class="deal"><span class="av">AS</span><div><b>ABC Senior Living</b><small>You · 5 cards</small></div><div class="r">Teton Review<br />Opened 3×</div></div>
+        <div class="deal"><span class="av">WH</span><div><b>Willow Haven</b><small>Maria Santos · 9 cards</small></div><div class="r">Prospect Review<br />Opened 18×</div></div>
+        <p class="muted" style="font-size:11.5px;margin:12px 4px 0">Only deals whose room has cards. “Opened” is how often their prospects opened it: a hint for which rooms worked.</p>
+      </div>
+      <div style="padding:16px 18px;background:#FAF8F4;overflow:hidden">
+        <p class="eyebrow">Maple Grove's room · what comes over</p>
+        <div class="card"><i style="background:#FCE7D9">👋</i><div><b>Your Team</b><small>“Welcome, {customer}” · Dana Lee, Maria Santos · note</small></div><span class="tag y">Copied</span></div>
+        <p class="eyebrow" style="margin-top:14px">Decks &amp; documents</p>
+        <div class="card"><i style="background:#E6F4EC">📄</i><div><b>ROI analysis</b><small>Document from Maple Grove's proposal</small></div><span class="tag s">Becomes a slot</span></div>
+        <div class="card"><i style="background:#E5EEFB">📘</i><div><b>Teton overview deck</b><small>From the library</small></div><span class="tag y">Copied</span></div>
+        <div class="card"><i style="background:#E5EEFB">📎</i><div><b>Security &amp; privacy FAQ</b><small>Uploaded PDF · 1.2 MB</small></div><span class="tag y">Copied</span></div>
+        <p class="eyebrow" style="margin-top:14px">Case studies</p>
+        <div class="card"><i style="background:#E5EEFB">🔗</i><div><b>Willow Haven: 6 months in</b><small>Link · 3 blocks on its page</small></div><span class="tag y">Copied</span></div>
+        <p class="eyebrow" style="margin-top:14px">Floor plans</p>
+        <div class="card off"><i style="background:#FFF3D6">🗺</i><div><b>Maple Grove · Building A</b><small>That deal's own floor plan</small></div><span class="tag n">Stays behind</span></div>
+        <p class="eyebrow" style="margin-top:14px">Recordings</p>
+        <div class="card"><i style="background:#F3E8FB">▶</i><div><b>Install walkthrough</b><small>Video · 4:12 · key moments</small></div><span class="tag y">Copied</span></div>
+        <div class="card off"><i style="background:#F3E8FB">▶</i><div><b>Kickoff call with Maple Grove</b><small>Video recorded with that customer</small></div><span class="tag n">Unticked</span></div>
+      </div>
+      <div style="border-left:1px solid #EEEAE3;padding:16px 18px;overflow:auto">
+        <p class="eyebrow">Bring along</p>
+        <div class="chk"><span class="box on">✓</span><div><b>Sections and their order</b><small>4 sections</small></div></div>
+        <div class="chk"><span class="box on">✓</span><div><b>Cards and their pages</b><small>6 of 8 cards. Untick any card in the list.</small></div></div>
+        <div class="chk"><span class="box on">✓</span><div><b>Your Team page</b><small>Heading, note and people. You stay the main contact.</small></div></div>
+        <div class="chk"><span class="box"></span><div><b>Card settings</b><small>Recommended, download and comment switches.</small></div></div>
+        <div class="chk"><span class="box on">✓</span><div><b>Teton Novelty Mode</b><small>On in Maple Grove's room</small></div></div>
+        <p class="eyebrow" style="margin-top:14px">Never copied</p>
+        <p class="muted" style="line-height:1.5;margin:6px 0 0">Its views, comments, replies, the people on its link, and that deal's floor plans and documents. A document card becomes a slot that asks for this deal's own document.</p>
+        <div class="info" style="margin-top:14px">“Maple Grove Senior Living” appears in 2 card titles. They'll read <b>Cedar Ridge Senior Living</b>.</div>
+      </div>
+    </div>
+    <div class="mf"><span class="muted">6 cards and the Your Team page go into Cedar Ridge's room.</span><span class="sp"></span><button class="btn">Back</button><button class="btn blue">Copy into this room</button></div>
+  </div>
+  <div class="note" style="bottom:auto;top:96px;right:18px;width:300px;display:none"></div>
+</div>
+
+<!-- C: after building, plus Save as template in the editor -->
+<p class="label"><span>C</span>In the editor: “Finish setting up” after a copy or template, and ⋯ → Save as template</p>
+<div class="frame" id="c" style="height:860px">
+  <div class="bar"><div class="t"><b>Resources</b><small>Cedar Ridge Senior Living · not shared yet</small></div><div class="sp"></div><span style="color:#B9BFC8">All changes saved</span><button class="dbtn">⧉ Copy link</button><button class="dbtn">👁 Preview as prospect</button><button class="dbtn" style="background:#2A303A">⋯</button><button class="dbtn w">Done</button></div>
+  <div class="ed">
+    <div class="side">
+      <div style="background:#fff;border:1px solid #D8E6FA;border-radius:12px;padding:12px">
+        <p style="margin:0;font-weight:700">Built from “Assisted living · first proposal”</p>
+        <p class="muted" style="margin:4px 0 8px">2 things to finish before you share:</p>
+        <div class="chk" style="padding:6px 0"><span class="box"></span><div><b>Pick the ROI analysis document</b><small>From this deal's proposal</small></div></div>
+        <div class="chk" style="padding:6px 0"><span class="box on">✓</span><div><b>Check the Your Team note</b><small>It names you and Maria Santos</small></div></div>
+      </div>
+      <p class="eyebrow" style="margin:16px 0 0">Start here</p>
+      <div class="card"><i style="background:#FCE7D9">👋</i><div><b>Your Team</b><small>Always first · the landing page</small></div></div>
+      <p class="eyebrow" style="margin:14px 0 0">Decks &amp; documents</p>
+      <div class="card" style="border:1.5px dashed #9CC0EE;background:#F6F9FE"><i style="background:#E6F4EC">📄</i><div><b>ROI analysis</b><small style="color:#2563B8">Pick this deal's document</small></div></div>
+      <div class="card"><i style="background:#E5EEFB">📘</i><div><b>Teton overview deck</b><small>From the library</small></div></div>
+      <p class="eyebrow" style="margin:14px 0 0">Case studies</p>
+      <div class="card"><i style="background:#E5EEFB">🔗</i><div><b>Willow Haven: 6 months in</b><small>Link</small></div></div>
+      <p class="eyebrow" style="margin:14px 0 0">Recordings</p>
+      <div class="card"><i style="background:#F3E8FB">▶</i><div><b>Install walkthrough</b><small>Video · 4:12</small></div></div>
+    </div>
+    <div style="flex:1;padding:26px 40px;position:relative">
+      <p class="eyebrow">Decks &amp; documents</p><h1 style="font-size:22px">ROI analysis</h1>
+      <div style="margin-top:16px;background:#fff;border:1.5px dashed #9CC0EE;border-radius:16px;padding:26px;max-width:620px">
+        <h3>This card is waiting for a document</h3>
+        <p class="muted" style="margin:6px 0 14px;line-height:1.5">The template keeps a place for an ROI document. Pick one from Cedar Ridge's proposal; it won't show to the prospect until you do.</p>
+        <div class="card" style="margin:0 0 6px"><i style="background:#E6F4EC">📄</i><div><b>ROI analysis</b><small>ROI · 13 pages · v3</small></div><button class="btn" style="margin-left:auto;height:32px">Use this</button></div>
+        <div class="card" style="margin:0"><i style="background:#E6F4EC">📄</i><div><b>Pilot summary</b><small>One pager · 1 page · v3</small></div><button class="btn" style="margin-left:auto;height:32px">Use this</button></div>
+      </div>
+    </div>
+  </div>
+  <div class="menu" style="right:96px;top:58px">
+    <div>🔗 Copy link</div>
+    <div>🧭 Start over from a template…</div>
+    <div>⧉ Copy another deal's room…</div>
+    <hr />
+    <div class="on">🧩 Save as template…</div>
+    <div>✎ Update “Assisted living · first proposal”</div>
+  </div>
+  <div class="note"><b>Slots:</b> a template can't carry a deal's own documents or floor plans, so it keeps a place for one. The prospect never sees an empty slot. Share warns if a slot is still empty.</div>
+</div>
+
+<!-- D: save as template dialog -->
+<p class="label"><span>D</span>Save as template</p>
+<div class="frame" id="d" style="height:820px">
+  <div class="bar"><div class="t"><b>Resources</b><small>Maple Grove Senior Living · on the shared link</small></div><div class="sp"></div><button class="dbtn w">Done</button></div>
+  <div class="dim"></div>
+  <div class="modal" style="width:620px">
+    <div class="mh"><div><p class="eyebrow">Save as template</p><h2>Make this room reusable</h2></div><span class="x">✕</span></div>
+    <div style="padding:4px 22px 18px">
+      <div class="field"><label>Name</label><div class="input">Multi-community operator</div></div>
+      <div class="field"><label>When to use it</label><div class="input" style="color:#3A424E">Pilot first, then rollout. Floor plans and a rollout timeline.</div></div>
+      <div class="field"><label>Who can use it</label><div class="seg"><span>Just me</span><span class="on">Everyone</span></div><span class="muted" style="margin-left:10px">Admins can edit or retire team templates.</span></div>
+      <div class="field"><label>What it keeps</label>
+        <div style="border:1px solid #EEEAE3;border-radius:12px;padding:2px 14px">
+          <div class="chk"><span class="box on">✓</span><div><b>4 sections and 9 cards with their pages</b><small>Library items stay linked, so later library updates reach rooms built from it.</small></div></div>
+          <div class="chk"><span class="box on">✓</span><div><b>Your Team page</b><small>“Maple Grove” in the heading becomes {customer}.</small></div></div>
+          <div class="chk"><span class="box"></span><div><b>The people on Your Team</b><small>Off: whoever uses it becomes the main contact.</small></div></div>
+          <div class="chk"><span class="box on">✓</span><div><b>Teton Novelty Mode</b></div><span class="sw on"></span></div>
+        </div>
+      </div>
+      <div class="info" style="margin-top:12px">Becomes a slot: <b>ROI analysis</b> and <b>Pilot one pager</b> (documents), <b>Building A</b> (floor plan). Left out: the <b>Kickoff call</b> recording, which was made with this customer.</div>
+    </div>
+    <div class="mf"><span class="muted">Rooms already built aren't affected by later changes to the template.</span><span class="sp"></span><button class="btn">Cancel</button><button class="btn blue">Save template</button></div>
+  </div>
+</div>
+
+<!-- E: templates page -->
+<p class="label"><span>E</span>Templates → new “Deal rooms” tab (edit opens the room editor in template mode)</p>
+<div class="frame" id="e" style="height:760px">
+  <div class="app">
+    <div class="nav"></div>
+    <div style="flex:1;padding:28px 40px">
+      <div class="tabs"><span>Business case</span><span>Emails</span><span>Default text</span><span class="on">Deal rooms</span></div>
+      <div style="display:flex;align-items:flex-end;margin:18px 0 14px"><div><h1>Deal room templates</h1><p class="muted" style="margin:0">Ready-made rooms reps start new deals from. Changes reach new rooms only.</p></div><div style="flex:1"></div><button class="btn p">＋ New template</button></div>
+      <table>
+        <tr><th>Template</th><th>Contents</th><th>Owner</th><th>Shared</th><th>Used</th><th>Updated</th><th></th></tr>
+        <tr><td><b>Assisted living · first proposal</b><div class="muted" style="font-size:12px">For a first look: the numbers, one case study, how install works.</div></td><td><div class="chips"><span class="chip">7 cards</span><span class="chip slot">1 slot</span></div></td><td><span class="who"><i>DL</i>Dana Lee</span></td><td>Everyone</td><td>23 rooms</td><td>Nov 30</td><td><button class="btn" style="height:32px">Edit</button> ⋯</td></tr>
+        <tr><td><b>Multi-community operator</b><div class="muted" style="font-size:12px">Pilot first, then rollout. Floor plans and a rollout timeline.</div></td><td><div class="chips"><span class="chip">9 cards</span><span class="chip slot">3 slots</span></div></td><td><span class="who"><i>KW</i>You</span></td><td>Everyone</td><td>9 rooms</td><td>Today</td><td><button class="btn" style="height:32px">Edit</button> ⋯</td></tr>
+        <tr><td><b>E-Call only</b><div class="muted" style="font-size:12px">Short room for E-Call deals: overview, demo, pricing.</div></td><td><div class="chips"><span class="chip">5 cards</span></div></td><td><span class="who"><i>KW</i>You</span></td><td>Just me</td><td>4 rooms</td><td>Oct 12</td><td><button class="btn" style="height:32px">Edit</button> ⋯</td></tr>
+        <tr><td><b>Memory care add-on</b><div class="muted" style="font-size:12px">Existing customer adding memory care.</div></td><td><div class="chips"><span class="chip">4 cards</span></div></td><td><span class="who"><i>MS</i>Maria Santos</span></td><td>Everyone</td><td>2 rooms</td><td>Sep 3</td><td><button class="btn" style="height:32px">Edit</button> ⋯</td></tr>
+      </table>
+      <div style="margin-top:22px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:#fff">
+        <div class="banner">🧩 <b>Editing a template:</b> “Multi-community operator”. Rooms already built from it keep their own copy. <span style="flex:1"></span><button class="btn" style="height:30px">Preview with a sample deal</button></div>
+        <div style="padding:14px 22px;display:flex;gap:10px;align-items:center" class="muted">The same editor as a deal room. Document and floor plan cards show as slots (“Pick this deal's ROI document”), and {customer} appears where the deal's name will go.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- F: phone -->
+<p class="label"><span>F</span>Phone: the starting choice</p>
+<div class="phone" id="f">
+  <div class="bar"><div class="t"><b>Deal room</b><small>Cedar Ridge Senior Living</small></div><div class="sp"></div><button class="dbtn w" style="height:34px">Close</button></div>
+  <div style="padding:20px 16px 4px"><p class="eyebrow">New deal room</p><h1 style="font-size:22px">How do you want to start?</h1></div>
+  <div class="opt on"><div class="ic">🧩</div><div><h3>Use a template</h3><p>3 templates · Assisted living · first proposal, and 2 more</p></div></div>
+  <div class="opt"><div class="ic">⧉</div><div><h3>Copy another deal's room</h3><p>Pick a deal, then choose what comes along.</p></div></div>
+  <div class="opt"><div class="ic">＋</div><div><h3>Start blank</h3><p>Standard sections and the Your Team page.</p></div></div>
+  <div style="padding:18px 14px 22px"><button class="btn blue" style="width:100%;height:46px">Continue</button></div>
+</div>
+</body>
+</html>
