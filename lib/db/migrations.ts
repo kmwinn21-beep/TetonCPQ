@@ -1615,4 +1615,28 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE agreement_documents ADD COLUMN prospect_accepted_step INTEGER`,
     ],
   },
+  {
+    id: 63,
+    name: 'deal room templates',
+    sql: [
+      // A ready-made deal room: its settings (room) and cards. Uploaded files are kept as library_files rows that
+      // belong to no library item; cards from the library keep their item id, so a room built from the template gets
+      // the item's current file. Documents, one pagers and floor plans belong to a deal, so they're kept as slots.
+      `CREATE TABLE room_templates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        description TEXT,
+        shared INTEGER NOT NULL DEFAULT 1,
+        owner_id INTEGER REFERENCES users(id),
+        room TEXT NOT NULL DEFAULT '{}',
+        cards TEXT NOT NULL DEFAULT '[]',
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        archived_at TEXT
+      )`,
+      // How a deal's room was started (a template, another deal's room, or blank), with its "finish setting up" list.
+      `ALTER TABLE deal_rooms ADD COLUMN built_from TEXT`,
+    ],
+  },
 ];

@@ -21,7 +21,7 @@ import { uploadResourceFile, uploadTo } from '@/lib/resources/upload';
 import { LibraryPicker, SaveToLibraryDialog } from '@/components/library/DealRoomLibrary';
 import { api as libApi, type LibraryData } from '@/components/library/LibraryParts';
 import { libraryKind } from '@/lib/data/libraryModel';
-import { DEFAULT_HEADING, type Block, type Resource, type RoomSettings, type Section } from '@/lib/resources/model';
+import { DEFAULT_HEADING, type Block, type Resource, type RoomSettings, type Section, isSlot, type BuiltFrom } from '@/lib/resources/model';
 import type { Activity, FloorPlanInfo } from '@/lib/data/dealRooms';
 import type { Profile } from '@/lib/data/profiles';
 import { PersonPhoto } from './Person';
@@ -30,6 +30,7 @@ import { ActivityView, engagementLine, fmtDur } from './ActivityView';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
+import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 
 interface Data {
   settings: RoomSettings;
@@ -47,6 +48,8 @@ interface Data {
   docsVersionId: number | null;
   /** The version the link shares and its documents' fingerprints (null: no link yet). */
   sharedDocs: SharedDocs | null;
+  /** How the room was started (a template, a copy, blank), with its finish-setting-up list. */
+  builtFrom: BuiltFrom | null;
 }
 export type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
 export { docState } from '@/lib/resources/roomDocs';
@@ -196,6 +199,31 @@ export function ResourcesEditor({
     void libApi<LibraryData>('/api/library').then(setLib, () => {});
   }, [base, versionId]);
   const reload = useCallback(() => api<Data>(`${base}?version=${versionId}`).then(setD), [base, versionId]);
+  // Starting over from a template or another deal's room; saving this room as a template (or updating its template).
+  const [starting, setStarting] = useState<null | 'template' | 'copy'>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  useEffect(() => {
+    if (!notice) return;
+    const t = setTimeout(() => setNotice(null), 4500);
+    return () => clearTimeout(t);
+  }, [notice]);
+  const [saveTpl, setSaveTpl] = useState<null | { update: { id: number; name: string } | null }>(null);
+  const [roomMenu, setRoomMenu] = useState(false);
+  const [tplEditable, setTplEditable] = useState<{ id: number; name: string } | null>(null);
+  const tplId = d?.builtFrom?.kind === 'template' ? d.builtFrom.templateId : null;
+  useEffect(() => {
+    setTplEditable(null);
+    if (tplId) void fetch(`/api/room-templates/${tplId}`, { cache: 'no-store' }).then((x) => (x.ok ? x.json() : null)).then((j: { template?: { id: number; name: string; canEdit: boolean; archived: boolean } } | null) => j?.template?.canEdit && !j.template.archived && setTplEditable({ id: j.template.id, name: j.template.name }));
+  }, [tplId]);
+  const started = useCallback(async () => {
+    setStarting(null);
+    const j = await api<Data>(`${base}?version=${versionId}`);
+    setD(j);
+    // Open the first slot (it needs this deal's own document, one pager or floor plan), else Your Team.
+    const slot = j.resources.find((x) => isSlot(x));
+    setSel(slot ? slot.id : 'team');
+    setMode(slot ? 'settings' : 'page');
+  }, [base, versionId]);
   reloadRef.current = reload;
   const close = useCallback(() => {
     setClosing(true);
@@ -304,6 +332,34 @@ export function ResourcesEditor({
             📚 Library
           </button>
         )}
+        {d?.canEdit && (
+          <span className="relative">
+            <button type="button" aria-label="Room options" aria-expanded={roomMenu} onClick={() => setRoomMenu((o) => !o)} className={`h-9 w-full xl:w-10 px-3 rounded-[10px] border border-[#4A4E56] text-[15px] font-bold hover:bg-white/10 ${roomMenu ? 'bg-white/10' : ''}`}>
+              <span className="xl:hidden text-[13px] font-semibold">Room options </span>⋯
+            </button>
+            {roomMenu && <span aria-hidden="true" className="fixed inset-0 z-20" onClick={() => setRoomMenu(false)} />}
+            {roomMenu && (
+              <span className="absolute right-0 top-[calc(100%+6px)] z-30 w-[270px] rounded-xl bg-white p-1.5 text-left text-teton-ink shadow-[0_16px_40px_rgba(0,0,0,.25)] [animation:fadeScale_.12s_ease-out] motion-reduce:[animation:none]">
+                {([
+                  ['🧭', 'Start over from a template…', () => setStarting('template')],
+                  ['⧉', 'Copy another deal’s room…', () => setStarting('copy')],
+                  null,
+                  ['🧩', 'Save as template…', () => setSaveTpl({ update: null })],
+                  ...(tplEditable ? [['✎', `Update “${tplEditable.name}”`, () => setSaveTpl({ update: tplEditable })]] : []),
+                ] as ([string, string, () => void] | null)[]).map((x, i) =>
+                  x ? (
+                    <button key={i} type="button" disabled={x[1].startsWith('Save') && !d.resources.length} onClick={() => (setRoomMenu(false), x[2]())} className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-[13px] font-medium hover:bg-[#F1EEE8] disabled:opacity-40">
+                      <span aria-hidden="true" className="w-4 text-center">{x[0]}</span>
+                      <span className="min-w-0 truncate">{x[1]}</span>
+                    </button>
+                  ) : (
+                    <hr key={i} className="my-1 border-[#EEEAE3]" />
+                  ),
+                )}
+              </span>
+            )}
+          </span>
+        )}
     </>
   );
   return createPortal(
@@ -364,9 +420,17 @@ export function ResourcesEditor({
       )}
       {!d ? (
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
+      ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom) ? (
+        <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
       ) : (
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
-          <CardList d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
+          <CardList
+            top={
+              d.canEdit && d.builtFrom && d.builtFrom.kind !== 'blank' && !d.builtFrom.dismissed ? (
+                <SetupChecklist quoteId={quoteId} builtFrom={d.builtFrom} resources={d.resources} note={d.settings.note} onSelect={(id) => (setSel(id), setMode(id === 'team' ? 'page' : 'settings'), setSheet(true))} onChange={(b) => setD((x) => (x ? { ...x, builtFrom: b ? b : x.builtFrom && { ...x.builtFrom, dismissed: true } } : x))} />
+              ) : null
+            }
+            d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
           {phone ? (
             <SwipeSheet open={sheet} onClose={() => setSheet(false)} eyebrow={sel === 'team' || !r ? 'Start here' : d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label} title={sel === 'team' || !r ? 'Your Team' : r.title}>
             <div className="max-w-[920px] mx-auto">
@@ -388,7 +452,17 @@ export function ResourcesEditor({
                       ))}
                     </SegGroup>
                   </div>
-                  {mode === 'settings' ? (
+                  {isSlot(r) ? (
+                    <SlotFiller key={r.id} r={r} docs={d.docs} plans={d.plans} resources={d.resources} onFill={async (patch) => {
+                      try {
+                        const j = await api<{ resource: Resource }>(`${base}/items/${r.id}`, 'PATCH', patch);
+                        setD((x) => (x ? { ...x, resources: x.resources.map((y) => (y.id === r.id ? j.resource : y)) } : x));
+                        setMode(j.resource.kind === 'document' ? 'settings' : 'page');
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                    }} />
+                  ) : mode === 'settings' ? (
                     <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
@@ -437,7 +511,17 @@ export function ResourcesEditor({
                       ))}
                     </SegGroup>
                   </div>
-                  {mode === 'settings' ? (
+                  {isSlot(r) ? (
+                    <SlotFiller key={r.id} r={r} docs={d.docs} plans={d.plans} resources={d.resources} onFill={async (patch) => {
+                      try {
+                        const j = await api<{ resource: Resource }>(`${base}/items/${r.id}`, 'PATCH', patch);
+                        setD((x) => (x ? { ...x, resources: x.resources.map((y) => (y.id === r.id ? j.resource : y)) } : x));
+                        setMode(j.resource.kind === 'document' ? 'settings' : 'page');
+                      } catch (e) {
+                        setError((e as Error).message);
+                      }
+                    }} />
+                  ) : mode === 'settings' ? (
                     <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
@@ -467,6 +551,21 @@ export function ResourcesEditor({
             </main>
           )}
         </div>
+      )}
+      {saveTpl && d && (
+        <SaveTemplateDialog
+          quoteId={quoteId}
+          customer={d.customer}
+          resources={d.resources}
+          update={saveTpl.update}
+          onClose={() => setSaveTpl(null)}
+          onSaved={(name) => (setSaveTpl(null), setNotice(saveTpl.update ? `Updated “${name}”. Rooms already built from it keep their own copy.` : `Saved “${name}”. It’s in Templates → Deal rooms.`))}
+        />
+      )}
+      {notice && (
+        <p role="status" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl bg-[#16181D] px-4 py-2.5 text-[13px] text-white shadow-lg [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
+          {notice}
+        </p>
       )}
       {showActivity && (
         <ActivityView
@@ -519,6 +618,7 @@ export function ResourcesEditor({
 // ---------------------------------------------------------------- the list on the left
 
 function CardList({
+  top,
   saveToLibrary,
   openLibrary,
   fileRef,
@@ -533,6 +633,8 @@ function CardList({
   addResource,
   upload,
 }: {
+  /** The finish-setting-up list, above the cards. */
+  top: React.ReactNode;
   d: Data;
   sel: Sel;
   setSel: (s: Sel) => void;
@@ -578,6 +680,7 @@ function CardList({
   const stats = (r: Resource) => (activity ? engagementLine(activity, `r${r.id}`) : null);
   return (
     <aside className="flex-1 md:flex-none min-h-0 md:w-[340px] md:flex-shrink-0 md:border-r border-[#ECE8DF] bg-[#F6F3EE] overflow-y-auto overscroll-contain px-3.5 py-4 pb-10 md:pb-4">
+      {top}
       <p className="md:hidden mx-1 mb-3 text-[12px] text-[#6B7380]">Tap a card to edit it.</p>
       <p className="mx-1 mb-2 text-[10px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Start here</p>
       <button type="button" onClick={() => setSel('team')} className={`w-full flex gap-2.5 items-start rounded-xl border bg-white p-2.5 text-left ${sel === 'team' ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E8E4DC]'}`}>
@@ -661,7 +764,7 @@ function CardList({
                   onDragEnd={() => (setDrag(null), setOver(null))}
                   onDragOver={(e) => drag != null && e.preventDefault()}
                   onDrop={(e) => (e.stopPropagation(), drop(s.id, x.id))}
-                  className={`relative mb-[7px] flex gap-2 items-start rounded-xl border bg-white py-2.5 pl-1.5 pr-2 transition-opacity ${sel === x.id ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E8E4DC]'} ${x.hidden ? 'opacity-55' : ''} ${drag === x.id ? 'opacity-40' : ''}`}
+                  className={`relative mb-[7px] flex gap-2 items-start rounded-xl border py-2.5 pl-1.5 pr-2 transition-opacity ${isSlot(x) ? 'border-dashed border-[1.5px] bg-[#F6F9FE]' : 'bg-white'} ${sel === x.id ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : isSlot(x) ? 'border-[#9CC0EE]' : 'border-[#E8E4DC]'} ${x.hidden ? 'opacity-55' : ''} ${drag === x.id ? 'opacity-40' : ''}`}
                 >
                   {edit && <span className="cursor-grab select-none text-[13px] leading-[34px] text-[#B9BFC7]" aria-hidden="true">⋮⋮</span>}
                   <button type="button" onClick={() => setSel(x.id)} className="flex gap-2.5 items-start min-w-0 flex-1 text-left">
@@ -673,8 +776,8 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
-                      {x.kind === 'document' && !x.hidden && (() => {
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
                       })()}

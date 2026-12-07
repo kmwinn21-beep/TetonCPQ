@@ -9,6 +9,7 @@ import { repFor } from '@/lib/resources/server';
 import { getProposalCustomization } from '@/lib/data/proposalText';
 import { docPrint, docsOf } from '@/lib/proposal/docs';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
+import { getBuiltFrom } from '@/lib/data/roomTemplates';
 
 /** The Resources tab for the editor: settings, cards, people to pick from, and the deal's floor plans with their scope. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -39,6 +40,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         sharedDocs: shared,
         docs,
         docsVersionId: work && work.quoteId === quoteId ? work.id : null,
+        builtFrom: await getBuiltFrom(db, dealId),
       },
       { headers: { 'cache-control': 'no-store' } },
     );

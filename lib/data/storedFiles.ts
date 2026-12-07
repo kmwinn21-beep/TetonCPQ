@@ -145,3 +145,16 @@ export async function readBytes(db: Client, dealId: number, id: number): Promise
   }
   return r;
 }
+
+/** A deal's file as a new file of another deal (a copied deal room card). Files in R2 share the stored copy. */
+export async function copyDealFileToDeal(db: Client, fromDealId: number, id: number, toDealId: number, userId: number | null): Promise<number> {
+  const f = await row(db, fromDealId, id);
+  if (!f.complete) throw httpError('That file isn’t ready yet', 400);
+  const r = await db.execute({
+    sql: 'INSERT INTO stored_files (deal_id, name, mime, size, r2_key, chunks, complete, created_by) VALUES (?, ?, ?, ?, ?, ?, 1, ?) RETURNING id',
+    args: [toDealId, f.name, f.mime, f.size, f.r2Key, f.chunks, userId],
+  });
+  const fresh = Number(r.rows[0].id);
+  if (!f.r2Key) await db.execute({ sql: 'INSERT INTO stored_file_chunks (file_id, idx, data) SELECT ?, idx, data FROM stored_file_chunks WHERE file_id = ?', args: [fresh, id] });
+  return fresh;
+}
