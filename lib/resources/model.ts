@@ -4,7 +4,7 @@
  */
 import { resolveEmbed, type Embed } from './embed';
 
-export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan';
+export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document';
 export interface Section {
   id: string;
   name: string;
@@ -64,7 +64,7 @@ export interface Resource {
   url: string | null;
   embed: Embed | null;
   file: ResourceFile | null;
-  /** A scoped floor plan (floor_plans.id) or a one pager (its business case page id). */
+  /** A scoped floor plan (floor_plans.id), or a one pager (its business case page id) or a document ("doc-…" id). */
   planId: number | null;
   pageId: string | null;
   /** Floor plans: show room numbers. */
@@ -73,6 +73,8 @@ export interface Resource {
   duration: number | null;
   /** The team suggests starting here (a ★ on the card, and listed on Your Team). */
   recommended: boolean;
+  /** Documents: the prospect can comment on its pages. */
+  comments: boolean;
   /** The card's icon: one from the pack (with a tile tint), a saved image, or null to choose by type. */
   icon: CardIconChoice | null;
   blocks: Block[];

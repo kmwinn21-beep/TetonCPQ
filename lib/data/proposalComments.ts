@@ -210,7 +210,7 @@ async function insertComment(db: Client, at: { dealId: number; versionId: number
   const { dealId, versionId, versionNo, area } = at;
   const body = text(input.body, 4000);
   if (!body) throw httpError('Write a comment first', 400);
-  let page: string | null = input.page ? text(input.page, 40) : null;
+  let page: string | null = input.page ? text(input.page, 80) : null;
   let block: string | null = input.block ? text(input.block, 60) : null;
   let label = text(input.label, 160) || (page ? 'Page' : area === 'inputs' ? 'Whole deal' : 'General');
   const parentId = input.parentId == null ? null : Number(input.parentId);

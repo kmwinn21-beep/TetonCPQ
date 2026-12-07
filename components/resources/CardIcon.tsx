@@ -62,6 +62,8 @@ export function autoIcon(r: Pick<Resource, 'kind' | 'embed' | 'file'>): { id: st
       return { id: 'one-pager', tint: 'mint' };
     case 'floorplan':
       return { id: 'floor-plan', tint: 'sky' };
+    case 'document':
+      return { id: 'document', tint: 'mint' };
     default:
       return { id: 'open-link', tint: 'sand' };
   }

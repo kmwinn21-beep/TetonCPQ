@@ -162,3 +162,13 @@ export function prospectLayout(l: ProposalLayout): ProposalLayout {
 
 /** A document's file name part ("ROI analysis"), safe for a file name. */
 export const docFileName = (name: string) => name.replace(/[\\/:*?"<>|]+/g, '-').trim() || 'Document';
+
+/** Keys sorted, so two copies of the same content print the same. */
+const stable = (v: unknown): unknown => (Array.isArray(v) ? v.map(stable) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v as object).sort().map((k) => [k, stable((v as Record<string, unknown>)[k])])) : v);
+/** A short fingerprint of a document's pages and wording, to tell whether it changed between versions. */
+export function docPrint(d: Pick<BcDoc, 'edits' | 'layout'>): string {
+  const s = JSON.stringify(stable([d.edits, d.layout]));
+  let h = 2166136261;
+  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}

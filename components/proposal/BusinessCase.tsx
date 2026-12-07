@@ -1375,6 +1375,8 @@ function ContentsList() {
   );
 }
 
+/** The document element's id: 'proposal' normally; a document read in the deal room uses its own, so lookups of the proposal's pages don't find it. */
+export const ArticleIdContext = createContext('proposal');
 export type BcProps = { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[]; versionNo: number; savedAt: string | null };
 /** The business case; wording placeholders from templates ({customer}, {communities}, {beds}) show this deal's values. */
 export function BusinessCaseDocument(props: BcProps) {
@@ -1457,6 +1459,7 @@ function AddPreviewPage({ props, layout, page, edits }: { props: BcProps; layout
 }
 
 function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onlyNo }: BcProps & { /** Render just this page (a page showing another mix). */ only?: string; onlyNo?: number }) {
+  const articleId = useContext(ArticleIdContext);
   const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
@@ -5944,7 +5947,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     <BcRegistryContext.Provider value={registry}>
     <ScopeTitlesCtx.Provider value={scopeTitles}>
     <InspectorProvider enabled={editable}>
-    <article id="proposal" className="bc-doc" data-format="businessCase" data-insp={editable ? '' : undefined}>
+    <article id={articleId} className="bc-doc" data-format="businessCase" data-insp={editable ? '' : undefined}>
       {/* Each sheet is a full Letter page with its own margins. Setting the document's page (rather than a named page)
           keeps the browser from starting a fresh, empty sheet before the cover. */}
       <style>{'@page { size: Letter; margin: 0; }'}</style>

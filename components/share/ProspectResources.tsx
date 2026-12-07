@@ -11,6 +11,9 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import { useComments } from '@/components/proposal/Comments';
 import { PersonPhoto } from '@/components/resources/Person';
+import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
+import type { BcDoc } from '@/lib/proposal/layout';
+import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
 import type { FloorPlanInfo, ProspectRoom, RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource } from '@/lib/resources/model';
@@ -77,6 +80,8 @@ export type ProspectTabId = 'proposal' | 'resources' | 'agreement';
 export function useResourcesTab(token: string, proposalPage: string | null, team = false) {
   const [room, setRoom] = useState<ProspectRoom | null>(null);
   const [plans, setPlans] = useState<FloorPlanInfo[]>([]);
+  // Documents in the room, by card id (as the shared version has them).
+  const [docs, setDocs] = useState<Record<number, BcDoc>>({});
   const [tab, setTabState] = useState<ProspectTabId>('proposal');
   const [sel, setSel] = useState<Sel>('team');
   // Phones: the sections sheet.
@@ -113,10 +118,11 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
   useEffect(() => {
     void fetch(`/api/share/${token}/resources`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { room: ProspectRoom | null; plans?: FloorPlanInfo[] } | null) => {
+      .then((j: { room: ProspectRoom | null; plans?: FloorPlanInfo[]; docs?: Record<number, BcDoc> } | null) => {
         if (!j?.room) return;
         setRoom(j.room);
         setPlans(j.plans ?? []);
+        setDocs(j.docs ?? {});
         try {
           setSeen(JSON.parse(localStorage.getItem(`teton-seen-${token}`) ?? '{}') as Record<string, string>);
         } catch {
@@ -177,7 +183,7 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
   }, [tab, proposalPage, push]);
   useHeartbeat(push, tab === 'proposal' ? { target: 'proposal', detail: proposalPage } : sel === 'team' ? { target: 'team' } : { target: 'item', resourceId: sel });
   const newCount = room ? room.resources.filter(isNew).length : 0;
-  return { room, plans, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu };
+  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu };
 }
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
@@ -310,7 +316,7 @@ function Card({ on, icon, bg, fg, title, sub, chips, fresh, onClick, rec = false
   );
 }
 
-export function ResourcesView({ rt, token, allowComments, agreement = null }: { rt: ResourcesTab; token: string; allowComments: boolean; agreement?: AgreementState | null }) {
+export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null }: { rt: ResourcesTab; token: string; allowComments: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null }) {
   const comments = useComments();
   const room = rt.room!;
   const replies = useItemReplies(token, comments.threads, rt.sel);
@@ -354,6 +360,11 @@ export function ResourcesView({ rt, token, allowComments, agreement = null }: { 
   const chipsOf = (x: Resource) => {
     const info = x.kind === 'floorplan' ? rt.plans.find((p) => p.planId === x.planId) : null;
     if (info) return [`${info.roomsTagged} rooms`];
+    if (x.kind === 'document') {
+      const doc = rt.docs[x.id];
+      const n = doc ? bcPagesOf(doc.layout).length : 0;
+      return [n ? `${n} ${n === 1 ? 'page' : 'pages'}` : null, x.allowDownload ? '⤓ PDF' : null].filter((c): c is string => !!c);
+    }
     return [fileKind(x), x.file && x.file.mime !== 'video/mp4' && !x.file.mime.startsWith('video/') ? sizeOf(x.file.size) : null, x.duration ? `${Math.round(x.duration / 60)} min` : null, x.kind === 'link' ? 'Link' : null, x.kind === 'embed' && metaOf(x).label === 'Deck' ? 'Deck' : null, x.file && x.allowDownload && x.kind === 'file' ? '⤓ Download' : null].filter((c): c is string => !!c);
   };
   // The sections list: in the side panel (wider screens, sections start closed) and in the phone's sections sheet (open).
@@ -445,7 +456,13 @@ export function ResourcesView({ rt, token, allowComments, agreement = null }: { 
       )}
       <main data-res-main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-11 pt-6 sm:pt-8 pb-28 sm:pb-16">
         <div className="max-w-[920px] mx-auto">
-          {r ? (
+          {r && r.kind === 'document' ? (
+            rt.docs[r.id] && docRead ? (
+              <ProspectDocReader key={r.id} r={r} doc={rt.docs[r.id]} c={docRead} canComment={allowComments && r.comments} phone={phone} track={(e) => rt.push({ target: 'item', resourceId: r.id, ...e })} onClose={() => rt.select('team')} />
+            ) : (
+              <p className="text-[14px] text-teton-ui-gray">This document isn’t available right now.</p>
+            )
+          ) : r ? (
             <ResourceView
               key={r.id}
               r={r}

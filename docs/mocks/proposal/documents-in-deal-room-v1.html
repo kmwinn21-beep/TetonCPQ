@@ -1,0 +1,447 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Documents in the deal room</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16181D;--muted:#4E5562;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD6CB;--blue:#3F8CEA;--bluedk:#1F5FB5;--bluebg:#E5EEFC;--violet:#6E5BD0;--violetbg:#EFEAFC;--green:#23804B;--greenbg:#E3F4EA;--amber:#9A6B12;--amberbg:#FFF3D9;--coral:#E0715F}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+.intro h1{font-size:20px;margin:0 0 4px}.intro p{color:#6B7380;margin:0 0 6px;line-height:1.5;max-width:920px}
+.lbl{margin:30px 0 10px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+.lbl span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:var(--muted);line-height:1.55;flex:1;min-width:260px;max-width:400px}.side p{margin:0 0 10px}.side b{color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.c-in{background:var(--greenbg);color:var(--green)}
+.c-doc{background:var(--violetbg);color:var(--violet)}
+.c-new{background:var(--violetbg);color:var(--violet);font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;font-weight:800}
+.c-mute{background:#F1EEE8;color:#5A6270}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid var(--pale);background:#fff;padding:0 11px;font:600 12px Inter;color:var(--ink);white-space:nowrap}
+.btnk{display:inline-flex;align-items:center;height:32px;border-radius:9px;background:var(--ink);color:#fff;border:0;padding:0 14px;font:600 12px Inter;white-space:nowrap}
+.newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:12px}
+.sw{width:34px;height:20px;border-radius:99px;background:var(--blue);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:17px;width:14px;height:14px;border-radius:99px;background:#fff}
+.sw.off{background:#D9D4CA}.sw.off::after{left:3px}
+.seg{display:inline-flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px}
+.seg span{padding:5px 11px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380;white-space:nowrap}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* editor */
+.frame{background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;width:100%}
+.tb{display:flex;align-items:center;gap:6px;background:#1C1D20;padding:10px 14px;flex-wrap:wrap}
+.tb span{border:1px solid #3A3C42;color:#D8DADF;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .pdf{background:#fff;color:var(--ink);border-color:#fff}
+.sub{background:#1C1D20;color:#9CA1AA;font-size:11px;padding:0 14px 9px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sub b{color:#fff;font-weight:600}
+.sets{display:inline-flex;gap:6px;align-items:center}
+.sets i{font-style:normal;border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:700}
+.ws{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:640px}
+.cv{background:#EFEBE4;padding:18px 24px 26px;display:flex;flex-direction:column;gap:16px;align-items:center}
+.pg{position:relative;background:#FBF8F3;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:20px 28px 22px;width:100%;max-width:560px}
+.pg .ph{display:flex;justify-content:space-between;color:#B3AA9C;font-size:9px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;border-bottom:1px solid #EAE3D7;padding-bottom:8px;margin-bottom:12px}
+.pg h3{margin:0 0 8px;font-size:17px}
+.ln{height:6px;background:#ECE7DD;border-radius:4px;margin:6px 0}
+.bars{display:flex;gap:6px;align-items:flex-end;height:54px;margin-top:10px}.bars i{flex:1;background:#C9E7D9;border-radius:3px 3px 0 0}
+.pg.kept{background:#F6F3EE}
+.pg.kept>*:not(.keepband){opacity:.55}
+.keepband{position:absolute;inset:0 0 auto 0;transform:translateY(-50%);display:flex;justify-content:center;pointer-events:none}
+.keepband span{background:#fff;border:1px solid #D9CFF5;color:var(--violet);border-radius:99px;padding:3px 10px;font-size:10.5px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.pg.sel{box-shadow:0 0 0 2px var(--blue),0 2px 10px rgba(0,0,0,.08)}
+.divider{width:100%;max-width:560px;display:flex;align-items:center;gap:10px;color:var(--violet);font-size:11px;font-weight:700}
+.divider::before,.divider::after{content:"";flex:1;border-top:1.5px dashed #CFC4F2}
+.right{border-left:1px solid var(--line);padding:14px 16px}
+.right .crumb{font-size:11px;color:var(--soft)}.right h4{margin:2px 0 10px;font-size:15px}
+.tabs2{display:grid;grid-template-columns:1fr 1fr;background:#F1EEE8;border-radius:10px;padding:3px;margin-bottom:14px}
+.tabs2 span{text-align:center;padding:6px;font-size:12px;font-weight:600;color:#6B7380;border-radius:8px}.tabs2 span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.eb{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--soft);margin:14px 0 8px}
+.opt{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt div{flex:1}.opt b{display:block;font-size:12.5px}.opt small{color:var(--soft);font-size:11.5px;line-height:1.4;display:block}
+.radio{display:flex;flex-direction:column;gap:6px}
+.radio label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4}
+.radio label.on{border-color:#A99CE6;background:#FAF8FF}
+.radio i{width:14px;height:14px;border-radius:99px;border:1.5px solid #B8B0A3;flex:none;margin-top:2px}
+.radio label.on i{border:4px solid var(--violet)}
+.radio small{color:var(--soft);display:block}
+
+/* share dialog */
+.dlg{background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.18);width:560px;max-width:100%;padding:18px 20px}
+.dlg h3{margin:0;font-size:16px}.dlg .s{color:var(--soft);font-size:12px;margin-top:2px}
+.what{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.what div{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:11.5px;color:var(--muted)}
+.what div b{display:block;color:var(--ink);font-size:12.5px}
+.what div.on{border:1.5px solid var(--ink)}
+.pp{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.pp .hd{display:flex;align-items:center;gap:8px}
+.pp .hd b{font-size:13px}.pp .hd .sp{flex:1}
+.thumbs{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.th{width:58px;height:74px;border-radius:5px;background:#FBF8F3;border:1px solid #E7E0D4;position:relative;padding:6px 5px;font-size:7.5px;font-weight:700;color:#5A6270;line-height:1.2}
+.th::after{content:"";position:absolute;left:5px;right:5px;bottom:8px;height:16px;background:repeating-linear-gradient(#ECE7DD 0 3px,transparent 3px 6px)}
+.th.cover{background:linear-gradient(160deg,#F2B2A2,#E0715F);color:#fff}
+.th.cover::after{display:none}
+.th.off{opacity:.4}
+.th .tk{position:absolute;bottom:-6px;left:-5px;width:16px;height:16px;border-radius:5px;background:var(--blue);color:#fff;font-size:10px;display:grid;place-items:center;z-index:1}
+.th.off .tk{background:#fff;border:1.5px solid #B8B0A3}
+.note{background:#FAF8FF;border:1px solid #E3DCF8;border-radius:10px;padding:9px 11px;font-size:11.5px;color:#4C4470;margin-top:10px;line-height:1.45}
+.ft{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* pdf menu */
+.menu{background:#fff;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);width:330px;padding:6px;border:1px solid var(--line)}
+.menu .it{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px}
+.menu .it:hover,.menu .it.hv{background:#F6F4F0}
+.menu .it .ic{width:26px;height:32px;border-radius:4px;flex:none;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff}
+.menu .it b{display:block;font-size:12.5px}.menu .it small{color:var(--soft);font-size:11px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+
+/* prospect */
+.pv{background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;width:100%;max-width:820px}
+.pvtop{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.pvtop .tabs{display:flex;gap:18px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.pvtop .tabs b{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:-13px}
+.pvbody{display:grid;grid-template-columns:200px 1fr;min-height:330px}
+.toc{border-right:1px solid var(--line);padding:12px;font-size:12px;color:var(--muted)}
+.toc div{padding:5px 6px;border-radius:6px}.toc div.on{background:#F6F4F0;color:var(--ink);font-weight:600}
+.cards{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-content:start;background:#FBFAF7}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11.5px;color:var(--muted)}
+.card b{display:block;font-size:13px;color:var(--ink);margin:6px 0 2px}
+.card .ico{width:32px;height:38px;border-radius:5px;background:linear-gradient(160deg,#B9AEF2,#6E5BD0)}
+.card.hl{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6}
+
+/* phone */
+.phone{width:300px;max-width:100%;background:#fff;border-radius:28px;box-shadow:0 6px 24px rgba(0,0,0,.14);overflow:hidden;border:7px solid #1C1D20}
+.phone .bar{background:#1C1D20;color:#fff;font-size:12px;font-weight:600;padding:10px 14px}
+.sheet{padding:14px;font-size:12px}
+.sheet .grab{width:36px;height:4px;border-radius:99px;background:#D9D4CA;margin:0 auto 10px}
+.pl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pl .n{flex:1}.pl small{display:block;color:var(--soft);font-size:11px}
+.q{background:#fff;border-radius:12px;padding:14px 16px;max-width:900px;line-height:1.55;color:var(--muted);font-size:12.5px}
+.q ol{margin:6px 0 0;padding-left:18px}.q li{margin-bottom:6px}.q b{color:var(--ink)}
+.frame.ed{min-width:640px}
+@media (max-width:900px){.frame.ed{min-width:0}.what{grid-template-columns:1fr}.ws{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--line)}.pvbody{grid-template-columns:1fr}.toc{display:none}}
+
+.dtabs{display:flex;align-items:center;gap:4px;background:#1C1D20;padding:0 14px 10px;flex-wrap:wrap}
+.dtab{display:inline-flex;align-items:center;gap:6px;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;color:#C9CCD2;border:1px solid #3A3C42;white-space:nowrap}
+.dtab.on{background:#fff;color:var(--ink);border-color:#fff}
+.dtab em{font-style:normal;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;background:#33353B;color:#C9CCD2}
+.dtab.on em{background:#F1EEE8;color:#5A6270}
+.dtab .ty{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:9px;color:#fff;font-weight:800}
+.dtab.add{border-style:dashed;color:#9CA1AA}
+.hidband{position:absolute;top:-10px;right:16px;z-index:1;background:#fff;border:1px solid var(--pale);border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:700;color:#6B7380}
+.pg.hid>*:not(.hidband){opacity:.45}
+.docnote{width:100%;max-width:560px;background:#FAF8FF;border:1px solid #E3DCF8;border-radius:10px;padding:8px 11px;font-size:11.5px;color:#4C4470;display:flex;gap:8px;align-items:center}
+.field{border:1px solid var(--pale);border-radius:9px;padding:8px 10px;font-size:13px;margin-top:4px}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.types div{border:1px solid var(--line);border-radius:10px;padding:9px;font-size:11px;color:var(--soft);line-height:1.35}
+.types div b{display:block;color:var(--ink);font-size:12.5px;margin:6px 0 1px}
+.types div.on{border:1.5px solid var(--violet);background:#FAF8FF}
+.types .ty{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+.starts .radio label{padding:7px 10px}
+.plist{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.plist .r{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.plist .r:last-child{border-bottom:0}
+.plist .r .mini{width:26px;height:33px;border-radius:3px;background:#FBF8F3;border:1px solid #E7E0D4;flex:none}
+.plist .r .mini.cover{background:linear-gradient(160deg,#F2B2A2,#E0715F);border:0}
+.plist .r .n{flex:1}.plist .r small{color:var(--soft);font-size:11px;display:block}
+.plist .r.off .n,.plist .r.off .mini{opacity:.45}
+.cb{width:16px;height:16px;border-radius:5px;background:var(--blue);color:#fff;font-size:10px;display:grid;place-items:center;flex:none}
+.cb.off{background:#fff;border:1.5px solid #B8B0A3}
+.pvpage{padding:16px;background:#FBFAF7;display:flex;justify-content:center}
+.pvpage .pg{max-width:480px}
+@media (max-width:900px){.types{grid-template-columns:1fr 1fr}}
+
+/* v3: documents in the deal room */
+.room{display:grid;grid-template-columns:270px minmax(0,1fr);min-height:560px;background:#FAF8F4}
+.rl{border-right:1px solid var(--line);padding:14px 12px;background:#F6F3EE}
+.rl h6{margin:14px 4px 6px;font-size:9.5px;letter-spacing:1.4px;text-transform:uppercase;color:#8A919C;display:flex;justify-content:space-between}
+.rl h6:first-child{margin-top:0}
+.rl h6 a{letter-spacing:0;text-transform:none;color:var(--bluedk);font-weight:600;font-size:11px}
+.rc{display:flex;gap:10px;align-items:flex-start;background:#fff;border:1px solid #E8E4DC;border-radius:12px;padding:10px;margin-bottom:7px;position:relative}
+.rc .ic{width:34px;height:34px;border-radius:9px;display:grid;place-items:center;font-size:14px;flex:none;font-weight:800}
+.rc b{display:block;font-size:12.5px}.rc small{display:block;color:#6B7380;font-size:11px;line-height:1.35}
+.rc .meta{display:flex;gap:4px;flex-wrap:wrap;margin-top:5px}
+.rc .meta i{font-style:normal;background:#F3F1EC;border-radius:99px;padding:1px 7px;font-size:10px;font-weight:600;color:#5A6270}
+.rc .dots{position:absolute;right:9px;top:8px;color:#A0A6AF;font-weight:800}
+.rc.sel{border:2px solid var(--ink);padding:9px}
+.rc.new{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6}
+.rc .grip{color:#C9CDD3;font-size:11px;margin-top:9px}
+.rc .eye{color:var(--green);font-weight:600}
+.addbtn{border:1.5px dashed #B9BFC7;border-radius:10px;text-align:center;padding:9px;font-weight:600;color:#5A6270;margin-top:6px;font-size:12.5px}
+.rm{padding:18px 22px}
+.eyebrow{font-size:10px;letter-spacing:2px;text-transform:uppercase;color:#C9563F;font-weight:800}
+.rm h2{margin:4px 0 2px;font-size:22px}
+.rm .lede{color:#6B7380;font-size:12.5px}
+.reader{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:12px;margin-top:14px}
+.stage{background:#EDE9E2;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px;align-items:center;max-height:440px;overflow:hidden;position:relative}
+.stage::after{content:"";position:absolute;left:0;right:0;bottom:0;height:60px;background:linear-gradient(transparent,#EDE9E2)}
+.stage .pg{max-width:440px;padding:16px 22px}
+.cov{background:linear-gradient(160deg,#F2B2A2,#E0715F);color:#fff;border-radius:6px;padding:22px;width:100%;max-width:440px;min-height:170px;display:flex;flex-direction:column;justify-content:flex-end}
+.cov small{letter-spacing:.3em;font-size:8.5px;font-weight:800;opacity:.85}
+.cov b{font-size:22px;line-height:1.1;margin-top:4px}
+.rail{display:flex;flex-direction:column;gap:6px}
+.rail .th{width:100%;height:74px}
+.rail .th.on{box-shadow:0 0 0 2px var(--ink)}
+.actions{display:flex;gap:8px;align-items:center}
+.pop{background:#fff;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);border:1px solid var(--line);width:330px;padding:12px;font-size:12px}
+.pop h4{margin:0 0 2px;font-size:13.5px}.pop .s{color:var(--soft);font-size:11.5px}
+.pop .sel{border:1px solid var(--pale);border-radius:9px;padding:7px 10px;margin-top:4px;display:flex;justify-content:space-between;font-size:12.5px}
+.pop label.k{display:block;margin-top:10px;font-size:10px;letter-spacing:.8px;text-transform:uppercase;font-weight:800;color:#6B7380}
+.tg{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--line);margin-top:8px}
+.tg .n{flex:1}.tg small{display:block;color:var(--soft);font-size:11px}
+.strip{display:flex;align-items:center;gap:8px;flex-wrap:wrap;border:1px solid #E3DCF8;background:#FAF8FF;border-radius:10px;padding:8px 11px;font-size:12px;width:100%;max-width:640px}
+.strip .ty{width:18px;height:18px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:800}
+.strip .sp{flex:1}
+.strip a{color:var(--bluedk);font-weight:600;text-decoration:underline}
+.strip.in{border-color:#CDE9D8;background:#F2FAF5}
+.amenu{background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.14);padding:6px;width:100%;max-width:360px}
+.amenu .it{display:flex;gap:10px;padding:8px;border-radius:9px;align-items:flex-start}
+.amenu .it .ic{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;flex:none;font-size:13px}
+.amenu .it b{display:block;font-size:12.5px}.amenu .it small{color:#6B7380;font-size:11px;line-height:1.35;display:block}
+.amenu .it.hv{background:#F4F1FC}
+.amenu .sub2{margin:2px 8px 8px 48px;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.amenu .sub2 .r{display:flex;align-items:center;gap:9px;padding:8px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.amenu .sub2 .r:last-child{border-bottom:0}
+.amenu .sub2 .r .n{flex:1}.amenu .sub2 small{color:var(--soft);font-size:10.5px;display:block}
+.amenu .sub2 .r.dis{opacity:.45}
+.ty{width:20px;height:20px;border-radius:5px;display:grid;place-items:center;color:#fff;font-size:10px;font-weight:800;flex:none}
+.R{background:#2E9A62}.B{background:#3F8CEA}.P{background:#E0715F}.O{background:#6B7380}
+.setp{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;max-width:520px;width:100%}
+.setp h5{margin:0 0 8px;font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:#8A919C}
+.src{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:9px 10px}
+.src .n{flex:1}.src small{display:block;color:var(--soft);font-size:11px}
+.banner{display:flex;gap:10px;align-items:flex-start;background:var(--amberbg);border:1px solid #F1DDAE;border-radius:10px;padding:9px 11px;font-size:12px;color:#5E4710;max-width:640px;width:100%}
+.banner b{color:#3D2E08}
+.act{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px;max-width:520px;width:100%;font-size:12px}
+.act .r{display:flex;gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line)}
+.act .r:last-child{border-bottom:0}
+.av{width:24px;height:24px;border-radius:99px;display:grid;place-items:center;color:#fff;font-size:9.5px;font-weight:800;flex:none}
+.pgbar{display:flex;gap:2px;margin-top:3px}.pgbar i{height:6px;flex:1;border-radius:2px;background:#E7E2D8}.pgbar i.v{background:#7FC7A0}.pgbar i.l{background:#2E9A62}
+.drm{border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-top:10px}
+.drm .hd{display:flex;align-items:center;gap:8px}.drm .hd b{font-size:13px}.drm .hd .sp{flex:1}
+.drm .r{display:flex;align-items:center;gap:9px;padding:7px 0;border-top:1px solid var(--line);font-size:12px;margin-top:6px}
+.drm .r .n{flex:1}.drm small{color:var(--soft);font-size:11px;display:block}
+.pphone{width:300px;max-width:100%;background:#FAF8F4;border-radius:28px;box-shadow:0 6px 24px rgba(0,0,0,.14);overflow:hidden;border:7px solid #1C1D20}
+.pphone .top{display:flex;justify-content:space-between;align-items:center;background:#fff;padding:10px 12px;border-bottom:1px solid var(--line);font-size:12px;font-weight:700}
+.pphone .seg{font-size:11px}
+.pphone .body{padding:12px}
+@media (max-width:900px){.room{grid-template-columns:1fr}.rl{border-right:0;border-bottom:1px solid var(--line)}.reader{grid-template-columns:1fr}.rail{display:none}}
+</style></head>
+<body><div class="wrap">
+
+<div class="intro">
+<h1>Documents in the deal room <span class="chip c-new">Mock v1</span></h1>
+<p>A rep’s documents (ROI analysis, a pricing summary, a CFO pack…) stay private until the rep puts one in the deal room. Once added it’s a card like any other: the prospect opens it and reads its pages on the deal’s figures, downloads it as a PDF if allowed, and comments on it. It is always the copy from the version the link shares, the same as the Proposal, so it never shows numbers the prospect hasn’t been given.</p>
+<p>It builds on the <b>Add a one pager</b> card that already exists (“one of this proposal’s one pagers, always current”), so prospects see nothing new to learn.</p>
+</div>
+
+<!-- 1 -->
+<div class="lbl" id="s1">1 · Two ways in <span>from the document itself, or from the deal room editor</span></div>
+<div class="row">
+  <div style="flex:1.4;min-width:300px;display:flex;flex-direction:column;gap:10px">
+    <div class="frame">
+      <div class="tb"><span>Inputs</span><span>Results</span><span>Comments</span><span>↗ Share</span><span class="sp" style="border:0"></span><span class="pdf">⤓ PDF</span></div>
+      <div class="dtabs"><span class="dtab"><span>📄</span>Proposal <em>12</em></span><span class="dtab on"><span class="ty R">R</span>ROI analysis <em>7</em></span><span class="dtab"><span class="ty P">$</span>Pricing summary <em>5</em></span><span class="dtab add">+ New document</span></div>
+      <div style="background:#EFEBE4;padding:14px 16px 18px;display:flex;flex-direction:column;align-items:center;gap:10px;position:relative">
+        <div class="strip"><span class="ty R">R</span><b>ROI analysis</b><span style="color:var(--soft)">· ROI document · 7 pages · Not in the deal room</span><span class="sp"></span><span class="btn2 newring" style="height:28px">⊕ Add to deal room</span><a>Rename</a><a>Delete</a></div>
+        <div class="pop" style="align-self:flex-end;margin-right:4px">
+          <h4>Add “ROI analysis” to the deal room</h4>
+          <div class="s">ABC Senior Living’s room · the link shares v3</div>
+          <label class="k">Section</label>
+          <div class="sel"><span>Decks &amp; documents</span><span>▾</span></div>
+          <div class="tg"><div class="n"><b>Let them download a PDF</b><small>Off: read online only</small></div><span class="sw"></span></div>
+          <div class="tg"><div class="n"><b>Tell people with the link</b><small>Email Dana and Maria that it’s there</small></div><span class="sw off"></span></div>
+          <div class="note" style="margin-top:8px">They’ll see this document as it is in <b>v3</b>, the version the link shares. Changes you make now reach them when you update the link.</div>
+          <div class="ft"><span class="btn2">Cancel</span><span class="btnk">Add to deal room</span></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div style="flex:1;min-width:280px;display:flex;flex-direction:column;gap:10px">
+    <div class="amenu">
+      <div class="it"><span class="ic" style="background:#F0EBFB">📚</span><div><b>From the library</b><small>Decks, case studies, videos and links the team has saved</small></div></div>
+      <div class="it"><span class="ic" style="background:#E7E2FB">⤒</span><div><b>Upload a file</b><small>PDF, deck, document, image or video</small></div></div>
+      <div class="it"><span class="ic" style="background:#EEF8F1">✓</span><div><b>Add a one pager</b><small>One of this proposal’s one pagers, always current</small></div></div>
+      <div class="it hv newring"><span class="ic" style="background:#EFEAFC;color:var(--violet);font-weight:800">▤</span><div><b>Add a document from this deal <span class="chip c-new">New</span></b><small>One of your documents (ROI, business case, pricing…), on this deal’s figures</small></div></div>
+      <div class="sub2">
+        <div class="r"><span class="ty R">R</span><div class="n"><b>ROI analysis</b><small>ROI · 7 pages</small></div><span class="btn2" style="height:26px">Add</span></div>
+        <div class="r"><span class="ty P">$</span><div class="n"><b>Pricing summary</b><small>Pricing · 5 pages</small></div><span class="btn2" style="height:26px">Add</span></div>
+        <div class="r dis"><span class="ty B">B</span><div class="n"><b>CFO pack</b><small>Business case · 9 pages · already in the room</small></div></div>
+      </div>
+      <div class="it"><span class="ic" style="background:#EEF5FE">▦</span><div><b>Add scoped floor plans</b><small>Plans tagged in Scope Mode</small></div></div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>From the document:</b> the strip that now reads “Not shared with the prospect” gets an <b>Add to deal room</b> button. A small pop-up asks for the section, whether they can download it, and whether to email the people on the link.</p>
+    <p><b>From the deal room editor:</b> “+ Add to Resources” gets <b>Add a document from this deal</b>, right under Add a one pager. It lists the deal’s documents; one already in the room is greyed out.</p>
+    <p>No documents yet? The item says “Create one from the proposal’s + New document” and links there.</p>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="lbl">2 · Once it’s in <span>the strip says so, and the card shows in the editor</span></div>
+<div class="row">
+  <div style="flex:1.4;min-width:300px;display:flex;flex-direction:column;gap:10px">
+    <div class="strip in"><span class="ty R">R</span><b>ROI analysis</b><span style="color:var(--soft)">· 7 pages ·</span><span class="chip c-in">● In the deal room</span><span style="color:var(--soft)">Decks &amp; documents · Dana read it twice</span><span class="sp"></span><a>Deal room settings</a><a>Take it out</a></div>
+    <div class="frame">
+      <div class="room" style="min-height:0">
+        <div class="rl">
+          <h6>Start here</h6>
+          <div class="rc"><span class="grip">⋮⋮</span><span class="ic" style="background:#FDECEC">👋</span><div><b>Your Team</b><small>Always first · the landing page</small></div><span class="dots">···</span></div>
+          <h6>Decks &amp; documents <a>Rename</a></h6>
+          <div class="rc"><span class="grip">⋮⋮</span><span class="ic" style="background:#EFEAFC">▤</span><div><b>Teton overview deck</b><small>Uploaded PDF · 24 pages · 8 MB</small><small class="eye">👁 2 people · 9 min</small></div><span class="dots">···</span></div>
+          <div class="rc sel new"><span class="grip">⋮⋮</span><span class="ic" style="background:#E3F4EA;color:#2E9A62">R</span><div><b>ROI analysis</b><small>From this deal · ROI · 7 pages</small><small>Follows the shared version (v3)</small></div><span class="dots">···</span></div>
+          <div class="rc"><span class="grip">⋮⋮</span><span class="ic" style="background:#EEF8F1">✓</span><div><b>Pilot program one pager</b><small>From One Pagers · always current</small></div><span class="dots">···</span></div>
+          <div class="addbtn">+ Add to Resources</div>
+        </div>
+        <div class="rm">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap">
+            <div><div class="eyebrow" style="color:#8A919C">Decks &amp; documents</div><h2>ROI analysis</h2></div>
+            <div class="seg"><span class="on">Settings</span><span>Page</span></div>
+          </div>
+          <div class="setp" style="margin-top:12px">
+            <h5>Comes from</h5>
+            <div class="src"><span class="ty R">R</span><div class="n"><b>ROI analysis</b><small>A document in this deal’s proposal · 7 pages</small></div><span class="btn2" style="height:28px">Open it ↗</span></div>
+            <div class="tg"><div class="n"><b>Title on the card</b><small>“ROI analysis” · rename here without renaming the document</small></div><span class="btn2" style="height:28px">Edit</span></div>
+            <div class="tg"><div class="n"><b>Let them download a PDF</b><small>Named “ABC Senior Living - ROI analysis (v3).pdf”</small></div><span class="sw"></span></div>
+            <div class="tg"><div class="n"><b>Comments on its pages</b><small>Like the Proposal: they reach you and the deal team</small></div><span class="sw"></span></div>
+            <div class="tg"><div class="n"><b>Recommend it</b><small>★ on the card and listed on Your Team</small></div><span class="sw off"></span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p>The card’s line reads <b>From this deal · ROI · 7 pages</b> and <b>Follows the shared version</b>, so it’s clear it isn’t an upload and can’t go stale.</p>
+    <p>Settings are what other cards already have (title, download, recommend) plus <b>Comments on its pages</b>. The Page tab works as it does for any card, so the rep can add a text note or a “Book a call” button under the document.</p>
+    <p><b>Take it out</b> (on the strip or the card’s ··· menu) removes the card. The document stays in the proposal.</p>
+    <p>Deleting a document that’s in the room asks first: “It’s in the deal room. Deleting it takes it out there too.”</p>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="lbl">3 · What the prospect sees <span>a card in Decks &amp; documents; it opens to the pages, like the deck viewer</span></div>
+<div class="row">
+  <div class="frame" style="flex:1.6;min-width:320px">
+    <div class="pvtop"><b style="font-size:15px">⬤ Teton</b><div class="seg"><span>Proposal</span><span class="on">Deal room <span class="chip" style="background:var(--blue);color:#fff;padding:0 6px">1</span></span></div><span style="flex:1"></span><span class="btn2">💬 Comments</span><span class="chip c-mute">DL dana.lee@abcsenior.example</span></div>
+    <div class="room">
+      <div class="rl">
+        <h6>Start here</h6>
+        <div class="rc"><span class="ic" style="background:#FDECEC">👋</span><div><b>Your Team</b><small>Who’s working on your pilot</small></div></div>
+        <h6>Decks &amp; documents</h6>
+        <div class="rc"><span class="ic" style="background:#EFEAFC">▤</span><div><b>Teton overview deck</b><small>The deck from our first meeting</small><div class="meta"><i>PDF</i><i>24 pages</i></div></div></div>
+        <div class="rc sel"><span class="ic" style="background:#E3F4EA;color:#2E9A62">R</span><div><b>ROI analysis</b><small>Your return on the pilot and the full rollout</small><div class="meta"><i>7 pages</i><i>Built for ABC Senior Living</i><i>⤓ PDF</i></div></div><span style="position:absolute;right:10px;top:10px;width:8px;height:8px;border-radius:99px;background:var(--blue)"></span></div>
+        <div class="rc"><span class="ic" style="background:#EEF8F1">✓</span><div><b>Pilot program one pager</b><small>Pilot cost, terms and how it works</small></div></div>
+        <h6>Case studies</h6>
+        <div class="rc"><span class="ic" style="background:#FFF4D6">★</span><div><b>Sunrise Gardens: 38% fewer falls</b><small>A 120-bed AL/MC community</small></div></div>
+      </div>
+      <div class="rm">
+        <div style="display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:flex-start">
+          <div><div class="eyebrow">ROI document</div><h2>ROI analysis</h2><div class="lede">7 pages · prepared for ABC Senior Living · Dec 7, 2026</div></div>
+          <div class="actions"><span class="btnk">⤓ Download PDF</span><span class="btn2">💬 Comment</span></div>
+        </div>
+        <div class="reader">
+          <div class="stage">
+            <div class="cov"><small>ROI ANALYSIS</small><b>ABC Senior Living</b><span style="font-size:11px;opacity:.9;margin-top:6px">What Teton returns once live, and how fast it pays for itself.</span></div>
+            <div class="pg"><div class="ph"><span>Teton</span><span>Return on investment</span></div><h3>Pays for itself in 7 months.</h3><div class="ln" style="width:92%"></div><div class="ln" style="width:70%"></div><div class="bars"><i style="height:30%"></i><i style="height:48%"></i><i style="height:62%"></i><i style="height:80%"></i><i style="height:94%"></i></div></div>
+          </div>
+          <div class="rail"><div class="th cover on">ROI</div><div class="th">Return</div><div class="th">Success</div><div class="th">What if</div><div class="th">Year 1</div></div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p>The document reads like the Proposal: real pages on the deal’s figures, scrolling, with page thumbnails on the right (as the deck viewer has).</p>
+    <p>Its meta chips say <b>Built for ABC Senior Living</b> so it’s clearly theirs, not a brochure.</p>
+    <p><b>Download PDF</b> is only there when the rep allows it. <b>Comment</b> works on any page; comments land in the rep’s Comments drawer, tagged with the document’s name.</p>
+    <p>The blue dot marks a card that’s new since their last visit (same as today). With “Tell people with the link” on, they also get a short email.</p>
+    <p>The Proposal tab is unchanged. Documents don’t appear in its contents and don’t change its page count.</p>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="lbl">4 · Keeping it current <span>a document follows the version the link shares</span></div>
+<div class="row">
+  <div style="flex:1.4;min-width:300px;display:flex;flex-direction:column;gap:10px">
+    <div class="banner"><span>⚠</span><div><b>ROI analysis changed since you shared v3.</b> Dana and Maria still see the v3 copy. <a style="color:#7A5310;font-weight:700;text-decoration:underline">Update the link to v4</a> to send them this one, or keep working and update later.</div></div>
+    <div class="strip in"><span class="ty R">R</span><b>ROI analysis</b><span class="chip c-in">● In the deal room</span><span class="chip" style="background:var(--amberbg);color:var(--amber)">Edited since v3</span><span class="sp"></span><a>What changed</a></div>
+  </div>
+  <div class="side">
+    <p>Documents live inside a proposal version, so the room shows the document from the version the link shares. Edits in a newer version don’t leak out by surprise; they go out when the rep updates the link, the same prompt that exists for proposal changes today.</p>
+    <p>If the shared version doesn’t have the document (it was made later), the card shows to the rep as <b>“Not in v3: update the link to show it”</b> and stays hidden from the prospect.</p>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="lbl">5 · Share dialog and activity</div>
+<div class="row">
+  <div class="dlg">
+    <h3>Share with ABC Senior Living</h3><div class="s">The link shows v3 · only the people you list can open it</div>
+    <div class="pp"><div class="hd"><b>Proposal pages</b><span class="chip c-in">11 of 12 shown</span><span class="sp"></span><a style="color:var(--bluedk);font-weight:600;font-size:12px">Show all</a></div></div>
+    <div class="drm newring">
+      <div class="hd"><b>Documents in the deal room</b><span class="chip c-doc">1 of 3</span><span class="sp"></span></div>
+      <div class="r"><span class="ty R">R</span><div class="n"><b>ROI analysis</b><small>Decks &amp; documents · PDF download on</small></div><span class="sw"></span></div>
+      <div class="r"><span class="ty P">$</span><div class="n"><b>Pricing summary</b><small>Not in the deal room</small></div><span class="sw off"></span></div>
+      <div class="r"><span class="ty B">B</span><div class="n"><b>CFO pack</b><small>Made after v3: update the link to share it</small></div><span class="sw off" style="opacity:.5"></span></div>
+    </div>
+    <div class="note">Documents you leave off stay private. Each switch adds or removes the card in the deal room.</div>
+  </div>
+  <div class="act">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><b style="font-size:13px">ROI analysis · activity</b><span class="chip c-mute">7 pages</span></div>
+    <div class="r"><span class="av" style="background:#6E5BD0">DL</span><div style="flex:1"><b>Dana Lee</b> read 6 of 7 pages · 4 min<div class="pgbar"><i class="l"></i><i class="l"></i><i class="v"></i><i class="l"></i><i class="v"></i><i class="v"></i><i></i></div></div><small style="color:var(--soft)">Today 9:12</small></div>
+    <div class="r"><span class="av" style="background:#23804B">MS</span><div style="flex:1"><b>Maria Santos</b> downloaded the PDF</div><small style="color:var(--soft)">Yesterday</small></div>
+    <div class="r"><span class="av" style="background:#6E5BD0">DL</span><div style="flex:1"><b>Dana Lee</b> commented on <b>What if</b>: “Can we see this with 2 communities?”</div><small style="color:var(--soft)">Yesterday</small></div>
+    <div style="font-size:11px;color:var(--soft);margin-top:6px">Darker = longer on the page. Shown on the card in the editor and in the Activity view.</div>
+  </div>
+  <div class="side">
+    <p>The Share dialog gets a short <b>Documents in the deal room</b> list under the Proposal page ticks. It shows the same thing as the deal room editor, so the rep can decide everything the prospect sees from one place.</p>
+    <p>Activity per document works like other cards (who opened it, how long, downloads), plus which pages they read, since it’s multi-page.</p>
+  </div>
+</div>
+
+<!-- 6 -->
+<div class="lbl">6 · Phone</div>
+<div class="row">
+  <div class="pphone">
+    <div class="top"><span>⬤ Teton</span><span class="seg"><span>Proposal</span><span class="on">Deal room</span></span></div>
+    <div class="body">
+      <div class="rl" style="background:transparent;border:0;padding:0">
+        <h6>Decks &amp; documents</h6>
+        <div class="rc sel"><span class="ic" style="background:#E3F4EA;color:#2E9A62">R</span><div><b>ROI analysis</b><small>Your return on the pilot and the full rollout</small><div class="meta"><i>7 pages</i><i>⤓ PDF</i></div></div></div>
+        <div class="rc"><span class="ic" style="background:#EFEAFC">▤</span><div><b>Teton overview deck</b><small>24 pages</small></div></div>
+      </div>
+    </div>
+  </div>
+  <div class="pphone">
+    <div class="top"><span>‹ Deal room</span><span style="font-weight:600;color:var(--soft)">1 / 7</span></div>
+    <div class="body" style="padding:10px">
+      <div class="eyebrow">ROI document</div><div style="font-size:17px;font-weight:700;margin:2px 0 8px">ROI analysis</div>
+      <div class="cov" style="min-height:130px;padding:16px"><small>ROI ANALYSIS</small><b style="font-size:18px">ABC Senior Living</b></div>
+      <div class="pg" style="margin-top:8px;padding:12px 14px"><div class="ph"><span>Teton</span><span>Return</span></div><h3 style="font-size:14px">Pays for itself in 7 months.</h3><div class="ln"></div><div class="ln" style="width:70%"></div></div>
+      <div style="display:flex;gap:6px;margin-top:10px"><span class="btnk" style="flex:1;justify-content:center">⤓ PDF</span><span class="btn2" style="flex:1;justify-content:center">💬 Comment</span></div>
+    </div>
+  </div>
+  <div class="side">
+    <p>On a phone the card opens full screen; pages scroll and swipe, with a page counter instead of the thumbnail rail.</p>
+  </div>
+</div>
+
+<!-- Q -->
+<div class="lbl">Rules and open questions</div>
+<div class="q">
+<b>Rules in this mock</b>
+<ol>
+<li>A document is private until the rep adds it. Adding it is always an explicit step (strip button, + Add menu, or the Share dialog switch).</li>
+<li>The prospect sees the document from the version the link shares, rendered on that version’s figures, never a newer draft.</li>
+<li>Taking a card out never deletes the document; deleting a document asks first if it’s in the room.</li>
+<li>The prospect never sees which documents exist beyond the ones added.</li>
+</ol>
+<b>Open questions</b>
+<ol>
+<li><b>Deal-room-only links</b> (no proposal shared yet): can a document go in? Useful for sending an ROI analysis before pricing, but a Pricing document would then show prices without the proposal. Suggest: allowed, with a warning on Pricing documents.</li>
+<li><b>Page picks:</b> should the rep be able to hide single pages of a document in the room (like the Proposal page ticks), or is it all-or-nothing? Suggest all-or-nothing for now; they can copy pages into a new document.</li>
+<li><b>Comments:</b> on by default, or off by default for documents?</li>
+<li><b>Email on add:</b> off by default (as shown), or on?</li>
+</ol>
+</div>
+
+</div></body></html>

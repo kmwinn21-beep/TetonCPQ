@@ -330,7 +330,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
   if (l.ownerId == null) throw httpError('This deal has no owner to reply', 400);
   const body = text(input.body, opts.questionId != null ? 6000 : 4000);
   if (!body) throw httpError('Write a comment first', 400);
-  let page: string | null = input.page ? text(input.page, 40) : null;
+  let page: string | null = input.page ? text(input.page, 80) : null;
   let block: string | null = input.block ? text(input.block, 60) : null;
   let label = text(input.label, 160) || (page ? 'Page' : 'General');
   const parentId = input.parentId == null ? null : Number(input.parentId);

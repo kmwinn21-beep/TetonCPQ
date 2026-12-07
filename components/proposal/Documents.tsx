@@ -17,6 +17,7 @@ import { ProposalTextProvider, usePageTitle, useProposalText } from './EditableT
 import { InspGroup, InspRow, InspToggle, inspBtn } from './Inspector';
 import { personaTone } from './TemplateMenu';
 import { useTemplates } from './TemplatePicker';
+import { RoomDocBanner, RoomStripPart, useRoom, type RoomApi } from './RoomDocs';
 
 interface DocsApi {
   /** The open document (null: the Proposal). */
@@ -32,6 +33,9 @@ interface DocsApi {
   /** The Proposal's pages as shown (pages the deal can't show, e.g. E-Call only without ROI, are left out). */
   proposalPages: string[];
   reportProposalPages: (pages: string[]) => void;
+  /** The deal's room (document cards), when the proposal belongs to a deal. */
+  room: RoomApi | null;
+  versionNo: number;
 }
 const DocsContext = createContext<DocsApi | null>(null);
 export const useDocs = () => useContext(DocsContext);
@@ -39,8 +43,9 @@ export const useDocs = () => useContext(DocsContext);
 const docParam = () => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('doc'));
 
 /** Inside the proposal's text provider: which tab is open, and the New document dialog. */
-export function DocsProvider({ children }: { children: React.ReactNode }) {
+export function DocsProvider({ children, quoteId, versionNo = 0 }: { children: React.ReactNode; quoteId?: number; versionNo?: number }) {
   const text = useProposalText();
+  const { api: room, editor } = useRoom(quoteId, text.versionId, text.state === 'saving');
   const docs = docsOf(text.layout);
   const [open, setOpenState] = useState<string | null>(null);
   const [dialog, setDialog] = useState<{ pick: string[] } | null>(null);
@@ -67,14 +72,15 @@ export function DocsProvider({ children }: { children: React.ReactNode }) {
     () => {
       const all = bcPagesOf(text.layout);
       const proposalPages = shown ? all.filter((p) => shown.includes(p)) : all;
-      return { open: current, setOpen, docs, editable: text.editable, proposal: { edits: text.edits, layout: text.layout }, setProposal: text.setLayout, startNew: (pick = []) => setDialog({ pick }), proposalPages, reportProposalPages };
+      return { open: current, setOpen, docs, editable: text.editable, proposal: { edits: text.edits, layout: text.layout }, setProposal: text.setLayout, startNew: (pick = []) => setDialog({ pick }), proposalPages, reportProposalPages, room, versionNo };
     },
-    [current, setOpen, docs, text.editable, text.edits, text.layout, text.setLayout, shown, reportProposalPages],
+    [current, setOpen, docs, text.editable, text.edits, text.layout, text.setLayout, shown, reportProposalPages, room, versionNo],
   );
   return (
     <DocsContext.Provider value={api}>
       {children}
       {dialog && <NewDocDialog pick={dialog.pick} onClose={() => setDialog(null)} />}
+      {editor}
     </DocsContext.Provider>
   );
 }
@@ -106,7 +112,7 @@ export function DocTabs() {
         {d.docs.map((doc) => {
           const on = d.open === doc.id;
           return (
-            <button key={doc.id} type="button" role="tab" aria-selected={on} className={tabCls(on)} onClick={() => d.setOpen(doc.id)} title={`${doc.name} · ${DOC_TYPE_INFO[doc.type].label} document · not shared with the prospect`}>
+            <button key={doc.id} type="button" role="tab" aria-selected={on} className={tabCls(on)} onClick={() => d.setOpen(doc.id)} title={`${doc.name} · ${DOC_TYPE_INFO[doc.type].label} document${d.room?.cardOf(doc.id) ? ' · in the deal room' : ''}`}>
               <TypeIcon type={doc.type} /> <span className="max-w-[180px] truncate">{doc.name}</span> <span className={countCls(on)}>{bcPagesOf(doc.layout).length}</span>
             </button>
           );
@@ -144,7 +150,13 @@ export function DocFrame({ children }: { children: React.ReactNode }) {
 export function OpenDocStrip() {
   const d = useDocs();
   const doc = d?.open ? d.docs.find((x) => x.id === d.open) : null;
-  return doc ? <DocStrip doc={doc} /> : null;
+  if (!doc) return null;
+  return (
+    <>
+      {d?.room && <RoomDocBanner doc={doc} room={d.room} versionNo={d.versionNo} />}
+      <DocStrip doc={doc} />
+    </>
+  );
 }
 
 /** Above a document's pages: what it is, that it isn't shared, and rename / delete. */
@@ -168,19 +180,29 @@ function DocStrip({ doc }: { doc: BcDoc }) {
         </form>
       ) : (
         <span className="min-w-0">
-          <b className="text-teton-ink">{doc.name}</b> · {DOC_TYPE_INFO[doc.type].label} document · {pages} {pages === 1 ? 'page' : 'pages'} · <span className="font-semibold">Not shared with the prospect</span>
+          <b className="text-teton-ink">{doc.name}</b> · {DOC_TYPE_INFO[doc.type].label} document · {pages} {pages === 1 ? 'page' : 'pages'}{' '}
+          {!d.room && (
+            <>
+              · <span className="font-semibold">Not shared with the prospect</span>
+            </>
+          )}
         </span>
       )}
+      {d.room && !naming && <RoomStripPart doc={doc} room={d.room} editable={d.editable} part="info" />}
       {d.editable && !naming && (
-        <span className="ml-auto flex items-center gap-3">
+        <span className="ml-auto flex flex-wrap items-center gap-3">
+          {d.room && <RoomStripPart doc={doc} room={d.room} editable={d.editable} part="actions" />}
           <button type="button" className="underline hover:text-teton-ink" onClick={() => { setName(doc.name); setNaming(true); }}>Rename</button>
           <button
             type="button"
             className="underline hover:text-[#C2412D]"
             onClick={() => {
-              if (!window.confirm(`Delete “${doc.name}”? Its ${pages} ${pages === 1 ? 'page' : 'pages'} and wording go too. The Proposal isn’t changed.`)) return;
+              const card = d.room?.cardOf(doc.id);
+              const msg = `Delete “${doc.name}”? Its ${pages} ${pages === 1 ? 'page' : 'pages'} and wording go too. The Proposal isn’t changed.`;
+              if (!window.confirm(card ? `${msg}\n\nIt’s in the deal room. Deleting it takes it out there too.` : msg)) return;
               d.setOpen(null);
               d.setProposal((l) => removeDoc(l, doc.id));
+              if (card) void d.room?.remove(card.id);
             }}
           >
             Delete
@@ -243,7 +265,7 @@ function NewDocDialog({ pick: pick0, onClose }: { pick: string[]; onClose: () =>
         <div className="sheet-handle flex-none" aria-hidden="true" />
         <div className="px-5 pt-4 pb-3 border-b border-teton-off-white">
           <h2 id="newdoc-title" className="text-lg font-semibold">New document</h2>
-          <p className="text-sm text-teton-ui-gray">Kept with this deal and built from its figures. Not shared with the prospect.</p>
+          <p className="text-sm text-teton-ui-gray">Kept with this deal and built from its figures. Only shared if you add it to the deal room.</p>
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">
           <label className="block">
