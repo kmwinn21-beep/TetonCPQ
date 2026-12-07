@@ -2,7 +2,7 @@
  * Any email to prospects rendered with sample data (ABC Senior Living; the viewer as the rep), for the Templates →
  * Emails preview and test sends. Uses the wording being edited.
  */
-import { agreementDocsEmail, codeEmail, commentEmail, roomEmail, shareEmail } from './templates';
+import { agreementDocsEmail, codeEmail, commentEmail, roomEmail, shareEmail, teamEmail } from './templates';
 import { noticeEmail, type NoticeKind } from './agreementNotices';
 import type { EmailText } from './registry';
 
@@ -18,6 +18,9 @@ export function renderSample(key: string, t: EmailText, baseUrl: string, repName
       return roomEmail({ baseUrl, url, email, first, repName, dealName: deal, note: null, resources: 6, people: 3, allowComments: true, verify: true, expiresOn: '2027-01-31', t });
     case 'replies':
       return commentEmail({ baseUrl, url, first, repName, proposalName: `${deal} proposal`, unsubscribeUrl: `${baseUrl}/stop`, items: [{ kind: 'reply', label: 'The pilot · Pilot costs', original: { who: 'You', initials: 'DL', body: 'Can the pilot start in March?', at: '2026-12-01 15:00:00' }, messages: [{ author: repName, body: 'Yes, March works. We’ll lock the dates at kick-off.', at: '2026-12-01 16:10:00' }] }], t });
+    case 'invite':
+    case 'reset':
+      return teamEmail({ kind: key, baseUrl, url: `${baseUrl}/invite/sample`, name: 'Jordan Ellis', inviter: repName, role: 'Rep', expiresAt: new Date(Date.now() + (key === 'invite' ? 7 * 86400_000 : 86400_000)).toISOString(), t });
     case 'code':
       return codeEmail({ baseUrl, first, code: '482913', proposalName: `${deal} proposal`, repName, t });
     case 'ag_sent':

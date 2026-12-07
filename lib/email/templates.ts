@@ -3,7 +3,7 @@
  * code. Table layout with inline styles (what email clients render), and a plain-text version of each.
  */
 
-import { fill, type EmailText } from './registry';
+import { emailDef, fill, type EmailText } from './registry';
 
 /** The label above the heading: the template's wording (with placeholders), else the email's own. */
 export const eyebrowOf = (t: EmailText | undefined, vars: Record<string, string | null | undefined>, fallback: string) => (t?.eyebrow ? fill(t.eyebrow, vars).trim() : '') || fallback;
@@ -619,6 +619,50 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
     `Sent by ${i.repName} · Teton`,
   ].join('\n');
   return { subject, html, text };
+}
+
+// ---------------------------------------------------------------- to the team: invite and password reset
+
+export interface TeamEmailInput {
+  kind: 'invite' | 'reset';
+  baseUrl: string;
+  url: string;
+  name: string;
+  /** Who sent it (null for a reset they asked for themselves). */
+  inviter: string | null;
+  role: string;
+  /** When the link stops working (shown as a date). */
+  expiresAt: string;
+  t?: EmailText;
+}
+
+const expiryLabel = (iso: string, kind: 'invite' | 'reset') => {
+  const d = new Date(iso.includes('T') ? iso : `${iso.replace(' ', 'T')}Z`);
+  if (Number.isNaN(d.getTime())) return '';
+  const opts: Intl.DateTimeFormatOptions = kind === 'invite' ? { month: 'long', day: 'numeric' } : { month: 'long', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZoneName: 'short' };
+  return d.toLocaleString('en-US', { ...opts, timeZone: 'America/Chicago' });
+};
+const anA = (role: string) => (/^[aeiou]/i.test(role) ? `an ${role}` : `a ${role}`);
+
+export function teamEmail(i: TeamEmailInput) {
+  const inviter = i.inviter ?? 'An admin';
+  const v = { 'first name': firstWord(i.name) || null, name: i.name, inviter, 'inviter first name': i.inviter ? firstWord(i.inviter) : 'an admin', role: anA(i.role), expires: expiryLabel(i.expiresAt, i.kind) };
+  const d = emailDef(i.kind)!.defaults;
+  const w = (f: keyof EmailText) => fill(i.t?.[f] || d[f], v);
+  const lede = w('intro');
+  const after = w('after');
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: lede,
+    eyebrow: w('eyebrow'),
+    heading: w('heading'),
+    lede,
+    body: '',
+    cta: { label: w('button'), url: i.url },
+    after: box(`<div style="font:400 12.5px/1.55 ${FONT};color:${C.muted}">${para(after)}</div>`, 18),
+    footer: esc(w('footer')),
+  });
+  return { subject: w('subject'), html, text: `${lede}\n\n${w('button')}: ${i.url}\n\n${after}\n\n${w('footer')}` };
 }
 
 /** The building blocks, for the other email modules (agreement notices). */

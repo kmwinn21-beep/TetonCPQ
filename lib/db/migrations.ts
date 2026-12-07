@@ -1533,4 +1533,37 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE quote_version_lines ADD COLUMN phase TEXT`,
     ],
   },
+  {
+    id: 61,
+    name: 'user_tokens',
+    sql: [
+      // One-time links for a user: an invite (choose a password to set up the account) or a password reset. Only a
+      // sha256 of the token is kept. A link is open while not used, not cancelled and not expired; sending a new one
+      // cancels the user's earlier open links of that purpose.
+      `CREATE TABLE user_tokens (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        purpose TEXT NOT NULL CHECK (purpose IN ('invite', 'reset')),
+        token_hash TEXT NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL,
+        used_at TEXT,
+        cancelled_at TEXT,
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_user_tokens_user ON user_tokens(user_id, purpose)`,
+      // When an invited person finished setting up their account.
+      `ALTER TABLE users ADD COLUMN joined_at TEXT`,
+      // Notifications about the team rather than a deal ("Jordan accepted your invite"), for the Notifications drawer.
+      `CREATE TABLE team_notices (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        kind TEXT NOT NULL,
+        about_user_id INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        read_at TEXT
+      )`,
+      `CREATE INDEX idx_team_notices_user ON team_notices(user_id, read_at)`,
+    ],
+  },
 ];
