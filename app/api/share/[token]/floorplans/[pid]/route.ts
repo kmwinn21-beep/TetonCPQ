@@ -5,6 +5,7 @@ import { listResources } from '@/lib/data/dealRooms';
 import { readFloorPlan } from '@/lib/data/floorPlans';
 import { prospectFor } from '@/lib/resources/server';
 import { getProposalCustomization } from '@/lib/data/proposalText';
+import { prospectLayout } from '@/lib/proposal/docs';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { scopePlanIds } from '@/lib/proposal/scopePages';
 
@@ -20,7 +21,7 @@ export async function GET(_req: Request, { params }: { params: { token: string; 
     const onCard = (await listResources(db, l.dealId)).some((r) => r.kind === 'floorplan' && r.planId === pid && !r.hidden);
     const onPage = async () => {
       if (l.content === 'room' || !v?.outputs) return false;
-      return scopePlanIds(bcPagesOf((await getProposalCustomization(db, v.id)).layout)).includes(pid);
+      return scopePlanIds(bcPagesOf(prospectLayout((await getProposalCustomization(db, v.id)).layout))).includes(pid);
     };
     if (!onCard && !(await onPage())) throw Object.assign(new Error('Not found'), { status: 404 });
     const f = await readFloorPlan(db, v!.quoteId, pid);

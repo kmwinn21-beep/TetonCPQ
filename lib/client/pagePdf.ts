@@ -24,8 +24,8 @@ export function printPage(id: string): void {
 }
 
 /** Download (or share, on phones) a PDF file of just this page. */
-export async function downloadPagePdf(versionId: number, id: string, fallbackName: string): Promise<void> {
-  const res = await fetch(`/api/proposals/${versionId}/pdf?page=${encodeURIComponent(id)}`, { cache: 'no-store' });
+export async function downloadPagePdf(versionId: number, id: string, fallbackName: string, doc: string | null = null): Promise<void> {
+  const res = await fetch(`/api/proposals/${versionId}/pdf?page=${encodeURIComponent(id)}${doc ? `&doc=${encodeURIComponent(doc)}` : ''}`, { cache: 'no-store' });
   if (!res.ok) throw new Error((await res.json().catch(() => ({}))).error ?? 'Couldn’t make the PDF');
   const blob = await res.blob();
   const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '');

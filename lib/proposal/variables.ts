@@ -167,6 +167,14 @@ export function proposalVariables(draft: QuoteDraft, outputs: StoredOutputs | nu
   return out;
 }
 
+/**
+ * Values only some deals have (a pilot, E-Call, subscription or purchase pricing, a payback inside the horizon). Fine
+ * in default wording, but a deal without one shows a dash, so the picker tags them "Some deals".
+ */
+export const isSomeDealsVar = (key: string) => /^v_(pilot_|sub_|cap_|ecall_|common_area|payback_)/.test(key.replace(/__[kc]$/, ''));
+/** Groups that mean nothing outside one deal (its own comparison options): left out of the picker in Default text. */
+export const DEAL_ONLY_GROUPS: readonly string[] = ['Options'];
+
 /** The token values for text: each variable as standard, compact and with cents. */
 export function variableValues(vars: ProposalVar[]): Record<string, string> {
   const out: Record<string, string> = {};

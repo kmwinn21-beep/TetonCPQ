@@ -18,7 +18,7 @@ export async function GET() {
 
 /**
  * Change the draft: { edits, layout } (from the proposal editor: wording and the new-deal layout) and/or
- * { pages, blocks, categories } (names and categories). Omitted parts are kept.
+ * { pages, blocks, categories } (names and categories) and/or { elements } (element starters). Omitted parts are kept.
  */
 export async function PATCH(req: Request) {
   try {
@@ -27,7 +27,7 @@ export async function PATCH(req: Request) {
     const body = (await req.json()) as Record<string, unknown>;
     const patch: Record<string, unknown> = {};
     if (body.edits !== undefined) patch.text = body.edits;
-    for (const k of ['layout', 'pages', 'blocks', 'categories']) if (body[k] !== undefined) patch[k] = body[k];
+    for (const k of ['layout', 'pages', 'blocks', 'categories', 'elements']) if (body[k] !== undefined) patch[k] = body[k];
     const d = await saveDefaultsDraft(await getDb(), patch, u.id);
     return NextResponse.json({ changes: d.changes, defaults: d.defaults });
   } catch (e) {

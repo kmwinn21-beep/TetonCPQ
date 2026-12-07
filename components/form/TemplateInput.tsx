@@ -6,7 +6,7 @@
  * blur or Enter; Escape throws the typing away.
  */
 import { useEffect, useRef, useState } from 'react';
-import { fillTemplate, tidy } from '@/lib/proposal/text';
+import { fillTemplate, MISSING_TITLE, tidy } from '@/lib/proposal/text';
 import { serialize } from '@/components/proposal/EditableText';
 import { canAutoFocus } from '@/lib/client/focus';
 
@@ -81,7 +81,7 @@ export function TemplateInput({
     >
       {fillTemplate(template, vars).map((s, i) =>
         'token' in s ? (
-          <span key={i} contentEditable={false} data-token={s.token} className={`proposal-value rounded-sm ${variant === 'field' ? 'bg-teton-off-white px-0.5' : ''}`} title="Calculated from the deal: can be removed, not changed">
+          <span key={i} contentEditable={false} data-token={s.token} data-missing={s.missing || undefined} className={`proposal-value rounded-sm ${variant === 'field' ? 'bg-teton-off-white px-0.5' : ''}`} title={s.missing ? MISSING_TITLE : 'Calculated from the deal: can be removed, not changed'}>
             {s.value}
           </span>
         ) : (

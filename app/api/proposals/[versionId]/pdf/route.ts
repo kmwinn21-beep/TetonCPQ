@@ -3,6 +3,8 @@ import { idParam, jsonError } from '@/lib/db/server';
 import { getVersion } from '@/lib/data/quotes';
 import { requireApiUser } from '@/lib/auth/server';
 import { launchBrowser } from '@/lib/server/pdfBrowser';
+import { getProposalCustomization } from '@/lib/data/proposalText';
+import { docFileName, docsOf } from '@/lib/proposal/docs';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -22,12 +24,16 @@ export async function GET(req: Request, { params }: { params: { versionId: strin
     const v = await getVersion(await getDb(), id);
     if (!v || v.status === 'draft') throw Object.assign(new Error('Proposal not found'), { status: 404 });
     const origin = new URL(req.url).origin;
+    // A document (its tab): ?doc=<id>, named after it.
+    const docId = new URL(req.url).searchParams.get('doc');
+    const doc = docId ? docsOf((await getProposalCustomization(await getDb(), id)).layout).find((d) => d.id === docId) : null;
+    if (docId && !doc) throw Object.assign(new Error('That document isn’t in this proposal'), { status: 404 });
     browser = await launchBrowser();
     const page = await browser.newPage();
     // Open the page as the person asking (their session), so access and content are what they'd see.
     const cookie = req.headers.get('cookie');
     if (cookie) await page.setExtraHTTPHeaders({ cookie });
-    const res = await page.goto(`${origin}/proposal/${id}`, { waitUntil: 'networkidle0', timeout: 45000 });
+    const res = await page.goto(`${origin}/proposal/${id}${doc ? `?doc=${encodeURIComponent(doc.id)}` : ''}`, { waitUntil: 'networkidle0', timeout: 45000 });
     if (!res || !res.ok()) throw Object.assign(new Error('The proposal page could not be opened'), { status: 502 });
     await page.evaluate(() => document.fonts.ready.then(() => true));
     // Floor plan pages draw in the browser after the page loads: wait until none is still drawing.
@@ -46,7 +52,9 @@ export async function GET(req: Request, { params }: { params: { versionId: strin
       if (onlyTitle == null) throw Object.assign(new Error('That page isn’t in this proposal'), { status: 404 });
     }
     const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true, format: 'letter', margin: { top: 0, right: 0, bottom: 0, left: 0 } });
-    const name = `Teton proposal - ${v.inputs.customerName || 'Customer'} (v${v.versionNo})${onlyTitle ? ` - ${onlyTitle.replace(/[\\/:*?"<>|]+/g, '-')}` : ''}.pdf`;
+    const name = doc
+      ? `${v.inputs.customerName || 'Customer'} - ${docFileName(doc.name)} (v${v.versionNo})${onlyTitle ? ` - ${onlyTitle.replace(/[\\/:*?"<>|]+/g, '-')}` : ''}.pdf`
+      : `Teton proposal - ${v.inputs.customerName || 'Customer'} (v${v.versionNo})${onlyTitle ? ` - ${onlyTitle.replace(/[\\/:*?"<>|]+/g, '-')}` : ''}.pdf`;
     const ascii = name.replace(/[^\x20-\x7e]/g, '_').replace(/"/g, "'");
     return new Response(Buffer.from(pdf), {
       headers: {

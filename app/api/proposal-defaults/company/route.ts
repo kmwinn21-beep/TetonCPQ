@@ -5,7 +5,7 @@ import { requireApiUser } from '@/lib/auth/server';
 import { publishedDefaults } from '@/lib/data/proposalDefaults';
 import { categoryOf, companyPages } from '@/lib/proposal/defaults';
 
-/** The published company pages, for Add → Company pages on any deal (with their content and category name). */
+/** The published company pages, for Add → Company pages on any deal (with their content and category name), and the element starters + Add uses. */
 export async function GET() {
   try {
     await requireApiUser();
@@ -15,7 +15,7 @@ export async function GET() {
       category: d.categories.find((c) => c.id === categoryOf(d, p.id))?.name ?? null,
       page: d.layout?.bcCustom?.[p.id] ?? null,
     }));
-    return NextResponse.json({ pages }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json({ pages, elements: d.elements }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

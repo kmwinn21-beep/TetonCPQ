@@ -128,8 +128,14 @@ export async function defaultsHistory(db: Exec): Promise<DefaultsRevision[]> {
  * Who a publish reaches: open deals (not archived) whose active version doesn't reword any of the changed text
  * (they pick the new wording up in their next version), and those that do (they keep their own).
  */
-export async function publishImpact(db: Exec): Promise<{ pickUp: number; ownWording: number; changedKeys: number }> {
+export async function publishImpact(db: Exec): Promise<{ pickUp: number; ownWording: number; changedKeys: number; elements: Array<{ kind: string; change: 'new' | 'changed' | 'builtin' }> }> {
   const d = await getDefaultsDraft(db);
+  // Element starters that change: + Add uses them from now on (elements already on proposals keep their content).
+  const de = d.defaults.elements as Record<string, unknown>;
+  const pe = d.published.elements as Record<string, unknown>;
+  const elements = [...new Set([...Object.keys(de), ...Object.keys(pe)])]
+    .filter((k) => JSON.stringify(de[k]) !== JSON.stringify(pe[k]))
+    .map((kind) => ({ kind, change: !de[kind] ? ('builtin' as const) : !pe[kind] ? ('new' as const) : ('changed' as const) }));
   const keys = [...new Set([...Object.keys(d.defaults.text), ...Object.keys(d.published.text)])].filter((k) => d.defaults.text[k] !== d.published.text[k]);
   const rs = await db.execute(`SELECT pt.edits_json FROM deals dl JOIN quotes q ON q.deal_id = dl.id
     LEFT JOIN proposal_text pt ON pt.quote_version_id = q.active_version_id
@@ -146,7 +152,7 @@ export async function publishImpact(db: Exec): Promise<{ pickUp: number; ownWord
     if (keys.some((k) => edits[k] != null || edits[k.split('@')[0]] != null)) ownWording++;
     else pickUp++;
   }
-  return { pickUp, ownWording, changedKeys: keys.length };
+  return { pickUp, ownWording, changedKeys: keys.length, elements };
 }
 
 /**

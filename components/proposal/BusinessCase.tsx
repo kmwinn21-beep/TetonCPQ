@@ -70,6 +70,7 @@ import { renderText, type TextEdits } from '@/lib/proposal/text';
 import { commonAreaColumns, deviceColumns, installColumns, installMath, sensorColumns, sensorMath } from '@/lib/proposal/costMath';
 import { buildProposalData } from './proposalData';
 import { useWhatIf } from './WhatIf';
+import { useDocs } from './Documents';
 import { MissingPlanPill } from './FloorPlanStatus';
 import { CallOut } from './CallOut';
 import { ViewSwitch } from './ViewSwitch';
@@ -929,8 +930,22 @@ function buildRegistry(defs: Record<string, (no: number) => React.ReactNode>, cu
 /** Scope pages' names (community and plan), for the page controls. */
 const ScopeTitlesCtx = createContext<Record<string, string>>({});
 
-function PageSlot({ id, index, order, children }: { id: string; index: number; order: string[]; children: React.ReactNode }) {
+/** The Proposal's pages as shown, for the document tabs and the Share dialog's page list (not previews, not documents). */
+function ReportPages({ order, layout }: { order: string[]; layout: ProposalLayout }) {
+  const docsApi = useDocs();
+  const key = order.join();
+  const report = docsApi && !docsApi.open && docsApi.proposal.layout === layout ? docsApi.reportProposalPages : null;
+  useEffect(() => {
+    report?.(key.split(','));
+  }, [report, key]);
+  return null;
+}
+
+function PageSlot({ id, index, order, last, children }: { id: string; index: number; order: string[]; /** The last page printed (hidden pages aren't). */ last: boolean; children: React.ReactNode }) {
   const { editable, layout, setLayout, versionId, saveNow, state: textState, defaults } = useProposalText();
+  const docId = useDocs()?.open ?? null;
+  // Hidden from the prospect (the Proposal only): faded and tagged here, left out of print and every PDF.
+  const prospectHidden = !!layout.bcHiddenPages?.includes(id);
   const mixInfo = useMix();
   // This page on its own: printed, or a PDF file (after any wording still being saved, so the file matches the screen).
   const whatIfDirty = !!useWhatIf()?.dirty;
@@ -946,7 +961,7 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
         saveNow();
         for (let i = 0; i < 40 && (textStateRef.current as string) !== 'saved'; i++) await new Promise((r) => setTimeout(r, 100));
       }
-      await downloadPagePdf(versionId, id, `Teton proposal - ${title}.pdf`);
+      await downloadPagePdf(versionId, id, `Teton proposal - ${title}.pdf`, docId);
     } catch (e) {
       setPdfError(e instanceof Error ? e.message : 'Couldn’t make the PDF');
     } finally {
@@ -1011,8 +1026,13 @@ function PageSlot({ id, index, order, children }: { id: string; index: number; o
   return (
     <CommentPageContext.Provider value={slotCtx}>
       <AddPageZone at={id} />
-      <div className={`bc-slot group/bcp ${index === order.length - 1 ? 'bc-last' : ''}`} data-bc-page={id} data-bc-title={title}>
+      <div className={`bc-slot group/bcp ${last ? 'bc-last' : ''}`} data-bc-page={id} data-bc-title={title} data-prospect-hidden={prospectHidden || undefined}>
         <CommentPin page={id} block={null} kind="page" />
+        {prospectHidden && editable && (
+          <span data-edit-ui className="no-print bc-hidden-tag" title="The prospect doesn’t see this page (Share, or the page’s options)">
+            ◌ Hidden from prospect
+          </span>
+        )}
         {!editable && comments.enabled && (
           <div data-edit-ui className="no-print bc-controls opacity-0 group-hover/bcp:opacity-100 focus-within:opacity-100 transition-opacity">
             <span className="px-2 text-[11px] font-medium">
@@ -1325,7 +1345,7 @@ function ContentsList() {
       const next: TocEntry[] = [];
       doc.querySelectorAll<HTMLElement>('[data-bc-page]').forEach((slot) => {
         const id = slot.dataset.bcPage!;
-        if (id === 'cover' || id === 'contents') return;
+        if (id === 'cover' || id === 'contents' || slot.dataset.prospectHidden != null) return;
         const eyebrow = text(slot.querySelector('.bc-eyebrow:not(.bc-gray)'));
         const h1 = text(slot.querySelector('.bc-h1'));
         const nos = Array.from(slot.querySelectorAll('.bc-foot span:last-child')).map((s) => text(s));
@@ -5917,6 +5937,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
   const custom = layout.bcCustom ?? {};
   const order = bcPagesOf(layout).filter((id) => defs[id] || custom[id] || (altOf(id) && !custom[id]));
   const registry = buildRegistry(defs, custom, defaults);
+  const hiddenPages = new Set(layout.bcHiddenPages ?? []);
+
+  const lastShown = [...order].reverse().find((p) => !hiddenPages.has(p)) ?? order[order.length - 1];
   return (
     <BcRegistryContext.Provider value={registry}>
     <ScopeTitlesCtx.Provider value={scopeTitles}>
@@ -5925,11 +5948,13 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       {/* Each sheet is a full Letter page with its own margins. Setting the document's page (rather than a named page)
           keeps the browser from starting a fresh, empty sheet before the cover. */}
       <style>{'@page { size: Letter; margin: 0; }'}</style>
+      <ReportPages order={order} layout={layout} />
       {order.map((id, i) => {
-        // Sheet number: one per page before this, more for pages that run over several sheets.
-        const no = 1 + order.slice(0, i).reduce((n, p) => n + (spans[p] ?? 1), 0);
+        // Sheet number: one per page before this, more for pages that run over several sheets. Pages hidden from the
+        // prospect aren't printed, so they don't count.
+        const no = 1 + order.slice(0, i).filter((p) => !hiddenPages.has(p)).reduce((n, p) => n + (spans[p] ?? 1), 0);
         return (
-        <PageSlot key={id} id={id} index={i} order={order}>
+        <PageSlot key={id} id={id} index={i} order={order} last={id === lastShown}>
           {custom[id] ? (
             <Page no={no} crumb={custom[id].header?.eyebrow?.trim() || custom[id].title || 'Added page'}>
               {custom[id].header && editable ? (

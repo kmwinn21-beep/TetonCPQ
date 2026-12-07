@@ -1,0 +1,314 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Proposal and documents</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--ink:#16181D;--muted:#4E5562;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD6CB;--blue:#3F8CEA;--bluedk:#1F5FB5;--bluebg:#E5EEFC;--violet:#6E5BD0;--violetbg:#EFEAFC;--green:#23804B;--greenbg:#E3F4EA;--amber:#9A6B12;--amberbg:#FFF3D9;--coral:#E0715F}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1320px;margin:0 auto;padding:28px 16px 48px}
+.intro h1{font-size:20px;margin:0 0 4px}.intro p{color:#6B7380;margin:0 0 6px;line-height:1.5;max-width:920px}
+.lbl{margin:30px 0 10px;font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#8A919C}
+.lbl span{font-weight:500;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:var(--muted);line-height:1.55;flex:1;min-width:260px;max-width:400px}.side p{margin:0 0 10px}.side b{color:var(--ink)}
+.chip{display:inline-flex;align-items:center;gap:4px;border-radius:99px;padding:1px 8px;font-size:10.5px;font-weight:700;white-space:nowrap}
+.c-in{background:var(--greenbg);color:var(--green)}
+.c-doc{background:var(--violetbg);color:var(--violet)}
+.c-new{background:var(--violetbg);color:var(--violet);font-size:9.5px;letter-spacing:.6px;text-transform:uppercase;font-weight:800}
+.c-mute{background:#F1EEE8;color:#5A6270}
+.btn2{display:inline-flex;align-items:center;gap:6px;height:32px;border-radius:9px;border:1px solid var(--pale);background:#fff;padding:0 11px;font:600 12px Inter;color:var(--ink);white-space:nowrap}
+.btnk{display:inline-flex;align-items:center;height:32px;border-radius:9px;background:var(--ink);color:#fff;border:0;padding:0 14px;font:600 12px Inter;white-space:nowrap}
+.newring{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6;border-radius:12px}
+.sw{width:34px;height:20px;border-radius:99px;background:var(--blue);position:relative;flex:none}
+.sw::after{content:"";position:absolute;top:3px;left:17px;width:14px;height:14px;border-radius:99px;background:#fff}
+.sw.off{background:#D9D4CA}.sw.off::after{left:3px}
+.seg{display:inline-flex;gap:2px;background:#F1EEE8;border-radius:10px;padding:3px}
+.seg span{padding:5px 11px;border-radius:8px;font-size:12px;font-weight:600;color:#6B7380;white-space:nowrap}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+
+/* editor */
+.frame{background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;width:100%}
+.tb{display:flex;align-items:center;gap:6px;background:#1C1D20;padding:10px 14px;flex-wrap:wrap}
+.tb span{border:1px solid #3A3C42;color:#D8DADF;border-radius:8px;padding:5px 10px;font-size:11.5px;font-weight:600;white-space:nowrap}
+.tb .sp{flex:1}
+.tb .pdf{background:#fff;color:var(--ink);border-color:#fff}
+.sub{background:#1C1D20;color:#9CA1AA;font-size:11px;padding:0 14px 9px;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.sub b{color:#fff;font-weight:600}
+.sets{display:inline-flex;gap:6px;align-items:center}
+.sets i{font-style:normal;border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:700}
+.ws{display:grid;grid-template-columns:minmax(0,1fr) 300px;min-height:640px}
+.cv{background:#EFEBE4;padding:18px 24px 26px;display:flex;flex-direction:column;gap:16px;align-items:center}
+.pg{position:relative;background:#FBF8F3;border-radius:6px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:20px 28px 22px;width:100%;max-width:560px}
+.pg .ph{display:flex;justify-content:space-between;color:#B3AA9C;font-size:9px;letter-spacing:.2em;text-transform:uppercase;font-weight:700;border-bottom:1px solid #EAE3D7;padding-bottom:8px;margin-bottom:12px}
+.pg h3{margin:0 0 8px;font-size:17px}
+.ln{height:6px;background:#ECE7DD;border-radius:4px;margin:6px 0}
+.bars{display:flex;gap:6px;align-items:flex-end;height:54px;margin-top:10px}.bars i{flex:1;background:#C9E7D9;border-radius:3px 3px 0 0}
+.pg.kept{background:#F6F3EE}
+.pg.kept>*:not(.keepband){opacity:.55}
+.keepband{position:absolute;inset:0 0 auto 0;transform:translateY(-50%);display:flex;justify-content:center;pointer-events:none}
+.keepband span{background:#fff;border:1px solid #D9CFF5;color:var(--violet);border-radius:99px;padding:3px 10px;font-size:10.5px;font-weight:700;box-shadow:0 2px 6px rgba(0,0,0,.06)}
+.pg.sel{box-shadow:0 0 0 2px var(--blue),0 2px 10px rgba(0,0,0,.08)}
+.divider{width:100%;max-width:560px;display:flex;align-items:center;gap:10px;color:var(--violet);font-size:11px;font-weight:700}
+.divider::before,.divider::after{content:"";flex:1;border-top:1.5px dashed #CFC4F2}
+.right{border-left:1px solid var(--line);padding:14px 16px}
+.right .crumb{font-size:11px;color:var(--soft)}.right h4{margin:2px 0 10px;font-size:15px}
+.tabs2{display:grid;grid-template-columns:1fr 1fr;background:#F1EEE8;border-radius:10px;padding:3px;margin-bottom:14px}
+.tabs2 span{text-align:center;padding:6px;font-size:12px;font-weight:600;color:#6B7380;border-radius:8px}.tabs2 span.on{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.eb{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--soft);margin:14px 0 8px}
+.opt{display:flex;align-items:flex-start;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.opt div{flex:1}.opt b{display:block;font-size:12.5px}.opt small{color:var(--soft);font-size:11.5px;line-height:1.4;display:block}
+.radio{display:flex;flex-direction:column;gap:6px}
+.radio label{display:flex;gap:8px;align-items:flex-start;border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:12px;line-height:1.4}
+.radio label.on{border-color:#A99CE6;background:#FAF8FF}
+.radio i{width:14px;height:14px;border-radius:99px;border:1.5px solid #B8B0A3;flex:none;margin-top:2px}
+.radio label.on i{border:4px solid var(--violet)}
+.radio small{color:var(--soft);display:block}
+
+/* share dialog */
+.dlg{background:#fff;border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.18);width:560px;max-width:100%;padding:18px 20px}
+.dlg h3{margin:0;font-size:16px}.dlg .s{color:var(--soft);font-size:12px;margin-top:2px}
+.what{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
+.what div{border:1px solid var(--line);border-radius:10px;padding:9px 11px;font-size:11.5px;color:var(--muted)}
+.what div b{display:block;color:var(--ink);font-size:12.5px}
+.what div.on{border:1.5px solid var(--ink)}
+.pp{border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
+.pp .hd{display:flex;align-items:center;gap:8px}
+.pp .hd b{font-size:13px}.pp .hd .sp{flex:1}
+.thumbs{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.th{width:58px;height:74px;border-radius:5px;background:#FBF8F3;border:1px solid #E7E0D4;position:relative;padding:6px 5px;font-size:7.5px;font-weight:700;color:#5A6270;line-height:1.2}
+.th::after{content:"";position:absolute;left:5px;right:5px;bottom:8px;height:16px;background:repeating-linear-gradient(#ECE7DD 0 3px,transparent 3px 6px)}
+.th.cover{background:linear-gradient(160deg,#F2B2A2,#E0715F);color:#fff}
+.th.cover::after{display:none}
+.th.off{opacity:.4}
+.th .tk{position:absolute;bottom:-6px;left:-5px;width:16px;height:16px;border-radius:5px;background:var(--blue);color:#fff;font-size:10px;display:grid;place-items:center;z-index:1}
+.th.off .tk{background:#fff;border:1.5px solid #B8B0A3}
+.note{background:#FAF8FF;border:1px solid #E3DCF8;border-radius:10px;padding:9px 11px;font-size:11.5px;color:#4C4470;margin-top:10px;line-height:1.45}
+.ft{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+
+/* pdf menu */
+.menu{background:#fff;border-radius:12px;box-shadow:0 14px 34px rgba(0,0,0,.18);width:330px;padding:6px;border:1px solid var(--line)}
+.menu .it{display:flex;gap:10px;align-items:flex-start;padding:9px 10px;border-radius:8px}
+.menu .it:hover,.menu .it.hv{background:#F6F4F0}
+.menu .it .ic{width:26px;height:32px;border-radius:4px;flex:none;display:grid;place-items:center;font-size:10px;font-weight:800;color:#fff}
+.menu .it b{display:block;font-size:12.5px}.menu .it small{color:var(--soft);font-size:11px}
+.menu hr{border:0;border-top:1px solid var(--line);margin:4px 6px}
+
+/* prospect */
+.pv{background:#fff;border-radius:16px;box-shadow:0 4px 18px rgba(0,0,0,.10);overflow:hidden;width:100%;max-width:820px}
+.pvtop{display:flex;align-items:center;gap:14px;padding:12px 18px;border-bottom:1px solid var(--line)}
+.pvtop .tabs{display:flex;gap:18px;font-size:12.5px;font-weight:600;color:var(--soft)}
+.pvtop .tabs b{color:var(--ink);border-bottom:2px solid var(--ink);padding-bottom:12px;margin-bottom:-13px}
+.pvbody{display:grid;grid-template-columns:200px 1fr;min-height:330px}
+.toc{border-right:1px solid var(--line);padding:12px;font-size:12px;color:var(--muted)}
+.toc div{padding:5px 6px;border-radius:6px}.toc div.on{background:#F6F4F0;color:var(--ink);font-weight:600}
+.cards{padding:16px;display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px;align-content:start;background:#FBFAF7}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px;font-size:11.5px;color:var(--muted)}
+.card b{display:block;font-size:13px;color:var(--ink);margin:6px 0 2px}
+.card .ico{width:32px;height:38px;border-radius:5px;background:linear-gradient(160deg,#B9AEF2,#6E5BD0)}
+.card.hl{box-shadow:0 0 0 2px #fff,0 0 0 4px #A99CE6}
+
+/* phone */
+.phone{width:300px;max-width:100%;background:#fff;border-radius:28px;box-shadow:0 6px 24px rgba(0,0,0,.14);overflow:hidden;border:7px solid #1C1D20}
+.phone .bar{background:#1C1D20;color:#fff;font-size:12px;font-weight:600;padding:10px 14px}
+.sheet{padding:14px;font-size:12px}
+.sheet .grab{width:36px;height:4px;border-radius:99px;background:#D9D4CA;margin:0 auto 10px}
+.pl{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pl .n{flex:1}.pl small{display:block;color:var(--soft);font-size:11px}
+.q{background:#fff;border-radius:12px;padding:14px 16px;max-width:900px;line-height:1.55;color:var(--muted);font-size:12.5px}
+.q ol{margin:6px 0 0;padding-left:18px}.q li{margin-bottom:6px}.q b{color:var(--ink)}
+.frame.ed{min-width:640px}
+@media (max-width:900px){.frame.ed{min-width:0}.what{grid-template-columns:1fr}.ws{grid-template-columns:1fr}.right{border-left:0;border-top:1px solid var(--line)}.pvbody{grid-template-columns:1fr}.toc{display:none}}
+
+.dtabs{display:flex;align-items:center;gap:4px;background:#1C1D20;padding:0 14px 10px;flex-wrap:wrap}
+.dtab{display:inline-flex;align-items:center;gap:6px;border-radius:9px;padding:6px 11px;font-size:12px;font-weight:600;color:#C9CCD2;border:1px solid #3A3C42;white-space:nowrap}
+.dtab.on{background:#fff;color:var(--ink);border-color:#fff}
+.dtab em{font-style:normal;font-size:10px;font-weight:700;border-radius:99px;padding:1px 6px;background:#33353B;color:#C9CCD2}
+.dtab.on em{background:#F1EEE8;color:#5A6270}
+.dtab .ty{width:16px;height:16px;border-radius:4px;display:grid;place-items:center;font-size:9px;color:#fff;font-weight:800}
+.dtab.add{border-style:dashed;color:#9CA1AA}
+.hidband{position:absolute;top:-10px;right:16px;z-index:1;background:#fff;border:1px solid var(--pale);border-radius:99px;padding:2px 9px;font-size:10.5px;font-weight:700;color:#6B7380}
+.pg.hid>*:not(.hidband){opacity:.45}
+.docnote{width:100%;max-width:560px;background:#FAF8FF;border:1px solid #E3DCF8;border-radius:10px;padding:8px 11px;font-size:11.5px;color:#4C4470;display:flex;gap:8px;align-items:center}
+.field{border:1px solid var(--pale);border-radius:9px;padding:8px 10px;font-size:13px;margin-top:4px}
+.types{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:6px}
+.types div{border:1px solid var(--line);border-radius:10px;padding:9px;font-size:11px;color:var(--soft);line-height:1.35}
+.types div b{display:block;color:var(--ink);font-size:12.5px;margin:6px 0 1px}
+.types div.on{border:1.5px solid var(--violet);background:#FAF8FF}
+.types .ty{width:22px;height:22px;border-radius:6px;display:grid;place-items:center;color:#fff;font-size:11px;font-weight:800}
+.starts .radio label{padding:7px 10px}
+.plist{margin-top:8px;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.plist .r{display:flex;align-items:center;gap:10px;padding:7px 10px;border-bottom:1px solid var(--line);font-size:12px}
+.plist .r:last-child{border-bottom:0}
+.plist .r .mini{width:26px;height:33px;border-radius:3px;background:#FBF8F3;border:1px solid #E7E0D4;flex:none}
+.plist .r .mini.cover{background:linear-gradient(160deg,#F2B2A2,#E0715F);border:0}
+.plist .r .n{flex:1}.plist .r small{color:var(--soft);font-size:11px;display:block}
+.plist .r.off .n,.plist .r.off .mini{opacity:.45}
+.cb{width:16px;height:16px;border-radius:5px;background:var(--blue);color:#fff;font-size:10px;display:grid;place-items:center;flex:none}
+.cb.off{background:#fff;border:1.5px solid #B8B0A3}
+.pvpage{padding:16px;background:#FBFAF7;display:flex;justify-content:center}
+.pvpage .pg{max-width:480px}
+@media (max-width:900px){.types{grid-template-columns:1fr 1fr}}
+</style></head>
+<body><div class="wrap">
+<div class="intro">
+  <h1>The proposal, plus separate documents</h1>
+  <p>v2, from your notes. The proposal view holds <b>the Proposal</b> (always there) and any number of <b>documents</b> the rep creates, each with a name and a type: ROI, Business case, Pricing or Other. Tabs under the toolbar switch between them, so extras never clutter the proposal. Only the Proposal is shared. In the Share dialog the rep ticks which Proposal pages the prospect sees. Nothing new appears in the prospect's room: no document cards, no buttons to pick.</p>
+  <p>Example deal: Maple Grove Senior Living. Proposal (9 pages), ROI analysis (4 pages), CFO pricing (2 pages).</p>
+</div>
+
+<div class="lbl">1 · Proposal view <span>document tabs under the toolbar</span></div>
+<div class="row">
+<div class="frame ed" style="flex:2">
+  <div class="tb"><span>Inputs</span><span>Results</span><span>▦ High Level - Compact</span><span>Auto · Monitoring ▾</span><span>⇄ Compare options</span><span>Comments</span><span>↗ Share</span><span class="sp" style="border:0"></span><span>Print</span><span class="pdf">⤓ PDF</span></div><div class="sub">Proposal v12 · not sent yet</div>
+  <div class="dtabs newring" style="border-radius:0;box-shadow:none"><span class="dtab on">📄 Proposal <em>9</em></span><span class="dtab "><span class="ty" style="background:#2E9C6A">R</span> ROI analysis <em>4</em></span><span class="dtab"><span class="ty" style="background:#E0715F">$</span> CFO pricing <em>2</em></span><span class="dtab add">+ New document</span></div>
+  <div class="ws">
+    <div class="cv">
+      <div class="pg "><div class="ph"><span>Teton</span><span>Year 1 financial summary</span></div><h3>What the first year costs and returns</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#C9E7D9"></i><i style="height:62%;background:#C9E7D9"></i><i style="height:78%;background:#C9E7D9"></i><i style="height:90%;background:#C9E7D9"></i></div></div>
+      <div class="pg hid"><span class="hidband">◌ Hidden from prospect</span><div class="ph"><span>Teton</span><span>Implementation</span></div><h3>How the rollout runs</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#C9E7D9"></i><i style="height:62%;background:#C9E7D9"></i><i style="height:78%;background:#C9E7D9"></i><i style="height:90%;background:#C9E7D9"></i></div></div>
+      <div class="pg "><div class="ph"><span>Teton</span><span>Investment</span></div><h3>Your investment</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#C9E7D9"></i><i style="height:62%;background:#C9E7D9"></i><i style="height:78%;background:#C9E7D9"></i><i style="height:90%;background:#C9E7D9"></i></div></div>
+    </div>
+    <div class="right">
+      <div class="crumb">Proposal · page 6</div>
+      <h4>Implementation</h4>
+      <div class="tabs2"><span>Section</span><span class="on">Page</span></div>
+      <div class="eb">Prospect</div>
+      <div class="opt newring" style="padding:8px"><div><b>Show in the deal room</b><small>Off: you still see it here, the prospect doesn't</small></div><span class="sw off"></span></div>
+      <div class="eb">Move or copy</div>
+      <div class="opt"><div><b>Copy to…</b><small>ROI analysis, CFO pricing, or a new document</small></div><span>›</span></div>
+      <div class="opt"><div><b>Move to…</b><small>Takes it out of the Proposal</small></div><span>›</span></div>
+      <div class="eb">Display</div>
+      <div class="opt"><div><b>Page heading</b></div><span class="sw"></span></div>
+    </div>
+  </div>
+</div>
+<div class="side">
+  <p><b>Proposal is always the first tab</b> and can't be renamed or deleted. It's what the prospect sees, exactly as today.</p>
+  <p><b>Each document has its own pages</b>, its own + Add and its own page order. Switching tabs swaps the whole canvas, so the Proposal only ever shows Proposal pages.</p>
+  <p><b>Hidden pages</b> stay in the Proposal for the rep, faded with a "Hidden from prospect" tag. The switch in the Page tab is the same setting as the tick box in the Share dialog (section 4).</p>
+  <p><b>Copy to / Move to</b> lets a rep pull a page they built in the Proposal into a document, or the other way round.</p>
+</div>
+</div>
+
+<div class="lbl">2 · New document <span>name and type</span></div>
+<div class="row">
+<div class="dlg newring" style="box-shadow:0 18px 50px rgba(0,0,0,.18),0 0 0 2px #fff,0 0 0 4px #A99CE6">
+  <h3>New document</h3>
+  <div class="s">Kept with this deal. Not shared with the prospect.</div>
+  <div class="eb" style="margin:14px 0 2px">Name</div>
+  <div class="field">ROI analysis</div>
+  <div class="eb" style="margin:14px 0 2px">Type</div>
+  <div class="types">
+    <div class="on"><span class="ty" style="background:#2E9C6A">R</span><b>ROI</b>Returns, sources of value, sensitivity</div>
+    <div><span class="ty" style="background:#3F8CEA">B</span><b>Business case</b>Problem, outcomes, plan</div>
+    <div><span class="ty" style="background:#E0715F">$</span><b>Pricing</b>Investment, options, terms</div>
+    <div><span class="ty" style="background:#6B7380">•</span><b>Other</b>Anything else</div>
+  </div>
+  <div class="eb" style="margin:14px 0 6px">Start with</div>
+  <div class="radio starts">
+    <label class="on"><i></i><div><b>The ROI pages</b><small>Returns, Sources of value, What if, Assumptions. Filled from this deal.</small></div></label>
+    <label><i></i><div><b>A blank page</b><small>Standard header, add what you need</small></div></label>
+    <label><i></i><div><b>Copies of Proposal pages</b><small>Pick from the Proposal's pages</small></div></label>
+  </div>
+  <div class="ft"><span class="btn2">Cancel</span><span class="btnk">Create document</span></div>
+</div>
+<div class="side">
+  <p><b>+ New document</b> at the end of the tabs opens this.</p>
+  <p><b>The type</b> sets the tab's icon, which starter pages are offered, and which pages + Add lists first. It doesn't lock anything: an Other document can hold any page.</p>
+  <p>The new document opens in its own tab right away.</p>
+</div>
+</div>
+
+<div class="lbl">3 · A document open <span>only its pages, and the PDF button exports it</span></div>
+<div class="row">
+<div class="frame ed" style="flex:2">
+  <div class="tb"><span>Inputs</span><span>Results</span><span>▦ High Level - Compact</span><span>Auto · Monitoring ▾</span><span>⇄ Compare options</span><span>Comments</span><span>↗ Share</span><span class="sp" style="border:0"></span><span>Print</span><span class="pdf">⤓ PDF: ROI analysis</span></div><div class="sub">Proposal v12 · not sent yet</div>
+  <div class="dtabs newring" style="border-radius:0;box-shadow:none"><span class="dtab ">📄 Proposal <em>9</em></span><span class="dtab on"><span class="ty" style="background:#2E9C6A">R</span> ROI analysis <em>4</em></span><span class="dtab"><span class="ty" style="background:#E0715F">$</span> CFO pricing <em>2</em></span><span class="dtab add">+ New document</span></div>
+  <div class="ws" style="min-height:470px">
+    <div class="cv">
+      <div class="docnote"><span class="ty" style="background:#2E9C6A">R</span> <span><b>ROI analysis</b> · ROI document · 4 pages · Not shared with the prospect</span><span style="flex:1"></span><u>Rename</u> <u>Delete</u></div>
+      <div class="pg sel"><div class="ph"><span>Teton</span><span>ROI deep dive</span></div><h3>Where the return comes from</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#D3EEDF"></i><i style="height:62%;background:#D3EEDF"></i><i style="height:78%;background:#D3EEDF"></i><i style="height:90%;background:#D3EEDF"></i></div></div>
+      <div class="pg "><div class="ph"><span>Teton</span><span>Sensitivity</span></div><h3>What if falls drop less than expected?</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#D3EEDF"></i><i style="height:62%;background:#D3EEDF"></i><i style="height:78%;background:#D3EEDF"></i><i style="height:90%;background:#D3EEDF"></i></div></div>
+    </div>
+    <div class="right">
+      <div class="crumb">ROI analysis · page 1</div>
+      <h4>ROI deep dive</h4>
+      <div class="tabs2"><span>Section</span><span class="on">Page</span></div>
+      <div class="eb">Move or copy</div>
+      <div class="opt"><div><b>Copy to…</b><small>Proposal, CFO pricing, or a new document</small></div><span>›</span></div>
+      <div class="opt"><div><b>Move to…</b></div><span>›</span></div>
+      <div class="eb">Display</div>
+      <div class="opt"><div><b>Page heading</b></div><span class="sw"></span></div>
+      <div class="opt"><div><b>Page number</b><small>Numbers from 1 in this document</small></div><span class="sw"></span></div>
+    </div>
+  </div>
+</div>
+<div class="side">
+  <p><b>PDF and Print act on the open tab.</b> On ROI analysis they make <i>Maple Grove – ROI analysis.pdf</i>, numbered from 1, with the usual Teton header. No menu needed.</p>
+  <p>The strip at the top says plainly that this document isn't shared, so the rep never wonders.</p>
+  <p>Comments, the options panel and + Add work the same as in the Proposal.</p>
+</div>
+</div>
+
+<div class="lbl">4 · Share dialog <span>Proposal pages only, tick what the prospect sees</span></div>
+<div class="row">
+<div class="dlg newring" style="box-shadow:0 18px 50px rgba(0,0,0,.18),0 0 0 2px #fff,0 0 0 4px #A99CE6">
+  <h3>Share with Maple Grove Senior Living</h3>
+  <div class="s">A link to v12 · only the people you list can open it</div>
+  <div class="eb" style="margin:14px 0 4px">What you're sharing</div>
+  <div class="what"><div class="on"><b>📄 Proposal + deal room</b>The business case (v12) and the deal room</div><div><b>🗂 Deal room only</b>Resources, team, floor plans. No pricing yet.</div></div>
+  <div class="hd" style="display:flex;align-items:center;gap:8px;margin-top:14px"><b style="font-size:13px">Proposal pages</b><span class="chip c-in">8 of 9 shown</span><span style="flex:1"></span><span style="font-size:11.5px;color:var(--blue);font-weight:600">Show all</span></div>
+  <div class="plist">
+    <div class="r"><span class="cb">✓</span><span class="mini cover"></span><div class="n">Cover</div></div>
+    <div class="r"><span class="cb">✓</span><span class="mini"></span><div class="n">Executive summary</div></div>
+    <div class="r"><span class="cb">✓</span><span class="mini"></span><div class="n">Scope</div></div>
+    <div class="r"><span class="cb">✓</span><span class="mini"></span><div class="n">The pilot</div></div>
+    <div class="r"><span class="cb">✓</span><span class="mini"></span><div class="n">Year 1 financial summary</div></div>
+    <div class="r off"><span class="cb off"></span><span class="mini"></span><div class="n">Implementation<small>Hidden from prospect</small></div></div>
+    <div class="r" style="color:var(--soft);justify-content:center">+ 3 more</div>
+  </div>
+  <div class="ft"><span class="btn2">Create link (team only)</span><span class="btnk">Email the link</span></div>
+</div>
+<div class="side">
+  <p><b>Only the Proposal is listed.</b> Documents never show here.</p>
+  <p><b>Untick a page</b> and the prospect won't see it in the Proposal tab, its contents list or the PDF they download. It stays in the rep's Proposal, tagged "Hidden from prospect".</p>
+  <p>It's one setting per page, the same as the switch in the Page tab, so it holds for every link to this version. If the link is already out, the change shows on their next visit.</p>
+  <p>The cover and at least one page always stay ticked.</p>
+</div>
+</div>
+
+<div class="lbl">5 · Prospect view <span>unchanged, minus hidden pages</span></div>
+<div class="row">
+<div class="pv">
+  <div class="pvtop"><b style="font-size:13px">Maple Grove Senior Living</b><div class="tabs"><b>Proposal</b><span>Resources</span><span>Agreement</span></div></div>
+  <div class="pvbody">
+    <div class="toc"><div class="on">Cover</div><div>Executive summary</div><div>Scope</div><div>The pilot</div><div>Year 1 financial summary</div><div>Investment</div><div>Terms</div><div>Next steps</div></div>
+    <div class="pvpage"><div class="pg "><div class="ph"><span>Teton</span><span>Year 1 financial summary</span></div><h3>What the first year costs and returns</h3><div class="ln"></div><div class="ln" style="width:72%"></div><div class="bars"><i style="height:40%;background:#C9E7D9"></i><i style="height:62%;background:#C9E7D9"></i><i style="height:78%;background:#C9E7D9"></i><i style="height:90%;background:#C9E7D9"></i></div></div></div>
+  </div>
+</div>
+<div class="side">
+  <p><b>Same Proposal tab as today.</b> 8 pages: Implementation is gone from the pages and the contents list.</p>
+  <p>No document cards and nothing extra to click. The ROI analysis reaches the prospect only if the rep downloads it and sends it themselves.</p>
+</div>
+</div>
+
+<div class="lbl">6 · Phone <span>tabs scroll sideways; Share list is the same</span></div>
+<div class="row">
+<div class="phone"><div class="bar">Maple Grove · v12</div>
+  <div style="background:#1C1D20;padding:0 10px 10px;display:flex;gap:4px;overflow:hidden"><span class="dtab on">📄 Proposal <em>9</em></span><span class="dtab"><span class="ty" style="background:#2E9C6A">R</span> ROI analysis <em>4</em></span><span class="dtab"><span class="ty" style="background:#E0715F">$</span> CF</span></div>
+  <div class="sheet"><div class="grab"></div><b style="font-size:13px">Implementation</b><div class="opt"><div><b>Show in the deal room</b><small>Off: hidden from the prospect</small></div><span class="sw off"></span></div><div class="opt"><div><b>Copy to…</b></div><span>›</span></div><div class="opt" style="border:0"><div><b>Move to…</b></div><span>›</span></div></div>
+</div>
+<div class="side"><p>The document tabs become a sideways-scrolling row; "+ New document" sits at its end. The Page tab's switch and the Share dialog list work the same at phone width.</p></div>
+</div>
+
+<div class="lbl">7 · Your question, and what's left to decide</div>
+<div class="q">
+  <p style="margin:0"><b>Are the PDF menu and the mixed layout unnecessary now?</b> Yes. The divider, faded document pages, "Where this page goes" choice, Resources switch and the Proposal / ROI / Everything PDF menu are all gone. One thing stays: the plain <b>PDF</b> button, which downloads whichever tab is open. That's how a rep gets the ROI analysis out to send it.</p>
+  <ol style="margin-top:10px">
+    <li><b>Does the rep's Proposal PDF leave out hidden pages?</b> I recommend yes, so it matches what the prospect sees. A rep who wants every page can copy them into a document.</li>
+    <li><b>Do documents carry over to the next version?</b> I recommend yes, with numbers re-filled from the new version.</li>
+    <li><b>Can templates hold documents?</b> I recommend yes, so a "Standard deal + ROI analysis" template creates both tabs.</li>
+    <li><b>Can the rep set default starter pages per type?</b> Templates → Default text could gain a "Document types" list. I'd leave this for later.</li>
+  </ol>
+</div>
+</div></body></html>

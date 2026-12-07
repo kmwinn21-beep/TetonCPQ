@@ -16,8 +16,9 @@ import { useAddables, type Addable } from './ProposalSections';
 import type { OnePagerInfo } from '@/lib/proposal/onePager';
 import { useBcRegistry, type BcRegistry } from './bcRegistry';
 import { addCopy, copyBlockId, hasCopy, newCopyKey } from '@/lib/proposal/bcCopies';
-import { addList, listBlockId, newListKey } from '@/lib/proposal/bcLists';
-import { addElem, CASE_KINDS, elemBlockId, ELEM_KINDS, ELEM_NAMES, MAX_ELEMS_PER_PAGE, newElemKey } from '@/lib/proposal/elems';
+import { listBlockId, newListKey } from '@/lib/proposal/bcLists';
+import { addStarterElem, addStarterList, type ElementDefaults } from '@/lib/proposal/elementDefaults';
+import { CASE_KINDS, elemBlockId, ELEM_KINDS, ELEM_NAMES, MAX_ELEMS_PER_PAGE, newElemKey } from '@/lib/proposal/elems';
 import type { CustomSection, ProposalLayout } from '@/lib/proposal/layout';
 import { ScopePicker, usePlanPageCounts, withScopePages, type ScopeInfo } from './ScopePicker';
 import { useScopeData } from './ScopeData';
@@ -98,20 +99,22 @@ export function copyAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcCo
 }
 
 /** A bulleted list box for `here` (the page in view): one column to start, at the end of the page. */
-export function textAddables(reg: BcRegistry, here: string): Addable[] {
+export function textAddables(reg: BcRegistry, here: string, elements: ElementDefaults | null = null): Addable[] {
   const bp = reg.blocksOf[here]?.[0];
   if (!bp) return [];
   const key = newListKey();
-  return [{ key: 'text-list', group: 'text', name: 'Bulleted list', sub: `Adds to ${reg.titleOf(here)}`, add: (l) => addList(l, bp, key), go: { page: here, blocksPage: bp, block: listBlockId(key) } }];
+  // The company's list (heading, columns, bullets) when Default text has one; its wording comes as edits.
+  const edits = addStarterList({ bcLists: {}, hiddenValues: [] }, bp, elements, key).edits;
+  return [{ key: 'text-list', group: 'text', name: 'Bulleted list', sub: `Adds to ${reg.titleOf(here)}`, add: (l) => addStarterList(l, bp, elements, key).layout, edits, company: !!elements?.list, go: { page: here, blocksPage: bp, block: listBlockId(key) } }];
 }
 
 /** Blank elements for `here` (the page in view): added at the end of the page, then moved like any section. */
-export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcElems'>, here: string): Addable[] {
+export function blankAddables(reg: BcRegistry, layout: Pick<ProposalLayout, 'bcElems'>, here: string, elements: ElementDefaults | null = null): Addable[] {
   const bp = reg.blocksOf[here]?.[0];
   if (!bp || (layout.bcElems?.[bp]?.length ?? 0) >= MAX_ELEMS_PER_PAGE) return [];
   return ELEM_KINDS.map((kind) => {
     const key = newElemKey();
-    return { key: `blank-${kind}`, group: CASE_KINDS.includes(kind) ? ('case' as const) : ('blank' as const), name: ELEM_NAMES[kind].name, sub: ELEM_NAMES[kind].sub, add: (l: ProposalLayout) => addElem(l, bp, kind, key), go: { page: here, blocksPage: bp, block: elemBlockId(key) } };
+    return { key: `blank-${kind}`, group: CASE_KINDS.includes(kind) ? ('case' as const) : ('blank' as const), name: ELEM_NAMES[kind].name, sub: ELEM_NAMES[kind].sub, add: (l: ProposalLayout) => addStarterElem(l, bp, kind, elements, key), company: !!elements?.[kind], go: { page: here, blocksPage: bp, block: elemBlockId(key) } };
   });
 }
 
@@ -222,18 +225,24 @@ export function AddMenu({
   const [here, setHere] = useState<string | null>(null);
   const own = useAddables({ onePagers, here });
   const copies = useMemo(() => (reg && here ? copyAddables(reg, layout, here) : []), [reg, here, layout]);
-  const texts = useMemo(() => (reg && here ? textAddables(reg, here) : []), [reg, here]);
-  const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here) : []), [reg, here, layout]);
   const [open, setOpen] = useState(false);
   const newPageId = useNewPageId();
-  // Company pages (Templates → Default text), read when the menu opens.
+  // Company pages and element starters (Templates → Default text, published), read when the menu opens. A new
+  // element starts from the latest published version; elements already on the proposal never change.
   const [company, setCompany] = useState<CompanyPageInfo[]>([]);
+  const [elements, setElements] = useState<ElementDefaults | null>(null);
+  const texts = useMemo(() => (reg && here ? textAddables(reg, here, elements) : []), [reg, here, elements]);
+  const blanks = useMemo(() => (reg && here ? blankAddables(reg, layout, here, elements) : []), [reg, here, layout, elements]);
   useEffect(() => {
     if (!open || !editable) return;
     let gone = false;
     fetch('/api/proposal-defaults/company')
       .then((r) => (r.ok ? r.json() : { pages: [] }))
-      .then((j: { pages?: CompanyPageInfo[] }) => !gone && setCompany(j.pages ?? []))
+      .then((j: { pages?: CompanyPageInfo[]; elements?: ElementDefaults }) => {
+        if (gone) return;
+        setCompany(j.pages ?? []);
+        setElements(j.elements ?? null);
+      })
       .catch(() => {});
     return () => {
       gone = true;
@@ -252,7 +261,8 @@ export function AddMenu({
   const tplUse = useTemplateUse(() => void reload());
   const applied = layout.bcTemplate;
   const appliedTpl = applied ? templates?.find((t) => t.id === applied.id) : undefined;
-  const { edits } = useProposalText();
+  const text = useProposalText();
+  const { edits } = text;
   const edited = !!(applied && appliedTpl && !matchesTemplate({ edits, layout }, appliedTpl));
   // The one-time "Templates are in + Add now" tip (read after mount: it's per browser).
   const [tip, setTip] = useState(false);
@@ -329,7 +339,8 @@ export function AddMenu({
       setPicker(true);
       return;
     }
-    setLayout(it.add);
+    if (it.edits && Object.keys(it.edits).length) text.replace({ edits: { ...edits, ...it.edits }, layout: it.add(layout) }, true);
+    else setLayout(it.add);
     close();
     setTimeout(() => {
       const g = it.go;
@@ -374,7 +385,7 @@ export function AddMenu({
     if (it.tpl) return <TemplateQuick t={it.tpl} preview={preview} width={width} />;
     const page = preview && pageFor(it);
     if (!page || !preview) return null;
-    return <PagePeek page={preview(it.add(layout), page)} go={it.go} width={width} height={height} />;
+    return <PagePeek page={preview(it.add(layout), page, it.edits && Object.keys(it.edits).length ? { ...edits, ...it.edits } : undefined)} go={it.go} width={width} height={height} />;
   };
   const whole = (it: Addable) => !it.go.block && !it.go.table && !it.go.fig;
   // Hover (or keyboard focus) on a row: its preview beside the panel, after a short pause.
@@ -404,6 +415,7 @@ export function AddMenu({
           <span className={`inline-block rounded-full px-2 py-px text-[9px] font-extrabold uppercase tracking-[.8px] ${groupOf(hov.it.group).tone}`}>{hov.it.tpl ? 'Template' : groupOf(hov.it.group).chip}</span>
           <h4 className="mt-1.5 text-[12.5px] font-bold leading-tight">{hov.it.name}</h4>
           {hov.it.sub && <p className="mt-0.5 mb-2 text-[11px] leading-snug text-teton-ui-gray">{hov.it.sub}</p>}
+          {hov.it.company && <p className="-mt-1 mb-2 text-[11px] font-semibold text-[#1F6B3A]">Your company’s version (Templates → Default text)</p>}
           {peekOf(hov.it, (hov.it.tpl ? TPL_PEEK_W : PEEK_W) - 24, whole(hov.it) ? PEEK_PAGE_H : PEEK_PART_H)}
           {hov.it.tpl && <p className="mt-2 text-[11px] text-teton-ui-gray">Click Use… for the full preview. Nothing changes until you confirm.</p>}
         </div>
@@ -497,6 +509,7 @@ export function AddMenu({
                                   <b className="flex items-center gap-1.5 min-w-0 text-[12.5px] font-semibold">
                                     <span className="truncate">{it.name}</span>
                                     {inUse && <span className="flex-none rounded-full bg-[#E5EEFC] px-1.5 text-[9.5px] font-bold uppercase text-[#1F5FB5]">{edited && it.tpl !== 'standard' ? 'In use · edited' : 'In use'}</span>}
+                                    {it.company && <span className="flex-none rounded-full bg-[#EEF8F1] px-1.5 text-[9.5px] font-bold text-[#1F6B3A]" title="Starts from your company’s version (Templates → Default text)">Company default</span>}
                                     {it.tpl && it.tpl !== 'standard' && !it.tpl.shared && <span className="flex-none rounded-full bg-teton-almost-white px-1.5 text-[9.5px] font-bold text-teton-ui-gray">Just me</span>}
                                   </b>
                                   {it.sub && <small className="block truncate text-[11px] text-teton-ui-gray" title={it.sub}>{it.sub}</small>}

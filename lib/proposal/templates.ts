@@ -4,7 +4,8 @@
  */
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { TextEdits } from './text';
-import type { ProposalLayout } from './layout';
+import { DEFAULT_LAYOUT, MAX_DOCS, type ProposalLayout } from './layout';
+import { newDocId } from './docs';
 import { bcPagesOf, defaultBcPages, insertBcPage } from './bcPages';
 
 export interface TemplateContent {
@@ -46,7 +47,7 @@ export function toPlaceholders(text: string, v: DealVars): string {
 }
 
 /** Layout parts that belong to page structure (pages, their order, sections). */
-const PAGE_KEYS = ['bcPages', 'bcCustom', 'bcBlocks', 'bcHiddenBlocks', 'bcCopies', 'bcLists', 'bcElems', 'bcGaps', 'bcExecWide'] as const;
+const PAGE_KEYS = ['bcPages', 'bcCustom', 'bcBlocks', 'bcHiddenBlocks', 'bcCopies', 'bcLists', 'bcElems', 'bcGaps', 'bcExecWide', 'bcHiddenPages'] as const;
 /** Layout parts for tables, figures and view switches. */
 const TABLE_KEYS = [
   'hiddenRows', 'hiddenCols', 'shownCols', 'colWidths', 'colOrder', 'rowOrder', 'hiddenValues', 'bcCompact',
@@ -76,6 +77,12 @@ export function templateFrom(edits: TextEdits, layout: ProposalLayout, vars: Dea
   if (out.bcCustom && !include.customText) out.bcCustom = Object.fromEntries(Object.entries(out.bcCustom).map(([id, c]) => [id, { ...c, html: '' }]));
   const wording: TextEdits = {};
   if (include.wording) for (const [k, t] of Object.entries(edits)) if (k.startsWith('bc.')) wording[k] = toPlaceholders(t, vars);
+  // The rep's documents come along with the pages, each made into a template the same way.
+  if (include.pages && layout.bcDocs?.length)
+    out.bcDocs = layout.bcDocs.map((d) => {
+      const t = templateFrom(d.edits, d.layout, vars, include);
+      return { id: d.id, name: d.name, type: d.type, edits: t.edits, layout: t.layout as ProposalLayout };
+    });
   return { edits: wording, layout: out };
 }
 
@@ -90,7 +97,11 @@ export type UseMode = ApplyMode | 'pages';
 export function applyTemplate(current: { edits: TextEdits; layout: ProposalLayout }, tpl: TemplateContent, mode: ApplyMode, ref: { id: number; name: string }): { edits: TextEdits; layout: ProposalLayout } {
   const layout = { ...current.layout } as unknown as Record<string, unknown>;
   for (const k of TEMPLATE_LAYOUT_KEYS) delete layout[k];
-  Object.assign(layout, structuredClone(tpl.layout));
+  const { bcDocs: tplDocs, ...tplLayout } = structuredClone(tpl.layout);
+  Object.assign(layout, tplLayout);
+  // The deal's documents stay; the template's are added beside them (as new documents).
+  const docs = [...(current.layout.bcDocs ?? []), ...(tplDocs ?? []).map((d) => ({ ...d, id: newDocId(), layout: { ...structuredClone(DEFAULT_LAYOUT), ...d.layout } as ProposalLayout }))].slice(0, MAX_DOCS);
+  layout.bcDocs = docs.length ? docs : undefined;
   layout.format = 'businessCase';
   layout.bcTemplate = { id: ref.id, name: ref.name, wording: mode === 'all' ? true : undefined };
   if (layout.bcPages === undefined) layout.bcPages = null;

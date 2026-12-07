@@ -22,6 +22,8 @@ import { categoryOf, COMPANY_PAGE_PREFIX, isCompanyPageId, MAX_NAME, type Defaul
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
 import { bcPagesOf, bcPageTitle } from '@/lib/proposal/bcPages';
 import { PLACEHOLDERS } from '@/lib/proposal/templates';
+import { starterName, type ElementDefaults, type StarterKind } from '@/lib/proposal/elementDefaults';
+import { ElementCanvas, ElementList, ElementSide } from './ElementDefaults';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import type { PriceLine } from '@/lib/pricing/lines';
@@ -33,7 +35,7 @@ export function DefaultTextEditor({ initial, history, canEdit, deals, preview }:
   const [names, setNames] = useState<Names>({ pages: initial.defaults.pages, blocks: initial.defaults.blocks, categories: initial.defaults.categories });
   // The names show on the page as they're typed. The wording being edited is the proposal's own text here, so
   // "Reset to default" goes back to the built-in wording.
-  const defaults = useMemo<ProposalDefaults>(() => ({ text: {}, layout: null, ...names }), [names]);
+  const defaults = useMemo<ProposalDefaults>(() => ({ text: {}, layout: null, elements: {}, ...names }), [names]);
   const layout = useMemo(() => ({ ...structuredClone(DEFAULT_LAYOUT), ...(initial.defaults.layout ?? {}), format: 'businessCase' }) as ProposalLayout, [initial]);
   return (
     <NewPagePrefixContext.Provider value={COMPANY_PAGE_PREFIX}>
@@ -58,7 +60,22 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
   const [changes, setChanges] = useState(initial.changes);
   const [rev, setRev] = useState(initial.rev);
   const [history, setHistory] = useState(history0);
-  const [mode, setMode] = useState<'pages' | 'names'>('pages');
+  const [mode, setMode] = useState<'pages' | 'names' | 'elements'>('pages');
+  // Elements: the starters in the draft and as published, the one open, and a remount after Back to built-in.
+  const [elemDraft, setElemDraft] = useState<ElementDefaults>(initial.defaults.elements);
+  const [elemPublished, setElemPublished] = useState<ElementDefaults>(initial.published.elements);
+  const [kind, setKind] = useState<StarterKind>('table');
+  const [elemRev, setElemRev] = useState(0);
+  const elemSaved = useCallback((r: { changes: number; elements: ElementDefaults }) => {
+    setChanges(r.changes);
+    setElemDraft(r.elements);
+  }, []);
+  const backToBuiltIn = async () => {
+    const r = await fetch(`/api/proposal-defaults/element/${kind}`, { method: 'DELETE' }).catch(() => null);
+    if (!r?.ok) return;
+    elemSaved((await r.json()) as { changes: number; elements: ElementDefaults });
+    setElemRev((n) => n + 1);
+  };
   const [publishing, setPublishing] = useState(false);
   const [namesState, setNamesState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [flash, setFlash] = useState<string | null>(null);
@@ -71,6 +88,8 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
     setChanges(j.changes);
     setRev(j.rev);
     setHistory(j.history);
+    setElemDraft(j.defaults.elements);
+    setElemPublished(j.published.elements);
   }, []);
   // The unpublished count follows each save of the wording and layout.
   const prev = useRef(text.state);
@@ -113,7 +132,17 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
   const eyebrow = 'block text-[9.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray mb-1.5';
   const published = history.find((h) => h.id === rev) ?? null;
 
-  const pagesPanel = <PagesPanel mode={mode} canEdit={canEdit} names={names} saveNames={saveNames} />;
+  const pagesPanel =
+    mode === 'elements' ? (
+      <ElementList selected={kind} onSelect={(k) => {
+          setKind(k);
+          setPagesOpen(false);
+          // On a phone the list sits above the element: bring the element into view.
+          if (window.matchMedia('(max-width: 1279px)').matches) setTimeout(() => document.querySelector('.bc-starter')?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 320);
+        }} draft={elemDraft} published={elemPublished} />
+    ) : (
+      <PagesPanel mode={mode} canEdit={canEdit} names={names} saveNames={saveNames} />
+    );
   return (
     <div className="-m-4 lg:-m-6">
       <div className="sticky -top-4 lg:-top-6 z-30 flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-teton-off-white bg-white/95 backdrop-blur px-4 lg:px-6 py-3">
@@ -157,13 +186,14 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
         <aside className="border-b xl:border-b-0 xl:border-r border-teton-off-white bg-white p-3 xl:sticky xl:top-[61px] xl:self-start xl:max-h-[calc(100dvh-61px)] xl:overflow-y-auto">
           <div className="flex items-center gap-2">
             <button type="button" className="xl:hidden flex-1 min-h-[40px] text-left text-[13px] font-semibold" aria-expanded={pagesOpen} onClick={() => setPagesOpen((o) => !o)}>
-              <span className={`mr-1 inline-block transition-transform duration-200 motion-reduce:transition-none ${pagesOpen ? 'rotate-90' : ''}`}>›</span> Pages &amp; names
+              <span className={`mr-1 inline-block transition-transform duration-200 motion-reduce:transition-none ${pagesOpen ? 'rotate-90' : ''}`}>›</span> {mode === 'elements' ? starterName(kind) : 'Pages & names'}
             </button>
             <SegGroup role="group" label="Left panel" thumbClass="bg-white shadow-sm" className="flex flex-1 xl:flex-none rounded-lg bg-teton-almost-white p-0.5 text-xs">
               {(
                 [
                   ['pages', 'Pages'],
                   ['names', '✎ Names'],
+                  ['elements', 'Elements'],
                 ] as const
               ).map(([v, label]) => (
                 <button key={v} type="button" aria-pressed={mode === v} disabled={v === 'names' && !canEdit} className={`flex-1 whitespace-nowrap px-3 py-1.5 rounded-md font-semibold transition-colors duration-200 disabled:opacity-40 ${mode === v ? 'text-teton-ink' : 'text-teton-ui-gray hover:text-teton-ink'}`} onClick={() => (setMode(v), setPagesOpen(true))}>
@@ -180,12 +210,25 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
           </div>
         </aside>
         <div className="proposal-page min-w-0 bg-teton-almost-white py-4">
-          <div className="relative max-w-[8.5in] mx-auto">
-            <BusinessCaseDocument draft={preview.draft} outputs={preview.outputs} lines={preview.lines} versionNo={1} savedAt={null} />
-          </div>
+          {mode === 'elements' ? (
+            <>
+              <p className="mx-auto mb-3 max-w-[8.5in] px-4 text-[12px] text-teton-ui-gray">
+                <b className="text-teton-ink">{starterName(kind)}</b> as reps get it from + Add, shown with {preview.source ? 'this deal’s' : 'the sample deal’s'} figures. Edit it like on a proposal.
+              </p>
+              <ElementCanvas key={`${kind}:${elemRev}`} kind={kind} draft={elemDraft} canEdit={canEdit} preview={preview} onSaved={elemSaved} />
+            </>
+          ) : (
+            <div className="relative max-w-[8.5in] mx-auto">
+              <BusinessCaseDocument draft={preview.draft} outputs={preview.outputs} lines={preview.lines} versionNo={1} savedAt={null} />
+            </div>
+          )}
         </div>
         {/* Right: what publishing does, placeholders, history. */}
         <aside className="border-t xl:border-t-0 xl:border-l border-teton-off-white bg-white p-4 space-y-5 xl:sticky xl:top-[61px] xl:self-start xl:max-h-[calc(100dvh-61px)] xl:overflow-y-auto">
+          {mode === 'elements' ? (
+            <ElementSide kind={kind} draft={elemDraft} published={elemPublished} canEdit={canEdit} onBuiltIn={() => void backToBuiltIn()} />
+          ) : (
+            <>
           <div>
             <span className={eyebrow}>Published</span>
             <p className="text-[13px] text-teton-dark-gray">
@@ -215,6 +258,8 @@ function Editor({ initial, history0, canEdit, deals, preview, names, setNames }:
               ))}
             </p>
           </div>
+            </>
+          )}
           <div>
             <span className={eyebrow}>History</span>
             {history.length ? (
@@ -405,7 +450,7 @@ function SectionNames({ page, names, saveNames }: { page: string; names: Names; 
 
 /** Publish: who it reaches, a note, then publish. */
 function PublishDialog({ onClose, onDone }: { onClose: () => void; onDone: (rev: number) => void }) {
-  const [impact, setImpact] = useState<{ pickUp: number; ownWording: number; changedKeys: number } | null>(null);
+  const [impact, setImpact] = useState<{ pickUp: number; ownWording: number; changedKeys: number; elements?: Array<{ kind: StarterKind; change: 'new' | 'changed' | 'builtin' }> } | null>(null);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
@@ -441,6 +486,20 @@ function PublishDialog({ onClose, onDone }: { onClose: () => void; onDone: (rev:
           {impact && impact.ownWording > 0 && (
             <li>
               • <b>{impact.ownWording}</b> deal{impact.ownWording === 1 ? ' has' : 's have'} reworded some of the {impact.changedKeys} changed text{impact.changedKeys === 1 ? '' : 's'}: {impact.ownWording === 1 ? 'it keeps its' : 'they keep their'} own wording there.
+            </li>
+          )}
+          {!!impact?.elements?.length && (
+            <li>
+              • + Add starts {impact.elements.length === 1 ? 'this element' : 'these elements'} from the new version:
+              <ul className="mt-1 ml-3 flex flex-wrap gap-1">
+                {impact.elements.map((e) => (
+                  <li key={e.kind} className={`rounded-full px-2 py-px text-[11.5px] font-semibold ${e.change === 'builtin' ? 'bg-teton-almost-white text-teton-ui-gray' : 'bg-[#EEF8F1] text-[#1F6B3A]'}`}>
+                    {starterName(e.kind)}
+                    {e.change === 'builtin' ? ' · back to built-in' : e.change === 'new' ? ' · new' : ''}
+                  </li>
+                ))}
+              </ul>
+              <span className="mt-1 block text-[12px] text-teton-ui-gray">Elements already on proposals keep their content.</span>
             </li>
           )}
           <li>• Versions already made, and anything a prospect has seen, don’t change.</li>

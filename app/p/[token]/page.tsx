@@ -4,6 +4,7 @@ import { getVersion, getVersionLines, loadPriceBook } from '@/lib/data/quotes';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { getProposalCustomization } from '@/lib/data/proposalText';
+import { prospectLayout } from '@/lib/proposal/docs';
 import { daysLeft, EXPIRY_WARNING_DAYS, linkByToken, linkState, recordOpen } from '@/lib/data/shareLinks';
 import { prospectSession } from '@/lib/auth/prospect';
 import { markSeen } from '@/lib/data/prospectMail';
@@ -41,7 +42,9 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   if (!v || (!v.outputs && !roomOnly)) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
   let lines = roomOnly ? [] : await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
   if (!lines.length && !roomOnly) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
-  const custom = await getProposalCustomization(db, v.id);
+  // The prospect's pages only: the rep's hidden pages and documents stay on the server.
+  const stored = await getProposalCustomization(db, v.id);
+  const custom = { ...stored, layout: prospectLayout(stored.layout) };
   // The deal's owner and collaborators can look too; their visits aren't the prospect's.
   if (!who.team) {
     await recordOpen(db, l, who.email);

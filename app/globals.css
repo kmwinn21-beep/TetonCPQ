@@ -119,6 +119,15 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
   box-shadow: 0 0 0 1px rgb(var(--teton-pale-gray-rgb));
   cursor: default;
 }
+.proposal-value[data-missing] {
+  box-shadow: inset 0 0 0 1px #E3B23C;
+  background: #FFF8E6;
+  padding: 0 0.2em;
+  cursor: help;
+}
+@media print {
+  .proposal-value[data-missing] { box-shadow: none; background: none; padding: 0; }
+}
 .proposal-page {
   background: white;
 }
@@ -417,6 +426,8 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
   html:has(.bc-doc), html:has(.bc-doc) body { background: #FBF8F3 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   :has(> .bc-doc), :has(> * > .bc-doc), :has(> * > * > .bc-doc) { background: transparent !important; }
   .bc-last .bc-page:last-child { break-after: auto; }
+  /* Pages hidden from the prospect: the rep's PDF and print match what the prospect gets. */
+  html:not([data-print-page]) .bc-slot[data-prospect-hidden] { display: none !important; }
   /* One page only (the page panel's print / PDF): the other pages stay off the paper, and no blank sheet follows. */
   html[data-print-page] [data-bc-page]:not([data-print-only]) { display: none !important; }
   html[data-print-page] [data-print-only] .bc-page:last-child { break-after: auto; }
@@ -2058,3 +2069,19 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-doc .bc-eyebrow.bc-gray + [hidden] + *,
 .bc-doc .bc-eyebrow.bc-gray + * > :first-child,
 .bc-doc .bc-eyebrow.bc-gray + * > [data-edit-ui]:first-child + * { margin-top: 0; }
+
+/* Templates → Default text → Elements: the element alone on its page (no page title, body, page tools or + Add). */
+.bc-starter .bc-custom-title,
+.bc-starter .bc-rich,
+.bc-starter .bc-addmenu,
+.bc-starter .bc-addzone { display: none; }
+/* Scrolled to on a phone: clear of the sticky Default text header. */
+@media (max-width: 1279px) { .bc-starter { scroll-margin-top: 230px; } }
+
+/* A Proposal page hidden from the prospect (Share dialog or the page's options): faded, with a tag, on screen only. */
+.bc-slot[data-prospect-hidden] { position: relative; }
+.bc-slot[data-prospect-hidden] .bc-page { opacity: .55; transition: opacity .2s; }
+.bc-slot[data-prospect-hidden]:hover .bc-page, .bc-slot[data-prospect-hidden]:focus-within .bc-page { opacity: .85; }
+.bc-hidden-tag { position: absolute; top: 6px; left: 50%; transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; gap: 4px; border-radius: 999px; border: 1px solid #D9D4CA; background: #fff; padding: 2px 10px; font-size: 11px; font-weight: 700; color: #5A6270; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.06); pointer-events: none; }
+@media print { .bc-hidden-tag { display: none; } }
+@media (prefers-reduced-motion: reduce) { .bc-slot[data-prospect-hidden] .bc-page { transition: none; } }

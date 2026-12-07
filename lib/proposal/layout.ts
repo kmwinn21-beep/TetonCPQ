@@ -9,6 +9,7 @@ import { sanitizeLists, type BcList } from './bcLists';
 import { sanitizeElems, type Elem } from './elems';
 import { sanitizeImpacts, type ImpactItem } from './impacts';
 import { isScopePage } from './scopePages';
+import { sanitizeEdits, type TextEdits } from './text';
 
 
 /** Most extra space above a business-case section, in px. */
@@ -227,10 +228,34 @@ export interface ProposalLayout {
   /** Row order per table (row keys within the table), for tables whose rows can be moved. */
   rowOrder?: Record<string, string[]>;
   /** Business case: the template it was last formatted from (name kept for display). */
+  /**
+   * Proposal pages the prospect doesn't see (the Share dialog's page list, or a page's "Show in the deal room" switch).
+   * The rep still has them; the prospect's view and every proposal PDF leave them out.
+   */
+  bcHiddenPages?: string[];
+  /**
+   * The rep's other deliverables (an ROI analysis, a pricing summary): each its own pages and wording, built from this
+   * version's figures. Kept with the version (and the next one), never shared with the prospect.
+   */
+  bcDocs?: BcDoc[];
   bcTemplate?: { id: number; name: string; /** Its wording was applied too (not just its layout). */ wording?: boolean };
   /** 2 = saved with the current default order in mind. */
   version?: number;
 }
+
+/** What a document is for: sets its tab's icon and the pages it starts with. */
+export const DOC_TYPES = ['roi', 'bc', 'pricing', 'other'] as const;
+export type DocType = (typeof DOC_TYPES)[number];
+/** A document beside the proposal: its own pages (a layout) and wording. */
+export interface BcDoc {
+  id: string;
+  name: string;
+  type: DocType;
+  edits: TextEdits;
+  layout: ProposalLayout;
+}
+export const DOC_ID = /^doc-[a-z0-9]{4,16}$/;
+export const MAX_DOCS = 12;
 
 export const DEFAULT_LAYOUT: ProposalLayout = { order: [...STANDARD_SECTIONS], hiddenSections: [], hiddenValues: [], custom: {}, pageStarts: null, format: 'businessCase', bcPages: null, bcCustom: {}, version: LAYOUT_VERSION };
 
@@ -255,7 +280,7 @@ const MAX_HTML = 50_000;
  * Validate a stored or submitted layout. `cleanHtml` sanitizes custom-section
  * bodies (sanitize-html on the server; the identity on trusted reads).
  */
-export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => string): ProposalLayout {
+export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => string, depth = 0): ProposalLayout {
   if (input == null) return structuredClone(DEFAULT_LAYOUT);
   if (typeof input !== 'object' || Array.isArray(input)) throw new Error('Layout must be an object');
   const raw = input as Record<string, unknown>;
@@ -327,6 +352,28 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     format: 'businessCase',
     bcPages: raw.bcPages == null ? null : ids(raw.bcPages, 160).filter((id) => bcKnown.has(id) || isScopePage(id)),
     bcCustom,
+    bcHiddenPages: (() => {
+      const v = ids(raw.bcHiddenPages, 160);
+      return v.length ? v : undefined;
+    })(),
+    bcDocs: (() => {
+      const v = raw.bcDocs;
+      if (v == null || depth > 0) return undefined;
+      if (!Array.isArray(v) || v.length > MAX_DOCS) throw new Error('Bad documents');
+      const seen = new Set<string>();
+      const out: BcDoc[] = [];
+      for (const d of v as Array<Record<string, unknown>>) {
+        if (!d || typeof d !== 'object' || typeof d.id !== 'string' || !DOC_ID.test(d.id) || seen.has(d.id)) throw new Error('Bad document');
+        seen.add(d.id);
+        const name = String(d.name ?? '').replace(/\s+/g, ' ').trim().slice(0, 60) || 'Untitled document';
+        const type = (DOC_TYPES as readonly string[]).includes(String(d.type)) ? (d.type as DocType) : 'other';
+        const layout = sanitizeLayout(d.layout ?? null, cleanHtml, 1);
+        delete layout.bcDocs;
+        delete layout.bcHiddenPages;
+        out.push({ id: d.id, name, type, edits: sanitizeEdits(d.edits ?? {}), layout });
+      }
+      return out.length ? out : undefined;
+    })(),
     bcBlocks: (() => {
       const v = raw.bcBlocks;
       if (v == null) return {};

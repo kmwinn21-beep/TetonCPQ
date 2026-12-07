@@ -10,13 +10,13 @@ import { leavingOnPurpose } from '@/lib/client/leave';
 import { scoped } from '@/lib/proposal/bcCopies';
 import { MixContext } from './mixContext';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { fillTemplate, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
+import { fillTemplate, MISSING_TITLE, renderText, tidy, type TextEdits } from '@/lib/proposal/text';
 import { DEFAULT_LAYOUT, type ProposalLayout } from '@/lib/proposal/layout';
 import { useTouchText, type TouchText } from './touchText';
 import { pageNameOf, type ProposalDefaults } from '@/lib/proposal/defaults';
 import { bcPageTitle } from '@/lib/proposal/bcPages';
 
-type SaveState = 'saved' | 'saving' | 'error';
+export type SaveState = 'saved' | 'saving' | 'error';
 
 interface Ctx {
   editable: boolean;
@@ -106,9 +106,15 @@ export function ProposalTextProvider({
   editable = true,
   saveUrl,
   defaults = null,
+  persist,
   children,
 }: {
   versionId: number;
+  /**
+   * Instead of saving to the server: hand each change to `put` (a document's wording and pages, kept in the
+   * proposal's layout), whose provider saves it; its save state shows here.
+   */
+  persist?: { put: (next: { edits: TextEdits; layout: ProposalLayout }) => void; state: SaveState; error: string | null; saveNow: () => void };
   /** Where the wording and layout save (PUT { edits, layout }); a version's proposal by default. */
   saveUrl?: string;
   initial: TextEdits;
@@ -148,11 +154,12 @@ export function ProposalTextProvider({
     (next: Saved, delay = 600) => {
       latest.current = next;
       setDoc(next);
+      if (persist) return persist.put(next);
       setState('saving');
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => void save(next), delay);
     },
-    [save],
+    [save, persist],
   );
 
   const set = useCallback(
@@ -186,8 +193,8 @@ export function ProposalTextProvider({
   }, [state]);
 
   const value = useMemo(
-    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults }),
-    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults],
+    () => ({ editable, edits: doc.edits, set, layout: doc.layout, setLayout, resetAll, saveNow: persist?.saveNow ?? saveNow, replace, state: persist?.state ?? state, error: persist ? persist.error : error, versionId, defaults }),
+    [editable, doc, set, setLayout, resetAll, saveNow, replace, state, error, versionId, defaults, persist],
   );
   return <ProposalTextContext.Provider value={value}>{children}</ProposalTextContext.Provider>;
 }
@@ -251,7 +258,7 @@ export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = fal
   if (touchId)
     return (
       <span data-touch-text={touchId} data-edit-key={own} data-placeholder={placeholder} className={TOUCH_TEXT}>
-        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} className="proposal-value rounded-sm">{s.value}</span> : s.text))}
+        {segments.map((s, i) => ('token' in s ? <span key={i} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : undefined}>{s.value}</span> : s.text))}
       </span>
     );
   // Reworded here: a small ↺ beside it (on hover or focus) puts back the standard wording.
@@ -299,7 +306,7 @@ export function T({ k: k0, d: d0, v, placeholder = 'Add text', mix: perMix = fal
     >
       {segments.map((s, i) =>
         'token' in s ? (
-          <span key={i} contentEditable={false} data-token={s.token} className="proposal-value rounded-sm" title="Calculated value — can be removed, not changed">
+          <span key={i} contentEditable={false} data-token={s.token} data-missing={s.missing || undefined} className="proposal-value rounded-sm" title={s.missing ? MISSING_TITLE : 'Calculated value — can be removed, not changed'}>
             {s.value}
           </span>
         ) : (

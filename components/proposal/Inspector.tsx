@@ -16,6 +16,7 @@ import { fillTemplate, tidy } from '@/lib/proposal/text';
 import { serialize, useProposalText } from './EditableText';
 import { touchTextOf } from './touchText';
 import { addBackCol, addBackRow, RemovedPanel } from './ProposalSections';
+import { PageDocOptions } from './Documents';
 
 import { BlockDisplayCtx, InPanelCtx, InspectorCtx, type InspSel, type InspTab } from './inspectorContext';
 export { BlockDisplayCtx, InPanelCtx, InspectorCtx, useInspector, type InspSel, type InspTab } from './inspectorContext';
@@ -236,6 +237,7 @@ function Panel({ sel, closing, onClose, onTab, setMain, setSections, setFoot, se
       <InPanelCtx.Provider value={true}>
         <div className="flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
           {sel.tab === 'text' && sel.text && <TextTab key={sel.text} id={sel.text} onTyping={setTyping} />}
+          {sel.tab === 'page' && sel.page && <PageDocOptions page={sel.page} />}
           {sel.tab === 'page' && (
             <InspGroup title="Display" hideEmpty>
               <div ref={setPageDisplay} className="insp-slot space-y-1" />
