@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Document reader — contents bar (mock v1)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --line:#E3DED4; --paper:#FAF8F4; --blue:#3F8CEA; --red:#E4483C; --roi:#2F9E6B; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#F1EEE8; }
+  .top { height:56px; background:#14181F; color:#fff; display:flex; align-items:center; gap:18px; padding:0 22px; font-size:13px; }
+  .top b { font-size:15px; } .top .tabs { display:flex; gap:4px; margin-left:18px; }
+  .top .tabs span { padding:7px 12px; border-radius:8px; color:#B9BFC8; } .top .tabs span.on { background:#2A303A; color:#fff; }
+  .shell { display:flex; height:calc(100vh - 56px); }
+  /* deal room card list (existing) */
+  .room { width:250px; flex:none; border-right:1px solid var(--line); padding:18px 14px; background:#F6F3EE; overflow:auto; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:#8A919C; }
+  .card { margin-top:8px; background:#fff; border:1px solid var(--line); border-radius:12px; padding:10px 12px; font-size:12.5px; display:flex; gap:10px; }
+  .card.on { box-shadow:0 0 0 2px var(--blue); border-color:transparent; }
+  .card i { width:30px; height:30px; border-radius:8px; background:#E6F4EC; display:grid; place-items:center; font-style:normal; flex:none; }
+  .card small { display:block; color:var(--gray); font-size:11.5px; margin-top:2px; }
+  /* reader */
+  .reader { flex:1; min-width:0; display:flex; flex-direction:column; }
+  .head { padding:18px 28px 14px; display:flex; align-items:flex-end; gap:14px; border-bottom:1px solid var(--line); background:var(--paper); }
+  .head h1 { margin:4px 0 0; font-size:24px; letter-spacing:-.3px; }
+  .head p { margin:4px 0 0; color:var(--gray); font-size:13px; }
+  .head .sp { flex:1; }
+  .btn { height:36px; padding:0 14px; border-radius:9px; border:1px solid #D5D9DE; background:#fff; font-family:inherit; font-weight:600; font-size:13px; cursor:pointer; }
+  .body { flex:1; min-height:0; display:flex; }
+  /* NEW: contents bar */
+  .toc { width:248px; flex:none; border-right:1px solid var(--line); background:#fff; padding:16px 10px 20px; overflow:auto; position:relative; }
+  .toc .eyebrow { padding:0 10px; display:flex; justify-content:space-between; }
+  .prog { margin:10px 10px 14px; height:4px; border-radius:4px; background:#EEEAE3; overflow:hidden; }
+  .prog span { display:block; height:100%; width:0; background:var(--roi); border-radius:4px; transition:width .5s ease; }
+  .sec { margin-top:6px; }
+  .sec > button { width:100%; display:flex; align-items:center; gap:8px; padding:8px 10px; border:0; background:none; font-family:inherit; font-weight:700; font-size:12.5px; line-height:1.2; color:var(--ink); cursor:pointer; border-radius:8px; text-align:left; }
+  .sec > button:hover { background:#F6F3EE; }
+  .sec > button .n { margin-left:auto; color:#8A919C; font-weight:600; font-size:11.5px; }
+  .sec ol { list-style:none; margin:0 0 4px; padding:0 0 0 12px; position:relative; }
+  .sec ol::before { content:''; position:absolute; left:17px; top:4px; bottom:4px; width:1.5px; background:#ECE8DF; }
+  .pg { position:relative; width:100%; display:flex; align-items:center; gap:10px; padding:7px 10px 7px 18px; border:0; background:none; font-family:inherit; font-weight:500; font-size:12.5px; line-height:1.25; color:#3A424E; cursor:pointer; border-radius:8px; text-align:left; transition:color .2s; }
+  .pg:hover { background:#F6F3EE; }
+  .pg .dot { position:absolute; left:2px; width:8px; height:8px; border-radius:50%; background:#fff; border:1.5px solid #CFC9BE; transition:background .25s, border-color .25s; }
+  .pg.read .dot { background:var(--roi); border-color:var(--roi); }
+  .pg .no { margin-left:auto; color:#A2A8B1; font-size:11px; font-variant-numeric:tabular-nums; }
+  .pg.on { color:var(--ink); font-weight:700; }
+  /* sliding highlight behind the current page */
+  .pill { position:absolute; left:10px; right:10px; height:0; border-radius:8px; background:#EAF2FD; box-shadow:inset 3px 0 0 var(--blue); transition:top .35s cubic-bezier(.3,.7,.2,1), height .35s; z-index:0; pointer-events:none; }
+  .toc button { position:relative; z-index:1; }
+  /* pages */
+  .pages { flex:1; min-width:0; overflow:auto; scroll-behavior:smooth; padding:28px 36px 60vh; }
+  .page { width:min(100%, 640px); aspect-ratio:8.5/11; margin:0 auto 28px; background:#fff; border-radius:4px; box-shadow:0 1px 3px rgba(0,0,0,.08); padding:44px 48px; transition:opacity .45s ease, transform .45s cubic-bezier(.3,.7,.2,1), box-shadow .45s; position:relative; }
+  .pages.focusing .page { opacity:.45; }
+  .pages.focusing .page.focus, .page.focus { opacity:1; transform:scale(1.015); box-shadow:0 0 0 2px var(--blue), 0 18px 40px rgba(20,24,31,.16); }
+  .ph { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #ECE8DF; padding-bottom:14px; font-size:10px; letter-spacing:2px; color:#8A919C; text-transform:uppercase; }
+  .ph b { font-size:17px; letter-spacing:0; text-transform:none; color:var(--ink); }
+  .page h2 { margin:28px 0 6px; font-size:10.5px; letter-spacing:2.4px; color:var(--red); text-transform:uppercase; }
+  .page h3 { margin:0; font-size:26px; letter-spacing:-.4px; line-height:1.15; }
+  .page .l { height:7px; border-radius:4px; background:#EEEAE3; margin-top:10px; }
+  .tiles { display:grid; grid-template-columns:repeat(4,1fr); gap:8px; margin-top:22px; }
+  .tiles div { background:#1B2430; color:#5FD59B; border-radius:8px; padding:12px; font-weight:700; font-size:19px; }
+  .tiles small { display:block; color:#C5CBD3; font-size:9.5px; font-weight:500; margin-top:4px; }
+  .box { margin-top:18px; height:150px; border:1px solid #ECE8DF; border-radius:8px; background:linear-gradient(#fff,#FBFAF7); }
+  .cover { background:linear-gradient(135deg,#F2B3A3,#E57A64); color:#fff; }
+  .cover .ph { border:0; color:#fff; } .cover .ph b { color:#fff; }
+  .cover h3 { font-size:44px; margin-top:120px; color:#fff; }
+  .pno { position:absolute; bottom:18px; right:24px; font-size:10px; color:#A2A8B1; }
+  .note { position:fixed; right:16px; bottom:16px; width:300px; background:#14181F; color:#E9ECF0; font-size:12px; line-height:1.5; padding:12px 14px; border-radius:12px; box-shadow:0 10px 30px rgba(0,0,0,.25); }
+  .note b { color:#fff; }
+  /* phone */
+  .phonebar { display:none; }
+  @media (max-width: 760px) {
+    .top .tabs, .room, .head .sp, .head .btn { display:none; }
+    .head { padding:14px 16px; }
+    .toc { position:fixed; inset:auto 0 0 0; width:auto; max-height:72vh; border-radius:18px 18px 0 0; box-shadow:0 -12px 40px rgba(0,0,0,.2); transform:translateY(105%); transition:transform .32s cubic-bezier(.3,.7,.2,1); z-index:20; border:0; }
+    body.sheet .toc { transform:none; }
+    .scrim { position:fixed; inset:0; background:rgba(20,24,31,.35); opacity:0; pointer-events:none; transition:opacity .3s; z-index:19; }
+    body.sheet .scrim { opacity:1; pointer-events:auto; }
+    .pages { padding:14px 12px 40vh; }
+    .page { padding:22px 20px; }
+    .page h3 { font-size:18px; } .cover h3 { font-size:28px; margin-top:60px; }
+    .tiles { grid-template-columns:repeat(2,1fr); }
+    .phonebar { display:flex; align-items:center; gap:10px; padding:8px 12px; border-bottom:1px solid var(--line); background:#fff; font-size:13px; }
+    .phonebar button { height:40px; padding:0 14px; border-radius:10px; border:1px solid #D5D9DE; background:#fff; font-family:inherit; font-weight:600; font-size:13px; }
+    .phonebar span { color:var(--gray); margin-left:auto; }
+    .note { display:none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .pages { scroll-behavior:auto; } .page, .pill, .toc, .prog span { transition:none !important; }
+  }
+</style>
+</head>
+<body>
+<div class="top"><b>Teton</b><span style="color:#B9BFC8">Proposal for ABC Senior Living</span><div class="tabs"><span>Proposal</span><span class="on">Resources</span></div></div>
+<div class="shell">
+  <aside class="room">
+    <p class="eyebrow">Start here</p>
+    <div class="card"><i>👋</i><div><b>Your Team</b><small>Dana Lee and team</small></div></div>
+    <p class="eyebrow" style="margin-top:18px">Decks &amp; documents</p>
+    <div class="card on"><i>📄</i><div><b>ROI analysis</b><small>13 pages · 4 min read</small></div></div>
+    <p class="eyebrow" style="margin-top:18px">Case studies</p>
+    <div class="card"><i>📊</i><div><b>Maple Grove: 6 months in</b><small>Case study</small></div></div>
+  </aside>
+  <section class="reader">
+    <div class="head">
+      <div><p class="eyebrow">ROI document</p><h1>ROI analysis</h1><p>13 pages · from v7, shared Dec 4</p></div>
+      <div class="sp"></div>
+      <button class="btn">💬 Comment</button><button class="btn">⤓ Download PDF</button>
+    </div>
+    <div class="phonebar"><button onclick="document.body.classList.add('sheet')">☰ Contents</button><b id="phoneSec">Executive summary</b><span id="phoneNo">2 / 13</span></div>
+    <div class="body">
+      <nav class="toc" aria-label="Contents" id="toc">
+        <div class="pill" id="pill"></div>
+        <p class="eyebrow"><span>Contents</span><span id="readCount">2 of 13 read</span></p>
+        <div class="prog"><span id="prog"></span></div>
+      </nav>
+      <div class="pages" id="pages"></div>
+    </div>
+  </section>
+</div>
+<div class="scrim" onclick="document.body.classList.remove('sheet')"></div>
+<div class="note"><b>New: Contents bar.</b> Sections come from the document's page list, grouped the way the proposal groups them. Click a page: the document glides there, that page lifts slightly with a blue ring while the others dim, then everything settles. A green dot marks pages they've read. The highlight slides to follow them as they scroll. On a phone it's a ☰ Contents button that opens a bottom sheet.</div>
+<script>
+const sections = [
+  ['Overview', ['Cover', 'Executive summary']],
+  ['The plan', ['Scope', 'The pilot', 'Implementation timeline']],
+  ['The investment', ['Pricing', 'Equipment purchase option']],
+  ['Returns', ['ROI', 'Payback', 'Sources of value', 'Assumptions']],
+  ['Next', ['Measuring success', 'Next steps']],
+];
+const toc = document.getElementById('toc'), pages = document.getElementById('pages');
+let n = 0; const read = new Set([0, 1]); const btns = [];
+for (const [name, list] of sections) {
+  const sec = document.createElement('div'); sec.className = 'sec';
+  const first = n;
+  sec.innerHTML = `<button><span>${name}</span><span class="n">p. ${n + 1}</span></button><ol></ol>`;
+  sec.firstChild.onclick = () => go(first);
+  for (const t of list) {
+    const i = n++;
+    const li = document.createElement('li');
+    const b = document.createElement('button'); b.className = 'pg'; b.innerHTML = `<span class="dot"></span>${t}<span class="no">${i + 1}</span>`;
+    b.onclick = () => go(i); btns.push(b); li.appendChild(b); sec.querySelector('ol').appendChild(li);
+    const pg = document.createElement('article'); pg.className = 'page' + (i === 0 ? ' cover' : ''); pg.dataset.i = i; pg.dataset.sec = name;
+    pg.innerHTML = i === 0
+      ? `<div class="ph"><b>◉ Teton</b><span>Prepared for ABC Senior Living</span></div><h3>ABC Senior Living</h3><p style="max-width:70%;opacity:.9">The investment, what it returns once live, and how quickly it pays for itself.</p>`
+      : `<div class="ph"><b>◉ Teton</b><span>${t}</span></div><h2>${t}</h2><h3>${t === 'Executive summary' ? 'Teton at ABC Senior Living – Executive Summary' : t}</h3><div class="l" style="width:70%"></div>${t === 'Executive summary' ? '<div class="tiles"><div>OpEx<small>pricing structure</small></div><div>Month 5<small>payback</small></div><div>6.7×<small>return on cost</small></div><div>$1.66M<small>value over term</small></div></div>' : ''}<div class="box"></div><div class="l"></div><div class="l" style="width:85%"></div><div class="l" style="width:60%"></div><div class="box" style="height:110px"></div>`;
+    pg.innerHTML += `<span class="pno">${i + 1}</span>`;
+    pages.appendChild(pg);
+  }
+  toc.appendChild(sec);
+}
+const all = [...pages.children]; let cur = -1, lock = 0;
+function mark(i) {
+  if (i === cur) return; cur = i;
+  btns.forEach((b, k) => { b.classList.toggle('on', k === i); b.classList.toggle('read', read.has(k)); });
+  const b = btns[i], tr = toc.getBoundingClientRect(), r = b.getBoundingClientRect();
+  const pill = document.getElementById('pill'); pill.style.top = (r.top - tr.top + toc.scrollTop) + 'px'; pill.style.height = r.height + 'px';
+  document.getElementById('readCount').textContent = `${read.size} of ${n} read`;
+  document.getElementById('prog').style.width = (read.size / n * 100) + '%';
+  document.getElementById('phoneSec').textContent = btns[i].textContent.replace(/\d+$/, '');
+  document.getElementById('phoneNo').textContent = `${i + 1} / ${n}`;
+}
+function go(i) {
+  document.body.classList.remove('sheet');
+  const pg = all[i]; lock = Date.now();
+  mark(i);
+  all.forEach((p) => p.classList.remove('focus'));
+  pages.classList.add('focusing'); pg.classList.add('focus');
+  pages.scrollTo({ top: pg.offsetTop - (pages.clientHeight - pg.offsetHeight) / 2 - pages.offsetTop * 0, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  clearTimeout(go.t); go.t = setTimeout(() => { pages.classList.remove('focusing'); setTimeout(() => pg.classList.remove('focus'), 450); read.add(i); cur = -1; mark(i); }, 1100);
+}
+pages.addEventListener('scroll', () => {
+  if (Date.now() - lock < 900) return;
+  const mid = pages.getBoundingClientRect().top + pages.clientHeight / 2;
+  let best = 0, d = 1e9; all.forEach((p, k) => { const r = p.getBoundingClientRect(); const dd = Math.abs((r.top + r.bottom) / 2 - mid); if (dd < d) (d = dd, best = k); });
+  read.add(best); mark(best);
+});
+mark(1);
+window.go = go;
+</script>
+</body>
+</html>
