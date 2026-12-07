@@ -1,0 +1,270 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Templates in + Add</title>
+<style>
+:root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--pale:#DCD8D0;--bg:#F7F5F1;--blue:#3F8CEA;--bluebg:#EEF5FE;--bluedk:#1F5FB5;--violet:#5B47C2;--violetbg:#EFEAFC;--amber:#8A5A00;--amberbg:#FFF4D6;--green:#1E7A4C;--greenbg:#E6F4EC;--coral:#A63A22;--coralbg:#FDF0EE}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1240px;margin:0 auto;padding:28px 24px 48px}
+h1{font-size:20px;margin:0 0 4px}.lede{color:var(--muted);margin:0;line-height:1.5;max-width:920px}
+.lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:34px 0 12px}.lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.row{display:flex;gap:24px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:#4E5562;line-height:1.55;flex:1;min-width:260px;max-width:400px}.side p{margin:0 0 10px}.side b{color:var(--ink)}
+.chip{display:inline-block;border-radius:99px;padding:1px 8px;font-size:9.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase}
+.new{background:var(--violetbg);color:var(--violet)}
+/* stage: a slice of the proposal page */
+.stage{position:relative;width:820px;max-width:100%;height:640px;background:#fff;border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);overflow:hidden}
+.stage .doc{position:absolute;left:40px;top:28px;width:420px;bottom:0;background:#FBF9F4;border-radius:8px 8px 0 0;padding:26px 28px}
+.doc .eb{font-size:9px;letter-spacing:1.5px;color:var(--soft);text-align:right}
+.doc h2{font-size:22px;line-height:1.15;margin:40px 0 10px}
+.doc .ln{height:7px;background:#ECE7DD;border-radius:4px;margin:7px 0}
+/* add panel */
+.panel{position:absolute;right:16px;bottom:72px;width:400px;height:540px;background:#fff;border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 50px rgba(0,0,0,.18);display:grid;grid-template-columns:1fr 104px;overflow:hidden}
+.panel .main{padding:14px 14px 0;overflow:hidden;display:flex;flex-direction:column}
+.panel h3{margin:0;font-size:14px}.panel .sub{color:var(--soft);font-size:11.5px;margin-top:2px}
+.search{margin-top:10px;height:34px;border:1px solid var(--pale);border-radius:9px;display:flex;align-items:center;padding:0 10px;color:var(--soft);font-size:12.5px;gap:7px}
+.grp{padding:10px 0 6px;border-bottom:1px solid #F3F0EA}
+.gh{display:flex;align-items:center;gap:6px;font-size:10.5px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;color:var(--soft)}
+.gh small{text-transform:none;letter-spacing:0;font-weight:500;font-size:11px}
+.it{display:flex;align-items:center;gap:9px;padding:6px 8px;margin:2px -8px;border-radius:9px}
+.it.hov{background:#F4F2EE}
+.ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:12px;font-weight:800;flex-shrink:0}
+.it b{display:block;font-size:12.5px;font-weight:600}.it small{display:block;font-size:11px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.it .tx{flex:1;min-width:0}
+.eye{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#B6BBC2;font-size:13px}.eye.on{color:var(--blue)}
+.use{height:26px;padding:0 10px;border-radius:8px;background:var(--ink);color:#fff;font-size:11.5px;font-weight:600;display:inline-flex;align-items:center}
+.use.lt{background:#fff;color:var(--ink);border:1px solid var(--pale)}
+.cur{font-size:9.5px;font-weight:800;color:var(--bluedk);background:var(--bluebg);border-radius:5px;padding:1px 6px;margin-left:5px;vertical-align:1px}
+.rail{background:#FAF9F6;border-left:1px solid #F1EEE8;padding:12px 7px;display:flex;flex-direction:column;gap:2px}
+.rail div{font-size:11px;padding:6px 7px;border-radius:7px;color:var(--muted);display:flex;justify-content:space-between}
+.rail div.on{background:var(--ink);color:#fff;font-weight:600}
+.rail div i{font-style:normal;color:var(--soft)}.rail div.on i{color:#C9CDD3}
+.fab{position:absolute;right:16px;bottom:16px;height:44px;padding:0 16px 0 10px;border-radius:99px;background:var(--ink);color:#fff;display:flex;align-items:center;gap:8px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.fab .pl{width:24px;height:24px;border-radius:99px;background:#fff;color:var(--ink);display:grid;place-items:center;font-size:16px}
+.fab .n{background:var(--blue);border-radius:99px;font-size:10px;padding:1px 6px}
+/* hover peek */
+.peek{position:absolute;right:428px;width:300px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 14px 40px rgba(0,0,0,.18);padding:12px}
+.peek .t{display:flex;align-items:center;gap:6px}.peek .t b{font-size:13px}
+.strip{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:10px}
+.pg{aspect-ratio:8.5/11;background:#FBF9F4;border:1px solid #EAE5DB;border-radius:4px;padding:5px;position:relative;overflow:hidden}
+.pg .h{height:5px;width:70%;background:#2A2F36;border-radius:2px;margin-top:6px}
+.pg .l{height:3px;background:#E2DCD1;border-radius:2px;margin-top:3px}
+.pg .k{display:grid;grid-template-columns:1fr 1fr 1fr;gap:2px;margin-top:5px}.pg .k i{height:9px;background:#E9F1FC;border-radius:2px}
+.pg .bar{height:14px;margin-top:5px;display:flex;align-items:flex-end;gap:2px}.pg .bar i{flex:1;background:#BFD5F3;border-radius:1px}
+.pg .tb{margin-top:5px;border-top:1px solid #DCD5C9}.pg .tb i{display:block;height:3px;background:#EEE9E0;margin-top:2px}
+.pg .n{position:absolute;bottom:3px;right:4px;font-size:7px;color:var(--soft)}
+.pg.more{display:grid;place-items:center;background:#F4F2EE;color:var(--muted);font-weight:700;font-size:11px}
+.pls{margin:10px 0 0;padding:0;list-style:none;font-size:11.5px;color:#4E5562;columns:2;column-gap:12px}
+.pls li{padding:1px 0}
+.chg{margin-top:10px;font-size:11.5px;border-radius:8px;background:#FBFAF7;border:1px solid var(--line);padding:7px 9px;line-height:1.45}
+.plus{color:var(--green);font-weight:700}.minus{color:var(--coral);font-weight:700}
+.hint{margin-top:8px;font-size:11px;color:var(--soft)}
+/* modal */
+.mod{width:980px;max-width:100%;background:#fff;border-radius:18px;box-shadow:0 24px 60px rgba(0,0,0,.25);overflow:hidden;display:grid;grid-template-columns:1fr 300px}
+.mod .lft{background:#F4F1EB;padding:18px 20px;display:flex;flex-direction:column;gap:12px}
+.mod .big{flex:1;background:#fff;border-radius:10px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:26px 30px;min-height:420px;position:relative}
+.big .eb{font-size:9px;letter-spacing:1.5px;color:var(--soft);display:flex;justify-content:space-between}
+.big h2{font-size:24px;margin:26px 0 8px;line-height:1.15}
+.big .kp{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:16px 0}
+.big .kp div{background:#EEF5FE;border-radius:8px;padding:10px}.big .kp b{display:block;font-size:20px}.big .kp small{color:var(--muted)}
+.big .ln{height:8px;background:#EFEAE1;border-radius:4px;margin:8px 0}
+.arrow{position:absolute;top:50%;width:34px;height:34px;border-radius:99px;background:#fff;border:1px solid var(--line);display:grid;place-items:center;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.film{display:flex;gap:8px;overflow:hidden}
+.film .pg{width:62px;flex-shrink:0;cursor:pointer}
+.film .pg.on{outline:2px solid var(--blue);outline-offset:1px}
+.film .pg .ck{position:absolute;top:3px;left:3px;width:11px;height:11px;border-radius:3px;background:var(--ink);color:#fff;font-size:8px;display:grid;place-items:center}
+.film .pg .ck.off{background:#fff;border:1px solid #BFC4CB}
+.mod .rgt{padding:18px;display:flex;flex-direction:column;gap:10px;border-left:1px solid #F1EEE8}
+.mod h4{margin:0;font-size:17px}.mod .meta{color:var(--muted);font-size:12px}
+.box{border:1px solid var(--line);border-radius:10px;padding:10px 11px;font-size:12px;line-height:1.5}
+.box h5{margin:0 0 5px;font-size:10px;letter-spacing:.9px;text-transform:uppercase;color:var(--soft)}
+.opt{display:flex;gap:9px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;font-size:12px;line-height:1.4}
+.opt.on{border:2px solid var(--ink);padding:8px 9px}
+.rd{width:15px;height:15px;border-radius:99px;border:1.5px solid #AEB4BC;flex-shrink:0;margin-top:1px}.opt.on .rd{border:4.5px solid var(--ink)}
+.opt small{display:block;color:var(--muted)}
+.btn{height:38px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:13px}
+.btn.dk{background:var(--ink);color:#fff}.btn.gl{border:1px solid var(--pale);color:var(--ink);background:#fff}
+.tip{position:absolute;right:16px;bottom:70px;width:250px;background:var(--ink);color:#fff;border-radius:12px;padding:11px 12px;font-size:12px;line-height:1.45;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+.tip:after{content:"";position:absolute;right:40px;bottom:-6px;width:12px;height:12px;background:var(--ink);transform:rotate(45deg)}
+.tip b{display:block;margin-bottom:2px}
+.tip u{color:#9DC3F5;text-decoration:none;font-weight:600}
+.toolbar{height:40px;background:#1C1F24;display:flex;align-items:center;gap:6px;padding:0 14px}
+.toolbar span{height:26px;padding:0 10px;border:1px solid #3A414B;border-radius:7px;color:#E4E6EA;font-size:11.5px;display:inline-flex;align-items:center;gap:5px}
+.toolbar span.tp{border-style:dashed;color:#AEB4BC}
+.phone{width:390px;max-width:100%;height:760px;background:#fff;border-radius:30px;border:8px solid #1C1F24;overflow:hidden;position:relative}
+.sheet{position:absolute;left:0;right:0;bottom:0;top:110px;background:#fff;border-radius:18px 18px 0 0;box-shadow:0 -10px 30px rgba(0,0,0,.18);padding:14px 16px}
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.35)}
+.tabs{display:flex;gap:5px;margin-top:10px;overflow:hidden}.tabs span{white-space:nowrap;padding:6px 10px;border-radius:99px;background:#F1EEE8;font-size:11.5px;color:var(--muted)}.tabs span.on{background:var(--ink);color:#fff;font-weight:600}
+table{width:100%;border-collapse:collapse;background:#fff;border-radius:12px;overflow:hidden}
+th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);text-align:left;padding:8px 10px;background:#FBFAF7;border-bottom:1px solid #F1EEE8}
+td{padding:8px 10px;border-bottom:1px solid #F5F2EC;font-size:12px;vertical-align:top}
+@media (max-width:760px){.wrap{padding:16px}.mod{grid-template-columns:1fr}.stage{height:auto;min-height:640px}.panel{width:calc(100% - 32px)}.peek{position:static;width:auto;margin:12px}.stage .doc{display:none}.tblw{overflow-x:auto}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Templates in the + Add menu</h1>
+  <p class="lede">The templates button in the toolbar (“Standard ▾”) is easy to miss. This puts templates where people already go to change a proposal: the <b>+ Add</b> button. Templates get their own group at the top, with a quick preview on hover and a full preview on click. Sample deal: ABC Senior Living.</p>
+
+  <!-- 1 -->
+  <p class="lbl">1 · Templates group in + Add <span>first group in the list, and its own filter in the right-hand rail</span></p>
+  <div class="row">
+    <div class="stage">
+      <div class="toolbar"><span>Inputs</span><span>Results</span><span class="tp">▦ Standard ▾</span><span>Auto · Monitoring ▾</span><span>Compare options</span></div>
+      <div class="doc"><div class="eb">SCOPE</div><h2>From your floor plans: 64 rooms, 72 sensors.</h2><div class="ln" style="width:92%"></div><div class="ln" style="width:70%"></div><div class="ln" style="width:85%;margin-top:22px"></div><div class="ln" style="width:60%"></div></div>
+      <div class="panel">
+        <div class="main">
+          <h3>Add to this proposal</h3>
+          <div class="sub">Pages go after “Scope”</div>
+          <div class="search">⌕ Search templates, pages, sections…</div>
+          <div class="grp">
+            <div class="gh">▦ Templates <span class="chip new">New here</span> <small>replace the layout</small></div>
+            <div class="it"><span class="ic" style="background:#F1EEE8;color:#6B7380">▤</span><span class="tx"><b>Standard <span class="cur">IN USE</span></b><small>The default business case · 14 pages</small></span><span class="eye">◉</span></div>
+            <div class="it hov"><span class="ic" style="background:#EEF5FE;color:#1F5FB5">$</span><span class="tx"><b>High Level - CaPex</b><small>CFO · 8 pages</small></span><span class="eye on">◉</span><span class="use">Use…</span></div>
+            <div class="it"><span class="ic" style="background:#FFF4D6;color:#8A5A00">⚙</span><span class="tx"><b>High Level - Compact</b><small>Operations / ED · 6 pages</small></span><span class="eye">◉</span></div>
+            <div class="it"><span class="ic" style="background:#FFF4D6;color:#8A5A00">⚙</span><span class="tx"><b>High Level ROI</b><small>Operations / ED · ROI numbers, no pricing</small></span><span class="eye">◉</span></div>
+            <div style="display:flex;gap:12px;font-size:11.5px;padding:4px 0 2px"><span style="color:var(--bluedk);font-weight:600">+ Save this layout as a template…</span><span style="color:var(--bluedk);font-weight:600">Manage →</span></div>
+          </div>
+          <div class="grp" style="border:0">
+            <div class="gh">$ One pagers <small>budgetary quotes</small></div>
+            <div class="it"><span class="ic" style="background:#FDF0EE;color:#A63A22">$</span><span class="tx"><b>Budgetary quote · subscription</b><small>Adds after Scope</small></span><span class="eye">◉</span></div>
+            <div class="gh" style="margin-top:8px">▤ Pages</div>
+          </div>
+        </div>
+        <div class="rail">
+          <div>All <i>41</i></div><div class="on">Templates <i>4</i></div><div>One pagers <i>2</i></div><div>Pages <i>9</i></div><div>Floor plans <i>5</i></div><div>Blank <i>6</i></div><div>Case study <i>3</i></div><div>From other pages <i>10</i></div><div>Text <i>1</i></div>
+        </div>
+      </div>
+      <!-- hover peek -->
+      <div class="peek" style="bottom:160px">
+        <div class="t"><span class="ic" style="background:#EEF5FE;color:#1F5FB5;width:22px;height:22px;font-size:11px">$</span><b>High Level - CaPex</b><span class="chip" style="background:#EEF5FE;color:#1F5FB5;margin-left:auto">Template</span></div>
+        <div style="font-size:11.5px;color:var(--muted);margin-top:3px">For CFOs · 8 pages · by Kevin Winn</div>
+        <div class="strip">
+          <div class="pg"><div class="h"></div><div class="l"></div><div class="l" style="width:60%"></div><div class="k"><i></i><i></i><i></i></div><span class="n">1</span></div>
+          <div class="pg"><div class="h" style="width:50%"></div><div class="bar"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i></div><span class="n">2</span></div>
+          <div class="pg"><div class="h" style="width:60%"></div><div class="tb"><i></i><i></i><i></i><i></i></div><span class="n">3</span></div>
+          <div class="pg more">+5</div>
+        </div>
+        <ul class="pls"><li>1 · Summary</li><li>2 · Return on capex</li><li>3 · Investment</li><li>4 · Scope</li><li>5 · Payback</li><li>6 · Implementation</li><li>7 · Assumptions</li><li>8 · Next steps</li></ul>
+        <div class="chg"><span class="plus">+2 pages</span> Return on capex, Payback · <span class="minus">−8 pages</span> from Standard</div>
+        <div class="hint">Click for the full preview</div>
+      </div>
+      <div class="fab"><span class="pl">+</span>Add <span class="n">17</span></div>
+    </div>
+    <div class="side">
+      <p><b>Where:</b> a <b>Templates</b> group at the top of + Add, above One pagers, plus a “Templates” filter in the rail. Searching “capex” or “ROI” finds templates too.</p>
+      <p><b>Each row:</b> the template’s icon, name, who it’s for and how many pages. The one in use is tagged <b>In use</b>. On hover the row shows <b>Use…</b>.</p>
+      <p><b>Hover preview</b> (desktop), on hovering the row or its eye for about ¼ second, next to the panel like other + Add previews: the first pages as small pictures, the page list, and what changes compared with the current layout (pages added and removed).</p>
+      <p><b>Click the row</b> (or Use…) to open the full preview. Nothing changes until you confirm there.</p>
+      <p>“Save this layout as a template…” and “Manage →” move here too, so everything about templates is in one place.</p>
+    </div>
+  </div>
+
+  <!-- 2 -->
+  <p class="lbl">2 · Click for the full preview <span>a pop-up over the proposal: page through it, then choose how to use it</span></p>
+  <div class="row">
+    <div class="mod">
+      <div class="lft">
+        <div class="big">
+          <div class="eb"><span>TETON · ABC Senior Living</span><span>RETURN ON CAPEX · 2 / 8</span></div>
+          <h2>Your equipment pays for itself in 14 months.</h2>
+          <div class="ln" style="width:88%"></div><div class="ln" style="width:64%"></div>
+          <div class="kp"><div><b>$412k</b><small>Equipment</small></div><div><b>14 mo</b><small>Payback</small></div><div><b>3.1×</b><small>5-year return</small></div></div>
+          <div class="ln" style="width:92%"></div><div class="ln" style="width:80%"></div><div class="ln" style="width:55%"></div>
+          <span class="arrow" style="left:-17px">‹</span><span class="arrow" style="right:-17px">›</span>
+        </div>
+        <div class="film">
+          <div class="pg"><span class="ck">✓</span><div class="h"></div><div class="l"></div><div class="k"><i></i><i></i><i></i></div><span class="n">1</span></div>
+          <div class="pg on"><span class="ck">✓</span><div class="h" style="width:50%"></div><div class="bar"><i style="height:40%"></i><i style="height:70%"></i><i style="height:55%"></i><i style="height:90%"></i></div><span class="n">2</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h" style="width:60%"></div><div class="tb"><i></i><i></i><i></i></div><span class="n">3</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h"></div><div class="k"><i></i><i></i><i></i></div><span class="n">4</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h" style="width:40%"></div><div class="bar"><i style="height:30%"></i><i style="height:50%"></i><i style="height:80%"></i></div><span class="n">5</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h"></div><div class="l"></div><div class="l"></div><span class="n">6</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h" style="width:60%"></div><div class="tb"><i></i><i></i></div><span class="n">7</span></div>
+          <div class="pg"><span class="ck">✓</span><div class="h" style="width:45%"></div><div class="l"></div><span class="n">8</span></div>
+        </div>
+      </div>
+      <div class="rgt">
+        <div><h4>High Level - CaPex</h4><div class="meta">For CFOs · 8 pages · updated Nov 12 by Kevin Winn</div></div>
+        <div class="box"><h5>Compared with now (Standard)</h5><span class="plus">Adds</span> Return on capex, Payback<br><span class="minus">Removes</span> Why Teton, Staff impact, Case study, +5 more<br><span style="color:var(--muted)">Keeps</span> Summary, Investment, Scope, Next steps</div>
+        <div class="opt on"><span class="rd"></span><span><b>Use the whole template</b><small>Its pages, sections and wording replace this proposal’s.</small></span></div>
+        <div class="opt"><span class="rd"></span><span><b>Layout only, keep my wording</b><small>Its pages and order; text you’ve edited stays.</small></span></div>
+        <div class="opt"><span class="rd"></span><span><b>Just add pages</b><small>Only the ticked pages, added after “Scope”. Nothing is removed.</small></span></div>
+        <div style="flex:1"></div>
+        <div style="font-size:11.5px;color:var(--muted)">Your figures come from this deal. You can undo it right after.</div>
+        <div class="btn dk">Use this template</div>
+        <div class="btn gl">Cancel</div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>The preview shows this deal’s numbers</b> in the template’s layout, so “Return on capex” shows ABC Senior Living’s figures, not sample ones.</p>
+      <p><b>Page through it:</b> arrows, the strip of pages, or the ← → keys.</p>
+      <p><b>Compared with now</b> lists the pages added, removed and kept, so nobody loses a page by surprise.</p>
+      <p><b>Three ways to use it:</b> the two choices that exist today, plus a new <b>Just add pages</b>. With that one, the tick boxes on the strip pick which pages go in, after the page in view, and nothing is removed. (Today a template only replaces the whole layout.)</p>
+      <p>After applying, the usual <b>Undo</b> bar shows, as it does now.</p>
+    </div>
+  </div>
+
+  <!-- 3 -->
+  <p class="lbl">3 · Helping people find it <span>the toolbar button stays; a one-time tip points at + Add</span></p>
+  <div class="row">
+    <div class="stage" style="height:300px">
+      <div class="toolbar"><span>Inputs</span><span>Results</span><span>▦ Template: Standard</span><span>Auto · Monitoring ▾</span></div>
+      <div class="doc" style="top:58px"><div class="eb">SCOPE</div><h2 style="margin-top:20px">From your floor plans…</h2></div>
+      <div class="tip"><b>Templates are in + Add now</b>Preview a template on this deal’s numbers before you use it. <u>Show me</u> · Got it</div>
+      <div class="fab"><span class="pl">+</span>Add <span class="n">17</span></div>
+    </div>
+    <div class="side">
+      <p><b>Toolbar:</b> the button reads “Template: Standard” so it says what it is. Clicking it opens + Add straight to the Templates group, with no second menu to keep in sync.</p>
+      <p><b>One-time tip</b> by the + Add button, shown once per person the first time they open a proposal after this change. “Show me” opens + Add on Templates.</p>
+      <p><b>Empty state:</b> with no templates saved yet, the group shows one line: “Save this layout as a template to reuse it on other deals.”</p>
+    </div>
+  </div>
+
+  <!-- 4 -->
+  <p class="lbl">4 · Phone <span>no hover: the eye opens the quick preview, the row opens the full one</span></p>
+  <div class="row">
+    <div class="phone">
+      <div style="padding:14px 16px"><div class="eb" style="font-size:9px;letter-spacing:1.5px;color:var(--soft);text-align:right">SCOPE</div><h2 style="font-size:20px;margin:18px 0">From your floor plans: 64 rooms</h2></div>
+      <div class="dim"></div>
+      <div class="sheet">
+        <div style="width:40px;height:4px;border-radius:9px;background:#DDD;margin:0 auto 10px"></div>
+        <h3 style="margin:0;font-size:15px">Add to this proposal</h3>
+        <div class="search" style="margin-top:10px">⌕ Search templates, pages, sections…</div>
+        <div class="tabs"><span>All</span><span class="on">Templates 4</span><span>One pagers</span><span>Pages</span><span>Floor plans</span></div>
+        <div class="grp" style="border:0">
+          <div class="it"><span class="ic" style="background:#F1EEE8;color:#6B7380">▤</span><span class="tx"><b>Standard <span class="cur">IN USE</span></b><small>14 pages</small></span><span class="eye">◉</span></div>
+          <div class="it hov"><span class="ic" style="background:#EEF5FE;color:#1F5FB5">$</span><span class="tx"><b>High Level - CaPex</b><small>CFO · 8 pages</small></span><span class="eye on">◉</span></div>
+          <div style="margin:4px 0 6px;border:1px solid var(--line);border-radius:12px;padding:10px">
+            <div class="strip" style="margin-top:0"><div class="pg"><div class="h"></div><div class="k"><i></i><i></i><i></i></div></div><div class="pg"><div class="h" style="width:50%"></div><div class="bar"><i style="height:40%"></i><i style="height:70%"></i><i style="height:90%"></i></div></div><div class="pg"><div class="h" style="width:60%"></div><div class="tb"><i></i><i></i></div></div><div class="pg more">+5</div></div>
+            <div class="chg"><span class="plus">+2</span> Return on capex, Payback · <span class="minus">−8</span> pages</div>
+            <div class="btn dk" style="margin-top:8px;height:40px">Preview and use…</div>
+          </div>
+          <div class="it"><span class="ic" style="background:#FFF4D6;color:#8A5A00">⚙</span><span class="tx"><b>High Level - Compact</b><small>Operations / ED · 6 pages</small></span><span class="eye">◉</span></div>
+          <div class="it"><span class="ic" style="background:#FFF4D6;color:#8A5A00">⚙</span><span class="tx"><b>High Level ROI</b><small>Operations / ED</small></span><span class="eye">◉</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Quick preview</b> opens inside the list under the row (animated open and shut), since there’s no hover.</p>
+      <p><b>Full preview</b> is a full-height sheet: one page at a time, swipe between pages, choices and the Use button pinned at the bottom.</p>
+      <p>Rows are at least 44 px tall, and there’s no sideways scroll at 390 px.</p>
+    </div>
+  </div>
+
+  <!-- 5 -->
+  <p class="lbl">5 · What it takes <span>mostly reuse</span></p>
+  <div class="tblw"><table>
+    <tr><th>Piece</th><th>How</th></tr>
+    <tr><td>Templates group in + Add</td><td>A new <code>template</code> group in the + Add list, filled from the saved templates already loaded for the toolbar menu. Rows open the preview rather than adding straight away.</td></tr>
+    <tr><td>Hover preview</td><td>The same hover preview + Add already uses for pages, showing the template’s first pages drawn with this deal’s figures, plus the page changes worked out from the two layouts.</td></tr>
+    <tr><td>Full preview</td><td>A pop-up that draws the template’s pages on this deal (the same drawing the business case uses), read-only. The two existing apply choices are reused as they are.</td></tr>
+    <tr><td>Just add pages (new)</td><td>Inserts the ticked template pages after the page in view, the way + Add inserts pages today. Nothing else in the layout changes.</td></tr>
+    <tr><td>Toolbar + tip</td><td>The button opens + Add on Templates. The tip is remembered per person, so it shows once.</td></tr>
+  </table></div>
+</div>
+</body>
+</html>
