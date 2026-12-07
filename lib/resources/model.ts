@@ -238,3 +238,23 @@ export const BLOCK_TYPES: Array<{ type: BlockType; name: string; hint: string; k
 
 export const embedOf = (url: string | null) => (url ? resolveEmbed(url) : null);
 export const fillHeading = (heading: string, customer: string) => (heading || DEFAULT_HEADING).replace(/\{customer\}/gi, customer);
+
+/**
+ * A slot: a card kept by a template or a copied room for something only a deal has (its document, one pager or floor
+ * plan). It waits for the rep to pick this deal's own; prospects never see it.
+ */
+export const isSlot = (r: Pick<Resource, 'kind' | 'pageId' | 'planId'>): boolean => ((r.kind === 'document' || r.kind === 'onepager') && !r.pageId) || (r.kind === 'floorplan' && !r.planId);
+export const SLOT_KINDS: ResourceKind[] = ['document', 'onepager', 'floorplan'];
+
+/** How a deal's room was started, and what's left to finish before it's shared. */
+export interface BuiltFrom {
+  kind: 'template' | 'copy' | 'blank';
+  /** The template's or the other deal's name. */
+  name: string | null;
+  templateId: number | null;
+  at: string;
+  /** The rep ticked "Check the Your Team note" (or there's no note to check). */
+  noteChecked: boolean;
+  /** They closed the list. */
+  dismissed: boolean;
+}

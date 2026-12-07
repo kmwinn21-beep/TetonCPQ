@@ -5,6 +5,7 @@ import { requireApiUser } from '@/lib/auth/server';
 import { accessForQuote, need } from '@/lib/data/access';
 import { EMAIL_FROM } from '@/lib/email/send';
 import { dealOfQuote, getRoom, listResources } from '@/lib/data/dealRooms';
+import { isSlot } from '@/lib/resources/model';
 import { emailConfig } from '@/lib/email/registry';
 import { getDealShareLink, revokeShareLink, saveShareLink, type ShareLinkInput } from '@/lib/data/shareLinks';
 
@@ -27,7 +28,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const roomEnabled = link ? settings.enabled : false;
     // For the dialog: whether each email is on, its wording (the preview), and what the deal room holds.
     const [shareCfg, roomCfg] = await Promise.all([emailConfig(db, 'share'), emailConfig(db, 'room')]);
-    const resources = (await listResources(db, d0.dealId)).filter((x) => !x.hidden && x.kind !== 'floorplan').length;
+    const resources = (await listResources(db, d0.dealId)).filter((x) => !x.hidden && x.kind !== 'floorplan' && !isSlot(x)).length;
     const teton = new Set([settings.contactUserId, ...settings.team.map((t) => t.userId)].filter((x) => x != null)).size;
     // Can the proposal go on the link? Only with a saved version.
     const saved = await db.execute({ sql: "SELECT COUNT(*) AS n FROM quote_versions WHERE quote_id = ? AND status != 'draft'", args: [q] });

@@ -20,6 +20,7 @@ import {
   DEFAULT_HEADING,
   DEFAULT_TAB,
   embedOf,
+  isSlot,
   normalizeBlocks,
   normalizeSections,
   normalizeTeam,
@@ -239,6 +240,25 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
     if (String(f.rows[0].mime).startsWith('video/') !== (cur.kind === 'video')) throw httpError(cur.kind === 'video' ? 'Replace a video with a video' : 'Replace a document with a document', 400);
     fileId = Number(input.fileId);
   }
+  // A slot (from a template or a copied room) takes this deal's own document, one pager or floor plan.
+  let pageId = cur.pageId;
+  let planId = cur.planId;
+  if (isSlot(cur) && (input.pageId !== undefined || input.planId !== undefined)) {
+    if (cur.kind === 'document') {
+      const doc = String(input.pageId ?? '');
+      if (!isDocId(doc)) throw httpError('Pick a document', 400);
+      const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'document' AND page_id = ? AND deleted_at IS NULL", args: [d.dealId, doc] });
+      if (dup.rows.length) throw httpError('That document is already in the deal room', 400);
+      pageId = doc;
+    } else if (cur.kind === 'onepager') {
+      pageId = line(input.pageId, 40).replace(/[^\w-]/g, '') || null;
+      if (!pageId) throw httpError('Pick a one pager', 400);
+    } else if (cur.kind === 'floorplan') {
+      const p = await db.execute({ sql: 'SELECT 1 FROM floor_plans WHERE id = ? AND quote_id = ? AND complete = 1', args: [Number(input.planId), quoteId] });
+      if (!p.rows.length) throw httpError('Floor plan not found', 404);
+      planId = Number(input.planId);
+    }
+  }
   const want = input.sectionId === undefined ? cur.sectionId : line(input.sectionId, 40);
   const meta = {
     roomNumbers: input.roomNumbers === undefined ? cur.roomNumbers : input.roomNumbers !== false,
@@ -250,7 +270,7 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
   if (input.icon !== undefined && meta.icon && 'image' in meta.icon && !(await cardImageExists(db, meta.icon.image))) throw httpError('That image wasn’t found', 400);
   await db.execute({
     // Starring a card, or changing its icon, isn't a change to it: it shouldn't look new to the prospect again.
-    sql: `UPDATE deal_resources SET title = ?, description = ?, section_id = ?, hidden = ?, allow_download = ?, url = ?, file_id = ?, meta = ?, blocks = ?${Object.keys(input).every((k) => k === 'recommended' || k === 'icon') ? '' : ", updated_at = datetime('now')"} WHERE id = ?`,
+    sql: `UPDATE deal_resources SET title = ?, description = ?, section_id = ?, hidden = ?, allow_download = ?, url = ?, file_id = ?, page_id = ?, plan_id = ?, meta = ?, blocks = ?${Object.keys(input).every((k) => k === 'recommended' || k === 'icon') ? '' : ", updated_at = datetime('now')"} WHERE id = ?`,
     args: [
       input.title === undefined ? cur.title : line(input.title, 160) || cur.title,
       input.description === undefined ? cur.description : line(input.description, 240) || null,
@@ -259,8 +279,10 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
       (input.allowDownload === undefined ? cur.allowDownload : input.allowDownload !== false) ? 1 : 0,
       url,
       fileId,
+      pageId,
+      planId,
       JSON.stringify(meta),
-      JSON.stringify(input.blocks === undefined ? cur.blocks : normalizeBlocks(input.blocks)),
+      JSON.stringify(input.blocks === undefined ? (cur.kind === 'floorplan' && !cur.planId && planId && !cur.blocks.length ? normalizeBlocks([{ type: 'plan' }, { type: 'summary' }]) : cur.blocks) : normalizeBlocks(input.blocks)),
       id,
     ],
   });
@@ -386,7 +408,7 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
   // (Which library item a card came from is Teton's business.)
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId)))).map(({ libraryItemId: _lib, ...x }) => x);
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId)))).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),
