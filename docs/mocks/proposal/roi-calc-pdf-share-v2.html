@@ -204,7 +204,7 @@
   .pg .ct .moved .mv { flex:1; padding:0; font-size:11.5px; } .pg .ct .moved .trk { height:16px; } .pg .ct .moved .trk i { top:2px; bottom:2px; }
   .pg .ct .moved .mv.total .trk { height:20px; }
   .pg .ct .stress { grid-auto-rows:1fr; flex:none; } .pg .ct .stress .st { min-height:72px; }
-  .pg .ct table.sens { flex:1; height:100%; font-size:11px; margin-top:12px; } .pg .ct table.sens td { padding-top:0; padding-bottom:0; height:11%; } .pg .ct table.sens th { height:40px; vertical-align:bottom; padding-top:6px; padding-bottom:6px; }
+  .pg .ct table.sens { flex:1; height:100%; font-size:11px; margin-top:12px; } .pg .ct table.sens td { padding-top:0; padding-bottom:0; }
   table.sens th.mod, table.sens td.mod { text-align:center; } table.sens th.mod { vertical-align:bottom; }
   .mpill { display:block; width:max-content; margin:0 auto 4px; font-size:8px; letter-spacing:.6px; font-weight:800; background:#6A5BC7; color:#fff; border-radius:99px; padding:1px 7px; }
   .rail.cpt .ri { padding:5px 0; } .rail.cpt .ri .rw { display:flex; align-items:center; gap:6px; } .rail.cpt .ri .rw b { flex:1; font-size:11px; line-height:1.3; }
@@ -243,6 +243,20 @@
   .mini .tabs span { padding:3px 8px; font-size:10.5px; } .mini .bx { padding:10px; display:grid; gap:6px; } .mini .bx div { background:#fff; border:1px solid #EEEAE2; border-radius:8px; padding:6px 8px; font-size:11px; font-weight:600; }
   @media (max-width: 1180px) { .dlg { grid-template-columns:1fr; } .prev { display:none; } }
   @media (max-width: 700px) { .seg3 { grid-template-columns:1fr; } .flow { grid-template-columns:1fr; } }
+  .pg .ct .moved .mv.total { padding:0 10px; margin:4px -6px 0; border-radius:8px; }
+  .dlg.one { width:620px; grid-template-columns:1fr; } .dlg.one .fm { border-right:0; }
+  .addrow { display:flex; gap:6px; margin-bottom:8px; } .addrow input { flex:1; min-width:0; height:32px; border:1px solid #D8DCE1; border-radius:8px; padding:0 10px; font:inherit; font-size:12.5px; }
+  .btn.on2 { background:#E3F4EA; border-color:#BFE3CC; color:#22764A; }
+  .pdlg { width:520px; max-width:100%; background:#fff; border-radius:16px; box-shadow:0 24px 60px rgba(0,0,0,.3); }
+  .pdlg .hd { display:flex; gap:12px; padding:18px 22px 13px; border-bottom:1px solid #F1EFEA; } .pdlg .hd h2 { margin:0; font-size:17px; } .pdlg .hd p { margin:2px 0 0; color:var(--gray); font-size:12.5px; }
+  .pdlg .hd .x { margin-left:auto; width:32px; height:32px; border-radius:8px; border:1px solid #D8DCE1; display:grid; place-items:center; color:var(--gray); font-size:11px; flex:none; } .pdlg .bd { padding:14px 22px 18px; }
+  .seg2 { display:grid; grid-template-columns:1fr 1fr; gap:4px; background:#F4F2EE; border-radius:12px; padding:3px; } .seg2 div { border-radius:10px; padding:7px 10px; } .seg2 div b { display:block; font-size:12.5px; } .seg2 div span { display:block; font-size:11px; color:var(--gray); }
+  .seg2 div.on { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.08), 0 0 0 1px var(--ink); }
+  .sheet .addrow input { flex:none; height:36px; }
+  .sheet { background:#fff; border-radius:18px 18px 0 0; padding:8px 14px 16px; } .sheet .grab { width:36px; height:4px; border-radius:99px; background:#D8DCE1; margin:0 auto 10px; }
+  .repgrid { display:grid; grid-template-columns:minmax(0,380px) minmax(0,1fr); gap:14px; align-items:start; }
+  .notif { display:flex; gap:10px; background:#fff; border:1px solid #E9E6DF; border-radius:12px; padding:12px; font-size:12.5px; } .notif small { display:block; color:var(--gray); font-size:11.5px; margin-top:2px; }
+  @media (max-width: 900px) { .repgrid { grid-template-columns:1fr; } }
 </style>
 
 <div class="label" style="font-size:18px">ROI calculator · v2 mock: PDF option D filled out, and sharing the calculator on its own</div>
@@ -255,51 +269,44 @@
 <div class="frame wide"><div class="pdfwrap" data-render="pdf"></div></div>
 
 <!-- ============ 2 ============ -->
-<div class="label"><span class="n">2</span>Rep · Share dialog, a third choice: ROI calculator only
-  <small>"What you're sharing" gets a third option next to Proposal + deal room and Deal room only. <b>ROI calculator only</b> sends one link that opens straight to the calculator: no proposal, no deal room, no pricing. The calculator uses the numbers from the version you pick (Teton's Target case for v3 here). The proposal itself isn't shown. Who can open it, the email code and tracking work exactly as they do now. The email preview on the right changes to "Your ROI calculator is ready" with three headline numbers.</small>
+<div class="label"><span class="n">2</span>Rep · Share dialog, ROI calculator only: add people, copy the link, no email
+  <small>Picking <b>ROI calculator only</b> takes the email out completely: no "Email them the link" box and no email preview pane, so the dialog is a single column. The rep lists who can open it, saves, and copies the link to paste into their own email. Each person signs in to the link with their email address (the same one-time code as today), so the list still controls who gets in. <b>Let them add people</b> (on by default) lets the prospect share it onward.</small>
 </div>
-<div class="frame wide"><div class="scrim">
-  <div class="dlg">
+<div class="frame"><div class="scrim">
+  <div class="dlg one">
     <div class="fm">
-      <div class="hd"><div><h2>Share with ABC Senior Living</h2><p>One link for this deal: the calculator now, the deal room and proposal when you're ready · only the people you list can open it</p></div><span class="x">✕</span></div>
+      <div class="hd"><div><h2>Share with ABC Senior Living</h2><p>One link for this deal: the calculator now, the deal room and proposal when you're ready · only the people listed can open it</p></div><span class="x">✕</span></div>
       <div class="bd">
         <p class="lab">What you're sharing</p>
         <div class="seg3">
           <div><b>📄 Proposal + deal room</b><span>The business case (v3) and the deal room</span></div>
           <div><b>🗂 Deal room only</b><span>Resources, team, floor plans. No pricing yet.</span></div>
-          <div class="on new"><span class="nb">NEW</span><b>⇅ ROI calculator only</b><span>Their ROI, with numbers they can change. No proposal or pricing detail.</span></div>
+          <div class="on new"><span class="nb">NEW</span><b>⇅ ROI calculator only</b><span>Their ROI, with numbers they can change. You send the link yourself.</span></div>
         </div>
-        <p class="note b">They'll open straight to the calculator. When you're ready, switch to Deal room only or Proposal + deal room: <b>same link, same people</b>, and their numbers come with them.</p>
+        <p class="note b">No email goes out from Teton. Copy the link and send it however you like. When you're ready, switch to Deal room only or Proposal + deal room: <b>same link, same people</b>, and their numbers come with them.</p>
         <p class="lab">Calculator</p>
         <div class="box">
           <div class="srow"><div class="t"><b>Numbers from</b><small>The calculator starts from this version's ROI. Pricing isn't shown.</small></div><span class="sel">v3 · Target case ▾</span></div>
           <div class="srow"><div class="t"><b>Let them change numbers</b><small>Off: they can only look at Teton's case.</small></div><button class="sw" aria-checked="true" type="button"></button></div>
-          <div class="srow"><div class="t"><b>Show the cost of Teton</b><small>Return on cost needs it. Off hides cost, return on cost and break-even.</small></div><button class="sw" aria-checked="true" type="button"></button></div>
+          <div class="srow"><div class="t"><b>Let them add people</b><small>They can give a colleague access from the calculator. You're told who they add.</small></div><button class="sw" aria-checked="true" type="button"></button></div>
         </div>
         <p class="lab">Who can open it</p>
+        <div class="addrow"><input placeholder="Name" value="" /><input placeholder="Email" style="flex:2" /><button class="btn sm" type="button">+ Add</button></div>
         <div class="ppl">
           <div><span class="av g">DL</span><b>Dana</b><span class="e">dana@abcsenior.example</span><span class="pill">Decision maker</span></div>
-          <div><span class="av o">MS</span><b>Maria</b><span class="e">maria@abcsenior.example</span><span class="pill">Finance</span></div>
+          <div><span class="av o">MS</span><b>Maria</b><span class="e">maria@abcsenior.example</span><span class="pill">Finance</span><span class="pill" style="background:#E9F0FC;color:#2F78C8">New</span></div>
         </div>
-        <div class="linkrow"><span>🔗</span><code>teton.app/p/k7Qm2x</code><button class="btn sm" type="button">Copy link</button></div>
-        <p style="margin:0;font-size:11.5px;color:var(--gray)">This is the deal's link. It stays the same whatever you share on it.</p>
+        <div class="linkrow"><span>🔗</span><code>teton.app/p/k7Qm2x</code><button class="btn sm on2" type="button">✓ Copied</button></div>
+        <p style="margin:0;font-size:11.5px;color:var(--gray)">Paste it into your own email. Anyone not on the list who opens it is asked for an email on the list.</p>
       </div>
-      <div class="ft"><label style="display:flex;gap:6px;align-items:center;font-size:12.5px"><input type="checkbox" checked /> Email them the link</label><span class="sp"></span><button class="btn" type="button">Cancel</button><button class="btn dark" type="button">Share calculator</button></div>
-    </div>
-    <div class="prev">
-      <p class="lab" style="margin:0">Email preview</p>
-      <div class="mail"><div class="mh"><b>Kevin at Teton</b> &lt;share@teton.example&gt;<br>To: Dana, Maria · Subject: <b>Your ROI calculator is ready</b></div>
-        <div class="mb"><h3>See what Teton could return for ABC Senior Living</h3>
-          Hi Dana, here's an ROI calculator built for your communities. It starts from our Target case. Change any number you know better, like wages or occupancy, and the return updates as you go.
-          <div class="kp"><div><small>Annual return</small><b>$643,296</b></div><div><small>Return on cost</small><b style="color:#4B32B8">5.6×</b></div><div><small>Break even</small><b>18%</b></div></div>
-          <span class="cta">Open the calculator</span><br><span style="font-size:11.5px;color:var(--muted)">Only you and the people Kevin listed can open this link. We'll email you a code the first time.</span></div></div>
+      <div class="ft"><span style="font-size:12px;color:var(--gray)">2 people can open it</span><span class="sp"></span><button class="btn" type="button">Cancel</button><button class="btn dark" type="button">Save &amp; copy link</button></div>
     </div>
   </div>
 </div></div>
 
 <!-- ============ 3 ============ -->
 <div class="label"><span class="n">3</span>Prospect · what a calculator-only link opens to
-  <small>Same address, same email-code gate. No Proposal / Resources tabs and no card list: the calculator fills the page. Download PDF, What you changed and the panel all work as before. Under the title, "Prepared by Kevin at Teton" gives them someone to reply to.</small>
+  <small>Same address, same email-code gate. No Proposal / Resources tabs and no card list: the calculator fills the page. Download PDF, What you changed and the panel all work as before. Under the title, "Prepared by Kevin at Teton" gives them someone to reply to. New: a <b>Share</b> button next to Download PDF (frame 4).</small>
 </div>
 <div class="frame wide calconly">
   <div class="top"><span class="logo">⚉ Teton</span><span style="color:var(--gray)">ABC Senior Living</span><span class="sp"></span><span class="av g">DL</span><span style="color:var(--gray)">dana@abcsenior.example</span></div>
@@ -307,7 +314,51 @@
 </div>
 
 <!-- ============ 4 ============ -->
-<div class="label"><span class="n">4</span>Later · adding the deal room or proposal keeps the link
+<div class="label"><span class="n">4</span>Prospect · sharing the calculator with a colleague
+  <small><b>Share</b> sits next to Download PDF. It opens a small dialog listing who can open the link and lets them add someone by name and email, then copy the link to send it themselves, just like the rep. Each person gets their own numbers. Dana chooses whether her colleague starts from <b>Teton's case</b> or from <b>a copy of her numbers</b>, so she can hand over her work without the two overwriting each other. On phone the same dialog opens as a bottom sheet.</small>
+</div>
+<div class="frame"><div class="scrim" style="align-items:flex-start">
+  <div class="pdlg">
+    <div class="hd"><div><h2>Share the calculator</h2><p>People you add sign in to this link with their email. Kevin at Teton is told who you add.</p></div><span class="x">✕</span></div>
+    <div class="bd">
+      <p class="lab">Who can open it</p>
+      <div class="ppl">
+        <div><span class="av g">DL</span><b>Dana Lee</b><span class="e">You</span></div>
+        <div><span class="av o">MS</span><b>Maria Santos</b><span class="e">maria@abcsenior.example</span><small style="color:var(--muted)">added by Kevin</small></div>
+        <div style="animation:none;background:#F7FBF8"><span class="av" style="background:#E1ECFB;color:#2F64B5">RC</span><b>Riley Chen</b><span class="e">riley@abcsenior.example</span><small style="color:#22764A;font-weight:700">Just added</small></div>
+      </div>
+      <p class="lab" style="margin-top:14px">Add someone</p>
+      <div class="addrow"><input placeholder="Name" /><input placeholder="Work email" style="flex:2" /><button class="btn sm" type="button">+ Add</button></div>
+      <p class="lab" style="margin-top:14px">Riley starts from</p>
+      <div class="seg2"><div><b>Teton's Target case</b><span>A clean start</span></div><div class="on"><b>A copy of my numbers</b><span>Your 9 changes. Theirs from then on.</span></div></div>
+      <div class="linkrow" style="margin-top:14px"><span>🔗</span><code>teton.app/p/k7Qm2x</code><button class="btn sm dark" type="button">Copy link</button></div>
+      <p style="margin:0;font-size:11.5px;color:var(--gray)">Send it to Riley yourself. They'll get a sign-in code at riley@abcsenior.example the first time.</p>
+    </div>
+  </div>
+  <div class="phone" style="margin-left:28px"><div class="scr" style="background:rgba(20,22,26,.45);display:flex;flex-direction:column;justify-content:flex-end">
+    <div class="sheet"><div class="grab"></div><b style="font-size:15px">Share the calculator</b><p style="margin:2px 0 10px;color:var(--gray);font-size:11.5px">Kevin at Teton is told who you add.</p>
+      <div class="ppl" style="font-size:12px"><div><span class="av g">DL</span><b>Dana Lee</b><span class="e">You</span></div><div><span class="av o">MS</span><b>Maria</b><span class="e"></span></div><div><span class="av" style="background:#E1ECFB;color:#2F64B5">RC</span><b>Riley</b><span class="e"></span></div></div>
+      <div class="addrow" style="flex-direction:column;align-items:stretch;margin-top:10px"><input placeholder="Name" /><input placeholder="Work email" /></div>
+      <div class="seg2" style="grid-template-columns:1fr 1fr;margin-top:8px"><div><b>Teton's case</b></div><div class="on"><b>My numbers</b></div></div>
+      <button class="btn dark" type="button" style="width:100%;justify-content:center;margin-top:10px;height:42px">Add &amp; copy link</button>
+    </div>
+  </div></div>
+</div></div>
+
+<!-- ============ 5 ============ -->
+<div class="label"><span class="n">5</span>Rep · told who they added
+  <small>A notification goes to the rep ("Dana added Riley Chen to the ROI calculator"), and the person shows in the Share dialog's list tagged <b>Added by Dana</b>. The rep can remove anyone. On the calculator's Settings tab, <b>Who's used it</b> shows Riley with "Started from Dana's numbers".</small>
+</div>
+<div class="frame" style="padding:18px;background:#F3F3F1">
+  <div class="repgrid">
+    <div class="notif"><span class="av g">DL</span><div><b>Dana Lee added Riley Chen to the ROI calculator</b><small>riley@abcsenior.example · started from Dana's numbers · just now</small><div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm" type="button">Open Share</button><button class="btn sm link" type="button">Remove access</button></div></div></div>
+    <div class="box" style="background:#fff;margin:0"><p class="lab" style="margin-top:0">Who can open it</p>
+      <div class="ppl"><div><span class="av g">DL</span><b>Dana</b><span class="e">dana@abcsenior.example</span><small style="color:var(--muted)">Opened today</small></div><div><span class="av o">MS</span><b>Maria</b><span class="e">maria@abcsenior.example</span><small style="color:var(--muted)">Downloaded PDF</small></div><div><span class="av" style="background:#E1ECFB;color:#2F64B5">RC</span><b>Riley</b><span class="e">riley@abcsenior.example</span><span class="pill v">Added by Dana</span><span style="color:var(--muted)">✕</span></div></div></div>
+  </div>
+</div>
+
+<!-- ============ 6 ============ -->
+<div class="label"><span class="n">6</span>Later · adding the deal room or proposal keeps the link
   <small>The deal page header shows what's on the link today. When the rep switches to Deal room only or Proposal + deal room, the same dialog explains what changes for the people already on it. Their saved numbers stay: the calculator becomes a card in the deal room, with the same numbers. Old emails still work because the address doesn't change.</small>
 </div>
 <div class="frame">
@@ -324,8 +375,8 @@
 </div>
 
 <div class="label"><span class="n">?</span>Questions
-  <small>1. Should the calculator-only email include the three headline numbers, or just the button (so the numbers are first seen in the calculator)?<br>
-  2. "Show the cost of Teton": on by default? Turning it off hides cost, return on cost and break-even, for reps who don't want to share price yet.</small>
+  <small>1. When a prospect adds someone, should Teton send that person a sign-in email, or only add them and leave it to the prospect to send the link (as mocked)?<br>
+  2. Should "Let them add people" also apply to the deal room and proposal links, or only the calculator?</small>
 </div>
 <script>
 const money = n => '$' + Math.round(n).toLocaleString();
@@ -470,5 +521,6 @@ document.querySelector('[data-render="pdf"]').innerHTML = pdfD(DANA);
 document.querySelector('[data-render="calconly"]').innerHTML = page3(DANA)
   .replace('<h1>Your numbers</h1>', '<h1>Your numbers</h1><p style="margin:-4px 0 8px;color:var(--gray);font-size:12.5px">Prepared for ABC Senior Living by <b style="color:var(--ink)">Kevin at Teton</b> · <a href="#" style="color:#2563B8">Reply to Kevin</a></p>')
   .replace(' Your proposal stays as it is.', ' Kevin sees the numbers you change, so he can talk them through with you.')
-  .replace(" This doesn't change your proposal.", '');
+  .replace(" This doesn't change your proposal.", '')
+  .replace('⤓ Download PDF</button>', '⤓ Download PDF</button> <button class="btn dark" type="button">⇪ Share</button>');
 </script></body></html>
