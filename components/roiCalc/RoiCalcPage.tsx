@@ -403,6 +403,7 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: Calc
   const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
   const max = Math.max(pg.mine.total, pg.base.total, pg.cost) * 1.03 || 1;
   const w = (n: number) => `${Math.max(0, (n / max) * 100)}%`;
+  const costPct = (pg.cost / max) * 100;
   const card = (tag: string, cls: string, lines: typeof S, total: number, was: number) => (
     <div className="border border-[#ECE8DF] rounded-xl px-3.5 py-3 min-w-0">
       <span className={`inline-block text-[9px] font-extrabold tracking-[1.2px] rounded-full px-2 py-[3px] ${cls}`}>{tag}</span>
@@ -429,9 +430,15 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: Calc
         <div className="absolute inset-y-0 bg-[#7FA8E8] rounded-r-full transition-[left,width] duration-300 motion-reduce:transition-none" style={{ left: w(pg.mine.savings), width: w(pg.mine.growth) }} />
         <div className="absolute -top-[5px] w-0.5 h-5 bg-[#1B2430]" style={{ left: w(pg.cost) }} />
       </div>
-      <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-2">
+      {/* The cost label hangs off the black line: its arrow sits right under it, the words running away from the nearer end. */}
+      <div className="relative h-4 mt-1.5 text-[11px] text-[#6B7380]">
+        <span className="absolute top-0 inline-flex items-center whitespace-nowrap transition-[left] duration-300 motion-reduce:transition-none" style={{ left: w(pg.cost), transform: costPct > 60 ? 'translateX(calc(-100% + 5px))' : 'translateX(-3px)', flexDirection: costPct > 60 ? 'row-reverse' : 'row' }}>
+          <span className="w-2 text-center text-[9px] leading-none" aria-hidden="true">▲</span>
+          <span className={costPct > 60 ? 'mr-1' : 'ml-1'}>Teton costs {money(pg.cost)} a year</span>
+        </span>
+      </div>
+      <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-0.5">
         <span>$0</span>
-        <span>▲ Teton costs {money(pg.cost)} a year</span>
         <span>{money(pg.mine.total)} annual return</span>
       </div>
       {changed ? (
@@ -700,7 +707,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
   const x = pg.mine.total / (pg.cost || 1);
   return (
     <div className="text-[13px] text-[#1B2430]">
-      <h3 className="text-[16px] font-bold mb-1">{who}</h3>
+      <h3 className="text-[16px] font-bold mb-1">{ctx.ro ? who : 'Assumption Editor'}</h3>
       <p className="text-[12px] text-[#6B7380] leading-normal mb-3">
         {ro
           ? alone

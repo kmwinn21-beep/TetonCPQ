@@ -6,6 +6,7 @@
  * default). Then the email they get: the proposal's name, the opening line ("Hey {first name} - …") and a note, sent
  * from here. The link to copy, who was emailed and who opened it, and a way to turn it off.
  */
+import { CALC_TITLE } from '@/lib/resources/model';
 import { PersonAccess, usePeopleAccess } from './PersonAccess';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -221,6 +222,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   // Calculator: they may change the numbers, and may add people (calculator only).
   const [calcEdit, setCalcEdit] = useState(true);
   const [calcAdd, setCalcAdd] = useState(true);
+  const [calcTitle, setCalcTitle] = useState(CALC_TITLE);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -259,6 +261,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     setContent(choiceOf(l));
     setCalcEdit(l.calcEdit);
     setCalcAdd(l.calcAddPeople);
+    setCalcTitle(l.calcTitle ?? CALC_TITLE);
     setPeople(l.people.map((x) => ({ email: x.email, name: x.name ?? '' })));
     setAllowComments(l.allowComments);
     setAllowPdf(l.allowPdf);
@@ -355,6 +358,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         versionId: content === 'room' ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
         calcEdit,
         calcAddPeople: calcAdd,
+        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE } : {}),
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
@@ -431,6 +435,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     choiceOf(link) !== content ||
     link.calcEdit !== calcEdit ||
     link.calcAddPeople !== calcAdd ||
+    (calc && (link.calcTitle ?? CALC_TITLE) !== (calcTitle.trim() || CALC_TITLE)) ||
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
@@ -557,7 +562,12 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               <>
                 <p className={label}>Calculator</p>
                 <div className="-mt-1 mb-3">
-                  <div className={`${row} !border-t-0`}>
+                  <label className="block pb-2.5">
+                    <span className="mb-1 block text-[13px]">Page title</span>
+                    <input className={`${field} h-9`} value={calcTitle} maxLength={80} disabled={!canEdit} onChange={(e) => setCalcTitle(e.target.value)} placeholder={CALC_TITLE} aria-label="Calculator page title" />
+                    <span className="mt-1 block text-[11.5px] text-teton-ui-gray">The heading under “ROI calculator” on their page.</span>
+                  </label>
+                  <div className={row}>
                     <span>
                       Numbers from
                       <small className="block text-[11.5px] text-teton-ui-gray">The calculator starts from this version’s ROI. Pricing isn’t shown.</small>
