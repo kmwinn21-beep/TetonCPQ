@@ -184,16 +184,9 @@
   .pg .ph .pn { color:var(--muted); font-size:10.5px; }
   .pg .body { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 210px; gap:16px; min-height:0; }
   .pg h2 { margin:2px 0 1px; font-size:17px; } .pg .s { margin:0 0 8px; color:var(--gray); }
-  .pg .rail { position:static; align-self:start; }
+  .pg .rail { position:static; align-self:start; grid-column:2; grid-row:2; }
+  .pg .body { grid-template-rows:auto 1fr; row-gap:0; } .pg .body .hd { grid-column:1; grid-row:1; } .pg .body .ct { grid-column:1; grid-row:2; }
   .frame.wide { max-width:1680px; }
-  .pg.pt { width:816px; aspect-ratio:8.5 / 11; padding:30px 30px 20px; font-size:10.5px; }
-  .pg.pt .body { grid-template-columns:minmax(0,1fr) 168px; gap:12px; }
-  .pg.pt .rail { padding:10px 10px 8px; } .pg.pt .rail p.s { font-size:10px; } .pg.pt .ri b { font-size:11px; }
-  .pg.pt .big { font-size:17px; } .pg.pt .rc { padding:10px; } .pg.pt .ln { font-size:10.5px; }
-  .pg.pt .mv { grid-template-columns:minmax(90px,120px) minmax(0,1fr) minmax(140px,170px); font-size:10.5px; gap:8px; }
-  .pg.pt .stress { grid-template-columns:1fr 1fr; } .pg.pt .st.be { grid-column:1 / -1; grid-row:auto; flex-direction:row; align-items:center; gap:14px; }
-  .pg.pt table.sens { font-size:9.5px; } .pg.pt .sens th { font-size:8px; letter-spacing:.6px; padding:8px 5px 5px; } .pg.pt .sens td { padding:5px; }
-  .pg.pt .barlab { font-size:10px; }
   .pg .pf { border-top:1px solid #E6E2DA; margin-top:10px; padding-top:6px; font-size:9.5px; color:var(--muted); display:flex; justify-content:space-between; gap:10px; }
   .pg .moved { padding:8px 12px 4px; margin-top:10px; } .pg .mv { padding:4px 0; font-size:11px; } .pg .bar { margin-top:10px; }
   .pg .big { font-size:19px; } .pg .ln { padding:4px 2px; }
@@ -241,12 +234,6 @@
   <small>Page 1 is Measuring success, page 2 is ROI scenarios, each with the same <b>What you changed</b> list on the right. The header names whose numbers they are and the date; the footer says these are their numbers, not Teton's proposal. Landscape so both the table and the list fit without shrinking text. The file is named "ABC Senior Living – Dana Lee's numbers – Dec 8, 2026.pdf". The rep can download the same PDF for any person from the Page tab's Viewing bar.</small>
 </div>
 <div class="frame"><div class="pdfwrap" data-render="pdf"></div></div>
-
-<!-- ============ 3b ============ -->
-<div class="label"><span class="n">3b</span>The PDF · portrait letter (alternative)
-  <small>Same two pages, same <b>What Dana changed</b> list on the right, narrowed to fit. Text and the table get a step smaller, the stress test cards go two across with break-even on its own row, and there's spare room at the bottom of each page. Portrait prints and reads better on a phone; landscape gives the table and the list more room.</small>
-</div>
-<div class="frame"><div class="pdfwrap" data-render="pdfpt"></div></div>
 
 <!-- ============ 4 ============ -->
 <div class="label"><span class="n">4</span>Phone
@@ -364,7 +351,7 @@ function railItems(pdf) {
   return CHG.map(c => `<div class="ri">${c.kind === 'perf' ? '<span class="kind">Teton Performance</span>' : ''}<b>${c.label}</b><small>feeds ${c.line}</small><div class="vals"><s>${c.was}</s>→<span class="chip ${c.kind === 'perf' ? 'perf' : 'you'} chg">${c.now}</span></div></div>`).join('');
 }
 function rail(L, pdf, who) {
-  return `<div class="rail"><h4>✎ What ${who ? who + ' changed' : 'you changed'}<span class="n">${CHG.length}</span></h4>
+  return `<div class="rail"><h4>✎ ${who ? 'What changed' : 'What you changed'}<span class="n">${CHG.length}</span></h4>
     <p class="s">Compared against Teton's Target case.</p>${railItems(pdf)}
     <div class="foot"><span>Return</span><span><s style="color:#A3A9B2">${x(tot(BASE))}</s> → <b style="color:#4B32B8">${x(tot(L))}</b></span></div></div>`;
 }
@@ -393,11 +380,11 @@ function page3(L) {
 function pdf(L, cls = '') {
   const head = n => `<div class="ph"><span class="logo">⚉ Teton</span><div class="t"><b>Your numbers · ABC Senior Living</b><span>Dana Lee's numbers · Dec 8, 2026 · compared against Teton's Target case</span></div><span class="pn">Page ${n} of 2</span></div>`;
   const foot = `<div class="pf"><span>These are Dana Lee's numbers from the ROI calculator, not Teton's proposal. Built from the proposal shared Dec 7, 2026.</span><span>Teton Performance · Your Numbers · Industry Benchmark</span></div>`;
-  return `<div class="pg${cls}">${head(1)}<div class="body"><div><p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p>${measuring(L, true)}</div>${rail(L, true, 'Dana')}</div>${foot}</div>
-    <div class="pg${cls}">${head(2)}<div class="body"><div><p class="eyebrow red">ROI scenarios</p><h2>What happens if…</h2><p class="s">The best case scenario looks good on paper, but Teton specializes in reality.</p>${scenarios(L)}</div>${rail(L, true, 'Dana')}</div>${foot}</div>`;
+  const body = (hd, ct) => `<div class="body"><div class="hd">${hd}</div><div class="ct">${ct}</div>${rail(L, true, 'Dana')}</div>`;
+  return `<div class="pg">${head(1)}${body('<p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p>', measuring(L, true))}${foot}</div>
+    <div class="pg">${head(2)}${body('<p class="eyebrow red">ROI scenarios</p><h2>What happens if…</h2><p class="s">The best case scenario looks good on paper, but Teton specializes in reality.</p><p class="eyebrow" style="margin-bottom:8px">Stress test scenarios (1.0× is break even) · Dana\'s numbers</p>', stress(STRESS.dana, STRESS.base) + sens(L))}${foot}</div>`;
 }
 document.querySelector('[data-render="changed"]').innerHTML = page3(DANA);
 document.querySelector('[data-render="pdf"]').innerHTML = pdf(DANA);
-document.querySelector('[data-render="pdfpt"]').innerHTML = pdf(DANA, ' pt');
 document.querySelector('[data-render="railitems"]').innerHTML = railItems();
 </script></body></html>
