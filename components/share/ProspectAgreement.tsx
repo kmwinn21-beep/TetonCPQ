@@ -216,7 +216,7 @@ function Form({ a }: { a: AgreementState }) {
   const [entity, setEntity] = useState(info.entity);
   // Signatory: none shows the fields; a missing field (title, email) shows just that input.
   const [sMode, setSMode] = useState<Mode>('idle');
-  const [sig, setSig] = useState<Signatory>(sig0 ?? { first: '', last: '', title: '', email: '' });
+  const [sig, setSig] = useState<Signatory>(sig0 ?? { first: '', last: '', title: '', email: '', types: ['signor'] });
   const gaps = sig0 ? (['title', 'email'] as const).filter((k) => !sig0[k]) : [];
   const [cMode, setCMode] = useState<Mode>('idle');
   const [change, setChange] = useState('');

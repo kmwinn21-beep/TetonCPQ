@@ -1,12 +1,12 @@
 'use client';
 
 /**
- * The deal page's header cards (between the title and the inputs): Deal details (customer, HubSpot, signatories, the
- * Deal room and Agreement tiles, the team), Products on this proposal (pilot, one-time, recurring and deal type tiles
- * over the products table) and Scope (the summary and whether it's certified). Under them, a thin stage row with the
+ * The deal page's header cards (between the title and the inputs): Deal details (customer, HubSpot, the stakeholders
+ * by importance, the team), Products / Proposal (pilot, one-time, recurring and deal type tiles over
+ * the products table) and Scope (the summary and whether it's certified). Under them, a thin stage row with the
  * next step; Details opens the full stage stepper.
  */
-import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import type { PriceBook } from '@/lib/pricing/catalog';
@@ -20,6 +20,8 @@ import { openPanel } from './panelNav';
 import { openShare } from './DealLinkButtons';
 import type { StageData } from './DealStages';
 import { DEAL_TAB_PICKED } from './DealNavigator';
+import { CopyEmailButton, MailButton, STAKEHOLDER_EDIT, TypePills, useStakeholderTypes } from './Stakeholders';
+import { fullName, missingOf, needsLabel, sortStakeholders } from '@/lib/stakeholders';
 
 /** Sent when the deal details are saved (the Deal panel), and to ask the panel to start editing. */
 export const DEAL_DETAILS_SAVED = 'teton:deal-details';
@@ -31,6 +33,8 @@ const short = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` :
 const initials = (s: string) => s.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '—';
 
 type CardId = 'details' | 'products' | 'scope';
+/** The cards' body height (tablet and up): the Scope card's contents through its "not certified" alert, plus a little. */
+const CARD_BODY_PX = 314;
 /**
  * Desktop: the three cards open and close together (open on each visit). Phone: stacked, each opens on its own,
  * all closed on each visit (nothing remembered).
@@ -58,14 +62,69 @@ function CardsToggle({ id }: { id: CardId }) {
   );
 }
 
-/** A card's contents under its title row. (On a phone they stay hidden until the page knows it's a phone, so the cards never flash open.) */
+/**
+ * A card's contents under its title row. (On a phone they stay hidden until the page knows it's a phone, so the cards
+ * never flash open.) From tablet width up the three cards are one fixed height: anything longer scrolls inside the card
+ * (no scrollbar), with a fade and a chevron to see the rest.
+ */
 function CardBody({ id, children }: { id: CardId; children: React.ReactNode }) {
   const { isOpen } = useContext(CardsOpen);
   return (
     <div className="flex flex-1 flex-col max-md:hidden max-md:group-data-[ready]/hc:flex">
       <Collapse open={isOpen(id)} className="flex-1">
-        <div className="flex h-full flex-col">{children}</div>
+        <FadeScroll>{children}</FadeScroll>
       </Collapse>
+    </div>
+  );
+}
+
+/** Scrolls without a scrollbar; a fade shows there's more, and the chevron moves through it (back up at the end). */
+function FadeScroll({ children }: { children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [more, setMore] = useState({ up: false, down: false });
+  const check = useCallback(() => {
+    const el = box.current;
+    if (!el) return;
+    const fits = el.scrollHeight <= el.clientHeight + 2;
+    setMore({ up: !fits && el.scrollTop > 2, down: !fits && el.scrollTop + el.clientHeight < el.scrollHeight - 2 });
+  }, []);
+  useEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    for (const c of Array.from(el.children)) ro.observe(c);
+    return () => ro.disconnect();
+  }, [check]);
+  const go = () => {
+    const el = box.current;
+    if (!el) return;
+    const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
+    if (more.down) el.scrollBy({ top: Math.max(60, el.clientHeight - 48), behavior });
+    else el.scrollTo({ top: 0, behavior });
+  };
+  const overflow = more.up || more.down;
+  return (
+    <div className="relative h-full">
+      <div ref={box} onScroll={check} className="-mx-2 overflow-y-auto overscroll-contain px-2 [scrollbar-width:none] md:h-[var(--hc-body)] [&::-webkit-scrollbar]:hidden">
+        <div className="flex min-h-full flex-none flex-col pb-1">{children}</div>
+      </div>
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 top-0 h-6 bg-gradient-to-b from-white to-transparent transition-opacity duration-200 motion-reduce:transition-none ${more.up ? 'opacity-100' : 'opacity-0'}`} />
+      <span aria-hidden="true" className={`pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-white via-white/85 to-transparent transition-opacity duration-200 motion-reduce:transition-none ${more.down ? 'opacity-100' : 'opacity-0'}`} />
+      <button
+        type="button"
+        onClick={go}
+        tabIndex={overflow ? 0 : -1}
+        aria-hidden={!overflow}
+        aria-label={more.down ? 'Show more of this card' : 'Back to the top of this card'}
+        title={more.down ? 'More' : 'Back to the top'}
+        className={`absolute bottom-0.5 left-1/2 grid h-7 w-7 -translate-x-1/2 place-items-center rounded-full border border-[#ECE8DF] bg-white text-[#6B7380] shadow-[0_2px_8px_rgba(21,24,29,.12)] transition-[opacity,transform] duration-200 hover:text-teton-ink motion-reduce:transition-none max-md:h-9 max-md:w-9 ${overflow ? 'opacity-100' : 'pointer-events-none opacity-0'}`}
+      >
+        <svg className={`h-3.5 w-3.5 transition-transform duration-200 motion-reduce:transition-none ${more.down ? '' : 'rotate-180'}`} viewBox="0 0 20 20" fill="currentColor" aria-hidden="true">
+          <path fillRule="evenodd" d="M5.2 7.2a.75.75 0 011.06 0L10 10.94l3.74-3.74a.75.75 0 111.06 1.06l-4.27 4.27a.75.75 0 01-1.06 0L5.2 8.26a.75.75 0 010-1.06z" clipRule="evenodd" />
+        </svg>
+      </button>
     </div>
   );
 }
@@ -99,18 +158,17 @@ const editDetails = () => {
   openPanel('deal-details');
   window.dispatchEvent(new CustomEvent(DEAL_DETAILS_EDIT));
 };
+/** Opens the Deal panel on one person's form (-1: a new person). */
+const editPerson = (i: number) => {
+  openPanel('deal-details');
+  window.dispatchEvent(new CustomEvent(STAKEHOLDER_EDIT, { detail: i }));
+};
 
-function DealDetailsCard({ quoteId, name, tiles }: { quoteId: number; name: string; tiles: React.ReactNode }) {
+function DealDetailsCard({ quoteId, name }: { quoteId: number; name: string }) {
   const d = useDealDetails(quoteId);
   const acc = useAccess();
-  const [copied, setCopied] = useState<string | null>(null);
+  const types = useStakeholderTypes();
   const where = d ? [d.legalEntity && d.legalEntity !== name ? d.legalEntity : '', d.geography === 'Other' ? d.geographyOther : d.geography ? `${d.geography} market` : ''].filter(Boolean) : [];
-  const copy = (email: string) => {
-    void navigator.clipboard?.writeText(email).then(() => {
-      setCopied(email);
-      setTimeout(() => setCopied((c) => (c === email ? null : c)), 1500);
-    });
-  };
   return (
     <section className={card} aria-label="Deal details">
       <div className={eyebrow}>
@@ -141,43 +199,61 @@ function DealDetailsCard({ quoteId, name, tiles }: { quoteId: number; name: stri
           </span>
         </div>
       </div>
-      <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]">Signatories</p>
+      <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]">Stakeholders</p>
       <div className="flex flex-col gap-1.5">
         {d === undefined ? (
           <div className="h-11 animate-pulse rounded-xl bg-[#F4F1EB] motion-reduce:animate-none" />
         ) : (
-          (d?.signatories ?? []).map((s, i) => {
-            const nm = `${s.first} ${s.last}`.trim();
+          sortStakeholders(d?.signatories ?? [], types.order).map(({ p, i }, n) => {
+            const nm = fullName(p);
+            const miss = missingOf(p);
+            const open = () => editPerson(i);
             return (
-              <div key={`${s.email}${i}`} className="flex items-center gap-2.5 rounded-xl border border-[#E4E0D6] bg-[#FBFAF7] px-2 py-1.5">
-                <span className="grid h-7 w-7 flex-none place-items-center rounded-full text-[10px] font-extrabold text-white" style={{ background: ['#3A506B', '#6E5BD0', '#2F9E62', '#B55A1E'][i % 4] }} aria-hidden="true">
+              <div
+                key={`${p.email}${i}`}
+                role={acc.inputs ? 'button' : undefined}
+                tabIndex={acc.inputs ? 0 : undefined}
+                onClick={acc.inputs ? open : undefined}
+                onKeyDown={acc.inputs ? (e) => e.key === 'Enter' && open() : undefined}
+                title={acc.inputs ? `Edit ${nm || 'this person'}` : undefined}
+                className={`relative flex items-start gap-2.5 rounded-xl border px-2 py-1.5 transition-colors duration-150 ${miss.length ? 'border-[#F0D9A8] bg-[#FFFBF2]' : 'border-[#E4E0D6] bg-[#FBFAF7]'} ${acc.inputs ? 'cursor-pointer hover:border-[#D5D1C7] hover:bg-white' : ''}`}
+              >
+                {miss.length > 0 && (
+                  <span className="absolute -right-1.5 -top-1.5 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-[#E5484D] px-1 text-[10px] font-extrabold text-white ring-2 ring-white" aria-label={`${miss.length} missing`} title={needsLabel(miss)}>
+                    {miss.length}
+                  </span>
+                )}
+                <span className="mt-0.5 grid h-7 w-7 flex-none place-items-center rounded-full text-[10px] font-extrabold text-white" style={{ background: ['#3A506B', '#6E5BD0', '#2F9E62', '#B55A1E', '#C9A227'][n % 5] }} aria-hidden="true">
                   {initials(nm)}
                 </span>
-                <div className="min-w-0 flex-1 text-[12.5px] leading-tight">
-                  <b>{nm || 'Signatory'}</b> {s.title && <span className="text-[11.5px] text-[#6B7380]">{s.title}</span>}
-                  {s.email && (
-                    <a href={`mailto:${s.email}`} className="block truncate text-[11.5px] text-[#2F78C8] hover:underline">
-                      {s.email}
-                    </a>
-                  )}
+                <div className="min-w-0 flex-1">
+                  <div className="flex min-h-[28px] items-center gap-1">
+                    <span className="min-w-0 flex-1 truncate text-[12.5px] leading-tight">
+                      <b>{nm || 'Unnamed'}</b> {p.title && <span className="text-[11.5px] text-[#6B7380]">{p.title}</span>}
+                    </span>
+                    {p.email && (
+                      <>
+                        <MailButton p={p} />
+                        <CopyEmailButton p={p} />
+                      </>
+                    )}
+                  </div>
+                  <div className="mt-0.5 flex flex-wrap items-center gap-1">
+                    <TypePills p={p} all={types.all} order={types.order} small />
+                    {miss.length > 0 && <span className="rounded-full bg-[#FFF1DC] px-1.5 py-px text-[10px] font-bold text-[#8A5A00]">{needsLabel(miss)}</span>}
+                  </div>
                 </div>
-                {s.email && (
-                  <button type="button" onClick={() => copy(s.email)} className="flex-none rounded-md px-1.5 py-1 text-[11px] text-[#8A919C] hover:bg-white hover:text-teton-ink" aria-label={`Copy ${s.email}`} title="Copy email">
-                    {copied === s.email ? '✓' : '⧉'}
-                  </button>
-                )}
               </div>
             );
           })
         )}
-        {d !== undefined && !(d?.signatories ?? []).length && <p className="text-[12px] text-[#8A919C]">No signatories yet.</p>}
+        {d !== undefined && !(d?.signatories ?? []).length && <p className="text-[12px] text-[#8A919C]">No stakeholders yet.</p>}
         {acc.inputs && (
-          <button type="button" onClick={editDetails} className="self-start rounded-full border border-dashed border-[#D5D1C7] px-2.5 py-1 text-[12px] font-semibold text-[#6B7380] hover:bg-[#FBFAF7]">
-            + Signatory
+          <button type="button" onClick={() => editPerson(-1)} className="self-start rounded-full border border-dashed border-[#D5D1C7] px-2.5 py-1 text-[12px] font-semibold text-[#6B7380] hover:bg-[#FBFAF7]">
+            + Stakeholder
           </button>
         )}
       </div>
-      <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-1">{tiles}</div>
       {acc.owner && (
         <div className="mt-auto flex items-center gap-2 pt-3 text-[12px] text-[#6B7380]">
           <span className="grid h-6 w-6 place-items-center rounded-full bg-teton-ink text-[9.5px] font-bold text-white" aria-hidden="true">{acc.owner.initials}</span>
@@ -221,9 +297,9 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
   const th = 'border-b border-[#ECE8DF] px-2 py-1.5 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
   const td = 'whitespace-nowrap border-b border-[#F1EEE7] px-2 py-2 align-top';
   return (
-    <section className={card} aria-label="Products on this proposal">
+    <section className={card} aria-label="Products / Proposal">
       <div className={eyebrow}>
-        <span className={`${icon} bg-[#EFEAFC] text-[#6E5BD0]`} aria-hidden="true">▦</span>Products<span className="max-sm:hidden">&nbsp;on this proposal</span>
+        <span className={`${icon} bg-[#EFEAFC] text-[#6E5BD0]`} aria-hidden="true">▦</span>Products / Proposal
         <button type="button" className={linkBtn} onClick={onPricing}>
           Pricing →
         </button>
@@ -243,7 +319,7 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
             <Tile label="Recurring" value={usd0(f.recurringMonthly)} unit="/ mo" sub={`${short(f.recurringTotal)} over ${f.termMonths} mo`} />
             <Tile label="Deal type" value={f.type === 'capex' ? 'Capex' : 'Opex'} tone={f.type} sub={f.type === 'capex' ? <>Equipment purchase<br />{f.termMonths}-mo ownership</> : <>Subscription<br />billed monthly</>} />
           </div>
-          <div className="-mx-4 mt-2 overflow-x-auto px-4">
+          <div className="-mx-2 mt-2 overflow-x-auto px-2">
             <table className="w-full min-w-[480px] border-collapse text-[13px] tabular-nums">
               <thead>
                 <tr>
@@ -452,7 +528,7 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
   );
 }
 
-export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, tiles }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; tiles: React.ReactNode }) {
+export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void }) {
   // Not remembered: every visit starts with the cards open on a desktop, and all closed on a phone.
   const [open, setOpen] = useState(true);
   const [phone, setPhone] = useState(false);
@@ -482,8 +558,8 @@ export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove,
   }, []);
   return (
     <CardsOpen.Provider value={ctx}>
-    <div data-ready={ready ? '' : undefined} className="group/hc grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
-      <DealDetailsCard quoteId={quoteId} name={name} tiles={tiles} />
+    <div data-ready={ready ? '' : undefined} style={{ '--hc-body': `${CARD_BODY_PX}px` } as React.CSSProperties} className="group/hc grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
+      <DealDetailsCard quoteId={quoteId} name={name} />
       <ProductsCard draft={draft} book={book} onPricing={onPricing} />
       <ScopeCard draft={draft} stage={stage} canApprove={canApprove} onApprove={onApprove} />
     </div>

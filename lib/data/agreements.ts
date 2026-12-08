@@ -7,7 +7,8 @@
 import type { Client } from '@libsql/client';
 import { bedsOf, placeOf } from '@/lib/quote/draft';
 import { getVersion } from './quotes';
-import { EMAIL, emptyDetails, getDealDetails, type DealDetails, type Signatory } from './dealDetails';
+import { EMAIL, emptyDetails, getDealDetails, signorsOfDetails, type DealDetails, type Signatory } from './dealDetails';
+import { SIGNOR } from '@/lib/stakeholders';
 import type { PublicLink } from './shareLinks';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -46,7 +47,7 @@ export async function agreementInfo(db: Client, l: PublicLink, email: string): P
   const last = await db.execute({ sql: 'SELECT created_at FROM agreement_requests WHERE deal_id = ? AND email = ? ORDER BY id DESC LIMIT 1', args: [l.dealId, email.trim().toLowerCase()] });
   return {
     entity: d.legalEntity ?? '',
-    signatory: d.signatories?.[0] ?? null,
+    signatory: signorsOfDetails(d)[0] ?? null,
     pilot,
     communities: all
       .filter((c) => !pilot || c.pilot)
@@ -85,7 +86,7 @@ export function shapeRequest(info: AgreementInfo, input: AgreementInput): Agreem
   let signatory: AgreementPayload['signatory'] = { status: input.signatory?.confirmed && info.signatory ? 'confirmed' : 'skipped', value: info.signatory, was: info.signatory };
   const s = input.signatory?.value;
   if (s) {
-    const next: Signatory = { first: line(s.first, 80), last: line(s.last, 80), title: line(s.title, 120), email: line(s.email, 200).toLowerCase() };
+    const next: Signatory = { first: line(s.first, 80), last: line(s.last, 80), title: line(s.title, 120), email: line(s.email, 200).toLowerCase(), types: info.signatory?.types ?? [SIGNOR] };
     if (next.email && !EMAIL.test(next.email)) throw httpError(`“${next.email}” isn’t a valid email address`);
     if (!(next.first || next.last)) throw httpError('Add the signatory’s name');
     if (!sameSig(next, info.signatory)) signatory = { status: 'updated', value: next, was: info.signatory };
@@ -114,7 +115,13 @@ export async function requestAgreement(db: Client, l: PublicLink, who: { email: 
   if (payload.entity.status === 'updated' || payload.signatory.status === 'updated') {
     const cur: DealDetails = (await getDealDetails(db, l.dealId)) ?? emptyDetails();
     const sigs = [...(cur.signatories ?? [])];
-    if (payload.signatory.status === 'updated' && payload.signatory.value) sigs.splice(0, sigs.length ? 1 : 0, payload.signatory.value);
+    // The first signor is the one asked about: corrected in place (keeping their types), or added as a signor.
+    if (payload.signatory.status === 'updated' && payload.signatory.value) {
+      const at = sigs.findIndex((p) => p.types.includes(SIGNOR));
+      const v = payload.signatory.value;
+      if (at >= 0) sigs[at] = { ...sigs[at], first: v.first, last: v.last, title: v.title, email: v.email };
+      else sigs.unshift({ first: v.first, last: v.last, title: v.title, email: v.email, types: [SIGNOR] });
+    }
     const next: DealDetails = { ...cur, legalEntity: payload.entity.value, signatories: sigs, updatedAt: new Date().toISOString() };
     await db.execute({ sql: "UPDATE deals SET details = ?, updated_at = datetime('now') WHERE id = ?", args: [JSON.stringify(next), l.dealId] });
   }

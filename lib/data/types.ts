@@ -7,6 +7,7 @@ import type { Client } from '@libsql/client';
 import { activeOf, byName, cleanMeta, cleanName, LISTS, listDef, newKey, resolveList, type ListDef, type ListKey, type OptionMeta, type StoredOption, type TypeOption, type TypesSnapshot } from '@/lib/types/lists';
 import { ROI_COMPONENT_KEYS, roiTagOf, sanitizeRoiTags } from '@/lib/quote/roiTags';
 import { DRAFT_LISTS, optionOf, refsOn, rewriteRefs, type Ref } from '@/lib/types/refs';
+import { asStakeholder } from '@/lib/stakeholders';
 
 const err = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
@@ -166,6 +167,23 @@ async function carryOnto(db: Client, list: ListKey, pick: (value: string) => Ref
         }
       } catch {}
     }
+  } else if (list === 'stakeholderTypes') {
+    // Each person's types (keys) on Deal details; a merge can leave the same type twice.
+    for (const row of (await db.execute('SELECT id, details FROM deals WHERE details IS NOT NULL')).rows) {
+      try {
+        const d = JSON.parse(String(row.details)) as { signatories?: Array<{ types?: string[] }> };
+        let changed = false;
+        for (const p of d.signatories ?? []) {
+          if (!Array.isArray(p.types)) continue;
+          const next = [...new Set(p.types.map((t) => pick(t)?.key ?? t))];
+          if (JSON.stringify(next) !== JSON.stringify(p.types)) (p.types = next), (changed = true);
+        }
+        if (changed) {
+          await db.execute({ sql: 'UPDATE deals SET details = ? WHERE id = ?', args: [JSON.stringify(d), row.id] });
+          n++;
+        }
+      } catch {}
+    }
   } else if (list === 'archiveReasons') {
     for (const row of (await db.execute('SELECT id, archive_reason FROM deals WHERE archive_reason IS NOT NULL')).rows) {
       const next = pick(String(row.archive_reason));
@@ -226,6 +244,13 @@ async function uses(db: Client, list: ListKey): Promise<Array<[string, number, s
       try {
         const g = (JSON.parse(String(row.details)) as { geography?: string }).geography;
         if (g) out.push([g, Number(row.id), String(row.customer_name)]);
+      } catch {}
+    }
+  } else if (list === 'stakeholderTypes') {
+    for (const row of (await db.execute('SELECT id, customer_name, details FROM deals WHERE details IS NOT NULL')).rows) {
+      try {
+        const people = (JSON.parse(String(row.details)) as { signatories?: unknown[] }).signatories ?? [];
+        for (const t of new Set(people.flatMap((p) => asStakeholder(p).types))) out.push([t, Number(row.id), String(row.customer_name)]);
       } catch {}
     }
   } else if (list === 'archiveReasons') {

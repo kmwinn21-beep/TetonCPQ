@@ -61,7 +61,7 @@ function Mark({ o, list }: { o: { meta: OptionMeta; name: string }; list: ListKe
       </span>
     );
   }
-  if (list === 'roiTypes') {
+  if (list === 'roiTypes' || list === 'stakeholderTypes') {
     const [ink] = COLORS[o.meta.color ?? 'slate'];
     return <span className="w-3 h-3 flex-shrink-0 rounded-full" style={{ background: ink }} aria-hidden="true" />;
   }
@@ -183,7 +183,7 @@ function EditDrawer({ editing, leaving, usage, onClose, onSaved, onRetire }: { e
       ? structuredClone(option.meta)
       : list.key === 'departments'
         ? { color: 'blue', icon: 'star', shownIn: { assumptions: true, businessCase: true } }
-        : list.key === 'roiTypes'
+        : list.key === 'roiTypes' || list.key === 'stakeholderTypes'
           ? { color: 'slate' }
           : list.key === 'archiveReasons'
             ? { countsAs: 'not_counted' }

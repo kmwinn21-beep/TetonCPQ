@@ -21,7 +21,7 @@ import { reaches, type Grantee } from '@/lib/auth/permissions';
 import { applyDecisions, parseDocx, titleOf, untrackedChanges, type Change, type Decision, type ParsedDoc } from '@/lib/agreement/docx';
 import { zipSync } from 'fflate';
 import { readBytes, saveBytes } from './storedFiles';
-import { getDealDetails } from './dealDetails';
+import { getDealDetails, signorsOfDetails } from './dealDetails';
 import type { DealAccess } from './access';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -328,10 +328,10 @@ const turnOf = (status: Status, rounds: RoundView[], accepted: boolean): string 
   return accepted ? 'The prospect accepted Teton’s changes: ready to mark final' : 'Teton Review';
 };
 
-/** Everyone on the prospect's side: signatories, people on the shared link, and people a signatory invited. */
+/** Everyone on the prospect's side: signors, people on the shared link, and people a signor invited. Names and titles come from Deal details' stakeholders. */
 export async function agreementPeople(db: Client, dealId: number): Promise<PersonView[]> {
   const det = await getDealDetails(db, dealId);
-  const sig = new Set((det?.signatories ?? []).map((s) => s.email.trim().toLowerCase()).filter(Boolean));
+  const sig = new Set(signorsOfDetails(det).map((s) => s.email.trim().toLowerCase()).filter(Boolean));
   const sigName = new Map((det?.signatories ?? []).map((s) => [s.email.trim().toLowerCase(), `${s.first} ${s.last}`.trim() || null]));
   const sigTitle = new Map((det?.signatories ?? []).map((s) => [s.email.trim().toLowerCase(), s.title?.trim() || null]));
   const link = await db.execute({

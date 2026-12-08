@@ -5,7 +5,7 @@
  */
 import type { Client } from '@libsql/client';
 import { agreementDocsDefaults, agreementDocsEmail, type AgreementEmailDoc } from '@/lib/email/templates';
-import { getDealDetails } from '@/lib/data/dealDetails';
+import { getDealDetails, signorsOfDetails } from '@/lib/data/dealDetails';
 import { agreementNotes, getAgreement, type Actor, type DocMeta } from '@/lib/data/agreementDocs';
 import { emailConfig } from '@/lib/email/registry';
 
@@ -72,7 +72,7 @@ export async function renderAgreementEmail(db: Client, dealId: number, actor: Ex
   const { text: t } = await emailConfig(db, req.kind === 'responded' ? 'ag_responded' : 'ag_sent');
   const deal = (await db.execute({ sql: 'SELECT customer_name FROM deals WHERE id = ?', args: [dealId] })).rows[0];
   const det = await getDealDetails(db, dealId);
-  const sig = det?.signatories?.find((s) => s.first || s.email) ?? null;
+  const sig = signorsOfDetails(det).find((s) => s.first || s.email) ?? null;
   const link = (await db.execute({ sql: 'SELECT token FROM share_links WHERE deal_id = ? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1', args: [dealId] })).rows[0];
   const firstDoc = req.docIds[0];
   const url = link ? `${baseUrl}/p/${String(link.token)}?tab=agreement${firstDoc ? `&doc=${firstDoc}` : ''}` : `${baseUrl}/`;

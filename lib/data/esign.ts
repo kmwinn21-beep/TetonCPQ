@@ -10,7 +10,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import type { Client, Row } from '@libsql/client';
 import { allowed } from '@/lib/auth/permissions';
 import { grantsForRole } from './permissions';
-import { getDealDetails } from './dealDetails';
+import { getDealDetails, signorsOfDetails } from './dealDetails';
 import { readBytes, saveBytes } from './storedFiles';
 import { agreementLog, agreementPeople, markSignedElectronically, type Actor } from './agreementDocs';
 import { esignMode, signudoc, verifyWebhook, webhookEnvelopeId, type EnvelopeState, type EsignMode } from '@/lib/esign/client';
@@ -169,14 +169,14 @@ export async function countersigners(db: Client): Promise<Array<{ id: number; na
   return out;
 }
 
-/** The Send dialog's starting point: the signatories from Deal details, the deal owner as countersigner, and who'd get copies. */
+/** The Send dialog's starting point: the signors from Deal details, the deal owner as countersigner, and who'd get copies. */
 export async function signingDefaults(db: Client, dealId: number) {
   const details = await getDealDetails(db, dealId);
   const owner = (await db.execute({ sql: 'SELECT owner_id FROM deals WHERE id = ?', args: [dealId] })).rows[0];
   const can = await countersigners(db);
   const people = (await agreementPeople(db, dealId)).filter((p) => p.level !== 'none');
   return {
-    signers: (details?.signatories ?? []).filter((s) => s.email).map((s) => ({ name: `${s.first} ${s.last}`.trim(), email: s.email.toLowerCase(), title: s.title || '' })),
+    signers: signorsOfDetails(details).filter((s) => s.email).map((s) => ({ name: `${s.first} ${s.last}`.trim(), email: s.email.toLowerCase(), title: s.title || '' })),
     countersigners: can,
     countersignerId: can.some((c) => c.id === Number(owner?.owner_id)) ? Number(owner?.owner_id) : can[0]?.id ?? null,
     copies: people.map((p) => ({ email: p.email, name: p.name })),

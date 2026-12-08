@@ -8,6 +8,7 @@ import { dealOfQuote, getRoom, listResources } from '@/lib/data/dealRooms';
 import { isSlot } from '@/lib/resources/model';
 import { emailConfig } from '@/lib/email/registry';
 import { getDealShareLink, revokeShareLink, saveShareLink, type ShareLinkInput } from '@/lib/data/shareLinks';
+import { addStakeholdersFromShare } from '@/lib/data/dealDetails';
 
 /** The deal's shared link (null: none), for anyone who can open the deal. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -51,7 +52,13 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
     const db = await getDb();
     const q = idParam(params.id);
     need(await accessForQuote(db, q, u), 'share');
-    return NextResponse.json({ link: await saveShareLink(db, q, (await req.json()) as ShareLinkInput, u.id) });
+    const body = (await req.json()) as ShareLinkInput;
+    const link = await saveShareLink(db, q, body, u.id);
+    // Anyone on the link who isn't one of the deal's stakeholders yet is added, with what the dialog had for them.
+    const raw = (Array.isArray(body.emails) ? body.emails : []) as unknown[];
+    const extra = (email: string) => (raw.find((x) => x && typeof x === 'object' && String((x as { email?: unknown }).email ?? '').trim().toLowerCase() === email) ?? {}) as { first?: string; last?: string; title?: string; types?: unknown };
+    const { details, added } = await addStakeholdersFromShare(db, link.dealId, link.people.map((p) => ({ email: p.email, name: p.name, ...extra(p.email) })));
+    return NextResponse.json({ link, details, added });
   } catch (e) {
     return jsonError(e);
   }
