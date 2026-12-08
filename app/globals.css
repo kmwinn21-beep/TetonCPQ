@@ -2092,3 +2092,9 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   html[data-print-doc] body > *:not([data-print-doc-portal]) { display: none !important; }
   html[data-print-doc] [data-print-doc-portal] { display: block; }
 }
+
+/* ROI calculator: the "Show me" number pulses. */
+@keyframes calcPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(108, 79, 224, 0); }
+  50% { box-shadow: 0 0 0 4px rgba(108, 79, 224, 0.3); }
+}

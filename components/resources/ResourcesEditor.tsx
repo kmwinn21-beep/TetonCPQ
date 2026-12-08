@@ -30,6 +30,7 @@ import { ActivityView, engagementLine, fmtDur } from './ActivityView';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
+import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 
 interface Data {
@@ -165,6 +166,10 @@ export function ResourcesEditor({
   const [state, setState] = useState<'saved' | 'saving' | 'error'>('saved');
   const [error, setError] = useState<string | null>(null);
   const [activity, setActivity] = useState<Activity | null>(null);
+  // The ROI calculator: its usage (reloaded when the card changes) and whose numbers the Page tab shows.
+  const calcCard = d?.resources.find((x) => x.kind === 'calculator') ?? null;
+  const calc = useCalcInfo(quoteId, `${d?.resources.length ?? 0}|${calcCard?.id ?? ''}|${calcCard?.calc?.lockPerf ?? ''}|${calcCard?.hidden ?? ''}`);
+  const [calcPerson, setCalcPerson] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('person')));
   const [showActivity, setShowActivity] = useState(startWithActivity);
   const [closing, setClosing] = useState(false);
   const [copied, setCopied] = useState(false);
@@ -275,7 +280,7 @@ export function ResourcesEditor({
       setD((x) => (x ? { ...x, resources: [...x.resources, j.resource] } : x));
       setSel(j.resource.id);
       setSheet(true);
-      setMode(j.resource.kind === 'file' || j.resource.kind === 'link' ? 'settings' : 'page');
+      setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' ? 'settings' : 'page');
       // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
       if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
       return j.resource;
@@ -430,10 +435,10 @@ export function ResourcesEditor({
                 <SetupChecklist quoteId={quoteId} builtFrom={d.builtFrom} resources={d.resources} note={d.settings.note} onSelect={(id) => (setSel(id), setMode(id === 'team' ? 'page' : 'settings'), setSheet(true))} onChange={(b) => setD((x) => (x ? { ...x, builtFrom: b ? b : x.builtFrom && { ...x.builtFrom, dismissed: true } } : x))} />
               ) : null
             }
-            d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
+            d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} calcInfo={calc.info} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
           {phone ? (
             <SwipeSheet open={sheet} onClose={() => setSheet(false)} eyebrow={sel === 'team' || !r ? 'Start here' : d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label} title={sel === 'team' || !r ? 'Your Team' : r.title}>
-            <div className="max-w-[920px] mx-auto">
+            <div className={`${r?.kind === 'calculator' && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
               {sel === 'team' || !r ? (
                 <TeamEditor d={d} setSettings={setSettings} />
               ) : (
@@ -442,7 +447,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -463,7 +468,9 @@ export function ResourcesEditor({
                       }
                     }} />
                   ) : mode === 'settings' ? (
-                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                    <ItemSettings key={r.id} calcInfo={calc.info} onSeeCalc={(email) => (setCalcPerson(email), setMode('page'))} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'calculator' ? (
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -492,7 +499,7 @@ export function ResourcesEditor({
             </SwipeSheet>
           ) : (
             <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-8 pt-6 pb-16">
-            <div className="max-w-[920px] mx-auto">
+            <div className={`${r?.kind === 'calculator' && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
               {sel === 'team' || !r ? (
                 <TeamEditor d={d} setSettings={setSettings} />
               ) : (
@@ -501,7 +508,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -522,7 +529,9 @@ export function ResourcesEditor({
                       }
                     }} />
                   ) : mode === 'settings' ? (
-                    <ItemSettings key={r.id} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                    <ItemSettings key={r.id} calcInfo={calc.info} onSeeCalc={(email) => (setCalcPerson(email), setMode('page'))} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'calculator' ? (
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -626,6 +635,7 @@ function CardList({
   sel,
   setSel,
   activity,
+  calcInfo,
   reorder,
   setSettings,
   setResource,
@@ -633,6 +643,7 @@ function CardList({
   addResource,
   upload,
 }: {
+  calcInfo: CalcInfo | null;
   /** The finish-setting-up list, above the cards. */
   top: React.ReactNode;
   d: Data;
@@ -776,7 +787,7 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', ...calcCardPills(calcInfo).map((q) => q.text)].join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
@@ -828,14 +839,14 @@ function CardList({
           </div>
         );
       })}
-      {edit && <AddMenu d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
+      {edit && <AddMenu calcBlocker={calcInfo?.addBlocker ?? null} d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
     </aside>
   );
 }
 
 // ---------------------------------------------------------------- + Add to Resources
 
-function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null> }) {
+function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null>; calcBlocker: string | null }) {
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'document' | 'section'>(null);
   const [plans, setPlans] = useState(false);
@@ -852,7 +863,7 @@ function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: 
     () => (form === 'onepager' ? [...document.querySelectorAll<HTMLElement>('article#proposal [data-bc-page][data-bc-title]')].filter((el) => isOnePager(el.dataset.bcPage!)).map((el) => ({ id: el.dataset.bcPage!, title: el.dataset.bcTitle! })) : []),
     [form],
   );
-  const items: Array<[string, string, string, string, () => void]> = [
+  const items: Array<[string, string, string, string, () => void, string?]> = [
     ['📚', '#F0EBFB', 'From the library', 'Decks, case studies, videos and links the team has saved, with how the deals that used them went.', () => (reset(), openLibrary(null))],
     ['⤒', '#E7E2FB', 'Upload a file', `PDF, deck, document, image, or a video (MP4, MOV) up to ${d.r2 ? '500' : '60'} MB.`, () => fileRef.current?.click()],
     ['▤', '#E7E2FB', 'Embed a deck', 'A Canva, Google Slides or Pitch link (or Canva’s embed code); it shows right on the page.', () => setForm('deck')],
@@ -860,6 +871,7 @@ function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: 
     ['↗', '#FFF4D6', 'Add a link', 'Any web page (a case study, an article). Opens in a new tab.', () => setForm('link')],
     ['R', '#EEF8F1', 'Add a document from this deal', d.docs.length ? 'One of the documents made beside this proposal (ROI, pricing…), as the link shares it.' : 'Create one from the proposal’s + New document first.', () => setForm('document')],
     ['✓', '#EEF8F1', 'Add a one pager', 'One of this proposal’s one pagers, always current.', () => setForm('onepager')],
+    ['⇅', '#E5EEFC', 'ROI calculator', 'The Annual Return and What happens if… on one page, where the prospect can change the assumptions and watch the return move.', async () => (await addResource({ kind: 'calculator' })) && reset(), calcBlocker ?? undefined],
     ['▦', '#EEF5FE', 'Add scoped floor plans', 'Plans tagged in Scope Mode, with their room summary.', () => (setOpen(false), setPlans(true))],
     ['＋', '#F1EEE8', 'New section', 'Group cards under your own heading.', () => setForm('section')],
   ];
@@ -889,14 +901,14 @@ function AddMenu({ d, addResource, setSettings, upload, openLibrary, fileRef }: 
       {open && (
         <div ref={menuRef} className="mb-2 rounded-[13px] border border-[#ECE8DF] bg-white p-1.5 shadow-[0_16px_40px_rgba(0,0,0,.18)] [animation:fadeScale_.15s_ease-out] motion-reduce:[animation:none]">
           {!form &&
-            items.map(([ic, bg, name, hint, fn]) => (
-              <button key={name} type="button" onClick={fn} className="w-full flex gap-2.5 items-start rounded-[9px] px-2.5 py-2 text-left hover:bg-[#F3F7FD]">
+            items.map(([ic, bg, name, hint, fn, off]) => (
+              <button key={name} type="button" onClick={fn} disabled={!!off} title={off} className="w-full flex gap-2.5 items-start rounded-[9px] px-2.5 py-2 text-left hover:bg-[#F3F7FD] disabled:opacity-50 disabled:hover:bg-transparent">
                 <span className="w-[30px] h-[30px] rounded-lg grid place-items-center flex-shrink-0 text-[13px]" style={{ background: bg, color: bg === '#1C2430' ? '#fff' : undefined }}>
                   {ic}
                 </span>
                 <span>
                   <b className="block text-[12.5px]">{name}</b>
-                  <small className="block text-[11px] leading-snug text-teton-ui-gray">{hint}</small>
+                  <small className="block text-[11px] leading-snug text-teton-ui-gray">{off ?? hint}</small>
                 </span>
               </button>
             ))}
@@ -1188,7 +1200,7 @@ function TeamEditor({ d, setSettings }: { d: Data; setSettings: (p: Partial<Room
 
 // ---------------------------------------------------------------- a card's settings
 
-function ItemSettings({ d, r, activity, setResource, remove, upload, reload, canLibrary }: { d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
+function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove, upload, reload, canLibrary }: { calcInfo: CalcInfo | null; onSeeCalc: (email: string) => void; d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
   // A card from the library: replacing its file asks whether that's just here (it leaves the library) or in the library.
   const [pending, setPending] = useState<File | null>(null);
   const [libErr, setLibErr] = useState<string | null>(null);
@@ -1354,6 +1366,10 @@ function ItemSettings({ d, r, activity, setResource, remove, upload, reload, can
           <Switch on={r.recommended} disabled={!edit} onChange={(v) => setResource(r.id, { recommended: v })} label="Recommend this" />
         </div>
       </div>
+      {r.kind === 'calculator' && <CalcSettingsBox r={r} info={calcInfo} edit={edit} versionNo={null} onCalc={(c) => setResource(r.id, { calc: { ...(r.calc ?? { lockPerf: false, notify: true }), ...c } })} />}
+      {r.kind === 'calculator' ? (
+        <CalcWhoUsed info={calcInfo} linkPeople={activity ? activity.people.map((p) => ({ email: p.email, name: p.name ?? null, emailedAt: null })) : []} onSee={onSeeCalc} />
+      ) : (
       <div className={sec}>
         <p className={h}>Who’s looked at it</p>
         {!who.length ? (
@@ -1379,6 +1395,7 @@ function ItemSettings({ d, r, activity, setResource, remove, upload, reload, can
         )}
         <p className="mt-2 text-[11.5px] text-teton-ui-gray">From who’s signed in to the link. {r.kind === 'embed' ? (metaOf(r).label === 'Deck' ? 'Embedded decks show time on the card.' : 'Embedded videos show time on the card, not how much was played.') : ''}</p>
       </div>
+      )}
       {edit && (
         <div className="mt-4 flex justify-end">
           <button type="button" className="h-9 px-3.5 rounded-[10px] text-[13px] font-semibold text-[#C2412D] hover:bg-[#FDF0EE]" onClick={remove}>

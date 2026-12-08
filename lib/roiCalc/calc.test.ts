@@ -5,6 +5,7 @@ import { computeOutputs } from '@/lib/quote/outputs';
 import { annualForCase } from '@/lib/model/annual';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { baseValues, calc, calcStress, changedKeys, fmtValue, sanitizeOverrides, trimOverrides } from './calc';
+import { calcPage, signedPct } from './page';
 
 const book = priceBook();
 const draft = (): QuoteDraft => {
@@ -97,6 +98,23 @@ describe('ROI calculator', () => {
     expect(s.savingsOnly).toBeCloseTo((r.savings / r.total) * 4, 9);
     expect(s.under).toBeCloseTo((r.underTotal / r.total) * 4, 9);
     expect(calcStress(r, 0).half).toBe(0);
+  });
+
+  it('page figures: a Yours column after the modeled case only once something changed', () => {
+    const d = draft();
+    const out = computeOutputs(d, book).outputs;
+    const p0 = calcPage(d, out, {});
+    expect(p0.cols.map((c) => c.id)).toEqual(['stretch', 'target', 'base', 'underperforming']);
+    expect(p0.cols[1]).toMatchObject({ name: 'Modeled Target', modeled: true });
+    expect(p0.cols[1].total).toBeCloseTo(p0.base.total, 4);
+    expect(p0.cost).toBeGreaterThan(0);
+    const p1 = calcPage(d, out, { wage: baseValues(d).wage + 5 });
+    expect(p1.changed).toBe(1);
+    expect(p1.cols.map((c) => c.id)).toEqual(['stretch', 'target', 'yours', 'base', 'underperforming']);
+    expect(p1.cols[2].total).toBeCloseTo(p1.mine.total, 6);
+    expect(p1.stress.half).toBeCloseTo(p1.mine.total / 2 / p1.cost, 9);
+    expect(signedPct(-0.375)).toBe('−38%');
+    expect(signedPct(0.125)).toBe('+13%');
   });
 
   it('formats values', () => {

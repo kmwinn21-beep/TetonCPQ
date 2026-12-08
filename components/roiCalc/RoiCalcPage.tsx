@@ -1,0 +1,638 @@
+'use client';
+
+/**
+ * The ROI calculator's page in the deal room ("Your numbers"): the Annual Return and What happens if… pages on one page,
+ * with the panel beside it where every assumption behind the return can be changed. Phones get the panel as a sheet
+ * from a "Change the numbers" button. Read only (the rep looking at someone's numbers) when there's no `onChange`.
+ */
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { QuoteDraft } from '@/lib/quote/draft';
+import type { StoredOutputs } from '@/lib/quote/outputs';
+import { CALC_INPUTS, LINES, fmtValue, sanitizeOverrides, trimOverrides, type CalcKey, type CalcKind, type LineId, type Overrides } from '@/lib/roiCalc/calc';
+import { calcPage, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
+import { Collapse } from '@/components/form/fields';
+import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
+
+const KIND: Record<CalcKind, { name: string; chip: string; ink: string; note: string }> = {
+  perf: { name: 'Teton Performance', chip: 'text-[#6C4FE0] bg-[#F0ECFF] border-[#D5CAFA]', ink: '#6C4FE0', note: 'From Teton results at other operators.' },
+  you: { name: 'Your Numbers', chip: 'text-[#2563B8] bg-[#E8F1FD] border-[#BCD5F5]', ink: '#2563B8', note: 'Change it if yours is different.' },
+  ind: { name: 'Industry Benchmark', chip: 'text-[#5E6672] bg-[#EFEFED] border-[#D9D9D5]', ink: '#5E6672', note: 'A benchmark Teton uses; change it if yours is different.' },
+};
+const chipBase = 'inline-flex items-center gap-0.5 border rounded-[7px] px-1.5 font-bold text-[11.5px] leading-[1.75] whitespace-nowrap tabular-nums align-baseline';
+const isPct = (k: CalcKey) => CALC_INPUTS[k].fmt === 'pct' || CALC_INPUTS[k].fmt === 'pct1';
+const n1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en-US');
+
+export interface RoiCalcProps {
+  draft: QuoteDraft;
+  outputs: StoredOutputs;
+  overrides: Overrides;
+  /** Absent: read only. */
+  onChange?: (o: Overrides) => void;
+  lockPerf: boolean;
+  /** The card's title (the page's heading). */
+  title: string;
+  /** Read only: whose numbers these are ("Dana Lee"); null for Teton's case. */
+  whose?: string | null;
+  /** First visit: show the welcome note (until they dismiss it or change something). */
+  welcome?: boolean;
+  onWelcomeDone?: () => void;
+  /** Inside the rep's editor (its own scroller): the panel sticks to the top, and on narrow screens sits under the page. */
+  embedded?: boolean;
+}
+
+export function RoiCalcPage(p: RoiCalcProps) {
+  const pg = useMemo(() => calcPage(p.draft, p.outputs, p.overrides), [p.draft, p.outputs, p.overrides]);
+  const ro = !p.onChange;
+  const changed = pg.changed > 0;
+  const who = ro ? (p.whose ? `${p.whose}’s numbers` : `Teton’s ${pg.caseName} case`) : 'Your numbers';
+  const [open, setOpen] = useState<Set<LineId>>(() => new Set());
+  const [pulse, setPulse] = useState<CalcKey | null>(null);
+  const [pop, setPop] = useState<{ k: CalcKey; el: HTMLElement } | null>(null);
+  const [sheet, setSheet] = useState(false);
+  const wide = !usePhone('(max-width: 1023px)');
+  const set = (k: CalcKey, v: number | undefined) => {
+    if (!p.onChange) return;
+    const next = { ...p.overrides };
+    if (v === undefined) delete next[k];
+    else next[k] = v;
+    p.onChange(trimOverrides(pg.baseValues, sanitizeOverrides(next, { lockPerf: p.lockPerf })));
+    p.onWelcomeDone?.();
+  };
+  const resetLine = (id: LineId) => {
+    if (!p.onChange) return;
+    const keys = new Set(LINES.find((l) => l.id === id)!.keys);
+    p.onChange(Object.fromEntries(Object.entries(p.overrides).filter(([k]) => !keys.has(k as CalcKey))) as Overrides);
+  };
+  const resetAll = () => p.onChange?.({});
+  const toggle = (id: LineId) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const showMe = () => {
+    const first = pg.mine.lines.find((l) => l.id === 'care') ?? pg.mine.lines[0];
+    if (!first) return;
+    setOpen((o) => new Set([...o, first.id]));
+    setPulse(first.id === 'care' ? 'locUplift' : LINES.find((l) => l.id === first.id)!.keys.find((k) => CALC_INPUTS[k].kind === 'you') ?? null);
+    p.onWelcomeDone?.();
+  };
+  const ctx: PanelCtx = { pg, ro, lockPerf: p.lockPerf, open, toggle, pulse, onChip: (k, el) => setPop((cur) => (cur?.k === k ? null : { k, el })), resetLine };
+
+  const panel = (
+    <Panel ctx={ctx} who={who} welcome={!ro && !!p.welcome && !changed} onShowMe={showMe} onGotIt={() => p.onWelcomeDone?.()} onResetAll={resetAll} roName={p.whose ?? null} />
+  );
+  return (
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start bg-[#FAF8F4] min-w-0" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} />
+      {wide || p.embedded ? (
+        <aside aria-label={who} className={`${wide ? (p.embedded ? 'sticky top-0 max-h-[100dvh]' : 'sticky top-[61px] max-h-[calc(100dvh-61px)]') : 'border-t'} self-start overflow-y-auto overscroll-contain bg-white lg:border-l border-[#E9E7E2] px-[18px] pt-5 pb-6`}>
+          {panel}
+        </aside>
+      ) : (
+        <>
+          <div className="fixed inset-x-3.5 bottom-3.5 z-40">
+            <button type="button" onClick={() => setSheet(true)} className="w-full h-[46px] rounded-xl bg-[#1B2430] text-white font-bold text-[14px] inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(0,0,0,.25)]">
+              ⇅ {ro ? 'See the numbers' : 'Change the numbers'}
+            </button>
+          </div>
+          <SwipeSheet open={sheet} onClose={() => (setSheet(false), setPop(null))} title={who} eyebrow={`${times(pg.mine.total / (pg.cost || 1))} · ${changed ? (ro ? 'their numbers' : 'yours') : `Teton’s case`}`}>
+            <div className="px-4 pb-6">{panel}</div>
+          </SwipeSheet>
+        </>
+      )}
+      {pop && <ChipEditor k={pop.k} anchor={pop.el} pg={pg} value={pg.mine.values[pop.k]} locked={p.lockPerf && CALC_INPUTS[pop.k].kind === 'perf'} ro={ro} onSet={(v) => set(pop.k, v)} onClose={() => setPop(null)} />}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the page
+
+function Doc({ pg, title, who, ro, changed, onResetAll }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void }) {
+  const S = pg.mine.lines.filter((l) => l.group === 's');
+  const R = pg.mine.lines.filter((l) => l.group === 'r');
+  const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
+  const max = Math.max(pg.mine.total, pg.base.total, pg.cost) * 1.03 || 1;
+  const w = (n: number) => `${Math.max(0, (n / max) * 100)}%`;
+  const card = (tag: string, cls: string, lines: typeof S, total: number, was: number) => (
+    <div className="border border-[#ECE8DF] rounded-xl px-3.5 py-3 min-w-0">
+      <span className={`inline-block text-[9px] font-extrabold tracking-[1.2px] rounded-full px-2 py-[3px] ${cls}`}>{tag}</span>
+      <div className="text-[22px] font-bold my-1.5 tabular-nums">
+        {money(total)}
+        {changed && Math.round(total) !== Math.round(was) && <s className="text-[11px] text-[#8A919C] font-medium ml-1.5">{money(was)}</s>}
+      </div>
+      {lines.map((l) => (
+        <div key={l.id} className="flex justify-between gap-2 border-t border-[#EFECE6] px-0.5 py-1.5 text-[12px]">
+          <span>{l.label}</span>
+          <b className={`tabular-nums ${changed && Math.round(l.value) !== Math.round(baseOf(l.id)) ? 'text-[#B26A00]' : ''}`}>{money(l.value)}</b>
+        </div>
+      ))}
+    </div>
+  );
+  return (
+    <div className="px-4 sm:px-8 pt-6 sm:pt-7 pb-28 lg:pb-10 min-w-0">
+      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI calculator</p>
+      <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-.6px] mt-1.5 mb-1">{title}</h1>
+      <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
+        {ro
+          ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
+          : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
+      </p>
+
+      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
+        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">Measuring success</p>
+        <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">Annual Return on Teton Analysis</h2>
+        <p className="text-[12.5px] text-[#6B7380] mb-3">The annual impact we believe Teton will have across your community.</p>
+        <Collapse open={changed}>
+          <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">
+            <b>{who}</b>
+            <span>
+              · {pg.changed} {pg.changed === 1 ? 'number' : 'numbers'} changed · Teton’s {pg.caseName} case was <b>{times(pg.base.total / (pg.cost || 1))}</b>
+            </span>
+            <span className="flex-1" />
+            {!ro && (
+              <button type="button" onClick={onResetAll} className="text-[12px] font-semibold text-[#2563B8] hover:underline">
+                Reset all
+              </button>
+            )}
+          </div>
+        </Collapse>
+        <div className="grid sm:grid-cols-2 gap-2.5">
+          {card('1 · COST SAVINGS / AVOIDANCE', 'bg-[#E3F4EA] text-[#22764A]', S, pg.mine.savings, pg.base.savings)}
+          {card('2 · REVENUE GROWTH', 'bg-[#E1ECFB] text-[#2F64B5]', R, pg.mine.growth, pg.base.growth)}
+        </div>
+        <div className="relative h-2.5 rounded-full bg-[#E9E6DF] mt-4 mb-1" aria-hidden="true">
+          <div className="absolute inset-y-0 left-0 bg-[#2E9E62] rounded-l-full transition-[width] duration-300 motion-reduce:transition-none" style={{ width: w(pg.mine.savings) }} />
+          <div className="absolute inset-y-0 bg-[#7FA8E8] rounded-r-full transition-[left,width] duration-300 motion-reduce:transition-none" style={{ left: w(pg.mine.savings), width: w(pg.mine.growth) }} />
+          <div className="absolute -top-[5px] w-0.5 h-5 bg-[#1B2430]" style={{ left: w(pg.cost) }} />
+        </div>
+        <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-2">
+          <span>$0</span>
+          <span>▲ Teton costs {money(pg.cost)} a year</span>
+          <span>{money(pg.mine.total)} annual return</span>
+        </div>
+        {changed ? (
+          <Moved pg={pg} who={who} />
+        ) : (
+          <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
+            <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
+            <span>
+              <b className="text-[#1B2430]">What moved, and by how much</b>
+              <br />
+              {ro ? `Once someone changes a number, this shows each line against Teton’s ${pg.caseName} case.` : `Change any number in the panel and this shows each line against Teton’s ${pg.caseName} case, and how your return on cost compares.`}
+            </span>
+          </div>
+        )}
+      </section>
+
+      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
+        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI scenarios</p>
+        <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">What happens if…</h2>
+        <p className="text-[12.5px] text-[#6B7380] mb-3">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C] mb-2">
+          Stress test scenarios (1.0× is break even) · {changed ? (ro ? who : 'your numbers') : `Teton’s ${pg.caseName} case`}
+        </p>
+        <Stress pg={pg} changed={changed} />
+        <div className="overflow-x-auto mt-3 -mx-1 px-1">
+          <table className="w-full min-w-[560px] border-separate border-spacing-0 border border-[#ECE8DF] rounded-xl overflow-hidden text-[11.5px]">
+            <thead>
+              <tr>
+                <th className="text-left text-[9px] tracking-[1.1px] uppercase text-[#8A919C] px-2 pt-2.5 pb-1.5 font-extrabold">Source of value</th>
+                {pg.cols.map((c) => (
+                  <th key={c.id} className={`text-left text-[9px] tracking-[1.1px] uppercase px-2 pt-2.5 pb-1.5 font-extrabold ${c.modeled ? 'bg-[#F3F0FF] text-[#8A919C]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#B26A00]' : 'text-[#8A919C]'}`}>
+                    {c.name}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {pg.base.lines.map((l) => (
+                <tr key={l.id}>
+                  <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">{l.label}</td>
+                  {pg.cols.map((c) => (
+                    <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
+                      {money(c.lines[l.id] ?? 0)}
+                    </td>
+                  ))}
+                </tr>
+              ))}
+              <tr>
+                <td className="px-2 py-1.5 border-t-2 border-[#1B2430] font-bold">Net Annual Benefit</td>
+                {pg.cols.map((c) => (
+                  <td key={c.id} className={`px-2 py-1.5 border-t-2 border-[#1B2430] font-bold tabular-nums ${cellCls(c)}`}>
+                    {money(c.total)}
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">Return on cost</td>
+                {pg.cols.map((c) => (
+                  <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
+                    {times(c.total / (pg.cost || 1))}
+                  </td>
+                ))}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        {!changed && !ro && <p className="mt-2 text-[11.5px] text-[#6B7380]">A Yours column appears here once you change something.</p>}
+      </section>
+    </div>
+  );
+}
+const cellCls = (c: CalcPage['cols'][number]) => (c.modeled ? 'bg-[#F3F0FF]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#7A4A00] font-bold' : '');
+
+function Moved({ pg, who }: { pg: CalcPage; who: string }) {
+  const rows = pg.mine.lines
+    .map((l) => {
+      const a = pg.base.lines.find((b) => b.id === l.id)?.value ?? 0;
+      return { id: l.id, label: l.label, a, b: l.value, d: a ? (l.value - a) / Math.abs(a) : l.value ? 1 : 0 };
+    })
+    .sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
+  const xa = pg.base.total / (pg.cost || 1);
+  const xb = pg.mine.total / (pg.cost || 1);
+  const xd = xa ? (xb - xa) / xa : 0;
+  const mx = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.d))), Math.min(1, Math.abs(xd)));
+  const bar = (d: number, h = 'h-3') => {
+    const wd = (Math.min(1, Math.abs(d)) / mx) * 48;
+    return (
+      <div className={`relative ${h} rounded-[3px] bg-[linear-gradient(90deg,#FDEDEC_50%,#EAF6EF_50%)] max-md:col-span-2 max-md:order-3`} aria-hidden="true">
+        <span className="absolute left-1/2 -top-[3px] -bottom-[3px] w-[1.5px] bg-[#1B2430]" />
+        {Math.abs(d) > 1e-9 && <i className="absolute top-0.5 bottom-0.5 transition-[width,left] duration-300 motion-reduce:transition-none" style={{ left: d < 0 ? `${50 - wd}%` : '50%', width: `${wd}%`, background: d < 0 ? '#D9483B' : '#2E9E62', borderRadius: d < 0 ? '3px 0 0 3px' : '0 3px 3px 0' }} />}
+      </div>
+    );
+  };
+  const pctPill = (d: number) => <span className={`inline-block ml-1.5 rounded-full px-1.5 font-extrabold text-[10.5px] ${d < 0 ? 'bg-[#FDECEA] text-[#B4232C]' : 'bg-[#E3F4EA] text-[#17794A]'}`}>{signedPct(d)}</span>;
+  return (
+    <div className="border border-[#ECE8DF] rounded-xl px-3.5 pt-3 pb-2 mt-3.5">
+      <div className="flex items-start gap-2.5 flex-wrap">
+        <div className="flex-1 min-w-[180px]">
+          <h3 className="text-[13.5px] font-bold">What moved, and by how much</h3>
+          <p className="text-[11.5px] text-[#6B7380] mt-0.5 mb-1.5">{who.startsWith('Your') ? 'Your numbers' : who} compared against Teton’s {pg.caseName} case.</p>
+        </div>
+        <span className="flex-none inline-flex items-center gap-1.5 bg-[#F0ECFF] text-[#4B32B8] border border-[#D9CFFB] rounded-full px-2.5 py-[3px] text-[11px] font-bold whitespace-nowrap">
+          <i className="w-1.5 h-1.5 rounded-full bg-[#6C4FE0]" aria-hidden="true" />
+          <span>Compared against {pg.caseName} Case</span>
+        </span>
+      </div>
+      {rows.map((r) => {
+        const same = Math.round(r.a) === Math.round(r.b);
+        return (
+          <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center py-1.5 border-b border-[#F1EEE7] text-[12px]">
+            <b className="font-semibold">{r.label}</b>
+            {bar(same ? 0 : r.d)}
+            <div className="text-right tabular-nums">
+              {same ? (
+                <>
+                  <b>{money(r.b)}</b> <small className="text-[#8A919C]">no change</small>
+                </>
+              ) : (
+                <>
+                  <s className="text-[#A3A9B2] mr-1 text-[11px]">{money(r.a)}</s>
+                  <b>{money(r.b)}</b>
+                  {pctPill(r.d)}
+                </>
+              )}
+            </div>
+          </div>
+        );
+      })}
+      <div className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center -mx-2 mt-1.5 px-2 py-2.5 bg-[#F5F2FF] rounded-[10px] text-[12px]">
+        <b className="font-semibold">
+          Return on cost
+          <small className="block font-medium text-[#6B7380] text-[10.5px]">Return on what Teton costs each year</small>
+        </b>
+        {bar(xd, 'h-3.5')}
+        <div className="text-right tabular-nums">
+          <s className="text-[#A3A9B2] mr-1 text-[11px]">{times(xa)}</s>
+          <b className="text-[19px] text-[#4B32B8]">{times(xb)}</b>
+          {Math.abs(xd) > 1e-9 && pctPill(xd)}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Stress({ pg, changed }: { pg: CalcPage; changed: boolean }) {
+  const pct = (n: number) => `${Math.round(n * 100)}%`;
+  const cells: Array<{ v: string; was: string; d: string }> = [
+    { v: pg.mine.total > 0 ? pct(pg.stress.breakevenShare) : '—', was: pct(pg.baseStress.breakevenShare), d: 'of the projected value needs to be delivered.' },
+    { v: times(pg.stress.savingsOnly), was: times(pg.baseStress.savingsOnly), d: 'return if Teton only generates cost savings and avoidance' },
+    { v: times(pg.stress.noStaffing), was: times(pg.baseStress.noStaffing), d: 'return if staffing isn’t impacted at all' },
+    { v: times(pg.stress.half), was: times(pg.baseStress.half), d: 'return if every source of value is cut in half' },
+    { v: times(pg.stress.under), was: times(pg.baseStress.under), d: 'return if Teton under performs' },
+  ];
+  const k = (c: (typeof cells)[number], big = false) => {
+    const moved = changed && c.v !== c.was;
+    return (
+      <span className="flex flex-col">
+        <span className={`font-bold tabular-nums ${big ? 'text-[38px] tracking-[-1px] leading-tight' : 'text-[21px] min-w-[54px]'} ${moved ? 'text-[#B26A00]' : ''}`}>{c.v}</span>
+        {moved && (
+          <span className="text-[10.5px] text-[#8A919C]">
+            was <s className="text-[#A3A9B2]">{c.was}</s>
+          </span>
+        )}
+      </span>
+    );
+  };
+  return (
+    <div className="grid sm:grid-cols-[1.1fr_1fr_1fr] gap-2">
+      <div className="border border-[#ECE8DF] rounded-xl px-3 py-2.5 flex flex-col justify-center sm:row-span-2">
+        <span className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C]">To break even</span>
+        {k(cells[0], true)}
+        <span className="text-[11.5px] text-[#3F4752] leading-snug">{cells[0].d}</span>
+      </div>
+      {cells.slice(1).map((c) => (
+        <div key={c.d} className="border border-[#ECE8DF] rounded-xl px-3 py-2.5 flex items-center gap-2.5">
+          {k(c)}
+          <span className="text-[11.5px] text-[#3F4752] leading-snug">{c.d}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------- the panel
+
+interface PanelCtx {
+  pg: CalcPage;
+  ro: boolean;
+  lockPerf: boolean;
+  open: Set<LineId>;
+  toggle: (id: LineId) => void;
+  pulse: CalcKey | null;
+  onChip: (k: CalcKey, el: HTMLElement) => void;
+  resetLine: (id: LineId) => void;
+}
+
+function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { ctx: PanelCtx; who: string; welcome: boolean; onShowMe: () => void; onGotIt: () => void; onResetAll: () => void; roName: string | null }) {
+  const { pg, ro } = ctx;
+  const changed = pg.changed > 0;
+  const x = pg.mine.total / (pg.cost || 1);
+  return (
+    <div className="text-[13px] text-[#1B2430]">
+      <h3 className="text-[16px] font-bold mb-1">{who}</h3>
+      <p className="text-[12px] text-[#6B7380] leading-normal mb-3">
+        {ro
+          ? roName
+            ? `What ${roName.split(' ')[0]} sees. Read only for you.`
+            : `What someone sees before they change anything. Read only for you.`
+          : `Everything starts at Teton’s ${pg.caseName} case. Open a line to see how it’s worked out and change any number in it. This doesn’t change your proposal.`}
+      </p>
+      <div className="grid grid-cols-3 gap-1.5 border border-[#EEECE7] rounded-xl px-3 py-2.5">
+        <div>
+          <small className="block text-[9.5px] tracking-[1px] font-extrabold text-[#8A919C] uppercase">Annual return</small>
+          <b className="text-[15px] tabular-nums">{money(pg.mine.total)}</b>
+        </div>
+        <div>
+          <small className="block text-[9.5px] tracking-[1px] font-extrabold text-[#8A919C] uppercase">Teton cost</small>
+          <b className="text-[15px] tabular-nums">{money(pg.cost)}</b>
+        </div>
+        <div>
+          <small className="block text-[9.5px] tracking-[1px] font-extrabold text-[#8A919C] uppercase">Return</small>
+          <b className="text-[15px] tabular-nums text-[#4B32B8]">{times(x)}</b>
+          <span className="block text-[11px] text-[#8A919C]">{changed ? `${pg.caseName} ${times(pg.base.total / (pg.cost || 1))}` : 'Teton’s case'}</span>
+        </div>
+      </div>
+      <Collapse open={welcome}>
+        <div className="bg-[#F5F2FF] border border-[#DCD2FB] rounded-xl px-3.5 py-3 mt-3 text-[12px] leading-normal text-[#3D3170]">
+          <b className="block text-[13px] text-[#2D2160] mb-0.5">Start with a number you know</b>
+          These are Teton’s assumptions for your communities. Open a line to see how it’s worked out, then click a coloured number to change it. Nothing you do here changes your proposal.
+          <div className="flex gap-2.5 mt-2 items-center">
+            <button type="button" onClick={onShowMe} className="h-7 px-2.5 rounded-lg bg-[#1B2430] text-white text-[12px] font-semibold">
+              Show me
+            </button>
+            <button type="button" onClick={onGotIt} className="text-[12px] font-semibold text-[#2563B8] hover:underline">
+              Got it
+            </button>
+          </div>
+        </div>
+      </Collapse>
+      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C] mt-3.5">Assumption Legend</p>
+      <div className="flex gap-1.5 flex-wrap mt-1.5 mb-0.5">
+        {(['perf', 'you', 'ind'] as const).map((k) => (
+          <span key={k} className={`${chipBase} ${KIND[k].chip}`}>
+            {KIND[k].name}
+          </span>
+        ))}
+      </div>
+      <Group ctx={ctx} group="s" tag="COST SAVINGS / AVOIDANCE" cls="bg-[#E3F4EA] text-[#22764A]" total={pg.mine.savings} />
+      <Group ctx={ctx} group="r" tag="REVENUE GROWTH" cls="bg-[#E1ECFB] text-[#2F64B5]" total={pg.mine.growth} />
+      {!ro && changed && (
+        <p className="mt-3">
+          <button type="button" onClick={onResetAll} className="text-[12px] font-semibold text-[#2563B8] hover:underline">
+            Reset all
+          </button>
+        </p>
+      )}
+    </div>
+  );
+}
+
+function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r'; tag: string; cls: string; total: number }) {
+  const lines = ctx.pg.mine.lines.filter((l) => l.group === group);
+  if (!lines.length) return null;
+  return (
+    <div className="border border-[#EEECE7] rounded-xl mt-2.5">
+      <div className="flex items-center gap-2 px-3 py-2.5">
+        <span className={`inline-block text-[9px] font-extrabold tracking-[1.2px] rounded-full px-2 py-[3px] ${cls}`}>{tag}</span>
+        <span className="ml-auto text-[#8A919C] font-semibold tabular-nums">{money(total)}</span>
+      </div>
+      {lines.map((l) => {
+        const was = ctx.pg.base.lines.find((b) => b.id === l.id)?.value ?? 0;
+        const ch = Math.round(was) !== Math.round(l.value);
+        const open = ctx.open.has(l.id);
+        const lineChanged = LINES.find((x) => x.id === l.id)!.keys.some((k) => Math.abs(ctx.pg.mine.values[k] - ctx.pg.baseValues[k]) > 1e-9);
+        return (
+          <div key={l.id} className="border-t border-[#F3F0EA]">
+            <button type="button" aria-expanded={open} onClick={() => ctx.toggle(l.id)} className="w-full flex items-center gap-1.5 px-3 py-2 font-semibold text-[12.5px] text-left hover:bg-[#FAF8F4] transition-colors duration-150">
+              <span className={`text-[9px] text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">
+                ▶
+              </span>
+              <span className="min-w-0">{l.label}</span>
+              <span className={`ml-auto tabular-nums whitespace-nowrap ${ch ? 'text-[#B26A00]' : ''}`}>
+                {ch && <s className="text-[#A3A9B2] font-medium text-[11px] mr-1">{money(was)}</s>}
+                {money(l.value)}
+              </span>
+            </button>
+            <Collapse open={open}>
+              <div className="mx-2.5 mb-2.5 bg-[#FAF8F4] border border-[#EFEBE3] rounded-[10px] px-2.5 py-2 text-[12px] leading-[2.05] text-[#3F4752]">
+                <Working id={l.id} ctx={ctx} value={l.value} />
+                {lineChanged && !ctx.ro && (
+                  <div className="text-right leading-normal mt-1">
+                    <button type="button" onClick={() => ctx.resetLine(l.id)} className="text-[11.5px] font-semibold text-[#2563B8] hover:underline">
+                      Reset this line
+                    </button>
+                  </div>
+                )}
+              </div>
+            </Collapse>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** How a line is worked out, with each assumption as a coloured chip (the engine's own figures for the steps). */
+function Working({ id, ctx, value }: { id: LineId; ctx: PanelCtx; value: number }) {
+  const { pg } = ctx;
+  const v = pg.mine.values;
+  const w = pg.mine.working;
+  const C = (k: CalcKey) => {
+    const kind = CALC_INPUTS[k].kind;
+    const locked = ctx.lockPerf && kind === 'perf';
+    const ch = Math.abs(v[k] - pg.baseValues[k]) > 1e-9;
+    return (
+      <button
+        type="button"
+        data-chip={k}
+        title={CALC_INPUTS[k].label}
+        onClick={(e) => ctx.onChip(k, e.currentTarget)}
+        className={`${chipBase} ${KIND[kind].chip} hover:brightness-95 ${ch ? 'shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]' : ''} ${ctx.pulse === k ? 'animate-[calcPulse_2s_ease-in-out_infinite] motion-reduce:animate-none' : ''} ${locked ? 'cursor-help' : ''}`}
+      >
+        {fmtValue(k, v[k])}
+        {locked && <span className="text-[9px] opacity-80" aria-label="locked">🔒</span>}
+      </button>
+    );
+  };
+  const K = (t: string) => <span className={`${chipBase} text-[#1B2430] bg-white border-[#E2DED6] font-semibold`}>{t}</span>;
+  const res = <span className="font-bold text-[#1B2430]">{money(value)}</span>;
+  const res2 = `${Math.round(w.residents).toLocaleString('en-US')} residents`;
+  switch (id) {
+    case 'staff':
+      return (
+        <>
+          {K(`${w.units.toLocaleString('en-US')} units`)} ÷ {C('ratio')} residents per night caregiver × {C('wage')}/hr × {C('shift')} × 365 nights = {K(money(w.nightBase))} night staffing a year × {C('staff')} staffing alignment = {res}
+        </>
+      );
+    case 'fall':
+      return (
+        <>
+          {K(`${w.units.toLocaleString('en-US')} units`)} × {C('occupancy')} occupied = {K(res2)} × {C('falls')} falls a year × {C('fallRed')} prevented = {K(`${n1(w.fallsAvoided)} falls avoided`)} × {C('hospPct')} would go to hospital = {K(`${w.hospStays} stays`)} × {C('hospCost')} = {res}
+        </>
+      );
+    case 'tech':
+      return (
+        <>
+          {K(res2)} × {C('techSpend')} supportive tech a year × {C('tech')} replaced by Teton = {res}
+        </>
+      );
+    case 'care':
+      return (
+        <>
+          {K(res2)} × {C('locPct')} found with a care-level gap each month × {C('coc')} until it’d be noticed otherwise = {K(`${Math.round(w.realigned)} residents moved up a level`)} × {C('locUplift')} more a month × 12 = {res}
+        </>
+      );
+    case 'move':
+      return (
+        <>
+          {K(res2)} × {C('moveRate')} move-ins a month × {C('moveUp')} more with Teton × 12 = {K(`${n1(w.extraMoveIns)} extra move-ins`)} {w.capped && <span className="text-[#8A919C]">(at most your empty units)</span>} × {C('avgRevenue')} a month × {C('yr1')} of year-one revenue = {res}
+        </>
+      );
+    case 'los':
+      return (
+        <>
+          {K(`${n1(w.fallsAvoided)} falls avoided`)} × {C('dischPct')} would have led to a move-out = {K(`${n1(w.dischAvoided)} residents kept`)} × {C('los')} longer stay × {C('avgRent')} rent = {res}
+        </>
+      );
+  }
+}
+
+// ---------------------------------------------------------------- the chip editor
+
+function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: CalcKey; anchor: HTMLElement; pg: CalcPage; value: number; locked: boolean; ro: boolean; onSet: (v: number | undefined) => void; onClose: () => void }) {
+  const d = CALC_INPUTS[k];
+  const kind = KIND[d.kind];
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null);
+  const [shown, setShown] = useState(false);
+  const m = isPct(k) ? 100 : 1;
+  const [text, setText] = useState(String(+(value * m).toFixed(2)));
+  useEffect(() => setText(String(+(value * m).toFixed(2))), [value, m]);
+  useLayoutEffect(() => {
+    const place = () => {
+      const r = anchor.getBoundingClientRect();
+      const wd = Math.min(300, window.innerWidth - 16);
+      const h = ref.current?.offsetHeight ?? 180;
+      const below = r.bottom + 8 + h < window.innerHeight;
+      setPos({ left: Math.max(8, Math.min(window.innerWidth - wd - 8, r.left - 140)), top: below ? r.bottom + 8 : Math.max(8, r.top - h - 8) });
+    };
+    place();
+    const f = requestAnimationFrame(() => setShown(true));
+    window.addEventListener('resize', place);
+    return () => (cancelAnimationFrame(f), window.removeEventListener('resize', place));
+  }, [anchor]);
+  useEffect(() => {
+    const down = (e: PointerEvent) => {
+      const t = e.target as HTMLElement;
+      if (ref.current?.contains(t) || t.closest('[data-chip]')) return;
+      onClose();
+    };
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const scroll = (e: Event) => {
+      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return;
+      onClose();
+    };
+    window.addEventListener('pointerdown', down);
+    window.addEventListener('keydown', key);
+    window.addEventListener('scroll', scroll, { capture: true, passive: true });
+    return () => (window.removeEventListener('pointerdown', down), window.removeEventListener('keydown', key), window.removeEventListener('scroll', scroll, { capture: true }));
+  }, [onClose]);
+  const baseV = pg.baseValues[k];
+  const tick = ((baseV - d.min) / (d.max - d.min)) * 100;
+  return (
+    <div
+      ref={ref}
+      role="dialog"
+      aria-label={`Change ${d.label}`}
+      className={`fixed z-[120] w-[300px] max-w-[calc(100vw-16px)] bg-white border border-[#E2DED6] rounded-xl shadow-[0_14px_36px_rgba(21,24,29,.18)] px-3.5 py-3 transition-[opacity,transform] duration-200 motion-reduce:transition-none ${shown && pos ? 'opacity-100 translate-y-0' : 'opacity-0 -translate-y-1'}`}
+      style={pos ?? { left: -9999, top: 0 }}
+    >
+      <div className="text-[10px] font-extrabold tracking-[1.2px] uppercase" style={{ color: kind.ink }}>
+        {kind.name}
+      </div>
+      <h5 className="text-[13.5px] font-bold mt-0.5 mb-1">{d.label}</h5>
+      <p className="text-[11.5px] text-[#6B7380] leading-normal mb-2">
+        {d.q}. {kind.note}
+        {locked ? ' Teton has set this one for your proposal.' : ''}
+      </p>
+      {locked || ro ? (
+        <div className="flex justify-between text-[10.5px] text-[#8A919C] gap-2">
+          <span>
+            {locked ? '🔒 ' : ''}Teton’s {pg.caseName} case: {fmtValue(k, baseV)}
+          </span>
+          {ro && Math.abs(value - baseV) > 1e-9 && <span>Theirs: {fmtValue(k, value)}</span>}
+        </div>
+      ) : (
+        <>
+          <div className="flex items-center gap-2.5">
+            <div className="flex-1 relative">
+              <input type="range" min={d.min} max={d.max} step={d.step} value={value} onChange={(e) => onSet(Number(e.target.value))} aria-label={d.label} className="w-full m-0 accent-[#6C4FE0]" />
+              <span className="absolute top-[18px] w-0.5 h-1.5 bg-[#8A919C] rounded-sm" style={{ left: `calc(${Math.min(100, Math.max(0, tick))}% - 1px)` }} aria-hidden="true" />
+            </div>
+            <input
+              type="number"
+              inputMode="decimal"
+              min={d.min * m}
+              max={d.max * m}
+              step={+(d.step * m).toFixed(3)}
+              value={text}
+              onChange={(e) => {
+                setText(e.target.value);
+                if (e.target.value !== '' && Number.isFinite(Number(e.target.value))) onSet(Number(e.target.value) / m);
+              }}
+              aria-label={`${d.label}${isPct(k) ? ' (%)' : ''}`}
+              className="w-[76px] h-8 rounded-lg border border-[#D5D9DE] px-2 text-[12.5px] tabular-nums outline-none focus:border-[#6C4FE0] focus:ring-2 focus:ring-[#6C4FE0]/15"
+            />
+          </div>
+          <div className="flex justify-between text-[10.5px] text-[#8A919C] mt-1.5 gap-2">
+            <span>
+              Teton’s {pg.caseName} case: {fmtValue(k, baseV)}
+            </span>
+            {Math.abs(value - baseV) > 1e-9 && (
+              <button type="button" onClick={() => onSet(undefined)} className="font-semibold text-[#2563B8] hover:underline">
+                Reset
+              </button>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

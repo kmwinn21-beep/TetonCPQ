@@ -21,6 +21,11 @@ import { NoveltyGroups, NoveltyPanel, ScrollPanel } from './ProspectNovelty';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { cardLook } from '@/components/resources/CardIcon';
 import type { AgreementState } from './ProspectAgreement';
+import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
+import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
+import { calcPage, times } from '@/lib/roiCalc/page';
+import type { QuoteDraft } from '@/lib/quote/draft';
+import type { StoredOutputs } from '@/lib/quote/outputs';
 
 type Sel = 'team' | number;
 type Target = { target: 'team' | 'proposal' | 'item'; resourceId?: number; detail?: string | null };
@@ -316,7 +321,7 @@ function Card({ on, icon, bg, fg, title, sub, chips, fresh, onClick, rec = false
   );
 }
 
-export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null }: { rt: ResourcesTab; token: string; allowComments: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null }) {
+export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null }: { rt: ResourcesTab; token: string; allowComments: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
   const comments = useComments();
   const room = rt.room!;
   const replies = useItemReplies(token, comments.threads, rt.sel);
@@ -356,10 +361,22 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     if (selSection) setPhoneShut((o) => { if (!o.has(selSection)) return o; const n = new Set(o); n.delete(selSection); return n; });
   }, [selSection]);
   const r = rt.sel === 'team' ? null : room.resources.find((x) => x.id === rt.sel) ?? null;
+  // The ROI calculator: this person's numbers (saved for them), and its card's chips ("5.6× Teton's case").
+  const hasCalc = !!calcData && room.resources.some((x) => x.kind === 'calculator');
+  const cn = useCalcNumbers(token, hasCalc);
+  const cDraft = calcData?.draft ?? null;
+  const cOut = calcData?.outputs ?? null;
+  const calcChips = useMemo(() => {
+    if (!hasCalc || !cDraft || !cOut || !cn.ready) return [];
+    const pg = calcPage(cDraft, cOut, cn.overrides);
+    const x = times(pg.mine.total / (pg.cost || 1));
+    return pg.changed ? [`${pg.changed} changed`, `${x} yours`] : [`${x} Teton’s case`];
+  }, [hasCalc, cDraft, cOut, cn.ready, cn.overrides]);
   const look = (x: Resource) => cardLook(x);
   const chipsOf = (x: Resource) => {
     const info = x.kind === 'floorplan' ? rt.plans.find((p) => p.planId === x.planId) : null;
     if (info) return [`${info.roomsTagged} rooms`];
+    if (x.kind === 'calculator') return calcChips;
     if (x.kind === 'document') {
       const doc = rt.docs[x.id];
       const n = doc ? bcPagesOf(doc.layout).length : 0;
@@ -454,6 +471,15 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
           </nav>
         </SwipeSheet>
       )}
+      {r && r.kind === 'calculator' ? (
+        <main data-res-main className="flex-1 min-w-0">
+          {calcData && cn.ready ? (
+            <RoiCalcPage key={r.id} draft={calcData.draft} outputs={calcData.outputs} overrides={cn.overrides} onChange={cn.change} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} />
+          ) : (
+            <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
+          )}
+        </main>
+      ) : (
       <main data-res-main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-11 pt-6 sm:pt-8 pb-28 sm:pb-16">
         <div className="max-w-[920px] mx-auto">
           {r && r.kind === 'document' ? (
@@ -480,6 +506,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
           )}
         </div>
       </main>
+      )}
     </div>
   );
 }
