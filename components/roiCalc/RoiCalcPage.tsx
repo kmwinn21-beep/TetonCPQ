@@ -110,7 +110,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
   );
   return (
     <Standalone.Provider value={!!p.standalone}>
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch bg-[#FAF8F4] min-w-0" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className={`lg:grid ${p.standalone ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] min-[1700px]:grid-cols-[minmax(0,1fr)_480px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'} lg:items-stretch bg-[#FAF8F4] min-w-0`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} byline={p.byline} actions={p.actions} />
       {wide || p.embedded ? (
         // The column runs the page's full height (white, its border all the way down); what's in it stays in view.
@@ -284,12 +284,14 @@ function ChangesStrip({ c, title }: { c: ChangesProps; title: string }) {
 
 /** A section's content with "What changed" beside it (wide) or above it (narrower). */
 function WithChanges({ c, children, title, stripTitle }: { c: ChangesProps; children: React.ReactNode; title: string; stripTitle: string }) {
+  // Calculator-only links give the list more room: it's the page's main story there.
+  const alone = useContext(Standalone);
   return (
     <>
       <div className="min-[1480px]:hidden">
         <ChangesStrip c={c} title={stripTitle} />
       </div>
-      <div className="min-[1480px]:grid min-[1480px]:grid-cols-[minmax(0,1fr)_230px] min-[1480px]:gap-4 min-[1480px]:items-start">
+      <div className={`min-[1480px]:grid ${alone ? 'min-[1480px]:grid-cols-[minmax(0,1fr)_280px] min-[1700px]:grid-cols-[minmax(0,1fr)_330px]' : 'min-[1480px]:grid-cols-[minmax(0,1fr)_230px]'} min-[1480px]:gap-4 min-[1480px]:items-start`}>
         <div className="min-w-0">{children}</div>
         <div className="hidden min-[1480px]:block self-stretch">
           <ChangesRail c={c} title={title} />
