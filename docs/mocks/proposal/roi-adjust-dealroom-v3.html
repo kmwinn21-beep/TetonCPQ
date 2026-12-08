@@ -1,0 +1,390 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>ROI calculator v3 (mock)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#ECE8DF; --paper:#FAF8F4; --red:#D9483B; --blue:#3F8CEA;
+    --perf:#6C4FE0; --perf-bg:#F0ECFF; --perf-bd:#D5CAFA; --you:#2563B8; --you-bg:#E8F1FD; --you-bd:#BCD5F5; --ind:#5E6672; --ind-bg:#EFEFED; --ind-bd:#D9D9D5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .label { max-width:1440px; margin:30px auto 10px; padding:0 16px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span.n { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.55; max-width:1150px; }
+  .frame { max-width:1440px; margin:0 auto 40px; background:#F3F3F1; position:relative; overflow:hidden; border-radius:10px; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); margin:0; }
+  .red { color:var(--red); }
+  .btn { height:34px; padding:0 13px; border-radius:9px; border:1px solid #D2D6DC; background:#fff; font:inherit; font-size:12.5px; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:7px; white-space:nowrap; cursor:pointer; }
+  .btn.dark { background:var(--ink); color:#fff; border-color:var(--ink); } .btn.on { background:#F0ECFF; border-color:#C9BCF7; color:#4B32B8; }
+  .btn.sm { height:28px; font-size:12px; padding:0 10px; } .btn.link { border:0; background:none; color:#2563B8; padding:0; height:auto; font-size:12px; }
+  .chip { display:inline-flex; align-items:center; gap:3px; border:1px solid; border-radius:7px; padding:0 6px; font-weight:700; font-size:11.5px; line-height:1.75; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chip.perf { color:var(--perf); background:var(--perf-bg); border-color:var(--perf-bd); } .chip.you { color:var(--you); background:var(--you-bg); border-color:var(--you-bd); }
+  .chip.ind { color:var(--ind); background:var(--ind-bg); border-color:var(--ind-bd); } .chip.calc { color:var(--ink); background:#fff; border-color:#E2DED6; font-weight:600; }
+  .chip.chg { box-shadow:0 0 0 2px #fff, 0 0 0 4px #F2A93B; }
+  .pill { display:inline-flex; align-items:center; gap:5px; border-radius:99px; padding:2px 9px; font-size:11px; font-weight:700; background:#F1EFEA; color:#5A616C; white-space:nowrap; }
+  .pill.v { background:#F0ECFF; color:#4B32B8; } .pill.o { background:#FFF4DE; color:#8A5300; } .pill.g { background:#E3F4EA; color:#22764A; } .pill.b { background:#E1ECFB; color:#2F64B5; }
+  .sw { flex:none; width:34px; height:20px; border-radius:99px; background:#D5D9DE; border:0; position:relative; cursor:pointer; transition:background .2s; padding:0; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .2s; }
+  .sw[aria-checked="true"] { background:var(--blue); } .sw[aria-checked="true"]::after { transform:translateX(14px); }
+  .collapse { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .3s, opacity .3s; } .collapse > div { overflow:hidden; min-height:0; } .collapse.open { grid-template-rows:1fr; opacity:1; }
+  .av { width:28px; height:28px; border-radius:50%; background:#EDE7FF; color:#5B3FD0; display:grid; place-items:center; font-weight:700; font-size:11px; flex:none; }
+  .av.g { background:#E3F4EA; color:#22764A; } .av.o { background:#FFF1E2; color:#A3570B; }
+
+  /* ---------- rep editor ---------- */
+  .ed-top { display:flex; align-items:center; gap:12px; background:#1C1F24; color:#fff; padding:12px 20px; }
+  .ed-top b { font-size:15px; } .ed-top span { color:#A9ADB4; font-size:12.5px; } .ed-top .sp { flex:1; }
+  .ed-top .btn { background:#2B2F36; border-color:#3A3D44; color:#fff; } .ed-top .btn.w { background:#fff; color:var(--ink); }
+  .ed { display:grid; grid-template-columns:320px minmax(0,1fr); min-height:640px; }
+  .list { background:#F6F4F0; border-right:1px solid #E9E5DD; padding:16px 14px; display:flex; flex-direction:column; }
+  .list .eyebrow { margin:8px 4px 8px; }
+  .card { background:#fff; border:1px solid #ECE8E0; border-radius:12px; padding:11px 12px; display:flex; gap:11px; margin-bottom:9px; position:relative; }
+  .card.sel { border:2px solid var(--ink); padding:10px 11px; }
+  .card .ic { width:36px; height:36px; flex:none; border-radius:9px; display:grid; place-items:center; font-size:16px; }
+  .card .ic.calc { background:#F0ECFF; color:#5B3FD0; font-weight:800; }
+  .card b { display:block; font-size:13px; } .card p { margin:2px 0 6px; color:var(--gray); font-size:11.5px; line-height:1.4; } .card p:last-child { margin-bottom:0; }
+  .card .tags { display:flex; gap:5px; flex-wrap:wrap; }
+  .dot { position:absolute; top:12px; right:12px; width:8px; height:8px; border-radius:50%; background:var(--blue); }
+  .addbtn { width:100%; height:40px; border-radius:10px; border:1px dashed #B9BFC7; background:none; font:inherit; font-size:13px; font-weight:600; color:#5A6270; margin-top:6px; }
+  .menu { background:#fff; border:1px solid #ECE8DF; border-radius:13px; box-shadow:0 16px 40px rgba(0,0,0,.18); padding:6px; margin-top:8px; }
+  .mi { display:flex; gap:10px; align-items:flex-start; border-radius:9px; padding:8px 10px; }
+  .mi .i { width:30px; height:30px; border-radius:8px; display:grid; place-items:center; flex:none; font-size:13px; }
+  .mi b { display:block; font-size:12.5px; } .mi small { display:block; font-size:11px; color:var(--gray); line-height:1.4; }
+  .mi.new { background:#F5F2FF; outline:1.5px solid #C9BCF7; }
+  .mi .nb { font-size:9px; font-weight:800; letter-spacing:.8px; background:#6C4FE0; color:#fff; border-radius:99px; padding:1px 6px; margin-left:6px; vertical-align:2px; }
+  .ed-main { padding:24px 32px 40px; min-width:0; }
+  .ed-head { display:flex; align-items:flex-end; gap:12px; flex-wrap:wrap; margin-bottom:16px; }
+  .ed-head > div { flex:1; min-width:0; } .ed-head h2 { margin:4px 0 2px; font-size:22px; letter-spacing:-.3px; } .ed-head p { margin:0; color:var(--gray); font-size:13px; }
+  .seg { display:inline-flex; background:#F1EEE8; border-radius:10px; padding:3px; gap:2px; } .seg span { height:30px; padding:0 16px; border-radius:8px; display:grid; place-items:center; font-weight:600; font-size:12.5px; color:var(--gray); }
+  .seg span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .box { background:#fff; border:1px solid #E8E4DC; border-radius:16px; padding:16px 18px; margin-bottom:14px; }
+  .box h3 { margin:0 0 2px; font-size:14px; } .box > p.s { margin:0 0 10px; color:var(--gray); font-size:12px; }
+  .fld { display:grid; grid-template-columns:150px minmax(0,1fr); gap:10px; align-items:center; padding:7px 0; }
+  .fld label { font-size:12px; font-weight:600; color:#4A515C; }
+  .in { height:34px; border-radius:9px; border:1px solid #D5D9DE; padding:0 10px; display:flex; align-items:center; font-size:12.5px; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 0; border-top:1px solid #F0EDE7; }
+  .row .t { flex:1; min-width:0; } .row .t b { display:block; font-size:13px; font-weight:600; } .row .t span { color:var(--gray); font-size:12px; line-height:1.45; }
+  .stats { display:flex; gap:8px; flex-wrap:wrap; margin:2px 0 6px; }
+  .who { border-top:1px solid #F0EDE7; }
+  .who .wh { display:flex; align-items:center; gap:10px; padding:11px 0; cursor:pointer; }
+  .who .wh .t { flex:1; min-width:0; } .who .wh .t b { font-size:13px; } .who .wh .t small { display:block; color:var(--muted); font-size:11.5px; margin-top:1px; }
+  .who .car { color:var(--muted); font-size:10px; transition:transform .3s; } .who.open .car { transform:rotate(90deg); }
+  .who .det { padding:0 0 12px 38px; }
+  .chg-list { display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px; } .chg-list span { font-size:11.5px; background:#F7F5F0; border-radius:7px; padding:2px 8px; } .chg-list s { color:#A3A9B2; }
+  .ribbon { display:flex; align-items:center; gap:10px; background:#2B2F36; color:#fff; border-radius:10px; padding:8px 12px; font-size:12px; margin-bottom:12px; flex-wrap:wrap; } .ribbon .sp { flex:1; }
+  .ribbon select { font:inherit; font-size:12px; border-radius:7px; border:0; padding:4px 6px; }
+
+  /* ---------- prospect room ---------- */
+  .top { display:flex; align-items:center; gap:14px; padding:12px 22px; background:#fff; border-bottom:1px solid #E9E7E2; }
+  .top .logo { font-weight:800; font-size:16px; } .top .sp { flex:1; }
+  .tabs { display:flex; background:#F1EFEA; border-radius:10px; padding:3px; gap:2px; }
+  .tabs span { padding:6px 14px; border-radius:8px; font-weight:600; color:var(--gray); display:inline-flex; gap:6px; align-items:center; }
+  .tabs span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .tabs i { font-style:normal; background:var(--blue); color:#fff; border-radius:99px; font-size:10px; padding:1px 6px; }
+  .room { display:grid; grid-template-columns:280px minmax(0,1fr); }
+  .room .list { padding:18px 14px; }
+  .work { display:grid; grid-template-columns:minmax(0,1fr) 360px; align-items:start; background:#FAF8F4; min-width:0; }
+  .doc { padding:28px 34px 40px; min-width:0; }
+  .doc h1 { font-size:28px; letter-spacing:-.6px; margin:6px 0 4px; } .doc .lede { color:var(--gray); font-size:13.5px; margin:0 0 14px; line-height:1.55; }
+  .part { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:14px; }
+  .part > h2 { font-size:18px; margin:4px 0 2px; letter-spacing:-.3px; } .part > p.s { margin:0 0 12px; color:var(--gray); font-size:12.5px; }
+  .yours { display:flex; align-items:center; gap:10px; border:1px solid #F2D29B; background:#FFF8EC; color:#7A4A00; border-radius:10px; font-size:12px; padding:8px 12px; margin:0 0 12px; flex-wrap:wrap; } .yours .sp { flex:1; }
+  .cards2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .rc { border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tag { display:inline-block; font-size:9px; font-weight:800; letter-spacing:1.2px; border-radius:99px; padding:3px 8px; } .tag.g { background:#E3F4EA; color:#22764A; } .tag.b { background:#E1ECFB; color:#2F64B5; }
+  .big { font-size:22px; font-weight:700; margin:6px 0 4px; font-variant-numeric:tabular-nums; } .big s { font-size:11px; color:var(--muted); font-weight:500; margin-left:6px; }
+  .ln { display:flex; justify-content:space-between; gap:8px; border-top:1px solid #EFECE6; padding:6px 2px; font-size:12px; } .ln b { font-variant-numeric:tabular-nums; } .ln.c b { color:#B26A00; }
+  .bar { margin:16px 0 4px; position:relative; height:10px; border-radius:99px; background:#E9E6DF; }
+  .bar .s { position:absolute; left:0; top:0; bottom:0; background:#2E9E62; border-radius:99px 0 0 99px; } .bar .r { position:absolute; top:0; bottom:0; background:#7FA8E8; border-radius:0 99px 99px 0; }
+  .bar .c { position:absolute; top:-5px; width:2px; height:20px; background:var(--ink); }
+  .barlab { display:flex; justify-content:space-between; font-size:11px; color:var(--gray); margin-top:7px; }
+  .moved { border:1px solid var(--line); border-radius:12px; padding:12px 14px 8px; margin-top:14px; }
+  .mvhead { display:flex; align-items:flex-start; gap:10px; } .mvhead > div { flex:1; min-width:0; } .mvhead h3 { margin:0; font-size:13.5px; } .mvhead p { margin:2px 0 6px; color:var(--gray); font-size:11.5px; }
+  .cpill { flex:none; display:inline-flex; align-items:center; gap:6px; background:#F0ECFF; color:#4B32B8; border:1px solid #D9CFFB; border-radius:99px; padding:3px 10px; font-size:11px; font-weight:700; white-space:nowrap; } .cpill i { width:6px; height:6px; border-radius:50%; background:#6C4FE0; }
+  .mv { display:grid; grid-template-columns:minmax(110px,160px) minmax(0,1fr) minmax(150px,190px); gap:10px; align-items:center; padding:6px 0; border-bottom:1px solid #F1EEE7; font-size:12px; }
+  .trk { position:relative; height:12px; background:linear-gradient(90deg, #FDEDEC 50%, #EAF6EF 50%); border-radius:3px; }
+  .trk::after { content:''; position:absolute; left:50%; top:-3px; bottom:-3px; width:1.5px; background:var(--ink); }
+  .trk i { position:absolute; top:2px; bottom:2px; right:50%; background:#D9483B; border-radius:3px 0 0 3px; }
+  .mv .v { text-align:right; font-variant-numeric:tabular-nums; } .mv .v s { color:#A3A9B2; margin-right:5px; font-size:11px; } .mv .v small { color:var(--muted); }
+  .pct { display:inline-block; margin-left:5px; border-radius:99px; padding:0 6px; font-weight:800; font-size:10.5px; background:#FDECEA; color:#B4232C; }
+  .mv.total { border:0; margin:6px -8px 0; padding:10px 8px; background:#F5F2FF; border-radius:10px; } .mv.total .v b { font-size:19px; color:#4B32B8; }
+  .empty { border:1.5px dashed #DAD4C8; border-radius:12px; padding:16px; margin-top:14px; display:flex; gap:12px; align-items:center; color:var(--gray); font-size:12.5px; line-height:1.5; }
+  .empty .e { width:36px; height:36px; border-radius:9px; background:#F0ECFF; color:#5B3FD0; display:grid; place-items:center; font-weight:800; flex:none; }
+  .stress { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:8px; }
+  .st { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; align-items:center; gap:10px; }
+  .st.be { grid-row:span 2; flex-direction:column; align-items:flex-start; justify-content:center; }
+  .st .k { font-size:21px; font-weight:700; font-variant-numeric:tabular-nums; min-width:54px; } .st.be .k { font-size:38px; letter-spacing:-1px; }
+  .st .k.c { color:#B26A00; } .st .kw { display:flex; flex-direction:column; } .st .w { font-size:10.5px; color:var(--muted); } .st .w s { color:#A3A9B2; }
+  .st .d { font-size:11.5px; color:#3F4752; line-height:1.4; }
+  table.sens { width:100%; border-collapse:separate; border-spacing:0; border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:11.5px; margin-top:12px; }
+  .sens th { text-align:left; font-size:9px; letter-spacing:1.1px; text-transform:uppercase; color:var(--muted); padding:10px 8px 6px; font-weight:800; }
+  .sens td { padding:6px 8px; border-top:1px solid #F0EDE7; font-variant-numeric:tabular-nums; } .sens td:first-child { font-weight:600; }
+  .sens .mod { background:#F3F0FF; } .sens .yc { background:#FFF4DE; color:#7A4A00; font-weight:700; } .sens th.yc { color:#B26A00; }
+  .sens tr.sum td { border-top:2px solid var(--ink); font-weight:700; } .sens tr.rx td { font-size:15px; font-weight:600; }
+  .panel { background:#fff; border-left:1px solid #E9E7E2; padding:20px 18px 24px; position:sticky; top:0; align-self:stretch; }
+  .panel h3 { margin:0 0 4px; font-size:16px; } .panel p.s { margin:0 0 12px; color:var(--gray); font-size:12px; line-height:1.5; }
+  .tot { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; border:1px solid #EEECE7; border-radius:12px; padding:10px 12px; }
+  .tot small { display:block; font-size:9.5px; letter-spacing:1px; font-weight:800; color:var(--muted); text-transform:uppercase; } .tot b { font-size:15px; font-variant-numeric:tabular-nums; } .tot .o { display:block; font-size:11px; color:var(--muted); }
+  .legend { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 2px; }
+  .welcome { background:#F5F2FF; border:1px solid #DCD2FB; border-radius:12px; padding:12px 14px; margin-top:12px; font-size:12px; line-height:1.5; color:#3D3170; }
+  .welcome b { display:block; font-size:13px; color:#2D2160; margin-bottom:3px; } .welcome .a { display:flex; gap:10px; margin-top:8px; align-items:center; }
+  .sec { border:1px solid #EEECE7; border-radius:12px; margin-top:10px; }
+  .sec .sh { display:flex; align-items:center; gap:8px; padding:10px 12px; } .sec .sh .s { margin-left:auto; color:var(--muted); font-weight:600; font-variant-numeric:tabular-nums; }
+  .sec .l { display:flex; align-items:center; gap:6px; padding:8px 12px; border-top:1px solid #F3F0EA; font-weight:600; font-size:12.5px; } .sec .l .v { margin-left:auto; font-variant-numeric:tabular-nums; } .sec .l s { color:#A3A9B2; font-weight:500; font-size:11px; } .sec .l.c .v { color:#B26A00; }
+  .how { margin:0 10px 10px; background:#FAF8F4; border:1px solid #EFEBE3; border-radius:10px; padding:9px 10px; font-size:12px; line-height:2.05; color:#3F4752; }
+  .how .res { font-weight:700; color:var(--ink); }
+  .pulse { animation:pulse 2s infinite; } @keyframes pulse { 0%,100% { box-shadow:0 0 0 0 rgba(108,79,224,.0); } 50% { box-shadow:0 0 0 4px rgba(108,79,224,.25); } }
+
+  /* phone */
+  .phones { display:flex; gap:26px; justify-content:center; padding:24px 16px; flex-wrap:wrap; }
+  .phone { width:340px; height:700px; border-radius:36px; background:#111; padding:10px; }
+  .scr { width:100%; height:100%; border-radius:28px; background:#FAF8F4; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .ptop { display:flex; align-items:center; gap:8px; padding:12px 14px; background:#fff; border-bottom:1px solid #EEE; font-size:12px; } .ptop .sp { flex:1; }
+  .pbody { padding:14px; overflow:hidden; flex:1; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; height:62%; background:#fff; border-radius:18px 18px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.2); padding:8px 14px 14px; }
+  .grab { width:38px; height:4px; border-radius:99px; background:#D5D9DE; margin:0 auto 10px; }
+  .fab { position:absolute; left:14px; right:14px; bottom:14px; height:46px; border-radius:12px; background:var(--ink); color:#fff; display:flex; align-items:center; justify-content:center; gap:8px; font-weight:700; box-shadow:0 8px 20px rgba(0,0,0,.25); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
+  @media (max-width: 1100px) { .work { grid-template-columns:1fr; } .panel { border-left:0; border-top:1px solid #E9E7E2; position:static; } }
+  @media (max-width: 900px) {
+    .ed, .room { grid-template-columns:1fr; } .list { border-right:0; border-bottom:1px solid #E9E5DD; }
+    .ed-main, .doc { padding:18px 14px; } .cards2, .stress { grid-template-columns:1fr; } .st.be { grid-row:auto; }
+    .fld { grid-template-columns:1fr; gap:4px; } .top { flex-wrap:wrap; padding:10px 14px; } .ed-top { flex-wrap:wrap; }
+    .mv { grid-template-columns:minmax(0,1fr) auto; } .mv .trk { grid-column:1 / -1; order:3; }
+    table.sens { display:block; overflow-x:auto; }
+  }
+</style>
+</head>
+<body>
+<style>
+  /* ---------- v3 additions ---------- */
+  .work { align-items:stretch; }                       /* panel column runs the full height of the page */
+  .panel { position:relative; top:auto; align-self:stretch; }
+  .panel .stick { position:sticky; top:0; }           /* its contents stay in view while the page scrolls */
+  .dochead { display:flex; align-items:flex-start; gap:16px; } .dochead > div { flex:1; min-width:0; }
+  .split { display:grid; grid-template-columns:minmax(0,1fr) 230px; gap:16px; align-items:start; }
+  .rail { border:1px solid #F2D29B; background:#FFFBF3; border-radius:12px; padding:12px 12px 10px; position:sticky; top:12px; }
+  .rail h4 { margin:0; font-size:12.5px; display:flex; align-items:center; gap:6px; } .rail h4 .n { margin-left:auto; background:#FFE9C2; color:#7A4A00; border-radius:99px; font-size:10.5px; padding:1px 7px; }
+  .rail p.s { margin:3px 0 8px; color:#8A6A35; font-size:11px; line-height:1.45; }
+  .ri { border-top:1px solid #F5E6C8; padding:8px 0; } .ri:first-of-type { border-top:0; }
+  .ri b { display:block; font-size:12px; font-weight:600; } .ri small { display:block; color:var(--muted); font-size:10.5px; margin:1px 0 4px; }
+  .ri .vals { display:flex; align-items:center; gap:6px; font-size:12px; font-variant-numeric:tabular-nums; } .ri .vals s { color:#A3A9B2; }
+  .ri .kind { font-size:9px; font-weight:800; letter-spacing:.8px; text-transform:uppercase; color:var(--perf); }
+  .rail .foot { border-top:1px solid #F5E6C8; padding-top:8px; font-size:11px; color:#8A6A35; display:flex; justify-content:space-between; }
+  .rail.none { border:1.5px dashed #DAD4C8; background:#fff; } .rail.none p.s { color:var(--gray); margin-bottom:0; }
+  .callout { position:absolute; background:#D9483B; color:#fff; font-size:11px; font-weight:700; border-radius:8px; padding:4px 9px; box-shadow:0 4px 12px rgba(0,0,0,.2); z-index:5; white-space:nowrap; }
+  .callout::before { content:''; position:absolute; width:8px; height:8px; background:inherit; transform:rotate(45deg); }
+  .callout.l::before { left:-4px; top:9px; } .callout.u::before { top:-4px; left:16px; }
+  /* PDF pages */
+  .pdfwrap { padding:28px 16px; display:flex; flex-direction:column; align-items:center; gap:26px; background:#5E6470; }
+  .pg { width:1056px; max-width:100%; aspect-ratio:11 / 8.5; background:#fff; box-shadow:0 10px 30px rgba(0,0,0,.35); padding:30px 36px 22px; display:flex; flex-direction:column; font-size:11.5px; overflow:hidden; }
+  .pg .ph { display:flex; align-items:center; gap:12px; border-bottom:2px solid var(--ink); padding-bottom:8px; margin-bottom:12px; }
+  .pg .ph .logo { font-weight:800; font-size:17px; } .pg .ph .t { flex:1; } .pg .ph .t b { display:block; font-size:13px; } .pg .ph .t span { color:var(--gray); font-size:11px; }
+  .pg .ph .pn { color:var(--muted); font-size:10.5px; }
+  .pg .body { flex:1; display:grid; grid-template-columns:minmax(0,1fr) 210px; gap:16px; min-height:0; }
+  .pg h2 { margin:2px 0 1px; font-size:17px; } .pg .s { margin:0 0 8px; color:var(--gray); }
+  .pg .rail { position:static; align-self:start; grid-column:2; grid-row:2; }
+  .pg .body { grid-template-rows:auto 1fr; row-gap:0; } .pg .body .hd { grid-column:1; grid-row:1; } .pg .body .ct { grid-column:1; grid-row:2; }
+  .frame.wide { max-width:1680px; }
+  .pg .pf { border-top:1px solid #E6E2DA; margin-top:10px; padding-top:6px; font-size:9.5px; color:var(--muted); display:flex; justify-content:space-between; gap:10px; }
+  .pg .moved { padding:8px 12px 4px; margin-top:10px; } .pg .mv { padding:4px 0; font-size:11px; } .pg .bar { margin-top:10px; }
+  .pg .big { font-size:19px; } .pg .ln { padding:4px 2px; }
+  .pg .stress .st.be .k { font-size:30px; } .pg table.sens { margin-top:10px; font-size:10.5px; }
+  .ptabs { display:flex; gap:6px; margin:0 0 10px; } .pstrip { display:flex; align-items:center; gap:8px; border:1px solid #F2D29B; background:#FFFBF3; color:#7A4A00; border-radius:10px; padding:8px 10px; font-size:12px; font-weight:600; margin:8px 0 10px; } .pstrip .sp { flex:1; }
+  @media (max-width: 1250px) { .split { grid-template-columns:1fr; } .rail { position:static; } }
+  @media (max-width: 1100px) { .panel .stick { position:static; } }
+</style>
+
+<div class="label" style="font-size:18px">ROI calculator · v3 mock: full-height panel, PDF download, "What you changed" per section</div>
+
+<!-- ============ 1 ============ -->
+<div class="label"><span class="n">1</span>Prospect · desktop, after changing numbers
+  <small><b>Panel fix:</b> the Your numbers column now runs the full height of the page, white with its left border all the way down. Its contents stay pinned in view as you scroll, so nothing looks cut off at the bottom.<br>
+  <b>Download PDF</b> sits top-right of the page header.<br>
+  <b>What you changed</b> sits on the right of each section (Measuring success and ROI scenarios). Both show the same list: each assumption you changed, the line it feeds, Teton's number struck through and yours. Teton Performance numbers are marked. It sticks while you scroll through the section. Clicking an item opens that line in the panel with the number highlighted.</small>
+</div>
+<div class="frame wide">
+  <div class="top"><span class="logo">⚉ Teton</span><div class="tabs"><span>Proposal</span><span class="on">Resources</span></div><span class="sp"></span><span class="av">DL</span><span style="color:var(--gray)">dana@abcsenior.example</span></div>
+  <div class="room">
+    <div class="list">
+      <p class="eyebrow">Start here</p>
+      <div class="card"><div class="ic" style="background:#FFF1E8">👋</div><div><b>Your Team</b><p>Who's working on your project, and how to reach us</p></div></div>
+      <p class="eyebrow">Decks &amp; documents</p>
+      <div class="card"><div class="ic" style="background:#E3F4EA">▤</div><div><b>ROI analysis</b><div class="tags"><span class="pill">13 pages</span><span class="pill">⤓ PDF</span></div></div></div>
+      <div class="card sel"><div class="ic calc">⇅</div><div><b>Your numbers</b><div class="tags"><span class="pill">3 changed</span><span class="pill">4.7× yours</span></div></div></div>
+    </div>
+    <div class="work" data-render="changed"></div>
+  </div>
+</div>
+
+<!-- ============ 2 ============ -->
+<div class="label"><span class="n">2</span>Prospect · first visit (nothing changed yet)
+  <small>The rail is still there so the layout doesn't jump, as a dashed placeholder: "Nothing changed yet." The PDF still downloads; it's simply Teton's case, and the rail on each PDF page says so.</small>
+</div>
+<div class="frame" style="padding:18px;background:#FAF8F4">
+  <div class="split" style="max-width:900px">
+    <div class="part" style="margin:0"><p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p><div class="empty" style="margin-top:4px"><span class="e">⇅</span><span>… section content as today …</span></div></div>
+    <div class="rail none"><h4>What you changed</h4><p class="s">Nothing changed yet. You're looking at Teton's Target case. Numbers you change in the panel will be listed here.</p></div>
+  </div>
+</div>
+
+<!-- ============ 3 ============ -->
+<div class="label"><span class="n">3</span>The PDF · 2 pages, landscape letter
+  <small>Page 1 is Measuring success, page 2 is ROI scenarios, each with the same <b>What you changed</b> list on the right. The header names whose numbers they are and the date; the footer says these are their numbers, not Teton's proposal. Landscape so both the table and the list fit without shrinking text. The file is named "ABC Senior Living – Dana Lee's numbers – Dec 8, 2026.pdf". The rep can download the same PDF for any person from the Page tab's Viewing bar.</small>
+</div>
+<div class="frame"><div class="pdfwrap" data-render="pdf"></div></div>
+
+<!-- ============ 4 ============ -->
+<div class="label"><span class="n">4</span>Phone
+  <small>No room for a side rail, so each section starts with a collapsed strip, "3 numbers you changed ▸", that opens to the same list. Download PDF is a button under the page title.</small>
+</div>
+<div class="frame">
+  <div class="phones">
+    <div class="phone"><div class="scr">
+      <div class="ptop"><b>⚉ Teton</b><span class="sp"></span><div class="tabs" style="font-size:11px"><span>Proposal</span><span class="on">Resources</span></div></div>
+      <div class="pbody">
+        <p class="eyebrow red">ROI calculator</p><h1 style="font-size:22px;margin:4px 0 8px">Your numbers</h1>
+        <button class="btn sm" type="button">⤓ Download PDF</button>
+        <div class="part" style="padding:14px"><p class="eyebrow red">Measuring success</p><h2 style="font-size:16px">Annual Return on Teton Analysis</h2>
+          <div class="pstrip"><span>✎</span><span>3 numbers you changed</span><span class="sp"></span><span>▸</span></div>
+          <div class="rc"><span class="tag g">1 · COST SAVINGS</span><div class="big" style="font-size:18px">$118,800</div></div>
+        </div>
+      </div>
+      <div class="fab" style="right:84px">⇅ Change the numbers</div>
+    </div></div>
+    <div class="phone"><div class="scr">
+      <div class="ptop"><b>⚉ Teton</b><span class="sp"></span><div class="tabs" style="font-size:11px"><span>Proposal</span><span class="on">Resources</span></div></div>
+      <div class="pbody">
+        <div class="part" style="padding:14px;margin-top:0"><p class="eyebrow red">Measuring success</p><h2 style="font-size:16px">Annual Return on Teton Analysis</h2>
+          <div class="pstrip" style="margin-bottom:0;border-radius:10px 10px 0 0"><span>✎</span><span>3 numbers you changed</span><span class="sp"></span><span>▾</span></div>
+          <div class="rail" style="position:static;border-top:0;border-radius:0 0 10px 10px" data-render="railitems"></div>
+        </div>
+      </div>
+      <div class="fab" style="right:84px">⇅ Change the numbers</div>
+    </div></div>
+  </div>
+</div>
+
+<div class="label"><span class="n">?</span>Questions
+  <small>1. Should the rail also show <b>Reset</b> per item (put that one number back), or keep resets in the panel only? I've left it read only so it's purely a reminder.<br>
+  2. Should the rep get a notification when a prospect downloads the PDF (like other deal room downloads), or just see it in Who's used it ("Downloaded PDF · Dec 8")?</small>
+</div>
+<script>
+const money = n => '$' + Math.round(n).toLocaleString();
+const BASE = { staff:96360, fall:16800, tech:5400, care:352800, move:117936, los:54000 };
+const DANA = { ...BASE, staff:87600, care:264600, move:73710 };
+const NAMES = { staff:'Staffing Alignment', fall:'Fall cost avoidance', tech:'Tech replacement', care:'Care Revenue Capture', move:'Move-in impact', los:'Increased Length of Stay' };
+const S = ['staff','fall','tech'], R = ['care','move','los'], COST = 114000;
+const sum = (L, ks) => ks.reduce((a, k) => a + L[k], 0);
+const tot = L => sum(L, [...S, ...R]);
+const pc = d => (d < 0 ? "-" : "") + Math.round(Math.abs(d) * 100) + "%";
+const x = n => (n / COST).toFixed(1) + '×';
+const SENS = { stretch:{staff:128480,fall:21000,tech:27000,care:468000,move:221130,los:75600}, base:{staff:64240,fall:12600,tech:2700,care:295200,move:88452,los:45360}, under:{staff:0,fall:8400,tech:0,care:194400,move:44226,los:36720} };
+const STRESS = { base:['18%','1.0×','4.8×','2.8×','2.5×'], dana:['23%','1.0×','3.6×','2.2×','2.1×'] };
+
+function lines(L, ks, chg) { return ks.map(k => `<div class="ln${chg && L[k] !== BASE[k] ? ' c' : ''}"><span>${NAMES[k]}</span><b>${money(L[k])}</b></div>`).join(''); }
+function moved(L) {
+  const rows = [...S, ...R].map(k => ({ k, d:(L[k] - BASE[k]) / BASE[k] })).sort((a, b) => Math.abs(b.d) - Math.abs(a.d));
+  const mx = Math.max(...rows.map(r => Math.abs(r.d)), .22);
+  const rx = (tot(L) - tot(BASE)) / tot(BASE);
+  return `<div class="moved"><div class="mvhead"><div><h3>What moved, and by how much</h3><p>Your numbers compared against Teton's Target case.</p></div><span class="cpill"><i></i><span>Compared against Target Case</span></span></div>` +
+    rows.map(r => `<div class="mv"><b style="font-weight:600">${NAMES[r.k]}</b><div class="trk">${r.d ? `<i style="width:${Math.abs(r.d) / mx * 48}%"></i>` : ''}</div><div class="v">${r.d ? `<s>${money(BASE[r.k])}</s><b>${money(L[r.k])}</b><span class="pct">${pc(r.d)}</span>` : `<b>${money(L[r.k])}</b> <small>no change</small>`}</div></div>`).join('') +
+    `<div class="mv total"><b>Return on cost<small style="display:block;font-weight:500;color:var(--gray);font-size:10.5px">Return on what Teton costs each year</small></b><div class="trk" style="height:14px"><i style="width:${Math.abs(rx) / mx * 48}%"></i></div><div class="v"><s>${x(tot(BASE))}</s><b>${x(tot(L))}</b><span class="pct">${pc(rx)}</span></div></div></div>`;
+}
+function stress(st, was) {
+  const D = ['of the projected value needs to be delivered.', 'return if Teton only generates cost savings and avoidance', "return if staffing isn't impacted at all", 'return if every source of value is cut in half', 'return if Teton under performs'];
+  const k = i => { const c = was && st[i] !== was[i]; return `<span class="kw"><span class="k${c ? ' c' : ''}">${st[i]}</span>${c ? `<span class="w">was <s>${was[i]}</s></span>` : ''}</span>`; };
+  return `<div class="stress"><div class="st be"><span class="eyebrow">To break even</span>${k(0)}<span class="d">${D[0]}</span></div>` + [1,2,3,4].map(i => `<div class="st">${k(i)}<span class="d">${D[i]}</span></div>`).join('') + '</div>';
+}
+function sens(L) {
+  const cols = [['Stretch', SENS.stretch, ''], ['Modeled Target', BASE, 'mod'], ...(L ? [['Yours', L, 'yc']] : []), ['Base', SENS.base, ''], ['Under perform', SENS.under, '']];
+  return `<table class="sens"><tr><th>Source of value</th>${cols.map(c => `<th class="${c[2]}">${c[0]}</th>`).join('')}</tr>` +
+    [...S, ...R].map(k => `<tr><td>${NAMES[k]}</td>${cols.map(c => `<td class="${c[2]}">${money(c[1][k])}</td>`).join('')}</tr>`).join('') +
+    `<tr class="sum"><td>Net Annual Benefit</td>${cols.map(c => `<td class="${c[2]}">${money(tot(c[1]))}</td>`).join('')}</tr>` +
+    `<tr class="rx"><td style="font-size:11.5px">Return on cost</td>${cols.map(c => `<td class="${c[2]}">${x(tot(c[1]))}</td>`).join('')}</tr></table>`;
+}
+function panel(L, first, readonly) {
+  const ch = k => L[k] !== BASE[k];
+  const ln = (k, open) => `<div class="l${ch(k) ? ' c' : ''}">${open ? '▾' : '▸'} ${NAMES[k]} <span class="v">${ch(k) ? `<s>${money(BASE[k])}</s> ` : ''}${money(L[k])}</span></div>`;
+  const care = first
+    ? `<div class="how"><span class="chip calc">90 residents</span> × <span class="chip perf">9%</span> found with a care-level gap each month × <span class="chip ind">6 mo</span> until it'd be noticed otherwise = <span class="chip calc">49 residents moved up a level</span> × <span class="chip you pulse">$600</span> more a month × 12 = <span class="res">$352,800</span></div>`
+    : `<div class="how"><span class="chip calc">90 residents</span> × <span class="chip perf">9%</span> found with a care-level gap each month × <span class="chip ind">6 mo</span> until it'd be noticed otherwise = <span class="chip calc">49 residents moved up a level</span> × <span class="chip you chg">$450</span> more a month × 12 = <span class="res">$264,600</span></div>`;
+  return `<aside class="panel" aria-label="Your numbers"><h3>${readonly ? "Dana's numbers" : 'Your numbers'}</h3>
+    <p class="s">${readonly ? 'What Dana sees. Read only for you.' : "Everything starts at Teton's Target case. Open a line to see how it's worked out and change any number in it. This doesn't change your proposal."}</p>
+    <div class="tot"><div><small>Annual return</small><b>${money(tot(L))}</b></div><div><small>Teton cost</small><b>${money(COST)}</b></div><div><small>Return</small><b style="color:#4B32B8">${x(tot(L))}</b><span class="o">${first ? "Teton's case" : 'Target ' + x(tot(BASE))}</span></div></div>
+    ${first ? `<div class="welcome"><b>Start with a number you know</b>These are Teton's assumptions for your communities. Open a line to see how it's worked out, then click a coloured number to change it. Nothing you do here changes your proposal.<div class="a"><button class="btn sm dark" type="button">Show me</button><button class="btn link" type="button">Got it</button></div></div>` : ''}
+    <p class="eyebrow" style="margin-top:14px">Assumption Legend</p>
+    <div class="legend"><span class="chip perf">Teton Performance</span><span class="chip you">Your Numbers</span><span class="chip ind">Industry Benchmark</span></div>
+    <div class="sec"><div class="sh"><span class="tag g">COST SAVINGS / AVOIDANCE</span><span class="s">${money(sum(L, S))}</span></div>${S.map(k => ln(k)).join('')}</div>
+    <div class="sec"><div class="sh"><span class="tag b">REVENUE GROWTH</span><span class="s">${money(sum(L, R))}</span></div>${ln('care', true)}${care}${ln('move')}${ln('los')}</div>
+    ${first || readonly ? '' : '<p style="margin:12px 0 0"><button class="btn link" type="button">Reset all</button></p>'}</aside>`;
+}
+function page(L, first, readonly) {
+  const chg = !first, sT = sum(L, S), rT = sum(L, R), t = tot(L), w = n => (n / Math.max(t, tot(BASE)) * 100).toFixed(1);
+  const banner = chg ? `<div class="yours"><b>${readonly ? "Dana's numbers" : 'Your numbers'}</b><span>· 3 numbers changed · Teton's Target case was <b>${x(tot(BASE))}</b></span><span class="sp"></span>${readonly ? '' : '<button class="btn link" type="button">Reset all</button>'}</div>` : '';
+  return `<div class="doc">
+    <p class="eyebrow red">ROI calculator</p><h1>Your numbers</h1>
+    <p class="lede">Our ROI is built on assumptions about your communities and how Teton performs. They're all here, and you can change any of them to see how the return moves. Your proposal stays as it is.</p>
+    <div class="part"><p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p>
+      ${banner}
+      <div class="cards2"><div class="rc"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big">${money(sT)}${chg && sT !== sum(BASE, S) ? `<s>${money(sum(BASE, S))}</s>` : ''}</div>${lines(L, S, chg)}</div>
+      <div class="rc"><span class="tag b">2 · REVENUE GROWTH</span><div class="big">${money(rT)}${chg && rT !== sum(BASE, R) ? `<s>${money(sum(BASE, R))}</s>` : ''}</div>${lines(L, R, chg)}</div></div>
+      <div class="bar"><div class="s" style="width:${w(sT)}%"></div><div class="r" style="left:${w(sT)}%;width:${w(rT)}%"></div><div class="c" style="left:${w(COST)}%"></div></div>
+      <div class="barlab"><span>$0</span><span>▲ Teton costs ${money(COST)} a year</span><span>${money(t)} annual return</span></div>
+      ${chg ? moved(L) : `<div class="empty"><span class="e">⇅</span><span><b style="color:var(--ink)">What moved, and by how much</b><br>Change any number in the panel and this shows each line against Teton's Target case, and how your return on cost compares.</span></div>`}
+    </div>
+    <div class="part"><p class="eyebrow red">ROI scenarios</p><h2>What happens if…</h2><p class="s">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+      <p class="eyebrow" style="margin-bottom:8px">Stress test scenarios (1.0× is break even) · ${chg ? (readonly ? "Dana's numbers" : 'your numbers') : "Teton's Target case"}</p>
+      ${stress(chg ? STRESS.dana : STRESS.base, chg ? STRESS.base : null)}
+      ${sens(chg ? L : null)}
+      ${chg ? '' : '<p style="margin:8px 0 0;color:var(--gray);font-size:11.5px">A Yours column appears here once you change something.</p>'}
+    </div></div>${panel(L, first, readonly)}`;
+}
+// v3 render: page with rails, PDF pages, phone rail
+const CHG = [
+  { k:'care', label:'More a month per care-level step', line:'Care Revenue Capture', was:'$600', now:'$450', kind:'you' },
+  { k:'move', label:'Move-ins a month', line:'Move-in impact', was:'3.5%', now:'2.2%', kind:'perf' },
+  { k:'staff', label:'Caregiver hourly wage', line:'Staffing Alignment', was:'$22', now:'$20', kind:'you' },
+];
+function railItems(pdf) {
+  return CHG.map(c => `<div class="ri">${c.kind === 'perf' ? '<span class="kind">Teton Performance</span>' : ''}<b>${c.label}</b><small>feeds ${c.line}</small><div class="vals"><s>${c.was}</s>→<span class="chip ${c.kind === 'perf' ? 'perf' : 'you'} chg">${c.now}</span></div></div>`).join('');
+}
+function rail(L, pdf, who) {
+  return `<div class="rail"><h4>✎ ${who ? 'What changed' : 'What you changed'}<span class="n">${CHG.length}</span></h4>
+    <p class="s">Compared against Teton's Target case.</p>${railItems(pdf)}
+    <div class="foot"><span>Return</span><span><s style="color:#A3A9B2">${x(tot(BASE))}</s> → <b style="color:#4B32B8">${x(tot(L))}</b></span></div></div>`;
+}
+function measuring(L, chg) {
+  const sT = sum(L, S), rT = sum(L, R), t = tot(L), w = n => (n / Math.max(t, tot(BASE)) * 100).toFixed(1);
+  return `<div class="cards2"><div class="rc"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big">${money(sT)}${chg && sT !== sum(BASE, S) ? `<s>${money(sum(BASE, S))}</s>` : ''}</div>${lines(L, S, chg)}</div>
+      <div class="rc"><span class="tag b">2 · REVENUE GROWTH</span><div class="big">${money(rT)}${chg && rT !== sum(BASE, R) ? `<s>${money(sum(BASE, R))}</s>` : ''}</div>${lines(L, R, chg)}</div></div>
+      <div class="bar"><div class="s" style="width:${w(sT)}%"></div><div class="r" style="left:${w(sT)}%;width:${w(rT)}%"></div><div class="c" style="left:${w(COST)}%"></div></div>
+      <div class="barlab"><span>$0</span><span>▲ Teton costs ${money(COST)} a year</span><span>${money(t)} annual return</span></div>${moved(L)}`;
+}
+function scenarios(L) {
+  return `<p class="eyebrow" style="margin-bottom:8px">Stress test scenarios (1.0× is break even) · your numbers</p>${stress(STRESS.dana, STRESS.base)}${sens(L)}`;
+}
+function page3(L) {
+  return `<div class="doc">
+    <div class="dochead"><div><p class="eyebrow red">ROI calculator</p><h1>Your numbers</h1>
+    <p class="lede">Our ROI is built on assumptions about your communities and how Teton performs. They're all here, and you can change any of them to see how the return moves. Your proposal stays as it is.</p></div>
+    <div style="position:relative;padding-top:18px"><button class="btn" type="button">⤓ Download PDF</button></div></div>
+    <div class="part"><p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p>
+      <div class="yours"><b>Your numbers</b><span>· 3 numbers changed · Teton's Target case was <b>${x(tot(BASE))}</b></span><span class="sp"></span><button class="btn link" type="button">Reset all</button></div>
+      <div class="split"><div>${measuring(L, true)}</div>${rail(L)}</div></div>
+    <div class="part"><p class="eyebrow red">ROI scenarios</p><h2>What happens if…</h2><p class="s">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+      <div class="split"><div>${scenarios(L)}</div>${rail(L)}</div></div>
+  </div>${panel(L, false, false).replace('<aside class="panel" aria-label="Your numbers">', '<aside class="panel" aria-label="Your numbers"><div class="stick">').replace(/<\/aside>$/, '</div></aside>')}`;
+}
+function pdf(L, cls = '') {
+  const head = n => `<div class="ph"><span class="logo">⚉ Teton</span><div class="t"><b>Your numbers · ABC Senior Living</b><span>Dana Lee's numbers · Dec 8, 2026 · compared against Teton's Target case</span></div><span class="pn">Page ${n} of 2</span></div>`;
+  const foot = `<div class="pf"><span>These are Dana Lee's numbers from the ROI calculator, not Teton's proposal. Built from the proposal shared Dec 7, 2026.</span><span>Teton Performance · Your Numbers · Industry Benchmark</span></div>`;
+  const body = (hd, ct) => `<div class="body"><div class="hd">${hd}</div><div class="ct">${ct}</div>${rail(L, true, 'Dana')}</div>`;
+  return `<div class="pg">${head(1)}${body('<p class="eyebrow red">Measuring success</p><h2>Annual Return on Teton Analysis</h2><p class="s">The annual impact we believe Teton will have across your community.</p>', measuring(L, true))}${foot}</div>
+    <div class="pg">${head(2)}${body('<p class="eyebrow red">ROI scenarios</p><h2>What happens if…</h2><p class="s">The best case scenario looks good on paper, but Teton specializes in reality.</p><p class="eyebrow" style="margin-bottom:8px">Stress test scenarios (1.0× is break even) · Dana\'s numbers</p>', stress(STRESS.dana, STRESS.base) + sens(L))}${foot}</div>`;
+}
+document.querySelector('[data-render="changed"]').innerHTML = page3(DANA);
+document.querySelector('[data-render="pdf"]').innerHTML = pdf(DANA);
+document.querySelector('[data-render="railitems"]').innerHTML = railItems();
+</script></body></html>

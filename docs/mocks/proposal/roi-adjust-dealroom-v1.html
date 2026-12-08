@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Your numbers in the deal room (mock v1)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#ECE8DF; --paper:#FAF8F4; --violet:#6C4FE0; --red:#D9483B; --blue:#3F8CEA;
+    --perf:#6C4FE0; --perf-bg:#F0ECFF; --perf-bd:#D5CAFA; --you:#2563B8; --you-bg:#E8F1FD; --you-bd:#BCD5F5; --ind:#5E6672; --ind-bg:#EFEFED; --ind-bd:#D9D9D5; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .label { max-width:1440px; margin:30px auto 10px; padding:0 16px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span.n { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.55; max-width:1150px; }
+  .frame { max-width:1440px; margin:0 auto 40px; background:#F3F3F1; position:relative; overflow:hidden; border-radius:10px; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); margin:0; }
+  .red { color:var(--red); }
+  .btn { height:36px; padding:0 14px; border-radius:9px; border:1px solid #D2D6DC; background:#fff; font:inherit; font-size:13px; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:7px; white-space:nowrap; cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
+  .btn.dark { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .btn.on { background:#F0ECFF; border-color:#C9BCF7; color:#4B32B8; }
+  .btn.sm { height:30px; font-size:12px; padding:0 11px; }
+  .btn.link { border:0; background:none; color:#2563B8; padding:0; height:auto; font-size:12px; }
+  .chip { display:inline-flex; align-items:center; border:1px solid; border-radius:7px; padding:0 7px; font-weight:700; font-size:11.5px; line-height:1.8; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .chip.perf { color:var(--perf); background:var(--perf-bg); border-color:var(--perf-bd); }
+  .chip.you { color:var(--you); background:var(--you-bg); border-color:var(--you-bd); }
+  .chip.ind { color:var(--ind); background:var(--ind-bg); border-color:var(--ind-bd); }
+  .pill { display:inline-flex; align-items:center; gap:5px; border-radius:99px; padding:2px 9px; font-size:11px; font-weight:700; background:#F1EFEA; color:#5A616C; white-space:nowrap; }
+  .pill.v { background:#F0ECFF; color:#4B32B8; } .pill.o { background:#FFF4DE; color:#8A5300; } .pill.g { background:#E3F4EA; color:#22764A; }
+  .sw { flex:none; width:34px; height:20px; border-radius:99px; background:#D5D9DE; border:0; position:relative; cursor:pointer; transition:background .2s; padding:0; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .2s; }
+  .sw[aria-checked="true"] { background:var(--blue); } .sw[aria-checked="true"]::after { transform:translateX(14px); }
+  .collapse { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .3s, opacity .3s; } .collapse > div { overflow:hidden; min-height:0; }
+  .collapse.open { grid-template-rows:1fr; opacity:1; }
+
+  /* ---------- 1. Share dialog ---------- */
+  .scrim { background:rgba(21,24,29,.55); padding:28px 16px; display:flex; justify-content:center; gap:22px; align-items:flex-start; flex-wrap:wrap; }
+  .dlg { width:560px; max-width:100%; background:#fff; border-radius:16px; overflow:hidden; box-shadow:0 20px 50px rgba(0,0,0,.3); }
+  .dlg .hd { padding:18px 22px 14px; border-bottom:1px solid #EFEBE4; } .dlg .hd h2 { margin:0; font-size:17px; } .dlg .hd p { margin:3px 0 0; color:var(--gray); font-size:12.5px; }
+  .dlg .bd { padding:6px 22px 16px; }
+  .row { display:flex; align-items:center; gap:12px; padding:11px 0; border-bottom:1px solid #F0EDE7; }
+  .row .t { flex:1; min-width:0; } .row .t b { display:block; font-size:13.5px; font-weight:500; } .row .t span { color:var(--gray); font-size:12px; }
+  .feat { border:1px solid #E6E2DA; border-radius:12px; padding:12px 14px; margin-top:10px; }
+  .feat.hl { border:2px solid var(--blue); box-shadow:0 0 0 3px rgba(63,140,234,.12); }
+  .feat .fhead { display:flex; align-items:center; gap:10px; } .feat .fhead b { font-size:14px; } .feat .fhead .s { color:var(--gray); font-size:12px; flex:1; min-width:0; }
+  .feat .sub { display:flex; align-items:center; gap:10px; margin-top:10px; flex-wrap:wrap; }
+  .feat .fact { color:#17794A; font-weight:600; font-size:12.5px; flex:1; min-width:0; }
+  .opts { margin-top:10px; border-top:1px solid #F0EDE7; }
+  .opts .row:last-child { border-bottom:0; }
+  .pages { display:flex; gap:6px; flex-wrap:wrap; margin-top:6px; }
+  .caret { border:0; background:none; cursor:pointer; color:var(--gray); font-size:11px; transition:transform .3s; padding:4px; }
+  .caret.open { transform:rotate(180deg); }
+  .side { width:360px; max-width:100%; display:flex; flex-direction:column; gap:14px; }
+  .note { background:#fff; border-radius:14px; padding:14px 16px; font-size:12px; color:#3F4752; line-height:1.55; }
+  .note h4 { margin:0 0 6px; font-size:13px; color:var(--ink); }
+  .warn { display:flex; gap:10px; align-items:flex-start; background:#FFF8EC; border:1px solid #F2D29B; color:#7A4A00; border-radius:10px; padding:10px 12px; font-size:12px; }
+
+  /* ---------- deal room shell ---------- */
+  .top { display:flex; align-items:center; gap:14px; padding:12px 22px; background:#fff; border-bottom:1px solid #E9E7E2; }
+  .top .logo { font-weight:800; font-size:16px; } .top .sp { flex:1; }
+  .tabs { display:flex; background:#F1EFEA; border-radius:10px; padding:3px; gap:2px; }
+  .tabs span { padding:6px 14px; border-radius:8px; font-weight:600; color:var(--gray); display:inline-flex; gap:6px; align-items:center; }
+  .tabs span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .tabs i { font-style:normal; background:var(--blue); color:#fff; border-radius:99px; font-size:10px; padding:1px 6px; }
+  .who { display:flex; align-items:center; gap:8px; color:var(--gray); font-size:12.5px; } .av { width:28px; height:28px; border-radius:50%; background:#EDE7FF; color:#5B3FD0; display:grid; place-items:center; font-weight:700; font-size:11px; }
+  .room { display:grid; grid-template-columns:300px minmax(0,1fr); min-height:640px; }
+  .rail { background:#F6F4F0; border-right:1px solid #E9E5DD; padding:18px 14px; }
+  .rail .eyebrow { margin:6px 6px 8px; }
+  .card { background:#fff; border:1px solid #ECE8E0; border-radius:12px; padding:12px; display:flex; gap:11px; margin-bottom:10px; cursor:pointer; transition:border-color .2s, box-shadow .2s; }
+  .card.sel { border:2px solid var(--ink); padding:11px; }
+  .card .ic { width:38px; height:38px; flex:none; border-radius:9px; display:grid; place-items:center; font-size:17px; }
+  .card b { display:block; font-size:13.5px; } .card p { margin:2px 0 6px; color:var(--gray); font-size:12px; line-height:1.4; }
+  .card .tags { display:flex; gap:5px; flex-wrap:wrap; }
+  .new { display:inline-block; width:7px; height:7px; border-radius:50%; background:var(--blue); margin-left:auto; flex:none; }
+  .main { padding:28px 40px 40px; background:#FAF8F4; min-width:0; }
+  .main h1 { font-size:30px; letter-spacing:-.6px; margin:6px 0 4px; } .main .lede { color:var(--gray); font-size:14px; margin:0 0 18px; }
+  .tiles { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:12px; }
+  .tile { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .tile small { display:block; font-size:10px; letter-spacing:1px; font-weight:800; text-transform:uppercase; color:var(--muted); }
+  .tile b { display:block; font-size:26px; letter-spacing:-.5px; margin-top:4px; font-variant-numeric:tabular-nums; }
+  .tile span { color:var(--gray); font-size:12px; }
+  .chg { background:#fff; border:1px solid var(--line); border-radius:12px; margin-top:14px; overflow:hidden; }
+  .chg .h { display:flex; align-items:center; padding:12px 16px; border-bottom:1px solid #F0EDE7; } .chg .h b { flex:1; }
+  .chg .r { display:grid; grid-template-columns:minmax(0,1fr) auto auto; gap:12px; align-items:center; padding:10px 16px; border-bottom:1px solid #F4F1EB; font-size:12.5px; }
+  .chg .r:last-child { border-bottom:0; } .chg .r s { color:#A3A9B2; margin-right:6px; } .chg .r em { font-style:normal; color:var(--muted); font-size:11.5px; display:block; }
+  .pgs { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:14px; }
+  .pg { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; display:flex; gap:12px; align-items:center; }
+  .thumb { width:64px; height:82px; flex:none; border-radius:4px; background:var(--paper); border:1px solid #E6E0D4; padding:7px; display:flex; flex-direction:column; gap:4px; }
+  .thumb i { display:block; height:4px; border-radius:2px; background:#E3DED3; } .thumb i.r { width:40%; background:#E9A79F; } .thumb i.v { background:#CBBEF6; height:10px; }
+  .pg b { display:block; font-size:13.5px; } .pg span { color:var(--gray); font-size:12px; }
+
+  /* proposal tab */
+  .ptab { display:flex; min-height:640px; }
+  .canvas { flex:1; min-width:0; padding:22px; display:flex; justify-content:center; background:#ECEAE6; position:relative; }
+  .page { width:640px; max-width:100%; background:var(--paper); border:1px solid #EEE9DF; border-radius:4px; padding:30px 34px; box-shadow:0 2px 14px rgba(0,0,0,.05); }
+  .page h2 { font-size:26px; margin:6px 0 6px; letter-spacing:-.5px; }
+  .yours { display:flex; align-items:center; gap:10px; border:1px solid #F2D29B; background:#FFF8EC; color:#7A4A00; border-radius:10px; font-size:12px; padding:8px 12px; margin:10px 0 12px; } .yours .sp { flex:1; }
+  .cards2 { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .rc { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .rc .big { font-size:22px; font-weight:700; margin:6px 0 4px; } .rc .big s { font-size:11px; color:var(--muted); font-weight:500; margin-left:6px; }
+  .tag { display:inline-block; font-size:9px; font-weight:800; letter-spacing:1.2px; border-radius:99px; padding:3px 8px; } .tag.g { background:#E3F4EA; color:#22764A; } .tag.b { background:#E1ECFB; color:#2F64B5; }
+  .ln { display:flex; justify-content:space-between; border-top:1px solid #EFECE6; padding:6px 2px; font-size:12px; } .ln.c b { color:#B26A00; }
+  .panel { width:380px; flex:none; background:#fff; border-left:1px solid #E9E7E2; padding:18px 18px 24px; }
+  .panel h3 { margin:0 0 4px; font-size:16px; } .panel p.s { margin:0 0 12px; color:var(--gray); font-size:12px; line-height:1.5; }
+  .tot { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; border:1px solid #EEECE7; border-radius:12px; padding:10px 12px; }
+  .tot small { display:block; font-size:9.5px; letter-spacing:1px; font-weight:800; color:var(--muted); text-transform:uppercase; } .tot b { font-size:15px; } .tot .o { display:block; font-size:11px; color:var(--muted); }
+  .legend { display:flex; gap:6px; flex-wrap:wrap; margin:6px 0 12px; }
+  .sec { border:1px solid #EEECE7; border-radius:12px; margin-top:10px; }
+  .sec .sh { display:flex; align-items:center; gap:8px; padding:10px 12px; } .sec .sh .s { margin-left:auto; color:var(--muted); font-weight:600; }
+  .sec .l { display:flex; align-items:center; gap:8px; padding:8px 12px; border-top:1px solid #F3F0EA; font-weight:600; } .sec .l .v { margin-left:auto; } .sec .l s { color:#A3A9B2; font-weight:500; font-size:11.5px; } .sec .l.c .v { color:#B26A00; }
+  .coach { position:absolute; top:10px; right:16px; width:260px; background:var(--ink); color:#fff; border-radius:12px; padding:12px 14px; font-size:12px; line-height:1.5; box-shadow:0 12px 30px rgba(0,0,0,.25); z-index:3; }
+  .coach::before { content:''; position:absolute; top:-6px; right:58px; width:12px; height:12px; background:var(--ink); transform:rotate(45deg); }
+  .coach b { display:block; font-size:13px; margin-bottom:3px; } .coach .a { display:flex; gap:8px; margin-top:9px; }
+  .coach .a button { height:28px; border-radius:8px; border:0; font:inherit; font-weight:700; font-size:12px; padding:0 10px; cursor:pointer; } .coach .a .y { background:#fff; color:var(--ink); } .coach .a .n { background:transparent; color:#C9CDD3; }
+  .pagebtn { display:inline-flex; align-items:center; gap:6px; border:1px dashed #C9BCF7; background:#F7F4FF; color:#4B32B8; border-radius:9px; font-weight:600; font-size:12px; padding:6px 10px; margin-top:4px; }
+
+  /* rep activity */
+  .act { display:grid; grid-template-columns:minmax(0,1fr) 380px; gap:18px; padding:20px; }
+  .feed { background:#fff; border-radius:14px; border:1px solid #ECE8E0; }
+  .feed .h { padding:14px 16px; border-bottom:1px solid #F0EDE7; font-weight:700; font-size:14px; }
+  .ev { display:flex; gap:11px; padding:12px 16px; border-bottom:1px solid #F4F1EB; } .ev:last-child { border-bottom:0; }
+  .ev .t { flex:1; min-width:0; line-height:1.5; } .ev .t small { display:block; color:var(--muted); font-size:11.5px; }
+  .ev .t .d { margin-top:6px; display:flex; flex-wrap:wrap; gap:6px; }
+  .ev .t .d span { font-size:11.5px; background:#F7F5F0; border-radius:7px; padding:2px 8px; } .ev .t .d s { color:#A3A9B2; }
+  .ribbon { display:flex; align-items:center; gap:10px; background:#2B2F36; color:#fff; border-radius:10px; padding:9px 12px; font-size:12px; margin-bottom:10px; } .ribbon .sp { flex:1; }
+  .ribbon select { font:inherit; font-size:12px; border-radius:7px; border:0; padding:3px 6px; }
+
+  /* phone */
+  .phones { display:flex; gap:26px; justify-content:center; padding:24px 16px; flex-wrap:wrap; }
+  .phone { width:340px; height:690px; border-radius:36px; background:#111; padding:10px; }
+  .scr { width:100%; height:100%; border-radius:28px; background:#FAF8F4; overflow:hidden; position:relative; display:flex; flex-direction:column; }
+  .ptop { display:flex; align-items:center; gap:8px; padding:12px 14px; background:#fff; border-bottom:1px solid #EEE; font-size:12px; } .ptop .sp { flex:1; }
+  .pbody { padding:14px; overflow:hidden; flex:1; }
+  .sheet { position:absolute; left:0; right:0; bottom:0; height:72%; background:#fff; border-radius:18px 18px 0 0; box-shadow:0 -10px 30px rgba(0,0,0,.2); padding:8px 14px 14px; }
+  .grab { width:38px; height:4px; border-radius:99px; background:#D5D9DE; margin:0 auto 10px; }
+  .dim { position:absolute; inset:0; background:rgba(21,24,29,.35); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; } }
+  @media (max-width: 900px) {
+    .room { grid-template-columns:1fr; } .rail { border-right:0; border-bottom:1px solid #E9E5DD; }
+    .main { padding:20px 16px; } .tiles, .pgs, .cards2 { grid-template-columns:1fr; }
+    .ptab { flex-direction:column; } .panel { width:100%; border-left:0; border-top:1px solid #E9E7E2; }
+    .act { grid-template-columns:1fr; padding:12px; } .top { flex-wrap:wrap; padding:10px 14px; } .who span { display:none; }
+    .coach { position:static; width:auto; margin-bottom:10px; } .coach::before { display:none; } .canvas { flex-direction:column; padding:12px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ================= 1 ================= -->
+<div class="label"><span class="n">1</span>Rep · turning it on: the Share dialog
+  <small>"Your numbers" sits under the Resources tab card in the Share dialog, styled the same way. It's <b>on by default</b> whenever the shared proposal has the Annual Return page or the What happens if… page. The ▾ opens its settings, including the Teton Performance lock (off by default). After the prospect uses it, the card's second line shows what they did, the same way the Resources card shows views.</small>
+</div>
+<div class="frame">
+  <div class="scrim">
+    <div class="dlg">
+      <div class="hd"><h2>Share with ABC Senior Living</h2><p>The link shows v14 · only the people you list can open it</p></div>
+      <div class="bd">
+        <div class="row"><div class="t"><b>Allow comments</b><span>On a page, a section, or the whole proposal; you're notified</span></div><button class="sw" role="switch" aria-checked="true" aria-label="Allow comments"></button></div>
+        <div class="row"><div class="t"><b>Allow PDF download</b></div><button class="sw" role="switch" aria-checked="true" aria-label="Allow PDF download"></button></div>
+        <div class="feat"><div class="fhead"><b>Resources tab</b><span class="s">6 items · Your Team, 3 documents, 2 case studies</span><button class="sw" role="switch" aria-checked="true" aria-label="Resources tab"></button></div></div>
+        <div class="feat hl">
+          <div class="fhead"><b>Your numbers</b><span class="s">Prospect can change the ROI assumptions</span><button class="caret open" type="button" data-cx="o1" aria-label="Settings">▼</button><button class="sw" role="switch" aria-checked="true" aria-label="Your numbers"></button></div>
+          <div class="sub"><span class="fact">Dana changed 3 numbers · 4.4× with theirs vs 5.6×</span><button class="btn sm" type="button">See their numbers →</button></div>
+          <div class="collapse open" id="o1"><div>
+            <div class="opts">
+              <div class="row"><div class="t"><b>Pages</b><div class="pages"><span class="pill g">✓ Annual Return on Teton Analysis</span><span class="pill g">✓ What happens if…</span></div></div></div>
+              <div class="row"><div class="t"><b>Prospect can change Teton Performance numbers</b><span>Off locks fall reduction, care-level gaps, move-in uplift, staffing and tech at your Target case</span></div><button class="sw" role="switch" aria-checked="true" aria-label="Prospect can change Teton Performance numbers"></button></div>
+              <div class="row"><div class="t"><b>Card in the deal room</b><span>Adds a "Your numbers" card under Start here</span></div><button class="sw" role="switch" aria-checked="true" aria-label="Card in the deal room"></button></div>
+            </div>
+          </div></div>
+        </div>
+        <div class="row" style="border:0;margin-top:6px"><div class="t"><b style="font-weight:700">Link</b><span>app.teton…/p/FY-NQzZSd7</span></div><button class="btn sm" type="button">Copy link</button></div>
+      </div>
+    </div>
+    <div class="side">
+      <div class="note"><h4>When it can't be turned on</h4>
+        <div class="warn">ⓘ<span><b>Your numbers</b> needs the Annual Return page or What happens if… in the shared version. Add one from + Add, or share a version that has it.</span></div>
+        <p style="margin:8px 0 0">The switch is greyed out with this line, e.g. for E-Call-only proposals, which hide the ROI pages.</p></div>
+      <div class="note"><h4>Email preview</h4>When it's on, the email's "what you can do" list gets one more line:<br><span style="display:inline-block;margin-top:6px">✓ Read it online, on any device<br>💬 Comment on any page or section<br><b style="color:#4B32B8">⇅ Try your own numbers in the ROI</b></span></div>
+      <div class="note"><h4>Deal room only links</h4>When you share the deal room without a proposal there's no ROI to change, so this card isn't shown.</div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 2 ================= -->
+<div class="label"><span class="n">2</span>Prospect · the Deal room tab
+  <small>A <b>Your numbers</b> card sits under <b>Start here</b>, with a blue dot until they've opened it. Opening it shows a short page: their return next to Teton's, what they've changed (each with "was"), and the two pages to work on. "Open the calculator" switches to the Proposal tab at Annual Return with the panel open. Changes are <b>saved per person</b>, so they're there next visit, and colleagues each get their own.</small>
+</div>
+<div class="frame">
+  <div class="top"><span class="logo">◉ Teton</span><div class="tabs"><span>Proposal</span><span class="on">Deal room <i>2</i></span></div><span class="sp"></span><button class="btn" type="button">💬 Comment</button><div class="who"><span class="av">DL</span><span>dana.lee@abcseniorliving.com</span></div></div>
+  <div class="room">
+    <div class="rail">
+      <p class="eyebrow">Start here</p>
+      <div class="card"><div class="ic" style="background:#FFF1E8">👋</div><div><b>Your Team</b><p>Who's working on your pilot, and how to reach us</p><div class="tags"><span class="pill">4 people</span></div></div></div>
+      <div class="card sel"><div class="ic" style="background:#F0ECFF;color:#5B3FD0;font-weight:800">⇅</div><div style="flex:1;min-width:0"><b>Your numbers</b><p>Change our assumptions and watch your ROI move</p><div class="tags"><span class="pill o">3 changed</span><span class="pill v">4.4× yours</span></div></div></div>
+      <p class="eyebrow" style="margin-top:16px">Decks &amp; documents</p>
+      <div class="card"><div class="ic" style="background:#EEEAFB">▤</div><div><b>Teton overview deck</b><p>The deck from our first meeting</p><div class="tags"><span class="pill">PDF</span><span class="pill">24 pages</span></div></div></div>
+      <div class="card"><div class="ic" style="background:#F1EFEA">🔒</div><div><b>Security &amp; privacy</b><p>HIPAA, data handling, on-site processing</p><div class="tags"><span class="pill">PDF</span></div></div></div>
+      <p class="eyebrow" style="margin-top:16px">Case studies</p>
+      <div class="card"><div class="ic" style="background:#FFF6DC">★</div><div><b>Maple Grove: 38% fewer falls</b><p>A 120-bed AL/MC community, 6 months in</p></div></div>
+    </div>
+    <div class="main">
+      <p class="eyebrow red">Calculator</p>
+      <h1>Your numbers</h1>
+      <p class="lede">Our ROI uses Teton's assumptions. Swap in your own and see how the return changes. It never changes the proposal itself.</p>
+      <div class="tiles">
+        <div class="tile"><small>Return with your numbers</small><b style="color:#4B32B8">4.4×</b><span>$502,110 a year on $114,000</span></div>
+        <div class="tile"><small>Teton's Target case</small><b>5.6×</b><span>$643,296 a year</span></div>
+        <div class="tile"><small>To break even</small><b>23%</b><span>of your projected value · was 18%</span></div>
+      </div>
+      <div class="chg">
+        <div class="h"><b>What you changed</b><button class="btn link" type="button">Reset all</button></div>
+        <div class="r"><div>More a month per care-level step<em>Care Revenue Capture · Your Numbers</em></div><span><s>$600</s><span class="chip you">$450</span></span><span style="color:#B4232C;font-weight:700">−$88,200</span></div>
+        <div class="r"><div>Move-in uplift<em>Move-in impact · Teton Performance</em></div><span><s>8%</s><span class="chip perf">5%</span></span><span style="color:#B4232C;font-weight:700">−$44,226</span></div>
+        <div class="r"><div>Caregiver hourly wage<em>Staffing Alignment · Your Numbers</em></div><span><s>$22</s><span class="chip you">$20</span></span><span style="color:#B4232C;font-weight:700">−$8,760</span></div>
+      </div>
+      <div class="pgs">
+        <div class="pg"><div class="thumb"><i class="r"></i><i></i><i class="v"></i><i></i><i></i></div><div style="flex:1"><b>Annual Return on Teton Analysis</b><span>Every line, worked out</span><div style="margin-top:8px"><button class="btn sm dark" type="button">Open the calculator →</button></div></div></div>
+        <div class="pg"><div class="thumb"><i class="r"></i><i></i><i></i><i class="v"></i><i></i></div><div style="flex:1"><b>What happens if…</b><span>Stress tests and sensitivity, with your numbers</span><div style="margin-top:8px"><button class="btn sm" type="button">Open →</button></div></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================= 3 ================= -->
+<div class="label"><span class="n">3</span>Prospect · the Proposal tab
+  <small>The top bar gets a <b>⇅ Your numbers</b> button; it lights up violet while the panel is open. On first visit a one-time tip points at it. On the two ROI pages a small dashed <b>Try your own numbers</b> button under the heading opens the panel too, which is how people reading page by page find it. The panel is the v5 panel, unchanged.</small>
+</div>
+<div class="frame">
+  <div class="top"><span class="logo">◉ Teton</span><div class="tabs"><span class="on">Proposal</span><span>Deal room <i>2</i></span></div><span class="sp"></span><button class="btn on" type="button">⇅ Your numbers</button><button class="btn" type="button">💬 Comment</button><div class="who"><span class="av">DL</span></div></div>
+  <div class="ptab">
+    <div class="canvas">
+      <div class="coach"><b>New: try your own numbers</b>See which assumptions drive your ROI, and change any of them. Your proposal stays as it is.<div class="a"><button class="y" type="button">Show me</button><button class="n" type="button">Not now</button></div></div>
+      <div class="page">
+        <p class="eyebrow red">Measuring success</p>
+        <h2>Annual Return on Teton Analysis</h2>
+        <span class="pagebtn">⇅ Try your own numbers</span>
+        <div class="yours"><b>Your numbers</b><span>· 3 numbers changed · Teton's Target case was <b>5.6×</b></span><span class="sp"></span><button class="btn link" type="button">Reset all</button></div>
+        <div class="cards2">
+          <div class="rc"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big">$109,800<s>$118,560</s></div><div class="ln c"><span>Staffing Alignment</span><b>$87,600</b></div><div class="ln"><span>Fall cost avoidance</span><b>$16,800</b></div><div class="ln"><span>Tech replacement</span><b>$5,400</b></div></div>
+          <div class="rc"><span class="tag b">2 · REVENUE GROWTH</span><div class="big">$392,310<s>$524,736</s></div><div class="ln c"><span>Care Revenue Capture</span><b>$264,600</b></div><div class="ln c"><span>Move-in impact</span><b>$73,710</b></div><div class="ln"><span>Increased Length of Stay</span><b>$54,000</b></div></div>
+        </div>
+        <p style="color:var(--muted);font-size:11.5px;margin:14px 0 0">…bar and "What moved, and by how much" as in v5</p>
+      </div>
+    </div>
+    <aside class="panel" aria-label="Your numbers">
+      <h3>Your numbers</h3><p class="s">Everything starts at Teton's Target case. Open a line to see how it's worked out and change any number in it. This doesn't change your proposal.</p>
+      <div class="tot"><div><small>Annual return</small><b>$502,110</b></div><div><small>Teton cost</small><b>$114,000</b></div><div><small>Return</small><b style="color:#4B32B8">4.4×</b><span class="o">Target 5.6×</span></div></div>
+      <p class="eyebrow" style="margin-top:14px">Assumption Legend</p>
+      <div class="legend"><span class="chip perf">Teton Performance</span><span class="chip you">Your Numbers</span><span class="chip ind">Industry Benchmark</span></div>
+      <div class="sec"><div class="sh"><span class="tag g">COST SAVINGS / AVOIDANCE</span><span class="s">$109,800</span></div>
+        <div class="l c">▸ Staffing Alignment <span class="v"><s>$96,360</s> $87,600</span></div><div class="l">▸ Fall cost avoidance <span class="v">$16,800</span></div><div class="l">▸ Tech replacement <span class="v">$5,400</span></div></div>
+      <div class="sec"><div class="sh"><span class="tag b">REVENUE GROWTH</span><span class="s">$392,310</span></div>
+        <div class="l c">▸ Care Revenue Capture <span class="v"><s>$352,800</s> $264,600</span></div><div class="l c">▸ Move-in impact <span class="v"><s>$117,936</s> $73,710</span></div><div class="l">▸ Increased Length of Stay <span class="v">$54,000</span></div></div>
+      <p style="margin-top:12px"><button class="btn link" type="button">Reset all</button></p>
+    </aside>
+  </div>
+</div>
+
+<!-- ================= 4 ================= -->
+<div class="label"><span class="n">4</span>Prospect · phone
+  <small>The card works the same in the deal room list. On the Proposal tab the panel opens as a bottom sheet (slides up, drag down or tap outside to close); tapping a chip opens its editor inside the sheet.</small>
+</div>
+<div class="frame">
+  <div class="phones">
+    <div class="phone"><div class="scr">
+      <div class="ptop"><b>◉ Teton</b><span class="sp"></span><div class="tabs" style="font-size:11px"><span>Proposal</span><span class="on">Deal room</span></div></div>
+      <div class="pbody">
+        <p class="eyebrow" style="margin:0 0 8px">Start here</p>
+        <div class="card"><div class="ic" style="background:#FFF1E8">👋</div><div><b>Your Team</b><p>Who's working on your pilot</p></div></div>
+        <div class="card"><div class="ic" style="background:#F0ECFF;color:#5B3FD0;font-weight:800">⇅</div><div style="flex:1"><b>Your numbers</b><p>Change our assumptions and watch your ROI move</p><div class="tags"><span class="pill o">3 changed</span><span class="pill v">4.4× yours</span></div></div></div>
+        <p class="eyebrow" style="margin:14px 0 8px">Decks &amp; documents</p>
+        <div class="card"><div class="ic" style="background:#EEEAFB">▤</div><div><b>Teton overview deck</b><p>The deck from our first meeting</p></div></div>
+      </div>
+    </div></div>
+    <div class="phone"><div class="scr">
+      <div class="ptop"><b>◉ Teton</b><span class="sp"></span><button class="btn sm on" type="button">⇅</button></div>
+      <div class="pbody"><p class="eyebrow red">Measuring success</p><h2 style="font-size:21px;margin:6px 0">Annual Return on Teton Analysis</h2><div class="rc"><span class="tag g">1 · COST SAVINGS</span><div class="big">$109,800</div></div></div>
+      <div class="dim"></div>
+      <div class="sheet"><div class="grab"></div>
+        <div style="display:flex;align-items:center"><h3 style="margin:0;font-size:15px;flex:1">Your numbers</h3><b style="color:#4B32B8">4.4×</b><span style="color:var(--muted);font-size:11px;margin-left:6px">Target 5.6×</span></div>
+        <p class="eyebrow" style="margin-top:12px">Assumption Legend</p>
+        <div class="legend"><span class="chip perf">Teton Performance</span><span class="chip you">Your Numbers</span><span class="chip ind">Industry Benchmark</span></div>
+        <div class="sec"><div class="sh"><span class="tag b">REVENUE GROWTH</span><span class="s">$392,310</span></div>
+          <div class="l c">▾ Care Revenue Capture <span class="v">$264,600</span></div>
+          <div style="padding:8px 12px 12px;font-size:12px;line-height:2;color:#3F4752"><span class="chip">90 residents</span> × <span class="chip perf">9%</span> found with a gap each month × <span class="chip ind">6 mo</span> … × <span class="chip you" style="box-shadow:0 0 0 2px #fff,0 0 0 4px #F2A93B">$450</span> more a month × 12</div>
+          <div class="l c">▸ Move-in impact <span class="v">$73,710</span></div></div>
+      </div>
+    </div></div>
+  </div>
+</div>
+
+<!-- ================= 5 ================= -->
+<div class="label"><span class="n">5</span>Rep · seeing what they did
+  <small>Changes show up in the deal's <b>Activity</b> (grouped per visit, so dragging a slider isn't 40 entries) and as one notification per visit. <b>See their numbers</b> opens the proposal with that person's numbers loaded into a read-only panel; a dark bar says whose numbers you're looking at and lets you switch person or go back to yours.</small>
+</div>
+<div class="frame">
+  <div class="act">
+    <div class="feed">
+      <div class="h">Activity · ABC Senior Living</div>
+      <div class="ev"><span class="av">DL</span><div class="t"><b>Dana Lee</b> changed 3 numbers in Your numbers <small>Today 10:42 · 9 min on Annual Return</small>
+        <div class="d"><span>Care level uplift <s>$600</s> → $450</span><span>Move-in uplift <s>8%</s> → 5%</span><span>Hourly wage <s>$22</s> → $20</span></div>
+        <div class="d"><span class="pill v">4.4× with their numbers · was 5.6×</span></div>
+        <div style="margin-top:8px"><button class="btn sm" type="button">See Dana's numbers →</button></div></div></div>
+      <div class="ev"><span class="av" style="background:#E3F4EA;color:#22764A">MS</span><div class="t"><b>Maria Santos</b> opened Your numbers, changed nothing <small>Yesterday 4:15 PM</small></div></div>
+      <div class="ev"><span class="av">DL</span><div class="t"><b>Dana Lee</b> viewed Teton overview deck <small>Yesterday 9:02 AM · 6 min</small></div></div>
+    </div>
+    <div>
+      <div class="ribbon"><span>👁 Viewing <b>Dana Lee's</b> numbers · read only</span><span class="sp"></span><select aria-label="Whose numbers"><option>Dana Lee</option><option>Maria Santos</option><option>Teton's Target case</option></select><button class="btn sm" type="button" style="height:26px">Done</button></div>
+      <div class="panel" style="width:100%;border:1px solid #E9E7E2;border-radius:14px">
+        <div class="tot"><div><small>Annual return</small><b>$502,110</b></div><div><small>Teton cost</small><b>$114,000</b></div><div><small>Return</small><b style="color:#4B32B8">4.4×</b><span class="o">Target 5.6×</span></div></div>
+        <div class="sec"><div class="sh"><span class="tag b">REVENUE GROWTH</span><span class="s">$392,310</span></div>
+          <div class="l c">▸ Care Revenue Capture <span class="v"><s>$352,800</s> $264,600</span></div><div class="l c">▸ Move-in impact <span class="v"><s>$117,936</s> $73,710</span></div></div>
+        <p style="font-size:12px;color:var(--gray);margin:12px 0 0;line-height:1.5">Disagree with a number? Leave Dana a comment on it, or bring it to your next call.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><span class="n">?</span>Questions
+  <small>1. Changes are saved per person (Dana and Maria each have their own). Would you rather have one shared set per deal room, so colleagues see each other's numbers?<br>
+  2. Should the deal room card be on by default, or only the button on the Proposal tab?</small>
+</div>
+
+<script>
+document.addEventListener('click', e => {
+  const s = e.target.closest('.sw'); if (s) s.setAttribute('aria-checked', s.getAttribute('aria-checked') !== 'true');
+  const c = e.target.closest('[data-cx]'); if (c) { document.getElementById(c.dataset.cx).classList.toggle('open'); c.classList.toggle('open'); }
+});
+</script>
+</body>
+</html>

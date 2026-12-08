@@ -5,6 +5,7 @@ import { floorPlanInfo, roomForLink } from '@/lib/data/dealRooms';
 import { prospectFor } from '@/lib/resources/server';
 import { prospectAccess } from '@/lib/data/agreementDocs';
 import { roomDocsFor } from '@/lib/data/roomDocs';
+import { calcForLink } from '@/lib/data/roiCalc';
 
 /** The Resources tab for the prospect: Your Team, the visible cards, and the floor plans they show. */
 export async function GET(_req: Request, { params }: { params: { token: string } }) {
@@ -14,7 +15,7 @@ export async function GET(_req: Request, { params }: { params: { token: string }
     if (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showResources) return NextResponse.json({ room: null });
     // Documents: only those in the link's version, and only for people who may see its figures.
     const rd = await roomDocsFor(db, l, who);
-    const room = await roomForLink(db, l, new Set(rd.docs.keys()));
+    const room = await roomForLink(db, l, new Set(rd.docs.keys()), { calc: !!(await calcForLink(db, l, who)) });
     if (!room) return NextResponse.json({ room: null });
     const docs = Object.fromEntries(room.resources.filter((r) => r.kind === 'document' && r.pageId).map((r) => [r.id, rd.docs.get(r.pageId!)!]));
     const used = new Set(room.resources.filter((r) => r.kind === 'floorplan').map((r) => r.planId));

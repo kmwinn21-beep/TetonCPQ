@@ -1,0 +1,394 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prospect ROI assumptions (mock v2)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#ECE8DF; --paper:#FAF8F4; --violet:#6C4FE0; --red:#D9483B;
+    --perf:#6C4FE0; --perf-bg:#F0ECFF; --perf-bd:#D5CAFA;   /* Teton performance */
+    --you:#2563B8; --you-bg:#E8F1FD; --you-bd:#BCD5F5;      /* your communities */
+    --ind:#5E6672; --ind-bg:#EFEFED; --ind-bd:#D9D9D5; }    /* industry figures */
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .label { max-width:1440px; margin:30px auto 10px; padding:0 16px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span.n { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.55; max-width:1150px; }
+  .frame { max-width:1440px; margin:0 auto 40px; background:#F3F3F1; position:relative; overflow:hidden; border-radius:10px; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); margin:0; }
+  .red-eyebrow { color:var(--red); }
+  .note { background:#FFF8D6; border:1px solid #E9D27A; color:#5C4A00; border-radius:10px; padding:8px 10px; font-size:12px; line-height:1.45; }
+
+  .room-top { display:flex; align-items:center; gap:14px; padding:12px 22px; background:#fff; border-bottom:1px solid #E9E7E2; }
+  .room-top .logo { font-weight:800; font-size:15px; }
+  .room-top .sp { flex:1; }
+  .btn { height:36px; padding:0 14px; border-radius:9px; border:1px solid #D2D6DC; background:#fff; font:inherit; font-size:13.5px; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:7px; white-space:nowrap; cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
+  .btn:hover { background:#F7F6F3; }
+  .btn.on { background:#F0ECFF; border-color:#C9BCF7; color:#4B32B8; }
+  .btn.sm { height:28px; padding:0 9px; font-size:12px; }
+  .btn.link { border:0; background:none; color:#2563B8; padding:0; height:auto; font-weight:600; font-size:12px; }
+
+  .stage { display:flex; position:relative; }
+  .canvas { flex:1; min-width:0; padding:22px 22px 40px; display:flex; justify-content:center; }
+  .page { width:760px; max-width:100%; background:var(--paper); border:1px solid #EEE9DF; border-radius:4px; padding:34px 40px 40px; box-shadow:0 2px 14px rgba(0,0,0,.05); }
+  .page h2 { font-size:30px; letter-spacing:-.6px; margin:8px 0 8px; }
+  .lede { color:#3F4752; font-size:13.5px; line-height:1.6; margin:0 0 14px; }
+
+  /* chips */
+  .chip { display:inline-flex; align-items:baseline; gap:4px; border:1px solid; border-radius:7px; padding:1px 7px; font-weight:700; font-size:12px; cursor:pointer; white-space:nowrap; font-variant-numeric:tabular-nums; transition:box-shadow .2s, background .2s, transform .15s; font-family:inherit; line-height:1.6; }
+  .chip:hover { box-shadow:0 0 0 3px rgba(108,79,224,.12); }
+  .chip.perf { color:var(--perf); background:var(--perf-bg); border-color:var(--perf-bd); }
+  .chip.you { color:var(--you); background:var(--you-bg); border-color:var(--you-bd); }
+  .chip.ind { color:var(--ind); background:var(--ind-bg); border-color:var(--ind-bd); }
+  .chip.calc { color:var(--ink); background:#fff; border-color:#E2DED6; cursor:default; font-weight:600; }
+  .chip.calc:hover { box-shadow:none; }
+  .chip.changed { box-shadow:0 0 0 2px #fff, 0 0 0 4px #F2A93B; }
+  .chip .w { font-weight:500; font-size:11px; opacity:.8; }
+  .legend { display:flex; flex-wrap:wrap; gap:12px; align-items:center; font-size:11.5px; color:var(--gray); margin:0 0 14px; }
+  .legend .chip { cursor:default; }
+
+  /* return lines */
+  .cards2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .rc { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .rc .tag { display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:1.3px; border-radius:99px; padding:3px 8px; }
+  .tag.g { background:#E3F4EA; color:#22764A; } .tag.b { background:#E1ECFB; color:#2F64B5; }
+  .big { font-size:26px; font-weight:700; letter-spacing:-.5px; margin:8px 0 2px; font-variant-numeric:tabular-nums; }
+  .was { font-size:11.5px; color:var(--muted); text-decoration:line-through; margin-left:6px; font-weight:500; letter-spacing:0; }
+  .line { border-top:1px solid #EFECE6; }
+  .lh { display:flex; align-items:center; gap:6px; padding:8px 0; font-size:12px; cursor:pointer; user-select:none; }
+  .lh .n { flex:1; }
+  .lh .v { font-variant-numeric:tabular-nums; font-weight:600; }
+  .lh .chev { color:var(--muted); transition:transform .3s; font-size:10px; width:12px; }
+  .line.open .chev { transform:rotate(90deg); }
+  .line.changed .v { color:#B26A00; }
+  .how { display:grid; grid-template-rows:0fr; opacity:0; transition:grid-template-rows .3s ease, opacity .3s ease; }
+  .line.open .how { grid-template-rows:1fr; opacity:1; }
+  .how > div { overflow:hidden; }
+  .eq { background:#FBFAF7; border:1px solid #EFECE6; border-radius:9px; padding:9px 10px; margin:0 0 9px; font-size:12px; line-height:2.1; color:#3F4752; }
+  .eq .res { font-weight:800; color:var(--ink); }
+
+  .bar { margin:18px 0 4px; position:relative; height:12px; border-radius:99px; background:#E9E6DF; }
+  .bar .s { position:absolute; left:0; top:0; bottom:0; background:#2E9E62; border-radius:99px 0 0 99px; transition:width .35s; }
+  .bar .r { position:absolute; top:0; bottom:0; background:#7FA8E8; border-radius:0 99px 99px 0; transition:left .35s, width .35s; }
+  .bar .cost { position:absolute; top:-6px; width:2px; height:24px; background:var(--ink); transition:left .35s; }
+  .bar .ghost { position:absolute; top:-4px; height:20px; border-left:2px dashed #E0A24A; transition:left .35s, opacity .25s; }
+  .barlab { display:flex; justify-content:space-between; font-size:11px; color:var(--gray); margin-top:8px; font-variant-numeric:tabular-nums; }
+  .yours { display:flex; align-items:center; gap:10px; border:1px solid #F2D29B; background:#FFF8EC; color:#7A4A00; border-radius:10px; font-size:12.5px; overflow:hidden; max-height:0; opacity:0; padding:0 12px; margin:0; transition:max-height .3s, opacity .3s, padding .3s, margin .3s; }
+  .yours.show { max-height:60px; opacity:1; padding:8px 12px; margin:0 0 14px; }
+  .yours .sp { flex:1; }
+
+  /* popover */
+  .pop { position:fixed; z-index:30; width:300px; background:#fff; border:1px solid #E2DED6; border-radius:12px; box-shadow:0 14px 36px rgba(21,24,29,.18); padding:12px 14px; opacity:0; transform:translateY(-4px); pointer-events:none; transition:opacity .18s, transform .18s; }
+  .pop.show { opacity:1; transform:none; pointer-events:auto; }
+  .pop .k { font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; }
+  .pop h5 { margin:3px 0 4px; font-size:13.5px; }
+  .pop p { margin:0 0 8px; color:var(--gray); font-size:11.5px; line-height:1.5; }
+  .ctl { display:flex; align-items:center; gap:10px; }
+  .ctl .sl { flex:1; position:relative; }
+  .ctl input[type=range] { width:100%; margin:0; accent-color:var(--violet); }
+  .tick { position:absolute; top:-3px; width:2px; height:8px; background:#8A919C; pointer-events:none; }
+  .num { width:92px; height:30px; border:1px solid #D7DADF; border-radius:7px; padding:0 8px; font:inherit; font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums; }
+  .num:focus { outline:2px solid #B9A9F5; border-color:transparent; }
+  .hint { display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:5px; gap:8px; }
+  .rs { border:0; background:none; color:#4B32B8; font:inherit; font-size:11px; font-weight:600; cursor:pointer; padding:0; }
+
+  /* side panel */
+  .panel { width:400px; flex:none; background:#fff; border-left:1px solid #E9E7E2; padding:18px 18px 26px; }
+  .ph h3 { margin:0; font-size:16px; }
+  .ph p { margin:4px 0 0; color:var(--gray); font-size:12px; line-height:1.5; }
+  .tot { border:1px solid #EEECE7; border-radius:12px; padding:12px; margin-top:14px; display:grid; grid-template-columns:1.2fr 1fr .9fr; gap:8px; }
+  .tot small { display:block; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+  .tot b { font-size:16px; font-variant-numeric:tabular-nums; }
+  .tot .o { display:block; color:var(--muted); font-size:11px; }
+  .sec { margin-top:16px; border:1px solid #EEECE7; border-radius:12px; overflow:hidden; }
+  .sh { display:flex; align-items:center; gap:8px; padding:11px 12px; cursor:pointer; user-select:none; }
+  .sh .sw8 { width:10px; height:10px; border-radius:3px; flex:none; }
+  .sh b { font-size:13px; }
+  .sh .s { color:var(--muted); font-size:11.5px; margin-left:auto; text-align:right; }
+  .sh .chev { color:var(--muted); font-size:10px; transition:transform .3s; }
+  .sec.open > .sh .chev { transform:rotate(90deg); }
+  .sb { display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease; }
+  .sec.open > .sb { grid-template-rows:1fr; }
+  .sb > div { overflow:hidden; }
+  .sb .in { padding:0 12px 12px; }
+  .field { padding:9px 0; border-top:1px solid #F2F0EB; }
+  .field .t { display:flex; align-items:baseline; gap:6px; font-size:12.5px; font-weight:600; margin-bottom:6px; }
+  .field .t .src { margin-left:auto; color:var(--muted); font-size:10.5px; font-weight:500; }
+  .field.changed .t::before { content:''; width:6px; height:6px; border-radius:50%; background:#F2A93B; flex:none; align-self:center; }
+  .seg { display:flex; background:#EFEDE8; border-radius:9px; padding:3px; position:relative; margin:4px 0 6px; }
+  .seg button { position:relative; z-index:1; flex:1; border:0; background:none; font:inherit; font-size:12px; font-weight:600; padding:7px 4px; border-radius:7px; color:var(--gray); cursor:pointer; transition:color .2s; }
+  .seg button.on { color:var(--ink); }
+  .seg .pill { position:absolute; top:3px; bottom:3px; background:#fff; border-radius:7px; box-shadow:0 1px 3px rgba(0,0,0,.1); transition:left .25s, width .25s; }
+  .seg button small { display:block; font-weight:500; font-size:10px; color:var(--muted); }
+  .more { width:100%; margin-top:6px; }
+
+  /* explainer */
+  .ex { padding:22px; display:grid; grid-template-columns:1fr; gap:14px; }
+  .ex table { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:12px; }
+  .ex th { text-align:left; font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); padding:12px 12px 8px; font-weight:800; }
+  .ex td { padding:10px 12px; border-top:1px solid #F0EDE7; vertical-align:top; line-height:1.9; }
+  .ex td:first-child { font-weight:700; white-space:nowrap; }
+
+  /* rep */
+  .rep { display:grid; grid-template-columns:1fr 1fr; gap:18px; padding:22px; }
+  .dlg { background:#fff; border-radius:14px; border:1px solid #E6E3DC; padding:18px; }
+  .dlg h4 { margin:0 0 4px; font-size:15px; }
+  .rl { display:grid; grid-template-columns:1fr 220px; gap:10px; align-items:center; padding:10px 0; border-top:1px solid #F0EDE7; }
+  .rl small { display:block; color:var(--muted); font-size:11px; }
+  .mini { display:flex; background:#EFEDE8; border-radius:8px; padding:2px; }
+  .mini span { flex:1; text-align:center; font-size:11px; font-weight:600; padding:5px 4px; border-radius:6px; color:var(--gray); }
+  .mini span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.1); }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; } }
+  @media (max-width: 960px) {
+    .stage { flex-direction:column; } .panel { width:100%; border-left:0; border-top:1px solid #E9E7E2; }
+    .cards2, .rep { grid-template-columns:1fr; } .page { padding:22px 16px; }
+    .ex table { display:block; overflow-x:auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="label"><span class="n">A</span>Prospect · every line shows how it's worked out, and every number in it can be changed
+  <small>Each ROI line opens (▸) to show its working, in plain words, using the real calculation. Every number is a chip, coloured by <b>who it comes from</b>.<br>
+  <b>Violet: how well Teton performs</b>, Teton's claim. <b>Blue: your communities</b>, facts the prospect knows better than we do. <b>Grey: industry figures</b>, benchmarks we bring.<br>
+  Click a chip to change it right there. Nothing has to be entered; everything starts at what Teton assumed.<br>
+  The panel on the right holds the same inputs, grouped by colour, for people who'd rather see them all in one place. <b>It's live: click any chip.</b></small>
+</div>
+<div class="frame">
+  <div class="room-top"><span class="logo">◉ Teton</span><span style="color:var(--gray)">Proposal · Senior Living Operator</span><span class="sp"></span><button class="btn on" type="button">⇅ Your numbers</button><button class="btn" type="button">💬 Comment</button></div>
+  <div class="stage">
+    <div class="canvas">
+      <div class="page">
+        <p class="eyebrow red-eyebrow">Measuring success</p>
+        <h2>Annual Return on Teton Analysis</h2>
+        <p class="lede">Your investment in Teton needs to produce results. Based on outcomes from other operators, this is the annual impact we believe Teton will have across your community.</p>
+        <div class="legend"><span class="chip perf">50%</span>How well Teton performs <span class="chip you">$5,000</span>Your communities <span class="chip ind">$4,200</span>Industry figure</div>
+        <div class="yours" data-yours><b>Your numbers</b><span data-nchg></span><span>· Teton's estimate was <b data-ourx></b></span><span class="sp"></span><button class="btn link" type="button" data-resetall>Reset all</button></div>
+        <div class="cards2">
+          <div class="rc"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big"><span data-grp="s"></span><span class="was" data-was="s"></span></div><div data-lines="s"></div></div>
+          <div class="rc"><span class="tag b">2 · REVENUE GROWTH</span><div class="big"><span data-grp="r"></span><span class="was" data-was="r"></span></div><div data-lines="r"></div></div>
+        </div>
+        <div class="bar" data-bar><div class="s"></div><div class="r"></div><div class="ghost"></div><div class="cost"></div></div>
+        <div class="barlab"><span>$0</span><span data-costlab></span><span data-totlab></span></div>
+        <div style="display:flex;align-items:baseline;gap:8px;margin-top:12px"><b data-x style="font-size:22px;color:#4B32B8"></b><span style="color:var(--gray)">return on what Teton costs each year</span></div>
+      </div>
+    </div>
+    <aside class="panel" aria-label="Your numbers">
+      <div class="ph"><h3>Your numbers</h3><p>Everything starts at what Teton assumed. Change only what you know is different; the page updates as you go. This doesn't change your proposal.</p></div>
+      <div class="tot"><div><small>Annual return</small><b data-tot></b></div><div><small>Teton cost</small><b data-cost></b></div><div><small>Return</small><b data-x style="color:#4B32B8"></b><span class="o">Teton est. <span data-ourx></span></span></div></div>
+
+      <div class="sec open" data-sec>
+        <div class="sh"><span class="sw8" style="background:var(--perf)"></span><b>How well Teton performs</b><span class="s" data-perfsum></span><span class="chev">▶</span></div>
+        <div class="sb"><div><div class="in">
+          <div style="color:var(--gray);font-size:11.5px;line-height:1.5;margin-bottom:4px">Pick a case; each sets all five results at once. Results from other operators range from Under performing to Stretch.</div>
+          <div class="seg" data-case><span class="pill"></span>
+            <button type="button" data-c="under">Under<small>2.6×</small></button><button type="button" data-c="base">Base<small></small></button><button type="button" data-c="target" class="on">Target<small></small></button><button type="button" data-c="stretch">Stretch<small></small></button>
+          </div>
+          <div class="sec" data-sec style="margin-top:8px"><div class="sh" style="padding:8px 10px"><b style="font-size:12px">Fine-tune the five results</b><span class="s">optional</span><span class="chev">▶</span></div>
+            <div class="sb"><div><div class="in" data-fields="perf"></div></div></div></div>
+        </div></div></div>
+      </div>
+
+      <div class="sec open" data-sec>
+        <div class="sh"><span class="sw8" style="background:var(--you)"></span><b>About your communities</b><span class="s">you know these best</span><span class="chev">▶</span></div>
+        <div class="sb"><div><div class="in"><div data-fields="you-key"></div>
+          <div class="sec" data-sec style="margin-top:6px"><div class="sh" style="padding:8px 10px"><b style="font-size:12px">More about your communities</b><span class="s" data-morecount></span><span class="chev">▶</span></div>
+            <div class="sb"><div><div class="in" data-fields="you-more"></div></div></div></div>
+        </div></div></div>
+      </div>
+
+      <div class="sec" data-sec>
+        <div class="sh"><span class="sw8" style="background:var(--ind)"></span><b>Industry figures</b><span class="s">benchmarks Teton uses</span><span class="chev">▶</span></div>
+        <div class="sb"><div><div class="in" data-fields="ind"></div></div></div>
+      </div>
+      <p style="color:var(--gray);font-size:11.5px;line-height:1.5;margin-top:14px">Kevin can see what you change, so he can go through it with you.</p>
+    </aside>
+  </div>
+</div>
+
+<div class="label"><span class="n">B</span>How the Teton improvement metrics drive each line (reference: this is the engine's math, shown with this deal's Target case)
+  <small>The improvement metrics (violet) are the only numbers that describe Teton. Everything else describes the community or the industry. Each metric multiplies into exactly one line, except fall reduction, which feeds two. The case you pick (Stretch / Target / Base / Under performing) just swaps the five violet numbers; the community numbers stay put. That's why the "What happens if…" table can show four columns from one set of inputs.</small>
+</div>
+<div class="frame"><div class="ex"><table data-ex></table></div></div>
+
+<div class="label"><span class="n">C</span>Rep · what the prospect may change
+  <small>Set in the Share dialog under <b>Let them adjust the ROI</b>, per colour group. Default: they can pick a case and change their community facts; the five Teton results and the industry figures are shown but not editable, so Teton's claims stay Teton's. Any input can still be hidden from them altogether (e.g. a margin you'd rather not show).</small>
+</div>
+<div class="frame"><div class="rep">
+  <div class="dlg"><h4>Let them adjust the ROI</h4><div style="color:var(--gray);font-size:12px;margin-bottom:8px">What the prospect can change on the shared link</div>
+    <div class="rl"><span><b style="color:var(--perf)">How well Teton performs</b><small>Fall reduction, care-level gaps found, move-in uplift, staffing, tech replacement</small></span><div class="mini"><span>Show only</span><span class="on">Pick a case</span><span>Fine-tune</span></div></div>
+    <div class="rl"><span><b style="color:var(--you)">Your communities</b><small>Occupancy, rent, care revenue, falls, night staffing, move-ins…</small></span><div class="mini"><span>Show only</span><span class="on">Can change</span></div></div>
+    <div class="rl"><span><b style="color:var(--ind)">Industry figures</b><small>Hospitalization cost, % of falls hospitalized, LOS gained, months to notice a change</small></span><div class="mini"><span class="on">Show only</span><span>Can change</span></div></div>
+    <div class="rl"><span><b>Hide from the prospect</b><small>Not shown in the working at all</small></span><span style="font-size:12px;color:var(--gray)">None hidden · <a href="#" style="color:#2563B8">Choose…</a></span></div>
+  </div>
+  <div class="dlg"><h4>What the prospect sees when a chip is "Show only"</h4>
+    <div style="margin-top:10px;font-size:12px;line-height:2.1;color:#3F4752">Fall reduction <span class="chip perf" style="cursor:default">50% <span class="w">🔒</span></span></div>
+    <div class="note" style="margin-top:10px">The chip still explains itself on click ("Teton's Target result, from 40+ operators"), with no field, so the working stays transparent even where it isn't editable.</div>
+  </div>
+</div></div>
+
+<div class="pop" id="pop" role="dialog" aria-label="Change this number"></div>
+
+<script>
+// Inputs from the demo deal (Assumptions tab). kind: perf | you | ind.
+const I = {
+  units:        { k:'you', key:true, label:'Units', q:'Units across the communities in this proposal', v:100, min:10, max:500, step:5, fmt:'n', src:'from the deal' },
+  occ:          { k:'you', key:true, label:'Occupancy', q:'Share of units occupied today', v:.90, min:.5, max:1, step:.01, fmt:'%', src:'from the deal' },
+  rent:         { k:'you', key:true, label:'Avg rent / resident / mo', q:'Average monthly rent', v:5000, min:2000, max:12000, step:100, fmt:'$', src:'market data' },
+  locUplift:    { k:'you', key:true, label:'Extra care revenue per level step / mo', q:'What a resident pays more per month when moved up one care level', v:600, min:100, max:2000, step:50, fmt:'$', src:'Teton assumed' },
+  wage:         { k:'you', key:true, label:'Night staff hourly wage', q:'Hourly wage of night caregivers', v:22, min:12, max:45, step:.5, fmt:'$', src:'market data' },
+  ratio:        { k:'you', label:'Residents per night staff', q:'Residents each night caregiver covers today', v:9, min:4, max:20, step:1, fmt:'n', src:'Teton assumed' },
+  shift:        { k:'you', label:'Night shift hours', q:'Hours in a night shift', v:12, min:6, max:12, step:1, fmt:'h', src:'Teton assumed' },
+  falls:        { k:'you', label:'Falls per resident per year', q:'How often residents fall today', v:1, min:.2, max:3, step:.1, fmt:'n', src:'industry average' },
+  moveRate:     { k:'you', label:'Move-ins per month (% of occupied)', q:'Move-ins each month as a share of occupied units', v:.035, min:.005, max:.08, step:.005, fmt:'%1', src:'Teton assumed' },
+  revRes:       { k:'you', label:'Avg revenue / resident / mo', q:'Rent plus care revenue for a new resident', v:6500, min:2000, max:15000, step:100, fmt:'$', src:'rent + care' },
+  techSpend:    { k:'you', label:'Supportive tech spend / resident / yr', q:'What you spend today on systems Teton can replace', v:600, min:0, max:2000, step:25, fmt:'$', src:'Teton assumed' },
+  hospPct:      { k:'ind', label:'% of falls → hospitalization', q:'Falls that end in a hospital stay', v:.08, min:0, max:.3, step:.01, fmt:'%', src:'industry' },
+  hospCost:     { k:'ind', label:'Cost per hospitalization', q:'What a fall-related hospitalization costs the community', v:4200, min:1000, max:15000, step:100, fmt:'$', src:'industry' },
+  dischPct:     { k:'ind', label:'% of falls → discharge', q:'Falls that lead to a resident moving out', v:.08, min:0, max:.3, step:.01, fmt:'%', src:'industry' },
+  los:          { k:'ind', label:'Length of stay kept', q:'Months a resident stays longer when a discharge is avoided', v:3, min:0, max:12, step:.5, fmt:'mo', src:'industry' },
+  coc:          { k:'ind', label:'Months until a change of condition is noticed', q:'Without Teton, how long a care-level gap goes unnoticed', v:6, min:1, max:12, step:1, fmt:'mo', src:'industry' },
+  yr1:          { k:'ind', label:'Yr-1 revenue months per move-in', q:'Months of revenue a new move-in brings in year one', v:6, min:1, max:12, step:1, fmt:'mo', src:'industry' },
+  fallRed:      { k:'perf', label:'Fall reduction', q:'Share of falls Teton prevents', v:.50, min:0, max:.9, step:.01, fmt:'%', src:'Teton result' },
+  locPct:       { k:'perf', label:'Care-level gaps found / mo', q:'Share of occupied residents Teton flags each month as needing a different care level', v:.09, min:0, max:.2, step:.005, fmt:'%1', src:'Teton result' },
+  moveUp:       { k:'perf', label:'Move-in uplift', q:'Extra move-ins Teton brings, as a share of today\'s move-ins', v:.08, min:0, max:.3, step:.01, fmt:'%', src:'Teton result' },
+  staff:        { k:'perf', label:'Staffing alignment', q:'Night staffing cost saved', v:.09, min:0, max:.2, step:.01, fmt:'%', src:'Teton result' },
+  tech:         { k:'perf', label:'Tech replacement', q:'Share of today\'s supportive tech spend Teton replaces', v:.10, min:0, max:1, step:.05, fmt:'%', src:'Teton result' },
+};
+const CASES = { stretch:{fallRed:.70,locPct:.12,moveUp:.15,staff:.12,tech:.50}, target:{fallRed:.50,locPct:.09,moveUp:.08,staff:.09,tech:.10}, base:{fallRed:.42,locPct:.075,moveUp:.06,staff:.06,tech:.05}, under:{fallRed:.34,locPct:.05,moveUp:.03,staff:0,tech:0} };
+const COST = 114000; // demo: $95 / unit / mo × 100 units × 12
+const base = Object.fromEntries(Object.entries(I).map(([k, x]) => [k, x.v]));
+const v = { ...base };
+let curCase = 'target';
+const $$ = s => [...document.querySelectorAll(s)];
+const rnd = n => Math.round(n);
+const money = n => '$' + rnd(n).toLocaleString('en-US');
+const fmt = (k, x = v[k]) => { const f = I[k].fmt; return f === '$' ? money(x) : f === '%' ? Math.round(x * 100) + '%' : f === '%1' ? (Math.round(x * 1000) / 10) + '%' : f === 'mo' ? x + ' mo' : f === 'h' ? x + ' hrs' : String(+x.toFixed(2)); };
+
+// The engine (lib/model/annual.ts), one community.
+function calc(s) {
+  const occ = rnd(s.units * s.occ), fallsAvoided = occ * s.falls * s.fallRed;
+  const hosp = fallsAvoided * s.hospPct, disch = fallsAvoided * s.dischPct;
+  const realigned = rnd(occ * s.locPct * s.coc);
+  const nightBase = (s.units / s.ratio) * s.wage * s.shift * 365;
+  const incMove = Math.min(occ * s.moveRate * s.moveUp * 12, s.units - occ);
+  const L = {
+    fall: rnd(hosp) * s.hospCost, los: disch * s.los * s.rent, care: realigned * s.locUplift * 12,
+    staff: nightBase * s.staff, move: incMove * s.revRes * s.yr1, tech: occ * s.techSpend * s.tech,
+  };
+  return { occ, fallsAvoided, hosp, disch, realigned, nightBase, incMove, L, tot: Object.values(L).reduce((a, b) => a + b, 0) };
+}
+const LINES = [
+  { id:'staff', g:'s', name:'Staffing Alignment' }, { id:'fall', g:'s', name:'Fall cost avoidance' }, { id:'tech', g:'s', name:'Tech replacement' },
+  { id:'care', g:'r', name:'Care Revenue Capture' }, { id:'move', g:'r', name:'Move-in impact' }, { id:'los', g:'r', name:'Increased Length of Stay' },
+];
+const C = k => `<button type="button" class="chip ${I[k].k}${v[k] !== base[k] ? ' changed' : ''}" data-chip="${k}" title="${I[k].label}">${fmt(k)}</button>`;
+const K = t => `<span class="chip calc">${t}</span>`;
+function working(id, c) {
+  const n1 = x => (Math.round(x * 10) / 10).toLocaleString();
+  switch (id) {
+    case 'staff': return `${C('units')} units ÷ ${C('ratio')} residents per night staff × ${C('wage')}/hr × ${C('shift')} × 365 nights = ${K(money(c.nightBase))} night staffing a year<br>× ${C('staff')} staffing alignment = <span class="res">${money(c.L.staff)}</span>`;
+    case 'fall': return `${C('units')} units × ${C('occ')} occupied = ${K(c.occ + ' residents')} × ${C('falls')} falls a year × ${C('fallRed')} prevented = ${K(n1(c.fallsAvoided) + ' falls avoided')}<br>× ${C('hospPct')} would go to hospital = ${K(rnd(c.hosp) + ' stays')} × ${C('hospCost')} = <span class="res">${money(c.L.fall)}</span>`;
+    case 'tech': return `${K(c.occ + ' residents')} × ${C('techSpend')} supportive tech a year × ${C('tech')} replaced by Teton = <span class="res">${money(c.L.tech)}</span>`;
+    case 'care': return `${K(c.occ + ' residents')} × ${C('locPct')} found with a care-level gap each month × ${C('coc')} until it'd be noticed otherwise = ${K(c.realigned + ' residents moved up a level')}<br>× ${C('locUplift')} more a month × 12 = <span class="res">${money(c.L.care)}</span>`;
+    case 'move': return `${K(c.occ + ' residents')} × ${C('moveRate')} move-ins a month × ${C('moveUp')} more with Teton × 12 = ${K(n1(c.incMove) + ' extra move-ins')} <span style="color:var(--muted)">(at most your empty units)</span><br>× ${C('revRes')} a month × ${C('yr1')} of year-one revenue = <span class="res">${money(c.L.move)}</span>`;
+    case 'los': return `${K(n1(c.fallsAvoided) + ' falls avoided')} × ${C('dischPct')} would have led to a move-out = ${K(n1(c.disch) + ' residents kept')}<br>× ${C('los')} longer stay × ${C('rent')} rent = <span class="res">${money(c.L.los)}</span>`;
+  }
+}
+const open = new Set(['care']);
+function render() {
+  const c = calc(v), c0 = calc(base);
+  for (const g of ['s', 'r']) {
+    const gs = LINES.filter(l => l.g === g);
+    const now = gs.reduce((a, l) => a + c.L[l.id], 0), was = gs.reduce((a, l) => a + c0.L[l.id], 0);
+    document.querySelector(`[data-grp="${g}"]`).textContent = money(now);
+    document.querySelector(`[data-was="${g}"]`).textContent = rnd(now) !== rnd(was) ? money(was) : '';
+    document.querySelector(`[data-lines="${g}"]`).innerHTML = gs.map(l => `<div class="line${open.has(l.id) ? ' open' : ''}${rnd(c.L[l.id]) !== rnd(c0.L[l.id]) ? ' changed' : ''}" data-line="${l.id}">
+      <div class="lh" data-toggle="${l.id}"><span class="chev">▶</span><span class="n">${l.name}</span><span class="v">${money(c.L[l.id])}</span></div>
+      <div class="how"><div><div class="eq">${working(l.id, c)}</div></div></div></div>`).join('');
+  }
+  const max = Math.max(c.tot, c0.tot, COST) * 1.03;
+  const s = LINES.filter(l => l.g === 's').reduce((a, l) => a + c.L[l.id], 0);
+  const b = document.querySelector('[data-bar]');
+  b.querySelector('.s').style.width = s / max * 100 + '%'; b.querySelector('.r').style.left = s / max * 100 + '%'; b.querySelector('.r').style.width = (c.tot - s) / max * 100 + '%';
+  b.querySelector('.cost').style.left = COST / max * 100 + '%'; const gh = b.querySelector('.ghost'); gh.style.left = c0.tot / max * 100 + '%'; gh.style.opacity = rnd(c.tot) !== rnd(c0.tot) ? 1 : 0;
+  $$('[data-costlab]').forEach(e => e.textContent = '▲ Teton costs ' + money(COST) + ' a year');
+  $$('[data-totlab]').forEach(e => e.textContent = money(c.tot) + ' annual return');
+  $$('[data-tot]').forEach(e => e.textContent = money(c.tot)); $$('[data-cost]').forEach(e => e.textContent = money(COST));
+  $$('[data-x]').forEach(e => e.textContent = (c.tot / COST).toFixed(1) + '×'); $$('[data-ourx]').forEach(e => e.textContent = (c0.tot / COST).toFixed(1) + '×');
+  const changed = Object.keys(I).filter(k => v[k] !== base[k]);
+  $$('[data-yours]').forEach(e => e.classList.toggle('show', changed.length > 0));
+  $$('[data-nchg]').forEach(e => e.textContent = ' · ' + changed.length + (changed.length === 1 ? ' number changed' : ' numbers changed'));
+  $$('[data-field]').forEach(e => { const k = e.dataset.field; e.classList.toggle('changed', v[k] !== base[k]); e.querySelector('[data-val]').textContent = fmt(k); });
+  $$('[data-r]').forEach(e => { if (+e.value !== v[e.dataset.r]) e.value = v[e.dataset.r]; });
+  $$('[data-n]').forEach(e => { if (document.activeElement !== e) e.value = shown(e.dataset.n); });
+  document.querySelector('[data-perfsum]').textContent = curCase ? curCase[0].toUpperCase() + curCase.slice(1) + ' case' : 'Your own';
+  document.querySelectorAll('[data-case] button').forEach(bn => { const cs = bn.dataset.c; const t = calc({ ...v, ...CASES[cs] }).tot; bn.querySelector('small').textContent = (t / COST).toFixed(1) + '×'; bn.classList.toggle('on', cs === curCase); });
+  movePill();
+  explainer(c);
+}
+const isPct = k => I[k].fmt.startsWith('%');
+const shown = k => isPct(k) ? +(v[k] * 100).toFixed(1) : v[k];
+function ctl(k) {
+  const x = I[k], pct = (base[k] - x.min) / (x.max - x.min) * 100;
+  const m = isPct(k) ? 100 : 1;
+  return `<div class="ctl"><div class="sl"><input type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${v[k]}" data-r="${k}" aria-label="${x.label}"><span class="tick" style="left:calc(${pct}% - 1px)"></span></div>
+    <input class="num" type="number" min="${x.min * m}" max="${x.max * m}" step="${+(x.step * m).toFixed(2)}" value="${shown(k)}" data-n="${k}" aria-label="${x.label}${isPct(k) ? ' (%)' : ''}"></div>
+    <div class="hint"><span>Teton assumed ${fmt(k, base[k])}</span><button class="rs" type="button" data-reset="${k}">Reset</button></div>`;
+}
+function fields(filter) { return Object.keys(I).filter(filter).map(k => `<div class="field" data-field="${k}"><div class="t">${I[k].label}<span style="font-weight:500;color:var(--gray)" data-val></span><span class="src">${I[k].src}</span></div>${ctl(k)}</div>`).join(''); }
+document.querySelector('[data-fields="perf"]').innerHTML = fields(k => I[k].k === 'perf');
+document.querySelector('[data-fields="you-key"]').innerHTML = fields(k => I[k].k === 'you' && I[k].key);
+document.querySelector('[data-fields="you-more"]').innerHTML = fields(k => I[k].k === 'you' && !I[k].key);
+document.querySelector('[data-fields="ind"]').innerHTML = fields(k => I[k].k === 'ind');
+document.querySelector('[data-morecount]').textContent = Object.keys(I).filter(k => I[k].k === 'you' && !I[k].key).length + ' more';
+
+function setVal(k, x) {
+  const d = I[k]; v[k] = Math.min(d.max, Math.max(d.min, x));
+  if (d.k === 'perf') curCase = Object.keys(CASES).find(cs => Object.entries(CASES[cs]).every(([kk, vv]) => Math.abs(v[kk] - vv) < 1e-9)) || null;
+  render(); if (pop.dataset.k === k) fillPop(k, true);
+}
+document.addEventListener('input', e => {
+  if (e.target.dataset.r) setVal(e.target.dataset.r, +e.target.value);
+  if (e.target.dataset.n) { const k = e.target.dataset.n; if (e.target.value === '') return; setVal(k, isPct(k) ? +e.target.value / 100 : +e.target.value); }
+});
+const pop = document.getElementById('pop');
+const KIND = { perf:['How well Teton performs', 'var(--perf)'], you:['Your communities', 'var(--you)'], ind:['Industry figure', 'var(--ind)'] };
+function fillPop(k, keep) {
+  const x = I[k];
+  if (keep) { pop.querySelectorAll('[data-r],[data-n]').forEach(e => { if (document.activeElement !== e) e.value = e.dataset.r ? v[k] : shown(k); }); return; }
+  pop.dataset.k = k;
+  pop.innerHTML = `<div class="k" style="color:${KIND[x.k][1]}">${KIND[x.k][0]}</div><h5>${x.label}</h5><p>${x.q}. ${x.k === 'perf' ? 'From Teton results at other operators (' + (curCase || 'your own') + ' case).' : x.k === 'ind' ? 'A benchmark Teton uses; change it if yours is different.' : 'Change it if yours is different.'}</p>${ctl(k)}`;
+}
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-chip]');
+  if (chip) { const k = chip.dataset.chip; if (pop.classList.contains('show') && pop.dataset.k === k) return closePop(); fillPop(k); const r = chip.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 308, r.left - 20)) + 'px'; pop.style.top = (r.bottom + 8) + 'px'; pop.classList.add('show'); return; }
+  if (!e.target.closest('#pop')) closePop();
+  const t = e.target.closest('[data-toggle]'); if (t) { const id = t.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); t.parentElement.classList.toggle('open'); return; }
+  const sh = e.target.closest('.sh'); if (sh) { sh.parentElement.classList.toggle('open'); return; }
+  const rs = e.target.closest('[data-reset]'); if (rs) setVal(rs.dataset.reset, base[rs.dataset.reset]);
+  if (e.target.closest('[data-resetall]')) { Object.assign(v, base); curCase = 'target'; render(); }
+  const cb = e.target.closest('[data-c]'); if (cb) { curCase = cb.dataset.c; Object.assign(v, CASES[curCase]); render(); }
+});
+function closePop() { pop.classList.remove('show'); pop.dataset.k = ''; }
+addEventListener('scroll', closePop, { passive: true });
+addEventListener('keydown', e => e.key === 'Escape' && closePop());
+function movePill() { const seg = document.querySelector('[data-case]'), on = seg.querySelector('button.on'), p = seg.querySelector('.pill'); p.style.opacity = on ? 1 : 0; if (on) { p.style.left = on.offsetLeft + 'px'; p.style.width = on.offsetWidth + 'px'; } }
+function explainer(c) {
+  const rows = [
+    ['Fall reduction', 'fallRed', 'Fall cost avoidance <i>and</i> Increased Length of Stay', `falls avoided = residents × falls/yr × <b style="color:var(--perf)">fall reduction</b>; then × % hospitalized × cost per stay, and × % that would move out × months kept × rent`],
+    ['Care-level gaps found / mo', 'locPct', 'Care Revenue Capture', `residents × <b style="color:var(--perf)">gaps found / mo</b> × months until noticed = residents moved up a level; × extra care revenue × 12`],
+    ['Move-in uplift', 'moveUp', 'Move-in impact', `residents × move-in rate × <b style="color:var(--perf)">uplift</b> × 12 (capped at empty units); × revenue / mo × year-one months`],
+    ['Staffing alignment', 'staff', 'Staffing Alignment', `night staffing cost (units ÷ ratio × wage × hours × 365) × <b style="color:var(--perf)">staffing alignment</b>`],
+    ['Tech replacement', 'tech', 'Tech replacement', `residents × tech spend / yr × <b style="color:var(--perf)">tech replacement</b>`],
+  ];
+  document.querySelector('[data-ex]').innerHTML = `<tr><th>Improvement metric</th><th>Target</th><th>Drives</th><th>How</th><th>Each +1 point adds</th></tr>` + rows.map(([n, k, d, h]) => {
+    const step = .01; const up = calc({ ...v, [k]: v[k] + step }).tot - c.tot;
+    return `<tr><td>${n}</td><td><span class="chip perf" style="cursor:default">${fmt(k)}</span></td><td>${d}</td><td>${h}</td><td style="white-space:nowrap">${money(up)} a year<br><span style="color:var(--muted);font-size:11px">per +1 pt</span></td></tr>`;
+  }).join('');
+}
+render();
+</script>
+</body>
+</html>

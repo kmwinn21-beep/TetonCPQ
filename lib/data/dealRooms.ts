@@ -26,6 +26,8 @@ import {
   normalizeTeam,
   safeUrl,
   sectionFor,
+  CALC_TITLE,
+  DEFAULT_CALC,
   type CardIconChoice,
   type Resource,
   type ResourceKind,
@@ -41,7 +43,7 @@ const json = <T,>(v: unknown, fb: T): T => {
     return fb;
   }
 };
-const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan', 'document'];
+const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan', 'document', 'calculator'];
 
 export async function dealOfQuote(db: Client, quoteId: number) {
   const r = await db.execute({ sql: 'SELECT q.deal_id, d.owner_id, d.customer_name, q.active_version_id FROM quotes q JOIN deals d ON d.id = q.deal_id WHERE q.id = ?', args: [quoteId] });
@@ -101,6 +103,12 @@ export async function saveRoom(db: Client, quoteId: number, patch: Partial<Recor
 
 // ---------------------------------------------------------------- cards
 
+/** The calculator's settings from a patch, over what's there now. */
+function calcSettings(v: unknown, cur: { lockPerf: boolean; notify: boolean }) {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  return { lockPerf: o.lockPerf === undefined ? cur.lockPerf : o.lockPerf === true, notify: o.notify === undefined ? cur.notify : o.notify !== false };
+}
+
 /** A card icon as saved: a known pack icon and tint, or a saved image's key. Anything else means "by type". */
 export function iconChoice(v: unknown): CardIconChoice | null {
   if (!v || typeof v !== 'object') return null;
@@ -111,7 +119,7 @@ export function iconChoice(v: unknown): CardIconChoice | null {
 }
 
 const toResource = (r: Row): Resource => {
-  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean }>(r.meta, {});
+  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean; lockPerf?: boolean; notify?: boolean }>(r.meta, {});
   const kind = String(r.kind) as ResourceKind;
   const url = r.url == null ? null : String(r.url);
   return {
@@ -133,6 +141,7 @@ const toResource = (r: Row): Resource => {
     recommended: meta.recommended === true,
     comments: meta.comments !== false,
     icon: iconChoice(meta.icon),
+    ...(kind === 'calculator' ? { calc: { lockPerf: meta.lockPerf === true, notify: meta.notify !== false } } : {}),
     blocks: normalizeBlocks(json(r.blocks, [])),
     updatedAt: String(r.updated_at),
     libraryItemId: r.library_item_id == null ? null : Number(r.library_item_id),
@@ -164,6 +173,8 @@ export interface ResourceInput {
   recommended?: unknown;
   comments?: unknown;
   icon?: unknown;
+  /** The ROI calculator's settings ({ lockPerf, notify }). */
+  calc?: unknown;
   blocks?: unknown;
 }
 
@@ -204,6 +215,11 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
     const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'document' AND page_id = ? AND deleted_at IS NULL", args: [d.dealId, pageId] });
     if (dup.rows.length) throw httpError('That document is already in the deal room', 400);
     title ||= 'Document';
+  } else if (kind === 'calculator') {
+    // One a room: the prospect's numbers are per person, not per card.
+    const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [d.dealId] });
+    if (dup.rows.length) throw httpError('This deal room already has an ROI calculator', 400);
+    title ||= CALC_TITLE;
   } else if (kind === 'onepager') {
     pageId = line(input.pageId, 40).replace(/[^\w-]/g, '') || null;
     if (!pageId) throw httpError('Pick a one pager', 400);
@@ -212,7 +228,7 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
   const room = await getRoom(db, d.dealId, d.ownerId);
   const want = line(input.sectionId, 40);
   const sectionId = room.sections.some((s) => s.id === want) ? want : kind === 'embed' && isDeckEmbed(embedOf(url)) ? 'docs' : sectionFor(kind);
-  const meta = { roomNumbers: input.roomNumbers !== false, ...(kind === 'document' ? { comments: input.comments !== false } : {}) };
+  const meta = { roomNumbers: input.roomNumbers !== false, ...(kind === 'document' ? { comments: input.comments !== false } : {}), ...(kind === 'calculator' ? calcSettings(input.calc, DEFAULT_CALC) : {}) };
   const r = await db.execute({
     sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by)
           VALUES (?, ?, (SELECT COALESCE(MAX(position), 0) + 1 FROM deal_resources WHERE deal_id = ?), ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id`,
@@ -266,11 +282,12 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
     recommended: input.recommended === undefined ? cur.recommended : input.recommended === true,
     comments: input.comments === undefined ? cur.comments : input.comments !== false,
     icon: input.icon === undefined ? cur.icon : iconChoice(input.icon),
+    ...(cur.kind === 'calculator' ? calcSettings(input.calc, cur.calc ?? DEFAULT_CALC) : {}),
   };
   if (input.icon !== undefined && meta.icon && 'image' in meta.icon && !(await cardImageExists(db, meta.icon.image))) throw httpError('That image wasn’t found', 400);
   await db.execute({
     // Starring a card, or changing its icon, isn't a change to it: it shouldn't look new to the prospect again.
-    sql: `UPDATE deal_resources SET title = ?, description = ?, section_id = ?, hidden = ?, allow_download = ?, url = ?, file_id = ?, page_id = ?, plan_id = ?, meta = ?, blocks = ?${Object.keys(input).every((k) => k === 'recommended' || k === 'icon') ? '' : ", updated_at = datetime('now')"} WHERE id = ?`,
+    sql: `UPDATE deal_resources SET title = ?, description = ?, section_id = ?, hidden = ?, allow_download = ?, url = ?, file_id = ?, page_id = ?, plan_id = ?, meta = ?, blocks = ?${Object.keys(input).every((k) => k === 'recommended' || k === 'icon' || k === 'calc') ? '' : ", updated_at = datetime('now')"} WHERE id = ?`,
     args: [
       input.title === undefined ? cur.title : line(input.title, 160) || cur.title,
       input.description === undefined ? cur.description : line(input.description, 240) || null,
@@ -399,16 +416,17 @@ export interface ProspectRoom {
 }
 /**
  * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
- * link's version that this person may see); without it, none do.
+ * link's version that this person may see); without it, none do. The ROI calculator shows only with `opts.calc` (the
+ * person may see the link's proposal figures, and they have a return to work with).
  */
-export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null): Promise<ProspectRoom | null> {
+export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null, opts: { calc?: boolean } = {}): Promise<ProspectRoom | null> {
   const room = await getRoom(db, l.dealId, l.ownerId);
   if (!room.enabled) return null;
   const profiles = await listProfiles(db, [...new Set([room.contactUserId, ...room.team.map((t) => t.userId)].filter((n): n is number => n != null))]);
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
   // (Which library item a card came from is Teton's business.)
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId)))).map(({ libraryItemId: _lib, ...x }) => x);
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId))) && (x.kind !== 'calculator' || !!opts.calc)).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),

@@ -4,7 +4,7 @@
  */
 import { resolveEmbed, type Embed } from './embed';
 
-export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document';
+export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document' | 'calculator';
 export interface Section {
   id: string;
   name: string;
@@ -77,11 +77,22 @@ export interface Resource {
   comments: boolean;
   /** The card's icon: one from the pack (with a tile tint), a saved image, or null to choose by type. */
   icon: CardIconChoice | null;
+  /** The ROI calculator: whether the prospect can change Teton's performance numbers, and whether to tell the owner. */
+  calc?: CalcSettings;
   blocks: Block[];
   updatedAt: string;
   /** The content library item it came from or was saved to (Teton's side only). */
   libraryItemId?: number | null;
 }
+
+export interface CalcSettings {
+  /** Teton's performance numbers are fixed (the prospect sees them locked). */
+  lockPerf: boolean;
+  /** Tell the deal's owner when someone changes numbers (once a visit). */
+  notify: boolean;
+}
+export const DEFAULT_CALC: CalcSettings = { lockPerf: false, notify: true };
+export const CALC_TITLE = 'Your numbers';
 
 export const DEFAULT_TAB = 'Resources';
 export const DEFAULT_HEADING = '{customer}’s Teton Team';

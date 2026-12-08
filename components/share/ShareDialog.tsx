@@ -30,7 +30,9 @@ import { openPanel } from '@/components/quote/panelNav';
 const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
 /** Deal room only: the link's own opening line starts blank (the "Your deal room is ready" template's is used). */
 const ROOM_INTRO = '';
-type Content = 'both' | 'room';
+/** The proposal + deal room, the deal room only, or the ROI calculator only (a deal-room link that opens the calculator). */
+type Content = 'both' | 'room' | 'calc';
+const choiceOf = (l: Pick<ShareLink, 'content' | 'calcOnly'>): Content => (l.calcOnly ? 'calc' : l.content);
 type EmailCfg = { enabled: boolean; text: EmailText };
 const DAY = 86400000;
 const isoDay = (plus = 0) => new Date(Date.now() + plus * DAY).toISOString().slice(0, 10);
@@ -216,6 +218,9 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const [intro, setIntro] = useState(DEFAULT_INTRO);
   const [note, setNote] = useState('');
   const [emailOpen, setEmailOpen] = useState(true);
+  // Calculator: they may change the numbers, and may add people (calculator only).
+  const [calcEdit, setCalcEdit] = useState(true);
+  const [calcAdd, setCalcAdd] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -251,7 +256,9 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       setIntro(versionId ? DEFAULT_INTRO : ROOM_INTRO);
       return;
     }
-    setContent(l.content);
+    setContent(choiceOf(l));
+    setCalcEdit(l.calcEdit);
+    setCalcAdd(l.calcAddPeople);
     setPeople(l.people.map((x) => ({ email: x.email, name: x.name ?? '' })));
     setAllowComments(l.allowComments);
     setAllowPdf(l.allowPdf);
@@ -330,6 +337,9 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   };
   // The proposal goes on a link that had the deal room only: everyone on it will see it.
   const addingProposal = !!link && link.content === 'room' && content === 'both';
+  const calc = content === 'calc';
+  // The calculator reads a saved version's figures: the link's, unless the rep switches it to the one they're viewing.
+  const calcVersionNo = link && link.calcShared && !useThisVersion ? link.versionNo : versionNo;
   const save = async (): Promise<ShareLink | null> => {
     const list = allPeople();
     if (!list) return null;
@@ -342,12 +352,14 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         content,
-        versionId: content === 'room' ? (link?.versionId ?? versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
+        versionId: content === 'room' ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
+        calcEdit,
+        calcAddPeople: calcAdd,
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
         verifyEmail,
-        ...(pending ? { expiryDays } : { expiresOn }),
+        ...(pending && !calc ? { expiryDays } : { expiresOn }),
         proposalName,
         intro: intro.trim() === stdIntro.trim() ? null : intro,
         note,
@@ -403,19 +415,26 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   // Not emailed to anyone yet (no link, or a team-only one): the expiry waits for the first email.
   const pending = !link || (link.expiryDays != null && !link.people.some((x) => x.emailedAt));
   const teamOnly = !people.length && !draft.trim();
-  const copy = async () => {
-    await navigator.clipboard?.writeText(url).catch(() => {});
+  const copy = async (u = url) => {
+    await navigator.clipboard?.writeText(u).catch(() => {});
     setCopied(true);
     setTimeout(() => setCopied(false), 1500);
+  };
+  /** Calculator only: save, then copy the link to paste into their own email. */
+  const saveAndCopy = async () => {
+    const l = await save();
+    if (l) await copy(`${window.location.origin}/p/${l.token}`);
   };
   const changed =
     !link ||
     useThisVersion ||
-    link.content !== content ||
+    choiceOf(link) !== content ||
+    link.calcEdit !== calcEdit ||
+    link.calcAddPeople !== calcAdd ||
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
-    (pending ? link.expiryDays !== expiryDays : link.expiresOn !== expiresOn) ||
+    (pending && !calc ? link.expiryDays !== expiryDays : link.expiresOn !== expiresOn) ||
     (link.proposalName ?? `${dealName} proposal`.trim()) !== proposalName ||
     (link.intro ?? (link.content === 'room' ? ROOM_INTRO : DEFAULT_INTRO)) !== intro ||
     (link.note ?? '') !== note ||
@@ -441,24 +460,24 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const focusOn = (part: EmailPart) => ({ onFocus: () => setFocus(part), onBlur: () => setFocus((f) => (f === part ? null : f)) });
 
   return (
-    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center whitespace-normal text-left" role="dialog" aria-modal="true" aria-label={content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center whitespace-normal text-left" role="dialog" aria-modal="true" aria-label={calc ? 'Share the ROI calculator' : content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`absolute inset-0 bg-black/45 transition-opacity duration-200 motion-reduce:transition-none ${closing ? 'opacity-0' : 'opacity-100 [animation:fadeIn_.2s_ease-out]'}`} onClick={close} />
       <div
-        className={`relative w-full sm:w-[600px] min-[1180px]:w-[1140px] max-h-[92dvh] min-[1180px]:h-[88dvh] flex rounded-t-2xl sm:rounded-2xl bg-white text-teton-ink shadow-[0_24px_60px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-200 motion-reduce:transition-none ${closing ? 'opacity-0 translate-y-3' : 'max-sm:[animation:sheetUp_.25s_ease-out] sm:[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}
+        className={`relative w-full sm:w-[600px] ${calc ? '' : 'min-[1180px]:w-[1140px] min-[1180px]:h-[88dvh]'} max-h-[92dvh] flex rounded-t-2xl sm:rounded-2xl bg-white text-teton-ink shadow-[0_24px_60px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-200 motion-reduce:transition-none ${closing ? 'opacity-0 translate-y-3' : 'max-sm:[animation:sheetUp_.25s_ease-out] sm:[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}
       >
         <div className="flex flex-col min-w-0 flex-1 min-[1180px]:flex-none min-[1180px]:w-[600px]">
         <div className="flex items-start gap-3 px-5 sm:px-6 pt-5 pb-3.5 border-b border-teton-off-white">
           <div className="min-w-0">
             <h2 className="text-[17px] font-bold">{dealName ? `Share with ${dealName}` : content === 'room' ? 'Share the deal room' : 'Share this proposal'}</h2>
             <p className="mt-0.5 text-[12.5px] text-teton-ui-gray">
-              {content === 'room' ? 'One link for this deal: the deal room now, the proposal when it’s ready' : link && link.content === 'both' ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
+              {calc ? 'One link for this deal: the calculator now, the deal room and proposal when you’re ready' : content === 'room' ? 'One link for this deal: the deal room now, the proposal when it’s ready' : link && link.content === 'both' ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
             </p>
           </div>
           <button type="button" className="ml-auto w-8 h-8 flex-shrink-0 rounded-lg border border-teton-pale-gray text-teton-ui-gray hover:bg-teton-almost-white text-xs" onClick={close} aria-label="Close">
             ✕
           </button>
         </div>
-        {loaded && (
+        {loaded && !calc && (
           <div className="min-[1180px]:hidden px-5 sm:px-6 pt-3">
             <SegGroup className="relative flex rounded-[10px] bg-teton-almost-white p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or email preview">
               {(['form', 'preview'] as const).map((t) => (
@@ -471,15 +490,15 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         )}
         {!loaded ? (
           <p className="px-6 py-10 text-center text-sm text-teton-ui-gray">Loading…</p>
-        ) : tab === 'preview' ? (
+        ) : tab === 'preview' && !calc ? (
           <div className="min-[1180px]:hidden flex-1 min-h-[60dvh] flex flex-col [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">{preview}</div>
         ) : null}
         {loaded && (
-          <div className={`flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-4 pb-2 ${tab === 'preview' ? 'hidden min-[1180px]:block' : ''}`}>
+          <div className={`flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-4 pb-2 ${tab === 'preview' && !calc ? 'hidden min-[1180px]:block' : ''}`}>
             <p className={label}>What you’re sharing</p>
-            <SegGroup className="relative grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[12px] bg-teton-almost-white p-[3px] mb-1.5" thumbClass="bg-white shadow-sm rounded-[10px] ring-1 ring-teton-ink" label="What you’re sharing">
-              {(['both', 'room'] as const).map((c) => {
-                const off = c === 'both' && !versionId;
+            <SegGroup className="relative grid grid-cols-1 sm:grid-cols-3 gap-1 rounded-[12px] bg-teton-almost-white p-[3px] mb-1.5" thumbClass="bg-white shadow-sm rounded-[10px] ring-1 ring-teton-ink" label="What you’re sharing">
+              {(['both', 'room', 'calc'] as const).map((c) => {
+                const off = (c === 'both' || c === 'calc') && !versionId;
                 return (
                   <button
                     key={c}
@@ -490,8 +509,18 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     onClick={() => pickContent(c)}
                     className={`relative z-[1] min-h-[52px] rounded-[10px] px-3 py-2 text-left transition-colors duration-200 disabled:cursor-not-allowed ${off ? 'opacity-50' : ''}`}
                   >
-                    <b className="block text-[13px] font-semibold text-teton-ink">{c === 'both' ? '📄 Proposal + deal room' : '🗂 Deal room only'}</b>
-                    <span className="block text-[11.5px] leading-snug text-teton-ui-gray">{c === 'both' ? (off ? 'Save a version first to add the proposal' : `The business case (v${link?.content === 'both' && !useThisVersion ? link.versionNo : versionNo}) and the deal room`) : 'Resources, team, floor plans. No pricing yet.'}</span>
+                    <b className="block text-[13px] font-semibold text-teton-ink">{c === 'both' ? '📄 Proposal + deal room' : c === 'room' ? '🗂 Deal room only' : '⇅ ROI calculator only'}</b>
+                    <span className="block text-[11.5px] leading-snug text-teton-ui-gray">
+                      {c === 'both'
+                        ? off
+                          ? 'Save a version first to add the proposal'
+                          : `The business case (v${link?.content === 'both' && !useThisVersion ? link.versionNo : versionNo}) and the deal room`
+                        : c === 'room'
+                          ? 'Resources, team, floor plans. No pricing yet.'
+                          : off
+                            ? 'Save a version first: the calculator reads its ROI'
+                            : 'Their ROI, with numbers they can change. You send the link yourself.'}
+                    </span>
                   </button>
                 );
               })}
@@ -503,7 +532,17 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               </Collapse>
             )}
             {/* The deal's documents, each with a switch for its card in the deal room. */}
-            <ShareRoomDocs disabled={!canEdit} sharedNo={link && link.content === 'both' && !useThisVersion && link.versionId !== versionId ? link.versionNo : null} />
+            {!calc && <ShareRoomDocs disabled={!canEdit} sharedNo={link && link.content === 'both' && !useThisVersion && link.versionId !== versionId ? link.versionNo : null} />}
+            <Collapse open={calc}>
+              <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
+                <b>No email goes out from Teton.</b> Copy the link and send it however you like. When you’re ready, switch to Deal room only or Proposal + deal room: <b>same link, same people</b>, and their numbers come with them.
+              </p>
+            </Collapse>
+            <Collapse open={!!link?.calcOnly && content === 'room'}>
+              <p className="mb-3 rounded-[10px] bg-[#FFF6E5] px-3 py-2 text-[12px] leading-snug text-[#7A4B00]">
+                Same link. The {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on it will see the deal room next time they open it, with the calculator as a card in it. Their numbers stay as they left them.
+              </p>
+            </Collapse>
             <Collapse open={content === 'room'}>
               <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
                 They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, switch to Proposal + deal room: same link, same people.
@@ -514,10 +553,50 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 Adding the proposal shows it to the {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on the link. You’ll be asked whether to email them when you save.
               </p>
             </Collapse>
-            <p className={label}>Deal room</p>
-            <div className="-mt-1 mb-3">
-              <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
-            </div>
+            {calc ? (
+              <>
+                <p className={label}>Calculator</p>
+                <div className="-mt-1 mb-3">
+                  <div className={`${row} !border-t-0`}>
+                    <span>
+                      Numbers from
+                      <small className="block text-[11.5px] text-teton-ui-gray">The calculator starts from this version’s ROI. Pricing isn’t shown.</small>
+                    </span>
+                    <b className="text-[13px] font-semibold whitespace-nowrap">v{calcVersionNo}</b>
+                  </div>
+                  {link?.calcShared && versionId && link.versionId !== versionId && (
+                    <div className={row}>
+                      <span>
+                        Use v{versionNo} instead
+                        <small className="block text-[11.5px] text-teton-ui-gray">You’re viewing v{versionNo}. Their changes stay; Teton’s case moves to v{versionNo}.</small>
+                      </span>
+                      <Toggle on={useThisVersion} onChange={setUseThisVersion} label={`Use v${versionNo} instead`} />
+                    </div>
+                  )}
+                  <div className={row}>
+                    <span>
+                      Let them change numbers
+                      <small className="block text-[11.5px] text-teton-ui-gray">{calcEdit ? 'Each person gets their own numbers.' : 'Off: they can only look at Teton’s case.'}</small>
+                    </span>
+                    <Toggle on={calcEdit} onChange={setCalcEdit} label="Let them change numbers" />
+                  </div>
+                  <div className={row}>
+                    <span>
+                      Let them add people
+                      <small className="block text-[11.5px] text-teton-ui-gray">They can give a colleague access from the calculator. You’re told who they add.</small>
+                    </span>
+                    <Toggle on={calcAdd} onChange={setCalcAdd} label="Let them add people" />
+                  </div>
+                </div>
+              </>
+            ) : (
+              <>
+                <p className={label}>Deal room</p>
+                <div className="-mt-1 mb-3">
+                  <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
+                </div>
+              </>
+            )}
             <p className={label}>Who can open it</p>
             <StakeholderPicker
               stakeholders={stakeholders}
@@ -535,7 +614,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 return null;
               }}
             />
-            {people.length > 0 && <p className="mb-1.5 mt-3 text-[11.5px] font-semibold text-teton-dark-gray">Sending to</p>}
+            {people.length > 0 && <p className="mb-1.5 mt-3 text-[11.5px] font-semibold text-teton-dark-gray">{calc ? 'Can open it' : 'Sending to'}</p>}
             {people.length > 0 && (
               <ul className="mb-2 rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
                 {people.map((p, i) => {
@@ -556,13 +635,18 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                           New
                         </span>
                       )}
-                      <span className="hidden sm:inline text-[11px] text-teton-ui-gray whitespace-nowrap">{lp?.emailedAt ? `Emailed ${when(lp.emailedAt)}` : link && lp ? 'Not emailed' : ''}</span>
+                      {lp?.addedBy && (
+                        <span className="rounded-full bg-[#F0EBFB] px-1.5 py-px text-[10.5px] font-bold text-[#5B3FA8] whitespace-nowrap" title={`${lp.addedByName ?? lp.addedBy} added them from the calculator${lp.startFrom === 'copy' ? ', with a copy of their numbers' : ''}`}>
+                          Added by {(lp.addedByName ?? lp.addedBy).split(/\s+/)[0]}
+                        </span>
+                      )}
+                      {!calc && <span className="hidden sm:inline text-[11px] text-teton-ui-gray whitespace-nowrap">{lp?.emailedAt ? `Emailed ${when(lp.emailedAt)}` : link && lp ? 'Not emailed' : ''}</span>}
                       {canEdit && (
                         <button type="button" className="w-6 h-6 rounded-md text-teton-ui-gray hover:bg-teton-almost-white text-[11px]" onClick={() => setPeople((list) => list.filter((x) => x.email !== p.email))} aria-label={`Remove ${p.email}`}>
                           ✕
                         </button>
                       )}
-                      {lp && <PersonAccess email={p.email} pa={access} />}
+                      {lp && !calc && <PersonAccess email={p.email} pa={access} />}
                     </li>
                   );
                 })}
@@ -594,7 +678,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               </div>
             )}
             {!people.length && <p className="mb-1.5 rounded-[10px] border border-dashed border-[#D5D9DE] bg-[#FBFAF7] px-3 py-2 text-[12px] text-teton-ui-gray">Nobody yet. Pick stakeholders or add someone now, or create the link first and add people when the deal room is ready.</p>}
-            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">{people.length ? 'They enter their email to open it; it has to be one of these. First names go in the email’s opening line. Anyone new is added to the deal’s stakeholders.' : 'Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.'}</p>
+            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">{calc && people.length ? 'They enter their email to open it; it has to be one of these. Anyone new is added to the deal’s stakeholders.' : people.length ? 'They enter their email to open it; it has to be one of these. First names go in the email’s opening line. Anyone new is added to the deal’s stakeholders.' : 'Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.'}</p>
 
             <div className="mt-3">
               <div className={row}>
@@ -604,18 +688,18 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 </span>
                 <Toggle on={verifyEmail} onChange={setVerifyEmail} label="Verify their email with a 6-digit code" />
               </div>
-              <div className={row}>
+              <div className={`${row} ${calc ? '!hidden' : ''}`}>
                 <span>
                   Allow comments
                   <small className="block text-[11.5px] text-teton-ui-gray">On a page, a section, or the whole proposal; you’re notified</small>
                 </span>
                 <Toggle on={allowComments} onChange={setAllowComments} label="Allow comments" />
               </div>
-              <div className={row}>
+              <div className={`${row} ${calc ? '!hidden' : ''}`}>
                 <span>Allow PDF download</span>
                 <Toggle on={allowPdf} onChange={setAllowPdf} label="Allow PDF download" />
               </div>
-              {pending ? (
+              {pending && !calc ? (
                 <div className={row}>
                   <span>
                     Link lasts
@@ -647,7 +731,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
             </div>
 
             {/* The email they get. */}
-            <div className="mt-2 rounded-xl border border-teton-off-white">
+            <div className={`mt-2 rounded-xl border border-teton-off-white ${calc ? 'hidden' : ''}`}>
               <button type="button" className="w-full flex items-center gap-2 px-3.5 py-2.5 text-left" aria-expanded={emailOpen} onClick={() => setEmailOpen((o) => !o)}>
                 <span className="text-[13px] font-semibold">The email they get</span>
                 <span className="text-[11.5px] text-teton-ui-gray truncate">{content === 'room' ? `${dealName} deal room` : proposalName}</span>
@@ -707,7 +791,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     <li key={x.email} className="flex items-center gap-2.5 px-3 py-2">
                       <span className={`w-[7px] h-[7px] rounded-full flex-shrink-0 ${x.firstOpenedAt ? 'bg-[#2E9E64]' : 'bg-[#C8CDD3]'}`} />
                       <b className="font-semibold truncate">{x.email}</b>
-                      <span className="text-teton-ui-gray whitespace-nowrap">{x.firstOpenedAt ? `opened it · ${x.views} view${x.views === 1 ? '' : 's'}` : x.emailedAt ? 'emailed, not opened yet' : 'not emailed yet'}</span>
+                      <span className="text-teton-ui-gray whitespace-nowrap">{x.firstOpenedAt ? `opened it · ${x.views} view${x.views === 1 ? '' : 's'}` : x.emailedAt ? 'emailed, not opened yet' : link.calcOnly ? 'not opened yet' : 'not emailed yet'}</span>
                       <span className="ml-auto flex items-center gap-2 text-teton-ui-gray whitespace-nowrap">
                         {when(x.lastOpenedAt)}
                         {canEdit && x.emailedAt && (
@@ -738,7 +822,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
             )}
             {notice && <span role="status" className="text-[12px] font-medium text-[#256B41] [animation:fadeIn_.2s_ease-out]">✓ {notice}</span>}
             <span className="flex-1" />
-            {mailOff && canEdit && !addingProposal && (
+            {mailOff && canEdit && !addingProposal && !calc && (
               <span className="basis-full text-[11.5px] leading-snug text-[#7A4B00]">The “{mailName}” email is off in Templates → Emails: create the link and copy it to them yourself.</span>
             )}
             {canEdit && addingProposal ? (
@@ -760,6 +844,20 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                   Add the proposal…
                 </button>
               )
+            ) : calc ? (
+              <>
+                {canEdit && (!link || changed) ? (
+                  <button type="button" className={dark} disabled={busy} onClick={() => void saveAndCopy()}>
+                    {busy ? 'Saving…' : copied ? 'Saved · link copied ✓' : 'Save & copy link'}
+                  </button>
+                ) : (
+                  link && (
+                    <button type="button" className={btn} onClick={() => void copy()}>
+                      {copied ? 'Copied ✓' : 'Copy link'}
+                    </button>
+                  )
+                )}
+              </>
             ) : (
               <>
                 {canEdit && (!link || changed) && (
@@ -774,7 +872,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 )}
               </>
             )}
-            {link && !changed && (notEmailed === 0 || mailOff) && (
+            {link && !changed && (notEmailed === 0 || mailOff || calc) && (
               <button type="button" className={dark} onClick={close}>
                 Done
               </button>
@@ -782,7 +880,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
           </div>
         )}
         </div>
-        {loaded && (
+        {loaded && !calc && (
           <aside className="hidden min-[1180px]:flex flex-col w-[540px] border-l border-[#ECE7DF] bg-[#F6F4F0] rounded-r-2xl min-h-0" aria-label="Email preview">
             {preview}
           </aside>
