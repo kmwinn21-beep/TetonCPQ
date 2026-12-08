@@ -1,0 +1,434 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Prospect ROI assumptions (mock v5)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#ECE8DF; --paper:#FAF8F4; --violet:#6C4FE0; --red:#D9483B;
+    --perf:#6C4FE0; --perf-bg:#F0ECFF; --perf-bd:#D5CAFA; --you:#2563B8; --you-bg:#E8F1FD; --you-bd:#BCD5F5; --ind:#5E6672; --ind-bg:#EFEFED; --ind-bd:#D9D9D5;
+    --good:#2E9E62; --crit:#D9483B; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .label { max-width:1440px; margin:30px auto 10px; padding:0 16px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span.n { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.55; max-width:1150px; }
+  .frame { max-width:1440px; margin:0 auto 40px; background:#F3F3F1; position:relative; overflow:hidden; border-radius:10px; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.8px; text-transform:uppercase; color:var(--muted); margin:0; }
+  .red-eyebrow { color:var(--red); }
+  .room-top { display:flex; align-items:center; gap:14px; padding:12px 22px; background:#fff; border-bottom:1px solid #E9E7E2; }
+  .room-top .logo { font-weight:800; font-size:15px; }
+  .room-top .sp { flex:1; }
+  .btn { height:36px; padding:0 14px; border-radius:9px; border:1px solid #D2D6DC; background:#fff; font:inherit; font-size:13.5px; font-weight:600; color:var(--ink); display:inline-flex; align-items:center; gap:7px; white-space:nowrap; cursor:pointer; transition:background .2s, border-color .2s, color .2s; }
+  .btn.on { background:#F0ECFF; border-color:#C9BCF7; color:#4B32B8; }
+  .btn.link { border:0; background:none; color:#2563B8; padding:0; height:auto; font-weight:600; font-size:12px; }
+
+  .stage { display:flex; position:relative; }
+  .canvas { flex:1; min-width:0; padding:22px 22px 40px; display:flex; flex-direction:column; align-items:center; gap:22px; }
+  .page { width:760px; max-width:100%; background:var(--paper); border:1px solid #EEE9DF; border-radius:4px; padding:34px 40px 40px; box-shadow:0 2px 14px rgba(0,0,0,.05); }
+  .page h2 { font-size:30px; letter-spacing:-.6px; margin:8px 0 8px; }
+  .lede { color:#3F4752; font-size:13.5px; line-height:1.6; margin:0 0 14px; }
+  .yours { display:flex; align-items:center; gap:10px; border:1px solid #F2D29B; background:#FFF8EC; color:#7A4A00; border-radius:10px; font-size:12.5px; overflow:hidden; max-height:0; opacity:0; padding:0 12px; margin:0; transition:max-height .3s, opacity .3s, padding .3s, margin .3s; }
+  .yours.show { max-height:60px; opacity:1; padding:8px 12px; margin:0 0 14px; }
+  .yours .sp { flex:1; }
+
+  .cards2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .rc { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px; }
+  .tag { display:inline-block; font-size:9.5px; font-weight:800; letter-spacing:1.3px; border-radius:99px; padding:3px 8px; }
+  .tag.g { background:#E3F4EA; color:#22764A; } .tag.b { background:#E1ECFB; color:#2F64B5; }
+  .big { font-size:26px; font-weight:700; letter-spacing:-.5px; margin:8px 0 2px; font-variant-numeric:tabular-nums; }
+  .was { font-size:11.5px; color:var(--muted); text-decoration:line-through; margin-left:6px; font-weight:500; letter-spacing:0; }
+  .prow { display:flex; align-items:center; gap:6px; padding:7px 4px; border-top:1px solid #EFECE6; font-size:12px; cursor:pointer; border-radius:6px; transition:background .2s; }
+  .prow:hover { background:#F7F5F0; }
+  .prow .n { flex:1; } .prow .v { font-variant-numeric:tabular-nums; font-weight:600; }
+  .prow.changed .v { color:#B26A00; }
+  .prow .dot { width:6px; height:6px; border-radius:50%; background:#F2A93B; opacity:0; transition:opacity .25s; }
+  .prow.changed .dot { opacity:1; }
+
+  .bar { margin:18px 0 4px; position:relative; height:12px; border-radius:99px; background:#E9E6DF; }
+  .bar .s { position:absolute; left:0; top:0; bottom:0; background:#2E9E62; border-radius:99px 0 0 99px; transition:width .35s; }
+  .bar .r { position:absolute; top:0; bottom:0; background:#7FA8E8; border-radius:0 99px 99px 0; transition:left .35s, width .35s; }
+  .bar .cost { position:absolute; top:-6px; width:2px; height:24px; background:var(--ink); transition:left .35s; }
+  .bar .ghost { position:absolute; top:-4px; height:20px; border-left:2px dashed #E0A24A; transition:left .35s, opacity .25s; }
+  .barlab { display:flex; justify-content:space-between; font-size:11px; color:var(--gray); margin-top:8px; font-variant-numeric:tabular-nums; }
+
+  /* what moved */
+  .moved { background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px 16px 10px; margin-top:18px; overflow:hidden; }
+  .moved h3 { margin:0; font-size:14px; } .moved p.s { margin:3px 0 8px; color:var(--gray); font-size:11.5px; }
+  .mv { display:grid; grid-template-columns:minmax(130px,190px) minmax(0,1fr) minmax(170px,215px); gap:12px; align-items:center; padding:7px 0; border-bottom:1px solid #F1EEE7; font-size:12px; }
+  .mv b.l { font-weight:600; }
+  .mv.total { border:0; margin:8px -10px 0; padding:12px 10px; background:#F5F2FF; border-radius:10px; }
+  .mv.total b.l { font-weight:800; font-size:13.5px; }
+  .mv.total b.l small { display:block; font-weight:500; font-size:11px; color:var(--gray); margin-top:2px; }
+  .mv.total .trk { height:16px; }
+  .mv.total .val b { font-size:22px; color:#4B32B8; letter-spacing:-.3px; }
+  .mv.total .val s { font-size:13px; }
+  .mv.total .pct { font-size:12px; }
+  .trk { position:relative; height:12px; border-radius:4px; background:linear-gradient(90deg,#FDF3F3 0 50%,#F1F9F4 50% 100%); }
+  .trk::before { content:''; position:absolute; top:-3px; bottom:-3px; left:50%; border-left:1.5px solid #15181d; }
+  .trk i { position:absolute; top:2px; bottom:2px; border-radius:3px; transition:left .3s, width .3s, background .3s; }
+  .mv .val { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  .mv .val s { color:#A3A9B2; margin-right:6px; }
+  .mv .val b { font-size:13px; }
+  .pct { display:inline-block; min-width:40px; margin-left:6px; border-radius:99px; padding:1px 6px; text-align:center; font-weight:800; font-size:11px; }
+  .pct.up { background:#EAF7EF; color:#17794A; } .pct.dn { background:#FDEEEE; color:#B4232C; }
+  .nc { color:var(--muted); font-size:11px; margin-left:4px; }
+  .mlegend { display:grid; grid-template-columns:minmax(130px,190px) minmax(0,1fr) minmax(170px,215px); gap:12px; padding-top:6px; font-size:11.5px; font-weight:700; }
+  .mlegend div { display:flex; justify-content:space-between; }
+  .moved .empty { color:var(--muted); font-size:12px; padding:6px 0 4px; }
+
+  /* chips */
+  .chip { display:inline-flex; align-items:baseline; gap:4px; border:1px solid; border-radius:7px; padding:0 6px; font-weight:700; font-size:11.5px; cursor:pointer; white-space:nowrap; font-variant-numeric:tabular-nums; transition:box-shadow .2s; font-family:inherit; line-height:1.7; }
+  .chip:hover { box-shadow:0 0 0 3px rgba(108,79,224,.12); }
+  .chip.perf { color:var(--perf); background:var(--perf-bg); border-color:var(--perf-bd); }
+  .chip.you { color:var(--you); background:var(--you-bg); border-color:var(--you-bd); }
+  .chip.ind { color:var(--ind); background:var(--ind-bg); border-color:var(--ind-bd); }
+  .chip.calc { color:var(--ink); background:#fff; border-color:#E2DED6; cursor:default; font-weight:600; }
+  .chip.calc:hover { box-shadow:none; }
+  .chip.changed { box-shadow:0 0 0 2px #fff, 0 0 0 4px #F2A93B; }
+
+  /* panel */
+  .panel { width:420px; flex:none; background:#fff; border-left:1px solid #E9E7E2; padding:18px 18px 26px; position:sticky; top:0; align-self:flex-start; max-height:100vh; overflow-y:auto; }
+  .ph h3 { margin:0; font-size:16px; } .ph p { margin:4px 0 0; color:var(--gray); font-size:12px; line-height:1.5; }
+  .tot { border:1px solid #EEECE7; border-radius:12px; padding:12px; margin-top:14px; display:grid; grid-template-columns:1.2fr 1fr .9fr; gap:8px; }
+  .tot small { display:block; color:var(--muted); font-size:10px; font-weight:700; letter-spacing:1px; text-transform:uppercase; }
+  .tot b { font-size:16px; font-variant-numeric:tabular-nums; } .tot .o { display:block; color:var(--muted); font-size:11px; }
+  .legend { display:flex; flex-wrap:wrap; gap:6px 12px; font-size:11px; color:var(--gray); margin:12px 0 0; align-items:center; }
+  .legend .chip { cursor:default; }
+  .lgwrap { margin:14px 0 0; } .lgwrap .eyebrow { margin:0 0 6px; }
+  .chip .lk { font-size:9px; margin-left:1px; opacity:.8; }
+  .chip.locked { cursor:help; }
+  .mvhead { display:flex; align-items:flex-start; gap:10px; } .mvhead > div { flex:1; min-width:0; }
+  .cpill { flex:none; display:inline-flex; align-items:center; gap:6px; background:#F0ECFF; color:#4B32B8; border:1px solid #D9CFFB; border-radius:99px; padding:3px 10px; font-size:11px; font-weight:700; white-space:nowrap; }
+  .cpill i { width:6px; height:6px; border-radius:50%; background:#6C4FE0; }
+  .repcard { width:560px; max-width:100%; background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin:0 auto; }
+  .repcard h4 { margin:0 0 4px; font-size:15px; } .repcard > p { margin:0 0 12px; color:var(--gray); font-size:12px; line-height:1.5; }
+  .swrow { display:flex; align-items:flex-start; gap:12px; padding:12px 0; border-top:1px solid #F0EDE7; }
+  .swrow .t { flex:1; } .swrow .t b { font-size:13px; display:block; } .swrow .t span { color:var(--gray); font-size:11.5px; line-height:1.45; }
+  .sw { flex:none; width:40px; height:24px; border-radius:99px; background:#C9CDD3; border:0; position:relative; cursor:pointer; transition:background .2s; padding:0; }
+  .sw::after { content:''; position:absolute; top:3px; left:3px; width:18px; height:18px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .2s; }
+  .sw[aria-checked="true"] { background:#6C4FE0; } .sw[aria-checked="true"]::after { transform:translateX(16px); }
+  .sw:disabled { opacity:.5; cursor:default; }
+  .sec { margin-top:14px; border:1px solid #EEECE7; border-radius:12px; overflow:hidden; }
+  .sh { display:flex; align-items:center; gap:8px; padding:11px 12px; cursor:pointer; user-select:none; }
+  .sh b { font-size:13px; } .sh .s { color:var(--muted); font-size:12px; margin-left:auto; font-variant-numeric:tabular-nums; font-weight:600; }
+  .chev { color:var(--muted); font-size:9px; transition:transform .3s; width:10px; display:inline-block; }
+  .sec.open > .sh .chev, .ln.open > .lh .chev { transform:rotate(90deg); }
+  .sb, .how { display:grid; grid-template-rows:0fr; transition:grid-template-rows .3s ease, opacity .3s; }
+  .how { opacity:0; }
+  .sec.open > .sb { grid-template-rows:1fr; }
+  .ln.open > .how { grid-template-rows:1fr; opacity:1; }
+  .sb > div, .how > div { overflow:hidden; }
+  .sb .in { padding:0 12px 10px; }
+  .ln { border-top:1px solid #F2F0EB; }
+  .lh { display:flex; align-items:center; gap:6px; padding:9px 0; cursor:pointer; font-size:12.5px; font-weight:600; user-select:none; }
+  .lh .n { flex:1; } .lh .v { font-variant-numeric:tabular-nums; }
+  .lh .wasv { color:var(--muted); font-weight:500; font-size:11px; text-decoration:line-through; }
+  .ln.changed .lh .v { color:#B26A00; }
+  .ln.flash { animation:flash 1.2s ease; }
+  @keyframes flash { 0%,40% { background:#FFF4DE; } 100% { background:transparent; } }
+  .eq { background:#FBFAF7; border:1px solid #EFECE6; border-radius:9px; padding:8px 10px; margin:0 0 10px; font-size:11.5px; line-height:2.15; color:#3F4752; }
+  .eq .res { font-weight:800; color:var(--ink); }
+  .eq .lreset { display:flex; justify-content:flex-end; line-height:1.4; margin-top:2px; }
+  .field { padding:9px 0; border-top:1px solid #F2F0EB; }
+  .field .t { display:flex; align-items:baseline; gap:6px; font-size:12.5px; font-weight:600; margin-bottom:6px; }
+  .field .t .src { margin-left:auto; color:var(--muted); font-size:10.5px; font-weight:500; }
+  .field.changed .t::before { content:''; width:6px; height:6px; border-radius:50%; background:#F2A93B; flex:none; align-self:center; }
+  .ctl { display:flex; align-items:center; gap:10px; }
+  .ctl .sl { flex:1; position:relative; }
+  .ctl input[type=range] { width:100%; margin:0; accent-color:var(--violet); }
+  .tick { position:absolute; top:-3px; width:2px; height:8px; background:#8A919C; pointer-events:none; }
+  .num { width:92px; height:30px; border:1px solid #D7DADF; border-radius:7px; padding:0 8px; font:inherit; font-size:12.5px; text-align:right; font-variant-numeric:tabular-nums; }
+  .num:focus { outline:2px solid #B9A9F5; border-color:transparent; }
+  .hint { display:flex; justify-content:space-between; font-size:10.5px; color:var(--muted); margin-top:5px; gap:8px; }
+  .rs { border:0; background:none; color:#4B32B8; font:inherit; font-size:11px; font-weight:600; cursor:pointer; padding:0; }
+
+  .pop { position:fixed; z-index:30; width:300px; background:#fff; border:1px solid #E2DED6; border-radius:12px; box-shadow:0 14px 36px rgba(21,24,29,.18); padding:12px 14px; opacity:0; transform:translateY(-4px); pointer-events:none; transition:opacity .18s, transform .18s; }
+  .pop.show { opacity:1; transform:none; pointer-events:auto; }
+  .pop .k { font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; }
+  .pop h5 { margin:3px 0 4px; font-size:13.5px; } .pop p { margin:0 0 8px; color:var(--gray); font-size:11.5px; line-height:1.5; }
+
+  /* what-if page */
+  .stress { display:grid; grid-template-columns:1.1fr 1fr 1fr; gap:10px; }
+  .st { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; display:flex; align-items:center; gap:12px; }
+  .st.be { grid-row:span 2; flex-direction:column; align-items:flex-start; justify-content:center; }
+  .st .k { font-size:24px; font-weight:700; font-variant-numeric:tabular-nums; min-width:62px; }
+  .st.be .k { font-size:44px; letter-spacing:-1px; }
+  .st .d { font-size:11.5px; color:#3F4752; line-height:1.45; }
+  .st .k.changed { color:#B26A00; }
+  .st .kw { display:flex; flex-direction:column; min-width:62px; }
+  .st .w { font-size:11px; color:var(--muted); font-variant-numeric:tabular-nums; overflow:hidden; max-height:0; opacity:0; transition:max-height .3s, opacity .3s; }
+  .st .w.show { max-height:18px; opacity:1; }
+  .st .w s { color:#A3A9B2; }
+  table.sens { width:100%; border-collapse:separate; border-spacing:0; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; font-size:12px; }
+  .sens th { text-align:left; font-size:9.5px; letter-spacing:1.2px; text-transform:uppercase; color:var(--muted); padding:12px 10px 8px; font-weight:800; vertical-align:bottom; }
+  .sens td { padding:7px 10px; border-top:1px solid #F0EDE7; font-variant-numeric:tabular-nums; }
+  .sens td:first-child { font-weight:600; }
+  .sens .mod { background:#F3F0FF; }
+  .sens .yc { background:#FFF4DE; color:#7A4A00; font-weight:700; }
+  .sens th.yc { color:#B26A00; }
+  .sens tr.sumrow td { border-top:2px solid var(--ink); font-weight:700; }
+  .sens tr.rx td { font-size:18px; font-weight:500; }
+  .badge { display:inline-block; background:var(--violet); color:#fff; border-radius:99px; padding:2px 7px; font-size:9px; letter-spacing:.8px; margin-bottom:3px; }
+  .badge.y { background:#E0A24A; }
+  .yc-hide .yc { display:none; }
+
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
+  @media (max-width: 960px) {
+    .stage { flex-direction:column; } .panel { width:100%; border-left:0; border-top:1px solid #E9E7E2; position:static; max-height:none; }
+    .cards2, .stress { grid-template-columns:1fr; } .st.be { grid-row:auto; } .page { padding:22px 16px; }
+    .mv, .mlegend { grid-template-columns:minmax(0,1fr) auto; } .mv .trk { order:3; grid-column:1 / -1; } .mlegend > span { display:none; } .mlegend { grid-template-columns:1fr; }
+    table.sens { display:block; overflow-x:auto; }
+  }
+</style>
+</head>
+<body>
+
+<div class="label"><span class="n">A</span>Prospect · the working lives in the panel; the page shows what moved
+  <small><b>Panel:</b> the same two groups as the page, Cost savings / avoidance and Revenue growth. Open a line (▸) to see its working, and click any coloured chip to change it: <b style="color:var(--perf)">violet</b> Teton Performance, <b style="color:var(--you)">blue</b> Your Numbers, <b style="color:var(--ind)">grey</b> Industry Benchmark (the panel's Assumption Legend now shows words, not sample numbers). Every input lives in the working, so there's no separate list of community facts; a number used by two lines (e.g. units) is the same chip in both, and changing it in one changes both.<br>
+  <b>Page:</b> clicking a line on the page opens it in the panel. Under the bar, <b>What moved, and by how much</b> (same chart as the Internal Cost Analysis) shows each line against the proposal's selected case, named in the pill on the right of its heading, with <b>Return on cost</b> as the highlighted bottom row. It only appears once something has changed. Stress tests follow the prospect's numbers. <b>It's live: try a chip, then Reset all.</b></small>
+</div>
+<div class="frame">
+  <div class="room-top"><span class="logo">◉ Teton</span><span style="color:var(--gray)">Proposal · Senior Living Operator</span><span class="sp"></span><button class="btn on" type="button">⇅ Your numbers</button><button class="btn" type="button">💬 Comment</button></div>
+  <div class="stage">
+    <div class="canvas">
+      <div class="page" id="pageA">
+        <p class="eyebrow red-eyebrow">Measuring success</p>
+        <h2>Annual Return on Teton Analysis</h2>
+        <p class="lede">Your investment in Teton needs to produce results. Based on outcomes from other operators, this is the annual impact we believe Teton will have across your community.</p>
+        <div class="yours" data-yours><b>Your numbers</b><span data-nchg></span><span>· Teton's Target case was <b data-ourx></b></span><span class="sp"></span><button class="btn link" type="button" data-resetall>Reset all</button></div>
+        <div class="cards2">
+          <div class="rc"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big"><span data-grp="s"></span><span class="was" data-was="s"></span></div><div data-prows="s"></div></div>
+          <div class="rc"><span class="tag b">2 · REVENUE GROWTH</span><div class="big"><span data-grp="r"></span><span class="was" data-was="r"></span></div><div data-prows="r"></div></div>
+        </div>
+        <div class="bar" data-bar><div class="s"></div><div class="r"></div><div class="ghost"></div><div class="cost"></div></div>
+        <div class="barlab"><span>$0</span><span data-costlab></span><span data-totlab></span></div>
+        <div class="moved" data-moved>
+          <div class="mvhead"><div><h3>What moved, and by how much</h3>
+          <p class="s">Your numbers compared against Teton's <span data-casename></span> case.</p></div><span class="cpill"><i></i><span>Compared against <span data-casename></span> Case</span></span></div>
+          <div data-mvrows></div>
+        </div>
+      </div>
+
+      <div class="page">
+        <p class="eyebrow red-eyebrow">ROI scenarios</p>
+        <h2>What happens if…</h2>
+        <p class="lede">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+        <div class="yours" data-yours><b>Your numbers</b><span data-nchg></span><span>· Teton's Target case was <b data-ourx></b></span><span class="sp"></span><button class="btn link" type="button" data-resetall>Reset all</button></div>
+        <p class="eyebrow" style="margin-bottom:8px">Stress test scenarios (1.0× is break even) · <span data-stresswho>Teton's Target case</span></p>
+        <div class="stress">
+          <div class="st be"><span class="eyebrow">To break even</span><span class="kw"><span class="k" data-be></span><span class="w" data-wbe></span></span><span class="d">of the projected value needs to be delivered.</span></div>
+          <div class="st"><span class="kw"><span class="k" data-s1></span><span class="w" data-ws1></span></span><span class="d">return if Teton only generates cost savings and avoidance</span></div>
+          <div class="st"><span class="kw"><span class="k" data-s2></span><span class="w" data-ws2></span></span><span class="d">return if staffing isn't impacted at all</span></div>
+          <div class="st"><span class="kw"><span class="k" data-s3></span><span class="w" data-ws3></span></span><span class="d">return if every source of value is cut in half</span></div>
+          <div class="st"><span class="kw"><span class="k" data-s4></span><span class="w" data-ws4></span></span><span class="d">return if Teton under performs</span></div>
+        </div>
+        <p class="eyebrow" style="margin:18px 0 8px">ROI sensitivity</p>
+        <table class="sens yc-hide" data-sens></table>
+        <div style="margin-top:8px;color:var(--gray);font-size:11.5px">The Your numbers column appears once you change something. Stretch, Base and Under perform stay Teton's own cases.</div>
+      </div>
+    </div>
+
+    <aside class="panel" aria-label="Your numbers">
+      <div class="ph"><h3>Your numbers</h3><p>Everything starts at Teton's Target case. Open a line to see how it's worked out and change any number in it. This doesn't change your proposal.</p></div>
+      <div class="tot"><div><small>Annual return</small><b data-tot></b></div><div><small>Teton cost</small><b data-cost></b></div><div><small>Return</small><b data-x style="color:#4B32B8"></b><span class="o">Target <span data-ourx></span></span></div></div>
+      <div class="lgwrap"><p class="eyebrow">Assumption Legend</p><div class="legend" style="margin:0"><span class="chip perf">Teton Performance<span class="lk" data-lklg hidden>🔒</span></span><span class="chip you">Your Numbers</span><span class="chip ind">Industry Benchmark</span></div></div>
+      <div class="sec open" data-sec><div class="sh"><span class="chev">▶</span><span class="tag g">COST SAVINGS / AVOIDANCE</span><span class="s" data-grp="s"></span></div><div class="sb"><div><div class="in" data-lines="s"></div></div></div></div>
+      <div class="sec open" data-sec><div class="sh"><span class="chev">▶</span><span class="tag b">REVENUE GROWTH</span><span class="s" data-grp="r"></span></div><div class="sb"><div><div class="in" data-lines="r"></div></div></div></div>
+      <p style="margin-top:14px"><button class="btn link" type="button" data-resetall>Reset all</button></p>
+    </aside>
+  </div>
+</div>
+
+<div class="label"><span class="n">B</span>Rep · Share dialog → "Your numbers" settings
+  <small>Lives in the Share dialog under the proposal. <b>Unlocked by default</b>: the prospect can change everything. Turning the second switch off locks the violet Teton Performance chips: they show a 🔒 and still open to explain themselves, but without a field, and any changes the prospect made to them go back to Teton's case. <b>This switch drives section A above, so try it.</b></small>
+</div>
+<div class="repcard">
+  <h4>Your numbers</h4>
+  <p>Let people in this deal room change the assumptions on the Annual Return and What happens if pages. Their changes never alter the proposal; you see them in Activity.</p>
+  <div class="swrow"><div class="t"><b>Prospect can change the numbers</b><span>Shows the Your numbers button and panel.</span></div><button class="sw" type="button" role="switch" aria-checked="true" disabled aria-label="Prospect can change the numbers"></button></div>
+  <div class="swrow"><div class="t"><b>Prospect can change Teton Performance numbers</b><span>Fall reduction, care-level gaps found, move-in uplift, staffing alignment and tech replacement. Off locks them at your proposal's <span data-casename></span> case.</span></div><button class="sw" type="button" role="switch" aria-checked="true" data-lockperf aria-label="Prospect can change Teton Performance numbers"></button></div>
+</div>
+
+<div class="pop" id="pop" role="dialog" aria-label="Change this number"></div>
+
+<script>
+const I = {
+  units:{k:'you',label:'Units',q:'Units across the communities in this proposal',v:100,min:10,max:500,step:5,fmt:'n',src:'from the deal'},
+  occ:{k:'you',label:'Occupancy',q:'Share of units occupied today',v:.90,min:.5,max:1,step:.01,fmt:'%',src:'from the deal'},
+  rent:{k:'you',label:'Avg rent / resident / mo',q:'Average monthly rent',v:5000,min:2000,max:12000,step:100,fmt:'$',src:'market data'},
+  revRes:{k:'you',label:'Avg revenue / resident / mo',q:'Rent plus care revenue for a new resident',v:6500,min:2000,max:15000,step:100,fmt:'$',src:'rent + care'},
+  locUplift:{k:'you',label:'Extra care revenue per level / mo',q:'What a resident pays more per month when moved up one care level',v:600,min:100,max:2000,step:50,fmt:'$',src:'Teton assumed'},
+  falls:{k:'you',label:'Falls per resident per year',q:'How often residents fall today',v:1,min:.2,max:3,step:.1,fmt:'n',src:'industry average'},
+  moveRate:{k:'you',label:'Move-ins per month (% of occupied)',q:'Move-ins each month as a share of occupied units',v:.035,min:.005,max:.08,step:.005,fmt:'%1',src:'Teton assumed'},
+  ratio:{k:'you',label:'Residents per night staff',q:'Residents each night caregiver covers today',v:9,min:4,max:20,step:1,fmt:'n',src:'Teton assumed'},
+  wage:{k:'you',label:'Night staff hourly wage',q:'Hourly wage of night caregivers',v:22,min:12,max:45,step:.5,fmt:'$',src:'market data'},
+  shift:{k:'you',label:'Night shift hours',q:'Hours in a night shift',v:12,min:6,max:12,step:1,fmt:'h',src:'Teton assumed'},
+  techSpend:{k:'you',label:'Supportive tech spend / resident / yr',q:'What you spend today on systems Teton can replace',v:600,min:0,max:2000,step:25,fmt:'$',src:'Teton assumed'},
+  hospPct:{k:'ind',label:'% of falls → hospitalization',q:'Falls that end in a hospital stay',v:.08,min:0,max:.3,step:.01,fmt:'%'},
+  hospCost:{k:'ind',label:'Cost per hospitalization',q:'What a fall-related hospitalization costs the community',v:4200,min:1000,max:15000,step:100,fmt:'$'},
+  dischPct:{k:'ind',label:'% of falls → move-out',q:'Falls that lead to a resident moving out',v:.08,min:0,max:.3,step:.01,fmt:'%'},
+  los:{k:'ind',label:'Length of stay kept',q:'Months a resident stays longer when a move-out is avoided',v:3,min:0,max:12,step:.5,fmt:'mo'},
+  coc:{k:'ind',label:'Months until a change is noticed',q:'Without Teton, how long a care-level gap goes unnoticed',v:6,min:1,max:12,step:1,fmt:'mo'},
+  yr1:{k:'ind',label:'Year-one revenue months per move-in',q:'Months of revenue a new move-in brings in year one',v:6,min:1,max:12,step:1,fmt:'mo'},
+  fallRed:{k:'perf',label:'Fall reduction',q:'Share of falls Teton prevents',v:.50,min:0,max:.9,step:.01,fmt:'%'},
+  locPct:{k:'perf',label:'Care-level gaps found / mo',q:'Share of residents Teton flags each month as needing a different care level',v:.09,min:0,max:.2,step:.005,fmt:'%1'},
+  moveUp:{k:'perf',label:'Move-in uplift',q:'Extra move-ins Teton brings, as a share of today\'s move-ins',v:.08,min:0,max:.3,step:.01,fmt:'%'},
+  staff:{k:'perf',label:'Staffing alignment',q:'Night staffing cost saved',v:.09,min:0,max:.2,step:.01,fmt:'%'},
+  tech:{k:'perf',label:'Tech replacement',q:'Share of today\'s supportive tech spend Teton replaces',v:.10,min:0,max:1,step:.05,fmt:'%'},
+};
+const CASES = { stretch:{fallRed:.70,locPct:.12,moveUp:.15,staff:.12,tech:.50}, target:{fallRed:.50,locPct:.09,moveUp:.08,staff:.09,tech:.10}, base:{fallRed:.42,locPct:.075,moveUp:.06,staff:.06,tech:.05}, under:{fallRed:.34,locPct:.05,moveUp:.03,staff:0,tech:0} };
+const COST = 114000;
+const base = Object.fromEntries(Object.entries(I).map(([k, x]) => [k, x.v]));
+const v = { ...base };
+const $$ = s => [...document.querySelectorAll(s)];
+const rnd = Math.round;
+const money = n => (n < 0 ? '−$' : '$') + rnd(Math.abs(n)).toLocaleString('en-US');
+const isPct = k => I[k].fmt.startsWith('%');
+const fmt = (k, x = v[k]) => { const f = I[k].fmt; return f === '$' ? money(x) : f === '%' ? rnd(x * 100) + '%' : f === '%1' ? (rnd(x * 1000) / 10) + '%' : f === 'mo' ? x + ' mo' : f === 'h' ? x + ' hrs' : String(+x.toFixed(2)); };
+const shown = k => isPct(k) ? +(v[k] * 100).toFixed(1) : v[k];
+
+function calc(s) { // lib/model/annual.ts, one community
+  const occ = rnd(s.units * s.occ), fallsAvoided = occ * s.falls * s.fallRed;
+  const hosp = fallsAvoided * s.hospPct, disch = fallsAvoided * s.dischPct, realigned = rnd(occ * s.locPct * s.coc);
+  const nightBase = (s.units / s.ratio) * s.wage * s.shift * 365, incMove = Math.min(occ * s.moveRate * s.moveUp * 12, s.units - occ);
+  const L = { staff:nightBase * s.staff, fall:rnd(hosp) * s.hospCost, tech:occ * s.techSpend * s.tech, care:realigned * s.locUplift * 12, move:incMove * s.revRes * s.yr1, los:disch * s.los * s.rent };
+  return { occ, fallsAvoided, hosp, disch, realigned, nightBase, incMove, L, tot:Object.values(L).reduce((a, b) => a + b, 0) };
+}
+const LINES = [
+  { id:'staff', g:'s', name:'Staffing Alignment', keys:['units','ratio','wage','shift','staff'] },
+  { id:'fall', g:'s', name:'Fall cost avoidance', keys:['units','occ','falls','fallRed','hospPct','hospCost'] },
+  { id:'tech', g:'s', name:'Tech replacement', keys:['techSpend','tech'] },
+  { id:'care', g:'r', name:'Care Revenue Capture', keys:['locPct','coc','locUplift'] },
+  { id:'move', g:'r', name:'Move-in impact', keys:['moveRate','moveUp','revRes','yr1'] },
+  { id:'los', g:'r', name:'Increased Length of Stay', keys:['dischPct','los','rent'] },
+];
+const CASE = 'Target'; let lockPerf = false;
+const isLocked = k => lockPerf && I[k].k === 'perf';
+const C = k => `<button type="button" class="chip ${I[k].k}${v[k] !== base[k] ? ' changed' : ''}${isLocked(k) ? ' locked' : ''}" data-chip="${k}" title="${I[k].label}">${fmt(k)}${isLocked(k) ? '<span class="lk">🔒</span>' : ''}</button>`;
+const K = t => `<span class="chip calc">${t}</span>`;
+const n1 = x => (rnd(x * 10) / 10).toLocaleString();
+function working(id, c) {
+  switch (id) {
+    case 'staff': return `${C('units')} units ÷ ${C('ratio')} residents per night staff × ${C('wage')}/hr × ${C('shift')} × 365 nights = ${K(money(c.nightBase))} night staffing a year × ${C('staff')} staffing alignment = <span class="res">${money(c.L.staff)}</span>`;
+    case 'fall': return `${C('units')} units × ${C('occ')} occupied = ${K(c.occ + ' residents')} × ${C('falls')} falls a year × ${C('fallRed')} prevented = ${K(n1(c.fallsAvoided) + ' falls avoided')} × ${C('hospPct')} would go to hospital = ${K(rnd(c.hosp) + ' stays')} × ${C('hospCost')} = <span class="res">${money(c.L.fall)}</span>`;
+    case 'tech': return `${K(c.occ + ' residents')} × ${C('techSpend')} supportive tech a year × ${C('tech')} replaced by Teton = <span class="res">${money(c.L.tech)}</span>`;
+    case 'care': return `${K(c.occ + ' residents')} × ${C('locPct')} found with a care-level gap each month × ${C('coc')} until it'd be noticed otherwise = ${K(c.realigned + ' residents moved up a level')} × ${C('locUplift')} more a month × 12 = <span class="res">${money(c.L.care)}</span>`;
+    case 'move': return `${K(c.occ + ' residents')} × ${C('moveRate')} move-ins a month × ${C('moveUp')} more with Teton × 12 = ${K(n1(c.incMove) + ' extra move-ins')} <span style="color:var(--muted)">(at most your empty units)</span> × ${C('revRes')} a month × ${C('yr1')} of year-one revenue = <span class="res">${money(c.L.move)}</span>`;
+    case 'los': return `${K(n1(c.fallsAvoided) + ' falls avoided')} <span style="color:var(--muted)">(from Fall cost avoidance)</span> × ${C('dischPct')} would have led to a move-out = ${K(n1(c.disch) + ' residents kept')} × ${C('los')} longer stay × ${C('rent')} rent = <span class="res">${money(c.L.los)}</span>`;
+  }
+}
+const open = new Set(['care']);
+function render() {
+  const c = calc(v), c0 = calc(base);
+  $$('[data-casename]').forEach(e => e.textContent = CASE); $$('[data-lklg]').forEach(e => e.hidden = !lockPerf);
+  const g = (cc, grp) => LINES.filter(l => l.g === grp).reduce((a, l) => a + cc.L[l.id], 0);
+  $$('[data-grp]').forEach(e => e.textContent = money(g(c, e.dataset.grp)));
+  $$('[data-was]').forEach(e => { const a = g(c0, e.dataset.was), b = g(c, e.dataset.was); e.textContent = rnd(a) !== rnd(b) ? money(a) : ''; });
+  for (const grp of ['s', 'r']) {
+    const ls = LINES.filter(l => l.g === grp);
+    document.querySelector(`[data-prows="${grp}"]`).innerHTML = ls.map(l => `<div class="prow${rnd(c.L[l.id]) !== rnd(c0.L[l.id]) ? ' changed' : ''}" data-goto="${l.id}" title="See how it's worked out"><span class="dot"></span><span class="n">${l.name}</span><span class="v">${money(c.L[l.id])}</span></div>`).join('');
+    document.querySelector(`[data-lines="${grp}"]`).innerHTML = ls.map(l => {
+      const ch = rnd(c.L[l.id]) !== rnd(c0.L[l.id]);
+      return `<div class="ln${open.has(l.id) ? ' open' : ''}${ch ? ' changed' : ''}" data-ln="${l.id}"><div class="lh" data-toggle="${l.id}"><span class="chev">▶</span><span class="n">${l.name}</span>${ch ? `<span class="wasv">${money(c0.L[l.id])}</span>` : ''}<span class="v">${money(c.L[l.id])}</span></div>
+        <div class="how"><div><div class="eq">${working(l.id, c)}${ch ? `<div class="lreset"><button class="rs" type="button" data-resetline="${l.id}">Reset this line</button></div>` : ''}</div></div></div></div>`;
+    }).join('');
+  }
+  // bar
+  const max = Math.max(c.tot, c0.tot, COST) * 1.03, s = g(c, 's');
+  const b = document.querySelector('[data-bar]');
+  b.querySelector('.s').style.width = s / max * 100 + '%'; b.querySelector('.r').style.left = s / max * 100 + '%'; b.querySelector('.r').style.width = (c.tot - s) / max * 100 + '%';
+  b.querySelector('.cost').style.left = COST / max * 100 + '%'; const gh = b.querySelector('.ghost'); gh.style.left = c0.tot / max * 100 + '%'; gh.style.opacity = rnd(c.tot) !== rnd(c0.tot) ? 1 : 0;
+  $$('[data-costlab]').forEach(e => e.textContent = '▲ Teton costs ' + money(COST) + ' a year');
+  $$('[data-totlab]').forEach(e => e.textContent = money(c.tot) + ' annual return');
+  $$('[data-tot]').forEach(e => e.textContent = money(c.tot)); $$('[data-cost]').forEach(e => e.textContent = money(COST));
+  $$('[data-x]').forEach(e => e.textContent = (c.tot / COST).toFixed(1) + '×'); $$('[data-ourx]').forEach(e => e.textContent = (c0.tot / COST).toFixed(1) + '×');
+  const changed = Object.keys(I).filter(k => v[k] !== base[k]);
+  $$('[data-yours]').forEach(e => e.classList.toggle('show', changed.length > 0));
+  $$('[data-nchg]').forEach(e => e.textContent = ' · ' + changed.length + (changed.length === 1 ? ' number changed' : ' numbers changed'));
+  $$('[data-field]').forEach(e => { const k = e.dataset.field; e.classList.toggle('changed', v[k] !== base[k]); });
+  $$('[data-r]').forEach(e => { if (+e.value !== v[e.dataset.r]) e.value = v[e.dataset.r]; });
+  $$('[data-n]').forEach(e => { if (document.activeElement !== e) e.value = shown(e.dataset.n); });
+  moved(c, c0, changed.length > 0);
+  whatIf(c, c0, changed.length > 0);
+}
+function moved(c, c0, any) {
+  const rows = LINES.map(l => ({ label:l.name, a:c0.L[l.id], b:c.L[l.id], f:money })).map(r => ({ ...r, raw:r.a ? (r.b - r.a) / Math.abs(r.a) : (r.b ? 1 : 0) }))
+    .sort((p, q) => Math.abs(q.raw) - Math.abs(p.raw));
+  const xr = { label:'Return on cost<small>Return on what Teton costs each year</small>', a:c0.tot / COST, b:c.tot / COST, f:x => x.toFixed(1) + '×' }; xr.raw = (xr.b - xr.a) / xr.a;
+  const maxp = Math.max(.1, ...[...rows, xr].map(r => Math.min(1, Math.abs(r.raw))));
+  const row = (r, cls = '') => {
+    const same = Math.abs(r.b - r.a) < 1e-6 || r.f(r.a) === r.f(r.b), w = Math.min(1, Math.abs(r.raw)) / maxp * 48, up = r.raw >= 0;
+    return `<div class="mv ${cls}"><b class="l">${r.label}</b><div class="trk">${same ? '' : `<i style="left:${up ? 50 : 50 - w}%;width:${w}%;background:${up ? 'var(--good)' : 'var(--crit)'}"></i>`}</div>
+      <span class="val">${same ? `<b>${r.f(r.b)}</b><span class="nc">no change</span>` : `<s>${r.f(r.a)}</s><b>${r.f(r.b)}</b><span class="pct ${up ? 'up' : 'dn'}">${up ? '+' : '−'}${rnd(Math.abs(r.raw) * 100)}%</span>`}</span></div>`;
+  };
+  document.querySelector('[data-mvrows]').innerHTML = (any ? '' : '<div class="empty">Nothing changed yet. Change a number in the panel to see how far it moves each line.</div>') +
+    rows.map(r => row(r)).join('') + row(xr, 'total') +
+    `<div class="mlegend"><span></span><div><span style="color:#B4232C">◂ Lower than Teton's case</span><span style="color:#17794A">Higher ▸</span></div><span></span></div>`;
+}
+function whatIf(c, c0, any) {
+  const S = LINES.filter(l => l.g === 's').reduce((a, l) => a + c.L[l.id], 0), T = c.tot;
+  const S0 = LINES.filter(l => l.g === 's').reduce((a, l) => a + c0.L[l.id], 0), T0 = c0.tot;
+  const xs = n => (n / COST).toFixed(1) + '×';
+  const under = s => calc({ ...s, ...CASES.under }).tot;
+  const set = (k, now, was) => {
+    const e = document.querySelector(k), w = document.querySelector(k.replace('[data-', '[data-w'));
+    e.textContent = now; e.classList.toggle('changed', now !== was);
+    w.innerHTML = 'was <s>' + was + '</s>'; w.classList.toggle('show', now !== was);
+  };
+  set('[data-be]', T ? rnd(COST / T * 100) + '%' : '—', rnd(COST / T0 * 100) + '%');
+  set('[data-s1]', xs(S), xs(S0)); set('[data-s2]', xs(T - c.L.staff), xs(T0 - c0.L.staff)); set('[data-s3]', xs(T / 2), xs(T0 / 2));
+  set('[data-s4]', xs(under(v)), xs(under(base)));
+  document.querySelector('[data-stresswho]').textContent = any ? 'your numbers' : "Teton's Target case";
+  // Stretch, Base and Under perform are Teton's own cases, untouched by the prospect's changes.
+  const caseOf = cs => calc({ ...base, ...CASES[cs] });
+  const cols = { stretch:caseOf('stretch'), target:calc(base), yours:c, base:caseOf('base'), under:caseOf('under') };
+  const tbl = document.querySelector('[data-sens]'); tbl.classList.toggle('yc-hide', !any);
+  const td = (k, val, cls = '') => `<td class="${k === 'target' ? 'mod' : k === 'yours' ? 'yc' : ''} ${cls}">${val}</td>`;
+  const order = ['stretch', 'target', 'yours', 'base', 'under'];
+  tbl.innerHTML = `<tr><th>Source of value</th><th>Stretch</th><th class="mod"><span class="badge">MODELED</span><br>Target</th><th class="yc"><span class="badge y">YOURS</span><br>Your numbers</th><th>Base</th><th>Under perform</th></tr>` +
+    LINES.map(l => `<tr><td>${l.name}</td>${order.map(k => td(k, money(cols[k].L[l.id]))).join('')}</tr>`).join('') +
+    `<tr class="sumrow"><td>Net Annual Benefit</td>${order.map(k => td(k, money(cols[k].tot))).join('')}</tr>` +
+    `<tr class="rx"><td style="font-size:12px;font-weight:600">Return on cost</td>${order.map(k => td(k, xs(cols[k].tot), k === 'target' ? '' : '')).join('')}</tr>`;
+}
+function ctl(k) {
+  const x = I[k], pct = (base[k] - x.min) / (x.max - x.min) * 100, m = isPct(k) ? 100 : 1;
+  return `<div class="ctl"><div class="sl"><input type="range" min="${x.min}" max="${x.max}" step="${x.step}" value="${v[k]}" data-r="${k}" aria-label="${x.label}"><span class="tick" style="left:calc(${pct}% - 1px)"></span></div>
+    <input class="num" type="number" min="${x.min * m}" max="${x.max * m}" step="${+(x.step * m).toFixed(2)}" value="${shown(k)}" data-n="${k}" aria-label="${x.label}${isPct(k) ? ' (%)' : ''}"></div>
+    <div class="hint"><span>Teton's Target case: ${fmt(k, base[k])}</span><button class="rs" type="button" data-reset="${k}">Reset</button></div>`;
+}
+
+function setVal(k, x) { const d = I[k]; v[k] = Math.min(d.max, Math.max(d.min, x)); render(); if (pop.dataset.k === k) syncPop(k); }
+document.addEventListener('input', e => {
+  if (e.target.dataset.r) setVal(e.target.dataset.r, +e.target.value);
+  if (e.target.dataset.n && e.target.value !== '') { const k = e.target.dataset.n; setVal(k, isPct(k) ? +e.target.value / 100 : +e.target.value); }
+});
+const pop = document.getElementById('pop');
+const KIND = { perf:['Teton Performance', 'var(--perf)'], you:['Your Numbers', 'var(--you)'], ind:['Industry Benchmark', 'var(--ind)'] };
+function syncPop(k) { pop.querySelectorAll('[data-r],[data-n]').forEach(e => { if (document.activeElement !== e) e.value = e.dataset.r ? v[k] : shown(k); }); }
+function showPop(k, el) {
+  const x = I[k]; pop.dataset.k = k;
+  pop.innerHTML = `<div class="k" style="color:${KIND[x.k][1]}">${KIND[x.k][0]}</div><h5>${x.label}</h5><p>${x.q}. ${x.k === 'perf' ? 'From Teton results at other operators.' : x.k === 'ind' ? 'A benchmark Teton uses; change it if yours is different.' : 'Change it if yours is different.'}${isLocked(k) ? ' Teton has set this one for your proposal.' : ''}</p>${isLocked(k) ? `<div class="hint"><span>🔒 Teton's ${CASE} case: ${fmt(k, base[k])}</span></div>` : ctl(k)}`;
+  const r = el.getBoundingClientRect(); pop.style.left = Math.max(8, Math.min(innerWidth - 308, r.left - 140)) + 'px'; pop.style.top = (r.bottom + 8) + 'px'; pop.classList.add('show');
+}
+function closePop() { pop.classList.remove('show'); pop.dataset.k = ''; }
+document.addEventListener('click', e => {
+  const chip = e.target.closest('[data-chip]');
+  if (chip) { const k = chip.dataset.chip; if (pop.classList.contains('show') && pop.dataset.k === k) return closePop(); return showPop(k, chip); }
+  if (!e.target.closest('#pop')) closePop();
+  const t = e.target.closest('[data-toggle]'); if (t) { const id = t.dataset.toggle; open.has(id) ? open.delete(id) : open.add(id); t.parentElement.classList.toggle('open'); return; }
+  const sh = e.target.closest('.sh'); if (sh) { sh.parentElement.classList.toggle('open'); return; }
+  const go = e.target.closest('[data-goto]'); if (go) { const id = go.dataset.goto; open.add(id); const l = LINES.find(x => x.id === id); render(); const ln = document.querySelector(`[data-ln="${id}"]`); ln.closest('.sec').classList.add('open'); ln.classList.remove('flash'); void ln.offsetWidth; ln.classList.add('flash'); ln.scrollIntoView({ behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'center' }); return; }
+  const rs = e.target.closest('[data-reset]'); if (rs) setVal(rs.dataset.reset, base[rs.dataset.reset]);
+  const rl = e.target.closest('[data-resetline]'); if (rl) { LINES.find(l => l.id === rl.dataset.resetline).keys.forEach(k => v[k] = base[k]); render(); }
+  if (e.target.closest('[data-resetall]')) { Object.assign(v, base); render(); }
+  const lp = e.target.closest('[data-lockperf]'); if (lp) { const on = lp.getAttribute('aria-checked') !== 'true'; lp.setAttribute('aria-checked', on); lockPerf = !on; if (lockPerf) for (const k in I) if (I[k].k === 'perf') v[k] = base[k]; render(); }
+});
+addEventListener('scroll', closePop, { passive:true });
+addEventListener('keydown', e => e.key === 'Escape' && closePop());
+// Start with a few changes so the chart and column are visible.
+v.locUplift = 450; v.moveUp = .05; v.wage = 20; open.add('move');
+render();
+</script>
+</body>
+</html>
