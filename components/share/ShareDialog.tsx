@@ -341,8 +341,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   // The proposal goes on a link that had the deal room only: everyone on it will see it.
   const addingProposal = !!link && link.content === 'room' && content === 'both';
   const calc = content === 'calc';
-  // The calculator reads a saved version's figures: the link's, unless the rep switches it to the one they're viewing.
-  const calcVersionNo = link && link.calcShared && !useThisVersion ? link.versionNo : versionNo;
+  // Calculator only: it follows the deal's active version (saving a new version updates it).
+  const calcVersionNo = link?.activeVersionNo ?? versionNo;
   const save = async (): Promise<ShareLink | null> => {
     const list = allPeople();
     if (!list) return null;
@@ -570,19 +570,10 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                   <div className={row}>
                     <span>
                       Numbers from
-                      <small className="block text-[11.5px] text-teton-ui-gray">The calculator starts from this version’s ROI. Pricing isn’t shown.</small>
+                      <small className="block text-[11.5px] text-teton-ui-gray">The deal’s active version. Save a new version and the calculator updates; their changes stay. Pricing isn’t shown.</small>
                     </span>
                     <b className="text-[13px] font-semibold whitespace-nowrap">v{calcVersionNo}</b>
                   </div>
-                  {link?.calcShared && versionId && link.versionId !== versionId && (
-                    <div className={row}>
-                      <span>
-                        Use v{versionNo} instead
-                        <small className="block text-[11.5px] text-teton-ui-gray">You’re viewing v{versionNo}. Their changes stay; Teton’s case moves to v{versionNo}.</small>
-                      </span>
-                      <Toggle on={useThisVersion} onChange={setUseThisVersion} label={`Use v${versionNo} instead`} />
-                    </div>
-                  )}
                   <div className={row}>
                     <span>
                       Let them change numbers

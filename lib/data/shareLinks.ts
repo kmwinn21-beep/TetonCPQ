@@ -55,6 +55,8 @@ export interface ShareLink {
   calcAddPeople: boolean;
   /** The calculator card's title: the calculator page's heading (null: no calculator card). */
   calcTitle: string | null;
+  /** The deal's active version number: what the calculator reads on a calculator-only or deal-room-only link. */
+  activeVersionNo: number | null;
   /** Last day it opens (yyyy-mm-dd, inclusive). Before the first email it isn't counting down (see expiryDays). */
   expiresOn: string;
   /** Not emailed to anyone yet: how many days it will last from the first email. Null once it's counting down. */
@@ -109,7 +111,7 @@ const newToken = () => randomBytes(12).toString('base64url');
 export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 async function linkRow(db: Client, where: string, args: Array<string | number>): Promise<ShareLink | null> {
-  const r = await db.execute({ sql: `SELECT l.*, v.version_no, (SELECT title FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL ORDER BY r.id LIMIT 1) AS calc_title FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
+  const r = await db.execute({ sql: `SELECT l.*, v.version_no, (SELECT title FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL ORDER BY r.id LIMIT 1) AS calc_title, (SELECT av.version_no FROM quotes q JOIN quote_versions av ON av.id = q.active_version_id WHERE q.deal_id = l.deal_id AND av.status <> 'draft' ORDER BY q.id DESC LIMIT 1) AS active_version_no FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
   if (!r.rows.length) return null;
   const x = r.rows[0];
   const people = await db.execute({ sql: 'SELECT * FROM share_link_emails WHERE link_id = ? ORDER BY id', args: [Number(x.id)] });
@@ -127,6 +129,7 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   calcEdit: x.calc_edit == null || Number(x.calc_edit) === 1,
   calcAddPeople: x.calc_add_people == null || Number(x.calc_add_people) === 1,
   calcTitle: x.calc_title == null ? null : String(x.calc_title),
+  activeVersionNo: x.active_version_no == null ? null : Number(x.active_version_no),
   expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
   expiresOn: String(x.expires_on),
   allowComments: Number(x.allow_comments) === 1,

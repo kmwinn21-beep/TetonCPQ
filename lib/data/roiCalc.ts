@@ -41,7 +41,7 @@ export async function calcForLink(db: Client, l: PublicLink, who: { email: strin
   if (!card || card.hidden) return null;
   if (l.content === 'room' && !l.calcShared) return null;
   if (!who.team && !l.calcShared && !(await prospectAccess(db, l.dealId, who.email)).showProposal) return null;
-  const v = await getVersion(db, l.versionId);
+  const v = await getVersion(db, await calcVersionId(db, l.dealId, l.content, l.versionId));
   if (!v || !v.outputs || calcUnavailable(v.inputs, !!v.outputs)) return null;
   return { card, draft: v.inputs, outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };
 }
@@ -126,7 +126,7 @@ export async function calcUsage(db: Client, quoteId: number): Promise<CalcUsage 
   const lockPerf = card.calc?.lockPerf === true;
   const link = await db.execute({ sql: 'SELECT id, version_id, content, calc_only, calc_shared FROM share_links WHERE deal_id = ? AND revoked_at IS NULL ORDER BY id DESC LIMIT 1', args: [d.dealId] });
   const lk = link.rows[0];
-  const v = lk && linkHasCalc(lk) ? await getVersion(db, Number(lk.version_id)) : null;
+  const v = lk && linkHasCalc(lk) ? await getVersion(db, await calcVersionId(db, d.dealId, String(lk.content), Number(lk.version_id))) : null;
   const unavailable = calcUnavailable(v?.inputs, !!v?.outputs);
   const names = new Map<string, string | null>();
   const added = new Map<string, { by: string; from: 'teton' | 'copy' | null }>();
@@ -182,9 +182,20 @@ export async function calcAddBlocker(db: Client, quoteId: number): Promise<strin
   // Not shared yet: the active version is what will be.
   const lk = link.rows[0];
   if (lk && !linkHasCalc(lk)) return calcUnavailable(null, false);
-  const vid = lk ? Number(lk.version_id) : d.activeVersionId;
+  const vid = lk ? await calcVersionId(db, d.dealId, String(lk.content), Number(lk.version_id)) : d.activeVersionId;
   const v = vid ? await getVersion(db, vid) : null;
   return calcUnavailable(v?.inputs, !!v?.outputs);
+}
+
+/**
+ * The version the calculator reads on a link. With the proposal: the proposal's version, so the numbers match it.
+ * Calculator only or deal room only: the deal's active version, so saving a new version updates it (falling back to
+ * the link's version when the active one has nothing to calculate on).
+ */
+export async function calcVersionId(db: Client, dealId: number, content: string, linkVersionId: number): Promise<number> {
+  if (content !== 'room') return linkVersionId;
+  const r = await db.execute({ sql: "SELECT v.id FROM quotes q JOIN quote_versions v ON v.id = q.active_version_id WHERE q.deal_id = ? AND v.status <> 'draft' AND v.outputs_json IS NOT NULL ORDER BY q.id DESC LIMIT 1", args: [dealId] });
+  return r.rows.length ? Number(r.rows[0].id) : linkVersionId;
 }
 
 /** A link row carries the calculator: it shows the proposal, or the calculator was shared on it. */
