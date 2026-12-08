@@ -144,6 +144,25 @@ function feeds(pg: CalcPage, k: CalcKey): string {
 /** Each number changed: Teton's struck through, theirs, the line it feeds, and Reset (not in print or read only). */
 function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean }) {
   const { pg } = c;
+  if (print)
+    return (
+      <>
+        {c.keys.map((k, i) => {
+          const kind = CALC_INPUTS[k].kind === 'perf' ? 'perf' : 'you';
+          return (
+            <div key={k} className={`flex items-center gap-1.5 py-[5px] ${i ? 'border-t border-[#F5E6C8]' : ''}`}>
+              <i className={`w-1.5 h-1.5 rounded-full flex-none ${kind === 'perf' ? 'bg-[#6C4FE0]' : 'bg-[#2563B8]'}`} aria-hidden="true" />
+              <b className="flex-1 min-w-0 text-[11px] font-semibold leading-tight">{CALC_INPUTS[k].label}</b>
+              <span className="flex items-center gap-1 text-[11px] tabular-nums whitespace-nowrap">
+                <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k])}</s>
+                <span aria-hidden="true">→</span>
+                <span className={`${chipBase} ${KIND[kind].chip} !text-[10.5px] !leading-[1.55] !px-[5px]`}>{fmtValue(k, pg.mine.values[k])}</span>
+              </span>
+            </div>
+          );
+        })}
+      </>
+    );
   return (
     <>
       {c.keys.map((k, i) => {
@@ -207,7 +226,20 @@ function ChangesRail({ c, title, print = false }: { c: ChangesProps; title: stri
         <span aria-hidden="true">✎</span> {title}
         <span className="ml-auto bg-[#FFE9C2] text-[#7A4A00] rounded-full text-[10.5px] px-[7px] py-px">{c.keys.length}</span>
       </h4>
-      <p className="text-[11px] text-[#8A6A35] leading-snug mt-0.5 mb-1">Compared against Teton’s {c.pg.caseName} case.</p>
+      <p className="text-[11px] text-[#8A6A35] leading-snug mt-0.5 mb-1">
+        Compared against Teton’s {c.pg.caseName} case.
+        {print && (
+          <>
+            {' '}
+            <span className="whitespace-nowrap">
+              <i className="inline-block w-1.5 h-1.5 rounded-full bg-[#2563B8] align-middle" aria-hidden="true" /> yours
+            </span>{' '}
+            <span className="whitespace-nowrap">
+              <i className="inline-block w-1.5 h-1.5 rounded-full bg-[#6C4FE0] align-middle" aria-hidden="true" /> Teton Performance
+            </span>
+          </>
+        )}
+      </p>
       <ChangeItems c={c} print={print} />
       {returnFoot(c.pg)}
     </div>
@@ -296,9 +328,9 @@ function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys:
         </div>
         <span className="text-[10.5px] text-[#8A919C]">Page {n} of 2</span>
       </header>
-      <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_2.1in] grid-rows-[auto_1fr] gap-x-4">
+      <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_2.9in] grid-rows-[auto_minmax(0,1fr)] gap-x-4">
         <div className="col-start-1 row-start-1">{hd}</div>
-        <div className="col-start-1 row-start-2 min-w-0">{body}</div>
+        <div className="col-start-1 row-start-2 min-w-0 min-h-0 flex flex-col">{body}</div>
         <div className="col-start-2 row-start-2 self-start">
           <ChangesRail c={c} title="What changed" print />
         </div>
@@ -315,7 +347,7 @@ function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys:
       {page(
         1,
         <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />,
-        <MeasuringBody pg={pg} changed={keys.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} />,
+        <MeasuringBody pg={pg} changed={keys.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} fill />,
       )}
       {page(
         2,
@@ -323,7 +355,7 @@ function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys:
           <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
           <StressLabel pg={pg} changed={keys.length > 0} label={person ? `${person}’s numbers` : 'your numbers'} />
         </>,
-        <ScenariosBody pg={pg} changed={keys.length > 0} />,
+        <ScenariosBody pg={pg} changed={keys.length > 0} print />,
       )}
     </div>,
     mount,
@@ -351,7 +383,7 @@ function StressLabel({ pg, changed, label }: { pg: CalcPage; changed: boolean; l
 }
 
 /** Measuring success: the two value cards, the cost bar and What moved (or its placeholder). */
-function MeasuringBody({ pg, changed, who, ro = true }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean }) {
+function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean; fill?: boolean }) {
   const S = pg.mine.lines.filter((l) => l.group === 's');
   const R = pg.mine.lines.filter((l) => l.group === 'r');
   const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
@@ -389,7 +421,7 @@ function MeasuringBody({ pg, changed, who, ro = true }: { pg: CalcPage; changed:
         <span>{money(pg.mine.total)} annual return</span>
       </div>
       {changed ? (
-        <Moved pg={pg} who={who} />
+        <Moved pg={pg} who={who} fill={fill} />
       ) : (
         <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
           <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
@@ -405,7 +437,8 @@ function MeasuringBody({ pg, changed, who, ro = true }: { pg: CalcPage; changed:
 }
 
 /** ROI scenarios: the stress tests and the four cases (with Yours). */
-function ScenariosBody({ pg, changed }: { pg: CalcPage; changed: boolean }) {
+function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: boolean; print?: boolean }) {
+  const rowH = print ? 'h-[42px] py-0' : 'py-1.5';
   return (
     <>
       <Stress pg={pg} changed={changed} />
@@ -415,8 +448,15 @@ function ScenariosBody({ pg, changed }: { pg: CalcPage; changed: boolean }) {
             <tr>
               <th className="text-left text-[9px] tracking-[1.1px] uppercase text-[#8A919C] px-2 pt-2.5 pb-1.5 font-extrabold">Source of value</th>
               {pg.cols.map((c) => (
-                <th key={c.id} className={`text-left text-[9px] tracking-[1.1px] uppercase px-2 pt-2.5 pb-1.5 font-extrabold ${c.modeled ? 'bg-[#F3F0FF] text-[#8A919C]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#B26A00]' : 'text-[#8A919C]'}`}>
-                  {c.name}
+                <th key={c.id} className={`text-[9px] tracking-[1.1px] uppercase px-2 pt-2.5 pb-1.5 font-extrabold align-bottom ${c.modeled ? 'text-center bg-[#F3F0FF] text-[#8A919C]' : c.id === 'yours' ? 'text-left bg-[#FFF4DE] text-[#B26A00]' : 'text-left text-[#8A919C]'}`}>
+                  {c.modeled ? (
+                    <>
+                      <span className="block w-max mx-auto mb-1 rounded-full bg-[#6A5BC7] text-white text-[8px] tracking-[.6px] px-[7px] py-px">MODELED</span>
+                      {c.name.replace(/^Modeled /, '')}
+                    </>
+                  ) : (
+                    c.name
+                  )}
                 </th>
               ))}
             </tr>
@@ -424,26 +464,26 @@ function ScenariosBody({ pg, changed }: { pg: CalcPage; changed: boolean }) {
           <tbody>
             {pg.base.lines.map((l) => (
               <tr key={l.id}>
-                <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">{l.label}</td>
+                <td className={`px-2 ${rowH} border-t border-[#F0EDE7] font-semibold`}>{l.label}</td>
                 {pg.cols.map((c) => (
-                  <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
+                  <td key={c.id} className={`px-2 ${rowH} border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
                     {money(c.lines[l.id] ?? 0)}
                   </td>
                 ))}
               </tr>
             ))}
             <tr>
-              <td className="px-2 py-1.5 border-t-2 border-[#1B2430] font-bold">Net Annual Benefit</td>
+              <td className={`px-2 ${rowH} border-t-2 border-[#1B2430] font-bold`}>Net Annual Benefit</td>
               {pg.cols.map((c) => (
-                <td key={c.id} className={`px-2 py-1.5 border-t-2 border-[#1B2430] font-bold tabular-nums ${cellCls(c)}`}>
+                <td key={c.id} className={`px-2 ${rowH} border-t-2 border-[#1B2430] font-bold tabular-nums ${cellCls(c)}`}>
                   {money(c.total)}
                 </td>
               ))}
             </tr>
             <tr>
-              <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">Return on cost</td>
+              <td className={`px-2 ${print ? 'h-[48px] py-0' : 'py-1.5'} border-t border-[#F0EDE7] font-semibold`}>Return on cost</td>
               {pg.cols.map((c) => (
-                <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
+                <td key={c.id} className={`px-2 ${print ? 'h-[48px] py-0' : 'py-1.5'} border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
                   {times(c.total / (pg.cost || 1))}
                 </td>
               ))}
@@ -507,9 +547,10 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload }: {
     </div>
   );
 }
-const cellCls = (c: CalcPage['cols'][number]) => (c.modeled ? 'bg-[#F3F0FF]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#7A4A00] font-bold' : '');
+const cellCls = (c: CalcPage['cols'][number]) => (c.modeled ? 'bg-[#F3F0FF] text-center' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#7A4A00] font-bold' : '');
 
-function Moved({ pg, who }: { pg: CalcPage; who: string }) {
+/** fill: the PDF, where it grows to the bottom of the page with taller rows. */
+function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: boolean }) {
   const rows = pg.mine.lines
     .map((l) => {
       const a = pg.base.lines.find((b) => b.id === l.id)?.value ?? 0;
@@ -520,7 +561,7 @@ function Moved({ pg, who }: { pg: CalcPage; who: string }) {
   const xb = pg.mine.total / (pg.cost || 1);
   const xd = xa ? (xb - xa) / xa : 0;
   const mx = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.d))), Math.min(1, Math.abs(xd)));
-  const bar = (d: number, h = 'h-3') => {
+  const bar = (d: number, h = fill ? 'h-4' : 'h-3') => {
     const wd = (Math.min(1, Math.abs(d)) / mx) * 48;
     return (
       <div className={`relative ${h} rounded-[3px] bg-[linear-gradient(90deg,#FDEDEC_50%,#EAF6EF_50%)] max-md:col-span-2 max-md:order-3`} aria-hidden="true">
@@ -531,7 +572,7 @@ function Moved({ pg, who }: { pg: CalcPage; who: string }) {
   };
   const pctPill = (d: number) => <span className={`inline-block ml-1.5 rounded-full px-1.5 font-extrabold text-[10.5px] ${d < 0 ? 'bg-[#FDECEA] text-[#B4232C]' : 'bg-[#E3F4EA] text-[#17794A]'}`}>{signedPct(d)}</span>;
   return (
-    <div className="border border-[#ECE8DF] rounded-xl px-3.5 pt-3 pb-2 mt-3.5">
+    <div className={`border border-[#ECE8DF] rounded-xl px-3.5 pt-3 pb-2 mt-3.5 ${fill ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
       <div className="flex items-start gap-2.5 flex-wrap">
         <div className="flex-1 min-w-[180px]">
           <h3 className="text-[13.5px] font-bold">What moved, and by how much</h3>
@@ -545,7 +586,7 @@ function Moved({ pg, who }: { pg: CalcPage; who: string }) {
       {rows.map((r) => {
         const same = Math.round(r.a) === Math.round(r.b);
         return (
-          <div key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center py-1.5 border-b border-[#F1EEE7] text-[12px]">
+          <div key={r.id} className={`grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center py-1.5 border-b border-[#F1EEE7] text-[12px] ${fill ? 'flex-1' : ''}`}>
             <b className="font-semibold">{r.label}</b>
             {bar(same ? 0 : r.d)}
             <div className="text-right tabular-nums">
@@ -564,12 +605,12 @@ function Moved({ pg, who }: { pg: CalcPage; who: string }) {
           </div>
         );
       })}
-      <div className="grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center -mx-2 mt-1.5 px-2 py-2.5 bg-[#F5F2FF] rounded-[10px] text-[12px]">
+      <div className={`grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center mt-1.5 py-2.5 bg-[#F5F2FF] rounded-[10px] text-[12px] ${fill ? 'px-3' : '-mx-2 px-2'}`}>
         <b className="font-semibold">
           Return on cost
           <small className="block font-medium text-[#6B7380] text-[10.5px]">Return on what Teton costs each year</small>
         </b>
-        {bar(xd, 'h-3.5')}
+        {bar(xd, fill ? 'h-5' : 'h-3.5')}
         <div className="text-right tabular-nums">
           <s className="text-[#A3A9B2] mr-1 text-[11px]">{times(xa)}</s>
           <b className="text-[19px] text-[#4B32B8]">{times(xb)}</b>
@@ -603,7 +644,7 @@ function Stress({ pg, changed }: { pg: CalcPage; changed: boolean }) {
     );
   };
   return (
-    <div className="grid sm:grid-cols-[1.1fr_1fr_1fr] gap-2">
+    <div className="grid sm:grid-cols-[1.1fr_1fr_1fr] sm:auto-rows-fr gap-2">
       <div className="border border-[#ECE8DF] rounded-xl px-3 py-2.5 flex flex-col justify-center sm:row-span-2">
         <span className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C]">To break even</span>
         {k(cells[0], true)}
