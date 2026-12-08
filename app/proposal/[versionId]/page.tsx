@@ -1,3 +1,5 @@
+import { StakeholderVarsProvider } from '@/components/proposal/stakeholderVars';
+import { stakeholderVarsFor } from '@/lib/data/dealDetails';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getDb } from '@/lib/db/client';
@@ -52,7 +54,9 @@ async function load(raw: string, catchUp: { userId: number } | null = null) {
   const scopeStamp = deal ? await stampForDraft(db, Number(deal.deal_id), v.inputs) : null;
   // Floor plans and their notes for scope pages (every plan: the picker lists them all).
   const scopeData = await scopePageData(db, v.quoteId, custom.layout, false);
-  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData };
+  // The deal's stakeholders, for {signor_first} and the like in the wording.
+  const stakeVars = deal ? await stakeholderVarsFor(db, Number(deal.deal_id)) : [];
+  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars };
 }
 
 export async function generateMetadata({ params }: { params: { versionId: string } }): Promise<Metadata> {
@@ -69,7 +73,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
   if (!d) notFound();
   // Edit Deliverables: wording and layout; Edit Inputs: figures open their inputs.
   const access = await accessForVersion(await getDb(), d.id, user);
-  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData } = d;
+  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars } = d;
   return (
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white">
       {/* Wording and layout are editable on screen; figures come from the saved version, or a preview of input changes. */}
@@ -78,6 +82,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
           <FloorPlanStatusProvider communityIds={planIds}>
           <ScopeStampProvider value={scopeStamp}>
           <ScopeDataProvider data={scopeData} quoteId={v.quoteId}>
+          <StakeholderVarsProvider value={stakeVars}>
           <ProposalView
             versionId={id}
             quoteId={v.quoteId}
@@ -97,6 +102,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
             products={products}
             canEditInputs={access.inputs}
           />
+          </StakeholderVarsProvider>
           </ScopeDataProvider>
           </ScopeStampProvider>
           </FloorPlanStatusProvider>

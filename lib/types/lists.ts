@@ -5,7 +5,7 @@
  * deals that already use them. Client-safe (no server imports).
  */
 
-export type ListKey = 'departments' | 'roiTypes' | 'careSettings' | 'areaKinds' | 'roles' | 'geographies' | 'archiveReasons' | 'personas';
+export type ListKey = 'departments' | 'roiTypes' | 'careSettings' | 'areaKinds' | 'roles' | 'geographies' | 'stakeholderTypes' | 'archiveReasons' | 'personas';
 
 export const COLORS = {
   coral: ['#C9502F', '#FDECE7'],
@@ -173,6 +173,21 @@ export const LISTS: ListDef[] = [
       { key: 'CH', name: 'CH', meta: { market: 'CH' } },
       { key: 'DK', name: 'DK', meta: { market: 'DK' } },
       { key: 'Other', name: 'Other', locked: true, meta: {} },
+    ],
+  },
+  {
+    key: 'stakeholderTypes',
+    title: 'Stakeholder types',
+    noun: 'stakeholder type',
+    group: 'Deal',
+    description: 'What each of the customer’s people is to the deal, on Deal details (a person can be more than one). The order here is the order of importance: people are listed by their most important type. Signor is who signs the agreement.',
+    fields: ['color'],
+    builtins: [
+      { key: 'signor', name: 'Signor', locked: true, meta: { color: 'slate' } },
+      { key: 'decision-maker', name: 'Decision Maker', meta: { color: 'lavender' } },
+      { key: 'influencer', name: 'Influencer', meta: { color: 'blue' } },
+      { key: 'champion', name: 'Champion', meta: { color: 'green' } },
+      { key: 'user', name: 'User', meta: { color: 'amber' } },
     ],
   },
   {

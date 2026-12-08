@@ -1,0 +1,381 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Stakeholders (mock v2)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#E8E4DC; --page:#F3F3F1; --blue:#3F8CEA; --violet:#6C4FE0; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .label { width:1440px; margin:30px auto 10px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.5; max-width:1100px; }
+  .frame { width:1440px; margin:0 auto 40px; background:var(--page); position:relative; overflow:hidden; display:flex; }
+  .side { width:68px; background:#1C1E22; flex:none; }
+  .main { flex:1; min-width:0; }
+  .eyebrow { font-size:10.5px; font-weight:800; letter-spacing:1.6px; text-transform:uppercase; color:var(--muted); margin:0; }
+  /* header */
+  .hdr { display:flex; align-items:flex-end; gap:16px; padding:22px 24px 14px; border-bottom:1px solid #E9E7E2; }
+  .hdr h1 { font-size:24px; margin:4px 0 2px; letter-spacing:-.3px; }
+  .hdr .sub { color:var(--gray); font-size:13.5px; }
+  .hdr .sp { flex:1; }
+  .acts { display:flex; gap:8px; align-items:center; }
+  .b { height:38px; padding:0 14px; border-radius:9px; border:1px solid #D2D6DC; background:#fff; font:inherit; font-size:14px; font-weight:500; color:var(--ink); display:inline-flex; align-items:center; gap:7px; white-space:nowrap; }
+  .b.save { background:var(--violet); border-color:var(--violet); color:#fff; font-weight:600; }
+  .b.icon { width:38px; padding:0; justify-content:center; }
+  .b.room { border-color:#BFD6F6; background:#F3F8FF; }
+  .b.ag { border-color:#F3C3B8; background:#FFF5F2; }
+  .pill { font-size:10.5px; font-weight:700; border-radius:99px; padding:2px 7px; white-space:nowrap; }
+  .pill.blue { background:#DDEBFD; color:#1F5FB5; }
+  .pill.red { background:#FDE3DD; color:#B23A26; }
+  .new { outline:2px dashed #3F8CEA; outline-offset:3px; border-radius:11px; }
+  .note { position:absolute; background:#FFF8D6; border:1px solid #E9D27A; color:#5C4A00; border-radius:10px; padding:8px 10px; font-size:12px; line-height:1.45; box-shadow:0 6px 16px rgba(0,0,0,.08); }
+  .note b { color:#3E3200; }
+  /* body */
+  .body { padding:16px 24px 24px; display:grid; grid-template-columns:330px 1fr 340px; gap:14px; }
+  .card { background:#fff; border:1px solid #ECEAE5; border-radius:16px; padding:16px; }
+  .chead { display:flex; align-items:center; gap:8px; }
+  .chead .ic { width:22px; height:22px; border-radius:6px; background:#EEEDEA; display:grid; place-items:center; font-size:11px; }
+  .chead a { margin-left:auto; color:#2563B8; font-size:12.5px; text-decoration:none; font-weight:500; }
+  .cust { display:flex; align-items:center; gap:12px; margin:14px 0 12px; }
+  .av { width:40px; height:40px; border-radius:10px; background:#E5EEFB; color:#2563B8; font-weight:700; display:grid; place-items:center; font-size:14px; flex:none; }
+  .cust b { font-size:16px; }
+  .sh-head { display:flex; align-items:center; margin:4px 0 8px; }
+  .sh-head small { margin-left:auto; color:var(--muted); font-size:11px; }
+  .sh { position:relative; display:flex; gap:10px; align-items:flex-start; border:1px solid #ECE8E1; border-radius:11px; padding:9px 10px; margin-bottom:6px; background:#fff; }
+  .sh .pa { width:30px; height:30px; border-radius:50%; background:#2F3540; color:#fff; font-size:10.5px; font-weight:700; display:grid; place-items:center; flex:none; }
+  .sh .nm { font-weight:600; font-size:13px; }
+  .sh .tt { color:var(--gray); font-size:12px; }
+  .sh .em { color:#2563B8; font-size:11.5px; display:block; margin-top:1px; }
+  .tags { display:flex; flex-wrap:wrap; gap:4px; margin-top:5px; }
+  .tag { font-size:10.5px; font-weight:700; border-radius:99px; padding:2px 8px; border:1px solid transparent; }
+  .t-signor { background:#1B2430; color:#fff; }
+  .t-dm { background:#E9E2FD; color:#5634C9; }
+  .t-inf { background:#DDEBFD; color:#1F5FB5; }
+  .t-champ { background:#DDF3E6; color:#1E7A48; }
+  .t-user { background:#F1EEE8; color:#5A616C; }
+  .sh.miss { border-color:#F0C86A; background:#FFFBF0; cursor:pointer; }
+  .bubble { position:absolute; top:-7px; right:-7px; min-width:20px; height:20px; border-radius:99px; background:#E5484D; color:#fff; font-size:11px; font-weight:800; display:grid; place-items:center; padding:0 6px; box-shadow:0 0 0 2px #fff; }
+  .misspill { font-size:10.5px; font-weight:700; color:#8A5A00; background:#FFF0C7; border-radius:99px; padding:2px 8px; }
+  .via { font-size:11px; color:var(--muted); }
+  .addsh { display:inline-flex; height:28px; align-items:center; padding:0 10px; border:1px dashed #CFCAC0; border-radius:99px; color:#4A515C; font-weight:600; font-size:12px; margin-top:4px; }
+  .owner { display:flex; align-items:center; gap:8px; margin-top:12px; padding-top:10px; border-top:1px solid #F1EEE8; color:var(--gray); font-size:12.5px; }
+  .owner i { width:22px; height:22px; border-radius:50%; background:#1B2430; color:#fff; font-size:9px; font-style:normal; font-weight:700; display:grid; place-items:center; }
+  .ghost { background:#fff; border:1px solid #ECEAE5; border-radius:16px; padding:16px; color:var(--muted); }
+  .ghost .bar { height:10px; border-radius:5px; background:#F0EEEA; margin:10px 0; }
+  /* right panel form */
+  .panel { background:#fff; border:1px solid #ECEAE5; border-radius:16px; padding:16px; }
+  .panel h3 { margin:0 0 10px; font-size:16px; }
+  .fld { font-size:10.5px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:#5A616C; margin:12px 0 5px; }
+  .in { height:38px; border:1px solid #D5D9DE; border-radius:9px; padding:0 11px; display:flex; align-items:center; font-size:13.5px; background:#fff; }
+  .in.ph { color:#A3A9B2; }
+  .in.err { border-color:#E8A33C; box-shadow:0 0 0 3px rgba(232,163,60,.15); }
+  .row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .person { border:1px solid #ECE8E1; border-radius:12px; padding:12px; margin-top:8px; }
+  .person.focus { border-color:#3F8CEA; box-shadow:0 0 0 3px rgba(63,140,234,.15); }
+  .person .ph { display:flex; align-items:center; gap:8px; }
+  .person .ph b { font-size:12.5px; }
+  .person .ph a { margin-left:auto; color:#B23A26; font-size:12px; text-decoration:underline; }
+  .types { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .ty { height:30px; border-radius:99px; border:1px solid #D5D9DE; background:#fff; padding:0 11px; font-size:12px; font-weight:600; color:#4A515C; display:inline-flex; align-items:center; gap:5px; }
+  .ty.on { border-color:transparent; }
+  .ty.on.s { background:#1B2430; color:#fff; }
+  .ty.on.d { background:#E9E2FD; color:#5634C9; }
+  .ty.on.i { background:#DDEBFD; color:#1F5FB5; }
+  .ty.on.c { background:#DDF3E6; color:#1E7A48; }
+  .ty.on.u { background:#F1EEE8; color:#5A616C; border-color:#D9D4CA; }
+  .hint { color:var(--gray); font-size:11.5px; margin-top:6px; line-height:1.4; }
+  .warn { background:#FFF6DE; color:#7A5300; border-radius:9px; padding:8px 10px; font-size:12px; margin-top:8px; }
+  /* small frames */
+  .sframe { width:1440px; margin:0 auto 40px; display:flex; gap:24px; align-items:flex-start; }
+  .box { background:#fff; border-radius:16px; box-shadow:0 1px 0 rgba(0,0,0,.04); overflow:hidden; }
+  .dlg { width:620px; }
+  .dh { padding:16px 20px 12px; border-bottom:1px solid #EEEAE3; }
+  .dh h2 { margin:2px 0 0; font-size:18px; }
+  .dbd { padding:16px 20px; }
+  .rcp { display:flex; align-items:center; gap:10px; padding:8px 0; border-bottom:1px solid #F3F1EC; }
+  .rcp:last-child { border:0; }
+  .rcp .pa { width:28px; height:28px; border-radius:50%; background:#2F3540; color:#fff; font-size:10px; font-weight:700; display:grid; place-items:center; }
+  .rcp .grow { flex:1; }
+  .rcp small { display:block; color:var(--gray); font-size:11.5px; }
+  .df { padding:12px 20px; border-top:1px solid #EEEAE3; display:flex; gap:8px; align-items:center; background:#FCFBF9; }
+  .df .sp { flex:1; }
+  .bb { display:inline-flex; align-items:center; height:38px; padding:0 16px; border-radius:10px; font:inherit; font-weight:600; border:1px solid #D5D9DE; background:#fff; }
+  .bb.blue { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .toast { background:#16181D; color:#fff; border-radius:12px; padding:12px 14px; font-size:13px; display:flex; gap:10px; align-items:center; width:520px; box-shadow:0 12px 30px rgba(0,0,0,.2); }
+  .toast a { color:#9CC4FF; font-weight:600; margin-left:auto; white-space:nowrap; }
+  /* settings */
+  .set { width:820px; }
+  .tabs { display:inline-flex; gap:4px; background:#F1EEE8; border-radius:12px; padding:4px; }
+  .tabs span { padding:7px 13px; border-radius:9px; font-weight:600; color:var(--gray); font-size:13px; }
+  .tabs span.on { background:var(--ink); color:#fff; }
+  .lists { display:grid; grid-template-columns:220px 1fr; gap:16px; margin-top:16px; }
+  .lnav div { padding:8px 10px; border-radius:9px; color:#4A515C; font-weight:500; }
+  .lnav div.on { background:#fff; box-shadow:0 0 0 1px #E3DED4; font-weight:700; color:var(--ink); }
+  .lnav .newb { margin-left:6px; font-size:10px; font-weight:800; color:#fff; background:var(--blue); border-radius:99px; padding:1px 6px; }
+  .item { display:flex; align-items:center; gap:10px; padding:10px 12px; border-bottom:1px solid #F3F1EC; }
+  .item .grip { color:#B7BCC4; letter-spacing:-2px; }
+  .item .n { width:22px; color:var(--muted); font-weight:700; font-size:12px; }
+  .item .grow { flex:1; }
+  .item small { color:var(--gray); font-size:11.5px; display:block; }
+  .item .lk { color:#8A919C; font-size:12px; }
+  /* var menu */
+  .vm { width:380px; border:1px solid #E7E4DD; border-radius:12px; padding:12px; background:#fff; box-shadow:0 14px 34px rgba(0,0,0,.18); }
+  .vs { height:36px; border:1px solid var(--blue); border-radius:8px; padding:0 10px; display:flex; align-items:center; color:#A3A9B2; }
+  .vg { margin:10px 0 4px; font-size:10px; font-weight:800; letter-spacing:1.2px; text-transform:uppercase; color:var(--gray); }
+  .vr { display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:7px; font-size:12.5px; }
+  .vr:hover, .vr.h { background:#F3F6FC; }
+  .vr .grow { flex:1; }
+  .vr b { font-weight:600; }
+  .vr .dash { color:#A3A9B2; }
+  .sub2 { font-size:11px; color:var(--muted); margin-left:4px; }
+  .doc { width:560px; background:#fff; border-radius:6px; padding:28px 34px; box-shadow:0 2px 10px rgba(0,0,0,.08); font-family:Georgia, serif; font-size:15px; line-height:1.6; position:relative; }
+  .tok { background:#E5EEFC; color:#1F5FB5; border-radius:3px; padding:0 3px; font-family:Inter, sans-serif; font-size:13px; }
+  .sh .top { display:flex; align-items:center; gap:6px; }
+  .sh .who { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .ib { width:26px; height:26px; border-radius:7px; display:grid; place-items:center; color:#5A616C; flex:none; border:1px solid transparent; }
+  .ib:hover, .ib.on { background:#F1EEE8; border-color:#E3DED4; }
+  .ib svg { width:15px; height:15px; }
+  .pop { position:absolute; z-index:5; background:#fff; border:1px solid #E3DED4; border-radius:12px; box-shadow:0 14px 34px rgba(0,0,0,.18); padding:12px 14px; width:290px; }
+  .pop:before { content:""; position:absolute; top:-6px; right:46px; width:10px; height:10px; background:#fff; border-left:1px solid #E3DED4; border-top:1px solid #E3DED4; transform:rotate(45deg); }
+  .pop a { color:#2563B8; font-weight:600; font-size:13.5px; }
+  .pop small { display:block; color:var(--gray); font-size:11.5px; margin-top:6px; }
+  .copied { position:absolute; z-index:5; background:#16181D; color:#fff; font-size:11.5px; font-weight:600; border-radius:7px; padding:4px 8px; white-space:nowrap; }
+  .pick { display:flex; flex-wrap:wrap; gap:6px; }
+  .pk { display:inline-flex; align-items:center; gap:6px; height:34px; border-radius:99px; border:1px solid #D5D9DE; background:#fff; padding:0 12px 0 5px; font-size:12.5px; font-weight:600; }
+  .pk .pa { width:24px; height:24px; border-radius:50%; background:#2F3540; color:#fff; font-size:9px; font-weight:700; display:grid; place-items:center; }
+  .pk.on { background:#EAF2FD; border-color:#9CC0EE; color:#1F5FB5; }
+  .pk .ck { font-size:12px; }
+  .req { color:#C2412D; }
+  .opt { color:var(--muted); font-weight:500; text-transform:none; letter-spacing:0; }
+  .newp { border:1px solid #E3DED4; border-radius:12px; padding:12px; background:#FCFBF9; }
+  /* phone */
+  .phone { width:390px; background:var(--page); border-radius:28px; overflow:hidden; box-shadow:0 0 0 10px #1B1D21; }
+  .ptop { background:#1C1E22; color:#fff; padding:14px 16px; font-weight:600; }
+  .pscroll { display:flex; gap:8px; overflow:hidden; padding:10px 16px; }
+</style>
+</head>
+<body>
+
+<div class="label"><span>A</span>Deal page: Deal Room and Agreement move into the header row; Deal details becomes a Stakeholders list
+  <small>Deal Room and Agreement now sit left of Comments, at the same height, keeping only their status pill. The email address leaves the card: ✉ and ⧉ icons sit at the right of the name row. Stakeholders are sorted by their most important type: Signor → Decision Maker → Influencer → Champion → User. Riley was added automatically when the deal room link went to them. The red bubble counts their missing fields, and clicking the card opens their form on the right (frame B).</small></div>
+<div class="frame" style="height:640px">
+  <div class="side"></div>
+  <div class="main">
+    <div class="hdr">
+      <div>
+        <div class="sub" style="font-size:12px">← Deals</div>
+        <h1>ABC Senior Living</h1>
+        <div class="sub">Draft v2 · All changes saved</div>
+      </div>
+      <div class="sp"></div>
+      <div class="acts new" style="padding:0">
+        <span class="b room">⌂ Deal Room <span class="pill blue">Shared · 3 people</span></span>
+        <span class="b ag">🗎 Agreement <span class="pill red">● Teton Review</span></span>
+        <span class="b">💬 Comments</span>
+        <span class="b">View results</span>
+        <span class="b">View proposal</span>
+        <span class="b save">💾 Save version</span>
+        <span class="b icon">⋮</span>
+      </div>
+    </div>
+    <div class="body">
+      <div class="card">
+        <div class="chead"><span class="ic">▤</span><p class="eyebrow">Deal details</p><a>Edit</a></div>
+        <div class="cust"><span class="av">AS</span><b>ABC Senior Living</b></div>
+        <div class="sh-head"><p class="eyebrow">Stakeholders</p></div>
+        <div class="sh" style="z-index:3"><span class="pa">DL</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Dana Lee</span> <span class="tt">COO</span></span><span class="ib on" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-signor">Signor</span><span class="tag t-dm">Decision Maker</span></div></div></div>
+        <div class="pop" style="left:120px;top:322px"><p class="eyebrow" style="margin-bottom:4px">Email Dana Lee</p><a href="mailto:dana@abcsenior.example">dana@abcsenior.example</a><small>Opens your email app · <u>Copy</u></small></div>
+        <div class="sh"><span class="pa">MS</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Maria Santos</span> <span class="tt">VP Finance</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-dm">Decision Maker</span></div></div></div>
+        <span class="copied" style="left:300px;top:395px">✓ Email copied</span>
+        <div class="sh"><span class="pa">JP</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Jordan Park</span> <span class="tt">Director of Nursing</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-inf">Influencer</span><span class="tag t-champ">Champion</span></div></div></div>
+        <div class="sh miss new"><span class="bubble">2</span><span class="pa" style="background:#C9A43C">RC</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Riley Chen</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="misspill">Needs title and type</span><span class="via">· added from the deal room link</span></div></div></div>
+        <span class="addsh">+ Stakeholder</span>
+        <div class="owner"><i>KW</i> Kevin Winn · owner <span style="margin-left:auto;color:#2563B8">Team →</span></div>
+      </div>
+      <div class="ghost"><p class="eyebrow">Products on this proposal</p><div class="bar" style="width:70%"></div><div class="bar"></div><div class="bar" style="width:85%"></div><div class="bar" style="width:60%"></div><p style="margin-top:40px;text-align:center">(unchanged)</p></div>
+      <div class="ghost"><p class="eyebrow">Scope</p><div class="bar" style="width:60%"></div><div class="bar"></div><p style="margin-top:40px;text-align:center">(unchanged)</p></div>
+    </div>
+  </div>
+  <div class="note" style="left:620px; top:96px; width:300px">Same height as the other header buttons. <b>No subtext</b>: just the status pill. Now first in the row, left of Comments. Clicking opens the same editor or workspace as today.</div>
+  <div class="note" style="left:420px; top:250px; width:270px"><b>✉ opens a small pop-up</b> with their address as a mailto: link. <b>⧉ copies</b> the address and shows “✓ Email copied” for a moment. Both sit right-aligned on the name row.</div>
+  <div class="note" style="left:420px; top:500px; width:260px"><b>Red bubble = missing fields</b> (here: title and type). Click the card → the Deal panel on the right opens straight to Riley’s form.</div>
+</div>
+
+<div class="label"><span>B</span>Right panel → Deal: the Stakeholders section (was Signatories)
+  <small>Row 1: first and last name. Row 2: title and email (email moved up beside title). Row 3: the type buttons, and you can pick more than one. The order comes from Settings → Types → Stakeholder Types. Opening Riley from the card scrolls here and highlights the missing fields.</small></div>
+<div class="sframe">
+  <div class="panel" style="width:420px">
+    <h3>⌄ Deal</h3>
+    <div style="display:flex;gap:6px;flex-wrap:wrap"><span class="tag" style="background:#FFF4D6;color:#8A5A00;border:1px dashed #E3B23C">Entity</span><span class="tag" style="background:#FFF4D6;color:#8A5A00;border:1px dashed #E3B23C">Geo</span><span class="tag" style="background:#DDF3E6;color:#1E7A48">✓ Stakeholders</span><span class="tag" style="background:#FFF4D6;color:#8A5A00;border:1px dashed #E3B23C">Close date</span></div>
+    <div class="fld" style="display:flex;align-items:center;margin-top:16px">Stakeholders <span style="margin-left:auto;text-transform:none;letter-spacing:0" class="ty">+ Stakeholder</span></div>
+    <div class="person">
+      <div class="ph"><b>Dana Lee</b><span class="tag t-signor">Signor</span><span class="tag t-dm">Decision Maker</span><a>Remove</a></div>
+      <div class="row2" style="margin-top:8px"><div class="in">Dana</div><div class="in">Lee</div></div>
+      <div class="row2" style="margin-top:8px"><div class="in">COO</div><div class="in">dana@abcsenior.example</div></div>
+      <div class="types"><span class="ty on s">✓ Signor</span><span class="ty on d">✓ Decision Maker</span><span class="ty">Influencer</span><span class="ty">Champion</span><span class="ty">User</span></div>
+    </div>
+    <div class="person focus">
+      <div class="ph"><b>Riley Chen</b><span class="misspill">Needs title and type</span><a>Remove</a></div>
+      <div class="row2" style="margin-top:8px"><div class="in">Riley</div><div class="in">Chen</div></div>
+      <div class="row2" style="margin-top:8px"><div class="in ph err">Title</div><div class="in">riley@abcsenior.example</div></div>
+      <div class="types" style="border-radius:10px;padding:4px;margin-left:-4px;box-shadow:0 0 0 2px rgba(232,163,60,.35)"><span class="ty">Signor</span><span class="ty">Decision Maker</span><span class="ty">Influencer</span><span class="ty">Champion</span><span class="ty">User</span></div>
+      <div class="warn">Added when the deal room link was sent to them on Dec 8. Add a title and pick at least one type.</div>
+    </div>
+  </div>
+  <div style="width:520px; padding-top:6px">
+    <p class="eyebrow">How the buttons behave</p>
+    <ul style="line-height:1.7; color:#3A414C; padding-left:18px">
+      <li>Each type is an on/off toggle (a pill with a ✓). Tap again to turn it off.</li>
+      <li>A person with several types sorts by their highest one in Deal details.</li>
+      <li><b>Signor</b> replaces today’s “signatory”. E-signature, the agreement’s “who signs” and the Readiness check all read the people tagged Signor.</li>
+      <li>The readiness chip changes from “Signor(s)” to “Stakeholders”. It’s green once there’s at least one Signor and nobody is missing fields.</li>
+      <li>Email checks stay as they are today (shown in amber when it isn’t a valid address).</li>
+    </ul>
+    <p class="eyebrow" style="margin-top:18px">New stakeholder form (blank)</p>
+    <div class="person" style="background:#fff">
+      <div class="row2"><div class="in ph">First name</div><div class="in ph">Last name</div></div>
+      <div class="row2" style="margin-top:8px"><div class="in ph">Title</div><div class="in ph">Email</div></div>
+      <div class="types"><span class="ty">Signor</span><span class="ty">Decision Maker</span><span class="ty">Influencer</span><span class="ty">Champion</span><span class="ty">User</span></div>
+    </div>
+  </div>
+</div>
+
+<div class="label"><span>C</span>Share dialog: pick existing stakeholders or add someone new
+  <small>Stakeholders appear as tap-to-add chips: easier than a dropdown with a handful of people, and you can see everyone at once. A search box appears above the chips once a deal has more than 8. Adding someone new needs only <b>name and email</b>; title and type are optional. Anyone new is saved to the deal’s stakeholders when you send. If their title or type is blank, their card gets the “needs” bubble.</small></div>
+<div class="sframe">
+  <div class="box dlg" style="width:680px">
+    <div class="dh"><p class="eyebrow">Share</p><h2>Send the proposal and deal room</h2></div>
+    <div class="dbd">
+      <p class="eyebrow" style="margin-bottom:8px">This deal’s stakeholders</p>
+      <div class="pick">
+        <span class="pk on"><span class="pa">DL</span>Dana Lee <span class="tag t-signor">Signor</span><span class="ck">✓</span></span>
+        <span class="pk"><span class="pa">MS</span>Maria Santos <span class="tag t-dm">Decision Maker</span><span class="ck">＋</span></span>
+        <span class="pk on"><span class="pa">JP</span>Jordan Park <span class="tag t-inf">Influencer</span><span class="ck">✓</span></span>
+      </div>
+      <p class="hint">Tap to add or remove. Each person shows their most important type.</p>
+
+      <p class="eyebrow" style="margin:16px 0 8px">Someone new</p>
+      <div class="newp">
+        <div class="row2"><div><div class="fld" style="margin-top:0">First name <span class="req">*</span></div><div class="in">Riley</div></div><div><div class="fld" style="margin-top:0">Last name <span class="req">*</span></div><div class="in">Chen</div></div></div>
+        <div class="row2" style="margin-top:2px"><div><div class="fld">Title <span class="opt">(optional)</span></div><div class="in ph">e.g. Executive Director</div></div><div><div class="fld">Email <span class="req">*</span></div><div class="in">riley@abcsenior.example</div></div></div>
+        <div class="fld">Stakeholder type <span class="opt">(optional · pick any)</span></div>
+        <div class="types" style="margin-top:0"><span class="ty">Signor</span><span class="ty">Decision Maker</span><span class="ty">Influencer</span><span class="ty on c">✓ Champion</span><span class="ty">User</span></div>
+        <div style="display:flex;justify-content:flex-end;margin-top:10px"><span class="bb" style="height:34px;display:inline-flex;align-items:center">＋ Add to the list</span></div>
+      </div>
+
+      <p class="eyebrow" style="margin:16px 0 4px">Sending to</p>
+      <div class="rcp"><span class="pa">DL</span><div class="grow"><b>Dana Lee</b><small>dana@abcsenior.example</small></div><span class="tag t-signor">Signor</span><span style="color:#8A919C">✕</span></div>
+      <div class="rcp"><span class="pa">JP</span><div class="grow"><b>Jordan Park</b><small>jordan@abcsenior.example</small></div><span class="tag t-inf">Influencer</span><span style="color:#8A919C">✕</span></div>
+      <div class="rcp"><span class="pa" style="background:#C9A43C">RC</span><div class="grow"><b>Riley Chen</b><small>riley@abcsenior.example · no title yet</small></div><span class="tag t-champ">Champion</span><span class="tag" style="background:#EAF2FD;color:#2563B8">New</span><span style="color:#8A919C">✕</span></div>
+      <p class="hint" style="background:#F6F9FE;color:#2A4A75;border-radius:9px;padding:8px 10px">Riley Chen will be added to this deal’s stakeholders when you send.</p>
+    </div>
+    <div class="df"><span class="sp"></span><span class="bb">Cancel</span><span class="bb blue">Send to 3 people</span></div>
+  </div>
+  <div style="width:520px;padding-top:6px">
+    <p class="eyebrow">Rules</p>
+    <ul style="line-height:1.7; color:#3A414C; padding-left:18px">
+      <li><b>Required:</b> first name, last name and a valid email. “Add to the list” stays disabled until those are filled in.</li>
+      <li><b>Optional:</b> title and stakeholder type. Skipping them never blocks sending.</li>
+      <li>An email that already belongs to a stakeholder selects that person instead of adding a duplicate.</li>
+      <li>A stakeholder without an email shows a disabled chip (“add an email first”) and links to their form.</li>
+    </ul>
+    <div class="toast" style="margin-top:24px">✓ Sent. Riley Chen was added to stakeholders. <a>Add title →</a></div>
+    <p class="hint" style="width:520px">The toast names only what’s still missing (here just the title, since a type was picked). If nothing is missing, it just says “Sent”.</p>
+  </div>
+</div>
+
+<div class="label"><span>D</span>Settings → Types: a new “Stakeholder Types” list
+  <small>Same editor as the other type lists. Drag to reorder: the order here is the order of importance in Deal details and the order of the buttons. Signor is locked (e-signature depends on it): it can be renamed but not removed.</small></div>
+<div class="sframe">
+  <div class="box set" style="padding:18px 20px">
+    <div class="tabs"><span class="on">Types</span><span>Users</span><span>Permissions</span></div>
+    <div class="lists">
+      <div class="lnav">
+        <div>Geographies</div><div>Personas</div><div>Room types</div><div class="on">Stakeholder Types <span class="newb">New</span></div>
+      </div>
+      <div class="box" style="border:1px solid #ECE8E1">
+        <div style="padding:12px 14px;border-bottom:1px solid #F1EEE8;display:flex;align-items:center"><div><b style="font-size:15px">Stakeholder Types</b><small style="display:block;color:var(--gray)">The roles a deal’s people can have. Most important first.</small></div><span class="bb" style="margin-left:auto;height:32px;display:inline-flex;align-items:center">+ Add type</span></div>
+        <div class="item"><span class="grip">⋮⋮</span><span class="n">1</span><span class="tag t-signor">Signor</span><span class="grow"><small>Signs the agreement. Used by e-signature.</small></span><span class="lk">🔒 Can’t remove</span></div>
+        <div class="item"><span class="grip">⋮⋮</span><span class="n">2</span><span class="tag t-dm">Decision Maker</span><span class="grow"></span><span class="lk">Rename · Remove</span></div>
+        <div class="item"><span class="grip">⋮⋮</span><span class="n">3</span><span class="tag t-inf">Influencer</span><span class="grow"></span><span class="lk">Rename · Remove</span></div>
+        <div class="item"><span class="grip">⋮⋮</span><span class="n">4</span><span class="tag t-champ">Champion</span><span class="grow"></span><span class="lk">Rename · Remove</span></div>
+        <div class="item" style="border:0"><span class="grip">⋮⋮</span><span class="n">5</span><span class="tag t-user">User</span><span class="grow"></span><span class="lk">Rename · Remove</span></div>
+      </div>
+    </div>
+  </div>
+  <div style="width:420px;padding-top:10px">
+    <p class="hint" style="font-size:12.5px">Each type gets a pill colour from a fixed palette, in order. Removing a type takes it off the people who have it (with a confirm that shows how many deals use it).</p>
+  </div>
+</div>
+
+<div class="label"><span>E</span>Variables: stakeholder fields in the “Insert a value” menu (proposal view and templates)
+  <small>A new <b>Stakeholders</b> group. Variables follow the <b>type</b>, not a fixed person, so the same template works on every deal: “Signor · First name” is the first person tagged Signor (by list order). Each type has first name, last name, title and email. The proposal view shows this deal’s values; templates and Default text show a dash where a deal has nobody of that type.</small></div>
+<div class="sframe">
+  <div class="vm">
+    <div class="vs">stake|</div>
+    <div class="vg">Stakeholders</div>
+    <div class="vr h"><span class="grow"><b>Signor</b> · First name</span><b>Dana</b></div>
+    <div class="vr"><span class="grow"><b>Signor</b> · Last name</span><b>Lee</b></div>
+    <div class="vr"><span class="grow"><b>Signor</b> · Title</span><b>COO</b></div>
+    <div class="vr"><span class="grow"><b>Signor</b> · Email</span><b style="font-size:11.5px">dana@abcsenior.example</b></div>
+    <div class="vr"><span class="grow"><b>Decision Maker</b> · First name</span><b>Dana</b></div>
+    <div class="vr"><span class="grow"><b>Decision Maker</b> · Title</span><b>COO</b></div>
+    <div class="vr"><span class="grow"><b>Champion</b> · First name</span><b>Jordan</b></div>
+    <div class="vr"><span class="grow"><b>User</b> · First name</span><span class="dash">—</span></div>
+    <div class="vg">Deal</div>
+    <div class="vr"><span class="grow">Customer name</span><b>ABC Senior Living</b></div>
+  </div>
+  <div>
+    <div class="doc">
+      <p style="margin:0 0 10px;font-family:Inter;font-size:11px;letter-spacing:1.6px;color:#8A919C;font-weight:700">PROPOSAL · COVER LETTER</p>
+      <p style="margin:0">Dear <span class="tok">Dana</span>,</p>
+      <p>Thank you for the time you and <span class="tok">Jordan Park</span> spent with us. This proposal sets out how Teton would work across <span class="tok">ABC Senior Living</span>’s communities …</p>
+      <p style="margin-bottom:0">Prepared for <span class="tok">Dana Lee</span>, <span class="tok">COO</span></p>
+    </div>
+    <div class="doc" style="margin-top:16px;background:#FBFAF7">
+      <p style="margin:0 0 10px;font-family:Inter;font-size:11px;letter-spacing:1.6px;color:#8A919C;font-weight:700">THE SAME TEXT IN A TEMPLATE / DEFAULT TEXT</p>
+      <p style="margin:0">Dear <span class="tok">{signor_first}</span>,</p>
+      <p style="margin-bottom:0">Prepared for <span class="tok">{signor_first} {signor_last}</span>, <span class="tok">{signor_title}</span></p>
+    </div>
+    <p class="hint" style="width:560px">Saving a template from a deal swaps the Signor’s name, title and email for these tokens, the same way the customer name becomes {customer} today. Tokens: {signor_first} {signor_last} {signor_title} {signor_email}, and the same for decision_maker, influencer, champion and user.</p>
+  </div>
+</div>
+
+<div class="label"><span>F</span>Phone (390 wide)
+  <small>The header buttons stay in the sideways-scrolling row, with Deal Room and Agreement first, then Comments and Results. Each card keeps the ✉ and ⧉ icons on the name row. The stakeholder cards stack. Tapping Riley opens the Deal sheet on their form.</small></div>
+<div class="sframe" style="gap:40px">
+  <div class="phone">
+    <div class="ptop">Proposal Generator</div>
+    <div style="padding:12px 16px 0"><div class="sub" style="font-size:12px;color:var(--gray)">← Deals</div><b style="font-size:21px">ABC Senior Living</b><div style="color:var(--gray);font-size:12.5px">Draft v2 · All changes saved</div></div>
+    <div class="pscroll"><span class="b room">⌂ Room <span class="pill blue">3</span></span><span class="b ag">🗎 Agreement <span class="pill red">●</span></span><span class="b">💬</span><span class="b">Results</span></div>
+    <div style="padding:0 16px 18px">
+      <div class="card">
+        <div class="chead"><span class="ic">▤</span><p class="eyebrow">Deal details</p><a>Edit</a></div>
+        <div class="cust"><span class="av">AS</span><b>ABC Senior Living</b></div>
+        <p class="eyebrow" style="margin-bottom:8px">Stakeholders</p>
+        <div class="sh"><span class="pa">DL</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Dana Lee</span> <span class="tt">COO</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-signor">Signor</span><span class="tag t-dm">Decision Maker</span></div></div></div>
+        <div class="sh"><span class="pa">MS</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Maria Santos</span> <span class="tt">VP Finance</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-dm">Decision Maker</span></div></div></div>
+        <div class="sh"><span class="pa">JP</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Jordan Park</span> <span class="tt">Director of Nursing</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="tag t-inf">Influencer</span><span class="tag t-champ">Champion</span></div></div></div>
+        <div class="sh miss"><span class="bubble">2</span><span class="pa" style="background:#C9A43C">RC</span><div style="min-width:0;flex:1"><div class="top"><span class="who"><span class="nm">Riley Chen</span></span><span class="ib" title="Email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="2.5" y="4.5" width="15" height="11" rx="2"/><path d="M3 5.5l7 5.5 7-5.5"/></svg></span><span class="ib" title="Copy email"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M13 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h2"/></svg></span></div><div class="tags"><span class="misspill">Needs title and type</span></div></div></div>
+        <span class="addsh">+ Stakeholder</span>
+      </div>
+    </div>
+  </div>
+  <div class="phone">
+    <div class="ptop">Deal</div>
+    <div style="padding:14px 16px 20px;background:#fff">
+      <div class="person focus" style="margin-top:0">
+        <div class="ph"><b>Riley Chen</b><span class="misspill">Needs a title</span></div>
+        <div class="row2" style="margin-top:8px"><div class="in">Riley</div><div class="in">Chen</div></div>
+        <div class="row2" style="margin-top:8px"><div class="in ph err">Title</div><div class="in" style="font-size:12px">riley@abcsenior…</div></div>
+        <div class="types"><span class="ty">Signor</span><span class="ty">Decision Maker</span><span class="ty">Influencer</span><span class="ty on c">✓ Champion</span><span class="ty">User</span></div>
+      </div>
+      <p class="hint">Title and email stay side by side down to phone width. The type buttons wrap onto two lines.</p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

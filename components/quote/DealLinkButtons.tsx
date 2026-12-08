@@ -44,10 +44,27 @@ export type TileTone = keyof typeof TILE_TONES;
  */
 /** The Deal card collapsed: its tiles show as compact pills in the card's header (same instances, so their dialogs stay). */
 export const TileCompactContext = createContext(false);
+/** In the deal page's header row: a button the height of its neighbours (Comments, View results), with just the status pill. */
+export const TileHeaderContext = createContext(false);
 
 export function DealTile({ icon, label, pill, tone, dot = false, detail, onOpen, title, links, headRight = false }: { icon: React.ReactNode; label: string; pill: string; tone: TileTone; dot?: boolean; detail?: string; onOpen?: () => void; title?: string; links?: React.ReactNode; headRight?: boolean }) {
   const t = TILE_TONES[tone];
   const compact = useContext(TileCompactContext);
+  const header = useContext(TileHeaderContext);
+  if (header)
+    return (
+      <button type="button" onClick={onOpen} disabled={!onOpen} title={`${title ?? label}${detail ? ` · ${detail}` : ''}`} aria-label={`${label}: ${pill}${detail ? ` · ${detail}` : ''}`} className={`btn-secondary inline-flex flex-none items-center gap-2 whitespace-nowrap disabled:cursor-default disabled:opacity-100 [&_svg]:h-4 [&_svg]:w-4 ${t.box.replace(/hover:\S+/g, '')} hover:brightness-[.98]`}>
+        {icon}
+        <span className="max-sm:hidden">{label}</span>
+        <span className="sm:hidden">{label.replace(/^Deal /, '')}</span>
+        <span className={`inline-flex items-center gap-1 rounded-full px-1.5 py-px text-[11px] font-bold transition-colors duration-200 ${t.pill}`}>
+          {dot && <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full bg-current" />}
+          {/* Just the status: "Teton Review", not "Teton Review · MSA + Order Form" (the rest is in the tooltip). */}
+          <span className="max-sm:hidden">{/^Shared · /.test(pill) ? pill : pill.split(' · ')[0]}</span>
+          <span className="sm:hidden">{pill.replace(/^Shared · /, '').replace(/ people?$| person$/, '').split(' · ')[0]}</span>
+        </span>
+      </button>
+    );
   if (compact)
     return (
       <button type="button" onClick={onOpen} disabled={!onOpen} title={`${label}: ${pill}`} aria-label={`${label}: ${pill}`} className={`inline-flex max-w-full min-h-[24px] items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap transition-colors duration-200 disabled:cursor-default [animation:fadeIn_.25s_ease-out] motion-reduce:[animation:none] [&_svg]:h-3 [&_svg]:w-3 ${t.pill}`}>
@@ -182,7 +199,7 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
         pill={pill}
         tone={link && people ? 'blue' : 'grey'}
         detail={detail}
-        onOpen={canOpen ? () => setEditing(true) : undefined}
+        onOpen={canOpen ? () => setEditing(true) : showShare ? () => setSharing(true) : undefined}
         title={!link ? 'Build the deal room; nobody sees it until you share it' : !people ? 'Only your team can open the link so far' : 'Open the deal room editor'}
         links={
           showShare || link ? (

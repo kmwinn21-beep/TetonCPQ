@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * Right panel: Deal Details. (Titled "Deal": it also holds the Deal Room and Agreement tiles.) The operator's legal entity, geography, HubSpot deal link (required), signatories and
- * projected close date — one set for the deal. Empty: a form. Saved: a card with Edit (the whole form) and any
+ * Right panel: Deal Details. (Titled "Deal".) The operator's legal entity, geography, HubSpot deal link (required),
+ * stakeholders (each with a title, email and any stakeholder types) and projected close date — one set for the deal. Empty: a form. Saved: a card with Edit (the whole form) and any
  * value editable in place (Enter or clicking away saves, Esc cancels). Read-only without Edit Inputs.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -14,8 +14,10 @@ import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Geography
 import { useAccess } from './AccessContext';
 import { canAutoFocus } from '@/lib/client/focus';
 import { panelElId, usePanelOpener } from './panelNav';
+import { STAKEHOLDER_EDIT, TypePills, TypeToggles, useStakeholderTypes } from './Stakeholders';
+import { fullName, missingOf, needsLabel, sortStakeholders } from '@/lib/stakeholders';
 
-const blankSig = (): Signatory => ({ first: '', last: '', title: '', email: '' });
+const blankSig = (): Signatory => ({ first: '', last: '', title: '', email: '', types: [] });
 const fresh = (): DealDetails => ({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [], closeDate: defaultCloseDate() });
 const fmtDate = (iso: string) => (iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) : '');
 const daysTo = (iso: string) => (iso ? Math.round((new Date(`${iso}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86400000) : null);
@@ -81,6 +83,18 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
   }, [canEdit]);
   const [details, setDetails] = useState<DealDetails | null | undefined>(undefined);
   const [editing, setEditing] = useState(false);
+  // The header card's stakeholder cards open that person's form here (-1: adding someone); n changes on each ask.
+  const [person, setPerson] = useState<{ i: number; n: number } | null>(null);
+  useEffect(() => {
+    const on = (e: Event) => {
+      setOpen(true);
+      if (!canEdit) return;
+      setPerson((p) => ({ i: Number((e as CustomEvent<number>).detail), n: (p?.n ?? 0) + 1 }));
+    };
+    window.addEventListener(STAKEHOLDER_EDIT, on);
+    return () => window.removeEventListener(STAKEHOLDER_EDIT, on);
+  }, [canEdit]);
+  const types = useStakeholderTypes();
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
@@ -92,6 +106,12 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
       live = false;
     };
   }, [quoteId]);
+  // Saved elsewhere (people added from the Share dialog): show them here too.
+  useEffect(() => {
+    const on = (e: Event) => setDetails((e as CustomEvent<DealDetails>).detail);
+    window.addEventListener(DEAL_DETAILS_SAVED, on);
+    return () => window.removeEventListener(DEAL_DETAILS_SAVED, on);
+  }, []);
   const save = useCallback(
     async (next: DealDetails) => {
       setError(null);
@@ -108,6 +128,10 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
     },
     [quoteId],
   );
+  // No saved details yet: a stakeholder is added with the whole form.
+  useEffect(() => {
+    if (person && details === null && canEdit) setEditing(true);
+  }, [person, details, canEdit]);
   if (details === undefined) return null;
   const d = details;
   const days = d ? daysTo(d.closeDate) : null;
@@ -185,6 +209,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
                     value={d.hubspotUrl}
                     validate={(v) => (!v.trim() ? 'The HubSpot deal link is required' : !isHubspotUrl(v) ? 'Use the full address, starting with https://' : null)}
                     display={
+                      !d.hubspotUrl ? <span className="text-teton-ui-gray italic">Add the HubSpot link</span> :
                       <a href={d.hubspotUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 font-semibold text-[#1F5FB5] hover:underline whitespace-nowrap" onClick={(e) => e.stopPropagation()} title="Open the deal in HubSpot (new tab)">
                         <svg className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                           <path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1" />
@@ -209,20 +234,21 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
                 </div>
               </div>
               <div className="mt-3.5">
-                <span className={eyebrow}>Signatories</span>
+                <span className={eyebrow}>Stakeholders</span>
                 {d.signatories.length === 0 && <p className="text-teton-ui-gray italic text-[12.5px]">None yet</p>}
                 <div className="divide-y divide-teton-off-white">
-                  {d.signatories.map((s, i) => (
+                  {sortStakeholders(d.signatories, types.order).map(({ p: s, i }) => (
                     <InlineSignatory
-                      key={i}
+                      key={`${i}-${s.email}`}
                       canEdit={canEdit}
                       s={s}
+                      ask={person && person.i === i ? person.n : 0}
                       onSave={(next) => save({ ...d, signatories: d.signatories.map((x, j) => (j === i ? next : x)) })}
                       onRemove={() => save({ ...d, signatories: d.signatories.filter((_, j) => j !== i) })}
                     />
                   ))}
                 </div>
-                {canEdit && <div className="mt-1.5"><AddSignatory onAdd={(s) => save({ ...d, signatories: [...d.signatories, s] })} /></div>}
+                {canEdit && <div className="mt-1.5"><AddSignatory ask={person && person.i < 0 ? person.n : 0} onAdd={(s) => save({ ...d, signatories: [...d.signatories, s] })} /></div>}
               </div>
               {error && <p className="mt-2 text-xs text-[#9A2E1C] drawer-in" role="alert">{error}</p>}
             </>
@@ -285,13 +311,13 @@ function DetailsForm({ initial, canCancel, error, onCancel, onSave }: { initial:
       />
       {tried && hubErr && <p className="mt-1 text-[11.5px] text-[#9A2E1C] drawer-in">{hubErr}</p>}
       <div className={`${label} flex items-center justify-between`}>
-        <span>Signatories</span>
-        <button type="button" className="btn-secondary py-0.5 px-2 text-[11px] normal-case tracking-normal" onClick={() => set({ signatories: [...f.signatories, blankSig()] })}>+ Signatory</button>
+        <span>Stakeholders</span>
+        <button type="button" className="btn-secondary py-0.5 px-2 text-[11px] normal-case tracking-normal" onClick={() => set({ signatories: [...f.signatories, blankSig()] })}>+ Stakeholder</button>
       </div>
       {f.signatories.map((s, i) => (
         <div key={i} className="mt-1.5 rounded-lg border border-teton-off-white bg-teton-almost-white p-2 drawer-in">
           <div className="flex items-center justify-between text-[11px] text-teton-ui-gray mb-1">
-            <b className="text-teton-ink text-xs">Signatory {i + 1}</b>
+            <b className="text-teton-ink text-xs">Stakeholder {i + 1}</b>
             <button type="button" className="text-[#B23A26] underline" onClick={() => set({ signatories: f.signatories.filter((_, j) => j !== i) })}>Remove</button>
           </div>
           <SigFields s={s} invalidEmail={tried && emailErr === i} onChange={(n) => set({ signatories: f.signatories.map((x, j) => (j === i ? n : x)) })} />
@@ -309,14 +335,20 @@ function DetailsForm({ initial, canCancel, error, onCancel, onSave }: { initial:
 }
 
 function SigFields({ s, invalidEmail, onChange }: { s: Signatory; invalidEmail?: boolean; onChange: (s: Signatory) => void }) {
+  const types = useStakeholderTypes();
   const cell = 'input-field py-1.5 text-[12.5px]';
+  // Name; then title and email on one row; then the stakeholder types (any number).
   return (
     <div className="grid grid-cols-2 gap-1.5">
       <input className={cell} value={s.first} placeholder="First name" aria-label="First name" maxLength={80} onChange={(e) => onChange({ ...s, first: e.target.value })} />
       <input className={cell} value={s.last} placeholder="Last name" aria-label="Last name" maxLength={80} onChange={(e) => onChange({ ...s, last: e.target.value })} />
-      <input className={`${cell} col-span-2`} value={s.title} placeholder="Title" aria-label="Title" maxLength={120} onChange={(e) => onChange({ ...s, title: e.target.value })} />
-      <input className={`${cell} col-span-2 ${invalidEmail ? 'ring-2 ring-teton-red border-transparent' : ''}`} type="email" value={s.email} placeholder="Email address" aria-label="Email address" maxLength={200} onChange={(e) => onChange({ ...s, email: e.target.value })} />
+      <input className={cell} value={s.title} placeholder="Title" aria-label="Title" maxLength={120} onChange={(e) => onChange({ ...s, title: e.target.value })} />
+      <input className={`${cell} ${invalidEmail ? 'ring-2 ring-teton-red border-transparent' : ''}`} type="email" value={s.email} placeholder="Email address" aria-label="Email address" maxLength={200} onChange={(e) => onChange({ ...s, email: e.target.value })} />
       {invalidEmail && <p className="col-span-2 text-[11px] text-[#9A2E1C]">Check this email address</p>}
+      <div className="col-span-2 mt-0.5">
+        <span className="mb-1 block text-[10px] font-semibold uppercase tracking-wider text-teton-ui-gray">Stakeholder type <span className="normal-case tracking-normal font-medium">(pick any)</span></span>
+        <TypeToggles size="sm" value={s.types} options={types.all.filter((o) => o.active || s.types.includes(o.key))} onChange={(t) => onChange({ ...s, types: t })} />
+      </div>
     </div>
   );
 }
@@ -450,27 +482,47 @@ function InlineGeo({ canEdit, d, onSave }: { canEdit: boolean; d: DealDetails; o
   );
 }
 
-function InlineSignatory({ canEdit, s, onSave, onRemove }: { canEdit: boolean; s: Signatory; onSave: (s: Signatory) => Promise<boolean>; onRemove: () => Promise<boolean> }) {
+function InlineSignatory({ canEdit, s, ask, onSave, onRemove }: { canEdit: boolean; s: Signatory; /** Changes when the header card asks to edit this person. */ ask: number; onSave: (s: Signatory) => Promise<boolean>; onRemove: () => Promise<boolean> }) {
+  const types = useStakeholderTypes();
   const [edit, setEdit] = useState(false);
   const [v, setV] = useState(s);
   const [bad, setBad] = useState(false);
-  // One line: name, title as a pill, email (truncates when long).
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!ask || !canEdit) return;
+    setV(s);
+    setBad(false);
+    setEdit(true);
+    // After the panel has opened.
+    setTimeout(() => ref.current?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' }), 320);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ask]);
+  const miss = missingOf(s);
+  // Name and title, the email (truncates when long), then their types and anything missing.
   const person = (
-    <span className="flex items-center gap-2 min-w-0 py-1.5 text-[12.5px] whitespace-nowrap">
-      <b className="font-semibold flex-shrink-0">{[s.first, s.last].filter(Boolean).join(' ') || 'Unnamed'}</b>
-      {s.title && <span className="flex-shrink-0 max-w-[45%] truncate rounded-full bg-[#F1E9FB] px-2 py-px text-[10.5px] font-bold text-[#6A3FB0]">{s.title}</span>}
-      {s.email && <a href={`mailto:${s.email}`} className="min-w-0 truncate text-[#1F5FB5] underline" onClick={(e) => e.stopPropagation()}>{s.email}</a>}
+    <span className="block min-w-0 py-1.5 text-[12.5px]">
+      <span className="flex items-center gap-2 min-w-0 whitespace-nowrap">
+        <b className="font-semibold flex-shrink-0">{fullName(s) || 'Unnamed'}</b>
+        {s.title && <span className="flex-shrink-0 max-w-[45%] truncate text-[11.5px] text-teton-ui-gray">{s.title}</span>}
+        {s.email && <a href={`mailto:${s.email}`} className="min-w-0 truncate text-[#1F5FB5] underline" onClick={(e) => e.stopPropagation()}>{s.email}</a>}
+      </span>
+      {(s.types.length > 0 || miss.length > 0) && (
+        <span className="mt-1 flex flex-wrap items-center gap-1">
+          <TypePills p={s} all={types.all} order={types.order} small />
+          {miss.length > 0 && <span className="rounded-full bg-[#FFF1DC] px-1.5 py-px text-[10px] font-bold text-[#8A5A00]">{needsLabel(miss)}</span>}
+        </span>
+      )}
     </span>
   );
   if (!canEdit) return person;
   if (!edit)
     return (
-      <div role="button" tabIndex={0} className="rounded-md px-1 -mx-1 cursor-pointer hover:bg-[#FFF8E0] hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#E0B04A]" onClick={() => { setV(s); setBad(false); setEdit(true); }} onKeyDown={(e) => e.key === 'Enter' && setEdit(true)} title="Click to edit">
+      <div ref={ref} role="button" tabIndex={0} className="rounded-md px-1 -mx-1 cursor-pointer hover:bg-[#FFF8E0] hover:outline hover:outline-1 hover:outline-dashed hover:outline-[#E0B04A]" onClick={() => { setV(s); setBad(false); setEdit(true); }} onKeyDown={(e) => e.key === 'Enter' && setEdit(true)} title="Click to edit">
         {person}
       </div>
     );
   return (
-    <div className="rounded-lg border border-teton-off-white bg-teton-almost-white p-2 drawer-in" onKeyDown={(e) => e.key === 'Escape' && setEdit(false)}>
+    <div ref={ref} className="my-1 rounded-lg border border-teton-off-white bg-teton-almost-white p-2 drawer-in" onKeyDown={(e) => e.key === 'Escape' && setEdit(false)}>
       <SigFields s={v} invalidEmail={bad} onChange={(n) => { setV(n); setBad(false); }} />
       <div className="flex items-center justify-between mt-1.5">
         <button type="button" className="text-[11px] text-[#B23A26] underline" onClick={() => void onRemove()}>Remove</button>
@@ -492,14 +544,19 @@ function InlineSignatory({ canEdit, s, onSave, onRemove }: { canEdit: boolean; s
   );
 }
 
-function AddSignatory({ onAdd }: { onAdd: (s: Signatory) => Promise<boolean> }) {
+function AddSignatory({ ask, onAdd }: { /** Changes when the header card's + Stakeholder asks. */ ask: number; onAdd: (s: Signatory) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
   const [v, setV] = useState(blankSig());
   const [bad, setBad] = useState(false);
+  useEffect(() => {
+    if (!ask) return;
+    setV(blankSig());
+    setOpen(true);
+  }, [ask]);
   if (!open)
     return (
       <button type="button" className="btn-secondary py-0.5 px-2 text-[11px]" onClick={() => { setV(blankSig()); setOpen(true); }}>
-        + Signatory
+        + Stakeholder
       </button>
     );
   return (

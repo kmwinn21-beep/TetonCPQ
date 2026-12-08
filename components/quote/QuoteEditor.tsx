@@ -46,7 +46,7 @@ import { PricingSection, RoiAssumptionsSection, RoiSetupSection } from './sectio
 import { revealInvalidSections, SectionsProvider, useSections } from '@/components/form/SectionsContext';
 import { Collapse, PaneVisibleContext, ReadOnlyContext, SectionFixedContext } from '@/components/form/fields';
 import { canAutoFocus } from '@/lib/client/focus';
-import { DealRoomTile } from './DealLinkButtons';
+import { DealRoomTile, TileHeaderContext } from './DealLinkButtons';
 import { ASSUMPTION_GROUPS, DealTabs, ReadinessPanel, TAB_SECTIONS, tabOfSection, type DealTab } from './DealNavigator';
 import { DealMenu } from './DealMenu';
 import { ArchivedBanner } from './ArchivedBanner';
@@ -522,6 +522,11 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             <Link href="/deals" className="text-xs text-teton-ui-gray hover:underline sm:col-span-2 justify-self-start">← Deals</Link>
             {/* Phones: the buttons scroll sideways (with ‹ › when there are more) instead of widening the page. */}
             <ScrollRow className="w-full sm:w-auto mt-2 sm:mt-0 order-last sm:order-none sm:col-start-2 sm:row-start-2" label="Deal actions">
+              {/* Deal Room and Agreement first: the height of the buttons beside them, with just their status. */}
+              <TileHeaderContext.Provider value>
+                <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
+                <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
+              </TileHeaderContext.Provider>
               <InputCommentsButton />
               <button type="button" className="btn-secondary" onClick={viewResults} disabled={!values.communities?.length} aria-label="View results"><span className="sm:hidden">Results</span><span className="hidden sm:inline">View results</span></button>
               {/* Proposals are made from saved versions: the latest one. */}
@@ -632,12 +637,6 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               setTab('pricing');
               scrollToInputs();
             }}
-            tiles={
-              <>
-                <DealRoomTile quoteId={initial.quoteId} version={activeVersion ? { id: activeVersion.id, versionNo: activeVersion.versionNo } : null} canShare={access.share} />
-                <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
-              </>
-            }
           />
           {/* Unsaved changes since the active version, like the proposal's change bar. */}
           {pending.length > 0 && (

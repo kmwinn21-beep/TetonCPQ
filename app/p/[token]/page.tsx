@@ -15,6 +15,8 @@ import { stampForDraft } from '@/lib/data/dealStage';
 import { prospectAccess } from '@/lib/data/agreementDocs';
 import { scopePageData } from '@/lib/data/scopePageData';
 import { ScopeDataProvider } from '@/components/proposal/ScopeData';
+import { StakeholderVarsProvider } from '@/components/proposal/stakeholderVars';
+import { stakeholderVarsFor } from '@/lib/data/dealDetails';
 
 export const dynamic = 'force-dynamic';
 
@@ -61,7 +63,10 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const scopeStamp = hideProposal ? null : await stampForDraft(db, l.dealId, v.inputs);
   // Scope pages: only the plans (and notes) the proposal's pages show.
   const scopeData = hideProposal ? { plans: [], notes: [] } : await scopePageData(db, v.quoteId, custom.layout, true);
+  // Stakeholder names in the wording ({signor_first}…): only the ones it uses.
+  const stakeVars = await stakeholderVarsFor(db, l.dealId, JSON.stringify(stored));
   return (
+    <StakeholderVarsProvider value={stakeVars}>
     <ScopeStampProvider value={scopeStamp}>
     <ScopeDataProvider data={scopeData} quoteId={v.quoteId} token={l.token}>
     <ProspectView
@@ -90,5 +95,6 @@ export default async function SharedProposalPage({ params }: { params: { token: 
     />
     </ScopeDataProvider>
     </ScopeStampProvider>
+    </StakeholderVarsProvider>
   );
 }

@@ -20,6 +20,12 @@ import { ResourcesSection } from '@/components/resources/ResourcesSection';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
 import type { ShareLink } from '@/lib/data/shareLinks';
 import type { EmailText } from '@/lib/email/registry';
+import type { DealDetails } from '@/lib/data/dealDetails';
+import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
+import { StakeholderPicker } from './StakeholderPicker';
+import { DEAL_DETAILS_SAVED } from '@/components/quote/DealHeaderCards';
+import { STAKEHOLDER_EDIT } from '@/components/quote/Stakeholders';
+import { openPanel } from '@/components/quote/panelNav';
 
 const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
 /** Deal room only: the link's own opening line starts blank (the "Your deal room is ready" template's is used). */
@@ -45,7 +51,13 @@ const guessFirst = (email: string) => {
 };
 interface Person {
   email: string;
+  /** First name, for the email's opening line. */
   name: string;
+  /** Someone new (not a stakeholder yet): what the Share dialog had for them, saved to the deal's stakeholders. */
+  first?: string;
+  last?: string;
+  title?: string;
+  types?: string[];
 }
 
 /** The Proposal's pages with a tick each: unticked pages stay with the rep (the prospect's view and PDF leave them out). */
@@ -207,6 +219,15 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  // The deal's stakeholders (to pick from), and who the last save added to them (with what's still missing).
+  const [stakeholders, setStakeholders] = useState<Stakeholder[]>([]);
+  const [added, setAdded] = useState<Array<{ p: Stakeholder; i: number }>>([]);
+  useEffect(() => {
+    void fetch(`/api/quotes/${quoteId}/details`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b: { details?: DealDetails | null } | null) => setStakeholders(b?.details?.signatories ?? []))
+      .catch(() => {});
+  }, [quoteId]);
   const [copied, setCopied] = useState(false);
   // The email preview: beside the form on wide screens, a second tab on narrower ones.
   const [me, setMe] = useState({ name: '', email: '' });
@@ -322,7 +343,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       body: JSON.stringify({
         content,
         versionId: content === 'room' ? (link?.versionId ?? versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
-        emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null })),
+        emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
         verifyEmail,
@@ -332,13 +353,20 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         note,
       }),
     });
-    const j = (await r.json().catch(() => ({}))) as { link?: ShareLink; error?: string };
+    const j = (await r.json().catch(() => ({}))) as { link?: ShareLink; error?: string; details?: DealDetails | null; added?: Stakeholder[] };
     setBusy(false);
     if (!r.ok || !j.link) {
       setError(j.error ?? 'Couldn’t save. Try again.');
       return null;
     }
     fill(j.link);
+    // New people became stakeholders: the Deal details card and panel show them (with a bubble for what's missing).
+    if (j.details && j.added?.length) {
+      const all = j.details.signatories;
+      setStakeholders(all);
+      setAdded(j.added.map((p) => ({ p, i: all.findIndex((x) => x.email === p.email) })));
+      window.dispatchEvent(new CustomEvent(DEAL_DETAILS_SAVED, { detail: j.details }));
+    }
     return j.link;
   };
   /** Add the proposal to a deal-room-only link, then (by default) email everyone on it that it's ready. */
@@ -491,6 +519,23 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
             </div>
             <p className={label}>Who can open it</p>
+            <StakeholderPicker
+              stakeholders={stakeholders}
+              selected={new Set(people.map((p) => p.email))}
+              canEdit={canEdit}
+              onToggle={(sp) => {
+                const email = sp.email.toLowerCase();
+                setPeople((list) => (list.some((x) => x.email === email) ? list.filter((x) => x.email !== email) : [...list, { email, name: sp.first }]));
+              }}
+              onAdd={(np) => {
+                if (people.some((x) => x.email === np.email)) return 'They’re already on the list';
+                // Already a stakeholder: pick them (no duplicate).
+                const known = stakeholders.find((x) => x.email.toLowerCase() === np.email);
+                setPeople((list) => [...list, known ? { email: np.email, name: known.first } : { email: np.email, name: np.first, first: np.first, last: np.last, title: np.title, types: np.types }]);
+                return null;
+              }}
+            />
+            {people.length > 0 && <p className="mb-1.5 mt-3 text-[11.5px] font-semibold text-teton-dark-gray">Sending to</p>}
             {people.length > 0 && (
               <ul className="mb-2 rounded-[10px] border border-teton-off-white divide-y divide-teton-off-white">
                 {people.map((p, i) => {
@@ -506,6 +551,11 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                         onChange={(e) => setPeople((list) => list.map((x, k) => (k === i ? { ...x, name: e.target.value } : x)))}
                       />
                       <span className="flex-1 min-w-0 truncate text-[12.5px] text-teton-dark-gray">{p.email}</span>
+                      {!stakeholders.some((x) => x.email.toLowerCase() === p.email) && (
+                        <span className="rounded-full bg-[#E9F0FC] px-1.5 py-px text-[10.5px] font-bold text-[#2F78C8]" title="Added to this deal’s stakeholders when you save">
+                          New
+                        </span>
+                      )}
                       <span className="hidden sm:inline text-[11px] text-teton-ui-gray whitespace-nowrap">{lp?.emailedAt ? `Emailed ${when(lp.emailedAt)}` : link && lp ? 'Not emailed' : ''}</span>
                       {canEdit && (
                         <button type="button" className="w-6 h-6 rounded-md text-teton-ui-gray hover:bg-teton-almost-white text-[11px]" onClick={() => setPeople((list) => list.filter((x) => x.email !== p.email))} aria-label={`Remove ${p.email}`}>
@@ -518,24 +568,33 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 })}
               </ul>
             )}
-            {canEdit && (
-              <input
-                className={`${field} h-10`}
-                placeholder={people.length ? 'Add another email…' : 'name@company.com, or Dana Lee <dana@company.com>'}
-                value={draft}
-                aria-label="Add an email"
-                onChange={(e) => setDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault();
-                    addDraft();
-                  }
-                }}
-                onBlur={() => draft && addDraft()}
-              />
+            {added.length > 0 && (
+              <div className="mb-2 rounded-[10px] border border-[#CFE8D7] bg-[#F4FBF6] px-3 py-2 text-[12.5px] text-[#1F5B37] drawer-in" role="status">
+                {added.map(({ p, i }) => {
+                  const miss = missingOf(p).filter((m) => m !== 'email');
+                  return (
+                    <p key={p.email} className="flex flex-wrap items-center gap-x-1.5">
+                      <span>✓ <b>{fullName(p) || p.email}</b> was added to this deal’s stakeholders.</span>
+                      {miss.length > 0 && i >= 0 && (
+                        <button
+                          type="button"
+                          className="font-semibold text-[#2F78C8] hover:underline"
+                          onClick={() => {
+                            close();
+                            openPanel('deal-details');
+                            window.dispatchEvent(new CustomEvent(STAKEHOLDER_EDIT, { detail: i }));
+                          }}
+                        >
+                          Add {miss.join(' and ')} →
+                        </button>
+                      )}
+                    </p>
+                  );
+                })}
+              </div>
             )}
-            {!people.length && <p className="mb-1.5 rounded-[10px] border border-dashed border-[#D5D9DE] bg-[#FBFAF7] px-3 py-2 text-[12px] text-teton-ui-gray">Nobody yet. Add emails now, or create the link first and add people when the deal room is ready.</p>}
-            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">{people.length ? 'They enter their email to open it; it has to be one of these. First names go in the email’s opening line.' : 'Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.'}</p>
+            {!people.length && <p className="mb-1.5 rounded-[10px] border border-dashed border-[#D5D9DE] bg-[#FBFAF7] px-3 py-2 text-[12px] text-teton-ui-gray">Nobody yet. Pick stakeholders or add someone now, or create the link first and add people when the deal room is ready.</p>}
+            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">{people.length ? 'They enter their email to open it; it has to be one of these. First names go in the email’s opening line. Anyone new is added to the deal’s stakeholders.' : 'Without anyone on it, only your team can open the link: build the room, preview it as the prospect, then add people.'}</p>
 
             <div className="mt-3">
               <div className={row}>

@@ -67,6 +67,7 @@ import { QuarterlyWaterfall } from './QuarterlyWaterfall';
 import { TermsList } from './TermControls';
 import { resolveTerms } from '@/lib/quote/terms';
 import { renderText, type TextEdits } from '@/lib/proposal/text';
+import { useStakeholderVars } from './stakeholderVars';
 import { commonAreaColumns, deviceColumns, installColumns, installMath, sensorColumns, sensorMath } from '@/lib/proposal/costMath';
 import { buildProposalData } from './proposalData';
 import { useWhatIf } from './WhatIf';
@@ -1394,8 +1395,10 @@ export function BusinessCaseDocument(props: BcProps) {
   const book = useBook();
   const scenarios = scenariosOf(draft, layout);
   const varList = useMemo(() => proposalVariables(draft, shown.outputs, book, scenarios), [draft, shown.outputs, book, scenarios]);
-  const vars = useMemo(() => ({ ...dealVars(shown.draft), ...variableValues(varList) }), [shown.draft, varList]);
-  const entries = useMemo(() => varList.map((v) => ({ key: v.key, label: v.label, group: v.group, money: v.fmt === 'usd' || v.fmt === 'usd2' })), [varList]);
+  // The deal's stakeholders too ({signor_first}…), from Deal details.
+  const stake = useStakeholderVars();
+  const vars = useMemo(() => ({ ...dealVars(shown.draft), ...variableValues(varList), ...stake.values }), [shown.draft, varList, stake.values]);
+  const entries = useMemo(() => [...varList.map((v) => ({ key: v.key, label: v.label, group: v.group, money: v.fmt === 'usd' || v.fmt === 'usd2' })), ...stake.entries], [varList, stake.entries]);
   const { editable: canEdit } = useProposalText();
   const mixInfo = useMemo(() => ({ mix: view, own, views, original: props }), [view, own, views, props]);
   const impact = useMemo(() => dealImpact(shown.outputs, draft.communities?.length ?? 0), [shown.outputs, draft.communities]);
@@ -1438,7 +1441,8 @@ function AltMixPage({ id, no, view }: { id: string; no: number; view: Mix }) {
   const base = ctx?.original as BcProps;
   const shown = useNarrowed(base, view);
   const draft = useMemo(() => pricedDraft(shown.draft), [shown.draft]);
-  const vars = useMemo(() => dealVars(shown.draft), [shown.draft]);
+  const stake = useStakeholderVars();
+  const vars = useMemo(() => ({ ...dealVars(shown.draft), ...stake.values }), [shown.draft, stake.values]);
   const info = useMemo(() => (ctx ? { ...ctx, mix: view, pageOverride: true } : null), [ctx, view]);
   return (
     <MixContext.Provider value={info}>

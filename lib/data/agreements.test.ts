@@ -64,7 +64,7 @@ describe('what the form shows', () => {
 });
 
 describe('shaping a request', () => {
-  const info: AgreementInfo = { entity: 'ABC LLC', signatory: { first: 'Dana', last: 'Lee', title: 'VP', email: 'dana@abc.com' }, pilot: true, communities: [{ id: 'c1', name: 'A', place: '', beds: 10, hasPlan: false }], requestedAt: null, latest: null };
+  const info: AgreementInfo = { entity: 'ABC LLC', signatory: { first: 'Dana', last: 'Lee', title: 'VP', email: 'dana@abc.com', types: ['signor'] }, pilot: true, communities: [{ id: 'c1', name: 'A', place: '', beds: 10, hasPlan: false }], requestedAt: null, latest: null };
   it('leaves everything skipped when nothing is ticked (confirming is optional)', () => {
     const p = shapeRequest(info, {});
     expect([p.entity.status, p.signatory.status, p.communities.status]).toEqual(['skipped', 'skipped', 'skipped']);
