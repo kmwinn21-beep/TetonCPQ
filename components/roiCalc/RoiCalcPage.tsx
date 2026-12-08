@@ -519,16 +519,12 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
         <div className="flex-1 min-w-0">
           <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI calculator</p>
           <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-.6px] mt-1.5 mb-1">{title}</h1>
-          {byline && <div className="text-[12.5px] text-[#6B7380] mb-2">{byline}</div>}
-          <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
-            {alone
-              ? ro
-                ? 'Teton’s ROI for your communities, and every assumption behind it. Open a line in the panel to see how it’s worked out.'
-                : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your numbers are saved just for you.'
-              : ro
-                ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
-                : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
-          </p>
+          {byline && <div className={`text-[12.5px] text-[#6B7380] ${ro ? 'mb-2' : 'mb-4'}`}>{byline}</div>}
+          {ro && (
+            <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
+              {alone ? 'Teton’s ROI for your communities, and every assumption behind it. Open a line in the panel to see how it’s worked out.' : 'What this person sees: Teton’s assumptions with their changes. Read only for you.'}
+            </p>
+          )}
         </div>
         <div className="no-print flex items-center gap-2 mb-3.5 sm:mt-5 flex-shrink-0">
           <button type="button" onClick={onDownload} className="h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] transition-colors duration-150">
