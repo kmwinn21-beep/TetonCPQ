@@ -4,7 +4,7 @@ import path from 'node:path';
 import { createClient, type Client } from '@libsql/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { migrate } from '@/lib/db/migrate';
-import { createDeal, getVersion, saveVersion } from './quotes';
+import { createDeal, getVersion, saveDraft, saveVersion } from './quotes';
 import { getDealShareLink, linkByToken, linkTitle, prospectNotifications, saveShareLink, shareChoice } from './shareLinks';
 import { listResources, roomForLink } from './dealRooms';
 import { addCalcPerson, calcForLink, calcShareState, calcUsage, numbersFor, saveNumbers } from './roiCalc';
@@ -90,6 +90,23 @@ describe('ROI calculator only links', () => {
     await saveShareLink(db, quoteId, { content: 'calc', versionId, emails: (await link()).people, calcAddPeople: false }, kw);
     await expect(addCalcPerson(db, await link(), dana, { name: 'Sam', email: 'sam@abc.com' })).rejects.toThrow(/can’t add/);
     await expect(addCalcPerson(db, await link(), { email: 'kevin@teton.ai', team: true }, { name: 'Sam', email: 'sam@abc.com' })).rejects.toThrow(/Share dialog/);
+  });
+
+  it('follows the deal’s active version: a new saved version updates the calculator', async () => {
+    const l0 = await link();
+    const pinned = l0.versionId;
+    const d = (await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] })).rows[0];
+    const draft = (await getVersion(db, Number(d.id)))!.inputs;
+    const rc = draft.roiCase;
+    const tech = draft.caseMetrics[rc].techReplacement === 0.2 ? 0.3 : 0.2;
+    await saveDraft(db, quoteId, { ...draft, customizeCaseMetrics: true, caseMetrics: { ...draft.caseMetrics, [rc]: { ...draft.caseMetrics[rc], techReplacement: tech } } });
+    const v2 = (await saveVersion(db, quoteId, 'two')).versionId;
+    const l = await link();
+    expect(l.versionId).toBe(pinned);
+    expect((await getDealShareLink(db, quoteId))!.activeVersionNo).toBe((await getVersion(db, v2))!.versionNo);
+    const c = (await calcForLink(db, l, dana))!;
+    expect(c.draft.caseMetrics[rc].techReplacement).toBe(tech);
+    expect((await calcUsage(db, quoteId))!.versionId).toBe(v2);
   });
 
   it('moving on to the deal room keeps the link, the people, their numbers and the calculator', async () => {

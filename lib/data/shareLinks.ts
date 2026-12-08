@@ -53,6 +53,10 @@ export interface ShareLink {
   calcEdit: boolean;
   /** Calculator only: people on the link may add others. */
   calcAddPeople: boolean;
+  /** The calculator card's title: the calculator page's heading (null: no calculator card). */
+  calcTitle: string | null;
+  /** The deal's active version number: what the calculator reads on a calculator-only or deal-room-only link. */
+  activeVersionNo: number | null;
   /** Last day it opens (yyyy-mm-dd, inclusive). Before the first email it isn't counting down (see expiryDays). */
   expiresOn: string;
   /** Not emailed to anyone yet: how many days it will last from the first email. Null once it's counting down. */
@@ -107,7 +111,7 @@ const newToken = () => randomBytes(12).toString('base64url');
 export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 async function linkRow(db: Client, where: string, args: Array<string | number>): Promise<ShareLink | null> {
-  const r = await db.execute({ sql: `SELECT l.*, v.version_no FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
+  const r = await db.execute({ sql: `SELECT l.*, v.version_no, (SELECT title FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL ORDER BY r.id LIMIT 1) AS calc_title, (SELECT av.version_no FROM quotes q JOIN quote_versions av ON av.id = q.active_version_id WHERE q.deal_id = l.deal_id AND av.status <> 'draft' ORDER BY q.id DESC LIMIT 1) AS active_version_no FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
   if (!r.rows.length) return null;
   const x = r.rows[0];
   const people = await db.execute({ sql: 'SELECT * FROM share_link_emails WHERE link_id = ? ORDER BY id', args: [Number(x.id)] });
@@ -124,6 +128,8 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   calcShared: Number(x.calc_shared) === 1 || Number(x.calc_only) === 1,
   calcEdit: x.calc_edit == null || Number(x.calc_edit) === 1,
   calcAddPeople: x.calc_add_people == null || Number(x.calc_add_people) === 1,
+  calcTitle: x.calc_title == null ? null : String(x.calc_title),
+  activeVersionNo: x.active_version_no == null ? null : Number(x.active_version_no),
   expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
   expiresOn: String(x.expires_on),
   allowComments: Number(x.allow_comments) === 1,
@@ -166,6 +172,8 @@ export interface ShareLinkInput {
   /** Calculator: they may change the numbers (default on), and may add people (calculator only; default on). */
   calcEdit?: boolean;
   calcAddPeople?: boolean;
+  /** Calculator only: the calculator page's heading (its card's title). Blank keeps what's there. */
+  calcTitle?: string | null;
   allowComments?: boolean;
   allowPdf?: boolean;
   /** yyyy-mm-dd; default 30 days from today. Before the first email this sets how long it lasts from that email. */
@@ -238,7 +246,7 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   // A deal-room-only link needs the deal room on.
   if (content === 'room' && !calcOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
   // Calculator only: the deal room's calculator card is what it opens (added, or shown again, if need be).
-  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId);
+  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null);
   return (await linkRow(db, 'l.id = ?', [id]))!;
 }
 
@@ -269,14 +277,14 @@ async function calcBlocker(db: Client, versionId: number): Promise<string | null
 }
 
 /** The deal room's ROI calculator card: added if there isn't one, shown again if it was hidden. */
-async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userId: number) {
+async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userId: number, title: string | null) {
   const c = await db.execute({ sql: "SELECT id FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [dealId] });
   if (c.rows.length) {
-    await db.execute({ sql: 'UPDATE deal_resources SET hidden = 0 WHERE id = ?', args: [Number(c.rows[0].id)] });
+    await db.execute({ sql: 'UPDATE deal_resources SET hidden = 0, title = COALESCE(?, title) WHERE id = ?', args: [title, Number(c.rows[0].id)] });
     return;
   }
   const { addResource } = await import('./dealRooms');
-  await addResource(db, quoteId, { kind: 'calculator' }, userId);
+  await addResource(db, quoteId, { kind: 'calculator', ...(title ? { title } : {}) }, userId);
 }
 
 /** The link's name for emails and pages: the proposal's, "{deal} deal room", or "{deal} ROI calculator". */
