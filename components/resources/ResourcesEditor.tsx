@@ -787,7 +787,7 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', ...calcCardPills(calcInfo).map((q) => q.text)].join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
@@ -1292,6 +1292,11 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
                   </>
                 );
               })()
+            ) : r.kind === 'calculator' ? (
+              <>
+                <b className="block text-[13px]">ROI calculator from the shared proposal</b>
+                <small className="text-[11.5px] text-teton-ui-gray">Annual Return and What happens if… on one page; each person’s numbers are their own</small>
+              </>
             ) : (
               <>
                 <b className="block text-[13px]">One pager from the proposal</b>
