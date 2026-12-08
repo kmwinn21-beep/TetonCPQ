@@ -10,7 +10,8 @@ export async function GET(_req: Request, { params }: { params: { token: string }
     const c = await calcForLink(db, l, who);
     if (!c) return NextResponse.json({ calc: null });
     const overrides = who.team ? {} : await numbersFor(db, l.dealId, who.email, c.lockPerf);
-    return NextResponse.json({ calc: { resourceId: c.card.id, lockPerf: c.lockPerf, overrides } }, { headers: { 'cache-control': 'no-store' } });
+    const name = l.people.find((x) => x.email === who.email.trim().toLowerCase())?.name ?? null;
+    return NextResponse.json({ calc: { resourceId: c.card.id, lockPerf: c.lockPerf, overrides, name } }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

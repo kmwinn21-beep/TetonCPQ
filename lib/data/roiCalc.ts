@@ -95,6 +95,8 @@ export interface CalcPerson {
   time: number;
   firstAt: string | null;
   lastAt: string | null;
+  /** When they last downloaded the PDF. */
+  downloadedAt: string | null;
 }
 export interface CalcUsage {
   resourceId: number;
@@ -123,13 +125,14 @@ export async function calcUsage(db: Client, quoteId: number): Promise<CalcUsage 
   const people = new Map<string, CalcPerson>();
   const get = (email: string) => {
     let p = people.get(email);
-    if (!p) people.set(email, (p = { email, name: names.get(email) ?? null, overrides: {}, changedAt: null, opens: 0, time: 0, firstAt: null, lastAt: null }));
+    if (!p) people.set(email, (p = { email, name: names.get(email) ?? null, overrides: {}, changedAt: null, opens: 0, time: 0, firstAt: null, lastAt: null, downloadedAt: null }));
     return p;
   };
-  const ev = await db.execute({ sql: "SELECT email, kind, value, created_at FROM resource_events WHERE deal_id = ? AND resource_id = ? AND kind IN ('open', 'time') ORDER BY id", args: [d.dealId, card.id] });
+  const ev = await db.execute({ sql: "SELECT email, kind, value, created_at FROM resource_events WHERE deal_id = ? AND resource_id = ? AND kind IN ('open', 'time', 'download') ORDER BY id", args: [d.dealId, card.id] });
   for (const x of ev.rows) {
     const p = get(String(x.email));
     if (x.kind === 'open') p.opens += 1;
+    else if (x.kind === 'download') p.downloadedAt = String(x.created_at);
     else p.time += Number(x.value) || 0;
     p.firstAt ??= String(x.created_at);
     p.lastAt = String(x.created_at);

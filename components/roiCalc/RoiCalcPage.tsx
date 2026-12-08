@@ -6,9 +6,10 @@
  * from a "Change the numbers" button. Read only (the rep looking at someone's numbers) when there's no `onChange`.
  */
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
-import { CALC_INPUTS, LINES, fmtValue, sanitizeOverrides, trimOverrides, type CalcKey, type CalcKind, type LineId, type Overrides } from '@/lib/roiCalc/calc';
+import { CALC_INPUTS, LINES, changedKeys, fmtValue, sanitizeOverrides, trimOverrides, type CalcKey, type CalcKind, type LineId, type Overrides } from '@/lib/roiCalc/calc';
 import { calcPage, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
@@ -38,6 +39,10 @@ export interface RoiCalcProps {
   onWelcomeDone?: () => void;
   /** Inside the rep's editor (its own scroller): the panel sticks to the top, and on narrow screens sits under the page. */
   embedded?: boolean;
+  /** The person these numbers belong to, for the PDF's header and file name ("Dana Lee"). */
+  person?: string | null;
+  /** Download PDF was used (the deal room counts it). */
+  onDownload?: () => void;
 }
 
 export function RoiCalcPage(p: RoiCalcProps) {
@@ -73,16 +78,34 @@ export function RoiCalcPage(p: RoiCalcProps) {
     p.onWelcomeDone?.();
   };
   const ctx: PanelCtx = { pg, ro, lockPerf: p.lockPerf, open, toggle, pulse, onChip: (k, el) => setPop((cur) => (cur?.k === k ? null : { k, el })), resetLine };
+  const keys = useMemo(() => changedKeys(pg.baseValues, p.overrides), [pg.baseValues, p.overrides]);
+  // "What changed" → the line it's in, opened in the panel with that number pulsing.
+  const find = (k: CalcKey) => {
+    const line = pg.mine.lines.find((l) => LINES.find((x) => x.id === l.id)!.keys.includes(k));
+    if (!line) return;
+    setOpen((o) => new Set([...o, line.id]));
+    setPulse(k);
+    if (!wide && !p.embedded) setSheet(true);
+    window.setTimeout(() => document.querySelector(`[data-chip="${k}"]`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 320);
+    window.setTimeout(() => setPulse((cur) => (cur === k ? null : cur)), 4000);
+  };
+  const [printing, setPrinting] = useState(false);
+  const download = () => {
+    p.onDownload?.();
+    setPrinting(true);
+  };
+  const changes: ChangesProps = { pg, keys, ro, onReset: (k) => set(k, undefined), onFind: find };
 
   const panel = (
     <Panel ctx={ctx} who={who} welcome={!ro && !!p.welcome && !changed} onShowMe={showMe} onGotIt={() => p.onWelcomeDone?.()} onResetAll={resetAll} roName={p.whose ?? null} />
   );
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start bg-[#FAF8F4] min-w-0" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} />
+    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch bg-[#FAF8F4] min-w-0" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} />
       {wide || p.embedded ? (
-        <aside aria-label={who} className={`${wide ? (p.embedded ? 'sticky top-0 max-h-[100dvh]' : 'sticky top-[61px] max-h-[calc(100dvh-61px)]') : 'border-t'} self-start overflow-y-auto overscroll-contain bg-white lg:border-l border-[#E9E7E2] px-[18px] pt-5 pb-6`}>
-          {panel}
+        // The column runs the page's full height (white, its border all the way down); what's in it stays in view.
+        <aside aria-label={who} className={`${wide ? '' : 'border-t'} bg-white lg:border-l border-[#E9E7E2] min-w-0`}>
+          <div className={`${wide ? (p.embedded ? 'sticky top-0 max-h-[100dvh]' : 'sticky top-[61px] max-h-[calc(100dvh-61px)]') : ''} overflow-y-auto overscroll-contain px-[18px] pt-5 pb-6`}>{panel}</div>
         </aside>
       ) : (
         <>
@@ -97,13 +120,238 @@ export function RoiCalcPage(p: RoiCalcProps) {
         </>
       )}
       {pop && <ChipEditor k={pop.k} anchor={pop.el} pg={pg} value={pg.mine.values[pop.k]} locked={p.lockPerf && CALC_INPUTS[pop.k].kind === 'perf'} ro={ro} onSet={(v) => set(pop.k, v)} onClose={() => setPop(null)} />}
+      {printing && <CalcPrint pg={pg} keys={keys} customer={p.draft.customerName} person={ro ? p.whose ?? null : p.person ?? null} onDone={() => setPrinting(false)} />}
     </div>
+  );
+}
+
+// ---------------------------------------------------------------- what changed
+
+interface ChangesProps {
+  pg: CalcPage;
+  keys: CalcKey[];
+  ro: boolean;
+  onReset: (k: CalcKey) => void;
+  onFind: (k: CalcKey) => void;
+}
+
+/** The lines a number feeds ("Care Revenue Capture"), from the page's own (display) names. */
+function feeds(pg: CalcPage, k: CalcKey): string {
+  const names = pg.mine.lines.filter((l) => LINES.find((x) => x.id === l.id)!.keys.includes(k)).map((l) => l.label);
+  return names.length > 2 ? `${names.slice(0, 2).join(', ')} and ${names.length - 2} more` : names.join(' and ');
+}
+
+/** Each number changed: Teton's struck through, theirs, the line it feeds, and Reset (not in print or read only). */
+function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean }) {
+  const { pg } = c;
+  return (
+    <>
+      {c.keys.map((k, i) => {
+        const kind = CALC_INPUTS[k].kind;
+        const inner = (
+          <>
+            {kind === 'perf' && <span className="block text-[9px] font-extrabold tracking-[.8px] uppercase text-[#6C4FE0]">Teton Performance</span>}
+            <b className="block text-[12px] font-semibold leading-snug">{CALC_INPUTS[k].label}</b>
+            <small className="block text-[10.5px] text-[#8A919C] mt-px mb-1">feeds {feeds(pg, k)}</small>
+          </>
+        );
+        return (
+          <div key={k} className={`py-2 ${i ? 'border-t border-[#F5E6C8]' : ''}`}>
+            {print ? (
+              inner
+            ) : (
+              <button type="button" onClick={() => c.onFind(k)} className="block w-full text-left rounded-md hover:bg-[#FFF3DC] -mx-1 px-1 transition-colors duration-150" title="Show it in the panel">
+                {inner}
+              </button>
+            )}
+            <div className="flex items-center gap-1.5 text-[12px] tabular-nums">
+              <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k])}</s>
+              <span aria-hidden="true">→</span>
+              <span className={`${chipBase} ${KIND[kind === 'perf' ? 'perf' : 'you'].chip} shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]`}>{fmtValue(k, pg.mine.values[k])}</span>
+              {!print && !c.ro && (
+                <button type="button" onClick={() => c.onReset(k)} className="ml-auto text-[11.5px] font-semibold text-[#2563B8] hover:underline" aria-label={`Reset ${CALC_INPUTS[k].label} to Teton’s number`}>
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+const returnFoot = (pg: CalcPage) => (
+  <div className="border-t border-[#F5E6C8] pt-2 mt-1 text-[11px] text-[#8A6A35] flex justify-between">
+    <span>Return</span>
+    <span className="tabular-nums">
+      <s className="text-[#A3A9B2]">{times(pg.base.total / (pg.cost || 1))}</s> → <b className="text-[#4B32B8]">{times(pg.mine.total / (pg.cost || 1))}</b>
+    </span>
+  </div>
+);
+
+/** Beside a section on wide screens: the same list in both sections, sticking while the section scrolls by. */
+function ChangesRail({ c, title, print = false }: { c: ChangesProps; title: string; print?: boolean }) {
+  if (!c.keys.length)
+    return (
+      <div className="border-[1.5px] border-dashed border-[#DAD4C8] bg-white rounded-xl px-3 py-3">
+        <h4 className="text-[12.5px] font-bold">{title}</h4>
+        <p className="text-[11px] text-[#6B7380] leading-snug mt-1">
+          {c.ro ? `Nothing changed. This is Teton’s ${c.pg.caseName} case.` : `Nothing changed yet. You’re looking at Teton’s ${c.pg.caseName} case. Numbers you change in the panel will be listed here.`}
+        </p>
+      </div>
+    );
+  return (
+    <div className={`border border-[#F2D29B] bg-[#FFFBF3] rounded-xl px-3 pt-3 pb-2.5 ${print ? '' : 'sticky top-3'}`}>
+      <h4 className="text-[12.5px] font-bold flex items-center gap-1.5">
+        <span aria-hidden="true">✎</span> {title}
+        <span className="ml-auto bg-[#FFE9C2] text-[#7A4A00] rounded-full text-[10.5px] px-[7px] py-px">{c.keys.length}</span>
+      </h4>
+      <p className="text-[11px] text-[#8A6A35] leading-snug mt-0.5 mb-1">Compared against Teton’s {c.pg.caseName} case.</p>
+      <ChangeItems c={c} print={print} />
+      {returnFoot(c.pg)}
+    </div>
+  );
+}
+
+/** Narrower screens: a strip at the top of the section that opens to the same list. */
+function ChangesStrip({ c, title }: { c: ChangesProps; title: string }) {
+  const [open, setOpen] = useState(false);
+  if (!c.keys.length) return null;
+  return (
+    <div className="border border-[#F2D29B] bg-[#FFFBF3] rounded-[10px] mb-3">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#7A4A00] text-left">
+        <span aria-hidden="true">✎</span>
+        <span>
+          {c.keys.length} {title}
+        </span>
+        <span className={`ml-auto text-[10px] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">
+          ▶
+        </span>
+      </button>
+      <Collapse open={open}>
+        <div className="px-3 pb-2.5 border-t border-[#F5E6C8]">
+          <ChangeItems c={c} />
+          {returnFoot(c.pg)}
+        </div>
+      </Collapse>
+    </div>
+  );
+}
+
+/** A section's content with "What changed" beside it (wide) or above it (narrower). */
+function WithChanges({ c, children, title, stripTitle }: { c: ChangesProps; children: React.ReactNode; title: string; stripTitle: string }) {
+  return (
+    <>
+      <div className="min-[1480px]:hidden">
+        <ChangesStrip c={c} title={stripTitle} />
+      </div>
+      <div className="min-[1480px]:grid min-[1480px]:grid-cols-[minmax(0,1fr)_230px] min-[1480px]:gap-4 min-[1480px]:items-start">
+        <div className="min-w-0">{children}</div>
+        <div className="hidden min-[1480px]:block self-stretch">
+          <ChangesRail c={c} title={title} />
+        </div>
+      </div>
+    </>
+  );
+}
+
+// ---------------------------------------------------------------- the PDF (2 landscape pages)
+
+function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys: CalcKey[]; customer: string; person: string | null; onDone: () => void }) {
+  const [mount, setMount] = useState<HTMLElement | null>(null);
+  useEffect(() => setMount(document.body), []);
+  useEffect(() => {
+    if (!mount) return;
+    const html = document.documentElement;
+    html.setAttribute('data-print-doc', '');
+    const prev = document.title;
+    const day = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    document.title = [customer || 'Teton', person ? `${person}’s numbers` : `Teton’s ${pg.caseName} case`, day].join(' – ');
+    const done = () => {
+      html.removeAttribute('data-print-doc');
+      document.title = prev;
+      onDone();
+    };
+    window.addEventListener('afterprint', done, { once: true });
+    const t = window.setTimeout(() => window.print(), 250);
+    return () => {
+      window.clearTimeout(t);
+      window.removeEventListener('afterprint', done);
+    };
+  }, [mount]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!mount) return null;
+  const day = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+  const whose = person ? `${person}’s numbers` : `Teton’s ${pg.caseName} case`;
+  const c: ChangesProps = { pg, keys, ro: true, onReset: () => {}, onFind: () => {} };
+  const page = (n: number, hd: React.ReactNode, body: React.ReactNode) => (
+    <section className="calc-print-page w-[11in] h-[8.5in] px-[0.4in] pt-[0.32in] pb-[0.24in] flex flex-col overflow-hidden bg-white text-[#1B2430]" style={{ breakAfter: n === 1 ? 'page' : 'auto' }}>
+      <header className="flex items-center gap-3 border-b-2 border-[#1B2430] pb-2 mb-3">
+        <span className="font-extrabold text-[17px]">Teton</span>
+        <div className="flex-1 min-w-0">
+          <b className="block text-[13px]">Your numbers{customer ? ` · ${customer}` : ''}</b>
+          <span className="text-[11px] text-[#6B7380]">
+            {whose} · {day} · compared against Teton’s {pg.caseName} case
+          </span>
+        </div>
+        <span className="text-[10.5px] text-[#8A919C]">Page {n} of 2</span>
+      </header>
+      <div className="flex-1 min-h-0 grid grid-cols-[minmax(0,1fr)_2.1in] grid-rows-[auto_1fr] gap-x-4">
+        <div className="col-start-1 row-start-1">{hd}</div>
+        <div className="col-start-1 row-start-2 min-w-0">{body}</div>
+        <div className="col-start-2 row-start-2 self-start">
+          <ChangesRail c={c} title="What changed" print />
+        </div>
+      </div>
+      <footer className="border-t border-[#E6E2DA] mt-2 pt-1.5 text-[9.5px] text-[#8A919C] flex justify-between gap-3">
+        <span>{person ? `These are ${person}’s numbers from the ROI calculator, not Teton’s proposal.` : `Teton’s ${pg.caseName} case, as in the proposal.`}</span>
+        <span>Teton Performance · Your Numbers · Industry Benchmark</span>
+      </footer>
+    </section>
+  );
+  return createPortal(
+    <div data-print-doc-portal style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <style>{'@page { size: letter landscape; margin: 0; }'}</style>
+      {page(
+        1,
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />,
+        <MeasuringBody pg={pg} changed={keys.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} />,
+      )}
+      {page(
+        2,
+        <>
+          <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+          <StressLabel pg={pg} changed={keys.length > 0} label={person ? `${person}’s numbers` : 'your numbers'} />
+        </>,
+        <ScenariosBody pg={pg} changed={keys.length > 0} />,
+      )}
+    </div>,
+    mount,
   );
 }
 
 // ---------------------------------------------------------------- the page
 
-function Doc({ pg, title, who, ro, changed, onResetAll }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void }) {
+function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) {
+  return (
+    <>
+      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">{eyebrow}</p>
+      <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">{title}</h2>
+      <p className="text-[12.5px] text-[#6B7380] mb-3">{sub}</p>
+    </>
+  );
+}
+
+function StressLabel({ pg, changed, label }: { pg: CalcPage; changed: boolean; label: string }) {
+  return (
+    <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C] mb-2">
+      Stress test scenarios (1.0× is break even) · {changed ? label : `Teton’s ${pg.caseName} case`}
+    </p>
+  );
+}
+
+/** Measuring success: the two value cards, the cost bar and What moved (or its placeholder). */
+function MeasuringBody({ pg, changed, who, ro = true }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean }) {
   const S = pg.mine.lines.filter((l) => l.group === 's');
   const R = pg.mine.lines.filter((l) => l.group === 'r');
   const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
@@ -125,19 +373,110 @@ function Doc({ pg, title, who, ro, changed, onResetAll }: { pg: CalcPage; title:
     </div>
   );
   return (
+    <>
+      <div className="grid sm:grid-cols-2 gap-2.5">
+        {card('1 · COST SAVINGS / AVOIDANCE', 'bg-[#E3F4EA] text-[#22764A]', S, pg.mine.savings, pg.base.savings)}
+        {card('2 · REVENUE GROWTH', 'bg-[#E1ECFB] text-[#2F64B5]', R, pg.mine.growth, pg.base.growth)}
+      </div>
+      <div className="relative h-2.5 rounded-full bg-[#E9E6DF] mt-4 mb-1" aria-hidden="true">
+        <div className="absolute inset-y-0 left-0 bg-[#2E9E62] rounded-l-full transition-[width] duration-300 motion-reduce:transition-none" style={{ width: w(pg.mine.savings) }} />
+        <div className="absolute inset-y-0 bg-[#7FA8E8] rounded-r-full transition-[left,width] duration-300 motion-reduce:transition-none" style={{ left: w(pg.mine.savings), width: w(pg.mine.growth) }} />
+        <div className="absolute -top-[5px] w-0.5 h-5 bg-[#1B2430]" style={{ left: w(pg.cost) }} />
+      </div>
+      <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-2">
+        <span>$0</span>
+        <span>▲ Teton costs {money(pg.cost)} a year</span>
+        <span>{money(pg.mine.total)} annual return</span>
+      </div>
+      {changed ? (
+        <Moved pg={pg} who={who} />
+      ) : (
+        <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
+          <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
+          <span>
+            <b className="text-[#1B2430]">What moved, and by how much</b>
+            <br />
+            {ro ? `Once someone changes a number, this shows each line against Teton’s ${pg.caseName} case.` : `Change any number in the panel and this shows each line against Teton’s ${pg.caseName} case, and how your return on cost compares.`}
+          </span>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** ROI scenarios: the stress tests and the four cases (with Yours). */
+function ScenariosBody({ pg, changed }: { pg: CalcPage; changed: boolean }) {
+  return (
+    <>
+      <Stress pg={pg} changed={changed} />
+      <div className="overflow-x-auto mt-3 -mx-1 px-1">
+        <table className="w-full min-w-[560px] border-separate border-spacing-0 border border-[#ECE8DF] rounded-xl overflow-hidden text-[11.5px]">
+          <thead>
+            <tr>
+              <th className="text-left text-[9px] tracking-[1.1px] uppercase text-[#8A919C] px-2 pt-2.5 pb-1.5 font-extrabold">Source of value</th>
+              {pg.cols.map((c) => (
+                <th key={c.id} className={`text-left text-[9px] tracking-[1.1px] uppercase px-2 pt-2.5 pb-1.5 font-extrabold ${c.modeled ? 'bg-[#F3F0FF] text-[#8A919C]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#B26A00]' : 'text-[#8A919C]'}`}>
+                  {c.name}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {pg.base.lines.map((l) => (
+              <tr key={l.id}>
+                <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">{l.label}</td>
+                {pg.cols.map((c) => (
+                  <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
+                    {money(c.lines[l.id] ?? 0)}
+                  </td>
+                ))}
+              </tr>
+            ))}
+            <tr>
+              <td className="px-2 py-1.5 border-t-2 border-[#1B2430] font-bold">Net Annual Benefit</td>
+              {pg.cols.map((c) => (
+                <td key={c.id} className={`px-2 py-1.5 border-t-2 border-[#1B2430] font-bold tabular-nums ${cellCls(c)}`}>
+                  {money(c.total)}
+                </td>
+              ))}
+            </tr>
+            <tr>
+              <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">Return on cost</td>
+              {pg.cols.map((c) => (
+                <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
+                  {times(c.total / (pg.cost || 1))}
+                </td>
+              ))}
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void }) {
+  const railTitle = ro ? 'What changed' : 'What you changed';
+  const stripTitle = ro ? (changes.keys.length === 1 ? 'number changed' : 'numbers changed') : changes.keys.length === 1 ? 'number you changed' : 'numbers you changed';
+  return (
     <div className="px-4 sm:px-8 pt-6 sm:pt-7 pb-28 lg:pb-10 min-w-0">
-      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI calculator</p>
-      <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-.6px] mt-1.5 mb-1">{title}</h1>
-      <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
-        {ro
-          ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
-          : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
-      </p>
+      <div className="sm:flex sm:items-start sm:gap-4">
+        <div className="flex-1 min-w-0">
+          <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI calculator</p>
+          <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-.6px] mt-1.5 mb-1">{title}</h1>
+          <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
+            {ro
+              ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
+              : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
+          </p>
+        </div>
+        <button type="button" onClick={onDownload} className="no-print mb-3.5 sm:mt-5 h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] transition-colors duration-150">
+          <span aria-hidden="true">⤓</span> Download PDF
+        </button>
+      </div>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
-        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">Measuring success</p>
-        <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">Annual Return on Teton Analysis</h2>
-        <p className="text-[12.5px] text-[#6B7380] mb-3">The annual impact we believe Teton will have across your community.</p>
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />
         <Collapse open={changed}>
           <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">
             <b>{who}</b>
@@ -152,85 +491,18 @@ function Doc({ pg, title, who, ro, changed, onResetAll }: { pg: CalcPage; title:
             )}
           </div>
         </Collapse>
-        <div className="grid sm:grid-cols-2 gap-2.5">
-          {card('1 · COST SAVINGS / AVOIDANCE', 'bg-[#E3F4EA] text-[#22764A]', S, pg.mine.savings, pg.base.savings)}
-          {card('2 · REVENUE GROWTH', 'bg-[#E1ECFB] text-[#2F64B5]', R, pg.mine.growth, pg.base.growth)}
-        </div>
-        <div className="relative h-2.5 rounded-full bg-[#E9E6DF] mt-4 mb-1" aria-hidden="true">
-          <div className="absolute inset-y-0 left-0 bg-[#2E9E62] rounded-l-full transition-[width] duration-300 motion-reduce:transition-none" style={{ width: w(pg.mine.savings) }} />
-          <div className="absolute inset-y-0 bg-[#7FA8E8] rounded-r-full transition-[left,width] duration-300 motion-reduce:transition-none" style={{ left: w(pg.mine.savings), width: w(pg.mine.growth) }} />
-          <div className="absolute -top-[5px] w-0.5 h-5 bg-[#1B2430]" style={{ left: w(pg.cost) }} />
-        </div>
-        <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-2">
-          <span>$0</span>
-          <span>▲ Teton costs {money(pg.cost)} a year</span>
-          <span>{money(pg.mine.total)} annual return</span>
-        </div>
-        {changed ? (
-          <Moved pg={pg} who={who} />
-        ) : (
-          <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
-            <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
-            <span>
-              <b className="text-[#1B2430]">What moved, and by how much</b>
-              <br />
-              {ro ? `Once someone changes a number, this shows each line against Teton’s ${pg.caseName} case.` : `Change any number in the panel and this shows each line against Teton’s ${pg.caseName} case, and how your return on cost compares.`}
-            </span>
-          </div>
-        )}
+        <WithChanges c={changes} title={railTitle} stripTitle={stripTitle}>
+          <MeasuringBody pg={pg} changed={changed} who={who} ro={ro} />
+        </WithChanges>
       </section>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
-        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI scenarios</p>
-        <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">What happens if…</h2>
-        <p className="text-[12.5px] text-[#6B7380] mb-3">The best case scenario looks good on paper, but Teton specializes in reality.</p>
-        <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C] mb-2">
-          Stress test scenarios (1.0× is break even) · {changed ? (ro ? who : 'your numbers') : `Teton’s ${pg.caseName} case`}
-        </p>
-        <Stress pg={pg} changed={changed} />
-        <div className="overflow-x-auto mt-3 -mx-1 px-1">
-          <table className="w-full min-w-[560px] border-separate border-spacing-0 border border-[#ECE8DF] rounded-xl overflow-hidden text-[11.5px]">
-            <thead>
-              <tr>
-                <th className="text-left text-[9px] tracking-[1.1px] uppercase text-[#8A919C] px-2 pt-2.5 pb-1.5 font-extrabold">Source of value</th>
-                {pg.cols.map((c) => (
-                  <th key={c.id} className={`text-left text-[9px] tracking-[1.1px] uppercase px-2 pt-2.5 pb-1.5 font-extrabold ${c.modeled ? 'bg-[#F3F0FF] text-[#8A919C]' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#B26A00]' : 'text-[#8A919C]'}`}>
-                    {c.name}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {pg.base.lines.map((l) => (
-                <tr key={l.id}>
-                  <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">{l.label}</td>
-                  {pg.cols.map((c) => (
-                    <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
-                      {money(c.lines[l.id] ?? 0)}
-                    </td>
-                  ))}
-                </tr>
-              ))}
-              <tr>
-                <td className="px-2 py-1.5 border-t-2 border-[#1B2430] font-bold">Net Annual Benefit</td>
-                {pg.cols.map((c) => (
-                  <td key={c.id} className={`px-2 py-1.5 border-t-2 border-[#1B2430] font-bold tabular-nums ${cellCls(c)}`}>
-                    {money(c.total)}
-                  </td>
-                ))}
-              </tr>
-              <tr>
-                <td className="px-2 py-1.5 border-t border-[#F0EDE7] font-semibold">Return on cost</td>
-                {pg.cols.map((c) => (
-                  <td key={c.id} className={`px-2 py-1.5 border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
-                    {times(c.total / (pg.cost || 1))}
-                  </td>
-                ))}
-              </tr>
-            </tbody>
-          </table>
-        </div>
-        {!changed && !ro && <p className="mt-2 text-[11.5px] text-[#6B7380]">A Yours column appears here once you change something.</p>}
+        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+        <StressLabel pg={pg} changed={changed} label={ro ? who : 'your numbers'} />
+        <WithChanges c={changes} title={railTitle} stripTitle={stripTitle}>
+          <ScenariosBody pg={pg} changed={changed} />
+          {!changed && !ro && <p className="mt-2 text-[11.5px] text-[#6B7380]">A Yours column appears here once you change something.</p>}
+        </WithChanges>
       </section>
     </div>
   );

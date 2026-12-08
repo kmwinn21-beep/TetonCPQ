@@ -132,7 +132,7 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
   const rows = useMemo(() => {
     if (!u) return [];
     const seen = new Set(u.people.map((p) => p.email));
-    const waiting: CalcPerson[] = linkPeople.filter((p) => !seen.has(p.email)).map((p) => ({ email: p.email, name: p.name, overrides: {}, changedAt: null, opens: 0, time: 0, firstAt: null, lastAt: null }));
+    const waiting: CalcPerson[] = linkPeople.filter((p) => !seen.has(p.email)).map((p) => ({ email: p.email, name: p.name, overrides: {}, changedAt: null, opens: 0, time: 0, firstAt: null, lastAt: null, downloadedAt: null }));
     return [...u.people, ...waiting];
   }, [u, linkPeople]);
   if (!u) return null;
@@ -173,7 +173,7 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
                   <span className={`${pill} ${TONE.gray} ml-1`}>{status}</span>
                 )}
                 <small className="block text-[11.5px] text-[#8A919C] mt-px">
-                  {p.lastAt ? `Last used ${ago(p.lastAt)} · ${p.opens} visit${p.opens === 1 ? '' : 's'}${p.time ? ` · ${mins(p.time)}` : ''}` : 'On the link'}
+                  {p.lastAt ? `Last used ${ago(p.lastAt)} · ${p.opens} visit${p.opens === 1 ? '' : 's'}${p.time ? ` · ${mins(p.time)}` : ''}${p.downloadedAt ? ` · Downloaded PDF ${ago(p.downloadedAt)}` : ''}` : 'On the link'}
                 </small>
               </span>
               <span className={`text-[10px] text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true">
