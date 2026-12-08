@@ -418,7 +418,7 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: Calc
   );
   return (
     <>
-      <div className="grid sm:grid-cols-2 gap-2.5">
+      <div className={`grid gap-2.5 ${fill ? 'grid-cols-2' : 'sm:grid-cols-2'}`}>
         {card('1 · COST SAVINGS / AVOIDANCE', 'bg-[#E3F4EA] text-[#22764A]', S, pg.mine.savings, pg.base.savings)}
         {card('2 · REVENUE GROWTH', 'bg-[#E1ECFB] text-[#2F64B5]', R, pg.mine.growth, pg.base.growth)}
       </div>
@@ -453,7 +453,7 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
   const rowH = print ? 'h-[42px] py-0' : 'py-1.5';
   return (
     <>
-      <Stress pg={pg} changed={changed} />
+      <Stress pg={pg} changed={changed} print={print} />
       <div className="overflow-x-auto mt-3 -mx-1 px-1">
         <table className="w-full min-w-[560px] border-separate border-spacing-0 border border-[#ECE8DF] rounded-xl overflow-hidden text-[11.5px]">
           <thead>
@@ -582,10 +582,11 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
   const xb = pg.mine.total / (pg.cost || 1);
   const xd = xa ? (xb - xa) / xa : 0;
   const mx = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.d))), Math.min(1, Math.abs(xd)));
+  const grid = fill ? 'grid-cols-[minmax(130px,170px)_minmax(0,1fr)_minmax(170px,210px)]' : 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)]';
   const bar = (d: number, h = fill ? 'h-4' : 'h-3') => {
     const wd = (Math.min(1, Math.abs(d)) / mx) * 48;
     return (
-      <div className={`relative ${h} rounded-[3px] bg-[linear-gradient(90deg,#FDEDEC_50%,#EAF6EF_50%)] max-md:col-span-2 max-md:order-3`} aria-hidden="true">
+      <div className={`relative ${h} rounded-[3px] bg-[linear-gradient(90deg,#FDEDEC_50%,#EAF6EF_50%)] ${fill ? '' : 'max-md:col-span-2 max-md:order-3'}`} aria-hidden="true">
         <span className="absolute left-1/2 -top-[3px] -bottom-[3px] w-[1.5px] bg-[#1B2430]" />
         {Math.abs(d) > 1e-9 && <i className="absolute top-0.5 bottom-0.5 transition-[width,left] duration-300 motion-reduce:transition-none" style={{ left: d < 0 ? `${50 - wd}%` : '50%', width: `${wd}%`, background: d < 0 ? '#D9483B' : '#2E9E62', borderRadius: d < 0 ? '3px 0 0 3px' : '0 3px 3px 0' }} />}
       </div>
@@ -607,7 +608,7 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
       {rows.map((r) => {
         const same = Math.round(r.a) === Math.round(r.b);
         return (
-          <div key={r.id} className={`grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center py-1.5 border-b border-[#F1EEE7] text-[12px] ${fill ? 'flex-1' : ''}`}>
+          <div key={r.id} className={`grid ${grid} gap-x-2.5 gap-y-1 items-center border-b border-[#F1EEE7] text-[12px] ${fill ? 'flex-1 min-h-[26px] max-h-[44px] py-1' : 'py-1.5'}`}>
             <b className="font-semibold">{r.label}</b>
             {bar(same ? 0 : r.d)}
             <div className="text-right tabular-nums">
@@ -626,7 +627,7 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
           </div>
         );
       })}
-      <div className={`grid grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)] gap-x-2.5 gap-y-1 items-center mt-1.5 py-2.5 bg-[#F5F2FF] rounded-[10px] text-[12px] ${fill ? 'px-3' : '-mx-2 px-2'}`}>
+      <div className={`grid ${grid} gap-x-2.5 gap-y-1 items-center flex-none mt-1.5 py-2.5 bg-[#F5F2FF] rounded-[10px] text-[12px] ${fill ? 'px-3' : '-mx-2 px-2'}`}>
         <b className="font-semibold">
           Return on cost
           <small className="block font-medium text-[#6B7380] text-[10.5px]">Return on what Teton costs each year</small>
@@ -642,7 +643,7 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
   );
 }
 
-function Stress({ pg, changed }: { pg: CalcPage; changed: boolean }) {
+function Stress({ pg, changed, print = false }: { pg: CalcPage; changed: boolean; print?: boolean }) {
   const pct = (n: number) => `${Math.round(n * 100)}%`;
   const cells: Array<{ v: string; was: string; d: string }> = [
     { v: pg.mine.total > 0 ? pct(pg.stress.breakevenShare) : '—', was: pct(pg.baseStress.breakevenShare), d: 'of the projected value needs to be delivered.' },
@@ -665,8 +666,8 @@ function Stress({ pg, changed }: { pg: CalcPage; changed: boolean }) {
     );
   };
   return (
-    <div className="grid sm:grid-cols-[1.1fr_1fr_1fr] sm:auto-rows-fr gap-2">
-      <div className="border border-[#ECE8DF] rounded-xl px-3 py-2.5 flex flex-col justify-center sm:row-span-2">
+    <div className={`grid gap-2 ${print ? 'grid-cols-[1.1fr_1fr_1fr] auto-rows-fr' : 'sm:grid-cols-[1.1fr_1fr_1fr] sm:auto-rows-fr'}`}>
+      <div className={`border border-[#ECE8DF] rounded-xl px-3 py-2.5 flex flex-col justify-center ${print ? 'row-span-2' : 'sm:row-span-2'}`}>
         <span className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C]">To break even</span>
         {k(cells[0], true)}
         <span className="text-[11.5px] text-[#3F4752] leading-snug">{cells[0].d}</span>
