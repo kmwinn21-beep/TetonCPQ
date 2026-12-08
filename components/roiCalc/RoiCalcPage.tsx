@@ -5,7 +5,7 @@
  * with the panel beside it where every assumption behind the return can be changed. Phones get the panel as a sheet
  * from a "Change the numbers" button. Read only (the rep looking at someone's numbers) when there's no `onChange`.
  */
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
@@ -22,6 +22,9 @@ const KIND: Record<CalcKind, { name: string; chip: string; ink: string; note: st
 const chipBase = 'inline-flex items-center gap-0.5 border rounded-[7px] px-1.5 font-bold text-[11.5px] leading-[1.75] whitespace-nowrap tabular-nums align-baseline';
 const isPct = (k: CalcKey) => CALC_INPUTS[k].fmt === 'pct' || CALC_INPUTS[k].fmt === 'pct1';
 const n1 = (x: number) => (Math.round(x * 10) / 10).toLocaleString('en-US');
+
+/** The calculator on its own link (no proposal): its wording doesn't mention the proposal. */
+const Standalone = createContext(false);
 
 export interface RoiCalcProps {
   draft: QuoteDraft;
@@ -43,6 +46,12 @@ export interface RoiCalcProps {
   person?: string | null;
   /** Download PDF was used (the deal room counts it). */
   onDownload?: () => void;
+  /** Shared on its own (calculator-only link): no mention of a proposal, and read only means the prospect can't change numbers. */
+  standalone?: boolean;
+  /** Under the heading ("Prepared for … by Kevin at Teton"). */
+  byline?: ReactNode;
+  /** More buttons beside Download PDF (Share). */
+  actions?: ReactNode;
 }
 
 export function RoiCalcPage(p: RoiCalcProps) {
@@ -100,8 +109,9 @@ export function RoiCalcPage(p: RoiCalcProps) {
     <Panel ctx={ctx} who={who} welcome={!ro && !!p.welcome && !changed} onShowMe={showMe} onGotIt={() => p.onWelcomeDone?.()} onResetAll={resetAll} roName={p.whose ?? null} />
   );
   return (
+    <Standalone.Provider value={!!p.standalone}>
     <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:items-stretch bg-[#FAF8F4] min-w-0" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} />
+      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} byline={p.byline} actions={p.actions} />
       {wide || p.embedded ? (
         // The column runs the page's full height (white, its border all the way down); what's in it stays in view.
         <aside aria-label={who} className={`${wide ? '' : 'border-t'} bg-white lg:border-l border-[#E9E7E2] min-w-0`}>
@@ -122,6 +132,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
       {pop && <ChipEditor k={pop.k} anchor={pop.el} pg={pg} value={pg.mine.values[pop.k]} locked={p.lockPerf && CALC_INPUTS[pop.k].kind === 'perf'} ro={ro} onSet={(v) => set(pop.k, v)} onClose={() => setPop(null)} />}
       {printing && <CalcPrint pg={pg} keys={keys} customer={p.draft.customerName} person={ro ? p.whose ?? null : p.person ?? null} onDone={() => setPrinting(false)} />}
     </div>
+    </Standalone.Provider>
   );
 }
 
@@ -291,6 +302,7 @@ function WithChanges({ c, children, title, stripTitle }: { c: ChangesProps; chil
 // ---------------------------------------------------------------- the PDF (2 landscape pages)
 
 function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys: CalcKey[]; customer: string; person: string | null; onDone: () => void }) {
+  const alone = useContext(Standalone);
   const [mount, setMount] = useState<HTMLElement | null>(null);
   useEffect(() => setMount(document.body), []);
   useEffect(() => {
@@ -336,7 +348,7 @@ function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys:
         </div>
       </div>
       <footer className="border-t border-[#E6E2DA] mt-2 pt-1.5 text-[9.5px] text-[#8A919C] flex justify-between gap-3">
-        <span>{person ? `These are ${person}’s numbers from the ROI calculator, not Teton’s proposal.` : `Teton’s ${pg.caseName} case, as in the proposal.`}</span>
+        <span>{person ? `These are ${person}’s numbers from the ROI calculator${alone ? '' : ', not Teton’s proposal'}.` : `Teton’s ${pg.caseName} case${alone ? '' : ', as in the proposal'}.`}</span>
         <span>Teton Performance · Your Numbers · Industry Benchmark</span>
       </footer>
     </section>
@@ -495,7 +507,8 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
   );
 }
 
-function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void }) {
+function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byline, actions }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void; byline?: ReactNode; actions?: ReactNode }) {
+  const alone = useContext(Standalone);
   const railTitle = ro ? 'What changed' : 'What you changed';
   const stripTitle = ro ? (changes.keys.length === 1 ? 'number changed' : 'numbers changed') : changes.keys.length === 1 ? 'number you changed' : 'numbers you changed';
   return (
@@ -504,15 +517,23 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload }: {
         <div className="flex-1 min-w-0">
           <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">ROI calculator</p>
           <h1 className="text-[24px] sm:text-[28px] font-bold tracking-[-.6px] mt-1.5 mb-1">{title}</h1>
+          {byline && <div className="text-[12.5px] text-[#6B7380] mb-2">{byline}</div>}
           <p className="text-[13.5px] text-[#6B7380] leading-relaxed mb-3.5 max-w-[640px]">
-            {ro
-              ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
-              : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
+            {alone
+              ? ro
+                ? 'Teton’s ROI for your communities, and every assumption behind it. Open a line in the panel to see how it’s worked out.'
+                : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your numbers are saved just for you.'
+              : ro
+                ? 'What this person sees: Teton’s assumptions with their changes. Read only for you.'
+                : 'Our ROI is built on assumptions about your communities and how Teton performs. They’re all here, and you can change any of them to see how the return moves. Your proposal stays as it is.'}
           </p>
         </div>
-        <button type="button" onClick={onDownload} className="no-print mb-3.5 sm:mt-5 h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] transition-colors duration-150">
-          <span aria-hidden="true">⤓</span> Download PDF
-        </button>
+        <div className="no-print flex items-center gap-2 mb-3.5 sm:mt-5 flex-shrink-0">
+          <button type="button" onClick={onDownload} className="h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] transition-colors duration-150">
+            <span aria-hidden="true">⤓</span> Download PDF
+          </button>
+          {actions}
+        </div>
       </div>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
@@ -675,6 +696,7 @@ interface PanelCtx {
 
 function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { ctx: PanelCtx; who: string; welcome: boolean; onShowMe: () => void; onGotIt: () => void; onResetAll: () => void; roName: string | null }) {
   const { pg, ro } = ctx;
+  const alone = useContext(Standalone);
   const changed = pg.changed > 0;
   const x = pg.mine.total / (pg.cost || 1);
   return (
@@ -682,10 +704,12 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
       <h3 className="text-[16px] font-bold mb-1">{who}</h3>
       <p className="text-[12px] text-[#6B7380] leading-normal mb-3">
         {ro
-          ? roName
-            ? `What ${roName.split(' ')[0]} sees. Read only for you.`
-            : `What someone sees before they change anything. Read only for you.`
-          : `Everything starts at Teton’s ${pg.caseName} case. Open a line to see how it’s worked out and change any number in it. This doesn’t change your proposal.`}
+          ? alone
+            ? `Teton’s ${pg.caseName} case for your communities. Open a line to see how it’s worked out.`
+            : roName
+              ? `What ${roName.split(' ')[0]} sees. Read only for you.`
+              : `What someone sees before they change anything. Read only for you.`
+          : `Everything starts at Teton’s ${pg.caseName} case. Open a line to see how it’s worked out and change any number in it.${alone ? '' : ' This doesn’t change your proposal.'}`}
       </p>
       <div className="grid grid-cols-3 gap-1.5 border border-[#EEECE7] rounded-xl px-3 py-2.5">
         <div>
@@ -705,7 +729,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
       <Collapse open={welcome}>
         <div className="bg-[#F5F2FF] border border-[#DCD2FB] rounded-xl px-3.5 py-3 mt-3 text-[12px] leading-normal text-[#3D3170]">
           <b className="block text-[13px] text-[#2D2160] mb-0.5">Start with a number you know</b>
-          These are Teton’s assumptions for your communities. Open a line to see how it’s worked out, then click a coloured number to change it. Nothing you do here changes your proposal.
+          These are Teton’s assumptions for your communities. Open a line to see how it’s worked out, then click a coloured number to change it.{alone ? ' Your numbers are saved just for you.' : ' Nothing you do here changes your proposal.'}
           <div className="flex gap-2.5 mt-2 items-center">
             <button type="button" onClick={onShowMe} className="h-7 px-2.5 rounded-lg bg-[#1B2430] text-white text-[12px] font-semibold">
               Show me
@@ -850,6 +874,7 @@ function Working({ id, ctx, value }: { id: LineId; ctx: PanelCtx; value: number 
 // ---------------------------------------------------------------- the chip editor
 
 function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: CalcKey; anchor: HTMLElement; pg: CalcPage; value: number; locked: boolean; ro: boolean; onSet: (v: number | undefined) => void; onClose: () => void }) {
+  const alone = useContext(Standalone);
   const d = CALC_INPUTS[k];
   const kind = KIND[d.kind];
   const ref = useRef<HTMLDivElement>(null);
@@ -903,7 +928,7 @@ function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: C
       <h5 className="text-[13.5px] font-bold mt-0.5 mb-1">{d.label}</h5>
       <p className="text-[11.5px] text-[#6B7380] leading-normal mb-2">
         {d.q}. {kind.note}
-        {locked ? ' Teton has set this one for your proposal.' : ''}
+        {locked ? (alone ? ' Teton has set this one.' : ' Teton has set this one for your proposal.') : ''}
       </p>
       {locked || ro ? (
         <div className="flex justify-between text-[10.5px] text-[#8A919C] gap-2">

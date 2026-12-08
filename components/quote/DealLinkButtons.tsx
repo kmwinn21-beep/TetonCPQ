@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { ShareDialog } from '@/components/share/ShareDialog';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
 
-type Link = { token: string; versionId: number; content?: 'both' | 'room'; people?: Array<{ email: string }> };
+type Link = { token: string; versionId: number; content?: 'both' | 'room'; calcOnly?: boolean; people?: Array<{ email: string }> };
 
 /** "today", "yesterday", "3 days ago", or the date. */
 export function sinceLabel(at: string | null): string {
@@ -185,7 +185,7 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
     setTimeout(() => setCopied(false), 1800);
   };
   const people = link?.people?.length ?? 0;
-  const pill = !link ? 'Not shared' : !people ? 'Team only' : `Shared · ${people} ${people === 1 ? 'person' : 'people'}`;
+  const pill = !link ? 'Not shared' : !people ? 'Team only' : `Shared${link.calcOnly ? ' · ROI calculator only' : ''} · ${people} ${people === 1 ? 'person' : 'people'}`;
   const itemsText = items ? `${items} item${items === 1 ? '' : 's'}` : 'No items yet';
   const detail = !link ? '' : [itemsText, opened ? `opened ${sinceLabel(opened)}` : people ? 'not opened yet' : ''].filter(Boolean).join(' · ');
   // Sharing the proposal happens on the proposal page; here only while there's no proposal on the link yet.
@@ -210,7 +210,7 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
                 </button>
               )}
               {link && (
-                <button type="button" className={`${tileLink} transition-colors duration-200 ${copied ? '!text-[#2E9E5B]' : ''}`} onClick={() => void copy()} title={roomOnly ? 'Copy the public link to the deal room (no proposal on it yet)' : 'Copy the public link to the proposal'}>
+                <button type="button" className={`${tileLink} transition-colors duration-200 ${copied ? '!text-[#2E9E5B]' : ''}`} onClick={() => void copy()} title={link.calcOnly ? 'Copy the public link to the ROI calculator' : roomOnly ? 'Copy the public link to the deal room (no proposal on it yet)' : 'Copy the public link to the proposal'}>
                   {copied ? '✓ Copied' : 'Copy link'}
                 </button>
               )}

@@ -17,12 +17,14 @@ import { scopePageData } from '@/lib/data/scopePageData';
 import { ScopeDataProvider } from '@/components/proposal/ScopeData';
 import { StakeholderVarsProvider } from '@/components/proposal/stakeholderVars';
 import { stakeholderVarsFor } from '@/lib/data/dealDetails';
+import { calcForLink } from '@/lib/data/roiCalc';
+import { ProspectCalcView } from '@/components/share/ProspectCalcView';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
   const l = await linkByToken(await getDb(), params.token);
-  return { title: l ? (l.content === 'room' ? `Deal room for ${l.dealName} — Teton` : `Proposal for ${l.dealName} — Teton`) : 'Proposal — Teton', robots: { index: false, follow: false } };
+  return { title: l ? (l.calcOnly ? `ROI calculator for ${l.dealName} — Teton` : l.content === 'room' ? `Deal room for ${l.dealName} — Teton` : `Proposal for ${l.dealName} — Teton`) : 'Proposal — Teton', robots: { index: false, follow: false } };
 }
 
 /**
@@ -36,7 +38,31 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const state = linkState(l);
   if (state !== 'ok') return <ProspectClosed reason={state} ownerName={l.ownerName} ownerEmail={l.ownerEmail} expiresOn={l.expiresOn} />;
   const who = await prospectSession(l);
-  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} teamOnly={!l.people.length} />;
+  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} calc={l.calcOnly} teamOnly={!l.people.length} />;
+
+  // Calculator only: the calculator fills the page.
+  if (l.calcOnly) {
+    const c = await calcForLink(db, l, who);
+    if (!c) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
+    if (!who.team) await recordOpen(db, l, who.email);
+    const left = daysLeft(l.expiresOn);
+    return (
+      <ProspectCalcView
+        token={l.token}
+        dealName={l.dealName}
+        ownerName={l.ownerName}
+        ownerEmail={l.ownerEmail}
+        email={who.email}
+        team={!!who.team}
+        teamOnly={!!who.team && !l.people.length}
+        title={c.card.title}
+        resourceId={c.card.id}
+        draft={c.draft}
+        outputs={c.outputs}
+        expiryWarning={l.expiryDays == null && left <= EXPIRY_WARNING_DAYS ? left : null}
+      />
+    );
+  }
 
   const v = await getVersion(db, l.versionId);
   // Deal room only: no proposal, so the version (often the draft) needs no figures.
@@ -65,6 +91,8 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const scopeData = hideProposal ? { plans: [], notes: [] } : await scopePageData(db, v.quoteId, custom.layout, true);
   // Stakeholder names in the wording ({signor_first}…): only the ones it uses.
   const stakeVars = await stakeholderVarsFor(db, l.dealId, JSON.stringify(stored));
+  // A deal-room link the calculator was shared on keeps it as a card (on the same version's figures).
+  const calcFigures = hideProposal && l.calcShared && v.outputs ? { draft: v.inputs, outputs: v.outputs } : null;
   return (
     <StakeholderVarsProvider value={stakeVars}>
     <ScopeStampProvider value={scopeStamp}>
@@ -80,6 +108,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       roomOnly={roomOnly}
       teamOnly={!!who.team && !l.people.length}
       lines={hideProposal ? [] : lines}
+      calcFigures={calcFigures}
       docFigures={docsOk && v.outputs ? { draft: v.inputs, outputs: v.outputs, lines } : null}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}

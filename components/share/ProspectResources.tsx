@@ -474,7 +474,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
       {r && r.kind === 'calculator' ? (
         <main data-res-main className="flex-1 min-w-0">
           {calcData && cn.ready ? (
-            <RoiCalcPage key={r.id} draft={calcData.draft} outputs={calcData.outputs} overrides={cn.overrides} onChange={cn.change} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
+            <RoiCalcPage key={r.id} draft={calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
           ) : (
             <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
           )}

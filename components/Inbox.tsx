@@ -369,7 +369,18 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                 ),
               )}
               {d.prospect.map((n) =>
-                n.kind === 'prospect_calc' ? (
+                n.kind === 'prospect_calc_add' ? (
+                  row(
+                    `pr${n.id}`,
+                    <span className="w-full h-full rounded-full flex items-center justify-center bg-[#F0EBFB] text-[#5B3FA8]" aria-hidden="true">+</span>,
+                    <>
+                      <b>{n.who}</b> added <b>{n.added?.name || n.added?.email}</b> to the ROI calculator
+                    </>,
+                    `${n.added?.email ?? ''} · ${n.added?.copy ? `started from ${n.who.split(/\s+/)[0]}’s numbers` : 'started from Teton’s case'} · ${ago(n.createdAt)}`,
+                    () => go(`/quotes/${d.quoteId}?share=1`, { prospect: [n.id] }),
+                    () => void read({ prospect: [n.id] }),
+                  )
+                ) : n.kind === 'prospect_calc' ? (
                   row(
                     `pr${n.id}`,
                     <span className="w-full h-full rounded-full flex items-center justify-center bg-[#E5EEFC] text-[#1F5FB5]" aria-hidden="true">⇅</span>,

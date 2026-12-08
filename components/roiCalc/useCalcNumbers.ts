@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Overrides } from '@/lib/roiCalc/calc';
 
 export function useCalcNumbers(token: string, enabled: boolean) {
-  const [state, setState] = useState<{ resourceId: number; lockPerf: boolean; name: string | null } | null>(null);
+  const [state, setState] = useState<{ resourceId: number; lockPerf: boolean; canEdit: boolean; name: string | null } | null>(null);
   const [overrides, setOverrides] = useState<Overrides>({});
   const [welcomed, setWelcomed] = useState(true);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -18,9 +18,9 @@ export function useCalcNumbers(token: string, enabled: boolean) {
     if (!enabled) return;
     void fetch(`/api/share/${token}/calculator`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { calc: { resourceId: number; lockPerf: boolean; overrides: Overrides; name?: string | null } | null } | null) => {
+      .then((j: { calc: { resourceId: number; lockPerf: boolean; canEdit?: boolean; overrides: Overrides; name?: string | null } | null } | null) => {
         if (!j?.calc) return;
-        setState({ resourceId: j.calc.resourceId, lockPerf: j.calc.lockPerf, name: j.calc.name ?? null });
+        setState({ resourceId: j.calc.resourceId, lockPerf: j.calc.lockPerf, canEdit: j.calc.canEdit !== false, name: j.calc.name ?? null });
         setOverrides(j.calc.overrides ?? {});
         try {
           setWelcomed(localStorage.getItem(`teton-calc-welcome-${token}`) === '1' || Object.keys(j.calc.overrides ?? {}).length > 0);
@@ -59,6 +59,6 @@ export function useCalcNumbers(token: string, enabled: boolean) {
       /* private mode */
     }
   }, [token]);
-  return { ready: !!state, resourceId: state?.resourceId ?? null, lockPerf: state?.lockPerf ?? false, name: state?.name ?? null, overrides, change, welcome: !welcomed, doneWelcome };
+  return { ready: !!state, resourceId: state?.resourceId ?? null, lockPerf: state?.lockPerf ?? false, canEdit: state?.canEdit ?? true, name: state?.name ?? null, overrides, change, welcome: !welcomed, doneWelcome };
 }
 export type CalcNumbers = ReturnType<typeof useCalcNumbers>;

@@ -174,6 +174,7 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
                 )}
                 <small className="block text-[11.5px] text-[#8A919C] mt-px">
                   {p.lastAt ? `Last used ${ago(p.lastAt)} · ${p.opens} visit${p.opens === 1 ? '' : 's'}${p.time ? ` · ${mins(p.time)}` : ''}${p.downloadedAt ? ` · Downloaded PDF ${ago(p.downloadedAt)}` : ''}` : 'On the link'}
+                  {p.addedBy ? ` · Added by ${p.addedBy.split(/\s+/)[0]}${p.startFrom === 'copy' ? `, started from ${p.addedBy.split(/\s+/)[0]}’s numbers` : ''}` : ''}
                 </small>
               </span>
               <span className={`text-[10px] text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${isOpen ? 'rotate-90' : ''}`} aria-hidden="true">

@@ -198,7 +198,8 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const emails = people.map((p) => p.email);
   const live = live0;
   // The countdown starts at the first email: until then the link keeps a length in days.
-  const pending = !live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt));
+  // Calculator only: nothing is emailed, so it counts down from today.
+  const pending = !calcOnly && (!live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt)));
   let expiresOn: string;
   let expiryDays: number | null = null;
   if (pending && input.expiryDays != null) {
