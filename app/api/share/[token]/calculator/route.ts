@@ -11,7 +11,7 @@ export async function GET(_req: Request, { params }: { params: { token: string }
     if (!c) return NextResponse.json({ calc: null });
     const overrides = who.team ? {} : await numbersFor(db, l.dealId, who.email, c.lockPerf);
     const name = l.people.find((x) => x.email === who.email.trim().toLowerCase())?.name ?? null;
-    return NextResponse.json({ calc: { resourceId: c.card.id, lockPerf: c.lockPerf, overrides, name } }, { headers: { 'cache-control': 'no-store' } });
+    return NextResponse.json({ calc: { resourceId: c.card.id, lockPerf: c.lockPerf, canEdit: c.canEdit, overrides, name } }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

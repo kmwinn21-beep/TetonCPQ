@@ -1665,4 +1665,22 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_roi_calc_visits ON roi_calc_visits(deal_id, email, updated_at)`,
     ],
   },
+  {
+    id: 65,
+    name: 'calculator-only links',
+    sql: [
+      // The link opens the ROI calculator on its own (no deal room, no proposal). Stored as a deal-room link, so
+      // nothing that hides the proposal on room links has to know about it.
+      `ALTER TABLE share_links ADD COLUMN calc_only INTEGER NOT NULL DEFAULT 0`,
+      // The calculator was shared on this link (calculator only, now or before): it stays a card in the deal room.
+      `ALTER TABLE share_links ADD COLUMN calc_shared INTEGER NOT NULL DEFAULT 0`,
+      // They may change the numbers (off: they only see Teton's case).
+      `ALTER TABLE share_links ADD COLUMN calc_edit INTEGER NOT NULL DEFAULT 1`,
+      // People on the link may add others (calculator only).
+      `ALTER TABLE share_links ADD COLUMN calc_add_people INTEGER NOT NULL DEFAULT 1`,
+      // Someone a prospect added: who (their email), and whether they started from Teton's case or the adder's numbers.
+      `ALTER TABLE share_link_emails ADD COLUMN added_by TEXT`,
+      `ALTER TABLE share_link_emails ADD COLUMN start_from TEXT`,
+    ],
+  },
 ];

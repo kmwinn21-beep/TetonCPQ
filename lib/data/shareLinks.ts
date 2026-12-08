@@ -16,7 +16,10 @@ export const EXPIRY_WARNING_DAYS = 7;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type LinkContent = 'both' | 'room';
-export const linkContent = (v: unknown): LinkContent => (v === 'room' ? 'room' : 'both');
+export const linkContent = (v: unknown): LinkContent => (v === 'room' || v === 'calc' ? 'room' : 'both');
+/** What the rep picks in the Share dialog: the proposal + deal room, the deal room only, or the ROI calculator only. */
+export type ShareChoice = LinkContent | 'calc';
+export const shareChoice = (l: Pick<ShareLink, 'content' | 'calcOnly'>): ShareChoice => (l.calcOnly ? 'calc' : l.content);
 
 export interface ShareLinkPerson {
   email: string;
@@ -27,6 +30,12 @@ export interface ShareLinkPerson {
   firstOpenedAt: string | null;
   lastOpenedAt: string | null;
   views: number;
+  /** Added by someone on the prospect's side (their email); null: the rep added them. */
+  addedBy: string | null;
+  /** Their name, when they're on the link. */
+  addedByName: string | null;
+  /** Added from the calculator: they started from Teton's case, or a copy of the adder's numbers. */
+  startFrom: 'teton' | 'copy' | null;
 }
 export interface ShareLink {
   id: number;
@@ -36,6 +45,14 @@ export interface ShareLink {
   versionNo: number;
   /** What it shows: the proposal and the deal room, or the deal room only (no proposal yet). */
   content: LinkContent;
+  /** Calculator only: the link opens the ROI calculator on its own (content is 'room': no proposal). */
+  calcOnly: boolean;
+  /** The calculator was shared on this link: it works on it even without the proposal (a card in the deal room). */
+  calcShared: boolean;
+  /** They may change the calculator's numbers (off: Teton's case, read only). */
+  calcEdit: boolean;
+  /** Calculator only: people on the link may add others. */
+  calcAddPeople: boolean;
   /** Last day it opens (yyyy-mm-dd, inclusive). Before the first email it isn't counting down (see expiryDays). */
   expiresOn: string;
   /** Not emailed to anyone yet: how many days it will last from the first email. Null once it's counting down. */
@@ -103,6 +120,10 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   versionId: Number(x.version_id),
   versionNo: Number(x.version_no),
   content: linkContent(x.content),
+  calcOnly: Number(x.calc_only) === 1,
+  calcShared: Number(x.calc_shared) === 1 || Number(x.calc_only) === 1,
+  calcEdit: x.calc_edit == null || Number(x.calc_edit) === 1,
+  calcAddPeople: x.calc_add_people == null || Number(x.calc_add_people) === 1,
   expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
   expiresOn: String(x.expires_on),
   allowComments: Number(x.allow_comments) === 1,
@@ -119,6 +140,9 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
     firstOpenedAt: p.first_opened_at == null ? null : String(p.first_opened_at),
     lastOpenedAt: p.last_opened_at == null ? null : String(p.last_opened_at),
     views: Number(p.views),
+    addedBy: p.added_by == null ? null : String(p.added_by),
+    addedByName: p.added_by == null ? null : (people.find((q) => String(q.email) === String(p.added_by))?.name as string | null | undefined) ?? null,
+    startFrom: p.start_from === 'copy' ? 'copy' : p.start_from === 'teton' ? 'teton' : null,
   })),
 });
 
@@ -136,8 +160,12 @@ export async function getDealShareLink(db: Client, quoteId: number): Promise<Sha
 export interface ShareLinkInput {
   /** The version it shows. Deal room only: optional (any version of the deal; else the deal's draft). */
   versionId?: number | null;
-  content?: LinkContent;
+  /** 'calc': the ROI calculator only (stored as a deal-room link with calcOnly). */
+  content?: ShareChoice;
   emails: unknown;
+  /** Calculator: they may change the numbers (default on), and may add people (calculator only; default on). */
+  calcEdit?: boolean;
+  calcAddPeople?: boolean;
   allowComments?: boolean;
   allowPdf?: boolean;
   /** yyyy-mm-dd; default 30 days from today. Before the first email this sets how long it lasts from that email. */
@@ -154,9 +182,17 @@ export interface ShareLinkInput {
 /** Creates the deal's link, or changes the live one (who, what it allows, when it expires, the version it shows). */
 export async function saveShareLink(db: Client, quoteId: number, input: ShareLinkInput, userId: number, today = isoDay()): Promise<ShareLink> {
   const dealId = await dealOfQuote(db, quoteId);
+  const calcOnly = input.content === 'calc';
   const content = linkContent(input.content);
   const live0 = await getDealShareLink(db, quoteId);
-  const versionId = await linkVersion(db, quoteId, dealId, content, input.versionId, live0?.versionId ?? null);
+  // The calculator needs a saved version's figures, like the proposal.
+  const versionId = await linkVersion(db, quoteId, dealId, calcOnly ? 'both' : content, input.versionId, live0?.versionId ?? null);
+  if (calcOnly) {
+    const why = await calcBlocker(db, versionId);
+    if (why) throw httpError(why, 400);
+  }
+  // Once shared, the calculator stays on the link (as a card in the deal room) when the rep moves on to the room or proposal.
+  const calcShared = calcOnly || !!live0?.calcShared;
   const people = normalizePeople(input.emails);
   // Nobody yet is fine: then only the deal's team can open it (to build and preview the deal room).
   const emails = people.map((p) => p.email);
@@ -179,13 +215,15 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
     if (pending) expiryDays = Math.max(1, left);
   }
   const opt = (v: unknown, max: number) => (v == null ? null : String(v).replace(/\r\n?/g, '\n').trim().slice(0, max) || null);
-  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000)];
+  const calcEdit = input.calcEdit ?? live0?.calcEdit ?? true;
+  const calcAdd = input.calcAddPeople ?? live0?.calcAddPeople ?? true;
+  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000), calcOnly ? 1 : 0, calcShared ? 1 : 0, calcEdit ? 1 : 0, calcAdd ? 1 : 0];
   let id: number;
   if (live) {
     id = live.id;
-    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
+    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, calc_only = ?, calc_shared = ?, calc_edit = ?, calc_add_people = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
   } else {
-    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
+    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, calc_only, calc_shared, calc_edit, calc_add_people, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
     id = Number(r.rows[0].id);
   }
   // People: keep the ones still listed (and when they opened it), add the new ones, drop the rest.
@@ -197,7 +235,9 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   // The proposal is now on the link: any "Request a proposal" waiting is done.
   if (content === 'both' && live0?.content === 'room') await db.execute({ sql: "UPDATE proposal_requests SET sent_at = datetime('now'), sent_by = ? WHERE deal_id = ? AND sent_at IS NULL", args: [userId, dealId] });
   // A deal-room-only link needs the deal room on.
-  if (content === 'room') await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
+  if (content === 'room' && !calcOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
+  // Calculator only: the deal room's calculator card is what it opens (added, or shown again, if need be).
+  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId);
   return (await linkRow(db, 'l.id = ?', [id]))!;
 }
 
@@ -219,8 +259,27 @@ async function linkVersion(db: Client, quoteId: number, dealId: number, content:
   return Number(d.rows[0].id);
 }
 
-/** The link's name for emails and pages: the proposal's, or "{deal} deal room". */
-export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'>, dealName: string) => (l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
+/** Why the calculator can't run on this version (null: it can). */
+async function calcBlocker(db: Client, versionId: number): Promise<string | null> {
+  const { getVersion } = await import('./quotes');
+  const { calcUnavailable } = await import('@/lib/roiCalc/calc');
+  const v = await getVersion(db, versionId);
+  return calcUnavailable(v?.inputs, !!v?.outputs);
+}
+
+/** The deal room's ROI calculator card: added if there isn't one, shown again if it was hidden. */
+async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userId: number) {
+  const c = await db.execute({ sql: "SELECT id FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [dealId] });
+  if (c.rows.length) {
+    await db.execute({ sql: 'UPDATE deal_resources SET hidden = 0 WHERE id = ?', args: [Number(c.rows[0].id)] });
+    return;
+  }
+  const { addResource } = await import('./dealRooms');
+  await addResource(db, quoteId, { kind: 'calculator' }, userId);
+}
+
+/** The link's name for emails and pages: the proposal's, "{deal} deal room", or "{deal} ROI calculator". */
+export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'> & { calcOnly?: boolean }, dealName: string) => (l.calcOnly ? `${dealName} ROI calculator` : l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
 
 /** The first email: the link starts counting down from today. */
 export async function startExpiry(db: Client, linkId: number, today = isoDay()): Promise<void> {
@@ -357,7 +416,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -373,6 +432,8 @@ export interface ProspectNotification {
   agreement?: AgreementPayload | null;
   /** The ROI calculator: how many numbers they've changed. */
   changed?: number;
+  /** Added to the calculator: who they added (name, email) and whether they started from the adder's numbers. */
+  added?: { name: string | null; email: string; copy: boolean } | null;
   /** Proposal requests: what they asked for. */
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
 }
@@ -382,6 +443,7 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
   const r = await db.execute({
     sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
                  a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
+                 ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
                  (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
           FROM user_notifications n
           LEFT JOIN proposal_comments c ON n.kind = 'prospect_comment' AND c.id = n.task_id
@@ -389,13 +451,18 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
           LEFT JOIN agreement_requests a ON n.kind = 'prospect_agreement' AND a.id = n.task_id
           LEFT JOIN proposal_requests pr ON n.kind = 'prospect_proposal' AND pr.id = n.task_id
           LEFT JOIN roi_calc_visits rc ON n.kind = 'prospect_calc' AND rc.id = n.task_id
-          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
+          LEFT JOIN share_link_emails ca ON n.kind = 'prospect_calc_add' AND ca.id = n.task_id
+          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc', 'prospect_calc_add') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
   return r.rows
-    .filter((x) => (x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
+    .filter((x) => (x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
+      if (x.kind === 'prospect_calc_add') {
+        const email = String(x.ca_by);
+        return { id: Number(x.id), kind: 'prospect_calc_add', who: x.ca_by_name ? String(x.ca_by_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, added: { name: x.ca_name == null ? null : String(x.ca_name), email: String(x.ca_email), copy: x.ca_from === 'copy' } };
+      }
       if (x.kind === 'prospect_calc') {
         const email = String(x.rc_email);
         return { id: Number(x.id), kind: 'prospect_calc', who: x.rc_name ? String(x.rc_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, changed: Number(x.rc_changed) || 0 };
