@@ -369,7 +369,18 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                 ),
               )}
               {d.prospect.map((n) =>
-                n.kind === 'prospect_proposal' ? (
+                n.kind === 'prospect_calc' ? (
+                  row(
+                    `pr${n.id}`,
+                    <span className="w-full h-full rounded-full flex items-center justify-center bg-[#E5EEFC] text-[#1F5FB5]" aria-hidden="true">⇅</span>,
+                    <>
+                      <b>{n.who}</b> changed {n.changed === 1 ? '1 number' : `${n.changed ?? 0} numbers`} in the ROI calculator
+                    </>,
+                    `Deal room · ${ago(n.createdAt)}`,
+                    () => go(`/quotes/${d.quoteId}?room=calc&person=${encodeURIComponent(n.email)}`, { prospect: [n.id] }),
+                    () => void read({ prospect: [n.id] }),
+                  )
+                ) : n.kind === 'prospect_proposal' ? (
                   <ProposalRow key={`pr${n.id}`} n={n} dealName={d.dealName} open={() => go(`/quotes/${d.quoteId}`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />
                 ) : n.kind === 'prospect_agreement' ? (
                   <AgreementRow key={`pr${n.id}`} n={n} dealName={d.dealName} open={() => go(`/quotes/${d.quoteId}`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />

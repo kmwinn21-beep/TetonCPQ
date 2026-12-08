@@ -52,7 +52,7 @@ export interface TemplateCard {
   libraryItemId: number | null;
   /** A document, one pager or floor plan: this deal's own is picked once it's built. */
   slot: boolean;
-  meta: { roomNumbers: boolean; duration: number | null; recommended: boolean; comments: boolean; icon: Resource['icon'] };
+  meta: { roomNumbers: boolean; duration: number | null; recommended: boolean; comments: boolean; icon: Resource['icon']; lockPerf?: boolean; notify?: boolean };
   blocks: Block[];
 }
 export interface RoomTemplate {
@@ -183,7 +183,7 @@ async function contentOf(db: Client, quoteId: number, input: SaveInput, userId: 
           fileName: r.file?.name ?? null,
           libraryItemId: r.libraryItemId ?? null,
           slot,
-          meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: r.recommended, comments: r.comments, icon: r.icon },
+          meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: r.recommended, comments: r.comments, icon: r.icon, ...r.calc },
           blocks: slot && r.kind === 'floorplan' ? [] : blocks,
         },
         d.customer,
@@ -327,7 +327,7 @@ type Source = { from: 'template' } | { from: 'deal'; dealId: number };
 async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src: Source, userId: number, sections: Section[]) {
   const copyFile = async (id: number) => (src.from === 'template' ? copyLibraryFileToDeal(db, id, dealId, userId) : copyDealFileToDeal(db, src.dealId, id, dealId, userId));
   const refMap = new Map<number, number>();
-  const made: Array<{ id: number; blocks: Block[] }> = [];
+  const made: Array<{ id: number; blocks: Block[]; kind?: string }> = [];
   let pos = 1;
   for (const c of specs) {
     let fileId: number | null = null;
@@ -358,7 +358,9 @@ async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src
     }
     const blocks = await withFiles(c.blocks, copyFile);
     const sectionId = sections.some((s) => s.id === c.sectionId) ? c.sectionId : sectionFor(kind);
-    const meta = { roomNumbers: c.meta.roomNumbers, duration: c.meta.duration, recommended: c.meta.recommended, comments: c.meta.comments, icon: c.meta.icon };
+    // One ROI calculator a room.
+    if (kind === 'calculator' && (made.some((m) => m.kind === 'calculator') || (await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [dealId] })).rows.length)) continue;
+    const meta = { roomNumbers: c.meta.roomNumbers, duration: c.meta.duration, recommended: c.meta.recommended, comments: c.meta.comments, icon: c.meta.icon, ...(kind === 'calculator' ? { lockPerf: c.meta.lockPerf === true, notify: c.meta.notify !== false } : {}) };
     const r = await db.execute({
       sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, hidden, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by, library_item_id)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, NULL, ?, ?, ?, ?) RETURNING id`,
@@ -366,7 +368,7 @@ async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src
     });
     const id = Number(r.rows[0].id);
     refMap.set(c.ref, id);
-    made.push({ id, blocks });
+    made.push({ id, blocks, kind });
   }
   // "Related" blocks point at the new cards.
   for (const m of made) {
@@ -463,7 +465,7 @@ export async function copyRoom(db: Client, quoteId: number, input: CopyInput, u:
         fileName: r.file?.name ?? null,
         libraryItemId: r.libraryItemId ?? null,
         slot,
-        meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: withSettings ? r.recommended : false, comments: withSettings ? r.comments : true, icon: r.icon },
+        meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: withSettings ? r.recommended : false, comments: withSettings ? r.comments : true, icon: r.icon, ...(r.calc && withSettings ? r.calc : {}) },
         blocks: slot && r.kind === 'floorplan' ? [] : r.blocks,
       },
       from.customer,

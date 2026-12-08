@@ -1639,4 +1639,30 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE deal_rooms ADD COLUMN built_from TEXT`,
     ],
   },
+  {
+    id: 64,
+    name: 'deal room ROI calculator',
+    sql: [
+      // Each person's numbers on a deal's ROI calculator ("Your numbers"): only the inputs they changed, as JSON.
+      `CREATE TABLE roi_calc_numbers (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        overrides TEXT NOT NULL DEFAULT '{}',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (deal_id, email)
+      )`,
+      // A visit in which someone changed numbers: one notification each (saves within an hour join the same visit).
+      `CREATE TABLE roi_calc_visits (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        changed INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_roi_calc_visits ON roi_calc_visits(deal_id, email, updated_at)`,
+    ],
+  },
 ];

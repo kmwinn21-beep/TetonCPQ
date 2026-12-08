@@ -357,7 +357,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -371,6 +371,8 @@ export interface ProspectNotification {
   versionId: number | null;
   /** Agreement requests: what they confirmed or changed. */
   agreement?: AgreementPayload | null;
+  /** The ROI calculator: how many numbers they've changed. */
+  changed?: number;
   /** Proposal requests: what they asked for. */
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
 }
@@ -379,19 +381,25 @@ export interface ProspectNotification {
 export async function prospectNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
   const r = await db.execute({
     sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
-                 a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload
+                 a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
+                 (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
           FROM user_notifications n
           LEFT JOIN proposal_comments c ON n.kind = 'prospect_comment' AND c.id = n.task_id
           LEFT JOIN share_link_emails e ON n.kind = 'prospect_open' AND e.id = n.task_id
           LEFT JOIN agreement_requests a ON n.kind = 'prospect_agreement' AND a.id = n.task_id
           LEFT JOIN proposal_requests pr ON n.kind = 'prospect_proposal' AND pr.id = n.task_id
-          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
+          LEFT JOIN roi_calc_visits rc ON n.kind = 'prospect_calc' AND rc.id = n.task_id
+          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
   return r.rows
-    .filter((x) => (x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
+    .filter((x) => (x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
+      if (x.kind === 'prospect_calc') {
+        const email = String(x.rc_email);
+        return { id: Number(x.id), kind: 'prospect_calc', who: x.rc_name ? String(x.rc_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, changed: Number(x.rc_changed) || 0 };
+      }
       if (x.kind === 'prospect_proposal') {
         let proposal: import('./proposalRequestModel').ProposalPayload | null = null;
         try {

@@ -13,6 +13,7 @@ import { annualForCase, occupiedUnits, type AnnualCaseResult } from '@/lib/model
 import type { ModelInputs, RoiCase } from '@/lib/model/types';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import type { QuoteDraft } from '@/lib/quote/draft';
+import { mixOf } from '@/lib/proposal/offer';
 
 export type CalcKind = 'perf' | 'you' | 'ind';
 export type CalcFmt = 'pct' | 'pct1' | 'usd' | 'num' | 'months' | 'hours';
@@ -273,3 +274,13 @@ export function fmtValue(k: CalcKey, v: number): string {
   return `${Math.round(v * 10) / 10}`;
 }
 
+
+/**
+ * Why the calculator can't run on a shared version, or null when it can: it needs the proposal's figures, and a return
+ * (an E-Call-only proposal has no ROI pages).
+ */
+export function calcUnavailable(draft: QuoteDraft | null | undefined, hasOutputs: boolean): string | null {
+  if (!draft || !hasOutputs) return 'Share the proposal in this deal room first: the calculator works from its numbers.';
+  if (mixOf(draft) === 'ecall') return 'This proposal is E-Call only, so it has no return to calculate.';
+  return null;
+}
