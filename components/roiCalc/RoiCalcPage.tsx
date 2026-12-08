@@ -86,7 +86,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
         </aside>
       ) : (
         <>
-          <div className="fixed inset-x-3.5 bottom-3.5 z-40">
+          <div className={`fixed left-3.5 bottom-3.5 z-40 ${ro ? "right-3.5" : "right-[84px]"}`}>
             <button type="button" onClick={() => setSheet(true)} className="w-full h-[46px] rounded-xl bg-[#1B2430] text-white font-bold text-[14px] inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(0,0,0,.25)]">
               ⇅ {ro ? 'See the numbers' : 'Change the numbers'}
             </button>
