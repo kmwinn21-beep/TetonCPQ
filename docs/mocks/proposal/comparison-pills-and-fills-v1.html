@@ -1,0 +1,253 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comparison pills and fills</title>
+<style>
+  :root { --ink:#1B2430; --muted:#6B7380; --line:#E9E7E2; --bg:#FBF8F3; --coral:#D9553A; --green:#EEF8F1; --greenInk:#1F6B3A; --greenPill:#DDF1E3; --blue:#EEF4FD; --blueInk:#1F4F96; --bluePill:#DCE8FA; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { font-size:13px; color:var(--muted); margin:0 0 6px; line-height:1.5; }
+  .eyebrow { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:30px 0 10px; }
+  .grid { display:grid; grid-template-columns:minmax(0,1fr); gap:14px; }
+  .opt { display:grid; grid-template-columns:240px minmax(0,1fr); gap:16px; align-items:center; }
+  .opt p.d { min-height:0 !important; margin:0 !important; }
+  .grid > * { min-width:0; }
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; }
+  .grid2 > * { min-width:0; }
+  .opt { background:#FAF7F2; border:1px solid var(--line); border-radius:12px; padding:14px 14px 12px; }
+  .opt h3 { margin:0 0 2px; font-size:13.5px; }
+  .opt p.d { margin:0 0 10px; font-size:12px; color:var(--muted); line-height:1.45; min-height:34px; }
+  .badge { display:inline-block; font-size:10px; font-weight:700; border-radius:6px; padding:1px 6px; margin-left:6px; vertical-align:1px; }
+  .b-now { background:#EEE; color:#555; } .b-a { background:#E6F4EA; color:var(--greenInk); } .b-b { background:#E8EEFC; color:var(--blueInk); } .b-rec { background:#FFE7A8; color:#7A5200; }
+  .scroll { overflow-x:auto; }
+  .sub { font-size:9.5px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); margin:12px 0 6px; }
+  /* Proposal table */
+  .pt { width:100%; min-width:430px; background:#fff; border:1px solid var(--line); border-radius:10px; border-collapse:separate; border-spacing:0; position:relative; }
+  .pt th { font-size:8.5px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:7px 8px; text-align:right; white-space:nowrap; }
+  .pt th.lbl { text-align:left; color:var(--coral); font-weight:700; }
+  .pt td { padding:6px 8px; font-size:11px; border-top:1px solid #EEEAE3; text-align:right; font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .pt td:first-child { text-align:left; font-weight:600; white-space:normal; }
+  .pt tr.sum td { border-top:1.5px solid var(--ink); font-size:12.5px; font-weight:700; }
+  .pt .g { background:var(--green); } .pt .b { background:var(--blue); }
+  .pt tr.pills td { border-top:0; padding:10px 6px 2px; text-align:center; height:30px; position:relative; }
+  .pill { display:inline-block; font-size:8.5px; font-weight:700; letter-spacing:.12em; border-radius:99px; padding:3px 9px; white-space:nowrap; text-transform:uppercase; }
+  .pill.g { background:var(--greenPill); color:var(--greenInk); } .pill.b { background:var(--bluePill); color:var(--blueInk); }
+  /* Positioned pills (A and B): measured from the header text below. */
+  .pt.measured tr.pills .pill { position:absolute; bottom:2px; text-align:center; }
+  .pt.mode-a tr.pills .pill { padding-left:0; padding-right:0; }
+  /* Guides showing the header text edges */
+  .guide { position:absolute; top:0; bottom:0; width:0; border-left:1px dashed rgba(217,85,58,.55); pointer-events:none; }
+  .show-guides .guide { display:block; } .guide { display:none; }
+  .key { font-size:11.5px; color:var(--muted); margin:8px 2px 0; line-height:1.45; }
+  .key i { display:inline-block; width:14px; border-top:1px dashed rgba(217,85,58,.8); vertical-align:middle; margin-right:4px; }
+  /* Fill alignment */
+  .page { background:#FAF7F2; border:1px solid var(--line); border-radius:12px; padding:16px 16px 14px; }
+  .page h3 { margin:0 0 2px; font-size:13.5px; }
+  .page p.d { margin:0 0 4px; font-size:12px; color:var(--muted); line-height:1.45; }
+  .ruler { position:absolute; top:-6px; bottom:-6px; width:0; border-left:1.5px solid rgba(217,85,58,.7); pointer-events:none; }
+  .stack { position:relative; }
+  .fixed .pt { table-layout:fixed; }
+  /* Drag handle (edit mode only) */
+  .handle { position:absolute; top:0; bottom:0; width:12px; margin-left:-6px; cursor:col-resize; display:flex; align-items:center; justify-content:center; z-index:2; }
+  .handle::before { content:''; position:absolute; top:0; bottom:0; left:5px; border-left:2px solid #3F8CEA; }
+  .handle span { position:relative; width:12px; height:26px; border-radius:6px; background:#3F8CEA; box-shadow:0 1px 3px rgba(0,0,0,.25); }
+  .handle span::after { content:''; position:absolute; left:4px; top:8px; width:4px; height:10px; border-left:1px solid #fff; border-right:1px solid #fff; }
+  .tip { position:absolute; z-index:3; transform:translate(-50%, -100%); top:-10px; background:var(--ink); color:#fff; font-size:11px; line-height:1.35; padding:6px 9px; border-radius:8px; white-space:nowrap; box-shadow:0 4px 12px rgba(0,0,0,.2); }
+  .tip::after { content:''; position:absolute; left:50%; bottom:-5px; margin-left:-5px; border:5px solid transparent; border-bottom:0; border-top-color:var(--ink); }
+  .panel { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; font-size:12px; }
+  .panel b.t { display:block; font-size:10px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin-bottom:8px; }
+  .row { display:flex; align-items:center; justify-content:space-between; gap:10px; padding:6px 0; border-top:1px solid #F1EEE8; }
+  .row:first-of-type { border-top:0; }
+  .seg { display:inline-flex; background:#F1EFEB; border-radius:8px; padding:2px; }
+  .seg span { font-size:11.5px; font-weight:600; padding:4px 9px; border-radius:6px; color:var(--muted); }
+  .seg span.on { background:#fff; color:var(--ink); box-shadow:0 1px 2px rgba(0,0,0,.12); }
+  .sw { width:30px; height:18px; border-radius:99px; background:#3F8CEA; position:relative; flex:none; }
+  .sw::after { content:''; position:absolute; right:2px; top:2px; width:14px; height:14px; border-radius:50%; background:#fff; }
+  .side { font-size:12px; line-height:1.5; }
+  .side .card { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:10px; }
+  .side ul { margin:6px 0 0; padding-left:16px; } .side li { margin:3px 0; }
+  .q { border-color:#F0D9A6 !important; background:#FFFBF0 !important; }
+  .stack { min-width:430px; }
+  .page .scroll { margin:0 -4px; padding:0 4px; }
+  @media (max-width: 900px) { .opt { grid-template-columns:1fr; gap:8px; } .grid, .grid2 { grid-template-columns:1fr; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Comparison tables: product pills and fill widths</h1>
+  <p class="lede">Same example as the Options page: two products, each as a subscription and a purchase. The dashed lines mark where each pill's columns' header text starts and ends (the S in Subscription, the E in Purchase).</p>
+
+  <p class="eyebrow">1 · Product pills over their columns</p>
+  <div class="grid">
+    <div class="opt">
+      <div><h3>Today<span class="badge b-now">As is</span></h3>
+      <p class="d">Centered on the whole shaded block, padding included. The header text is right-aligned, so the pill looks shifted left.</p></div>
+      <div class="scroll"><div data-table="now"></div></div>
+    </div>
+    <div class="opt">
+      <div><h3>A · Stretched to the text<span class="badge b-a">Option A</span></h3>
+      <p class="d">Left edge on the first letter of the left column's header, right edge on the last letter of the right column's header.</p></div>
+      <div class="scroll"><div data-table="a"></div></div>
+    </div>
+    <div class="opt">
+      <div><h3>B · Same width, centered<span class="badge b-b">Option B</span></h3>
+      <p class="d">The pill keeps its size, centered between those same two letters.</p></div>
+      <div class="scroll"><div data-table="b"></div></div>
+    </div>
+  </div>
+  <p class="key"><i></i>Header text edges (guides for this mock only, not in the proposal). Both A and B are measured on the page, so they stay lined up when a product name or column header is edited, in print and in the PDF.</p>
+
+  <p class="eyebrow">2 · Fill widths that line up from table to table</p>
+  <div class="grid2">
+    <div class="page">
+      <h3>Today<span class="badge b-now">As is</span></h3>
+      <p class="d">Each table sizes its own columns from its text, so the fills start in different places (red lines).</p>
+      <div class="scroll"><div class="stack" data-fill="now"></div></div>
+    </div>
+    <div class="page">
+      <h3>1 · Matched automatically<span class="badge b-rec">Recommended</span></h3>
+      <p class="d">Every table on a page uses the same widths for its filled columns, so the fills line up with nothing to adjust. A wider label wraps to two lines instead of pushing the fill over.</p>
+      <div class="scroll"><div class="stack fixed" data-fill="auto"></div></div>
+    </div>
+  </div>
+  <div class="grid2" style="margin-top:14px">
+    <div class="page">
+      <h3>2 · Plus a drag handle, for when you want it different<span class="badge b-a">Add-on</span></h3>
+      <p class="d">While editing, hover a filled column's left edge and drag. It sets the label column's width for every table on the page together, so they stay aligned. Not shown to prospects or in print.</p>
+      <div class="scroll" style="padding-top:34px"><div class="stack fixed" data-fill="drag"></div></div>
+    </div>
+    <div class="side">
+      <div class="panel">
+        <b class="t">Page options · Table widths</b>
+        <div class="row"><span>Line up filled columns on this page</span><span class="sw" aria-hidden="true"></span></div>
+        <div class="row"><span>Label column</span><span class="seg"><span>Narrow</span><span class="on">Auto</span><span>Wide</span></span></div>
+        <div class="row" style="color:var(--muted)"><span>Set by dragging: 27% of the table</span><span style="font-weight:600;color:#3F8CEA">Reset</span></div>
+      </div>
+      <div class="card q" style="margin-top:10px">
+        <b>To decide</b>
+        <ul>
+          <li><b>Pills:</b> A (stretched to the text) or B (same width, centered)?</li>
+          <li><b>Fills:</b> 1 alone, or 1 plus the drag handle (2)? With 1, no spaces are needed in the title row.</li>
+          <li><b>Where:</b> I'd apply it to every proposal table with filled columns (the Options pages, Pricing, the one-pagers), page by page.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  const GROUPS = [
+    { name: 'Teton One', tone: 'g', cols: ['Subscription', 'Purchase'] },
+    { name: 'Teton One + E-Call', tone: 'b', cols: ['Subscription', 'Purchase'] },
+  ];
+  const GLANCE = [
+    ['The pilot, 3 months', '$0', '$0', '$0', '$0'],
+    ['Due at installation', '$0', '$626,880', '$0', '$721,050'],
+    ['Per month after the pilot', '$12,771', '$1,290', '$14,061', '$1,290'],
+    ['Pilot + 4 years', '$613,008', '$688,800', '$674,928', '$783,000', 'sum'],
+    ['Per bed per month, over the 51 months', '$93', '$105', '$103', '$119'],
+    ['Per bed per month, over the 48 paid months', '$99', '$111', '$109', '$126'],
+  ];
+  const YEARS = [
+    ['Pilot · months 1–3', '$0', '$0', '$0', '$0'],
+    ['Year 1 · months 4–12', '$114,939', '$638,490', '$126,549', '$732,660'],
+    ['Year 2 · months 13–24', '$268,191', '$653,970', '$295,281', '$748,140'],
+    ['Year 3 · months 25–36', '$421,443', '$669,450', '$464,013', '$763,620'],
+    ['Year 4 · months 37–48', '$574,695', '$684,930', '$632,745', '$779,100'],
+    ['Year 5 · months 49–51', '$613,008', '$688,800', '$674,928', '$783,000', 'sum'],
+  ];
+  function table(label, rows, opts = {}) {
+    const cols = GROUPS.flatMap((g) => g.cols.map((c) => ({ c, tone: g.tone })));
+    const lw = opts.labelWidth;
+    let h = `<table class="pt">`;
+    if (lw) h += `<colgroup><col style="width:${lw}">${cols.map(() => `<col>`).join('')}</colgroup>`;
+    h += `<tr class="pills"><td></td>${GROUPS.map((g, i) => `<td colspan="${g.cols.length}" class="${g.tone}" data-g="${i}"><span class="pill ${g.tone}">${g.name}</span></td>`).join('')}</tr>`;
+    h += `<tr><th class="lbl">${label}</th>${cols.map((x, i) => `<th class="${x.tone}" data-c="${i}"><span>${x.c}</span></th>`).join('')}</tr>`;
+    for (const r of rows) h += `<tr class="${r[5] || ''}"><td>${r[0]}</td>${cols.map((x, i) => `<td class="${x.tone}">${r[i + 1]}</td>`).join('')}</tr>`;
+    return h + `</table>`;
+  }
+  // Pills: measure the header text of each group's first and last column.
+  function placePills(tbl, mode) {
+    tbl.classList.add('show-guides');
+    tbl.querySelectorAll('.guide').forEach((g) => g.remove());
+    const tr = tbl.getBoundingClientRect();
+    let at = 0;
+    GROUPS.forEach((g, gi) => {
+      const first = tbl.querySelector(`th[data-c="${at}"] span`).getBoundingClientRect();
+      const last = tbl.querySelector(`th[data-c="${at + g.cols.length - 1}"] span`).getBoundingClientRect();
+      at += g.cols.length;
+      for (const x of [first.left, last.right]) {
+        const d = document.createElement('div');
+        d.className = 'guide';
+        d.style.left = `${x - tr.left}px`;
+        tbl.appendChild(d);
+      }
+      if (mode === 'now') return;
+      const cell = tbl.querySelector(`td[data-g="${gi}"]`);
+      const cr = cell.getBoundingClientRect();
+      const pill = cell.querySelector('.pill');
+      tbl.classList.add('measured', `mode-${mode}`);
+      if (mode === 'a') {
+        pill.style.left = `${first.left - cr.left}px`;
+        pill.style.width = `${last.right - first.left}px`;
+      } else {
+        const w = pill.getBoundingClientRect().width;
+        pill.style.left = `${(first.left + last.right) / 2 - cr.left - w / 2}px`;
+      }
+    });
+  }
+  for (const el of document.querySelectorAll('[data-table]')) {
+    el.innerHTML = table('At a glance', GLANCE.slice(1, 4));
+    const t = el.querySelector('table');
+    t.style.position = 'relative';
+    requestAnimationFrame(() => placePills(t, el.dataset.table));
+  }
+  // Fills: two tables on one page, then a red line at each fill's left edge.
+  const GL2 = [['Due at installation', '$0', '$626,880', '$0', '$721,050'], ['Pilot + 4 years', '$613,008', '$688,800', '$674,928', '$783,000', 'sum'], ['Per bed per month, over the 48 paid months', '$99', '$111', '$109', '$126']];
+  const YR2 = [['Year 1', '$114,939', '$638,490', '$126,549', '$732,660'], ['Year 5', '$613,008', '$688,800', '$674,928', '$783,000', 'sum']];
+  for (const el of document.querySelectorAll('[data-fill]')) {
+    const mode = el.dataset.fill;
+    const lw = mode === 'now' ? undefined : mode === 'drag' ? '27%' : '34%';
+    el.innerHTML = `<p class="sub">At a glance</p>${table('Option', GL2, { labelWidth: lw })}<p class="sub">Year by year</p>${table('End of', YR2, { labelWidth: lw })}`;
+    requestAnimationFrame(() => {
+      const sr = el.getBoundingClientRect();
+      el.querySelectorAll('table').forEach((t) => {
+        const c = t.querySelector('th[data-c="0"]').getBoundingClientRect();
+        const tr = t.getBoundingClientRect();
+        const line = document.createElement('div');
+        line.className = 'ruler';
+        line.style.left = `${c.left - sr.left}px`;
+        line.style.top = `${tr.top - sr.top}px`;
+        line.style.bottom = 'auto';
+        line.style.height = `${tr.height}px`;
+        if (mode !== 'drag') el.appendChild(line);
+      });
+      if (mode === 'drag') {
+        const t = el.querySelector('table');
+        const c = t.querySelector('th[data-c="0"]').getBoundingClientRect();
+        const last = el.querySelectorAll('table')[1].getBoundingClientRect();
+        const x = c.left - sr.left;
+        const hd = document.createElement('div');
+        hd.className = 'handle';
+        hd.style.left = `${x}px`;
+        hd.style.top = `${t.getBoundingClientRect().top - sr.top}px`;
+        hd.style.bottom = 'auto';
+        hd.style.height = `${last.bottom - t.getBoundingClientRect().top}px`;
+        hd.innerHTML = '<span></span>';
+        el.appendChild(hd);
+        const tip = document.createElement('div');
+        tip.className = 'tip';
+        tip.style.left = `${x}px`;
+        tip.style.top = `${t.getBoundingClientRect().top - sr.top - 8}px`;
+        tip.textContent = 'Drag · sets every table on this page';
+        el.appendChild(tip);
+      }
+    });
+  }
+</script>
+</body>
+</html>

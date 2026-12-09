@@ -141,25 +141,70 @@ export interface OptionFigures {
   monthly: number;
   pilot: number;
   pilotMonths: number;
-  /** Total paid by the end of years 1–4 (the pilot plus the months after it at the monthly price). */
-  years: number[];
-  /** Over four years (the purchase's ownership period, so both ways to buy compare over the same time). */
+  /** Total paid to date at the end of the pilot (when there is one), then each calendar year by month number, through the last paid month. */
+  schedule: ScheduleRow[];
+  /** The pilot plus four full years at the monthly price (the purchase's ownership period, so both ways to buy compare over the same paid months). */
   total: number;
-  /** Per bed per month over four years. */
+  /** Months in the window: the pilot's plus the 48 paid months. */
+  months: number;
+  /** Per bed per month over the whole window (pilot included). */
   perBedMonth: number;
+  /** Per bed per month over the 48 paid months only (the same as perBedMonth with no pilot). */
+  perBedPaidMonth: number;
   beds: number;
 }
 
 export const COMPARE_YEARS = 4;
+export const COMPARE_MONTHS = 12 * COMPARE_YEARS;
+
+/** One row of the year-by-year schedule: months from–to (1-based, counted from the pilot's first month) and the total paid by its end. */
+export interface ScheduleRow {
+  kind: 'pilot' | 'year';
+  /** Calendar year number (1 = months 1–12); 0 for the pilot. */
+  year: number;
+  from: number;
+  to: number;
+  paid: number;
+}
+
+/**
+ * The comparison window is the pilot plus 48 paid months. The schedule shows the pilot as its own row, then calendar years by
+ * month number (a year the pilot covers entirely is left out), the last one cut short at the final paid month. What's due at
+ * installation is counted at the end of the pilot.
+ */
+export function compareSchedule(pilotMonths: number, pilot: number, upfront: number, monthly: number): ScheduleRow[] {
+  const p = Math.max(0, Math.round(pilotMonths));
+  const end = p + COMPARE_MONTHS;
+  const rows: ScheduleRow[] = p > 0 ? [{ kind: 'pilot', year: 0, from: 1, to: p, paid: pilot }] : [];
+  for (let y = 1; 12 * (y - 1) < end; y++) {
+    const from = Math.max(12 * (y - 1) + 1, p + 1);
+    const to = Math.min(12 * y, end);
+    if (from > to) continue;
+    rows.push({ kind: 'year', year: y, from, to, paid: pilot + upfront + monthly * (to - p) });
+  }
+  return rows;
+}
 
 export function optionFigures(d: QuoteDraft, book: PriceBook = {}): OptionFigures {
   const f = headerFigures(d, book);
-  const pilotMonths = f.pilot ? Math.max(0, f.pilot.months) : 0;
+  const pilotMonths = f.pilot ? Math.max(0, Math.round(f.pilot.months)) : 0;
   const pilot = f.pilot?.total ?? 0;
-  const years = Array.from({ length: COMPARE_YEARS }, (_, i) => pilot + f.oneTime + f.recurringMonthly * Math.max(0, 12 * (i + 1) - pilotMonths));
-  const total = years[COMPARE_YEARS - 1];
+  const schedule = compareSchedule(pilotMonths, pilot, f.oneTime, f.recurringMonthly);
+  const total = schedule[schedule.length - 1].paid;
+  const months = pilotMonths + COMPARE_MONTHS;
   const beds = d.communities.reduce((s, c) => s + (Number(c.ilBeds) || 0) + (Number(c.alBeds) || 0) + (Number(c.mcBeds) || 0) + (Number(c.snfBeds) || 0), 0);
-  return { upfront: f.oneTime, monthly: f.recurringMonthly, pilot, pilotMonths, years, total, perBedMonth: beds ? total / beds / (12 * COMPARE_YEARS) : 0, beds };
+  return {
+    upfront: f.oneTime,
+    monthly: f.recurringMonthly,
+    pilot,
+    pilotMonths,
+    schedule,
+    total,
+    months,
+    perBedMonth: beds ? total / beds / months : 0,
+    perBedPaidMonth: beds ? total / beds / COMPARE_MONTHS : 0,
+    beds,
+  };
 }
 
 let seq = 0;

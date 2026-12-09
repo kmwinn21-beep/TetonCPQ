@@ -10,7 +10,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { count, usd } from '@/lib/format';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { COMPARE_YEARS } from '@/lib/quote/scenarios';
+import { COMPARE_MONTHS, COMPARE_YEARS } from '@/lib/quote/scenarios';
 import { onePagerCounts, type OpRow } from '@/lib/proposal/onePager';
 import { displayName } from '@/lib/proposal/names';
 import { CMP_SECTIONS, cmpPageOf, moveCmpSection, addIncluded, comparisonOptions, groupsOf, moveOption, moveProduct, orderOptions, includedRows, mergedRows, removeIncluded, scenariosOf, toggleMark, type CmpOption } from '@/lib/proposal/comparison';
@@ -389,6 +389,9 @@ export function ComparisonPage({
     </tr>
   );
   const pm = opts[0]?.fig.pilotMonths ?? 0;
+  const yv = { years: String(COMPARE_YEARS), months: String(pm + COMPARE_MONTHS), paid: String(COMPARE_MONTHS) };
+  // With a pilot, every option is compared over the pilot plus four full years at the monthly price.
+  const totalLabel = (key: string) => (pm > 0 ? <T k={k(`${key}.pilot`)} d="Pilot + {years} years" v={yv} /> : <T k={k(key)} d="Over {years} years" v={yv} />);
   const glance = (
     <B id="glance" label="At a glance">
       <p className="bc-eyebrow bc-gray"><T k={k('glance')} d="At a glance" /></p>
@@ -400,8 +403,17 @@ export function ComparisonPage({
               ...(pm > 0 ? [valueRow('pilot', <T k={k('g.pilot')} d="The pilot, {months} months" v={{ months: String(pm) }} />, (o) => o.fig.pilot)] : []),
               valueRow('upfront', <T k={k('g.upfront')} d="Due at installation" />, (o) => o.fig.upfront),
               valueRow('monthly', <T k={k('g.monthly')} d={pm > 0 ? 'Per month after the pilot' : 'Per month'} />, (o) => o.fig.monthly),
-              valueRow('total', <T k={k('g.total')} d="Over {years} years" v={{ years: String(COMPARE_YEARS) }} />, (o) => o.fig.total, true),
-              valueRow('perbed', <T k={k('g.perbed')} d="Per bed per month, over {years} years" v={{ years: String(COMPARE_YEARS) }} />, (o) => o.fig.perBedMonth),
+              valueRow(
+                'total',
+                <>
+                  {totalLabel('g.total')}
+                  {pm > 0 && <small className="bc-op-note"><T k={k('g.total.months')} d="{months} months" v={yv} /></small>}
+                </>,
+                (o) => o.fig.total,
+                true,
+              ),
+              valueRow('perbed', pm > 0 ? <T k={k('g.perbed.pilot')} d="Per bed per month, over the {months} months" v={yv} /> : <T k={k('g.perbed')} d="Per bed per month, over {years} years" v={yv} />, (o) => o.fig.perBedMonth),
+              ...(pm > 0 ? [valueRow('perbedpaid', <T k={k('g.perbed.paid')} d="Per bed per month, over the {paid} paid months" v={yv} />, (o) => o.fig.perBedPaidMonth)] : []),
             ]}
           </RTbody>
         </RTable>
@@ -415,21 +427,22 @@ export function ComparisonPage({
         <RTable lockColumns>
           {optionHead('End of', 'years.head')}
           <RTbody id={`${id}-years`} name="Year by year · Options comparison">
-            {Array.from({ length: COMPARE_YEARS }, (_, i) =>
+            {(opts[0]?.fig.schedule ?? []).map((r, i, all) =>
               valueRow(
-                `y${i + 1}`,
+                r.kind === 'pilot' ? 'pilot' : `y${r.year}`,
                 <>
-                  <T k={k(`y.${i + 1}`)} d={`Year ${i + 1}`} />
-                  {i === 0 && pm > 0 && pm < 12 && <small className="bc-op-note"><T k={k('y.1.note')} d="pilot + {rest} months" v={{ rest: String(12 - pm) }} /></small>}
+                  {r.kind === 'pilot' ? <T k={k('y.pilot')} d="Pilot" /> : <T k={k(`y.${r.year}`)} d={`Year ${r.year}`} />}
+                  {/* With a pilot, the years run by month number from the pilot's first month. */}
+                  {pm > 0 && <small className="bc-op-note"><T k={k('y.months')} d="months {from}–{to}" v={{ from: String(r.from), to: String(r.to) }} /></small>}
                 </>,
-                (o) => o.fig.years[i],
-                i === COMPARE_YEARS - 1,
+                (o) => o.fig.schedule[i]?.paid ?? 0,
+                i === all.length - 1,
               ),
             )}
           </RTbody>
         </RTable>
       </div>
-      <p className="bc-op-fn"><T k={k('years.fn')} d="Each total adds the pilot, what's due at installation, and the months after the pilot at the monthly price. A subscription spreads the cost evenly and keeps the equipment Teton's; a purchase front-loads it, then costs less each month." /></p>
+      <p className="bc-op-fn"><T k={k(pm > 0 ? 'years.fn.pilot' : 'years.fn')} d={`Each total adds the pilot, what's due at installation, and the months after the pilot at the monthly price${pm > 0 ? ', counted from the first month of the pilot' : ''}. A subscription spreads the cost evenly and keeps the equipment Teton's; a purchase front-loads it, then costs less each month.`} /></p>
     </B>
   );
 
@@ -446,7 +459,7 @@ export function ComparisonPage({
             </p>
             <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.up`}>{usd(o.fig.upfront)}</CallOut></b><small><T k="bc.op.upfront" d="upfront" /></small></div>
             <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.mo`}>{money(o.fig.monthly)}</CallOut></b><small><T k="bc.op.permonth" d="per month" /></small></div>
-            <div className="bc-opt-cf"><span><T k={k('sel.total')} d="Over {years} years" v={{ years: String(COMPARE_YEARS) }} /></span><b>{usd(o.fig.total)}</b></div>
+            <div className="bc-opt-cf"><span>{totalLabel('sel.total')}</span><b>{usd(o.fig.total)}</b></div>
           </div>
         ))}
       </div>
@@ -512,7 +525,7 @@ export function ComparisonPage({
       ) : (
         <>
           <p className="bc-eyebrow"><T k={k('p3.eyebrow')} d="Comparing the options" /></p>
-          <h1 className="bc-h1 bc-opt-h1"><T k={k('p3.title')} d="What each option costs over the same {years} years" v={{ years: String(COMPARE_YEARS) }} /></h1>
+          <h1 className="bc-h1 bc-opt-h1">{pm > 0 ? <T k={k('p3.title.pilot')} d="What each option costs over the pilot and {years} years" v={yv} /> : <T k={k('p3.title')} d="What each option costs over the same {years} years" v={yv} />}</h1>
         </>
       );
     return (

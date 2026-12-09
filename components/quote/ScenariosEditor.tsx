@@ -106,6 +106,9 @@ export function ScenariosEditor({
     set(s.id, { rates: Object.keys(r).length ? r : undefined });
   };
   const fig = (id: string) => figs[id];
+  // With a pilot, options compare over the pilot plus four full years at the monthly price.
+  const pm = figs.deal?.pilotMonths ?? 0;
+  const windowShort = pm > 0 ? `${pm}-mo pilot + 48 mo` : 'over 4 years';
   const money = (n: number) => usd(n);
   const sysWord = (e: EcallOption) => (e === 'inovonics' ? 'Inovonics' : 'Bluetooth');
   const diffChips = (s: Scenario) => {
@@ -123,7 +126,10 @@ export function ScenariosEditor({
       <>
         <span className="text-right tabular-nums">{money(f.upfront)}</span>
         <span className="text-right tabular-nums">{money(f.monthly)}</span>
-        <span className="text-right tabular-nums font-semibold">{money(f.total)}</span>
+        <span className="text-right tabular-nums font-semibold">
+          {money(f.total)}
+          {pm > 0 && <small className="block whitespace-nowrap text-[10.5px] font-normal text-teton-ui-gray">{windowShort}</small>}
+        </span>
       </>
     );
   };
@@ -160,14 +166,14 @@ export function ScenariosEditor({
           rateField(s, 'software', displayName(base, SKU.capexSoftware, 'Software & services'), '/ bed / mo'),
         ];
 
-  const head = 'grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_88px_88px_96px_44px_64px] items-center gap-x-3';
+  const head = 'grid grid-cols-[minmax(0,1fr)_auto] sm:grid-cols-[minmax(0,1fr)_88px_88px_116px_44px_64px] items-center gap-x-3';
   return (
     <div className="text-teton-ink">
       <div className={`${head} hidden sm:grid px-3 pb-1 text-[10.5px] font-bold uppercase tracking-[.8px] text-teton-ui-gray`}>
         <span>Option</span>
         <span className="text-right">Upfront</span>
         <span className="text-right">Per month</span>
-        <span className="text-right">Over 4 years</span>
+        <span className="text-right whitespace-nowrap">{pm > 0 ? 'Pilot + 4 years' : 'Over 4 years'}</span>
         <span className="text-center">Shown</span>
         <span />
       </div>
@@ -178,7 +184,7 @@ export function ScenariosEditor({
           <small className="block text-[11.5px] text-teton-ui-gray">The deal · results, ROI and the agreement use this</small>
         </span>
         <span className="hidden sm:contents">{figCells('deal')}</span>
-        <span className="sm:hidden text-right text-[12px] tabular-nums">{money(fig('deal').total)}<small className="block text-teton-ui-gray">over 4 years</small></span>
+        <span className="sm:hidden text-right text-[12px] tabular-nums">{money(fig('deal').total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
         <span className="hidden sm:block text-center text-[11px] text-teton-ui-gray">Always</span>
         <span className="hidden sm:block" />
       </div>
@@ -199,7 +205,7 @@ export function ScenariosEditor({
                 </span>
                 <span className="hidden sm:contents">{figCells(s.id)}</span>
                 <span className="sm:hidden flex items-center gap-2">
-                  <span className="text-right text-[12px] tabular-nums">{money(fig(s.id).total)}<small className="block text-teton-ui-gray">over 4 years</small></span>
+                  <span className="text-right text-[12px] tabular-nums">{money(fig(s.id).total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
                 </span>
                 <span className="hidden sm:flex justify-center"><SwitchButton label={`Show ${optionName(base, s)} in the proposal`} on={s.on} disabled={readOnly} onChange={(on) => set(s.id, { on })} /></span>
                 <button type="button" className="hidden sm:inline-flex justify-center h-7 px-2 rounded-lg border border-teton-pale-gray text-[12px] font-semibold hover:bg-teton-almost-white" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>
