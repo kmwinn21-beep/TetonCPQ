@@ -189,6 +189,23 @@ export function CalcPdf({ draft, outputs, overrides, person, standalone }: { dra
   );
 }
 
+/** The prospect's two sections as Teton's figures stand (nobody's changes): the deal page's ROI preview. */
+export function CalcSections({ pg }: { pg: CalcPage }) {
+  return (
+    <>
+      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />
+        <MeasuringBody pg={pg} changed={false} who="" bare />
+      </section>
+      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
+        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+        <StressLabel pg={pg} changed={false} label="" />
+        <ScenariosBody pg={pg} changed={false} />
+      </section>
+    </>
+  );
+}
+
 // ---------------------------------------------------------------- what changed
 
 interface ChangesProps {
@@ -455,7 +472,7 @@ function StressLabel({ pg, changed, label }: { pg: CalcPage; changed: boolean; l
 }
 
 /** Measuring success: the two value cards, the cost bar and What moved (or its placeholder). */
-function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean; fill?: boolean }) {
+function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean; fill?: boolean; bare?: boolean }) {
   const S = pg.mine.lines.filter((l) => l.group === 's');
   const R = pg.mine.lines.filter((l) => l.group === 'r');
   const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
@@ -501,7 +518,7 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false }: { pg: Calc
       </div>
       {changed ? (
         <Moved pg={pg} who={who} fill={fill} />
-      ) : (
+      ) : bare ? null : (
         <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
           <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
           <span>
