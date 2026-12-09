@@ -8,9 +8,9 @@ import { computeCapex } from './capex';
 import { capexCashFlow } from './capexCashFlow';
 
 describe('equipment purchase cash flow', () => {
-  const d = defaultDraft('Triple Crown Senior Living', priceBook(), new Date('2026-11-17'));
+  const d = defaultDraft('ABC Senior Living', priceBook(), new Date('2026-11-17'));
   d.commercial.ecall = 'none';
-  d.communities = [{ ...newCommunity(0), name: 'Forest Hills Commons', alBeds: 109, mcBeds: 20, additionalSensors: 82, pilot: true }];
+  d.communities = [{ ...newCommunity(0), name: 'Birch Hill Commons', alBeds: 109, mcBeds: 20, additionalSensors: 82, pilot: true }];
   const inputs = toModelInputs(d);
   const cf = buildCashFlow(inputs, runModel(inputs).annual[inputs.roiCase], 48);
   const c = capexCashFlow(cf, computeCapex(d));

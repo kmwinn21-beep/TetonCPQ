@@ -78,15 +78,15 @@ const sideRep = (sel) => {
   const src = fs.readFileSync(M + 'roomedit.js', 'utf8');
   const card = eval('(' + src.slice(src.indexOf('const card =') + 12, src.indexOf(';\nconst side =')) + ')');
   return eval('(' + 'function(){' + src.slice(src.indexOf('const card ='), src.indexOf('const bar =')) + 'return side;}' + ')')()(sel, false)
-    .replace('<p class="re-lbl">Recordings', `<p class="re-lbl">Floor plans <i>Rename</i></p>${card(sel === 'fp1', thumb(P1).replace('width:56px;height:38px', 'width:34px;height:34px'), '#fff', 'Forest Hills Commons · Level 1', 'Scoped floor plan · 28 rooms · with summary', '<span class="hot">👁 Dana · 6 min</span><span>⤓ Jordan’s IT contact</span>')}${card(false, thumb(P2).replace('width:56px;height:38px', 'width:34px;height:34px'), '#fff', 'Forest Hills Commons · Level 2 (MC)', 'Scoped floor plan · 28 rooms', '<span>Not opened yet</span>')}<p class="re-lbl">Recordings`);
+    .replace('<p class="re-lbl">Recordings', `<p class="re-lbl">Floor plans <i>Rename</i></p>${card(sel === 'fp1', thumb(P1).replace('width:56px;height:38px', 'width:34px;height:34px'), '#fff', 'Birch Hill Commons · Level 1', 'Scoped floor plan · 28 rooms · with summary', '<span class="hot">👁 Dana · 6 min</span><span>⤓ Jordan’s IT contact</span>')}${card(false, thumb(P2).replace('width:56px;height:38px', 'width:34px;height:34px'), '#fff', 'Birch Hill Commons · Level 2 (MC)', 'Scoped floor plan · 28 rooms', '<span>Not opened yet</span>')}<p class="re-lbl">Recordings`);
 };
 const bar = `<div class="re-bar"><div><b>Resources</b><br><small>ABC Senior Living · on the shared link</small></div><div class="re-tn">Tab name <span>Resources ✎</span></div><span style="flex:1"></span><span class="re-btn">👁 Preview as prospect</span><span class="re-btn">Activity</span><span class="re-btn wh">Done</span></div>`;
 const tb = (label) => `<div class="blk-tb"><span class="lbl">${label}</span><span>↑</span><span>↓</span><span>⧉</span><span>✕</span></div>`;
 const EDIT = `<div class="re-in" style="max-width:900px">
-  <div style="display:flex;align-items:flex-end;gap:14px"><div><p class="re-eb">Floor plans</p><h2 class="re-h">Forest Hills Commons · Level 1</h2><p class="re-p">From Scope Mode. Badges and counts stay in sync when you re-tag rooms.</p></div>
+  <div style="display:flex;align-items:flex-end;gap:14px"><div><p class="re-eb">Floor plans</p><h2 class="re-h">Birch Hill Commons · Level 1</h2><p class="re-p">From Scope Mode. Badges and counts stay in sync when you re-tag rooms.</p></div>
   <span class="re-seg" style="margin-left:auto"><span>Settings</span><span class="on">Page</span></span></div>
   <div class="pv">
-    <p class="rm-eyebrow">Floor plan</p><h1 class="rm-h1" style="font-size:26px">Forest Hills Commons · Level 1</h1><p class="rm-lede" style="margin:4px 0 12px">Louisville, KY · 28 resident rooms tagged · scoped Nov 14</p>
+    <p class="rm-eyebrow">Floor plan</p><h1 class="rm-h1" style="font-size:26px">Birch Hill Commons · Level 1</h1><p class="rm-lede" style="margin:4px 0 12px">Louisville, KY · 28 resident rooms tagged · scoped Nov 14</p>
     <div class="blk sel" style="margin-top:40px">${tb('Floor plan')}<div style="display:flex;gap:6px;flex-wrap:wrap">${legend(P1)}</div><div class="viewer"><div class="sheet">${P1.svg}</div><div class="vctl"><span>＋</span><span>−</span><span>⤢</span></div></div>
       <div style="display:flex;gap:16px;margin-top:10px;font-size:12px;color:#3A4250"><span>☑ Room numbers</span><span>☑ Legend</span><span>☐ Plan notes</span><span>☑ Let them download (PDF with badges)</span></div></div>
     <div class="blk hov" style="margin-top:44px">${tb('Room summary')}<div class="rm-box"><h4>Rooms on this floor</h4>${summary(P1)}</div></div>
@@ -95,7 +95,7 @@ const EDIT = `<div class="re-in" style="max-width:900px">
   </div></div>`;
 const PICK = `<div class="dlg"><div class="dlg-card"><div class="dlg-hd"><b>Add scoped floor plans</b><p>Plans tagged in Scope Mode for this deal. Each one becomes a card in Floor plans.</p></div>
   <div class="dlg-bd">
-    <p class="dlg-c">Forest Hills Commons · Louisville, KY <i>Select all</i></p>
+    <p class="dlg-c">Birch Hill Commons · Louisville, KY <i>Select all</i></p>
     <div class="pl on"><span class="ck">✓</span><span class="thumbx">${P1.svg}</span><div style="flex:1"><b>Level 1</b><small>${P1.rooms} rooms tagged · ${mix(P1)}</small></div><span class="rm-chip">Scoped</span></div>
     <div class="pl on"><span class="ck">✓</span><span class="thumbx">${P2.svg}</span><div style="flex:1"><b>Level 2 · Memory care</b><small>${P2.rooms} rooms tagged · ${mix(P2)}</small></div><span class="rm-chip">Scoped</span></div>
     <p class="dlg-c" style="margin-top:14px">Maple Grove · Lexington, KY</p>
@@ -114,10 +114,10 @@ const prospectSide = (sel) => {
   const side = eval('(' + 'function(){' + src.slice(src.indexOf('const P ='), src.indexOf('const contact =')) + 'return side;}' + ')')();
   const card = eval('(' + 'function(){' + src.slice(src.indexOf('const P ='), src.indexOf('const contact =')) + 'return card;}' + ')')();
   const chip = (t) => `<span class="rm-chip">${t}</span>`;
-  return side(sel).replace('<p class="rm-lbl">Recordings', `<p class="rm-lbl">Your floor plans</p>${card(sel === 'fp1', thumb(P1).replace('width:56px;height:38px', 'width:38px;height:38px'), '#fff', 'Forest Hills Commons · Level 1', 'Every resident room, scoped', chip(P1.rooms + ' rooms') + chip(sensors(P1) + ' sensors'))}${card(false, thumb(P2).replace('width:56px;height:38px', 'width:38px;height:38px'), '#fff', 'Forest Hills Commons · Level 2', 'Memory care floor', chip(P2.rooms + ' rooms') + chip(sensors(P2) + ' sensors'), '<span class="rm-new"></span>')}<p class="rm-lbl">Recordings`);
+  return side(sel).replace('<p class="rm-lbl">Recordings', `<p class="rm-lbl">Your floor plans</p>${card(sel === 'fp1', thumb(P1).replace('width:56px;height:38px', 'width:38px;height:38px'), '#fff', 'Birch Hill Commons · Level 1', 'Every resident room, scoped', chip(P1.rooms + ' rooms') + chip(sensors(P1) + ' sensors'))}${card(false, thumb(P2).replace('width:56px;height:38px', 'width:38px;height:38px'), '#fff', 'Birch Hill Commons · Level 2', 'Memory care floor', chip(P2.rooms + ' rooms') + chip(sensors(P2) + ' sensors'), '<span class="rm-new"></span>')}<p class="rm-lbl">Recordings`);
 };
 const PVIEW = `<div class="rm-in" style="max-width:960px">
-  <div class="rm-top"><div><p class="rm-eyebrow">Floor plan</p><h1 class="rm-h1">Forest Hills Commons · Level 1</h1><p class="rm-lede" style="margin-top:6px">Louisville, KY · 28 resident rooms · where each sensor goes</p></div>
+  <div class="rm-top"><div><p class="rm-eyebrow">Floor plan</p><h1 class="rm-h1">Birch Hill Commons · Level 1</h1><p class="rm-lede" style="margin-top:6px">Louisville, KY · 28 resident rooms · where each sensor goes</p></div>
   <div class="rm-btns"><span class="rm-b dk">⤓ Download PDF</span><span class="rm-b">💬 Comment</span></div></div>
   <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:16px">${legend(P1)}</div>
   <div class="viewer"><div class="sheet">${P1.svg}</div><div class="vpages"><span class="on">Level 1</span><span>Level 2</span></div><div class="vctl"><span>＋</span><span>−</span><span>⤢</span></div></div>

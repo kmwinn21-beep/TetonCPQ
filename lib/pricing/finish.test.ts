@@ -4,15 +4,15 @@ import { priceBook } from './catalog';
 import { computeCapex } from './capex';
 import { computeFinish } from './finish';
 
-/** Forest Hills Commons as in the internal deck: 109 personal care + 20 memory care rooms, 82 additional sensors, no E-Call. */
+/** Birch Hill Commons as in the internal deck: 109 personal care + 20 memory care rooms, 82 additional sensors, no E-Call. */
 const forestHills = (): QuoteDraft => {
-  const d = defaultDraft('Triple Crown Senior Living', priceBook(), new Date('2026-11-17'));
+  const d = defaultDraft('ABC Senior Living', priceBook(), new Date('2026-11-17'));
   d.commercial.ecall = 'none';
-  d.communities = [{ ...newCommunity(0), name: 'Forest Hills Commons', ilBeds: 0, alBeds: 109, mcBeds: 20, snfBeds: 0, additionalSensors: 82 }];
+  d.communities = [{ ...newCommunity(0), name: 'Birch Hill Commons', ilBeds: 0, alBeds: 109, mcBeds: 20, snfBeds: 0, additionalSensors: 82 }];
   return d;
 };
 
-describe('Forest Hills Commons deck', () => {
+describe('Birch Hill Commons deck', () => {
   it('matches the equipment purchase price', () => {
     const c = computeCapex(forestHills());
     expect(c.basePackages).toBe(589_530); // 129 × $4,570

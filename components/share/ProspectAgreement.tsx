@@ -281,7 +281,7 @@ function Form({ a }: { a: AgreementState }) {
             </div>
             {info.entity && <Actions mode={eMode} onOk={() => setEMode('ok')} onEdit={() => (setEMode('edit'), setTimeout(() => firstField.current?.focus(), 50))} onUndo={() => (setEMode('idle'), setEntity(info.entity))} />}
           </div>
-          {!info.entity && <input className={`${blankInput} mt-2.5`} placeholder="e.g. Forest Hills Senior Living, LLC" value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Legal entity name" />}
+          {!info.entity && <input className={`${blankInput} mt-2.5`} placeholder="e.g. Birch Hill Senior Living, LLC" value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Legal entity name" />}
           <Collapse open={eMode === 'edit'}>
             <div className="pt-1">
               <input ref={firstField} className={`${input} mt-2`} value={entity} onChange={(e) => setEntity(e.target.value)} aria-label="Legal entity name" />

@@ -36,7 +36,7 @@ const LABELS: Partial<Record<keyof DraftCommunity, string>> = {
 
 const nameOf = (c: DraftCommunity, i: number) => c.name.trim() || `community ${i + 1}`;
 
-/** "added Oak Park (40 beds)", "removed Elm", "changed Forest Hills: AL beds, go-live". */
+/** "added Oak Park (40 beds)", "removed Elm", "changed Birch Hill: AL beds, go-live". */
 export function communitiesChanges(before: DraftCommunity[], after: DraftCommunity[]): string[] {
   const out: string[] = [];
   const was = new Map(before.map((c) => [c.id, c]));

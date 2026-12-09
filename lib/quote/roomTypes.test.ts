@@ -4,7 +4,7 @@ import { newCommunity, normalizeDraft, defaultDraft } from './draft';
 import { priceBook } from '@/lib/pricing/catalog';
 import { computeCapex } from '@/lib/pricing/capex';
 
-const FOREST_HILLS: RoomType[] = [
+const BIRCH_HILL: RoomType[] = [
   { id: 'a', name: 'Studio', care: 'al', rooms: 55, sensors: 1 },
   { id: 'b', name: 'Studio Deluxe', care: 'al', rooms: 8, sensors: 2 },
   { id: 'c', name: 'One bedroom', care: 'al', rooms: 33, sensors: 2 },
@@ -14,16 +14,16 @@ const FOREST_HILLS: RoomType[] = [
 ];
 
 describe('room types', () => {
-  it('reproduces the Forest Hills scope: 129 rooms, 204 + 7 = 211 sensors, 82 additional', () => {
-    const s = roomScope(FOREST_HILLS, 0.03);
+  it('reproduces the Birch Hill scope: 129 rooms, 204 + 7 = 211 sensors, 82 additional', () => {
+    const s = roomScope(BIRCH_HILL, 0.03);
     expect(s).toMatchObject({ rooms: 129, planSensors: 204, allowance: 7, totalSensors: 211, additionalSensors: 82 });
     expect(s.beds).toEqual({ il: 0, al: 109, mc: 20, snf: 0 });
   });
 
   it('sets beds and additional sensors on the community, and feeds the price', () => {
-    const d = defaultDraft('Triple Crown', priceBook(), new Date('2026-11-17'));
+    const d = defaultDraft('ABC Senior Living', priceBook(), new Date('2026-11-17'));
     d.commercial.ecall = 'none';
-    d.communities = [{ ...newCommunity(0), name: 'Forest Hills Commons', alBeds: 1, additionalSensors: 0, roomTypes: FOREST_HILLS }];
+    d.communities = [{ ...newCommunity(0), name: 'Birch Hill Commons', alBeds: 1, additionalSensors: 0, roomTypes: BIRCH_HILL }];
     const n = normalizeDraft(d);
     expect(n.communities[0]).toMatchObject({ alBeds: 109, mcBeds: 20, additionalSensors: 82 });
     expect(computeCapex(n).equipment).toBe(626_430);

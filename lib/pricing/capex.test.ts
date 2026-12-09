@@ -4,14 +4,14 @@ import { priceBook } from './catalog';
 import { computeCapex } from './capex';
 
 const forestHills = (ecall: QuoteDraft['commercial']['ecall'] = 'none'): QuoteDraft => {
-  const d = defaultDraft('Triple Crown', priceBook(), new Date('2026-11-16'));
+  const d = defaultDraft('ABC Senior Living', priceBook(), new Date('2026-11-16'));
   d.commercial.ecall = ecall;
-  d.communities = [{ ...newCommunity(0), name: 'Forest Hills Commons', ilBeds: 0, alBeds: 99, mcBeds: 20, snfBeds: 0, additionalSensors: 50, ecall: true }];
+  d.communities = [{ ...newCommunity(0), name: 'Birch Hill Commons', ilBeds: 0, alBeds: 99, mcBeds: 20, snfBeds: 0, additionalSensors: 50, ecall: true }];
   return d;
 };
 
 describe('equipment purchase (CapEx)', () => {
-  it('reproduces the Forest Hills Commons example from the pricing deck', () => {
+  it('reproduces the Birch Hill Commons example from the pricing deck', () => {
     const c = computeCapex(forestHills());
     expect(c.basePackages).toBe(543_830); // 119 × $4,570 (the official sheet: edge unit $4,120 + sensor $200 + install $250)
     expect(c.sensorCost).toBe(22_500); // 50 × $450

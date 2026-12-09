@@ -2,10 +2,10 @@
  * Parse buildings copied straight from the NIC MAP portal (Industry → Buildings,
  * List view). Selecting the results and copying gives, per building:
  *
- *   Aspen Alcove at Elizabethtown          ← community name
- *   Triple Crown Senior Living             ← operator
+ *   Maple Alcove at Elmwood                ← community name
+ *   Example Senior Living         ← operator
  *   1108 Regency Way                       ← street
- *   Elizabethtown, KY 42701                ← city, state ZIP
+ *   Elmwood, KY 42701                      ← city, state ZIP
  *   Total Units  29
  *   AA  IL  AL  MC  NC                     ← care types
  *   0   0   10  19  0                      ← units per care type
