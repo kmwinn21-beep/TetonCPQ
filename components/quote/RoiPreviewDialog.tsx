@@ -8,6 +8,7 @@
  */
 import { useDeferredValue, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { useParams } from 'next/navigation';
 import { useFormContext } from 'react-hook-form';
 import { ROI_CASES, type RoiCase } from '@/lib/model/types';
 import type { PriceBook } from '@/lib/pricing/catalog';
@@ -17,6 +18,9 @@ import { calcPage, times } from '@/lib/roiCalc/page';
 import { caseMetricsOf, caseReturns, metricChanges, returnBasis, seekGoals, SEEK_METRICS, withCaseMetrics, type CaseTable, type MetricKey, type SeekHow } from '@/lib/roiCalc/goalSeek';
 import { CalcSections } from '@/components/roiCalc/RoiCalcPage';
 import { NumInput } from '@/components/form/NumInput';
+import { Collapse } from '@/components/form/fields';
+import { RoiProductChecks } from '@/components/proposal/RoiProducts';
+import { roiProductsOf, withCalcChoice, type RoiProduct } from '@/lib/proposal/roiProducts';
 import { SegGroup } from '@/components/form/SegGroup';
 
 const SHORT: Record<RoiCase, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Under' };
@@ -51,14 +55,37 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
   // The deal as it is when the preview opens: everything here is measured against it.
   const [draft0] = useState<QuoteDraft>(() => structuredClone(getValues()));
   const outputs0 = useMemo(() => computeOutputs(draft0, book).outputs, [draft0, book]);
-  const basis = useMemo(() => returnBasis(draft0, outputs0), [draft0, outputs0]);
+  // What the return covers: communities and products, as the prospect's calculator lets them choose.
+  const [scope, setScope] = useState<{ comms: string[] | null; out: RoiProduct[] }>({ comms: null, out: [] });
+  const dS = useMemo(() => withCalcChoice(draft0, { comms: scope.comms ?? undefined, prodOut: scope.out, prodSwitch: false }), [draft0, scope]);
+  const basis = useMemo(() => returnBasis(dS, outputs0), [dS, outputs0]);
   const m0 = useMemo(() => caseMetricsOf(draft0), [draft0]);
-  const r0 = useMemo(() => caseReturns(draft0, m0, basis), [draft0, m0, basis]);
+  const r0 = useMemo(() => caseReturns(dS, m0, basis), [dS, m0, basis]);
+  const rAll = useMemo(() => caseReturns(draft0, m0, returnBasis(draft0, outputs0)), [draft0, m0, outputs0]);
+  const scoped = !!scope.comms || scope.out.length > 0;
+  const [saveScope, setSaveScope] = useState(false);
+  // The tick to save it is offered only when the deal room has a calculator.
+  const quoteId = useParams<{ id: string }>()?.id;
+  const [hasCalc, setHasCalc] = useState(false);
+  const [saveErr, setSaveErr] = useState<string | null>(null);
+  useEffect(() => {
+    if (!quoteId) return;
+    let live = true;
+    fetch(`/api/quotes/${quoteId}/resources/calculator`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { usage?: unknown } | null) => live && setHasCalc(!!j?.usage))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [quoteId]);
   const sel = draft0.roiCase;
 
   const [mode, setMode] = useState<'adjust' | 'seek'>('adjust');
   const [metrics, setMetrics] = useState<CaseTable>(m0);
   const [goals, setGoals] = useState<Record<RoiCase, string>>(() => Object.fromEntries(ROI_CASES.map((c) => [c, r0[c].toFixed(1)])) as Record<RoiCase, string>);
+  // A new scope moves every case's starting return: goals start again from there.
+  useEffect(() => setGoals(Object.fromEntries(ROI_CASES.map((c) => [c, r0[c].toFixed(1)])) as Record<RoiCase, string>), [r0]);
   const [levers, setLevers] = useState<Set<MetricKey>>(() => new Set(SEEK_METRICS.map((m) => m.key)));
   const [how, setHow] = useState<SeekHow>('together');
   const [closing, setClosing] = useState(false);
@@ -89,7 +116,7 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
     return g;
   }, [goals]);
   const dGoals = useDeferredValue(goalNums);
-  const seek = useMemo(() => (mode === 'seek' ? seekGoals(draft0, outputs0, dGoals, [...levers], how) : null), [mode, draft0, outputs0, dGoals, levers, how]);
+  const seek = useMemo(() => (mode === 'seek' ? seekGoals(dS, outputs0, dGoals, [...levers], how) : null), [mode, dS, outputs0, dGoals, levers, how]);
   useEffect(() => {
     if (seek) setMetrics(seek.metrics);
   }, [seek]);
@@ -98,14 +125,23 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
   const dMetrics = useDeferredValue(metrics);
   const changes = metricChanges(m0, metrics);
   const view = useMemo(() => {
-    const d = metricChanges(m0, dMetrics) ? withCaseMetrics(draft0, dMetrics) : draft0;
-    const out = d === draft0 ? outputs0 : computeOutputs(d, book).outputs;
-    return { pg: calcPage(d, out, {}), returns: caseReturns(draft0, dMetrics, basis) };
-  }, [dMetrics, m0, draft0, outputs0, book, basis]);
+    const moved = metricChanges(m0, dMetrics);
+    const d = moved ? withCaseMetrics(dS, dMetrics) : dS;
+    const out = moved ? computeOutputs(d, book).outputs : outputs0;
+    return { pg: calcPage(d, out, {}), returns: caseReturns(dS, dMetrics, basis) };
+  }, [dMetrics, m0, dS, outputs0, book, basis]);
 
-  const apply = () => {
-    setValue('customizeCaseMetrics', true, { shouldDirty: true });
-    setValue('caseMetrics', structuredClone(metrics), { shouldDirty: true });
+  const save = saveScope && scoped && hasCalc;
+  const apply = async () => {
+    if (save) {
+      setSaveErr(null);
+      const res = await fetch(`/api/quotes/${quoteId}/resources/calculator`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ comms: scope.comms ?? [], out: scope.out }) }).catch(() => null);
+      if (!res?.ok) return setSaveErr(((await res?.json().catch(() => null)) as { error?: string } | null)?.error ?? 'The calculator’s settings couldn’t be saved. Try again.');
+    }
+    if (changes) {
+      setValue('customizeCaseMetrics', true, { shouldDirty: true });
+      setValue('caseMetrics', structuredClone(metrics), { shouldDirty: true });
+    }
     close();
   };
   const order = ROI_CASES.every((c, i) => i === 0 || goalNums[c] == null || goalNums[ROI_CASES[i - 1]] == null || goalNums[c]! <= goalNums[ROI_CASES[i - 1]]!);
@@ -141,6 +177,7 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
         <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden lg:grid lg:grid-cols-[440px_minmax(0,1fr)]">
           {/* Inputs */}
           <div className="bg-white lg:border-r border-[#ECE8DF] lg:overflow-y-auto px-4 sm:px-5 py-4">
+            <ScopeBox draft={draft0} scope={scope} onChange={setScope} rAll={rAll[sel]} rNow={r0[sel]} sel={SHORT[sel]} />
             {mode === 'adjust' ? (
               <>
                 <Eyebrow>Teton improvement metrics</Eyebrow>
@@ -150,7 +187,7 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
             ) : (
               <>
                 <Eyebrow>Return on cost goals</Eyebrow>
-                <p className="text-[12.5px] text-[#6B7380] leading-snug mb-3">Type the return you want for each case. Each case is solved on its own, moving only the metrics you allow.</p>
+                <p className="text-[12.5px] text-[#6B7380] leading-snug mb-3">Type the return you want for each case{scoped ? ', on the communities and products above' : ''}. Each case is solved on its own, moving only the metrics you allow.</p>
                 <div className="grid grid-cols-4 gap-2 mb-3">
                   {ROI_CASES.map((c) => {
                     const g = goalNums[c];
@@ -247,6 +284,7 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
               <span className="text-[12.5px] text-[#6B7380] flex-1">
                 Prospect view · selected case: <b className="text-teton-ink">{SHORT[sel]}</b>
               </span>
+              {scoped && <span className="rounded-full border border-[#BCD5F5] bg-[#E8F1FD] text-[#2563B8] px-2.5 py-0.5 text-[12px] font-semibold">{scopeWords(draft0, scope)}</span>}
               <span className={`rounded-full border px-2.5 py-0.5 text-[12px] font-semibold transition-colors duration-200 ${changes ? 'border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00]' : 'border-[#E3DED4] bg-white text-[#6B7380]'}`}>{changes ? `${changes} metric${changes === 1 ? '' : 's'} changed` : 'No changes'}</span>
             </div>
             <div className="grid grid-cols-4 gap-1.5 sm:gap-2 mb-3" aria-label="Return on cost by case">
@@ -271,8 +309,19 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
         </div>
 
         <footer className="flex flex-wrap items-center gap-2 px-4 sm:px-5 py-3 bg-white border-t border-[#ECE8DF] pb-safe sm:pb-3">
+          {scoped && hasCalc && (
+            <button type="button" role="checkbox" aria-checked={saveScope} onClick={() => setSaveScope((v) => !v)} className="w-full flex items-center gap-2 text-left text-[12.5px] text-teton-ink pb-1">
+              <span className={`w-4 h-4 flex-shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors duration-150 ${saveScope ? 'bg-teton-ink border-teton-ink' : 'border-[#B9BEC5] bg-white'}`}>
+                {saveScope && <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+              </span>
+              <span>
+                Also start the ROI calculator with <b>{scopeWords(draft0, scope)}</b> <span className="text-[#6B7380]">· otherwise it’s only for this preview</span>
+              </span>
+            </button>
+          )}
+          {saveErr && <p className="w-full text-[12px] text-[#C2412D]">{saveErr}</p>}
           <p className="flex-1 min-w-[14rem] text-[12px] text-[#6B7380] leading-snug">
-            {changes ? 'Applying updates the deal’s Teton improvement metrics' + (draft0.customizeCaseMetrics ? '' : ' and turns on Customize case metrics') + '. Save a version to share it.' : 'Changes stay in this preview until you apply them.'}
+            {changes ? 'Applying updates the deal’s Teton improvement metrics' + (draft0.customizeCaseMetrics ? '' : ' and turns on Customize case metrics') + '. Save a version to share it.' : save ? 'Applying sets where the ROI calculator starts.' : 'Changes stay in this preview until you apply them.'}
           </p>
           <button type="button" disabled={!changes} onClick={() => setMetrics(m0)} className="h-9 px-3 rounded-[9px] text-[13px] font-semibold text-[#6B7380] hover:bg-[#F1EEE8] disabled:opacity-40">
             Reset
@@ -280,11 +329,79 @@ function RoiPreviewDialog({ book, onClose }: { book: PriceBook; onClose: () => v
           <button type="button" onClick={close} className="h-9 px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[13px] font-semibold">
             Cancel
           </button>
-          <button type="button" disabled={!changes} onClick={apply} className="h-9 px-3.5 rounded-[9px] bg-brand-secondary text-white text-[13px] font-semibold disabled:opacity-45">
+          <button type="button" disabled={!changes && !save} onClick={() => void apply()} className="h-9 px-3.5 rounded-[9px] bg-brand-secondary text-white text-[13px] font-semibold disabled:opacity-45">
             {changes ? `Apply ${changes} change${changes === 1 ? '' : 's'}` : 'Apply'}
           </button>
         </footer>
       </div>
+    </div>
+  );
+}
+
+/** "Maple Grove · without E-Call". */
+function scopeWords(d: QuoteDraft, s: { comms: string[] | null; out: RoiProduct[] }): string {
+  const names = roiProductsOf(d).names;
+  const c = s.comms ? d.communities.filter((x) => s.comms!.includes(x.id)) : [];
+  const parts = [c.length ? (c.length === 1 ? c[0].name || 'Community' : `${c.length} of ${d.communities.length} communities`) : 'All communities', s.out.length ? `without ${s.out.map((k) => names[k]).join(' and ')}` : 'all products'];
+  return parts.join(' · ');
+}
+
+/** What the return covers: the communities and products, as the prospect's calculator offers them. */
+function ScopeBox({ draft, scope, onChange, rAll, rNow, sel }: { draft: QuoteDraft; scope: { comms: string[] | null; out: RoiProduct[] }; onChange: (s: { comms: string[] | null; out: RoiProduct[] }) => void; rAll: number; rNow: number; sel: string }) {
+  const [open, setOpen] = useState(false);
+  const prods = roiProductsOf(draft);
+  const on = (id: string) => !scope.comms || scope.comms.includes(id);
+  const toggle = (id: string) => {
+    const cur = draft.communities.filter((c) => on(c.id)).map((c) => c.id);
+    const next = cur.includes(id) ? cur.filter((x) => x !== id) : draft.communities.filter((c) => c.id === id || cur.includes(c.id)).map((c) => c.id);
+    if (!next.length) return;
+    onChange({ ...scope, comms: next.length === draft.communities.length ? null : next });
+  };
+  const scoped = !!scope.comms || scope.out.length > 0;
+  return (
+    <div className={`rounded-xl border mb-4 ${scoped ? 'border-[#BCD5F5] bg-[#F6FAFF]' : 'border-[#ECE8DF] bg-white'}`}>
+      <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-2 px-3 py-2.5 text-left">
+        <span className="flex-1 min-w-0">
+          <span className="block text-[10.5px] font-extrabold tracking-[1.4px] uppercase text-[#80858D]">What the return covers</span>
+          <b className="block text-[13px] text-teton-ink">{scopeWords(draft, scope)}</b>
+          {scoped && <span className="block text-[11.5px] text-[#2563B8]">{sel} {times(rAll)} on everything → {times(rNow)} here</span>}
+        </span>
+        <span className={`text-[10px] text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">▶</span>
+      </button>
+      <Collapse open={open}>
+        <div className="px-3 pb-3 border-t border-[#ECE8DF]">
+          <p className="text-[11.5px] text-[#6B7380] leading-snug mt-2 mb-1">The same choices the prospect has in the calculator. Metrics stay the same for every community; this changes what the return is measured on.</p>
+          {draft.communities.length > 1 && (
+            <>
+              <b className="block text-[12.5px] font-semibold mt-2">Communities</b>
+              <div role="group" aria-label="Communities in the return">
+                {draft.communities.map((c, i) => {
+                  const yes = on(c.id);
+                  return (
+                    <button key={c.id} type="button" role="checkbox" aria-checked={yes} onClick={() => toggle(c.id)} className="w-full flex items-center gap-2.5 min-h-[36px] px-1.5 rounded-lg text-left hover:bg-teton-almost-white">
+                      <span className={`w-4 h-4 flex-shrink-0 rounded-[4px] border-[1.5px] flex items-center justify-center transition-colors duration-150 ${yes ? 'bg-teton-ink border-teton-ink' : 'border-[#B9BEC5] bg-white'}`}>
+                        {yes && <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M2 5.2l2 2 4-4.4" fill="none" stroke="#fff" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" /></svg>}
+                      </span>
+                      <span className="min-w-0 text-[13px] font-medium text-teton-ink truncate">{c.name || `Community ${i + 1}`}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          )}
+          {prods.optional.length > 0 && (
+            <>
+              <b className="block text-[12.5px] font-semibold mt-2">Products</b>
+              <RoiProductChecks p={{ ...prods, out: scope.out }} onChange={(out) => onChange({ ...scope, out })} />
+            </>
+          )}
+          {scoped && (
+            <button type="button" onClick={() => onChange({ comms: null, out: [] })} className="mt-1 text-[12px] font-semibold text-[#2563B8] hover:underline">
+              Back to everything
+            </button>
+          )}
+        </div>
+      </Collapse>
     </div>
   );
 }

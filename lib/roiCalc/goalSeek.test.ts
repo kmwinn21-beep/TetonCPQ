@@ -97,3 +97,18 @@ describe('ROI goal seek: goals already met', () => {
     for (const how of ['together', 'fewest'] as const) expect(metricChanges(caseMetricsOf(d), seekGoals(d, out, goals, ALL, how).metrics)).toBe(0);
   });
 });
+
+describe('ROI goal seek: a narrower scope', () => {
+  it('counts only the picked communities and products, like the calculator does', () => {
+    const d = { ...draft(), roiOnly: [draft().communities[0].id] };
+    const out = computeOutputs(d, book).outputs;
+    const b = returnBasis(d, out);
+    expect(b.mask).toEqual([true, false]);
+    expect(b.cost).toBeCloseTo(calcPage(d, out, {}).cost, 6);
+    const pg = calcPage(d, out, {});
+    const r = caseReturns(d, caseMetricsOf(d), b);
+    for (const col of pg.cols) if (col.id !== 'yours') expect(r[col.id]).toBeCloseTo(col.total / pg.cost, 6);
+    const all = caseReturns(draft(), caseMetricsOf(d), returnBasis(draft(), computeOutputs(draft(), book).outputs));
+    expect(r.target).not.toBeCloseTo(all.target, 3);
+  });
+});

@@ -16,7 +16,9 @@ import { toModelInputs } from '@/lib/quote/toModelInputs';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { calc } from './calc';
-import { annualCostOf, FIELD } from './page';
+import { annualCostOf, calcPage, FIELD } from './page';
+import { roiMask } from '@/lib/proposal/roiScope';
+import type { AnnualCaseResult } from '@/lib/model/annual';
 
 export type MetricKey = keyof CaseMetrics;
 export type SeekHow = 'together' | 'fewest';
@@ -46,23 +48,31 @@ export function withCaseMetrics(d: QuoteDraft, t: CaseTable): QuoteDraft {
 export interface ReturnBasis {
   cost: number;
   fields: Array<(typeof FIELD)[keyof typeof FIELD]>;
+  /** Some communities only (draft.roiOnly): their value, against their share of the cost. */
+  mask?: boolean[] | null;
+}
+
+/** A case's value the way the calculator counts it: its lines, over the communities it covers. */
+function valueOf(r: AnnualCaseResult, b: ReturnBasis): number {
+  const sum = (x: Record<string, unknown>) => b.fields.reduce((s, f) => s + (Number(x[f]) || 0), 0);
+  return b.mask ? r.communities.reduce((s, x, i) => s + (b.mask![i] ? sum(x as unknown as Record<string, unknown>) : 0), 0) : sum(r.totals as unknown as Record<string, unknown>);
 }
 export function returnBasis(d: QuoteDraft, outputs: StoredOutputs): ReturnBasis {
   const ids = new Set(calc(d, {}).lines.map((l) => l.id));
-  return { cost: annualCostOf(d, outputs), fields: (Object.keys(FIELD) as Array<keyof typeof FIELD>).filter((k) => ids.has(k)).map((k) => FIELD[k]) };
+  // The communities and products it covers (the calculator's own cost basis), when it isn't all of them.
+  const scoped = !!d.roiOnly?.length || !!d.roiOut?.length;
+  return { cost: scoped ? calcPage(d, outputs, {}).cost : annualCostOf(d, outputs), mask: roiMask(d.communities, d.roiOnly), fields: (Object.keys(FIELD) as Array<keyof typeof FIELD>).filter((k) => ids.has(k)).map((k) => FIELD[k]) };
 }
 
 export function caseReturn(d: QuoteDraft, c: RoiCase, m: CaseMetrics, b: ReturnBasis): number {
-  const t = annualForCase(toModelInputs(withCaseMetrics(d, { ...caseMetricsOf(d), [c]: m })), c).totals;
-  return b.fields.reduce((s, f) => s + (Number(t[f]) || 0), 0) / (b.cost || 1);
+  return valueOf(annualForCase(toModelInputs(withCaseMetrics(d, { ...caseMetricsOf(d), [c]: m })), c), b) / (b.cost || 1);
 }
 
 export function caseReturns(d: QuoteDraft, t: CaseTable, b: ReturnBasis): Record<RoiCase, number> {
   const inputs = toModelInputs(withCaseMetrics(d, t));
   return Object.fromEntries(
     ROI_CASES.map((c) => {
-      const tot = annualForCase(inputs, c).totals;
-      return [c, b.fields.reduce((s, f) => s + (Number(tot[f]) || 0), 0) / (b.cost || 1)];
+      return [c, valueOf(annualForCase(inputs, c), b) / (b.cost || 1)];
     }),
   ) as Record<RoiCase, number>;
 }
