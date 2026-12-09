@@ -177,7 +177,8 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
     setOpenKey(mode === 'sheet' ? null : nextKey ?? null);
   }
   function addCommunity() {
-    const c = fitCommunity(getValues(), newCommunity(fields.length));
+    // New communities start as pilot sites.
+    const c = { ...fitCommunity(getValues(), newCommunity(fields.length)), pilot: true };
     append(c);
     setPanel('edit');
     // The new field's key exists after the append re-renders; open it then.
@@ -384,9 +385,9 @@ export function CommunitiesSection({ inputs, result }: SectionProps) {
             // e-call, overrides) when the same community comes back in the paste, matched by name.
             const current = getValues('communities') ?? [];
             const byName = new Map(current.filter((c) => c?.name).map((c) => [c.name.trim().toLowerCase(), c]));
-            replace(pasted.map((p, k) => ({ ...(byName.get(p.name.trim().toLowerCase()) ?? fitCommunity(getValues(), newCommunity(k))), ...p })));
+            replace(pasted.map((p, k) => ({ ...(byName.get(p.name.trim().toLowerCase()) ?? { ...fitCommunity(getValues(), newCommunity(k)), pilot: true }), ...p })));
           } else {
-            append(pasted.map((p, k) => ({ ...fitCommunity(getValues(), newCommunity(fields.length + k)), ...p })));
+            append(pasted.map((p, k) => ({ ...fitCommunity(getValues(), newCommunity(fields.length + k)), pilot: true, ...p })));
           }
           setPasting(false);
         }}
