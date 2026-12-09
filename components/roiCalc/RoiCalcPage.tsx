@@ -382,8 +382,10 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
     const html = document.documentElement;
     html.setAttribute('data-print-doc', '');
     // Made on the server: the headless browser prints it; say when it's on the page.
+    // Wait for the logo (and any other image) so it's in the PDF.
+    const images = Promise.all([...document.querySelectorAll<HTMLImageElement>('.calc-print-page img')].map((i) => i.decode().catch(() => undefined)));
     if (headless) {
-      html.setAttribute('data-calc-pdf-ready', '');
+      void images.then(() => html.setAttribute('data-calc-pdf-ready', ''));
       return;
     }
     const prev = document.title;
@@ -395,7 +397,8 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
       onDone();
     };
     window.addEventListener('afterprint', done, { once: true });
-    const t = window.setTimeout(() => window.print(), 250);
+    let t = 0;
+    void images.then(() => (t = window.setTimeout(() => window.print(), 250)));
     return () => {
       window.clearTimeout(t);
       window.removeEventListener('afterprint', done);
@@ -408,7 +411,8 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
   const page = (n: number, hd: React.ReactNode, body: React.ReactNode) => (
     <section className="calc-print-page w-[11in] h-[8.5in] px-[0.4in] pt-[0.32in] pb-[0.24in] flex flex-col overflow-hidden bg-white text-[#1B2430]" style={{ breakAfter: n === 1 ? 'page' : 'auto' }}>
       <header className="flex items-center gap-3 border-b-2 border-[#1B2430] pb-2 mb-3">
-        <span className="font-extrabold text-[17px]">Teton</span>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src="/TetonLogoWordmark.png" alt="Teton" width={3037} height={686} className="h-[18px] w-auto flex-none" />
         <div className="flex-1 min-w-0">
           <b className="block text-[13px]">Your numbers{customer ? ` · ${customer}` : ''}</b>
           <span className="text-[11px] text-[#6B7380]">
