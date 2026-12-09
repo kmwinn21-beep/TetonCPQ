@@ -22,7 +22,7 @@ beforeAll(async () => {
   db = createClient({ url: `file:${path.join(dir, 'test.db')}` });
   await migrate(db);
   kw = Number((await db.execute("INSERT INTO users (email, name, role) VALUES ('kevin@teton.ai', 'Kevin Winn', 'rep') RETURNING id")).rows[0].id);
-  const d = await createDeal(db, 'Forest Hills', { userId: kw });
+  const d = await createDeal(db, 'Birch Hill', { userId: kw });
   quoteId = d.quoteId;
   dealId = d.dealId;
   await db.execute({ sql: 'UPDATE deals SET owner_id = ? WHERE id = ?', args: [kw, dealId] });
@@ -41,7 +41,7 @@ beforeAll(async () => {
   await db.execute({ sql: "INSERT INTO floor_plans (quote_id, community_id, name, mime, size, chunks, complete) VALUES (?, 'c1', 'Maple.pdf', 'application/pdf', 10, 0, 1)", args: [quoteId] });
   await db.execute({
     sql: 'UPDATE deals SET details = ? WHERE id = ?',
-    args: [JSON.stringify({ legalEntity: 'Forest Hills Senior Living, LLC', hubspotUrl: 'https://app.hubspot.com/x', signatories: [{ first: 'Dana', last: 'Lee', title: 'VP of Operations', email: 'dana@abc.com' }] }), dealId],
+    args: [JSON.stringify({ legalEntity: 'Birch Hill Senior Living, LLC', hubspotUrl: 'https://app.hubspot.com/x', signatories: [{ first: 'Dana', last: 'Lee', title: 'VP of Operations', email: 'dana@abc.com' }] }), dealId],
   });
   const v = await saveVersion(db, quoteId, 'one');
   const s = await saveShareLink(db, quoteId, { versionId: v.versionId, emails: ['Dana Lee <dana@abc.com>'] }, kw);
@@ -55,7 +55,7 @@ afterAll(() => {
 describe('what the form shows', () => {
   it('reads the deal’s details and the pilot communities with their floor plans', async () => {
     const i = await agreementInfo(db, l, 'dana@abc.com');
-    expect(i.entity).toBe('Forest Hills Senior Living, LLC');
+    expect(i.entity).toBe('Birch Hill Senior Living, LLC');
     expect(i.signatory).toMatchObject({ first: 'Dana', title: 'VP of Operations' });
     expect(i.pilot).toBe(true);
     expect(i.communities).toEqual([{ id: 'c1', name: 'Maple Court', place: 'Madison, WI', beds: 96, hasPlan: true }]);
@@ -96,7 +96,7 @@ describe('sending one', () => {
     });
     expect(id).toBeGreaterThan(0);
     const d = await getDealDetails(db, dealId);
-    expect(d?.legalEntity).toBe('Forest Hills Senior Living, LLC');
+    expect(d?.legalEntity).toBe('Birch Hill Senior Living, LLC');
     expect(d?.signatories[0]).toMatchObject({ title: 'Chief Operating Officer' });
     expect(d?.hubspotUrl).toBe('https://app.hubspot.com/x');
     const n = await prospectNotifications(db, kw, quoteId);
@@ -104,8 +104,8 @@ describe('sending one', () => {
     expect(n[0].agreement?.signatory.status).toBe('updated');
     expect((await agreementInfo(db, l, 'dana@abc.com')).requestedAt).not.toBeNull();
     // The email: what changed, and what's left to confirm.
-    const m = agreementEmail({ baseUrl: 'https://x', url: 'https://x/quotes/1', who: 'Dana Lee', first: 'Dana', dealName: 'Forest Hills', ownerName: 'Kevin', payload });
-    expect(m.subject).toBe('Dana Lee requested the agreement: Forest Hills');
+    const m = agreementEmail({ baseUrl: 'https://x', url: 'https://x/quotes/1', who: 'Dana Lee', first: 'Dana', dealName: 'Birch Hill', ownerName: 'Kevin', payload });
+    expect(m.subject).toBe('Dana Lee requested the agreement: Birch Hill');
     expect(m.html).toContain('VP of Operations');
     expect(m.html).toContain('Still to confirm with Dana');
     expect(m.text).toContain('Signatory (Updated): Dana Lee, Chief Operating Officer');

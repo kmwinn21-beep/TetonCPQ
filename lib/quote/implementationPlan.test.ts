@@ -97,7 +97,7 @@ describe('implementation plan', () => {
   it('groups pilot communities by go-live date', () => {
     const g = pilotGroups(
       [
-        { name: 'Forest Hills', goLive: '2027-03-01' },
+        { name: 'Birch Hill', goLive: '2027-03-01' },
         { name: 'Aspen A', goLive: '2027-02-01' },
         { name: 'Aspen B', goLive: '2027-02-01' },
       ],
@@ -105,7 +105,7 @@ describe('implementation plan', () => {
     );
     expect(g.map((x) => [x.goLive, x.names])).toEqual([
       ['2027-02-01', ['Aspen A', 'Aspen B']],
-      ['2027-03-01', ['Forest Hills']],
+      ['2027-03-01', ['Birch Hill']],
     ]);
   });
 

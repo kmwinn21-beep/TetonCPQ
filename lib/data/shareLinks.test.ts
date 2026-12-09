@@ -26,7 +26,7 @@ beforeAll(async () => {
     const r = await db.execute({ sql: 'INSERT INTO users (email, name, role) VALUES (?, ?, ?) RETURNING id', args: [`${k}@x.test`, name, role] });
     users[k] = { id: Number(r.rows[0].id), name, role };
   }
-  const d = await createDeal(db, 'Forest Hills', { userId: users.kw.id });
+  const d = await createDeal(db, 'Birch Hill', { userId: users.kw.id });
   quoteId = d.quoteId;
   await db.execute({ sql: 'UPDATE deals SET owner_id = ? WHERE id = ?', args: [users.kw.id, d.dealId] });
   v1 = (await saveVersion(db, quoteId, 'one')).versionId;
@@ -68,8 +68,8 @@ describe('share links', () => {
     const sent = (await linkByToken(db, l.token))!;
     expect(checkAccess(sent, 'dana@fh.com', '2026-12-01')).toBe('expired');
     expect(daysLeft(l.expiresOn, TODAY)).toBe(6);
-    const v = await saveShareLink(db, quoteId, { versionId: v2, emails: ['Dana Lee <dana@fh.com>', { email: 'cfo@fh.com', name: 'Chris Fox' }], expiresOn: '2026-11-30', verifyEmail: true, proposalName: 'Forest Hills proposal', intro: 'Hi {first name}!', note: ' Have a look ' }, users.kw.id, TODAY);
-    expect(v).toMatchObject({ verifyEmail: true, proposalName: 'Forest Hills proposal', intro: 'Hi {first name}!', note: 'Have a look' });
+    const v = await saveShareLink(db, quoteId, { versionId: v2, emails: ['Dana Lee <dana@fh.com>', { email: 'cfo@fh.com', name: 'Chris Fox' }], expiresOn: '2026-11-30', verifyEmail: true, proposalName: 'Birch Hill proposal', intro: 'Hi {first name}!', note: ' Have a look ' }, users.kw.id, TODAY);
+    expect(v).toMatchObject({ verifyEmail: true, proposalName: 'Birch Hill proposal', intro: 'Hi {first name}!', note: 'Have a look' });
     expect(v.people.map((p) => [p.email, p.name])).toEqual([['dana@fh.com', 'Dana Lee'], ['cfo@fh.com', 'Chris Fox']]);
     const off = await saveShareLink(db, quoteId, { versionId: v2, emails: ['dana@fh.com', 'cfo@fh.com'], expiresOn: '2026-11-30' }, users.kw.id, TODAY);
     expect(off.verifyEmail).toBe(false);

@@ -73,9 +73,9 @@ describe('questions', () => {
   });
 
   it('no changes when the rep turned that off', async () => {
-    const q = await saveQuestion(db, quoteId, { body: 'Which first?', kind: 'both', options: ['Forest Hills', 'Maple Grove'], allowChange: false }, uid);
+    const q = await saveQuestion(db, quoteId, { body: 'Which first?', kind: 'both', options: ['Birch Hill', 'Maple Grove'], allowChange: false }, uid);
     const a = await answerQuestion(db, l, { email: 'dana@abc.com' }, q.id, { choice: 'Maple Grove', text: 'Smaller team there' });
     expect(parseAnswerBody((await db.execute({ sql: 'SELECT body FROM proposal_comments WHERE id = ?', args: [a.answer!.commentId] })).rows[0].body as string)?.answer).toBe('Maple Grove — Smaller team there');
-    await expect(answerQuestion(db, l, { email: 'chris@abc.com' }, q.id, { choice: 'Forest Hills' })).rejects.toThrow('already been answered');
+    await expect(answerQuestion(db, l, { email: 'chris@abc.com' }, q.id, { choice: 'Birch Hill' })).rejects.toThrow('already been answered');
   });
 });

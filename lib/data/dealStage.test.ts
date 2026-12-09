@@ -37,7 +37,7 @@ beforeAll(async () => {
   await migrate(db);
   owner = Number((await db.execute("INSERT INTO users (email, name, role, role_key) VALUES ('k@x.test', 'Kevin Winn', 'rep', 'rep') RETURNING id")).rows[0].id);
   desk = Number((await db.execute("INSERT INTO users (email, name, role, role_key) VALUES ('p@x.test', 'Priya Rao', 'deal_desk', 'deal_desk') RETURNING id")).rows[0].id);
-  ({ dealId, quoteId } = await createDeal(db, 'Triple Crown', { userId: owner }));
+  ({ dealId, quoteId } = await createDeal(db, 'ABC Senior Living', { userId: owner }));
   await setDraft((d) => {
     d.communities = [];
   });
