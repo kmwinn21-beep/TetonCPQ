@@ -136,6 +136,31 @@
     .modal { height:auto; }
     .backdrop { padding:0; }
   }
+
+  /* deal-wide numbers */
+  .mut { color:var(--mut); } .sm { font-size:12px; }
+  .shbox { border:1px solid var(--line); border-radius:12px; margin:4px 0 6px; background:#FCFBF8; }
+  .shbox.on { border-color:#C9BEF5; }
+  .shhead { width:100%; display:flex; gap:10px; align-items:flex-start; border:0; background:transparent; padding:11px 12px; font:500 13px Inter; color:var(--ink); cursor:pointer; text-align:left; min-height:44px; }
+  .chev { display:inline-block; font-size:18px; line-height:1; color:var(--mut); transition: transform .3s ease; }
+  .chev.open { transform: rotate(90deg); }
+  .col { display:grid; grid-template-rows:0fr; opacity:0; transition: grid-template-rows .3s ease, opacity .3s ease; }
+  .col.open { grid-template-rows:1fr; opacity:1; }
+  .colin { overflow:hidden; padding:0 12px; }
+  .col.open .colin { padding-bottom:10px; }
+  .shrow { display:flex; gap:10px; align-items:center; padding:9px 0; border-top:1px solid #F0EDE6; }
+  .shrow .shl { font-weight:600; font-size:13px; }
+  .shrow .rng { text-align:right; font-size:13px; white-space:nowrap; }
+  .sw { width:38px; height:22px; border-radius:99px; border:0; background:#D9D4CA; position:relative; cursor:pointer; flex:none; transition: background .2s; }
+  .sw span { position:absolute; top:3px; left:3px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition: transform .2s; }
+  .sw.on { background:var(--vio); } .sw.on span { transform: translateX(16px); }
+  .kind { display:inline-block; font-size:10.5px; font-weight:700; padding:1px 6px; border-radius:5px; margin-left:4px; vertical-align:1px; }
+  .kind.price { background:#EAF4FF; color:#1F4F96; } .kind.fact { background:#FFF1DC; color:#8A5300; } .kind.bench { background:#EEEDEA; color:#555; }
+  .shsug { display:grid; gap:6px; }
+  .shs { display:flex; align-items:center; gap:8px; border:1px solid var(--line); border-radius:9px; padding:7px 10px; font-size:13px; }
+  .shs > span:first-child { flex:1; font-weight:600; }
+  .shs .up { color:var(--grn); } .shs .dn { color:var(--red); }
+  @media (prefers-reduced-motion: reduce) { .col, .chev, .sw, .sw span, .seg .pill { transition:none !important; } }
 </style>
 </head>
 <body>
@@ -159,7 +184,7 @@
 </div>
 
 <div class="lbl">2 · The modal (interactive — switch modes, type goals, toggle levers)</div>
-<div class="note"><b>Adjust</b>: change any case’s improvement metrics by hand and watch the prospect’s pages move. <b>Goal seek</b>: type the return on cost you want for each case, pick which metrics it’s allowed to move, and it works out the values. Caps (100% fall reduction, 100% tech replacement) are respected; a goal it can’t reach says so and shows the closest it can get.</div>
+<div class="note"><b>Adjust</b>: change any case’s improvement metrics by hand and watch the prospect’s pages move. <b>Goal seek</b>: type the return on cost you want for each case, pick which metrics it’s allowed to move, and it works out the values. <b>How it solves</b> offers both: <i>Move together</i> (everything allowed shifts in proportion) or <i>Fewest changes</i> (as few numbers as possible). <b>Deal-wide numbers</b> (price discount, occupancy, rent, care-level price, wage) are off by default; each one you allow moves only within its range. Caps are respected; a goal it can’t reach says so and shows the closest it can get.</div>
 <div class="stage">
   <div class="backdrop">
     <div class="modal" id="modal">
@@ -202,16 +227,24 @@
 </div>
 
 <script>
-// ---- simplified demo model: each line moves with one metric; cost fixed ----
+// ---- simplified demo model: each line moves with one metric (per case) and the deal-wide numbers ----
 const COST = 92400;
 const CASES = ['Stretch','Target','Base','Under perform'];
 const SEL = 1;
 const MET = [
-  { k:'fall', label:'Fall reduction', unit:'%', step:1, max:100 },
-  { k:'loc', label:'LOC gaps / mo', unit:'', step:0.5, max:40 },
-  { k:'move', label:'Move-in uplift', unit:'%', step:1, max:50 },
-  { k:'staff', label:'Staffing alignment', unit:'%', step:1, max:40 },
-  { k:'tech', label:'Tech replacement', unit:'%', step:1, max:100 },
+  { k:'fall', label:'Fall reduction', unit:'%', step:1, min:0, max:100 },
+  { k:'loc', label:'LOC gaps / mo', unit:'', step:0.5, min:0, max:40 },
+  { k:'move', label:'Move-in uplift', unit:'%', step:1, min:0, max:50 },
+  { k:'staff', label:'Staffing alignment', unit:'%', step:1, min:0, max:40 },
+  { k:'tech', label:'Tech replacement', unit:'%', step:1, min:0, max:100 },
+];
+// Deal-wide numbers: the same in every case. Each has a range it may move within.
+const SH = [
+  { k:'disc', label:'Teton price discount', unit:'%', step:0.5, min:0, max:15, kind:'price', note:'Within the 15% discount guardrail; beyond it needs approval' },
+  { k:'occ', label:'Occupancy', unit:'%', step:1, min:84, max:95, kind:'fact', note:'The prospect’s own number: confirm before sharing' },
+  { k:'rent', label:'Monthly rent', unit:'$', step:50, min:4750, max:5400, kind:'fact', note:'The prospect’s own number' },
+  { k:'care', label:'More a month per care-level step', unit:'$', step:25, min:300, max:500, kind:'fact', note:'The prospect’s own number' },
+  { k:'wage', label:'Caregiver hourly wage', unit:'$', step:0.5, min:20, max:25, kind:'bench', note:'Industry benchmark for the area' },
 ];
 const SAVED = [
   { fall:75, loc:15, move:15, staff:12, tech:50 },
@@ -219,104 +252,193 @@ const SAVED = [
   { fall:42, loc:7.5, move:7, staff:8, tech:10 },
   { fall:34, loc:5, move:3, staff:0, tech:0 },
 ];
+const A0 = { disc:0, occ:90, rent:5000, care:400, wage:22 };
 const LINES = [
-  { n:'Staffing Alignment', g:'c', f:m=>m.staff*7800 },
-  { n:'Fall cost avoidance', g:'c', f:m=>m.fall*240 },
-  { n:'Tech replacement', g:'c', f:m=>m.tech*260 },
-  { n:'Care Revenue Capture', g:'r', f:m=>m.loc*19500 },
-  { n:'Move-in impact', g:'r', f:m=>m.move*10400 },
-  { n:'Increased Length of Stay', g:'r', f:m=>m.fall*820 },
+  { n:'Staffing Alignment', g:'c', f:(m,a)=>m.staff*7800*a.wage/22 },
+  { n:'Fall cost avoidance', g:'c', f:(m)=>m.fall*240 },
+  { n:'Tech replacement', g:'c', f:(m)=>m.tech*260 },
+  { n:'Care Revenue Capture', g:'r', f:(m,a)=>m.loc*19500*(a.care/400)*(a.occ/90) },
+  { n:'Move-in impact', g:'r', f:(m,a)=>m.move*10400*(a.rent/5000)*(a.occ/90) },
+  { n:'Increased Length of Stay', g:'r', f:(m,a)=>m.fall*820*(a.rent/5000)*(a.occ/90) },
 ];
-const total = m => LINES.reduce((s,l)=>s+l.f(m),0);
-const roc = m => total(m)/COST;
+const cost = a => COST*(1-a.disc/100);
+const total = (m,a) => LINES.reduce((s,l)=>s+l.f(m,a),0);
+const roc = (m,a) => total(m,a)/cost(a);
 const $ = n => '$'+Math.round(n).toLocaleString('en-US');
 const x = v => (Math.round(v*10)/10).toFixed(1)+'×';
 const clone = o => JSON.parse(JSON.stringify(o));
+const q = new URLSearchParams(location.search);
 
-let mode = 'adjust';
-let cur = clone(SAVED);
-let goals = [7.5, 4.7, 3.2, 2.1];
+let mode = q.get('mode') || 'seek';
+let how = q.get('how') || 'together';            // 'together' | 'fewest'
+let cur = { m: clone(SAVED), a: clone(A0) };
+let goals = q.get('g') ? q.get('g').split(',').map(Number) : [7.5, 4.7, 3.2, 2.1];
 let levers = { fall:true, loc:true, move:true, staff:true, tech:false };
-let seek = null; // suggested metrics
+let shOn = Object.fromEntries(SH.map(d=>[d.k, (q.get('shared')||'').split(',').includes(d.k)]));
+let shOpen = Object.values(shOn).some(Boolean);
+let seek = null;
 
-function solveCase(i){
-  const base = SAVED[i], on = MET.filter(m=>levers[m.k]);
-  const target = goals[i];
-  if (!on.length || !(target>0)) return { m:clone(base), hit:false, reach:roc(base) };
-  // scale the allowed levers together by one factor s (capped per metric), bisection on s
-  const at = s => { const m = clone(base); on.forEach(d=>{ const v = base[d.k] === 0 ? s - 1 >= 0 ? (s-1)*SAVED[1][d.k] : 0 : base[d.k]*s; m[d.k] = Math.min(d.max, Math.max(0, v)); }); return m; };
-  let lo = 0, hi = 50;
-  if (roc(at(hi)) < target) { const m = round(at(hi)); return { m, hit:false, reach:roc(m) }; }
-  for (let k=0;k<60;k++){ const mid=(lo+hi)/2; if (roc(at(mid))<target) lo=mid; else hi=mid; }
-  const m = nudge(round(at(hi)), on, target);
-  return { m, hit: Math.abs(roc(m)-target) < 0.05, reach: roc(m) };
+// ---------- solver ----------
+// A lever: { base, min, max, step, prop } — prop levers scale in proportion; the others move the same share of their room.
+function leverAt(L, s){
+  if (L.prop) { const v = L.base === 0 ? Math.max(0, (s-1)*L.ref) : L.base*s; return Math.min(L.max, Math.max(L.min, v)); }
+  const t = s-1; return t >= 0 ? L.base + t*(L.max-L.base) : L.base + t*(L.base-L.min);
 }
-// after rounding to whole steps, step the allowed metric that closes the gap best until the return lands on the goal (to 0.1×)
-function nudge(m, on, target){
-  for (let k=0;k<30;k++){
-    const gap = target - roc(m); if (Math.abs(gap) < 0.05) break;
-    let best=null, bestErr=Math.abs(gap);
-    on.forEach(d=>{ const t=clone(m); t[d.k]=Math.min(d.max, Math.max(0, +(t[d.k]+Math.sign(gap)*d.step).toFixed(2))); const e=Math.abs(target-roc(t)); if(e<bestErr-1e-9){ bestErr=e; best=t; } });
-    if (!best) break; m = best;
+function bisect(f, lo, hi, target){ // f increasing
+  if (f(hi) < target) return { s:hi, ok:false }; if (f(lo) > target) return { s:lo, ok:false };
+  for (let k=0;k<60;k++){ const mid=(lo+hi)/2; if (f(mid)<target) lo=mid; else hi=mid; }
+  return { s:hi, ok:true };
+}
+function solve(Ls, evalv, target, how){
+  const vals = Ls.map(L=>L.base);
+  if (!Ls.length) return vals;
+  const hiS = Ls[0].prop ? 50 : 2;
+  if (how === 'together'){
+    const r = bisect(s=>evalv(Ls.map(L=>leverAt(L,s))), 0, hiS, target);
+    return Ls.map(L=>leverAt(L, r.s));
   }
-  return m;
+  // fewest: use the one lever that gets there with the smallest move (share of its range); if none can alone,
+  // max out the strongest and carry on with the rest.
+  const fixed = vals.slice(); let free = Ls.map((_,j)=>j);
+  while (free.length){
+    let best=null;
+    free.forEach(j=>{
+      const f = s=>{ const v=fixed.slice(); v[j]=leverAt(Ls[j],s); return evalv(v); };
+      const r = bisect(f, 0, hiS, target); const v = leverAt(Ls[j], r.s);
+      const moveShare = Math.abs(v-Ls[j].base)/(Ls[j].max-Ls[j].min);
+      const reach = Math.abs(f(r.s)-target);
+      const score = r.ok ? moveShare : 10 + reach;
+      if (!best || score < best.score) best = { j, v, ok:r.ok, score };
+    });
+    fixed[best.j] = best.v;
+    if (best.ok) break;
+    free = free.filter(j=>j!==best.j);
+  }
+  return fixed;
 }
-function round(m){ MET.forEach(d=>{ m[d.k] = Math.round(m[d.k]/d.step)*d.step; }); return m; }
-function runSeek(){ seek = SAVED.map((_,i)=>solveCase(i)); cur = seek.map(s=>s.m); }
+function roundNudge(Ls, vals, evalv, target){
+  vals = vals.map((v,j)=>Math.min(Ls[j].max, Math.max(Ls[j].min, Math.round(v/Ls[j].step)*Ls[j].step)));
+  const moved = vals.map((v,j)=>v!==Ls[j].base);
+  for (let k=0;k<40;k++){
+    const gap = target - evalv(vals); if (Math.abs(gap) < 0.05) break;
+    let best=null, bestErr=Math.abs(gap);
+    // fewest changes: only nudge what already moved, so it stays few
+    Ls.forEach((L,j)=>{ if (how==='fewest' && !moved[j] && moved.some(Boolean)) return; const t=vals.slice(); t[j]=Math.min(L.max, Math.max(L.min, +(t[j]+Math.sign(gap)*L.step).toFixed(2))); const e=Math.abs(target-evalv(t)); if(e<bestErr-1e-9){ bestErr=e; best=t; } });
+    if (!best) break; vals = best;
+  }
+  return vals;
+}
+function runSeek(){
+  // 1 · deal-wide numbers: one set for every case, solved against the Target goal
+  const a = clone(A0);
+  const shL = SH.filter(d=>shOn[d.k]).map(d=>({ k:d.k, base:A0[d.k], min:d.min, max:d.max, step:d.step, prop:false }));
+  if (shL.length){
+    const ev = v=>{ const t=clone(A0); shL.forEach((L,j)=>t[L.k]=v[j]); return roc(SAVED[SEL], t); };
+    const v = roundNudge(shL, solve(shL, ev, goals[SEL], how), ev, goals[SEL]);
+    shL.forEach((L,j)=>a[L.k]=v[j]);
+  }
+  // 2 · each case's improvement metrics fine-tune to its own goal
+  const res = SAVED.map((base,i)=>{
+    const mL = MET.filter(d=>levers[d.k]).map(d=>({ k:d.k, base:base[d.k], ref:SAVED[SEL][d.k], min:d.min, max:d.max, step:d.step, prop:true }));
+    const ev = v=>{ const t=clone(base); mL.forEach((L,j)=>t[L.k]=v[j]); return roc(t, a); };
+    const m = clone(base);
+    if (mL.length) { const v = roundNudge(mL, solve(mL, ev, goals[i], how), ev, goals[i]); mL.forEach((L,j)=>m[L.k]=v[j]); }
+    const r = roc(m, a);
+    return { m, reach:r, hit: Math.abs(r-goals[i]) < 0.05 };
+  });
+  seek = res; cur = { m: res.map(s=>s.m), a };
+}
 
-function changedCount(){ let n=0; cur.forEach((m,i)=>MET.forEach(d=>{ if (m[d.k]!==SAVED[i][d.k]) n++; })); return n; }
+function changes(){ let n=0; cur.m.forEach((m,i)=>MET.forEach(d=>{ if (m[d.k]!==SAVED[i][d.k]) n++; })); SH.forEach(d=>{ if (cur.a[d.k]!==A0[d.k]) n++; }); return n; }
+const fmtM = (v,d) => (d.step<1? v.toFixed(1): v)+(d.unit||'');
+const fmtS = (v,d) => d.unit==='$' ? '$'+(d.step<1? v.toFixed(2): Math.round(v).toLocaleString('en-US')) : (d.step<1? v.toFixed(1): v)+d.unit;
 
+// ---------- left panel ----------
+function segHtml(id, opts, val){ return `<div class="seg" id="${id}" style="display:flex"><span class="pill"></span>${opts.map(([k,t])=>`<button data-v="${k}" class="${k===val?'on':''}" style="flex:1">${t}</button>`).join('')}</div>`; }
 function renderLeft(){
   const L = document.getElementById('left');
   if (mode==='adjust'){
     L.innerHTML = `<div class="h3">Teton improvement metrics</div>
       <p class="hint">How well Teton performs in each case. Target is the selected case, so it drives Measuring Success; all four feed the scenarios table.</p>
       <table class="m"><tr><th>Case</th>${MET.map(d=>`<th>${d.label}${d.unit?` (${d.unit})`:''}</th>`).join('')}</tr>
-      ${cur.map((m,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>`<td><input class="in ${m[d.k]!==SAVED[i][d.k]?'moved':''}" data-i="${i}" data-k="${d.k}" value="${m[d.k]}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}
+      ${cur.m.map((m,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>`<td><input class="in ${m[d.k]!==SAVED[i][d.k]?'moved':''}" data-i="${i}" data-k="${d.k}" value="${m[d.k]}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}
       </table>
       <div class="groups">
         <div class="grp">Valuation &amp; margin <span>9% cap rate · 35% margin ›</span></div>
         <div class="grp">Client — revenue <span>90% occupancy · $5,000 rent ›</span></div>
-        <div class="grp">Client — staffing <span>9 residents / caregiver ›</span></div>
+        <div class="grp">Client — staffing <span>$22/hr caregiver wage ›</span></div>
         <div class="grp">Falls &amp; move-outs <span>8% lead to a move-out ›</span></div>
       </div>
       <p class="hint" style="margin-top:12px">The other assumption groups open here too, the same fields as the tab.</p>`;
-    L.querySelectorAll('input.in').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ cur[+e.target.dataset.i][e.target.dataset.k]=v; seek=null; renderPreview(); updFoot(); e.target.classList.toggle('moved', v!==SAVED[+e.target.dataset.i][e.target.dataset.k]); } }));
-  } else {
-    const order = goals.every((g,i)=>i===0||g<=goals[i-1]);
-    L.innerHTML = `<div class="h3">Return on cost goals</div>
-      <p class="hint">Type the return you want for each case. It solves each case on its own, moving only the metrics you allow.</p>
-      <div class="goals">${goals.map((g,i)=>{ const s=seek&&seek[i]; return `<div class="goal ${i===SEL?'sel':''}"><div class="n">${CASES[i]}</div><div class="now">now ${x(roc(SAVED[i]))}</div><div class="gi"><input data-g="${i}" value="${g}" inputmode="decimal"><b>×</b></div>${s?`<div class="res ${s.hit?'ok':'bad'}">${s.hit?'✓ '+x(s.reach):'Best: '+x(s.reach)}</div>`:''}</div>`; }).join('')}</div>
-      ${order?'':'<div class="warn">The goals should go Stretch ≥ Target ≥ Base ≥ Under perform, or the scenarios table will read oddly to the prospect.</div>'}
-      <div class="h3">Metrics it can move</div>
-      <div class="levers">${MET.map(d=>`<button class="lev ${levers[d.k]?'on':''}" data-l="${d.k}"><span class="dot">${levers[d.k]?'✓':''}</span>${d.label}</button>`).join('')}</div>
-      <p class="hint">Allowed metrics move together, in proportion to where they are now, so the case keeps its shape. Lock any you’ve agreed with the prospect.</p>
-      ${seek?suggTable():''}
-      ${seek&&seek.some(s=>!s.hit)?`<div class="warn">${seek.map((s,i)=>s.hit?'':`<b>${CASES[i]}</b> can’t reach ${x(goals[i])} with these metrics (best ${x(s.reach)}). Allow another metric or lower the goal.`).filter(Boolean).join('<br>')}</div>`:''}`;
-    L.querySelectorAll('[data-g]').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ goals[+e.target.dataset.g]=v; runSeek(); renderAll(true); } }));
-    L.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{ levers[b.dataset.l]=!levers[b.dataset.l]; runSeek(); renderAll(); }));
+    L.querySelectorAll('input.in').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ cur.m[+e.target.dataset.i][e.target.dataset.k]=v; seek=null; renderPreview(); updFoot(); e.target.classList.toggle('moved', v!==SAVED[+e.target.dataset.i][e.target.dataset.k]); } }));
+    return;
   }
-}
-function suggTable(){
-  return `<div class="h3" style="margin-top:4px">Suggested metrics</div>
-  <div style="overflow-x:auto"><table class="m sugg"><tr><th>Case</th>${MET.map(d=>`<th style="text-align:right">${d.label}</th>`).join('')}</tr>
-  ${seek.map((s,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>{ const a=SAVED[i][d.k], b=s.m[d.k]; const cap = b>=d.max; return `<td class="v">${a===b?`<span class="same">${fmt(b,d)}</span>`:`<span class="was">${fmt(a,d)}</span><span class="${b>a?'up':'dn'}">${fmt(b,d)}</span>${cap?'<span class="capped">max</span>':''}`}</td>`; }).join('')}</tr>`).join('')}
-  </table></div>`;
-}
-const fmt = (v,d) => (d.step<1? v.toFixed(1): v)+(d.unit||'');
+  const order = goals.every((g,i)=>i===0||g<=goals[i-1]);
+  const shN = Object.values(shOn).filter(Boolean).length;
+  L.innerHTML = `<div class="h3">Return on cost goals</div>
+    <p class="hint">Type the return you want for each case.</p>
+    <div class="goals">${goals.map((g,i)=>{ const s=seek&&seek[i]; return `<div class="goal ${i===SEL?'sel':''}"><div class="n">${CASES[i]}</div><div class="now">now ${x(roc(SAVED[i],A0))}</div><div class="gi"><input data-g="${i}" value="${g}" inputmode="decimal"><b>×</b></div>${s?`<div class="res ${s.hit?'ok':'bad'}">${s.hit?'✓ '+x(s.reach):'Best: '+x(s.reach)}</div>`:''}</div>`; }).join('')}</div>
+    ${order?'':'<div class="warn">The goals should go Stretch ≥ Target ≥ Base ≥ Under perform, or the scenarios table will read oddly to the prospect.</div>'}
 
+    <div class="h3">How it solves</div>
+    ${segHtml('how', [['together','Move together'],['fewest','Fewest changes']], how)}
+    <p class="hint" style="margin-top:8px">${how==='together'
+      ? 'Every number it may move shifts in proportion to where it is now, so each case keeps its shape and nothing is pushed to an extreme.'
+      : 'Moves as few numbers as it can: the one that gets there with the smallest change first, adding another only when one can’t reach the goal alone.'}</p>
+
+    <div class="h3">Improvement metrics it can move <span style="font-weight:500;letter-spacing:0;text-transform:none">· per case</span></div>
+    <div class="levers">${MET.map(d=>`<button class="lev ${levers[d.k]?'on':''}" data-l="${d.k}"><span class="dot">${levers[d.k]?'✓':''}</span>${d.label}</button>`).join('')}</div>
+
+    <div class="shbox ${shN?'on':''}">
+      <button class="shhead" id="shToggle" aria-expanded="${shOpen}">
+        <span class="chev ${shOpen?'open':''}">›</span>
+        <span class="grow" style="text-align:left"><b>Deal-wide numbers</b> <span class="mut">· ${shN?`${shN} allowed`:'off'}</span><br><span class="mut sm">Price and the prospect’s own figures. The same in every case.</span></span>
+      </button>
+      <div class="col ${shOpen?'open':''}"><div class="colin">
+        <p class="hint" style="margin:4px 0 10px">These are one set of numbers for all four cases, so they’re solved against the <b>Target</b> goal first; each case’s metrics then fine-tune to its own goal. Each moves only within its range.</p>
+        ${SH.map(d=>`<div class="shrow ${shOn[d.k]?'on':''}">
+          <button class="sw ${shOn[d.k]?'on':''}" data-sh="${d.k}" role="switch" aria-checked="${shOn[d.k]}" aria-label="${d.label}"><span></span></button>
+          <div class="grow"><div class="shl">${d.label} <span class="kind ${d.kind}">${d.kind==='price'?'Price':d.kind==='fact'?'Prospect’s figure':'Benchmark'}</span></div>
+          <div class="mut sm">${d.note}</div></div>
+          <div class="rng"><span class="mut sm">now</span> <b>${fmtS(A0[d.k],d)}</b><br><span class="mut sm">range ${fmtS(d.min,d)}–${fmtS(d.max,d)} ✎</span></div>
+        </div>`).join('')}
+      </div></div>
+    </div>
+
+    ${seek?suggHtml():''}
+    ${seek&&seek.some(s=>!s.hit)?`<div class="warn">${seek.map((s,i)=>s.hit?'':`<b>${CASES[i]}</b> can’t reach ${x(goals[i])} with what it’s allowed to move (best ${x(s.reach)}). Allow another number, widen a range, or lower the goal.`).filter(Boolean).join('<br>')}</div>`:''}`;
+  L.querySelectorAll('[data-g]').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ goals[+e.target.dataset.g]=v; runSeek(); renderAll(true); } }));
+  L.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{ levers[b.dataset.l]=!levers[b.dataset.l]; runSeek(); renderAll(); }));
+  L.querySelectorAll('[data-sh]').forEach(b=>b.addEventListener('click',()=>{ shOn[b.dataset.sh]=!shOn[b.dataset.sh]; runSeek(); renderAll(); }));
+  L.querySelector('#shToggle').addEventListener('click',()=>{ shOpen=!shOpen; renderAll(); });
+  const hs = L.querySelector('#how');
+  hs.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ how=b.dataset.v; runSeek(); renderAll(); }));
+  requestAnimationFrame(()=>movePill(hs));
+}
+function suggHtml(){
+  const shCh = SH.filter(d=>cur.a[d.k]!==A0[d.k]);
+  return `${shCh.length?`<div class="h3" style="margin-top:14px">Suggested deal-wide changes</div>
+    <div class="shsug">${shCh.map(d=>`<div class="shs"><span>${d.label}</span><span><span class="was">${fmtS(A0[d.k],d)}</span><b class="${(cur.a[d.k]>A0[d.k])?'up':'dn'}">${fmtS(cur.a[d.k],d)}</b></span>${d.kind==='price'?`<span class="kind price">within guardrail</span>`:d.kind==='fact'?`<span class="kind fact">confirm with prospect</span>`:''}</div>`).join('')}</div>`:''}
+  <div class="h3" style="margin-top:14px">Suggested metrics</div>
+  <div style="overflow-x:auto"><table class="m sugg"><tr><th>Case</th>${MET.map(d=>`<th style="text-align:right">${d.label}</th>`).join('')}</tr>
+  ${seek.map((s,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>{ const a=SAVED[i][d.k], b=s.m[d.k]; const cap = b>=d.max; return `<td class="v">${a===b?`<span class="same">${fmtM(b,d)}</span>`:`<span class="was">${fmtM(a,d)}</span><span class="${b>a?'up':'dn'}">${fmtM(b,d)}</span>${cap?'<span class="capped">max</span>':''}`}</td>`; }).join('')}</tr>`).join('')}
+  </table></div>
+  <p class="hint" style="margin-top:8px">${changes()} number${changes()===1?'':'s'} change in all.</p>`;
+}
+
+// ---------- the prospect's sections ----------
 function renderPreview(){
-  const m = cur[SEL], s0 = SAVED[SEL];
-  const ls = LINES.map(l=>({ ...l, v:l.f(m), w:l.f(s0) }));
+  const a = cur.a, m = cur.m[SEL], s0 = SAVED[SEL];
+  const ls = LINES.map(l=>({ ...l, v:l.f(m,a), w:l.f(s0,A0) }));
   const c = ls.filter(l=>l.g==='c'), r = ls.filter(l=>l.g==='r');
-  const sum = a=>a.reduce((t,l)=>t+l.v,0), sumW=a=>a.reduce((t,l)=>t+l.w,0);
-  const tot = sum(ls), max = Math.max(tot, total(s0))*1.02;
+  const sum = z=>z.reduce((t,l)=>t+l.v,0), sumW=z=>z.reduce((t,l)=>t+l.w,0);
+  const tot = sum(ls), max = Math.max(tot, total(s0,A0))*1.02;
   const w = v => (v/max*100).toFixed(2)+'%';
-  const was = (a,b) => Math.round(a)!==Math.round(b) ? `<span class="was">${$(b)}</span>`:'';
-  const costPct = COST/max*100;
-  const allR = cur.map(roc), savedR = SAVED.map(roc);
-  const be = COST/tot, beW = COST/total(s0);
-  const noStaff = (tot - ls[0].v)/COST, costOnly = sum(c)/COST;
+  const was = (p,q2) => Math.round(p)!==Math.round(q2) ? `<span class="was">${$(q2)}</span>`:'';
+  const C = cost(a), costPct = C/max*100;
+  const allR = cur.m.map(mm=>roc(mm,a)), savedR = SAVED.map(mm=>roc(mm,A0));
+  const be = C/tot, beW = COST/total(s0,A0);
+  const noStaff = (tot - ls[0].v)/C, costOnly = sum(c)/C;
   const stressBox = (v, w0, t) => `<div class="sbox"><div class="x2" style="color:${v>=1.5?'var(--ink)':'var(--amb)'}">${x(v)}</div><div>${t}${Math.abs(v-w0)>=0.05?`<br><span class="was">${x(w0)}</span>`:''}</div></div>`;
   document.getElementById('preview').innerHTML = `
   <div class="pcard fade">
@@ -326,7 +448,7 @@ function renderPreview(){
       <div class="vbox"><span class="tag b">2 · REVENUE GROWTH</span><div class="big">${$(sum(r))} ${was(sum(r),sumW(r))}</div>${r.map(l=>`<div class="row"><span>${l.n}</span><b>${$(l.v)}</b></div>`).join('')}</div>
     </div>
     <div class="bar"><div class="g" style="width:${w(sum(c))}"></div><div class="b" style="left:${w(sum(c))};width:${w(sum(r))}"></div><div class="cost" style="left:${costPct}%"></div></div>
-    <div class="costl"><span style="left:calc(${costPct}% - 4px)">▲ Teton costs ${$(COST)} a year</span></div>
+    <div class="costl"><span style="left:calc(${costPct}% - 4px)">▲ Teton costs ${$(C)} a year ${Math.round(C)!==COST?` <span class="was" style="margin-left:4px">${$(COST)}</span>`:''}</span></div>
     <div class="ends"><span>$0</span><span>${$(tot)} annual return</span></div>
     <div class="roc"><div><div class="k">Return on cost</div><div style="font-size:12px;color:var(--mut)">Target case</div></div><div class="v">${Math.abs(allR[SEL]-savedR[SEL])>=0.05?`<span class="was" style="font-size:13px">${x(savedR[SEL])}</span>`:''}${x(allR[SEL])}</div></div>
   </div>
@@ -335,43 +457,44 @@ function renderPreview(){
     <div class="stress">
       <div class="sbox be"><div style="font-size:10.5px;font-weight:700;letter-spacing:.12em;color:#5d636c">TO BREAK EVEN</div><div class="x2" style="color:var(--amb)">${Math.round(be*100)}%</div>${Math.round(be*100)!==Math.round(beW*100)?`<span class="was">${Math.round(beW*100)}%</span>`:''}<div>of the projected value needs to be delivered.</div></div>
       ${stressBox(costOnly, sumW(c)/COST, 'return if Teton only generates cost savings and avoidance')}
-      ${stressBox(noStaff, (total(s0)-LINES[0].f(s0))/COST, 'return if staffing isn’t impacted at all')}
+      ${stressBox(noStaff, (total(s0,A0)-LINES[0].f(s0,A0))/COST, 'return if staffing isn’t impacted at all')}
       ${stressBox(allR[SEL]/2, savedR[SEL]/2, 'return if every source of value is cut in half')}
       ${stressBox(allR[3], savedR[3], 'return if Teton under performs')}
     </div>
     <table class="sv">
       <tr><th>SOURCE OF VALUE</th>${CASES.map((n,i)=>`<th class="${i===SEL?'mod':''}">${n.toUpperCase()}</th>`).join('')}</tr>
-      ${LINES.map(l=>`<tr><td>${l.n}</td>${cur.map((m,i)=>{ const ch=Math.round(l.f(m))!==Math.round(l.f(SAVED[i])); return `<td class="${i===SEL?'mod':''} ${ch?'cell-ch':''}">${$(l.f(m))}</td>`; }).join('')}</tr>`).join('')}
-      <tr class="tot"><td>Net Annual Benefit</td>${cur.map((m,i)=>`<td class="${i===SEL?'mod':''}">${$(total(m))}</td>`).join('')}</tr>
-      <tr class="r"><td style="font-size:12.5px">Return on cost</td>${cur.map((m,i)=>{ const v=roc(m); const g = mode==='seek'&&seek; const hit = g && Math.abs(v-goals[i])<0.05; return `<td class="${i===SEL?'mod':''} ${Math.abs(v-savedR[i])>=0.05?'cell-ch':''}">${x(v)}${g?`<span class="goalhit ${hit?'ok':'bad'}">${hit?'goal ✓':'goal '+x(goals[i])}</span>`:''}${Math.abs(v-savedR[i])>=0.05?`<div class="was" style="font-size:10.5px">${x(savedR[i])}</div>`:''}</td>`; }).join('')}</tr>
+      ${LINES.map(l=>`<tr><td>${l.n}</td>${cur.m.map((mm,i)=>{ const ch=Math.round(l.f(mm,a))!==Math.round(l.f(SAVED[i],A0)); return `<td class="${i===SEL?'mod':''} ${ch?'cell-ch':''}">${$(l.f(mm,a))}</td>`; }).join('')}</tr>`).join('')}
+      <tr class="tot"><td>Net Annual Benefit</td>${cur.m.map((mm,i)=>`<td class="${i===SEL?'mod':''}">${$(total(mm,a))}</td>`).join('')}</tr>
+      <tr class="r"><td style="font-size:12.5px">Return on cost</td>${cur.m.map((mm,i)=>{ const v=roc(mm,a); const g = mode==='seek'&&seek; const hit = g && Math.abs(v-goals[i])<0.05; return `<td class="${i===SEL?'mod':''} ${Math.abs(v-savedR[i])>=0.05?'cell-ch':''}">${x(v)}${g?`<span class="goalhit ${hit?'ok':'bad'}">${hit?'goal ✓':'goal '+x(goals[i])}</span>`:''}${Math.abs(v-savedR[i])>=0.05?`<div class="was" style="font-size:10.5px">${x(savedR[i])}</div>`:''}</td>`; }).join('')}</tr>
     </table>
   </div>`;
-  // phone strip
-  document.getElementById('phoneStrip').innerHTML = cur.map((m,i)=>`<div style="text-align:center"><div style="font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#5d636c">${CASES[i].replace(' perform','').toUpperCase()}</div><div style="font-weight:800;font-size:16px;color:${i===SEL?'var(--vio)':'var(--ink)'}">${x(roc(m))}</div></div>`).join('');
+  document.getElementById('phoneStrip').innerHTML = cur.m.map((mm,i)=>`<div style="text-align:center"><div style="font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#5d636c">${CASES[i].replace(' perform','').toUpperCase()}</div><div style="font-weight:800;font-size:16px;color:${i===SEL?'var(--vio)':'var(--ink)'}">${x(roc(mm,a))}</div></div>`).join('');
 }
 function updFoot(){
-  const n = changedCount();
-  document.getElementById('chgCount').textContent = n ? `${n} metric${n===1?'':'s'} changed` : 'No changes';
-  document.getElementById('apply').disabled = !n;
-  document.getElementById('apply').textContent = n ? `Apply ${n} change${n===1?'':'s'} to deal inputs` : 'Apply to deal inputs';
+  const n = changes();
+  document.getElementById('chgCount').textContent = n ? `${n} number${n===1?'':'s'} changed` : 'No changes';
+  const ap = document.getElementById('apply'); ap.disabled = !n;
+  ap.textContent = n ? `Apply ${n} change${n===1?'':'s'} to deal inputs` : 'Apply to deal inputs';
+  const facts = SH.filter(d=>d.kind==='fact' && cur.a[d.k]!==A0[d.k]).length;
+  document.getElementById('footMsg').innerHTML = facts
+    ? `<span class="kind fact">Heads up</span> This changes ${facts} of the prospect’s own figure${facts===1?'':'s'}; they’ll see it in the calculator. Applying updates the draft; save a version to share it.`
+    : 'Changes stay in this preview until you apply them. Applying updates the draft; save a version to share it.';
 }
 function renderPhone(){
   document.getElementById('phoneBody').innerHTML = `<div class="h3">Teton improvement metrics</div>${CASES.map((c,i)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;${i===SEL?'background:var(--vioL);border-color:#C9BEF5':''}"><div style="font-weight:700;margin-bottom:6px">${c}${i===SEL?' <span style="font-size:11px;color:var(--vio)">selected</span>':''}</div>${MET.map(d=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px"><span>${d.label}</span><input class="in" style="width:84px" value="${SAVED[i][d.k]}${d.unit}"></div>`).join('')}</div>`).join('')}`;
 }
 function renderAll(keepFocus){
-  const a = document.activeElement, g = a && a.dataset && a.dataset.g, pos = a && a.selectionStart;
+  const el0 = document.activeElement, g = el0 && el0.dataset && el0.dataset.g, pos = el0 && el0.selectionStart;
   renderLeft(); renderPreview(); updFoot();
   if (keepFocus && g!=null){ const el=document.querySelector(`[data-g="${g}"]`); if(el){ el.focus(); try{el.setSelectionRange(pos,pos);}catch(e){} } }
 }
-// SegGroup
-const seg = document.getElementById('seg'), pill = seg.querySelector('.pill');
-function movePill(){ const on = seg.querySelector('button.on'); pill.style.left = on.offsetLeft+'px'; pill.style.width = on.offsetWidth+'px'; }
-seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z===b)); mode=b.dataset.m; if(mode==='seek'){ runSeek(); } movePill(); renderAll(); }));
-document.getElementById('reset').addEventListener('click',()=>{ cur=clone(SAVED); seek = mode==='seek' ? null : null; if(mode==='seek') runSeek(); renderAll(); });
-// start in goal seek with the example goals, so the screenshot shows it working
-const startMode = new URLSearchParams(location.search).get('mode') || 'seek';
-if (startMode==='seek'){ seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z.dataset.m==='seek')); mode='seek'; runSeek(); }
-renderAll(); renderPhone(); requestAnimationFrame(movePill);
+function movePill(segEl){ const on = segEl.querySelector('button.on'), pill = segEl.querySelector('.pill'); if (on && pill) { pill.style.left = on.offsetLeft+'px'; pill.style.width = on.offsetWidth+'px'; } }
+const seg = document.getElementById('seg');
+seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z===b)); mode=b.dataset.m; if(mode==='seek') runSeek(); movePill(seg); renderAll(); }));
+document.getElementById('reset').addEventListener('click',()=>{ cur={ m:clone(SAVED), a:clone(A0) }; if(mode==='seek') runSeek(); else seek=null; renderAll(); });
+seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z.dataset.m===mode));
+if (mode==='seek') runSeek();
+renderAll(); renderPhone(); requestAnimationFrame(()=>movePill(seg));
 </script>
 </body>
 </html>
