@@ -227,6 +227,9 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   // The communities the calculator covers (the deal room card's setting, saved with the link), once loaded.
   const [calcComms, setCalcComms] = useState<CalcCommsValue | null>(null);
   const [calcAll, setCalcAll] = useState<CalcComm[]>([]);
+  // What's saved on the card, so a change in the picker counts as unsaved (Save changes, not Done).
+  const [calcCommsSaved, setCalcCommsSaved] = useState<CalcCommsValue | null>(null);
+  const commsKey = (v: CalcCommsValue | null) => (v ? JSON.stringify([v.comms?.length && v.comms.length < calcAll.length ? [...v.comms].sort() : null, v.line]) : '');
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/resources/calculator`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -234,6 +237,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         if (!j?.choice) return;
         setCalcAll(j.communities ?? []);
         setCalcComms({ comms: j.choice.comms, line: j.choice.line });
+        setCalcCommsSaved({ comms: j.choice.comms, line: j.choice.line });
       })
       .catch(() => {});
   }, [quoteId]);
@@ -390,6 +394,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       return null;
     }
     fill(j.link);
+    if (calc && calcComms) setCalcCommsSaved(calcComms);
     // New people became stakeholders: the Deal details card and panel show them (with a bubble for what's missing).
     if (j.details && j.added?.length) {
       const all = j.details.signatories;
@@ -450,6 +455,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     link.calcEdit !== calcEdit ||
     link.calcAddPeople !== calcAdd ||
     (calc && (link.calcTitle ?? CALC_TITLE) !== (calcTitle.trim() || CALC_TITLE)) ||
+    (calc && commsKey(calcComms) !== commsKey(calcCommsSaved)) ||
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
@@ -871,6 +877,11 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               )
             ) : calc ? (
               <>
+                {canEdit && link && changed && (
+                  <button type="button" className={btn} disabled={busy} onClick={() => void save()}>
+                    {busy ? 'Saving…' : 'Save changes'}
+                  </button>
+                )}
                 {canEdit && (!link || changed) ? (
                   <button type="button" className={dark} disabled={busy} onClick={() => void saveAndCopy()}>
                     {busy ? 'Saving…' : copied ? 'Saved · link copied ✓' : 'Save & copy link'}
