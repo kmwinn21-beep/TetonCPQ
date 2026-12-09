@@ -21,7 +21,7 @@ export function annualCostOf(draft: QuoteDraft, outputs: StoredOutputs): number 
 
 export const CASE_NAME: Record<RoiCase, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Under perform' };
 
-const FIELD: Record<LineId, 'nightShiftSavings' | 'fallCostAvoidance' | 'techReplacement' | 'recapturedCareRevenue' | 'moveInImpact' | 'revenueFromLosIncrease'> = {
+export const FIELD: Record<LineId, 'nightShiftSavings' | 'fallCostAvoidance' | 'techReplacement' | 'recapturedCareRevenue' | 'moveInImpact' | 'revenueFromLosIncrease'> = {
   staff: 'nightShiftSavings',
   fall: 'fallCostAvoidance',
   tech: 'techReplacement',

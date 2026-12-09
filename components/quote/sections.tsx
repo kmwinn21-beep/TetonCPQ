@@ -14,6 +14,7 @@ import { ProductsPricing } from './ProductsPricing';
 import { RoiClassify, TagSummary, useRoiTag } from './RoiTagFields';
 import type { RoiComponentKey } from '@/lib/quote/roiTags';
 import { useSections } from '@/components/form/SectionsContext';
+import { RoiPreviewButton } from './RoiPreviewDialog';
 import { useContext, useEffect, useState } from 'react';
 
 export interface SectionProps {
@@ -751,6 +752,7 @@ export function RoiAssumptionsSection(props: SectionProps) {
       description="The numbers behind each benefit."
       summary={dot('7 groups', `${pct(d.valuation?.capRate)} cap rate`, d.client && `${pct(d.client.occupancy)} occupancy`, d.client && `${d.client.fallsPerResidentYear} falls / resident / yr`)}
       interactive
+      aside={d.communities?.length ? <RoiPreviewButton book={props.book} /> : undefined}
     >
       <div className="space-y-2.5">
         <ValuationSection />
