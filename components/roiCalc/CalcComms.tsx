@@ -1,15 +1,28 @@
 'use client';
 
 /**
- * The communities the ROI calculator covers: its own choice (the deal room card's Settings, and the Share dialog when
- * sharing the calculator only), separate from the proposal's.
+ * The communities and products the ROI calculator covers: its own choice (the deal room card's Settings, and the Share
+ * dialog when sharing the calculator only), separate from the proposal's. Products: Resident Monitoring is always in;
+ * E-Call and common area sensors can be left out where it starts, and the prospect can be let turn them on and off.
  */
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
+import { RoiProductChecks, optionalNames, type RoiProductsInfo } from '@/components/proposal/RoiProducts';
+import type { RoiProduct } from '@/lib/proposal/roiProducts';
 
 export type CalcComm = { id: string; name: string };
-export type CalcCommsValue = { comms: string[] | null; line: boolean };
+export type CalcCommsValue = { comms: string[] | null; line: boolean; out?: RoiProduct[]; prodSwitch?: boolean };
+/** The products the deal's return can leave out, and their names (none: no products section). */
+export type CalcProducts = Omit<RoiProductsInfo, 'out'>;
+
+/** "Without E-Call", or null when every product is in. */
+export function calcProductsLabel(p: CalcProducts | null | undefined, out: readonly string[] | null | undefined): string | null {
+  const o = p ? p.optional.filter((k) => out?.includes(k)) : [];
+  if (!p || !o.length) return null;
+  const n = o.map((k) => p.names[k]);
+  return `Without ${n.length > 1 ? `${n.slice(0, -1).join(', ')} and ${n[n.length - 1]}` : n[0]}`;
+}
 
 function Sw({ on, onChange, label, disabled }: { on: boolean; onChange: (v: boolean) => void; label: string; disabled?: boolean }) {
   return (
@@ -25,9 +38,11 @@ export function calcCommsLabel(all: CalcComm[], comms: string[] | null | undefin
   return n && n < all.length ? `${n} of ${all.length} communities` : null;
 }
 
-export function CalcCommsPicker({ all, value, onChange, disabled, hint, row = 'flex items-center gap-3 py-2.5 border-t border-[#F0EDE7]' }: { all: CalcComm[]; value: CalcCommsValue; onChange: (v: CalcCommsValue) => void; disabled?: boolean; hint: string; row?: string }) {
+export function CalcCommsPicker({ all, products, value, onChange, disabled, hint, row = 'flex items-center gap-3 py-2.5 border-t border-[#F0EDE7]' }: { all: CalcComm[]; products?: CalcProducts | null; value: CalcCommsValue; onChange: (v: CalcCommsValue) => void; disabled?: boolean; hint: string; row?: string }) {
   const [warn, setWarn] = useState(false);
-  if (all.length < 2) return null;
+  const showComms = all.length > 1;
+  const prods = products?.optional.length ? { ...products, out: products.optional.filter((k) => value.out?.includes(k)) } : null;
+  if (!showComms && !prods) return null;
   const ids = value.comms?.filter((id) => all.some((c) => c.id === id)) ?? [];
   const pick = ids.length > 0;
   const on = (id: string) => !pick || ids.includes(id);
@@ -40,6 +55,8 @@ export function CalcCommsPicker({ all, value, onChange, disabled, hint, row = 'f
   };
   return (
     <div data-calc-comms>
+      {showComms && (
+      <>
       <div className={row}>
         <div className="flex-1 min-w-0">
           <b className="block text-[13px] font-semibold">Communities in the calculator</b>
@@ -80,6 +97,29 @@ export function CalcCommsPicker({ all, value, onChange, disabled, hint, row = 'f
           {warn && <p className="text-[11.5px] text-[#C2412D] px-1.5">Keep at least one community.</p>}
         </div>
       </Collapse>
+      </>
+      )}
+      {prods && (
+        <>
+          <div className={row}>
+            <div className="flex-1 min-w-0">
+              <b className="block text-[13px] font-semibold">Products in the calculator</b>
+              <span className="text-[12px] text-[#6B7380] leading-snug">{calcProductsLabel(prods, prods.out) ?? `All ${1 + prods.optional.length} products`} · where it starts</span>
+            </div>
+          </div>
+          <RoiProductChecks className="pb-1" p={prods} onChange={disabled ? undefined : (out) => onChange({ ...value, out })} />
+          <div className={row}>
+            <div className="flex-1 min-w-0">
+              <b className="block text-[13px] font-semibold">Prospect can turn products on and off</b>
+              <span className="text-[12px] text-[#6B7380] leading-snug">
+                {value.prodSwitch !== false ? `They get checkboxes for ${optionalNames(prods)}. ${prods.names.monitoring} is always in.` : 'Off: their return covers the products ticked here.'}
+              </span>
+            </div>
+            <Sw on={value.prodSwitch !== false} disabled={disabled} onChange={(v) => onChange({ ...value, prodSwitch: v })} label="Prospect can turn products on and off" />
+          </div>
+        </>
+      )}
+      {showComms && (
       <div className={row}>
         <div className="flex-1 min-w-0">
           <b className="block text-[13px] font-semibold">Name them under the headings</b>
@@ -87,7 +127,11 @@ export function CalcCommsPicker({ all, value, onChange, disabled, hint, row = 'f
         </div>
         <Sw on={value.line} disabled={disabled} onChange={(v) => onChange({ ...value, line: v })} label="Name them under the headings" />
       </div>
-      <p className="text-[11.5px] text-[#8A919C] leading-snug pb-2.5">{hint}</p>
+      )}
+      <p className="text-[11.5px] text-[#8A919C] leading-snug pb-2.5">
+        {hint}
+        {prods && ' Products are their own choice too: leaving one out takes its cost out of the return; the value is unchanged.'}
+      </p>
     </div>
   );
 }

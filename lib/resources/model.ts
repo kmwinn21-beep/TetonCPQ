@@ -94,6 +94,10 @@ export interface CalcSettings {
   comms?: string[];
   /** false: don't name them under its headings (true or unset: name them). */
   commsLine?: boolean;
+  /** Products left out of its return where it starts (E-Call, common area sensors; unset: every product). */
+  prodOut?: Array<'ecall' | 'commonArea'>;
+  /** false: the prospect can't turn products on and off (true or unset: they get checkboxes). */
+  prodSwitch?: boolean;
 }
 export const DEFAULT_CALC: CalcSettings = { lockPerf: false, notify: true };
 export const CALC_TITLE = 'Your numbers';

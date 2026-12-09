@@ -9,10 +9,10 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { CalcUsage, CalcPerson } from '@/lib/data/roiCalc';
 import type { Resource } from '@/lib/resources/model';
 import { CALC_INPUTS, PERF_KEYS, changedKeys, fmtValue } from '@/lib/roiCalc/calc';
-import { calcPage, times } from '@/lib/roiCalc/page';
+import { calcPage, changeCount, prodChanges, times } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { RoiCalcPage } from './RoiCalcPage';
-import { CalcCommsPicker, type CalcComm } from './CalcComms';
+import { CalcCommsPicker, type CalcComm, type CalcProducts } from './CalcComms';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
@@ -20,6 +20,8 @@ export interface CalcInfo {
   addBlocker: string | null;
   /** The deal's communities, for its community choice. */
   communities?: CalcComm[];
+  /** The products its return can leave out, and their names. */
+  products?: CalcProducts;
 }
 
 /** The calculator's usage for the editor; reloads when the room's cards change (added, removed, settings). */
@@ -90,7 +92,7 @@ function Sw({ on, onChange, label, disabled }: { on: boolean; onChange: (v: bool
 }
 
 /** Settings: the lock and notifications. */
-export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean; comms?: string[]; commsLine?: boolean }) => void }) {
+export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean; comms?: string[]; commsLine?: boolean; prodOut?: Array<'ecall' | 'commonArea'>; prodSwitch?: boolean }) => void }) {
   const c = r.calc ?? { lockPerf: false, notify: true };
   const u = info?.usage;
   const caseName = u?.outputs ? calcPage(u.draft!, u.outputs, {}).caseName : null;
@@ -110,9 +112,10 @@ export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resou
       </p>
       <CalcCommsPicker
         all={info?.communities ?? []}
-        value={{ comms: c.comms?.length ? c.comms : null, line: c.commsLine !== false }}
+        products={info?.products}
+        value={{ comms: c.comms?.length ? c.comms : null, line: c.commsLine !== false, out: c.prodOut ?? [], prodSwitch: c.prodSwitch !== false }}
         disabled={!edit}
-        onChange={(v) => onCalc({ comms: v.comms ?? [], commsLine: v.line })}
+        onChange={(v) => onCalc({ comms: v.comms ?? [], commsLine: v.line, prodOut: v.out ?? [], prodSwitch: v.prodSwitch !== false })}
         hint="Separate from the proposal’s choice: changing one never changes the other. Values and Teton’s cost cover these communities only. Numbers people already changed stay as they are; only the starting numbers move."
       />
       <div className={row}>
@@ -163,10 +166,12 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
       {!rows.length && <p className="text-[12.5px] text-[#6B7380] py-2">No one is on the link yet.</p>}
       {rows.map((p, i) => {
         const keys = base ? changedKeys(base.baseValues, p.overrides) : [];
-        const x = keys.length ? returnOf(u, p) : null;
+        const prods = u.draft ? prodChanges(u.draft, p.overrides) : [];
+        const nc = keys.length + prods.length;
+        const x = nc ? returnOf(u, p) : null;
         const isOpen = open === p.email;
         const tint = ['bg-[#EDE7FF] text-[#5B3FD0]', 'bg-[#E3F4EA] text-[#22764A]', 'bg-[#FFF1E2] text-[#A3570B]'][i % 3];
-        const status = keys.length ? null : p.opens > 0 ? 'Looked, no changes' : 'Hasn’t opened it';
+        const status = nc ? null : p.opens > 0 ? 'Looked, no changes' : 'Hasn’t opened it';
         return (
           <div key={p.email} className="border-t border-[#F0EDE7]">
             <button type="button" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : p.email)} className="w-full flex items-center gap-2.5 py-2.5 text-left">
@@ -175,9 +180,9 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
               </span>
               <span className="flex-1 min-w-0">
                 <b className="text-[13px]">{nameOf(p)}</b>{' '}
-                {keys.length ? (
+                {nc ? (
                   <>
-                    <span className={`${pill} ${TONE.orange} ml-1`}>{keys.length} changed</span> {x != null && <span className={`${pill} ${TONE.violet}`}>{times(x)}</span>}
+                    <span className={`${pill} ${TONE.orange} ml-1`}>{nc} changed</span> {x != null && <span className={`${pill} ${TONE.violet}`}>{times(x)}</span>}
                   </>
                 ) : (
                   <span className={`${pill} ${TONE.gray} ml-1`}>{status}</span>
@@ -193,9 +198,14 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
             </button>
             <Collapse open={isOpen}>
               <div className="pb-3 pl-[38px]">
-                {keys.length && base ? (
+                {nc && base ? (
                   <>
                     <div className="flex flex-wrap gap-1.5 mb-2">
+                      {prods.map((x) => (
+                        <span key={x.id} className="text-[11.5px] bg-[#F7F5F0] rounded-[7px] px-2 py-0.5">
+                          {base.products.names[x.id]} <s className="text-[#A3A9B2]">{x.out ? 'in' : 'out'}</s> → <b>{x.out ? 'left out' : 'added'}</b>
+                        </span>
+                      ))}
                       {keys.map((k) => (
                         <span key={k} className="text-[11.5px] bg-[#F7F5F0] rounded-[7px] px-2 py-0.5">
                           {CALC_INPUTS[k].label} <s className="text-[#A3A9B2]">{fmtValue(k, base.baseValues[k])}</s> → <b>{fmtValue(k, p.overrides[k]!)}</b>
@@ -226,7 +236,7 @@ export function RepCalcPage({ r, info, person, setPerson }: { r: Resource; info:
   const tried = u.people.filter((p) => p.opens > 0 || p.changedAt);
   const p = person ? u.people.find((x) => x.email === person) ?? null : null;
   const base = calcPage(u.draft, u.outputs, {});
-  const n = (x: CalcPerson) => changedKeys(base.baseValues, x.overrides).length;
+  const n = (x: CalcPerson) => changeCount(u.draft!, x.overrides);
   return (
     <div className="mt-4">
       <div className="flex items-center gap-2.5 flex-wrap bg-[#2B2F36] text-white rounded-[10px] px-3 py-2 text-[12px] mb-3">

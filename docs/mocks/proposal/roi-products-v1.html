@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROI products v1</title>
+<style>
+  :root {
+    --ink:#16181D; --body:#3A3F47; --muted:#6E737B; --line:#ECE7DF; --coral:#D9553F; --blue:#2F7BE6;
+    --new:#FFE7A8; --newInk:#7A5200; --green:#1E7A4C;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#EFEEEB; color:var(--ink); font-family:Inter, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:24px 16px 56px; }
+  h1.t { font-size:20px; margin:0 0 4px; }
+  .lede0 { font-size:13px; color:#5B616A; margin:0 0 6px; line-height:1.5; max-width:900px; }
+  .eyebrow0 { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:30px 0 10px; }
+  .new { display:inline-block; font-size:9px; font-weight:800; letter-spacing:.04em; border-radius:5px; padding:1px 5px; background:var(--new); color:var(--newInk); text-transform:uppercase; vertical-align:1px; margin-left:6px; font-style:normal; }
+  .split { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
+  .split > * { min-width:0; }
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; align-items:start; }
+  .grid2 > * { min-width:0; }
+
+  /* Proposal page */
+  .page { background:#FBF8F3; border-radius:6px; box-shadow:0 2px 14px rgba(0,0,0,.08); padding:28px 30px; }
+  .page .eb { font-size:10.5px; letter-spacing:.16em; color:var(--coral); font-weight:800; text-transform:uppercase; }
+  .page h2 { font-size:26px; line-height:1.15; margin:6px 0 6px; letter-spacing:-.01em; }
+  .page .lede { font-size:13px; color:var(--body); margin:0; line-height:1.5; max-width:560px; }
+  .based { font-size:12px; color:#8A9098; margin:6px 0 0; transition:background .6s; border-radius:4px; }
+  .kpis { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-top:16px; }
+  .kpi { background:#fff; border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  .kpi small { display:block; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#8A9098; }
+  .kpi b { display:block; font-size:24px; margin-top:4px; letter-spacing:-.01em; transition:color .3s; }
+  .kpi span { font-size:11.5px; color:#6E737B; }
+  .kpi.up b { color:var(--green); }
+  .costrows { margin-top:14px; background:#fff; border:1px solid var(--line); border-radius:10px; padding:6px 14px; font-size:12.5px; }
+  .costrows .r { display:flex; justify-content:space-between; gap:10px; padding:7px 0; border-top:1px solid #F3EFE8; transition:opacity .3s; }
+  .costrows .r:first-child { border-top:0; }
+  .costrows .r.off { opacity:.38; text-decoration:line-through; }
+  .costrows .r.tot { font-weight:700; }
+  .costrows .r .tag { font-size:10.5px; color:#8A9098; margin-left:6px; text-decoration:none; }
+
+  /* Options panel */
+  .panel { background:#fff; border:1px solid #E6E3DE; border-radius:12px; box-shadow:0 6px 22px rgba(0,0,0,.07); overflow:hidden; font-size:12.5px; }
+  .ph { padding:12px 16px 8px; }
+  .ph small { font-size:11px; color:var(--blue); }
+  .ph b { display:block; font-size:15px; margin-top:4px; font-weight:600; }
+  .ps { padding:12px 16px; border-top:1px solid #F0EDE8; }
+  .pt { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:0 0 10px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; }
+  .row > span { color:#2A2E35; } .row > span small { display:block; color:#8A9098; font-size:11px; }
+  .sg { display:inline-flex; background:#F3F2EF; border-radius:8px; padding:2px; position:relative; flex:none; }
+  .sg button { border:0; background:none; font:500 11.5px Inter, sans-serif; color:#6B7380; padding:4px 10px; min-height:28px; border-radius:6px; cursor:pointer; position:relative; z-index:1; transition:color .2s; }
+  .sg button.on { color:#fff; }
+  .sg .knob { position:absolute; top:2px; bottom:2px; border-radius:6px; background:var(--ink); transition:left .25s, width .25s; }
+  .citem { display:flex; align-items:center; gap:9px; padding:6px 4px; border-radius:8px; min-height:40px; }
+  .citem .nm { flex:1; font-weight:500; }
+  .citem .nm small { display:block; font-weight:400; color:#8A9098; font-size:11px; }
+  .lock { display:inline-flex; align-items:center; gap:4px; font-size:10.5px; font-weight:600; color:#6B7380; background:#F3F2EF; border-radius:6px; padding:3px 7px; flex:none; }
+  .sw { position:relative; width:34px; height:20px; border-radius:99px; background:#3F8CEA; border:0; cursor:pointer; flex:none; transition:background .2s; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .2s; transform:translateX(14px); }
+  .sw.off { background:#D5D9DE; } .sw.off::after { transform:none; }
+  .sw[disabled] { cursor:not-allowed; opacity:.55; }
+  .hint { font-size:11px; color:#8A9098; margin:6px 0 0; line-height:1.45; }
+  .linked { display:flex; gap:7px; align-items:flex-start; font-size:11px; color:#4B5563; background:#F3F6FB; border:1px solid #DCE6F5; border-radius:8px; padding:7px 9px; margin-top:8px; line-height:1.4; }
+  .linked svg { flex:none; margin-top:1px; color:var(--blue); }
+  .flash { animation:flash 1s ease; }
+  @keyframes flash { 0% { background:#FFF3CF; } 100% { background:transparent; } }
+
+  /* Deal room editor */
+  .sec { font-size:13px; border-radius:15px; border:1px solid #E8E4DC; background:#fff; padding:16px 18px; }
+  .sec .h { margin:0 0 4px; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:1.6px; color:#8A919C; }
+  .sec p.sub { font-size:12px; color:#6B7380; margin:0 0 8px; line-height:1.45; }
+  .srow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid #F0EDE7; }
+  .srow > div:first-child { flex:1; min-width:0; }
+  .srow b { display:block; font-size:13px; font-weight:600; }
+  .srow span.d { font-size:12px; color:#6B7380; line-height:1.4; }
+  .cardline { display:flex; gap:10px; align-items:center; background:#fff; border:1.5px solid #3F8CEA; border-radius:12px; padding:10px 12px; font-size:12px; margin-bottom:12px; }
+  .cardline .ic { width:34px; height:34px; border-radius:9px; background:#EEF4FD; display:grid; place-items:center; color:#1F5FB5; flex:none; }
+  .cardline b { display:block; font-size:13px; }
+  .cardline span { color:#6B7380; }
+
+  /* Prospect calculator */
+  .calc { background:#fff; border-radius:14px; box-shadow:0 2px 14px rgba(0,0,0,.08); padding:18px 20px; }
+  .calc .eb { font-size:10.5px; letter-spacing:.14em; color:var(--coral); font-weight:800; text-transform:uppercase; }
+  .calc .tt { font-size:17px; font-weight:700; margin:4px 0 2px; }
+  .calc .sb { font-size:12.5px; color:#5B616A; margin:0; }
+  .prod { margin-top:12px; border:1px solid #ECE9E3; border-radius:12px; padding:10px 12px; background:#FBFAF8; }
+  .prod .lbl { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:0 0 8px; display:flex; justify-content:space-between; gap:8px; }
+  .prod .lbl a { text-transform:none; letter-spacing:0; font-weight:600; color:var(--blue); cursor:pointer; }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { display:inline-flex; align-items:center; gap:8px; min-height:40px; padding:6px 12px 6px 8px; border-radius:10px; border:1.5px solid #D5D9DE; background:#fff; font:600 12.5px Inter, sans-serif; color:#2A2E35; cursor:pointer; transition:border-color .2s, background .2s, color .2s; }
+  .chip .dot { width:18px; height:18px; border-radius:5px; border:1.5px solid #B9BEC5; display:grid; place-items:center; transition:background .2s, border-color .2s; }
+  .chip.on { border-color:var(--ink); }
+  .chip.on .dot { background:var(--ink); border-color:var(--ink); }
+  .chip.on .dot::after { content:''; width:8px; height:4px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translate(1px,-1px); }
+  .chip.off { color:#8A9098; background:#F7F6F3; }
+  .chip.locked { cursor:default; background:#F3F2EF; border-color:#E2DFD9; }
+  .chip.locked .dot { background:#6B7380; border-color:#6B7380; }
+  .chip.locked .dot::after { content:''; width:8px; height:4px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translate(1px,-1px); }
+  .chip small { font-weight:500; color:#8A9098; font-size:11px; }
+  .prod .why { font-size:11px; color:#8A9098; margin:8px 0 0; line-height:1.45; }
+  .cards { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .cards > div { border:1px solid #ECE9E3; border-radius:10px; padding:10px 12px; }
+  .cards small { display:block; font-size:10px; font-weight:700; letter-spacing:.1em; text-transform:uppercase; color:#8A9098; }
+  .cards b { display:block; font-size:21px; margin-top:3px; transition:color .3s; }
+  .cards span { font-size:11px; color:#6E737B; }
+  .cards .up b { color:var(--green); }
+  .cards b span[data-v] { font-size:inherit; color:inherit; }
+  .diffpill { display:inline-block; font-size:10.5px; font-weight:700; color:var(--green); background:#E7F5EE; border-radius:6px; padding:1px 6px; margin-left:4px; opacity:0; transition:opacity .3s; }
+  .up .diffpill { opacity:1; }
+
+  .phone { width:390px; max-width:100%; margin:0 auto; border:10px solid #1B1D22; border-radius:36px; overflow:hidden; background:#F6F4F0; }
+  .phone .calc { border-radius:0; box-shadow:none; padding:16px; }
+  .phone .cards { grid-template-columns:repeat(2, minmax(0,1fr)); }
+  .phone .cards > div:last-child { grid-column:1 / -1; }
+
+  /* Table + notes */
+  table.mx { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; font-size:12.5px; box-shadow:0 1px 6px rgba(0,0,0,.05); }
+  table.mx th, table.mx td { padding:9px 12px; text-align:right; border-top:1px solid #F0EDE8; }
+  table.mx th:first-child, table.mx td:first-child { text-align:left; }
+  table.mx thead th { background:#F7F6F3; font-size:10.5px; letter-spacing:.08em; text-transform:uppercase; color:#6B7380; border-top:0; }
+  table.mx tr.cur td { background:#FFFBEA; }
+  .notes { background:#fff; border-radius:12px; padding:14px 18px; font-size:13px; line-height:1.55; box-shadow:0 1px 6px rgba(0,0,0,.05); }
+  .notes ol { margin:0; padding-left:20px; } .notes li { margin:4px 0; }
+  .notes b { font-weight:600; }
+  @media (max-width: 900px) {
+    .split, .grid2 { grid-template-columns:minmax(0,1fr); }
+    .kpis, .cards { grid-template-columns:repeat(2, minmax(0,1fr)); }
+    .tw { overflow-x:auto; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="t">Products in the ROI <span class="new">mock</span></h1>
+  <p class="lede0">The same idea as choosing communities, for products. Resident Monitoring is always in, because every ROI benefit comes from it. E-Call and Common area sensors can be left out. <b>The value stays the same; only Teton's cost changes</b>, so the return goes up when an add-on is left out. Click the switches: every number on this page moves together. Example deal: Resident Monitoring + E-Call + Common area sensors, all communities.</p>
+
+  <!-- 1. Proposal -->
+  <p class="eyebrow0">1 · Proposal — Measuring success page + Options panel</p>
+  <div class="split">
+    <div class="page">
+      <div class="eb">Measuring success</div>
+      <h2>Teton pays for itself in under a year</h2>
+      <p class="lede">The return, sorted by where it comes from, and what your teams act on each month.</p>
+      <p class="based" id="based">Based on Resident Monitoring, E-Call and Common area sensors.</p>
+      <div class="kpis">
+        <div class="kpi" id="k1"><small>Annual value</small><b data-v="value">$1.08M</b><span>From Resident Monitoring</span></div>
+        <div class="kpi" id="k2"><small>Return on Teton</small><b data-v="roi">4.5×</b><span>Value ÷ Teton's annual cost</span></div>
+        <div class="kpi" id="k3"><small>Payback</small><b data-v="pay">2.7 mo</b><span>Months to cover a year of Teton</span></div>
+      </div>
+      <div class="costrows">
+        <div class="r"><span>Resident Monitoring</span><span>$150,000</span></div>
+        <div class="r" data-row="ecall"><span>E-Call</span><span>$72,000</span></div>
+        <div class="r" data-row="ca"><span>Common area sensors</span><span>$18,000</span></div>
+        <div class="r tot"><span>Teton's annual cost in this ROI</span><span data-v="cost">$240,000</span></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="ph"><small>Page 1 · Measuring success</small><b>Measuring success</b></div>
+      <div class="ps">
+        <p class="pt">Display</p>
+        <div class="row"><span>Communities in the ROI<small>All 2</small></span><div class="sg" data-sg><span class="knob"></span><button class="on">All</button><button>Choose</button></div></div>
+      </div>
+      <div class="ps" style="background:#FFFDF5">
+        <p class="pt">Products in the ROI <span class="new">new</span></p>
+        <div class="citem">
+          <span class="nm">Resident Monitoring<small>Every ROI benefit comes from it</small></span>
+          <span class="lock"><svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Always in</span>
+        </div>
+        <div class="citem"><span class="nm">E-Call<small>Adds $72,000 a year to Teton's cost</small></span><button class="sw" data-p="ecall" aria-label="E-Call in the ROI"></button></div>
+        <div class="citem"><span class="nm">Common area sensors<small>Adds $18,000 a year to Teton's cost</small></span><button class="sw" data-p="ca" aria-label="Common area sensors in the ROI"></button></div>
+        <div class="row" style="margin-top:4px"><span>Name them under the title<small>“Based on …” line</small></span><button class="sw" aria-label="Name them"></button></div>
+        <div class="linked"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg><span>One choice for every ROI page in v8, like communities. Changing it here changes Measuring success, What if, and the Return on cost page in the Proposal and in <b>ROI analysis</b>.</span></div>
+        <p class="hint">Only the return moves. Pricing pages always show every product in the deal. The ROI calculator in the deal room has its own choice.</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 2. Deal room editor -->
+  <p class="eyebrow0">2 · Deal room editor — calculator card → Settings (also in Share → ROI calculator only)</p>
+  <div class="grid2">
+    <div>
+      <div class="cardline"><div class="ic"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="4" y="2" width="16" height="20" rx="2"/><path d="M8 6h8M8 10h2M14 10h2M8 14h2M14 14h2M8 18h2M14 18h2"/></svg></div><div><b>ABC Senior Living ROI</b><span>ROI calculator · All communities · <span id="cardProd">All products</span> · prospect can switch</span></div></div>
+      <div class="sec">
+        <p class="h">Calculator</p>
+        <p class="sub">Starts from the shared proposal, Teton's <b>Target</b> case. Their changes never alter the proposal.</p>
+        <div class="srow"><div><b>Communities in the calculator</b><span class="d">All 2 communities</span></div><div class="sg" data-sg><span class="knob"></span><button class="on">All</button><button>Choose</button></div></div>
+        <div class="srow" style="background:#FFFDF5;margin:0 -18px;padding:10px 18px"><div><b>Products it starts with <span class="new">new</span></b><span class="d">Resident Monitoring is always in.</span></div></div>
+        <div style="background:#FFFDF5;margin:0 -18px;padding:0 18px 10px">
+          <div class="citem"><span class="nm">E-Call</span><button class="sw" data-r="ecall" aria-label="E-Call in the calculator"></button></div>
+          <div class="citem"><span class="nm">Common area sensors</span><button class="sw" data-r="ca" aria-label="Common area sensors in the calculator"></button></div>
+        </div>
+        <div class="srow" style="background:#FFFDF5;margin:0 -18px;padding:10px 18px"><div><b>Prospect can turn products on and off <span class="new">new</span></b><span class="d">They see switches for E-Call and Common area sensors. Off shows the products above, fixed.</span></div><button class="sw" id="canToggle" aria-label="Prospect can turn products on and off"></button></div>
+        <div class="srow"><div><b>Prospect can change Teton Performance numbers</b><span class="d">Fall reduction, care-level gaps found a month, move-in uplift…</span></div><button class="sw" aria-label="x"></button></div>
+        <p class="hint">Separate from the proposal's choice. Each person's product choice is saved with their numbers, and shows in Who's used it (“Left out E-Call”).</p>
+      </div>
+    </div>
+    <div class="notes" style="font-size:12.5px">
+      <b>What the rep sees in Who's used it</b>
+      <div style="margin-top:8px;border-top:1px solid #F0EDE8;padding-top:8px;display:flex;gap:10px;align-items:center">
+        <span style="width:30px;height:30px;border-radius:50%;background:#EEE9FB;color:#5B3FC4;display:grid;place-items:center;font-weight:700;font-size:11px">DL</span>
+        <div><b>Dana Lee</b> <span style="font-size:10.5px;background:#FFF3DA;color:#8A5A00;border-radius:6px;padding:1px 6px;font-weight:700">3 changed</span> <span style="font-size:10.5px;background:#F3F2EF;color:#4B5563;border-radius:6px;padding:1px 6px;font-weight:700">Left out E-Call</span> <span style="font-size:10.5px;background:#EEE9FB;color:#5B3FC4;border-radius:6px;padding:1px 6px;font-weight:700">4.9×</span><br><span style="color:#6B7380">Last used today 4:09 PM</span></div>
+      </div>
+      <p class="hint" style="margin-top:10px">A product switch counts as a change and triggers the “someone changed numbers” notification, like any other number.</p>
+    </div>
+  </div>
+
+  <!-- 3. Prospect calculator -->
+  <p class="eyebrow0">3 · Prospect's ROI calculator — products they can switch</p>
+  <div class="split">
+    <div class="calc" data-calc>
+      <div class="eb">ROI calculator</div>
+      <div class="tt">ABC Senior Living</div>
+      <p class="sb">Change any number to see your own return. Your numbers are saved for you only.</p>
+      <div class="prod">
+        <p class="lbl"><span>Products in your return <span class="new">new</span></span><a data-reset>Back to Teton's proposal</a></p>
+        <div class="chips">
+          <span class="chip locked" title="Every benefit in this return comes from Resident Monitoring"><span class="dot"></span>Resident Monitoring <small>always in</small></span>
+          <button class="chip on" data-c="ecall"><span class="dot"></span>E-Call <small>$72K/yr</small></button>
+          <button class="chip on" data-c="ca"><span class="dot"></span>Common area sensors <small>$18K/yr</small></button>
+        </div>
+        <p class="why">Every benefit comes from Resident Monitoring. E-Call and Common area sensors add to Teton's cost, so leaving one out raises your return.</p>
+      </div>
+      <div class="cards">
+        <div><small>Annual value</small><b data-v="value">$1.08M</b><span>Unchanged by products</span></div>
+        <div data-up><small>Return on Teton</small><b><span data-v="roi">4.5×</span><span class="diffpill" data-v="roiDiff"></span></b><span>Teton's cost <span data-v="cost">$240,000</span>/yr</span></div>
+        <div data-up><small>Payback</small><b data-v="pay">2.7 mo</b><span>Months to cover a year</span></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="phone"><div class="calc" data-calc>
+        <div class="eb">ROI calculator</div>
+        <div class="tt">ABC Senior Living</div>
+        <div class="prod">
+          <p class="lbl"><span>Products in your return</span><a data-reset>Reset</a></p>
+          <div class="chips">
+            <span class="chip locked"><span class="dot"></span>Resident Monitoring <small>always in</small></span>
+            <button class="chip on" data-c="ecall"><span class="dot"></span>E-Call</button>
+            <button class="chip on" data-c="ca"><span class="dot"></span>Common area sensors</button>
+          </div>
+        </div>
+        <div class="cards">
+          <div data-up><small>Return</small><b data-v="roi">4.5×</b></div>
+          <div data-up><small>Payback</small><b data-v="pay">2.7 mo</b></div>
+          <div><small>Annual value</small><b data-v="value">$1.08M</b><span>Teton's cost <span data-v="cost">$240,000</span>/yr</span></div>
+        </div>
+      </div></div>
+      <p class="hint" style="text-align:center">Phone (390 px): the switches wrap, 40 px tall.</p>
+    </div>
+  </div>
+
+  <!-- 4. Numbers -->
+  <p class="eyebrow0">4 · How the numbers move (example deal; made-up figures)</p>
+  <div class="tw"><table class="mx">
+    <thead><tr><th>Products in the ROI</th><th>Annual value</th><th>Teton's annual cost</th><th>Return</th><th>Payback</th></tr></thead>
+    <tbody>
+      <tr data-combo="11"><td>Resident Monitoring + E-Call + Common area sensors</td><td>$1.08M</td><td>$240,000</td><td>4.5×</td><td>2.7 mo</td></tr>
+      <tr data-combo="10"><td>Resident Monitoring + E-Call</td><td>$1.08M</td><td>$222,000</td><td>4.9×</td><td>2.5 mo</td></tr>
+      <tr data-combo="01"><td>Resident Monitoring + Common area sensors</td><td>$1.08M</td><td>$168,000</td><td>6.4×</td><td>1.9 mo</td></tr>
+      <tr data-combo="00"><td>Resident Monitoring only</td><td>$1.08M</td><td>$150,000</td><td>7.2×</td><td>1.7 mo</td></tr>
+    </tbody>
+  </table></div>
+  <p class="hint">The same applies everywhere the cost of Teton is used: stress tests (break-even share), ROI sensitivity, What if, Return on cost, the calculator's PDF. One-time costs (install, implementation) drop by that product's share too.</p>
+
+  <!-- 5. Questions -->
+  <p class="eyebrow0">5 · Questions before building</p>
+  <div class="notes"><ol>
+    <li><b>Tech replacement.</b> Today it's a Resident Monitoring benefit (supportive tech spend replaced). If part of it is really the old nurse call that <b>E-Call</b> replaces, leaving E-Call out should lower the value too. Keep it all under Resident Monitoring (as mocked), or split it?</li>
+    <li><b>Which products count as add-ons.</b> Mocked: E-Call and Common area sensors. Should other price book items (e.g. installation finish, Edge units) follow their parent product, or always stay in?</li>
+    <li><b>Communities + products together.</b> They combine (e.g. Maple Grove only, without E-Call). The “Based on …” line would read “Based on Maple Grove · Resident Monitoring and Common area sensors.” OK?</li>
+    <li><b>Prospect switches default.</b> Mocked as on (prospect can switch). Prefer off by default?</li>
+    <li><b>A deal with only Resident Monitoring</b> shows no product section at all (nothing to choose).</li>
+  </ol></div>
+</div>
+
+<script>
+  const COST = { rm: 150000, ecall: 72000, ca: 18000 }, VALUE = 1080000;
+  const fmt = (n) => '$' + n.toLocaleString('en-US');
+  function figs(s) {
+    const cost = COST.rm + (s.ecall ? COST.ecall : 0) + (s.ca ? COST.ca : 0);
+    return { cost, roi: VALUE / cost, pay: (12 * cost) / VALUE };
+  }
+  const full = figs({ ecall: true, ca: true });
+  function paint(root, s, flash) {
+    const f = figs(s), up = f.cost < full.cost;
+    root.querySelectorAll('[data-v=cost]').forEach((e) => (e.textContent = fmt(f.cost)));
+    root.querySelectorAll('[data-v=roi]').forEach((e) => (e.textContent = f.roi.toFixed(1) + '×'));
+    root.querySelectorAll('[data-v=pay]').forEach((e) => (e.textContent = f.pay.toFixed(1) + ' mo'));
+    root.querySelectorAll('[data-v=roiDiff]').forEach((e) => (e.textContent = up ? '+' + (f.roi - full.roi).toFixed(1) + '×' : ''));
+    root.querySelectorAll('[data-up], #k2, #k3').forEach((e) => e.classList.toggle('up', up));
+    if (flash) root.querySelectorAll('[data-v=roi],[data-v=pay]').forEach((e) => { e.classList.remove('flash'); void e.offsetWidth; e.classList.add('flash'); });
+  }
+  const names = (s) => ['Resident Monitoring', s.ecall && 'E-Call', s.ca && 'Common area sensors'].filter(Boolean);
+  const list = (a) => (a.length < 3 ? a.join(' and ') : a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1]);
+
+  // 1. Proposal
+  const page = document.querySelector('.page'), prop = { ecall: true, ca: true };
+  document.querySelectorAll('.panel [data-p]').forEach((b) => b.addEventListener('click', () => {
+    prop[b.dataset.p] = !prop[b.dataset.p]; b.classList.toggle('off', !prop[b.dataset.p]);
+    page.querySelector(`[data-row=${b.dataset.p}]`).classList.toggle('off', !prop[b.dataset.p]);
+    const out = ['E-Call', 'Common area sensors'].filter((_, i) => !prop[['ecall', 'ca'][i]]);
+    const based = document.getElementById('based');
+    based.textContent = 'Based on ' + list(names(prop)) + '.' + (out.length ? ' ' + list(out) + (out.length > 1 ? ' are' : ' is') + ' in the pricing, not in this return.' : '');
+    based.classList.remove('flash'); void based.offsetWidth; based.classList.add('flash');
+    paint(page, prop, true);
+    document.querySelectorAll('[data-combo]').forEach((r) => r.classList.toggle('cur', r.dataset.combo === `${+prop.ecall}${+prop.ca}`));
+  }));
+  document.querySelector('[data-combo="11"]').classList.add('cur');
+
+  // 2. Deal room settings (starting products for the calculator)
+  const room = { ecall: true, ca: true };
+  const calcs = [...document.querySelectorAll('[data-calc]')];
+  const calcState = calcs.map(() => ({ ...room }));
+  const syncChips = (root, s) => root.querySelectorAll('[data-c]').forEach((c) => { c.classList.toggle('on', s[c.dataset.c]); c.classList.toggle('off', !s[c.dataset.c]); });
+  function cardLine() {
+    const out = ['E-Call', 'Common area sensors'].filter((_, i) => !room[['ecall', 'ca'][i]]);
+    document.getElementById('cardProd').textContent = out.length ? 'Without ' + list(out) : 'All products';
+  }
+  document.querySelectorAll('[data-r]').forEach((b) => b.addEventListener('click', () => {
+    room[b.dataset.r] = !room[b.dataset.r]; b.classList.toggle('off', !room[b.dataset.r]); cardLine();
+    calcs.forEach((c, i) => { calcState[i] = { ...room }; syncChips(c, calcState[i]); paint(c, calcState[i], true); });
+  }));
+  document.getElementById('canToggle').addEventListener('click', (e) => {
+    const on = e.currentTarget.classList.toggle('off') === false;
+    calcs.forEach((c) => c.querySelectorAll('[data-c]').forEach((x) => { x.disabled = !on; x.style.cursor = on ? '' : 'default'; }));
+    document.getElementById('cardProd').nextSibling.textContent = on ? ' · prospect can switch' : '';
+  });
+
+  // 3. Prospect calculator
+  calcs.forEach((root, i) => {
+    root.querySelectorAll('[data-c]').forEach((c) => c.addEventListener('click', () => {
+      const s = calcState[i]; s[c.dataset.c] = !s[c.dataset.c]; syncChips(root, s); paint(root, s, true);
+    }));
+    root.querySelector('[data-reset]').addEventListener('click', () => { calcState[i] = { ...room }; syncChips(root, calcState[i]); paint(root, calcState[i], true); });
+  });
+
+  // SegGroup knobs (decoration)
+  document.querySelectorAll('[data-sg]').forEach((g) => {
+    const k = g.querySelector('.knob'), bs = [...g.querySelectorAll('button')];
+    const put = (b) => { k.style.left = b.offsetLeft + 'px'; k.style.width = b.offsetWidth + 'px'; bs.forEach((x) => x.classList.toggle('on', x === b)); };
+    bs.forEach((b) => b.addEventListener('click', () => put(b))); requestAnimationFrame(() => put(bs.find((b) => b.classList.contains('on'))));
+  });
+</script>
+</body>
+</html>

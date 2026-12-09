@@ -7,6 +7,7 @@ import { scopeApprovalOf } from './dealStage';
 import { PROSPECT_APPROVER, scopeKey } from '@/lib/quote/scopeStamp';
 import type { Client, Row } from '@libsql/client';
 import { productsOf, type QuoteDraft } from '@/lib/quote/draft';
+import { cleanOut } from '@/lib/proposal/roiProducts';
 import { normalizeAllowance, type RoomType } from '@/lib/quote/roomTypes';
 import { mailer } from '@/lib/email/send';
 import { getProfile, listProfiles, type Profile } from './profiles';
@@ -109,7 +110,16 @@ function calcSettings(v: unknown, cur: CalcSettings) {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
   const comms = 'comms' in o ? calcComms(o.comms) : cur.comms;
   const line = 'commsLine' in o ? (o.commsLine === false ? false : undefined) : cur.commsLine;
-  return { lockPerf: o.lockPerf === undefined ? cur.lockPerf : o.lockPerf === true, notify: o.notify === undefined ? cur.notify : o.notify !== false, ...(comms ? { comms } : {}), ...(line === false ? { commsLine: false as const } : {}) };
+  const out = 'prodOut' in o ? cleanOut(o.prodOut) : cleanOut(cur.prodOut);
+  const sw = 'prodSwitch' in o ? (o.prodSwitch === false ? false : undefined) : cur.prodSwitch;
+  return {
+    lockPerf: o.lockPerf === undefined ? cur.lockPerf : o.lockPerf === true,
+    notify: o.notify === undefined ? cur.notify : o.notify !== false,
+    ...(comms ? { comms } : {}),
+    ...(line === false ? { commsLine: false as const } : {}),
+    ...(out.length ? { prodOut: out } : {}),
+    ...(sw === false ? { prodSwitch: false as const } : {}),
+  };
 }
 /** Community ids as saved (unset when none). */
 function calcComms(v: unknown): string[] | undefined {
@@ -128,7 +138,7 @@ export function iconChoice(v: unknown): CardIconChoice | null {
 }
 
 const toResource = (r: Row): Resource => {
-  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean; lockPerf?: boolean; notify?: boolean; comms?: unknown; commsLine?: boolean }>(r.meta, {});
+  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean; lockPerf?: boolean; notify?: boolean; comms?: unknown; commsLine?: boolean; prodOut?: unknown; prodSwitch?: boolean }>(r.meta, {});
   const kind = String(r.kind) as ResourceKind;
   const url = r.url == null ? null : String(r.url);
   return {
@@ -150,7 +160,7 @@ const toResource = (r: Row): Resource => {
     recommended: meta.recommended === true,
     comments: meta.comments !== false,
     icon: iconChoice(meta.icon),
-    ...(kind === 'calculator' ? { calc: { lockPerf: meta.lockPerf === true, notify: meta.notify !== false, ...(calcComms(meta.comms) ? { comms: calcComms(meta.comms) } : {}), ...(meta.commsLine === false ? { commsLine: false as const } : {}) } } : {}),
+    ...(kind === 'calculator' ? { calc: { lockPerf: meta.lockPerf === true, notify: meta.notify !== false, ...(calcComms(meta.comms) ? { comms: calcComms(meta.comms) } : {}), ...(meta.commsLine === false ? { commsLine: false as const } : {}), ...(cleanOut(meta.prodOut).length ? { prodOut: cleanOut(meta.prodOut) } : {}), ...(meta.prodSwitch === false ? { prodSwitch: false as const } : {}) } } : {}),
     blocks: normalizeBlocks(json(r.blocks, [])),
     updatedAt: String(r.updated_at),
     libraryItemId: r.library_item_id == null ? null : Number(r.library_item_id),

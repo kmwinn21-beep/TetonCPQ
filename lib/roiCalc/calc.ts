@@ -15,6 +15,7 @@ import { toModelInputs } from '@/lib/quote/toModelInputs';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { mixOf } from '@/lib/proposal/offer';
 import { roiMask } from '@/lib/proposal/roiScope';
+import { cleanOut, type RoiProduct } from '@/lib/proposal/roiProducts';
 
 export type CalcKind = 'perf' | 'you' | 'ind';
 export type CalcFmt = 'pct' | 'pct1' | 'usd' | 'num' | 'months' | 'hours';
@@ -25,7 +26,10 @@ export const CALC_KEYS = [
   'fallRed', 'locPct', 'moveUp', 'staff', 'tech',
 ] as const;
 export type CalcKey = (typeof CALC_KEYS)[number];
-export type Overrides = Partial<Record<CalcKey, number>>;
+export type Overrides = Partial<Record<CalcKey, number>> & {
+  /** Products this person left out of their return (where the rep lets them choose); unset: the card's choice. */
+  prodOut?: RoiProduct[];
+};
 
 export interface CalcInput {
   kind: CalcKind;
@@ -95,6 +99,8 @@ const LINE_COMPONENT: Record<LineId, keyof ModelInputs['components']> = {
 export function sanitizeOverrides(v: unknown, opts: { lockPerf?: boolean } = {}): Overrides {
   const out: Overrides = {};
   if (!v || typeof v !== 'object') return out;
+  const po = (v as { prodOut?: unknown }).prodOut;
+  if (Array.isArray(po)) out.prodOut = cleanOut(po);
   for (const k of CALC_KEYS) {
     const raw = (v as Record<string, unknown>)[k];
     if (raw === null || raw === undefined || raw === '') continue;
@@ -263,7 +269,7 @@ export function changedKeys(base: Record<CalcKey, number>, o: Overrides): CalcKe
 
 /** Overrides with anything equal to the proposal's value dropped (so "changed" is exact). */
 export function trimOverrides(base: Record<CalcKey, number>, o: Overrides): Overrides {
-  const out: Overrides = {};
+  const out: Overrides = o.prodOut ? { prodOut: [...o.prodOut] } : {};
   for (const k of changedKeys(base, o)) out[k] = o[k];
   return out;
 }

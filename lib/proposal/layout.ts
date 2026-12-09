@@ -197,6 +197,11 @@ export interface ProposalLayout {
   bcRoiComms?: string[];
   /** Don't name the chosen communities under the page titles (they're named by default when it isn't every one). */
   bcRoiCommsLine?: false;
+  /**
+   * Products left out of the ROI analysis (E-Call, common area sensors): their cost comes off the cost of Teton the
+   * return is set against (unset: every product). Resident Monitoring is always in. Pricing pages show every product.
+   */
+  bcRoiOut?: Array<'ecall' | 'commonArea'>;
   /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
   bcExpectCondensed?: string[];
   /** "What to expect" table: where it's expanded to fill most of a page (same tokens as bcExpectCondensed). */
@@ -497,6 +502,10 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
       return ids.length ? ids : undefined;
     })(),
     bcRoiCommsLine: raw.bcRoiCommsLine === false ? false : undefined,
+    bcRoiOut: (() => {
+      const o = (['ecall', 'commonArea'] as const).filter((p) => Array.isArray(raw.bcRoiOut) && raw.bcRoiOut.includes(p));
+      return o.length ? o : undefined;
+    })(),
     bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
     bcExpectExpanded: scopeTokens(raw.bcExpectExpanded),
     bcRoiKey: raw.bcRoiKey === true ? true : undefined,
