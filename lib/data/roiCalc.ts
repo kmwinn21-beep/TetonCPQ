@@ -8,6 +8,8 @@
  */
 import type { Client } from '@libsql/client';
 import { getVersion } from './quotes';
+import { getProposalCustomization } from './proposalText';
+import { withRoiScope } from '@/lib/proposal/roiScope';
 import { listResources, dealOfQuote } from './dealRooms';
 import { prospectAccess } from './agreementDocs';
 import { normalizePeople, type PublicLink, type ShareLinkPerson } from './shareLinks';
@@ -31,6 +33,12 @@ async function calcCard(db: Client, dealId: number): Promise<Resource | null> {
   return (await listResources(db, dealId)).find((r) => r.kind === 'calculator') ?? null;
 }
 
+/** The calculator's draft for a version: the communities its proposal shows the return for (bcRoiComms) on it. */
+async function calcDraft(db: Client, versionId: number, draft: QuoteDraft): Promise<QuoteDraft> {
+  const c = await getProposalCustomization(db, versionId).catch(() => null);
+  return withRoiScope(draft, c?.layout.bcRoiComms);
+}
+
 /**
  * Whether this person on this link can use the calculator: the card, the version's figures, and a return. A
  * deal-room link carries it only once the calculator was shared on it (calculator only, now or before); then everyone
@@ -43,7 +51,7 @@ export async function calcForLink(db: Client, l: PublicLink, who: { email: strin
   if (!who.team && !l.calcShared && !(await prospectAccess(db, l.dealId, who.email)).showProposal) return null;
   const v = await getVersion(db, await calcVersionId(db, l.dealId, l.content, l.versionId));
   if (!v || !v.outputs || calcUnavailable(v.inputs, !!v.outputs)) return null;
-  return { card, draft: v.inputs, outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };
+  return { card, draft: await calcDraft(db, v.id, v.inputs), outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };
 }
 
 /** A person's saved changes, as they apply now (locked performance numbers dropped). */
@@ -167,7 +175,7 @@ export async function calcUsage(db: Client, quoteId: number): Promise<CalcUsage 
     resourceId: card.id,
     lockPerf,
     versionId: v && !unavailable ? v.id : null,
-    draft: v && !unavailable ? v.inputs : null,
+    draft: v && !unavailable ? await calcDraft(db, v.id, v.inputs) : null,
     outputs: v && !unavailable ? (v.outputs as StoredOutputs) : null,
     unavailable,
     people: [...people.values()].filter((p) => !team.has(p.email) || names.has(p.email)).sort((a, b) => String(b.lastAt ?? '').localeCompare(String(a.lastAt ?? ''))),

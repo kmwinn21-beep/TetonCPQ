@@ -1986,6 +1986,12 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 .bc-cs tr.bc-cs-sub td:first-child .bc-cs-in { padding-left: 34px; font-weight: 500; color: var(--bc-body); font-size: 11.5px; }
 .bc-cs tr.bc-cs-sub td.bc-cr-c .bc-cs-in { font-size: 12px; }
 .bc-cs-cols th:first-child, .bc-cs-cols td:first-child { width: 27%; }
+/* Return on cost by community: each community's multiple, opening to its gross, cost and net. */
+.bc-cs tr.bc-cs-row td.bc-cs-x { font-weight: 600; color: var(--bc-ink); }
+.bc-cs tr.bc-cs-row td.bc-cs-x.bc-cr-sel { color: var(--bc-lav-ink); }
+.bc-cs tr.bc-cs-sub td.bc-cs-neg { color: #B2432F; }
+/* The communities the ROI covers, under the page title (only when it isn't every community). */
+.bc-cr-scope { font-size: 12.5px; line-height: 1.5; color: var(--bc-muted); margin-top: 8px; max-width: 690px; }
 .bc-cs-cols th { letter-spacing: .4px; }
 .bc-cs-cols th:not(:first-child):not(.bc-cr-avg) { font-size: 10px; color: var(--bc-ink); text-transform: none; letter-spacing: 0; }
 .bc-cs-cols th .bc-cs-thsub { display: block; text-transform: none; letter-spacing: 0; font-weight: 500; font-size: 9.5px; margin-top: 2px; }

@@ -194,11 +194,11 @@ export function CalcSections({ pg }: { pg: CalcPage }) {
   return (
     <>
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
-        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
         <MeasuringBody pg={pg} changed={false} who="" bare />
       </section>
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
-        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} />
         <StressLabel pg={pg} changed={false} label="" />
         <ScenariosBody pg={pg} changed={false} />
       </section>
@@ -439,13 +439,13 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
       <style>{'@page { size: letter landscape; margin: 0; }'}</style>
       {page(
         1,
-        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />,
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />,
         <MeasuringBody pg={pg} changed={keys.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} fill />,
       )}
       {page(
         2,
         <>
-          <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+          <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} />
           <StressLabel pg={pg} changed={keys.length > 0} label={person ? `${person}’s numbers` : 'your numbers'} />
         </>,
         <ScenariosBody pg={pg} changed={keys.length > 0} print />,
@@ -457,12 +457,13 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
 
 // ---------------------------------------------------------------- the page
 
-function SectionHead({ eyebrow, title, sub }: { eyebrow: string; title: string; sub: string }) {
+function SectionHead({ eyebrow, title, sub, scope }: { eyebrow: string; title: string; sub: string; /** The communities it covers, when it isn't every one. */ scope?: string | null }) {
   return (
     <>
       <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">{eyebrow}</p>
       <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">{title}</h2>
-      <p className="text-[12.5px] text-[#6B7380] mb-3">{sub}</p>
+      <p className={`text-[12.5px] text-[#6B7380] ${scope ? 'mb-1' : 'mb-3'}`}>{sub}</p>
+      {scope && <p className="text-[11.5px] text-[#8A919C] mb-3">{scope}</p>}
     </>
   );
 }
@@ -622,7 +623,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
       </div>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
-        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." />
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
         <Collapse open={changed}>
           <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">
             <b>{who}</b>
@@ -643,7 +644,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
       </section>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
-        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." />
+        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} />
         <StressLabel pg={pg} changed={changed} label={ro ? who : 'your numbers'} />
         <WithChanges c={changes} title={railTitle} stripTitle={stripTitle}>
           <ScenariosBody pg={pg} changed={changed} />

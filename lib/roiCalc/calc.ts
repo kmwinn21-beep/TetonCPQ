@@ -14,6 +14,7 @@ import type { ModelInputs, RoiCase } from '@/lib/model/types';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { mixOf } from '@/lib/proposal/offer';
+import { roiMask } from '@/lib/proposal/roiScope';
 
 export type CalcKind = 'perf' | 'you' | 'ind';
 export type CalcFmt = 'pct' | 'pct1' | 'usd' | 'num' | 'months' | 'hours';
@@ -219,10 +220,14 @@ export function calc(draft: QuoteDraft, o: Overrides): CalcResult {
   const rc = inputs.roiCase;
   const res = annualForCase(inputs, rc);
   const under = annualForCase(inputs, 'underperforming');
-  const lines = LINES.filter((l) => inputs.components[LINE_COMPONENT[l.id]]).map((l) => ({ id: l.id, group: l.group, label: l.label, value: Number(res.totals[LINE_FIELD[l.id]]) || 0 }));
+  // The proposal can show the return for some communities only (draft.roiOnly): only theirs adds up.
+  const mask = roiMask(draft.communities, draft.roiOnly);
+  const total = (r: AnnualCaseResult, f: keyof AnnualCaseResult['totals']) =>
+    mask ? r.communities.reduce((s, c, i) => s + (mask[i] ? Number(c[f as keyof typeof c]) || 0 : 0), 0) : Number(r.totals[f]) || 0;
+  const lines = LINES.filter((l) => inputs.components[LINE_COMPONENT[l.id]]).map((l) => ({ id: l.id, group: l.group, label: l.label, value: total(res, LINE_FIELD[l.id]) }));
   const savings = lines.filter((l) => l.group === 's').reduce((s, l) => s + l.value, 0);
   const growth = lines.filter((l) => l.group === 'r').reduce((s, l) => s + l.value, 0);
-  const mon = inputs.communities.map((c, i) => ({ c, d: res.drivers[i] })).filter((x) => x.c.monitoring !== false);
+  const mon = inputs.communities.map((c, i) => ({ c, d: res.drivers[i], i })).filter((x) => x.c.monitoring !== false && (!mask || mask[x.i]));
   const sum = (f: (x: (typeof mon)[number]) => number) => mon.reduce((s, x) => s + f(x), 0);
   const working: Working = {
     units: sum((x) => x.c.units),
@@ -235,7 +240,7 @@ export function calc(draft: QuoteDraft, o: Overrides): CalcResult {
     extraMoveIns: sum((x) => x.d.incrementalMoveIns),
     capped: mon.some((x) => x.d.incrementalMoveInsUncapped > x.d.incrementalMoveIns),
   };
-  return { roiCase: rc, values: valuesOf(inputs), lines, savings, growth, total: savings + growth, working, underTotal: under.totals.annualRoi };
+  return { roiCase: rc, values: valuesOf(inputs), lines, savings, growth, total: savings + growth, working, underTotal: total(under, 'annualRoi') };
 }
 
 /** The stress tests on the What happens if… page, with these numbers. 1.0× is break even. */

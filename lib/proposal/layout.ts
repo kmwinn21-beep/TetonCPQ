@@ -188,6 +188,15 @@ export interface ProposalLayout {
   bcSensCase?: 'stretch' | 'target' | 'base' | 'underperforming' | 'avg';
   /** Communities (ids) opened to their sources in the by-community rows. */
   bcSensOpen?: string[];
+  /** The by-community rows show each community's return on cost instead of dollars. */
+  bcSensFig?: 'roc';
+  /**
+   * The communities (ids) the ROI analysis covers: Return by ROI type, the stress tests, ROI sensitivity and the ROI
+   * calculator (unset: every community, including ones added later).
+   */
+  bcRoiComms?: string[];
+  /** Don't name the chosen communities under the page titles (they're named by default when it isn't every one). */
+  bcRoiCommsLine?: false;
   /** "What to expect" table: where it's condensed ("-" = on its own page, else a copy's key). */
   bcExpectCondensed?: string[];
   /** "What to expect" table: where it's expanded to fill most of a page (same tokens as bcExpectCondensed). */
@@ -482,6 +491,12 @@ export function sanitizeLayout(input: unknown, cleanHtml: (html: string) => stri
     bcSensView: raw.bcSensView === 'community' || raw.bcSensView === 'columns' ? raw.bcSensView : undefined,
     bcSensCase: (['stretch', 'target', 'base', 'underperforming', 'avg'] as const).find((c) => c === raw.bcSensCase),
     bcSensOpen: Array.isArray(raw.bcSensOpen) ? [...new Set(raw.bcSensOpen.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 60) : undefined,
+    bcSensFig: raw.bcSensFig === 'roc' ? 'roc' : undefined,
+    bcRoiComms: (() => {
+      const ids = Array.isArray(raw.bcRoiComms) ? [...new Set(raw.bcRoiComms.filter((x): x is string => typeof x === 'string' && ID.test(x)))].slice(0, 200) : [];
+      return ids.length ? ids : undefined;
+    })(),
+    bcRoiCommsLine: raw.bcRoiCommsLine === false ? false : undefined,
     bcExpectCondensed: scopeTokens(raw.bcExpectCondensed),
     bcExpectExpanded: scopeTokens(raw.bcExpectExpanded),
     bcRoiKey: raw.bcRoiKey === true ? true : undefined,
