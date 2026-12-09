@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROI products v2</title>
+<style>
+  body { margin:0; background:#EFEEEB; color:#16181D; font-family:Inter, system-ui, sans-serif; }
+  .wrap { max-width:1500px; margin:0 auto; padding:24px 16px 60px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { font-size:13px; color:#5B616A; line-height:1.55; max-width:980px; margin:0 0 8px; }
+  .key { display:inline-block; outline:2px dashed #E8B64A; outline-offset:2px; border-radius:4px; padding:0 4px; }
+  h2 { font-size:11px; font-weight:800; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:34px 0 6px; }
+  .what { font-size:13px; color:#3A3F47; margin:0 0 10px; line-height:1.5; max-width:1100px; }
+  .pair { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:14px; }
+  .pair.narrow { grid-template-columns:repeat(4, minmax(0,1fr)); }
+  figure { margin:0; background:#fff; border-radius:10px; padding:8px; box-shadow:0 1px 6px rgba(0,0,0,.06); min-width:0; }
+  figure img { width:100%; height:auto; display:block; border-radius:6px; }
+  figcaption { font-size:11px; font-weight:700; letter-spacing:.08em; text-transform:uppercase; color:#8A919C; margin:2px 2px 8px; }
+  figcaption b { color:#1E7A4C; }
+  ul { font-size:13px; line-height:1.55; color:#3A3F47; margin:6px 0 0; padding-left:20px; }
+  @media (max-width: 900px) { .pair, .pair.narrow { grid-template-columns:minmax(0,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Products in the ROI — on the real screens</h1>
+  <p class="lede">Each “Before” is the app as it is today (demo deal). Each “After” is the same screen with only the additions: checkboxes, one switch, and the alert text that says what's in the analysis, marked <span class="key">like this</span>. Nothing else changes format. Shown with E-Call left out. Resident Monitoring is always in; E-Call and Common area sensors can be left out, and their installation and devices go with them. The demo deal's numbers don't move in these pictures; in the build, leaving a product out takes its cost out of Teton cost / Return / stress tests, and the value stays the same.</p>
+
+  <h2>1 · Proposal — Measuring success + Options panel</h2>
+  <p class="what">Under Communities in the ROI: <b>Products in the ROI</b> checkboxes (Resident Monitoring locked on). The page's existing “Based on …” line names the products and says what's left out. The blue note now says the one choice covers communities and products; the hint adds one sentence.</p>
+  <div class="pair">
+    <figure><figcaption>Before</figcaption><img src="img/rp-success-before.png" alt=""></figure>
+    <figure><figcaption><b>After</b></figcaption><img src="img/rp-success-after.png" alt=""></figure>
+  </div>
+
+  <h2>2 · Proposal — What if + Options panel</h2>
+  <p class="what">Same panel (one choice for the version), same “Based on …” line under the What if title.</p>
+  <div class="pair">
+    <figure><figcaption>Before</figcaption><img src="img/rp-whatif-before.png" alt=""></figure>
+    <figure><figcaption><b>After</b></figcaption><img src="img/rp-whatif-after.png" alt=""></figure>
+  </div>
+
+  <h2>3 · Deal room editor — calculator card → Settings</h2>
+  <p class="what">Under Communities in the calculator: <b>Products in the calculator</b> checkboxes (where it starts) and a <b>Prospect can turn products on and off</b> switch. The card's line in the list adds “Without E-Call”.</p>
+  <div class="pair">
+    <figure><figcaption>Before</figcaption><img src="img/rp-room-before.png" alt=""></figure>
+    <figure><figcaption><b>After</b></figcaption><img src="img/rp-room-after.png" alt=""></figure>
+  </div>
+
+  <h2>4 · Share → ROI calculator only</h2>
+  <p class="what">The same setting as the deal room's, in the same place as the communities.</p>
+  <div class="pair">
+    <figure><figcaption>Before</figcaption><img src="img/rp-share-before.png" alt=""></figure>
+    <figure><figcaption><b>After</b></figcaption><img src="img/rp-share-after.png" alt=""></figure>
+  </div>
+
+  <h2>5 · Prospect's ROI calculator — desktop</h2>
+  <p class="what">In the Assumption Editor, under the Annual return / Teton cost / Return card: <b>Products in your return</b> checkboxes and one line explaining it. Both “Based on …” lines (Measuring success, What happens if…) name the products. Ticking a box updates Teton cost and Return in that card and everything below.</p>
+  <div class="pair">
+    <figure><figcaption>Before</figcaption><img src="img/rp-calc-desk-before.png" alt=""></figure>
+    <figure><figcaption><b>After</b></figcaption><img src="img/rp-calc-desk-after.png" alt=""></figure>
+  </div>
+
+  <h2>6 · Prospect's ROI calculator — phone</h2>
+  <p class="what">The page's “Based on …” line, and the same checkboxes inside the existing “Adjust the Numbers” sheet.</p>
+  <div class="pair narrow">
+    <figure><figcaption>Page · before</figcaption><img src="img/rp-calc-phonepage-before.png" alt=""></figure>
+    <figure><figcaption><b>Page · after</b></figcaption><img src="img/rp-calc-phonepage-after.png" alt=""></figure>
+    <figure><figcaption>Adjust the Numbers · before</figcaption><img src="img/rp-calc-phone-before.png" alt=""></figure>
+    <figure><figcaption><b>Adjust the Numbers · after</b></figcaption><img src="img/rp-calc-phone-after.png" alt=""></figure>
+  </div>
+
+  <h2>Decided</h2>
+  <ul>
+    <li>Tech replacement stays a Resident Monitoring benefit (value doesn't change with products).</li>
+    <li>Other items follow their parent product (E-Call devices and install with E-Call; common-area devices with Common area sensors).</li>
+    <li>Communities and products combine: “Based on Maple Grove (1 of 2 communities) · Resident Monitoring and Common area sensors.”</li>
+    <li>Prospect checkboxes on by default; the rep can switch them off.</li>
+    <li>Product labels use the price book's display names; a deal with only Resident Monitoring shows no products section.</li>
+  </ul>
+</div>
+</body>
+</html>
