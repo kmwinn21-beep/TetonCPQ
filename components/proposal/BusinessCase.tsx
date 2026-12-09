@@ -48,6 +48,7 @@ import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/b
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
 import { dropElems, elemBlockId, elemLabel, removeElem } from '@/lib/proposal/elems';
 import { ElemBody, ElemOptions, ValuePicker } from './CustomElems';
+import { useAlignedTables } from './alignTables';
 import { proposalVariables, variableValues } from '@/lib/proposal/variables';
 import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
@@ -1463,6 +1464,8 @@ function AddPreviewPage({ props, layout, page, edits }: { props: BcProps; layout
 
 function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onlyNo }: BcProps & { /** Render just this page (a page showing another mix). */ only?: string; onlyNo?: number }) {
   const articleId = useContext(ArticleIdContext);
+  // Filled columns line up from table to table on each page; pills span their columns' header text.
+  useAlignedTables(articleId);
   const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
