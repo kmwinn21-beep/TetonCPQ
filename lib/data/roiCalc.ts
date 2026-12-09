@@ -16,6 +16,7 @@ import type { Resource } from '@/lib/resources/model';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { baseValues, calcUnavailable, changedKeys, sanitizeOverrides, trimOverrides, type Overrides } from '@/lib/roiCalc/calc';
+import { changeCount } from '@/lib/roiCalc/page';
 
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
 const parse = (v: unknown): unknown => {
@@ -73,7 +74,7 @@ export async function saveNumbers(db: Client, l: PublicLink, who: { email: strin
           ON CONFLICT(deal_id, email) DO UPDATE SET overrides = excluded.overrides, updated_at = datetime('now')`,
     args: [l.dealId, email, JSON.stringify(kept)],
   });
-  const changed = changedKeys(baseValues(c.draft), kept).length;
+  const changed = changeCount(c.draft, kept);
   const moved = JSON.stringify(before) !== JSON.stringify(kept);
   if (moved && changed > 0 && c.card.calc?.notify !== false && l.ownerId != null) await noteVisit(db, l, email, changed);
   return kept;
@@ -247,7 +248,7 @@ export interface CalcShareState {
 export async function calcShareState(db: Client, l: PublicLink, who: { email: string; team?: boolean | null }): Promise<CalcShareState> {
   const me = who.email.trim().toLowerCase();
   const c = await calcForLink(db, l, who);
-  const mine = c && !who.team ? changedKeys(baseValues(c.draft), await numbersFor(db, l.dealId, me, c.lockPerf)).length : 0;
+  const mine = c && !who.team ? changeCount(c.draft, await numbersFor(db, l.dealId, me, c.lockPerf)) : 0;
   const nameOf = (e: string) => l.people.find((p) => p.email === e)?.name ?? e;
   return {
     people: l.people.map((p: ShareLinkPerson) => ({ email: p.email, name: p.name, addedBy: p.addedBy == null ? null : p.addedBy === me ? 'you' : nameOf(p.addedBy), you: p.email === me })),

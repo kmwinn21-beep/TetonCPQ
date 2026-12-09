@@ -373,7 +373,8 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     if (!hasCalc || !cDraft || !cOut || !cn.ready) return [];
     const pg = calcPage(cDraft, cOut, cn.overrides);
     const x = times(pg.mine.total / (pg.cost || 1));
-    return pg.changed ? [`${pg.changed} changed`, `${x} yours`] : [`${x} Teton’s case`];
+    const n = pg.changed + pg.prodChanges.length;
+    return n ? [`${n} changed`, `${x} yours`] : [`${x} Teton’s case`];
   }, [hasCalc, cDraft, cOut, cn.ready, cn.overrides]);
   const look = (x: Resource) => cardLook(x);
   const chipsOf = (x: Resource) => {

@@ -3,7 +3,7 @@ import { priceBook } from '@/lib/pricing/catalog';
 import { defaultDraft, newCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { applyChoices, choicesOf } from '@/lib/quote/products';
 import { computeOutputs } from '@/lib/quote/outputs';
-import { calcPage } from '@/lib/roiCalc/page';
+import { calcPage, changeCount, changeWords, prodChanges } from '@/lib/roiCalc/page';
 import { calc, sanitizeOverrides, trimOverrides, baseValues } from '@/lib/roiCalc/calc';
 import { annualCost, basedOnLine, roiCostBasis, roiOptional, roiOutOf, roiProductWords, withoutProducts } from './roiProducts';
 
@@ -75,6 +75,37 @@ describe('Products in the ROI', () => {
     // Communities and products together.
     const both = calcPage({ ...sw, roiOnly: [d.communities[0].id] }, out, {});
     expect(both.scope).toBe('Based on Maple Grove (1 of 2 communities) · Resident monitoring and Common area sensors. E-Call is in the pricing, not in this return.');
+  });
+
+  it('a product the prospect puts in or leaves out is a change: Teton’s case keeps the card’s products and cost', () => {
+    const d = draft();
+    const out = computeOutputs(d, book).outputs;
+    const sw = { ...d, roiProdSwitch: true };
+    const same = calcPage(sw, out, {});
+    expect(same.prodChanges).toEqual([]);
+    expect(same.baseCost).toBe(same.cost);
+    expect(same.cols.some((c) => c.id === 'yours')).toBe(false);
+    // E-Call left out: theirs costs less, Teton's case doesn't move.
+    const left = calcPage(sw, out, { prodOut: ['ecall'] });
+    expect(left.prodChanges).toEqual([{ id: 'ecall', out: true }]);
+    expect(left.baseCost).toBeCloseTo(same.cost, 6);
+    expect(left.cost).toBeLessThan(left.baseCost);
+    expect(left.baseStress).toEqual(same.stress);
+    expect(left.stress.half).toBeGreaterThan(left.baseStress.half);
+    const yours = left.cols.find((c) => c.id === 'yours')!;
+    expect(yours.cost).toBe(left.cost);
+    expect(left.cols.filter((c) => c.id !== 'yours').every((c) => c.cost === left.baseCost)).toBe(true);
+    // Card leaves E-Call out, they put it back: "added".
+    const card = { ...sw, roiOut: ['ecall' as const] };
+    expect(prodChanges(card, { prodOut: [] })).toEqual([{ id: 'ecall', out: false }]);
+    expect(prodChanges(card, { prodOut: ['ecall'] })).toEqual([]);
+    // Without the switch, their choice isn't a change.
+    expect(prodChanges(d, { prodOut: ['ecall'] })).toEqual([]);
+    // Counted with numbers.
+    expect(changeCount(sw, { prodOut: ['ecall'] })).toBe(1);
+    expect(changeWords(2, 1)).toBe('2 numbers, 1 product');
+    expect(changeWords(0, 1)).toBe('1 product');
+    expect(changeWords(1, 0)).toBe('1 number');
   });
 
   it('a deal saved before products were picked (E-Call on, no products list) can leave E-Call out', () => {

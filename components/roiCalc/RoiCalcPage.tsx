@@ -10,7 +10,7 @@ import { createPortal } from 'react-dom';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { CALC_INPUTS, LINES, changedKeys, fmtValue, sanitizeOverrides, trimOverrides, type CalcKey, type CalcKind, type LineId, type Overrides } from '@/lib/roiCalc/calc';
-import { calcPage, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
+import { calcPage, changeWords, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { RoiProductChecks, optionalNames } from '@/components/proposal/RoiProducts';
@@ -64,7 +64,7 @@ export interface RoiCalcProps {
 export function RoiCalcPage(p: RoiCalcProps) {
   const pg = useMemo(() => calcPage(p.draft, p.outputs, p.overrides), [p.draft, p.outputs, p.overrides]);
   const ro = !p.onChange;
-  const changed = pg.changed > 0;
+  const changed = pg.changed > 0 || pg.prodChanges.length > 0;
   const who = ro ? (p.whose ? `${p.whose}’s numbers` : `Teton’s ${pg.caseName} case`) : 'Your numbers';
   const [open, setOpen] = useState<Set<LineId>>(() => new Set());
   const [pulse, setPulse] = useState<CalcKey | null>(null);
@@ -90,6 +90,14 @@ export function RoiCalcPage(p: RoiCalcProps) {
     if (!p.onChange) return;
     p.onChange({ ...p.overrides, prodOut: out });
     p.onWelcomeDone?.();
+  };
+  // A product back to Teton's case (the card's choice); with nothing else changed, their own choice goes.
+  const resetProduct = (id: RoiProduct) => {
+    if (!p.onChange) return;
+    const cur = pg.products.out;
+    const next: Overrides = { ...p.overrides, prodOut: cur.includes(id) ? cur.filter((x) => x !== id) : [...cur, id] };
+    if (pg.prodChanges.length === 1) delete next.prodOut;
+    p.onChange(next);
   };
   const toggle = (id: LineId) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const showMe = () => {
@@ -150,7 +158,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
       setPdfBusy(false);
     }
   };
-  const changes: ChangesProps = { pg, keys, ro, onReset: (k) => set(k, undefined), onFind: find };
+  const changes: ChangesProps = { pg, keys, ro, onReset: (k) => set(k, undefined), onFind: find, onResetProduct: resetProduct };
 
   const panel = (
     <Panel ctx={ctx} who={who} welcome={!ro && !!p.welcome && !changed} onShowMe={showMe} onGotIt={() => p.onWelcomeDone?.()} onResetAll={resetAll} roName={p.whose ?? null} />
@@ -222,6 +230,62 @@ interface ChangesProps {
   ro: boolean;
   onReset: (k: CalcKey) => void;
   onFind: (k: CalcKey) => void;
+  onResetProduct?: (id: RoiProduct) => void;
+}
+
+/** Numbers and products changed. */
+const countOf = (c: ChangesProps) => c.keys.length + c.pg.prodChanges.length;
+
+/** "E-Call left out", "Common area sensors added". */
+const prodWords = (pg: CalcPage) => pg.prodChanges.map((x) => `${pg.products.names[x.id]} ${x.out ? 'left out' : 'added'}`).join(', ');
+
+/** Each product put in or left out, then what Teton costs now against Teton's case. */
+function ProductItems({ c, print = false }: { c: ChangesProps; print?: boolean }) {
+  const { pg } = c;
+  if (!pg.prodChanges.length) return null;
+  const whose = c.ro ? 'their' : 'your';
+  return (
+    <>
+      {pg.prodChanges.map((x, i) =>
+        print ? (
+          <div key={x.id} className={`flex items-center gap-1.5 py-[5px] ${i ? 'border-t border-[#F5E6C8]' : ''}`}>
+            <i className="w-1.5 h-1.5 rounded-full flex-none bg-[#2563B8]" aria-hidden="true" />
+            <b className="flex-1 min-w-0 text-[11px] font-semibold leading-tight">{pg.products.names[x.id]}</b>
+            <span className="flex items-center gap-1 text-[11px] whitespace-nowrap">
+              <s className="text-[#A3A9B2]">{x.out ? 'In' : 'Out'}</s>
+              <span aria-hidden="true">→</span>
+              <span className={`${chipBase} ${KIND.you.chip} !text-[10.5px] !leading-[1.55] !px-[5px]`}>{x.out ? 'Left out' : 'Added'}</span>
+            </span>
+          </div>
+        ) : (
+          <div key={x.id} className={`py-2 ${i ? 'border-t border-[#F5E6C8]' : ''}`}>
+            <span className="block text-[9px] font-extrabold tracking-[.8px] uppercase text-[#2563B8]">Product</span>
+            <b className="block text-[12px] font-semibold leading-snug">{pg.products.names[x.id]}</b>
+            <small className="block text-[10.5px] text-[#8A919C] mt-px mb-1">
+              {x.out ? `Left out of ${whose} return: its cost comes off, the value doesn’t change` : `Added to ${whose} return: its cost goes on, the value doesn’t change`}
+            </small>
+            <div className="flex items-center gap-1.5 text-[12px]">
+              <s className="text-[#A3A9B2]">{x.out ? 'In' : 'Out'}</s>
+              <span aria-hidden="true">→</span>
+              <span className={`${chipBase} ${KIND.you.chip} shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]`}>{x.out ? 'Left out' : 'Added'}</span>
+              {!c.ro && c.onResetProduct && (
+                <button type="button" onClick={() => c.onResetProduct!(x.id)} className="ml-auto text-[11.5px] font-semibold text-[#2563B8] hover:underline" aria-label={`Put ${pg.products.names[x.id]} back as in Teton’s case`}>
+                  Reset
+                </button>
+              )}
+            </div>
+          </div>
+        ),
+      )}
+      <div className={`flex justify-between gap-2 tabular-nums text-[#3F4752] ${print ? 'text-[10.5px] pb-[5px]' : 'text-[11px] pb-2'}`}>
+        <span>Teton cost</span>
+        <span>
+          <s className="text-[#A3A9B2]">{money(pg.baseCost)}</s> → <b>{money(pg.cost)}</b>
+        </span>
+      </div>
+      {c.keys.length > 0 && <div className="border-t border-[#F5E6C8]" />}
+    </>
+  );
 }
 
 /** The lines a number feeds ("Care Revenue Capture"), from the page's own (display) names. */
@@ -236,6 +300,7 @@ function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean })
   if (print)
     return (
       <>
+        <ProductItems c={c} print />
         {c.keys.map((k, i) => {
           const kind = CALC_INPUTS[k].kind === 'perf' ? 'perf' : 'you';
           return (
@@ -254,6 +319,7 @@ function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean })
     );
   return (
     <>
+      <ProductItems c={c} />
       {c.keys.map((k, i) => {
         const kind = CALC_INPUTS[k].kind;
         const inner = (
@@ -293,19 +359,19 @@ const returnFoot = (pg: CalcPage) => (
   <div className="border-t border-[#F5E6C8] pt-2 mt-1 text-[11px] text-[#8A6A35] flex justify-between">
     <span>Return</span>
     <span className="tabular-nums">
-      <s className="text-[#A3A9B2]">{times(pg.base.total / (pg.cost || 1))}</s> → <b className="text-[#4B32B8]">{times(pg.mine.total / (pg.cost || 1))}</b>
+      <s className="text-[#A3A9B2]">{times(pg.base.total / (pg.baseCost || 1))}</s> → <b className="text-[#4B32B8]">{times(pg.mine.total / (pg.cost || 1))}</b>
     </span>
   </div>
 );
 
 /** Beside a section on wide screens: the same list in both sections, sticking while the section scrolls by. */
 function ChangesRail({ c, title, print = false }: { c: ChangesProps; title: string; print?: boolean }) {
-  if (!c.keys.length)
+  if (!countOf(c))
     return (
       <div className="border-[1.5px] border-dashed border-[#DAD4C8] bg-white rounded-xl px-3 py-3">
         <h4 className="text-[12.5px] font-bold">{title}</h4>
         <p className="text-[11px] text-[#6B7380] leading-snug mt-1">
-          {c.ro ? `Nothing changed. This is Teton’s ${c.pg.caseName} case.` : `Nothing changed yet. You’re looking at Teton’s ${c.pg.caseName} case. Numbers you change in the panel will be listed here.`}
+          {c.ro ? `Nothing changed. This is Teton’s ${c.pg.caseName} case.` : `Nothing changed yet. You’re looking at Teton’s ${c.pg.caseName} case. ${c.pg.products.canChoose ? 'Numbers and products' : 'Numbers'} you change in the panel will be listed here.`}
         </p>
       </div>
     );
@@ -313,7 +379,7 @@ function ChangesRail({ c, title, print = false }: { c: ChangesProps; title: stri
     <div className={`border border-[#F2D29B] bg-[#FFFBF3] rounded-xl px-3 pt-3 pb-2.5 ${print ? '' : 'sticky top-3'}`}>
       <h4 className="text-[12.5px] font-bold flex items-center gap-1.5">
         <span aria-hidden="true">✎</span> {title}
-        <span className="ml-auto bg-[#FFE9C2] text-[#7A4A00] rounded-full text-[10.5px] px-[7px] py-px">{c.keys.length}</span>
+        <span className="ml-auto bg-[#FFE9C2] text-[#7A4A00] rounded-full text-[10.5px] px-[7px] py-px">{countOf(c)}</span>
       </h4>
       <p className="text-[11px] text-[#8A6A35] leading-snug mt-0.5 mb-1">
         Compared against Teton’s {c.pg.caseName} case.
@@ -338,14 +404,12 @@ function ChangesRail({ c, title, print = false }: { c: ChangesProps; title: stri
 /** Narrower screens: a strip at the top of the section that opens to the same list. */
 function ChangesStrip({ c, title }: { c: ChangesProps; title: string }) {
   const [open, setOpen] = useState(false);
-  if (!c.keys.length) return null;
+  if (!countOf(c)) return null;
   return (
     <div className="border border-[#F2D29B] bg-[#FFFBF3] rounded-[10px] mb-3">
       <button type="button" aria-expanded={open} onClick={() => setOpen((o) => !o)} className="w-full flex items-center gap-2 px-3 py-2 text-[12px] font-semibold text-[#7A4A00] text-left">
         <span aria-hidden="true">✎</span>
-        <span>
-          {c.keys.length} {title}
-        </span>
+        <span>{title}</span>
         <span className={`ml-auto text-[10px] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">
           ▶
         </span>
@@ -448,15 +512,15 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
       {page(
         1,
         <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />,
-        <MeasuringBody pg={pg} changed={keys.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} fill />,
+        <MeasuringBody pg={pg} changed={keys.length > 0 || pg.prodChanges.length > 0} who={person ? `${person}’s numbers` : 'Your numbers'} fill />,
       )}
       {page(
         2,
         <>
           <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} />
-          <StressLabel pg={pg} changed={keys.length > 0} label={person ? `${person}’s numbers` : 'your numbers'} />
+          <StressLabel pg={pg} changed={keys.length > 0 || pg.prodChanges.length > 0} label={person ? `${person}’s numbers` : 'your numbers'} />
         </>,
-        <ScenariosBody pg={pg} changed={keys.length > 0} print />,
+        <ScenariosBody pg={pg} changed={keys.length > 0 || pg.prodChanges.length > 0} print />,
       )}
     </div>,
     mount,
@@ -563,6 +627,11 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
                       <span className="block w-max mx-auto mb-1 rounded-full bg-[#6A5BC7] text-white text-[8px] tracking-[.6px] px-[7px] py-px">MODELED</span>
                       {c.name.replace(/^Modeled /, '')}
                     </>
+                  ) : c.id === 'yours' && pg.prodChanges.length ? (
+                    <>
+                      {c.name}
+                      <span className="block normal-case tracking-normal font-semibold text-[9.5px]">{yoursSub(pg)}</span>
+                    </>
                   ) : (
                     c.name
                   )}
@@ -589,11 +658,21 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
                 </td>
               ))}
             </tr>
+            {pg.prodChanges.length > 0 && (
+              <tr>
+                <td className={`px-2 ${rowH} border-t border-[#F0EDE7] font-semibold`}>Teton cost</td>
+                {pg.cols.map((c) => (
+                  <td key={c.id} className={`px-2 ${rowH} border-t border-[#F0EDE7] tabular-nums ${cellCls(c)}`}>
+                    {money(-c.cost)}
+                  </td>
+                ))}
+              </tr>
+            )}
             <tr>
               <td className={`px-2 ${print ? 'h-[48px] py-0' : 'py-1.5'} border-t border-[#F0EDE7] font-semibold`}>Return on cost</td>
               {pg.cols.map((c) => (
                 <td key={c.id} className={`px-2 ${print ? 'h-[48px] py-0' : 'py-1.5'} border-t border-[#F0EDE7] text-[15px] font-semibold tabular-nums ${cellCls(c)}`}>
-                  {times(c.total / (pg.cost || 1))}
+                  {times(c.total / (c.cost || 1))}
                 </td>
               ))}
             </tr>
@@ -607,7 +686,10 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
 function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byline, actions, busy = false }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void; byline?: ReactNode; actions?: ReactNode; busy?: boolean }) {
   const alone = useContext(Standalone);
   const railTitle = ro ? 'What changed' : 'What you changed';
-  const stripTitle = ro ? (changes.keys.length === 1 ? 'number changed' : 'numbers changed') : changes.keys.length === 1 ? 'number you changed' : 'numbers you changed';
+  // "1 number you changed", "1 product you changed", "3 changes you made".
+  const nk = changes.keys.length;
+  const np = pg.prodChanges.length;
+  const stripTitle = nk && np ? `${nk + np} ${ro ? 'changes' : 'changes you made'}` : `${changeWords(nk, np)} ${ro ? 'changed' : 'you changed'}`;
   return (
     <div className="px-4 sm:px-8 pt-6 sm:pt-7 pb-28 lg:pb-10 min-w-0">
       <div className="sm:flex sm:items-start sm:gap-4">
@@ -636,7 +718,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
           <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">
             <b>{who}</b>
             <span>
-              · {pg.changed} {pg.changed === 1 ? 'number' : 'numbers'} changed · Teton’s {pg.caseName} case was <b>{times(pg.base.total / (pg.cost || 1))}</b>
+              · {changeWords(pg.changed, pg.prodChanges.length)} changed · Teton’s {pg.caseName} case was <b>{times(pg.base.total / (pg.baseCost || 1))}</b>
             </span>
             <span className="flex-1" />
             {!ro && (
@@ -662,6 +744,12 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
     </div>
   );
 }
+/** Under Yours in the table: "without E-Call", "with Common area sensors". */
+const yoursSub = (pg: CalcPage) => {
+  const out = pg.prodChanges.filter((x) => x.out).map((x) => pg.products.names[x.id]);
+  const inn = pg.prodChanges.filter((x) => !x.out).map((x) => pg.products.names[x.id]);
+  return [inn.length ? `with ${inn.join(' and ')}` : '', out.length ? `without ${out.join(' and ')}` : ''].filter(Boolean).join(', ');
+};
 const cellCls = (c: CalcPage['cols'][number]) => (c.modeled ? 'bg-[#F3F0FF] text-center' : c.id === 'yours' ? 'bg-[#FFF4DE] text-[#7A4A00] font-bold' : '');
 
 /** fill: the PDF, where it grows to the bottom of the page with taller rows. */
@@ -672,10 +760,13 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
       return { id: l.id, label: l.label, a, b: l.value, d: a ? (l.value - a) / Math.abs(a) : l.value ? 1 : 0 };
     })
     .sort((x, y) => Math.abs(y.d) - Math.abs(x.d));
-  const xa = pg.base.total / (pg.cost || 1);
+  const xa = pg.base.total / (pg.baseCost || 1);
   const xb = pg.mine.total / (pg.cost || 1);
   const xd = xa ? (xb - xa) / xa : 0;
-  const mx = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.d))), Math.min(1, Math.abs(xd)));
+  // A product put in or left out moves what Teton costs (less is better: green).
+  const costRow = pg.prodChanges.length > 0 && Math.round(pg.cost) !== Math.round(pg.baseCost);
+  const cd = pg.baseCost ? (pg.cost - pg.baseCost) / pg.baseCost : 0;
+  const mx = Math.max(0.1, ...rows.map((r) => Math.min(1, Math.abs(r.d))), Math.min(1, Math.abs(xd)), costRow ? Math.min(1, Math.abs(cd)) : 0);
   const grid = fill ? 'grid-cols-[minmax(130px,170px)_minmax(0,1fr)_minmax(170px,210px)]' : 'grid-cols-[minmax(0,1fr)_auto] md:grid-cols-[minmax(110px,160px)_minmax(0,1fr)_minmax(150px,200px)]';
   const bar = (d: number, h = fill ? 'h-4' : 'h-3') => {
     const wd = (Math.min(1, Math.abs(d)) / mx) * 48;
@@ -686,7 +777,7 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
       </div>
     );
   };
-  const pctPill = (d: number) => <span className={`inline-block ml-1.5 rounded-full px-1.5 font-extrabold text-[10.5px] ${d < 0 ? 'bg-[#FDECEA] text-[#B4232C]' : 'bg-[#E3F4EA] text-[#17794A]'}`}>{signedPct(d)}</span>;
+  const pctPill = (d: number, good = d >= 0) => <span className={`inline-block ml-1.5 rounded-full px-1.5 font-extrabold text-[10.5px] ${good ? 'bg-[#E3F4EA] text-[#17794A]' : 'bg-[#FDECEA] text-[#B4232C]'}`}>{signedPct(d)}</span>;
   return (
     <div className={`border border-[#ECE8DF] rounded-xl px-3.5 pt-3 pb-2 mt-3.5 ${fill ? 'flex-1 min-h-0 flex flex-col' : ''}`}>
       <div className="flex items-start gap-2.5 flex-wrap">
@@ -699,6 +790,20 @@ function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: bo
           <span>Compared against {pg.caseName} Case</span>
         </span>
       </div>
+      {costRow && (
+        <div className={`grid ${grid} gap-x-2.5 gap-y-1 items-center border-b border-[#F1EEE7] text-[12px] ${fill ? 'flex-1 min-h-[26px] max-h-[44px] py-1' : 'py-1.5'}`}>
+          <b className="font-semibold">
+            Teton cost
+            <small className="block font-medium text-[#6B7380] text-[10.5px]">{prodWords(pg)}</small>
+          </b>
+          {bar(-cd)}
+          <div className="text-right tabular-nums">
+            <s className="text-[#A3A9B2] mr-1 text-[11px]">{money(pg.baseCost)}</s>
+            <b>{money(pg.cost)}</b>
+            {pctPill(cd, cd <= 0)}
+          </div>
+        </div>
+      )}
       {rows.map((r) => {
         const same = Math.round(r.a) === Math.round(r.b);
         return (
@@ -817,7 +922,7 @@ function PanelProducts({ ctx }: { ctx: PanelCtx }) {
 function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { ctx: PanelCtx; who: string; welcome: boolean; onShowMe: () => void; onGotIt: () => void; onResetAll: () => void; roName: string | null }) {
   const { pg, ro } = ctx;
   const alone = useContext(Standalone);
-  const changed = pg.changed > 0;
+  const changed = pg.changed > 0 || pg.prodChanges.length > 0;
   const x = pg.mine.total / (pg.cost || 1);
   return (
     <div className="text-[13px] text-[#1B2430]">
@@ -843,7 +948,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
         <div>
           <small className="block text-[9.5px] tracking-[1px] font-extrabold text-[#8A919C] uppercase">Return</small>
           <b className="text-[15px] tabular-nums text-[#4B32B8]">{times(x)}</b>
-          <span className="block text-[11px] text-[#8A919C]">{changed ? `${pg.caseName} ${times(pg.base.total / (pg.cost || 1))}` : 'Teton’s case'}</span>
+          <span className="block text-[11px] text-[#8A919C]">{changed ? `${pg.caseName} ${times(pg.base.total / (pg.baseCost || 1))}` : 'Teton’s case'}</span>
         </div>
       </div>
       <PanelProducts ctx={ctx} />
