@@ -13,10 +13,9 @@ function Card({ children }: { children: React.ReactNode }) {
   return (
     <main className="min-h-screen min-h-dvh bg-[#FBF8F3] flex items-center justify-center px-4 py-10" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className="w-full max-w-[420px] rounded-[18px] border border-[#ECE7DF] bg-white px-6 sm:px-8 pt-7 pb-6 shadow-[0_10px_30px_rgba(0,0,0,.06)] [animation:fadeUp_.3s_ease-out] motion-reduce:[animation:none]">
-        <p className="flex items-center gap-2 text-[20px] font-bold text-teton-ink">
+        <p className="flex items-center">
           {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img src="/teton-logo.png" alt="" className="w-[26px] h-[26px] object-contain" />
-          Teton
+          <img src="/TetonLogoWordmark.png" alt="Teton" width={3037} height={686} className="h-[24px] w-auto" />
         </p>
         {children}
       </div>

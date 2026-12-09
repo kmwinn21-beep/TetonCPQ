@@ -97,8 +97,7 @@ import { ONE_PAGERS, onePagerInfo, onePagerParts } from '@/lib/proposal/onePager
 const Logo = () => (
   <span className="bc-logo">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src="/teton-logo.png" alt="" aria-hidden="true" />
-    Teton
+    <img src="/TetonLogoWordmark.png" alt="Teton" width={3037} height={686} />
   </span>
 );
 
