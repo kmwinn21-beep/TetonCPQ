@@ -92,7 +92,8 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   // Stakeholder names in the wording ({signor_first}…): only the ones it uses.
   const stakeVars = await stakeholderVarsFor(db, l.dealId, JSON.stringify(stored));
   // A deal-room link the calculator was shared on keeps it as a card (on the same version's figures).
-  const calcFigures = hideProposal && l.calcShared && v.outputs ? { draft: v.inputs, outputs: v.outputs } : null;
+  const calcNow = hideProposal && l.calcShared ? await calcForLink(db, l, who) : null;
+  const calcFigures = calcNow ? { draft: calcNow.draft, outputs: calcNow.outputs } : null;
   return (
     <StakeholderVarsProvider value={stakeVars}>
     <ScopeStampProvider value={scopeStamp}>

@@ -142,6 +142,7 @@ export function ProspectCalcView(p: Props) {
           onWelcomeDone={cn.doneWelcome}
           person={cn.name}
           standalone
+          pdfFile={(o) => `/api/share/${encodeURIComponent(p.token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`}
           byline={byline}
           actions={shareBtn}
           onDownload={() => track([{ target: 'item', resourceId: p.resourceId, kind: 'download' }])}
