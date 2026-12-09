@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mock: ROI preview &amp; goal seek (Assumptions tab)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+<style>
+  :root { --ink:#151A23; --mut:#6B7380; --line:#E7E3DA; --bg:#F7F5F0; --card:#fff; --vio:#5B3FD6; --vioL:#F1EEFD; --grn:#2E9E5B; --blu:#7FA9EA; --amb:#B7791F; --ambL:#FFF6E5; --red:#D9473B; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family: Inter, system-ui, sans-serif; color:var(--ink); background:#E9E6DF; font-size:14px; }
+  .lbl { max-width:1320px; margin:28px auto 8px; padding:0 20px; font-size:12px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#8A6D3B; }
+  .note { max-width:1320px; margin:0 auto 10px; padding:0 20px; color:#5b5f66; font-size:13px; line-height:1.5; }
+  .intro { max-width:1320px; margin:0 auto; padding:28px 20px 4px; }
+  .intro h1 { margin:0 0 6px; font-size:22px; }
+  .intro p { margin:0; color:#4b5058; line-height:1.55; max-width:900px; }
+
+  /* ---------- context: the assumptions section header ---------- */
+  .ctx { max-width:1320px; margin:0 auto; padding:0 20px; }
+  .sec { background:#FBFAF7; border:1px solid var(--line); border-radius:14px; padding:18px 22px; display:flex; align-items:center; gap:14px; }
+  .eyebrow { font-size:11.5px; font-weight:700; letter-spacing:.14em; color:#3a3f47; }
+  .sec p { margin:4px 0 0; color:var(--mut); font-size:13.5px; }
+  .grow { flex:1; }
+  .btn { border:1px solid var(--line); background:#fff; border-radius:10px; padding:8px 13px; font:600 13.5px Inter; color:var(--ink); cursor:pointer; display:inline-flex; gap:7px; align-items:center; min-height:38px; }
+  .btn.pri { background:var(--vio); color:#fff; border-color:var(--vio); }
+  .btn.pri:disabled { opacity:.45; cursor:default; }
+  .btn.ghost { border-color:transparent; background:transparent; color:var(--mut); }
+  .btn.new { position:relative; }
+  .btn.new::after { content:'New'; position:absolute; top:-8px; right:-8px; background:var(--vio); color:#fff; font-size:10px; padding:1px 6px; border-radius:99px; }
+  .ic { width:38px; height:38px; display:grid; place-items:center; border:1px solid var(--line); border-radius:10px; background:#fff; color:#555; }
+
+  /* ---------- modal ---------- */
+  .stage { max-width:1320px; margin:0 auto; padding:0 20px 40px; }
+  .backdrop { background:rgba(21,26,35,.45); border-radius:16px; padding:22px; }
+  .modal { background:var(--bg); border-radius:14px; overflow:hidden; box-shadow:0 30px 80px rgba(0,0,0,.25); display:flex; flex-direction:column; height:860px; animation: pop .3s ease; }
+  @keyframes pop { from { opacity:0; transform: translateY(10px) scale(.99); } }
+  @media (prefers-reduced-motion: reduce) { .modal, .fade { animation:none !important; transition:none !important; } }
+  .mh { display:flex; align-items:center; gap:14px; padding:14px 18px; background:#fff; border-bottom:1px solid var(--line); }
+  .mh h2 { margin:0; font-size:16px; }
+  .mh .sub { color:var(--mut); font-size:12.5px; margin-top:2px; }
+  .seg { position:relative; display:inline-flex; background:#F1EFEA; border-radius:10px; padding:3px; }
+  .seg button { position:relative; z-index:1; border:0; background:transparent; font:600 13px Inter; padding:7px 14px; border-radius:8px; color:var(--mut); cursor:pointer; min-height:34px; }
+  .seg button.on { color:var(--ink); }
+  .seg .pill { position:absolute; top:3px; bottom:3px; background:#fff; border-radius:8px; box-shadow:0 1px 3px rgba(0,0,0,.12); transition: left .25s ease, width .25s ease; }
+  .x { width:36px; height:36px; border-radius:9px; border:0; background:transparent; font-size:20px; color:var(--mut); cursor:pointer; }
+  .mb { flex:1; display:grid; grid-template-columns: 430px minmax(0,1fr); min-height:0; }
+  .left { background:#fff; border-right:1px solid var(--line); overflow:auto; padding:16px 18px 20px; }
+  .right { overflow:auto; padding:18px 22px 24px; }
+  .mf { display:flex; align-items:center; gap:10px; padding:12px 18px; background:#fff; border-top:1px solid var(--line); }
+  .mf .msg { color:var(--mut); font-size:12.5px; flex:1; }
+  .chg { display:inline-block; background:var(--ambL); color:#7A4B00; border:1px solid #F5D9A8; border-radius:99px; padding:2px 9px; font-weight:600; font-size:12px; }
+
+  .h3 { font-size:11px; font-weight:700; letter-spacing:.13em; color:#80858d; text-transform:uppercase; margin:2px 0 8px; }
+  .hint { color:var(--mut); font-size:12.5px; line-height:1.45; margin:0 0 12px; }
+  table.m { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.m th { text-align:left; font-weight:600; color:#80858d; font-size:11px; padding:0 4px 6px; vertical-align:bottom; line-height:1.2; }
+  table.m td { padding:3px 4px; }
+  table.m td.cs { font-weight:600; white-space:nowrap; padding-right:6px; }
+  tr.sel td { background:var(--vioL); }
+  tr.sel td:first-child { border-radius:8px 0 0 8px; } tr.sel td:last-child { border-radius:0 8px 8px 0; }
+  .in { width:100%; min-width:0; border:1px solid #DDD8CE; border-radius:8px; padding:7px 6px; font:500 13px Inter; text-align:right; background:#fff; }
+  .in.moved { border-color:#E9B949; background:#FFFBF0; }
+  .was { color:#9AA0A8; text-decoration:line-through; font-size:11px; margin-right:4px; }
+  .groups { margin-top:16px; display:grid; gap:8px; }
+  .grp { border:1px solid var(--line); border-radius:10px; padding:10px 12px; display:flex; justify-content:space-between; color:#3b4048; font-weight:600; font-size:13px; }
+  .grp span { color:var(--mut); font-weight:400; font-size:12px; }
+
+  /* goal seek */
+  .goals { display:grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap:8px; margin-bottom:14px; }
+  .goal { border:1px solid var(--line); border-radius:10px; padding:9px 9px 8px; background:#fff; }
+  .goal.sel { border-color:#C9BEF5; background:var(--vioL); }
+  .goal .n { font-size:11px; font-weight:700; color:#5d636c; text-transform:uppercase; letter-spacing:.08em; }
+  .goal .now { font-size:11.5px; color:var(--mut); margin:2px 0 6px; }
+  .goal .gi { display:flex; align-items:center; border:1px solid #DDD8CE; border-radius:8px; background:#fff; padding:0 7px; }
+  .goal .gi input { border:0; width:100%; min-width:0; font:700 16px Inter; padding:6px 0; outline:none; background:transparent; }
+  .goal .gi b { color:var(--mut); font-size:14px; }
+  .goal .res { font-size:11.5px; margin-top:6px; font-weight:600; }
+  .ok { color:var(--grn); } .bad { color:var(--red); }
+  .levers { display:flex; flex-wrap:wrap; gap:6px; margin:0 0 14px; }
+  .lev { border:1px solid #DDD8CE; background:#fff; border-radius:99px; padding:6px 11px; font:600 12.5px Inter; color:#3b4048; cursor:pointer; display:flex; gap:6px; align-items:center; min-height:34px; }
+  .lev .dot { width:14px; height:14px; border-radius:4px; border:1.5px solid #B9B3A8; display:grid; place-items:center; font-size:10px; color:#fff; }
+  .lev.on { border-color:var(--vio); background:var(--vioL); color:#3B2A99; }
+  .lev.on .dot { background:var(--vio); border-color:var(--vio); }
+  .warn { background:#FFF4F2; border:1px solid #F3C9C2; color:#8A2A20; border-radius:10px; padding:9px 11px; font-size:12.5px; margin-bottom:12px; line-height:1.45; }
+  .sugg td.v { text-align:right; white-space:nowrap; font-variant-numeric: tabular-nums; }
+  .sugg .up { color:var(--grn); font-weight:700; } .sugg .dn { color:var(--red); font-weight:700; }
+  .sugg .same { color:#9AA0A8; }
+  .capped { font-size:10px; font-weight:700; color:#8A2A20; background:#FDE8E4; border-radius:4px; padding:0 4px; margin-left:3px; }
+
+  /* ---------- preview (the prospect's sections) ---------- */
+  .pv-top { display:flex; align-items:center; gap:10px; margin-bottom:12px; }
+  .pv-top .t { font-size:12.5px; color:var(--mut); }
+  .pcard { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px 20px; margin-bottom:14px; }
+  .ey { font-size:11px; font-weight:700; letter-spacing:.16em; color:var(--red); }
+  .pcard h4 { margin:5px 0 2px; font-size:18px; }
+  .pcard .lede { color:var(--mut); font-size:13px; margin:0 0 14px; }
+  .vc { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .vbox { border:1px solid var(--line); border-radius:12px; padding:12px 14px; }
+  .tag { display:inline-block; font-size:10px; font-weight:700; letter-spacing:.1em; padding:3px 8px; border-radius:99px; }
+  .tag.g { background:#E7F6EC; color:#1F7A45; } .tag.b { background:#E8F0FD; color:#2B5BB0; }
+  .big { font-size:24px; font-weight:800; margin:8px 0 6px; font-variant-numeric: tabular-nums; }
+  .big .was { font-size:12px; font-weight:500; }
+  .row { display:flex; justify-content:space-between; border-top:1px solid #F0EDE6; padding:6px 0; font-size:13px; }
+  .row b { color:var(--amb); font-variant-numeric: tabular-nums; }
+  .bar { position:relative; height:10px; background:#E9E6DF; border-radius:99px; margin:16px 0 4px; overflow:visible; }
+  .bar .g, .bar .b { position:absolute; top:0; bottom:0; transition: width .3s ease, left .3s ease; }
+  .bar .g { left:0; background:var(--grn); border-radius:99px 0 0 99px; } .bar .b { background:var(--blu); border-radius:0 99px 99px 0; }
+  .bar .cost { position:absolute; top:-5px; width:2px; height:20px; background:#111; transition:left .3s ease; }
+  .costl { position:relative; height:16px; font-size:11.5px; color:#555; }
+  .costl span { position:absolute; white-space:nowrap; transition:left .3s ease; }
+  .ends { display:flex; justify-content:space-between; font-size:11.5px; color:#555; }
+  .roc { margin-top:12px; display:flex; align-items:center; justify-content:space-between; background:var(--vioL); border-radius:12px; padding:10px 14px; }
+  .roc .k { font-weight:700; } .roc .v { font-size:24px; font-weight:800; color:var(--vio); font-variant-numeric: tabular-nums; }
+  .stress { display:grid; grid-template-columns: 1.1fr 1fr 1fr; gap:8px; margin:10px 0 12px; }
+  .sbox { border:1px solid var(--line); border-radius:12px; padding:10px 12px; display:flex; gap:10px; align-items:center; font-size:12px; color:#3b4048; }
+  .sbox .x2 { font-size:20px; font-weight:800; font-variant-numeric: tabular-nums; min-width:52px; }
+  .sbox.be { grid-row: span 2; flex-direction:column; align-items:flex-start; justify-content:center; }
+  .sbox.be .x2 { font-size:32px; }
+  table.sv { width:100%; border-collapse:collapse; font-size:12.5px; }
+  table.sv th { font-size:10.5px; letter-spacing:.1em; color:#80858d; text-align:left; padding:6px 8px; font-weight:700; }
+  table.sv td { padding:6px 8px; border-top:1px solid #F0EDE6; font-variant-numeric: tabular-nums; }
+  table.sv td:first-child { font-weight:600; }
+  table.sv .mod { background:var(--vioL); }
+  table.sv tr.tot td { border-top:1.5px solid #222; font-weight:700; }
+  table.sv tr.r td { font-size:15px; font-weight:700; }
+  .cell-ch { background:#FFF6E0 !important; box-shadow: inset 0 0 0 1px #F2D58C; }
+  .goalhit { font-size:10px; font-weight:700; padding:1px 5px; border-radius:4px; margin-left:4px; vertical-align:middle; }
+  .goalhit.ok { background:#E7F6EC; } .goalhit.bad { background:#FDE8E4; }
+  .fade { transition: opacity .25s ease; }
+
+  /* phone */
+  .phone { width:min(390px,100%); margin:0 auto; background:var(--bg); border-radius:28px; border:10px solid #1b1b1b; overflow:hidden; height:780px; display:flex; flex-direction:column; }
+  @media (max-width: 900px) {
+    .mb { grid-template-columns: 1fr; }
+    .right { display:none; }
+    .modal { height:auto; }
+    .backdrop { padding:0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>ROI preview &amp; goal seek — Assumptions tab</h1>
+  <p>A <b>Preview ROI</b> button on the ROI Assumptions section opens a large modal. Left: the assumptions, in two modes. Right: the prospect’s <b>Measuring Success</b> and <b>ROI Scenarios</b> sections, exactly as the ROI calculator shows them, redrawn on every change with “was” values beside anything that moved. Nothing reaches the deal until <b>Apply to deal inputs</b>. Numbers here are demo figures (ABC Senior Living) from a simplified model; the real build runs the deal’s own engine.</p>
+</div>
+
+<div class="lbl">1 · Where it lives</div>
+<div class="note">On the Assumptions tab, in the ROI Assumptions header, next to the comments button.</div>
+<div class="ctx">
+  <div class="sec">
+    <div class="grow">
+      <div class="eyebrow">ROI ASSUMPTIONS</div>
+      <p>The numbers behind each benefit.</p>
+    </div>
+    <button class="btn new"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/></svg>Preview ROI &amp; goal seek</button>
+    <div class="ic">💬</div>
+  </div>
+</div>
+
+<div class="lbl">2 · The modal (interactive — switch modes, type goals, toggle levers)</div>
+<div class="note"><b>Adjust</b>: change any case’s improvement metrics by hand and watch the prospect’s pages move. <b>Goal seek</b>: type the return on cost you want for each case, pick which metrics it’s allowed to move, and it works out the values. Caps (100% fall reduction, 100% tech replacement) are respected; a goal it can’t reach says so and shows the closest it can get.</div>
+<div class="stage">
+  <div class="backdrop">
+    <div class="modal" id="modal">
+      <div class="mh">
+        <div>
+          <h2>ROI preview</h2>
+          <div class="sub">ABC Senior Living · what the prospect sees in the ROI calculator</div>
+        </div>
+        <div class="grow"></div>
+        <div class="seg" id="seg"><span class="pill"></span><button data-m="adjust" class="on">Adjust</button><button data-m="seek">Goal seek</button></div>
+        <button class="x" aria-label="Close">×</button>
+      </div>
+      <div class="mb">
+        <div class="left" id="left"></div>
+        <div class="right">
+          <div class="pv-top"><span class="t">Prospect view · selected case: <b>Target</b></span><div class="grow"></div><span class="chg" id="chgCount">No changes</span></div>
+          <div id="preview"></div>
+        </div>
+      </div>
+      <div class="mf">
+        <div class="msg" id="footMsg">Changes stay in this preview until you apply them. Applying updates the draft; save a version to share it.</div>
+        <button class="btn ghost" id="reset">Reset</button>
+        <button class="btn">Cancel</button>
+        <button class="btn pri" id="apply" disabled>Apply to deal inputs</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="lbl">3 · Phone</div>
+<div class="note">Full-screen sheet. Inputs first; a sticky “Return on cost” strip shows the four cases, and “See prospect view” opens the preview below.</div>
+<div class="stage">
+  <div class="phone">
+    <div class="mh" style="padding:12px 14px"><div><h2 style="font-size:15px">ROI preview</h2><div class="sub">ABC Senior Living</div></div><div class="grow"></div><button class="x">×</button></div>
+    <div style="padding:10px 14px;background:#fff;border-bottom:1px solid var(--line)"><div class="seg" style="display:flex"><span class="pill" style="left:3px;width:calc(50% - 3px)"></span><button class="on" style="flex:1">Adjust</button><button style="flex:1">Goal seek</button></div></div>
+    <div id="phoneStrip" style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px 14px;background:var(--vioL);border-bottom:1px solid #DCD3FA"></div>
+    <div style="flex:1;overflow:auto;padding:14px;background:#fff" id="phoneBody"></div>
+    <div class="mf" style="padding:10px 14px"><button class="btn" style="flex:1">See prospect view</button><button class="btn pri" style="flex:1" disabled>Apply</button></div>
+  </div>
+</div>
+
+<script>
+// ---- simplified demo model: each line moves with one metric; cost fixed ----
+const COST = 92400;
+const CASES = ['Stretch','Target','Base','Under perform'];
+const SEL = 1;
+const MET = [
+  { k:'fall', label:'Fall reduction', unit:'%', step:1, max:100 },
+  { k:'loc', label:'LOC gaps / mo', unit:'', step:0.5, max:40 },
+  { k:'move', label:'Move-in uplift', unit:'%', step:1, max:50 },
+  { k:'staff', label:'Staffing alignment', unit:'%', step:1, max:40 },
+  { k:'tech', label:'Tech replacement', unit:'%', step:1, max:100 },
+];
+const SAVED = [
+  { fall:75, loc:15, move:15, staff:12, tech:50 },
+  { fall:60, loc:10, move:10, staff:10, tech:20 },
+  { fall:42, loc:7.5, move:7, staff:8, tech:10 },
+  { fall:34, loc:5, move:3, staff:0, tech:0 },
+];
+const LINES = [
+  { n:'Staffing Alignment', g:'c', f:m=>m.staff*7800 },
+  { n:'Fall cost avoidance', g:'c', f:m=>m.fall*240 },
+  { n:'Tech replacement', g:'c', f:m=>m.tech*260 },
+  { n:'Care Revenue Capture', g:'r', f:m=>m.loc*19500 },
+  { n:'Move-in impact', g:'r', f:m=>m.move*10400 },
+  { n:'Increased Length of Stay', g:'r', f:m=>m.fall*820 },
+];
+const total = m => LINES.reduce((s,l)=>s+l.f(m),0);
+const roc = m => total(m)/COST;
+const $ = n => '$'+Math.round(n).toLocaleString('en-US');
+const x = v => (Math.round(v*10)/10).toFixed(1)+'×';
+const clone = o => JSON.parse(JSON.stringify(o));
+
+let mode = 'adjust';
+let cur = clone(SAVED);
+let goals = [7.5, 4.7, 3.2, 2.1];
+let levers = { fall:true, loc:true, move:true, staff:true, tech:false };
+let seek = null; // suggested metrics
+
+function solveCase(i){
+  const base = SAVED[i], on = MET.filter(m=>levers[m.k]);
+  const target = goals[i];
+  if (!on.length || !(target>0)) return { m:clone(base), hit:false, reach:roc(base) };
+  // scale the allowed levers together by one factor s (capped per metric), bisection on s
+  const at = s => { const m = clone(base); on.forEach(d=>{ const v = base[d.k] === 0 ? s - 1 >= 0 ? (s-1)*SAVED[1][d.k] : 0 : base[d.k]*s; m[d.k] = Math.min(d.max, Math.max(0, v)); }); return m; };
+  let lo = 0, hi = 50;
+  if (roc(at(hi)) < target) { const m = round(at(hi)); return { m, hit:false, reach:roc(m) }; }
+  for (let k=0;k<60;k++){ const mid=(lo+hi)/2; if (roc(at(mid))<target) lo=mid; else hi=mid; }
+  const m = nudge(round(at(hi)), on, target);
+  return { m, hit: Math.abs(roc(m)-target) < 0.05, reach: roc(m) };
+}
+// after rounding to whole steps, step the allowed metric that closes the gap best until the return lands on the goal (to 0.1×)
+function nudge(m, on, target){
+  for (let k=0;k<30;k++){
+    const gap = target - roc(m); if (Math.abs(gap) < 0.05) break;
+    let best=null, bestErr=Math.abs(gap);
+    on.forEach(d=>{ const t=clone(m); t[d.k]=Math.min(d.max, Math.max(0, +(t[d.k]+Math.sign(gap)*d.step).toFixed(2))); const e=Math.abs(target-roc(t)); if(e<bestErr-1e-9){ bestErr=e; best=t; } });
+    if (!best) break; m = best;
+  }
+  return m;
+}
+function round(m){ MET.forEach(d=>{ m[d.k] = Math.round(m[d.k]/d.step)*d.step; }); return m; }
+function runSeek(){ seek = SAVED.map((_,i)=>solveCase(i)); cur = seek.map(s=>s.m); }
+
+function changedCount(){ let n=0; cur.forEach((m,i)=>MET.forEach(d=>{ if (m[d.k]!==SAVED[i][d.k]) n++; })); return n; }
+
+function renderLeft(){
+  const L = document.getElementById('left');
+  if (mode==='adjust'){
+    L.innerHTML = `<div class="h3">Teton improvement metrics</div>
+      <p class="hint">How well Teton performs in each case. Target is the selected case, so it drives Measuring Success; all four feed the scenarios table.</p>
+      <table class="m"><tr><th>Case</th>${MET.map(d=>`<th>${d.label}${d.unit?` (${d.unit})`:''}</th>`).join('')}</tr>
+      ${cur.map((m,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>`<td><input class="in ${m[d.k]!==SAVED[i][d.k]?'moved':''}" data-i="${i}" data-k="${d.k}" value="${m[d.k]}" inputmode="decimal"></td>`).join('')}</tr>`).join('')}
+      </table>
+      <div class="groups">
+        <div class="grp">Valuation &amp; margin <span>9% cap rate · 35% margin ›</span></div>
+        <div class="grp">Client — revenue <span>90% occupancy · $5,000 rent ›</span></div>
+        <div class="grp">Client — staffing <span>9 residents / caregiver ›</span></div>
+        <div class="grp">Falls &amp; move-outs <span>8% lead to a move-out ›</span></div>
+      </div>
+      <p class="hint" style="margin-top:12px">The other assumption groups open here too, the same fields as the tab.</p>`;
+    L.querySelectorAll('input.in').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ cur[+e.target.dataset.i][e.target.dataset.k]=v; seek=null; renderPreview(); updFoot(); e.target.classList.toggle('moved', v!==SAVED[+e.target.dataset.i][e.target.dataset.k]); } }));
+  } else {
+    const order = goals.every((g,i)=>i===0||g<=goals[i-1]);
+    L.innerHTML = `<div class="h3">Return on cost goals</div>
+      <p class="hint">Type the return you want for each case. It solves each case on its own, moving only the metrics you allow.</p>
+      <div class="goals">${goals.map((g,i)=>{ const s=seek&&seek[i]; return `<div class="goal ${i===SEL?'sel':''}"><div class="n">${CASES[i]}</div><div class="now">now ${x(roc(SAVED[i]))}</div><div class="gi"><input data-g="${i}" value="${g}" inputmode="decimal"><b>×</b></div>${s?`<div class="res ${s.hit?'ok':'bad'}">${s.hit?'✓ '+x(s.reach):'Best: '+x(s.reach)}</div>`:''}</div>`; }).join('')}</div>
+      ${order?'':'<div class="warn">The goals should go Stretch ≥ Target ≥ Base ≥ Under perform, or the scenarios table will read oddly to the prospect.</div>'}
+      <div class="h3">Metrics it can move</div>
+      <div class="levers">${MET.map(d=>`<button class="lev ${levers[d.k]?'on':''}" data-l="${d.k}"><span class="dot">${levers[d.k]?'✓':''}</span>${d.label}</button>`).join('')}</div>
+      <p class="hint">Allowed metrics move together, in proportion to where they are now, so the case keeps its shape. Lock any you’ve agreed with the prospect.</p>
+      ${seek?suggTable():''}
+      ${seek&&seek.some(s=>!s.hit)?`<div class="warn">${seek.map((s,i)=>s.hit?'':`<b>${CASES[i]}</b> can’t reach ${x(goals[i])} with these metrics (best ${x(s.reach)}). Allow another metric or lower the goal.`).filter(Boolean).join('<br>')}</div>`:''}`;
+    L.querySelectorAll('[data-g]').forEach(inp=>inp.addEventListener('input',e=>{ const v=parseFloat(e.target.value); if(!isNaN(v)){ goals[+e.target.dataset.g]=v; runSeek(); renderAll(true); } }));
+    L.querySelectorAll('[data-l]').forEach(b=>b.addEventListener('click',()=>{ levers[b.dataset.l]=!levers[b.dataset.l]; runSeek(); renderAll(); }));
+  }
+}
+function suggTable(){
+  return `<div class="h3" style="margin-top:4px">Suggested metrics</div>
+  <div style="overflow-x:auto"><table class="m sugg"><tr><th>Case</th>${MET.map(d=>`<th style="text-align:right">${d.label}</th>`).join('')}</tr>
+  ${seek.map((s,i)=>`<tr class="${i===SEL?'sel':''}"><td class="cs">${CASES[i].replace(' perform','')}</td>${MET.map(d=>{ const a=SAVED[i][d.k], b=s.m[d.k]; const cap = b>=d.max; return `<td class="v">${a===b?`<span class="same">${fmt(b,d)}</span>`:`<span class="was">${fmt(a,d)}</span><span class="${b>a?'up':'dn'}">${fmt(b,d)}</span>${cap?'<span class="capped">max</span>':''}`}</td>`; }).join('')}</tr>`).join('')}
+  </table></div>`;
+}
+const fmt = (v,d) => (d.step<1? v.toFixed(1): v)+(d.unit||'');
+
+function renderPreview(){
+  const m = cur[SEL], s0 = SAVED[SEL];
+  const ls = LINES.map(l=>({ ...l, v:l.f(m), w:l.f(s0) }));
+  const c = ls.filter(l=>l.g==='c'), r = ls.filter(l=>l.g==='r');
+  const sum = a=>a.reduce((t,l)=>t+l.v,0), sumW=a=>a.reduce((t,l)=>t+l.w,0);
+  const tot = sum(ls), max = Math.max(tot, total(s0))*1.02;
+  const w = v => (v/max*100).toFixed(2)+'%';
+  const was = (a,b) => Math.round(a)!==Math.round(b) ? `<span class="was">${$(b)}</span>`:'';
+  const costPct = COST/max*100;
+  const allR = cur.map(roc), savedR = SAVED.map(roc);
+  const be = COST/tot, beW = COST/total(s0);
+  const noStaff = (tot - ls[0].v)/COST, costOnly = sum(c)/COST;
+  const stressBox = (v, w0, t) => `<div class="sbox"><div class="x2" style="color:${v>=1.5?'var(--ink)':'var(--amb)'}">${x(v)}</div><div>${t}${Math.abs(v-w0)>=0.05?`<br><span class="was">${x(w0)}</span>`:''}</div></div>`;
+  document.getElementById('preview').innerHTML = `
+  <div class="pcard fade">
+    <div class="ey">MEASURING SUCCESS</div><h4>Annual Return on Teton Analysis</h4><p class="lede">The annual impact we believe Teton will have across your community.</p>
+    <div class="vc">
+      <div class="vbox"><span class="tag g">1 · COST SAVINGS / AVOIDANCE</span><div class="big">${$(sum(c))} ${was(sum(c),sumW(c))}</div>${c.map(l=>`<div class="row"><span>${l.n}</span><b>${$(l.v)}</b></div>`).join('')}</div>
+      <div class="vbox"><span class="tag b">2 · REVENUE GROWTH</span><div class="big">${$(sum(r))} ${was(sum(r),sumW(r))}</div>${r.map(l=>`<div class="row"><span>${l.n}</span><b>${$(l.v)}</b></div>`).join('')}</div>
+    </div>
+    <div class="bar"><div class="g" style="width:${w(sum(c))}"></div><div class="b" style="left:${w(sum(c))};width:${w(sum(r))}"></div><div class="cost" style="left:${costPct}%"></div></div>
+    <div class="costl"><span style="left:calc(${costPct}% - 4px)">▲ Teton costs ${$(COST)} a year</span></div>
+    <div class="ends"><span>$0</span><span>${$(tot)} annual return</span></div>
+    <div class="roc"><div><div class="k">Return on cost</div><div style="font-size:12px;color:var(--mut)">Target case</div></div><div class="v">${Math.abs(allR[SEL]-savedR[SEL])>=0.05?`<span class="was" style="font-size:13px">${x(savedR[SEL])}</span>`:''}${x(allR[SEL])}</div></div>
+  </div>
+  <div class="pcard fade">
+    <div class="ey">ROI SCENARIOS</div><h4>What happens if…</h4><p class="lede">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+    <div class="stress">
+      <div class="sbox be"><div style="font-size:10.5px;font-weight:700;letter-spacing:.12em;color:#5d636c">TO BREAK EVEN</div><div class="x2" style="color:var(--amb)">${Math.round(be*100)}%</div>${Math.round(be*100)!==Math.round(beW*100)?`<span class="was">${Math.round(beW*100)}%</span>`:''}<div>of the projected value needs to be delivered.</div></div>
+      ${stressBox(costOnly, sumW(c)/COST, 'return if Teton only generates cost savings and avoidance')}
+      ${stressBox(noStaff, (total(s0)-LINES[0].f(s0))/COST, 'return if staffing isn’t impacted at all')}
+      ${stressBox(allR[SEL]/2, savedR[SEL]/2, 'return if every source of value is cut in half')}
+      ${stressBox(allR[3], savedR[3], 'return if Teton under performs')}
+    </div>
+    <table class="sv">
+      <tr><th>SOURCE OF VALUE</th>${CASES.map((n,i)=>`<th class="${i===SEL?'mod':''}">${n.toUpperCase()}</th>`).join('')}</tr>
+      ${LINES.map(l=>`<tr><td>${l.n}</td>${cur.map((m,i)=>{ const ch=Math.round(l.f(m))!==Math.round(l.f(SAVED[i])); return `<td class="${i===SEL?'mod':''} ${ch?'cell-ch':''}">${$(l.f(m))}</td>`; }).join('')}</tr>`).join('')}
+      <tr class="tot"><td>Net Annual Benefit</td>${cur.map((m,i)=>`<td class="${i===SEL?'mod':''}">${$(total(m))}</td>`).join('')}</tr>
+      <tr class="r"><td style="font-size:12.5px">Return on cost</td>${cur.map((m,i)=>{ const v=roc(m); const g = mode==='seek'&&seek; const hit = g && Math.abs(v-goals[i])<0.05; return `<td class="${i===SEL?'mod':''} ${Math.abs(v-savedR[i])>=0.05?'cell-ch':''}">${x(v)}${g?`<span class="goalhit ${hit?'ok':'bad'}">${hit?'goal ✓':'goal '+x(goals[i])}</span>`:''}${Math.abs(v-savedR[i])>=0.05?`<div class="was" style="font-size:10.5px">${x(savedR[i])}</div>`:''}</td>`; }).join('')}</tr>
+    </table>
+  </div>`;
+  // phone strip
+  document.getElementById('phoneStrip').innerHTML = cur.map((m,i)=>`<div style="text-align:center"><div style="font-size:9.5px;font-weight:700;letter-spacing:.08em;color:#5d636c">${CASES[i].replace(' perform','').toUpperCase()}</div><div style="font-weight:800;font-size:16px;color:${i===SEL?'var(--vio)':'var(--ink)'}">${x(roc(m))}</div></div>`).join('');
+}
+function updFoot(){
+  const n = changedCount();
+  document.getElementById('chgCount').textContent = n ? `${n} metric${n===1?'':'s'} changed` : 'No changes';
+  document.getElementById('apply').disabled = !n;
+  document.getElementById('apply').textContent = n ? `Apply ${n} change${n===1?'':'s'} to deal inputs` : 'Apply to deal inputs';
+}
+function renderPhone(){
+  document.getElementById('phoneBody').innerHTML = `<div class="h3">Teton improvement metrics</div>${CASES.map((c,i)=>`<div style="border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin-bottom:8px;${i===SEL?'background:var(--vioL);border-color:#C9BEF5':''}"><div style="font-weight:700;margin-bottom:6px">${c}${i===SEL?' <span style="font-size:11px;color:var(--vio)">selected</span>':''}</div>${MET.map(d=>`<div style="display:flex;align-items:center;justify-content:space-between;padding:4px 0;font-size:13px"><span>${d.label}</span><input class="in" style="width:84px" value="${SAVED[i][d.k]}${d.unit}"></div>`).join('')}</div>`).join('')}`;
+}
+function renderAll(keepFocus){
+  const a = document.activeElement, g = a && a.dataset && a.dataset.g, pos = a && a.selectionStart;
+  renderLeft(); renderPreview(); updFoot();
+  if (keepFocus && g!=null){ const el=document.querySelector(`[data-g="${g}"]`); if(el){ el.focus(); try{el.setSelectionRange(pos,pos);}catch(e){} } }
+}
+// SegGroup
+const seg = document.getElementById('seg'), pill = seg.querySelector('.pill');
+function movePill(){ const on = seg.querySelector('button.on'); pill.style.left = on.offsetLeft+'px'; pill.style.width = on.offsetWidth+'px'; }
+seg.querySelectorAll('button').forEach(b=>b.addEventListener('click',()=>{ seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z===b)); mode=b.dataset.m; if(mode==='seek'){ runSeek(); } movePill(); renderAll(); }));
+document.getElementById('reset').addEventListener('click',()=>{ cur=clone(SAVED); seek = mode==='seek' ? null : null; if(mode==='seek') runSeek(); renderAll(); });
+// start in goal seek with the example goals, so the screenshot shows it working
+const startMode = new URLSearchParams(location.search).get('mode') || 'seek';
+if (startMode==='seek'){ seg.querySelectorAll('button').forEach(z=>z.classList.toggle('on', z.dataset.m==='seek')); mode='seek'; runSeek(); }
+renderAll(); renderPhone(); requestAnimationFrame(movePill);
+</script>
+</body>
+</html>
