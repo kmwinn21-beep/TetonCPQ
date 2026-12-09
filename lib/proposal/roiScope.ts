@@ -64,9 +64,21 @@ export function withRoiScope(draft: QuoteDraft, ids: readonly string[] | undefin
   return mask ? { ...draft, roiOnly: draft.communities.filter((_, i) => mask[i]).map((c) => c.id), ...(line === false ? { roiLine: false as const } : {}) } : draft;
 }
 
-/** The communities the ROI covers, the same on every page and document of a proposal version: sets it on the version's layout and every document's. */
-export function withRoiChoice<L extends { bcRoiComms?: string[]; bcRoiCommsLine?: false; bcDocs?: Array<{ layout: L }> }>(l: L, v: { ids: string[] | undefined; line: false | undefined }): L {
-  const one = <X extends { bcRoiComms?: string[]; bcRoiCommsLine?: false }>(x: X): X => {
+type RoiOut = Array<'ecall' | 'commonArea'>;
+/**
+ * The communities and products the ROI covers, the same on every page and document of a proposal version: sets them on
+ * the version's layout and every document's. Only the parts given change (ids and line together; out on its own).
+ */
+export function withRoiChoice<L extends { bcRoiComms?: string[]; bcRoiCommsLine?: false; bcRoiOut?: RoiOut; bcDocs?: Array<{ layout: L }> }>(
+  l: L,
+  v: { ids: string[] | undefined; line: false | undefined } | { out: RoiOut | undefined },
+): L {
+  const one = <X extends { bcRoiComms?: string[]; bcRoiCommsLine?: false; bcRoiOut?: RoiOut }>(x: X): X => {
+    if ('out' in v) {
+      const n = { ...x, bcRoiOut: v.out?.length ? [...v.out] : undefined };
+      if (!n.bcRoiOut) delete n.bcRoiOut;
+      return n;
+    }
     const n = { ...x, bcRoiComms: v.ids?.length ? [...v.ids] : undefined, bcRoiCommsLine: v.line };
     if (!n.bcRoiComms) delete n.bcRoiComms;
     if (n.bcRoiCommsLine === undefined) delete n.bcRoiCommsLine;

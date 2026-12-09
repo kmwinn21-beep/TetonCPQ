@@ -13,6 +13,8 @@ import { CALC_INPUTS, LINES, changedKeys, fmtValue, sanitizeOverrides, trimOverr
 import { calcPage, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
+import { RoiProductChecks, optionalNames } from '@/components/proposal/RoiProducts';
+import type { RoiProduct } from '@/lib/proposal/roiProducts';
 
 const KIND: Record<CalcKind, { name: string; chip: string; ink: string; note: string }> = {
   perf: { name: 'Teton Performance', chip: 'text-[#6C4FE0] bg-[#F0ECFF] border-[#D5CAFA]', ink: '#6C4FE0', note: 'From Teton results at other operators.' },
@@ -83,6 +85,12 @@ export function RoiCalcPage(p: RoiCalcProps) {
     p.onChange(Object.fromEntries(Object.entries(p.overrides).filter(([k]) => !keys.has(k as CalcKey))) as Overrides);
   };
   const resetAll = () => p.onChange?.({});
+  // Products in their return (where the rep lets them choose): saved with their numbers.
+  const setProducts = (out: RoiProduct[]) => {
+    if (!p.onChange) return;
+    p.onChange({ ...p.overrides, prodOut: out });
+    p.onWelcomeDone?.();
+  };
   const toggle = (id: LineId) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const showMe = () => {
     const first = pg.mine.lines.find((l) => l.id === 'care') ?? pg.mine.lines[0];
@@ -91,7 +99,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
     setPulse(first.id === 'care' ? 'locUplift' : LINES.find((l) => l.id === first.id)!.keys.find((k) => CALC_INPUTS[k].kind === 'you') ?? null);
     p.onWelcomeDone?.();
   };
-  const ctx: PanelCtx = { pg, ro, lockPerf: p.lockPerf, open, toggle, pulse, onChip: (k, el) => setPop((cur) => (cur?.k === k ? null : { k, el })), resetLine };
+  const ctx: PanelCtx = { pg, ro, lockPerf: p.lockPerf, open, toggle, pulse, onChip: (k, el) => setPop((cur) => (cur?.k === k ? null : { k, el })), resetLine, setProducts: ro ? undefined : setProducts };
   const keys = useMemo(() => changedKeys(pg.baseValues, p.overrides), [pg.baseValues, p.overrides]);
   // "What changed" → the line it's in, opened in the panel with that number pulsing.
   const find = (k: CalcKey) => {
@@ -779,6 +787,31 @@ interface PanelCtx {
   pulse: CalcKey | null;
   onChip: (k: CalcKey, el: HTMLElement) => void;
   resetLine: (id: LineId) => void;
+  /** Absent: read only. */
+  setProducts?: (out: RoiProduct[]) => void;
+}
+
+/** "Products in your return": E-Call and common area sensors on and off (Resident Monitoring always in). */
+function PanelProducts({ ctx }: { ctx: PanelCtx }) {
+  const alone = useContext(Standalone);
+  const p = ctx.pg.products;
+  if (!p.canChoose) return null;
+  const out = p.out.map((k) => p.names[k]);
+  const outText = out.length > 1 ? `${out.slice(0, -1).join(', ')} and ${out[out.length - 1]}` : out[0];
+  const many = out.length > 1;
+  return (
+    <>
+      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#8A919C] mt-3.5">Products in your return</p>
+      <div className="border border-[#EEECE7] rounded-xl px-1.5 py-1 mt-2 bg-white">
+        <RoiProductChecks p={p} onChange={ctx.setProducts} />
+      </div>
+      <p className="text-[11.5px] leading-snug text-[#6B7380] mt-1.5">
+        {out.length
+          ? `Every benefit comes from ${p.names.monitoring}. ${outText} ${many ? 'are' : 'is'} left out, so ${many ? 'their' : 'its'} cost is too; ${alone ? 'Teton’s pricing' : 'the proposal’s pricing'} still includes ${many ? 'them' : 'it'}.`
+          : `${optionalNames(p)} ${p.optional.length > 1 ? 'add' : 'adds'} to Teton’s cost: untick one to see your return without it.`}
+      </p>
+    </>
+  );
 }
 
 function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { ctx: PanelCtx; who: string; welcome: boolean; onShowMe: () => void; onGotIt: () => void; onResetAll: () => void; roName: string | null }) {
@@ -813,6 +846,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
           <span className="block text-[11px] text-[#8A919C]">{changed ? `${pg.caseName} ${times(pg.base.total / (pg.cost || 1))}` : 'Teton’s case'}</span>
         </div>
       </div>
+      <PanelProducts ctx={ctx} />
       <Collapse open={welcome}>
         <div className="bg-[#F5F2FF] border border-[#DCD2FB] rounded-xl px-3.5 py-3 mt-3 text-[12px] leading-normal text-[#3D3170]">
           <b className="block text-[13px] text-[#2D2160] mb-0.5">Start with a number you know</b>

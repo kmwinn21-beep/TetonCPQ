@@ -24,7 +24,7 @@ import type { EmailText } from '@/lib/email/registry';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
 import { StakeholderPicker } from './StakeholderPicker';
-import { CalcCommsPicker, type CalcComm, type CalcCommsValue } from '@/components/roiCalc/CalcComms';
+import { CalcCommsPicker, type CalcComm, type CalcCommsValue, type CalcProducts } from '@/components/roiCalc/CalcComms';
 import { DEAL_DETAILS_SAVED } from '@/components/quote/DealHeaderCards';
 import { STAKEHOLDER_EDIT } from '@/components/quote/Stakeholders';
 import { openPanel } from '@/components/quote/panelNav';
@@ -227,17 +227,20 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   // The communities the calculator covers (the deal room card's setting, saved with the link), once loaded.
   const [calcComms, setCalcComms] = useState<CalcCommsValue | null>(null);
   const [calcAll, setCalcAll] = useState<CalcComm[]>([]);
+  const [calcProds, setCalcProds] = useState<CalcProducts | null>(null);
   // What's saved on the card, so a change in the picker counts as unsaved (Save changes, not Done).
   const [calcCommsSaved, setCalcCommsSaved] = useState<CalcCommsValue | null>(null);
-  const commsKey = (v: CalcCommsValue | null) => (v ? JSON.stringify([v.comms?.length && v.comms.length < calcAll.length ? [...v.comms].sort() : null, v.line]) : '');
+  const commsKey = (v: CalcCommsValue | null) => (v ? JSON.stringify([v.comms?.length && v.comms.length < calcAll.length ? [...v.comms].sort() : null, v.line, [...(v.out ?? [])].sort(), v.prodSwitch !== false]) : '');
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/resources/calculator`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { communities?: CalcComm[]; choice?: { comms: string[] | null; line: boolean } } | null) => {
+      .then((j: { communities?: CalcComm[]; products?: CalcProducts; choice?: { comms: string[] | null; line: boolean; out?: CalcCommsValue['out']; prodSwitch?: boolean } } | null) => {
         if (!j?.choice) return;
         setCalcAll(j.communities ?? []);
-        setCalcComms({ comms: j.choice.comms, line: j.choice.line });
-        setCalcCommsSaved({ comms: j.choice.comms, line: j.choice.line });
+        setCalcProds(j.products ?? null);
+        const ch = { comms: j.choice.comms, line: j.choice.line, out: j.choice.out ?? [], prodSwitch: j.choice.prodSwitch !== false };
+        setCalcComms(ch);
+        setCalcCommsSaved(ch);
       })
       .catch(() => {});
   }, [quoteId]);
@@ -376,7 +379,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         versionId: content === 'room' ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
         calcEdit,
         calcAddPeople: calcAdd,
-        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE, ...(calcComms ? { calcComms: calcComms.comms ?? [], calcCommsLine: calcComms.line } : {}) } : {}),
+        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE, ...(calcComms ? { calcComms: calcComms.comms ?? [], calcCommsLine: calcComms.line, calcOut: calcComms.out ?? [], calcProdSwitch: calcComms.prodSwitch !== false } : {}) } : {}),
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
@@ -597,6 +600,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                   {calcComms && (
                     <CalcCommsPicker
                       all={calcAll}
+                      products={calcProds}
                       value={calcComms}
                       onChange={setCalcComms}
                       disabled={!canEdit}

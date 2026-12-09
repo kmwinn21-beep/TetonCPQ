@@ -78,17 +78,27 @@ describe('ROI calculator in the deal room', () => {
   });
 
   it('keeps its own community choice, separate from the proposal', async () => {
-    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true });
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true, out: [], prodSwitch: true });
     const ids = (await calcCommunities(db, quoteId)).map((c) => c.id);
     expect(ids.length).toBeGreaterThan(0);
     const r = await updateResource(db, quoteId, cardId, { calc: { comms: [ids[0], ids[0], 'bad id!', 7], commsLine: false } });
     expect(r.calc).toMatchObject({ lockPerf: false, notify: false, comms: [ids[0]], commsLine: false });
-    expect(await calcChoice(db, quoteId)).toEqual({ comms: [ids[0]], line: false });
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: [ids[0]], line: false, out: [], prodSwitch: true });
     // Other settings leave it alone; [] and a true line put it back to every community, named.
     expect((await updateResource(db, quoteId, cardId, { calc: { notify: false } })).calc?.comms).toEqual([ids[0]]);
     const back = await updateResource(db, quoteId, cardId, { calc: { comms: [], commsLine: true } });
     expect(back.calc).toEqual({ lockPerf: false, notify: false });
-    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true });
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true, out: [], prodSwitch: true });
+  });
+
+  it('keeps its own product choice: products left out and whether the prospect can turn them on and off', async () => {
+    const r = await updateResource(db, quoteId, cardId, { calc: { prodOut: ['ecall', 'ecall', 'monitoring', 'x'], prodSwitch: false } });
+    expect(r.calc).toMatchObject({ prodOut: ['ecall'], prodSwitch: false });
+    expect(await calcChoice(db, quoteId)).toMatchObject({ out: ['ecall'], prodSwitch: false });
+    // Other settings leave it alone; [] and true put it back.
+    expect((await updateResource(db, quoteId, cardId, { calc: { notify: false } })).calc?.prodOut).toEqual(['ecall']);
+    const back = await updateResource(db, quoteId, cardId, { calc: { prodOut: [], prodSwitch: true } });
+    expect(back.calc).toEqual({ lockPerf: false, notify: false });
   });
 
   it('shows the team who opened it and their numbers; the team’s own looks aren’t saved', async () => {

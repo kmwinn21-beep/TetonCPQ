@@ -232,6 +232,10 @@ export interface QuoteDraft {
   roiOnly?: string[];
   /** With roiOnly: don't name them under the calculator's headings (never saved). */
   roiLine?: false;
+  /** The ROI calculator only: products left out of the return, from the card (never saved; lib/proposal/roiProducts). */
+  roiOut?: Array<'ecall' | 'commonArea'>;
+  /** The ROI calculator only: the prospect can turn those products on and off (never saved). */
+  roiProdSwitch?: boolean;
   /** Department and ROI type options made for this deal only. */
   roiCustom?: import('./roiTags').RoiCustom;
 }

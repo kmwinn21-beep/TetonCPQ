@@ -8,7 +8,7 @@
  */
 import type { Client } from '@libsql/client';
 import { getVersion } from './quotes';
-import { withRoiScope } from '@/lib/proposal/roiScope';
+import { roiProductsOf, withCalcChoice } from '@/lib/proposal/roiProducts';
 import { listResources, dealOfQuote } from './dealRooms';
 import { prospectAccess } from './agreementDocs';
 import { normalizePeople, type PublicLink, type ShareLinkPerson } from './shareLinks';
@@ -32,8 +32,8 @@ async function calcCard(db: Client, dealId: number): Promise<Resource | null> {
   return (await listResources(db, dealId)).find((r) => r.kind === 'calculator') ?? null;
 }
 
-/** The calculator's draft: the communities its own settings cover (separate from the proposal's choice). */
-const calcDraft = (card: Resource, draft: QuoteDraft): QuoteDraft => withRoiScope(draft, card.calc?.comms, card.calc?.commsLine);
+/** The calculator's draft: the communities and products its own settings cover (separate from the proposal's choice). */
+const calcDraft = (card: Resource, draft: QuoteDraft): QuoteDraft => withCalcChoice(draft, card.calc);
 
 /**
  * Whether this person on this link can use the calculator: the card, the version's figures, and a return. A
@@ -122,17 +122,27 @@ export interface CalcUsage {
   people: CalcPerson[];
 }
 
-/** The deal's communities, for picking the ones the calculator covers (from the active version, else the latest). */
-export async function calcCommunities(db: Client, quoteId: number): Promise<Array<{ id: string; name: string }>> {
+/** The draft of the active version, else the latest. */
+async function latestDraft(db: Client, quoteId: number): Promise<QuoteDraft | null> {
   const r = await db.execute({ sql: 'SELECT id FROM quote_versions WHERE quote_id = ? ORDER BY (SELECT active_version_id FROM quotes WHERE id = ?) = id DESC, id DESC LIMIT 1', args: [quoteId, quoteId] });
-  const v = r.rows.length ? await getVersion(db, Number(r.rows[0].id)) : null;
-  return (v?.inputs.communities ?? []).map((c, i) => ({ id: c.id, name: c.name || `Community ${i + 1}` }));
+  return r.rows.length ? ((await getVersion(db, Number(r.rows[0].id)))?.inputs ?? null) : null;
 }
 
-/** The calculator card's community choice (none yet: every community, named). */
-export async function calcChoice(db: Client, quoteId: number): Promise<{ comms: string[] | null; line: boolean }> {
+/** The deal's communities, for picking the ones the calculator covers (from the active version, else the latest). */
+export async function calcCommunities(db: Client, quoteId: number): Promise<Array<{ id: string; name: string }>> {
+  return ((await latestDraft(db, quoteId))?.communities ?? []).map((c, i) => ({ id: c.id, name: c.name || `Community ${i + 1}` }));
+}
+
+/** The products the calculator's return can leave out, and their names (from the active version, else the latest). */
+export async function calcProducts(db: Client, quoteId: number) {
+  const d = await latestDraft(db, quoteId);
+  return d ? roiProductsOf(d) : { optional: [], names: { monitoring: 'Resident Monitoring', ecall: 'E-Call', commonArea: 'Common area sensors' } };
+}
+
+/** The calculator card's choice of communities and products (none yet: every one, named; the prospect can choose products). */
+export async function calcChoice(db: Client, quoteId: number): Promise<{ comms: string[] | null; line: boolean; out: Array<'ecall' | 'commonArea'>; prodSwitch: boolean }> {
   const card = await calcCard(db, (await dealOfQuote(db, quoteId)).dealId);
-  return { comms: card?.calc?.comms ?? null, line: card?.calc?.commsLine !== false };
+  return { comms: card?.calc?.comms ?? null, line: card?.calc?.commsLine !== false, out: card?.calc?.prodOut ?? [], prodSwitch: card?.calc?.prodSwitch !== false };
 }
 
 /** For the team: everyone who opened or changed the calculator, with their numbers. */

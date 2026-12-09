@@ -25,7 +25,7 @@ import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
 import { calcPage, times } from '@/lib/roiCalc/page';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { withRoiScope } from '@/lib/proposal/roiScope';
+import { withCalcChoice } from '@/lib/proposal/roiProducts';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 
 type Sel = 'team' | number;
@@ -365,7 +365,9 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   // The ROI calculator: this person's numbers (saved for them), and its card's chips ("5.6× Teton's case").
   const hasCalc = !!calcData && room.resources.some((x) => x.kind === 'calculator');
   const cn = useCalcNumbers(token, hasCalc);
-  const cDraft = calcData?.draft ?? null;
+  // The card's choice of communities and products on the shared figures.
+  const calcCard = room.resources.find((x) => x.kind === 'calculator') ?? null;
+  const cDraft = useMemo(() => (calcData ? withCalcChoice(calcData.draft, calcCard?.calc) : null), [calcData, calcCard?.calc]);
   const cOut = calcData?.outputs ?? null;
   const calcChips = useMemo(() => {
     if (!hasCalc || !cDraft || !cOut || !cn.ready) return [];
@@ -475,7 +477,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
       {r && r.kind === 'calculator' ? (
         <main data-res-main className="flex-1 min-w-0">
           {calcData && cn.ready ? (
-            <RoiCalcPage key={r.id} draft={withRoiScope(calcData.draft, r.calc?.comms, r.calc?.commsLine)} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
+            <RoiCalcPage key={r.id} draft={cDraft ?? calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
           ) : (
             <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
           )}

@@ -12,7 +12,7 @@ import { CALC_INPUTS, PERF_KEYS, changedKeys, fmtValue } from '@/lib/roiCalc/cal
 import { calcPage, times } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { RoiCalcPage } from './RoiCalcPage';
-import { CalcCommsPicker, type CalcComm } from './CalcComms';
+import { CalcCommsPicker, type CalcComm, type CalcProducts } from './CalcComms';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
@@ -20,6 +20,8 @@ export interface CalcInfo {
   addBlocker: string | null;
   /** The deal's communities, for its community choice. */
   communities?: CalcComm[];
+  /** The products its return can leave out, and their names. */
+  products?: CalcProducts;
 }
 
 /** The calculator's usage for the editor; reloads when the room's cards change (added, removed, settings). */
@@ -90,7 +92,7 @@ function Sw({ on, onChange, label, disabled }: { on: boolean; onChange: (v: bool
 }
 
 /** Settings: the lock and notifications. */
-export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean; comms?: string[]; commsLine?: boolean }) => void }) {
+export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean; comms?: string[]; commsLine?: boolean; prodOut?: Array<'ecall' | 'commonArea'>; prodSwitch?: boolean }) => void }) {
   const c = r.calc ?? { lockPerf: false, notify: true };
   const u = info?.usage;
   const caseName = u?.outputs ? calcPage(u.draft!, u.outputs, {}).caseName : null;
@@ -110,9 +112,10 @@ export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resou
       </p>
       <CalcCommsPicker
         all={info?.communities ?? []}
-        value={{ comms: c.comms?.length ? c.comms : null, line: c.commsLine !== false }}
+        products={info?.products}
+        value={{ comms: c.comms?.length ? c.comms : null, line: c.commsLine !== false, out: c.prodOut ?? [], prodSwitch: c.prodSwitch !== false }}
         disabled={!edit}
-        onChange={(v) => onCalc({ comms: v.comms ?? [], commsLine: v.line })}
+        onChange={(v) => onCalc({ comms: v.comms ?? [], commsLine: v.line, prodOut: v.out ?? [], prodSwitch: v.prodSwitch !== false })}
         hint="Separate from the proposal’s choice: changing one never changes the other. Values and Teton’s cost cover these communities only. Numbers people already changed stay as they are; only the starting numbers move."
       />
       <div className={row}>

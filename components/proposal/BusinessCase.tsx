@@ -77,7 +77,8 @@ import { MissingPlanPill } from './FloorPlanStatus';
 import { CallOut } from './CallOut';
 import { ViewSwitch } from './ViewSwitch';
 import { RoiCommsPicker, RoiScopeLine, type RoiComm } from './RoiComms';
-import { communityCostWeights, costShare, roiMask } from '@/lib/proposal/roiScope';
+import { costShare, roiMask } from '@/lib/proposal/roiScope';
+import { roiCostBasis, roiOptional, roiProductNames, roiProductWords } from '@/lib/proposal/roiProducts';
 import { Collapse } from '@/components/form/fields';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 import { UnitCard, unitPriceOf } from './UnitPriceCards';
@@ -4067,8 +4068,14 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     // share of the cost of Teton (split by what each community pays). The deal's totals when it's every community.
     const roiComms: RoiComm[] = draft.communities.map((dc, i) => ({ id: dc.id, name: d.perCommunity[i]?.name || dc.name || `Community ${i + 1}`, sub: d.perCommunity[i]?.detail || undefined }));
     const roiSel = roiMask(draft.communities, layout.bcRoiComms);
-    const commPrice = communityCostWeights(draft, outputs, capexShown);
-    const roiCost = tetonAnnual * costShare(commPrice, roiSel);
+    // The products the ROI covers (bcRoiOut: E-Call / common area sensors left out): their cost comes off, the value
+    // stays (every benefit comes from Resident Monitoring). Every product: the cost of Teton as priced.
+    const roiBasis = roiCostBasis(draft, outputs, layout.bcRoiOut, capexShown);
+    const roiAnnual = roiBasis.out.length ? roiBasis.annual : tetonAnnual;
+    const commPrice = roiBasis.weights;
+    const roiCost = roiAnnual * costShare(commPrice, roiSel);
+    const roiProd = { optional: roiOptional(draft), out: roiBasis.out, names: roiProductNames(draft) };
+    const roiProdWords = roiProductWords(draft, roiBasis.out);
     const caseTotals = (c: (typeof CRED_CASES)[number]) => {
       const a = outputs.annual[c];
       if (!roiSel) return a.totals;
@@ -4110,8 +4117,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <p className="bc-eyebrow"><T k="bc.cr.ms.eyebrow" d="Measuring success" /></p>
         <h1 className="bc-h1">{coversOnSavings ? <T k="bc.cr.ms.title" d="Teton pays for itself on cost savings alone" /> : <T k="bc.cr.ms.title2" d="Where the return comes from" />}</h1>
         <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.ms.lede" d="The return, sorted by how certain it is: costs you stop paying or never have to, then revenue that grows as your teams act on what Teton shows them." /></p>
-        <RoiScopeLine comms={roiComms} mask={roiSel} />
-        <RoiCommsPicker comms={roiComms} />
+        <RoiScopeLine comms={roiComms} mask={roiSel} prod={roiProdWords} />
+        <RoiCommsPicker comms={roiComms} products={roiProd} />
         <Blocks page="success">
           <B id="ladder" label="Return by ROI type">
             <div className="bc-cr-ladder" style={{ ['--n' as string]: Math.min(3, Math.max(1, groups.length)) }}>
@@ -4196,7 +4203,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       Object.fromEntries(CRED_CASES.map((c) => [c, outputs.annual[c].communities])) as unknown as Parameters<typeof byCommunity>[0],
       sensRows.map((r) => r.key),
       commPrice,
-      tetonAnnual,
+      roiAnnual,
     );
     const sensComms = draft.communities
       .map((dc, i) => ({
@@ -4226,8 +4233,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <p className="bc-eyebrow"><T k="bc.cr.wi.eyebrow" d="What if" /></p>
         <h1 className="bc-h1"><T k="bc.cr.wi.title" d="Planning for “What Happens IF…”" /></h1>
         <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.wi.lede" d="How much room there is before Teton stops paying for itself, across every case we model." /></p>
-        <RoiScopeLine comms={roiComms} mask={roiSel} />
-        <RoiCommsPicker comms={roiComms} />
+        <RoiScopeLine comms={roiComms} mask={roiSel} prod={roiProdWords} />
+        <RoiCommsPicker comms={roiComms} products={roiProd} />
         <Blocks page="whatif">
           <B id="stress" label="Stress test scenarios">
             <p className="bc-eyebrow bc-gray"><T k="bc.cr.wi.stress" d="Stress test scenarios (1.0× is break even)" /></p>
