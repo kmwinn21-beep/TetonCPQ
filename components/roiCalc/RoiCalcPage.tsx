@@ -52,6 +52,11 @@ export interface RoiCalcProps {
   byline?: ReactNode;
   /** More buttons beside Download PDF (Share). */
   actions?: ReactNode;
+  /**
+   * Where to get the PDF as a file (made on the server, the same two landscape pages): phones get a real file to
+   * share or print, whatever their browser does with print. Without it (or if it fails), the browser prints.
+   */
+  pdfFile?: (overrides: Overrides) => string;
 }
 
 export function RoiCalcPage(p: RoiCalcProps) {
@@ -99,9 +104,43 @@ export function RoiCalcPage(p: RoiCalcProps) {
     window.setTimeout(() => setPulse((cur) => (cur === k ? null : cur)), 4000);
   };
   const [printing, setPrinting] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
   const download = () => {
     p.onDownload?.();
-    setPrinting(true);
+    if (p.pdfFile) void downloadFile(p.pdfFile(p.overrides));
+    else setPrinting(true);
+  };
+  const downloadFile = async (url: string) => {
+    setPdfBusy(true);
+    try {
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error('pdf');
+      const blob = await res.blob();
+      const m = /filename\*=UTF-8''([^;]+)/.exec(res.headers.get('content-disposition') ?? '');
+      const name = m ? decodeURIComponent(m[1]) : 'Teton ROI.pdf';
+      const file = new File([blob], name, { type: 'application/pdf' });
+      // Phones and tablets: the share sheet (Print, AirDrop, Mail, Save to Files).
+      if (window.matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: name });
+          return;
+        } catch (e) {
+          if (e instanceof DOMException && e.name === 'AbortError') return;
+        }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = name;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+    } catch {
+      // The file couldn't be made: the browser's print, as before.
+      setPrinting(true);
+    } finally {
+      setPdfBusy(false);
+    }
   };
   const changes: ChangesProps = { pg, keys, ro, onReset: (k) => set(k, undefined), onFind: find };
 
@@ -111,7 +150,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
   return (
     <Standalone.Provider value={!!p.standalone}>
     <div className={`lg:grid ${p.standalone ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] min-[1700px]:grid-cols-[minmax(0,1fr)_480px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'} lg:items-stretch bg-[#FAF8F4] min-w-0`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} byline={p.byline} actions={p.actions} />
+      <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} byline={p.byline} actions={p.actions} busy={pdfBusy} />
       {wide || p.embedded ? (
         // The column runs the page's full height (white, its border all the way down); what's in it stays in view.
         <aside aria-label={who} className={`${wide ? '' : 'border-t'} bg-white lg:border-l border-[#E9E7E2] min-w-0`}>
@@ -132,6 +171,20 @@ export function RoiCalcPage(p: RoiCalcProps) {
       {pop && <ChipEditor k={pop.k} anchor={pop.el} pg={pg} value={pg.mine.values[pop.k]} locked={p.lockPerf && CALC_INPUTS[pop.k].kind === 'perf'} ro={ro} onSet={(v) => set(pop.k, v)} onClose={() => setPop(null)} />}
       {printing && <CalcPrint pg={pg} keys={keys} customer={p.draft.customerName} person={ro ? p.whose ?? null : p.person ?? null} onDone={() => setPrinting(false)} />}
     </div>
+    </Standalone.Provider>
+  );
+}
+
+/**
+ * The PDF's two landscape pages on their own (the server's headless browser prints this page to make the file):
+ * the same pages Download PDF prints, with the numbers given.
+ */
+export function CalcPdf({ draft, outputs, overrides, person, standalone }: { draft: QuoteDraft; outputs: StoredOutputs; overrides: Overrides; person: string | null; standalone: boolean }) {
+  const pg = useMemo(() => calcPage(draft, outputs, overrides), [draft, outputs, overrides]);
+  const keys = useMemo(() => changedKeys(pg.baseValues, overrides), [pg.baseValues, overrides]);
+  return (
+    <Standalone.Provider value={standalone}>
+      <CalcPrint pg={pg} keys={keys} customer={draft.customerName} person={person} onDone={() => {}} headless />
     </Standalone.Provider>
   );
 }
@@ -303,7 +356,7 @@ function WithChanges({ c, children, title, stripTitle }: { c: ChangesProps; chil
 
 // ---------------------------------------------------------------- the PDF (2 landscape pages)
 
-function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys: CalcKey[]; customer: string; person: string | null; onDone: () => void }) {
+function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { pg: CalcPage; keys: CalcKey[]; customer: string; person: string | null; onDone: () => void; headless?: boolean }) {
   const alone = useContext(Standalone);
   const [mount, setMount] = useState<HTMLElement | null>(null);
   useEffect(() => setMount(document.body), []);
@@ -311,6 +364,11 @@ function CalcPrint({ pg, keys, customer, person, onDone }: { pg: CalcPage; keys:
     if (!mount) return;
     const html = document.documentElement;
     html.setAttribute('data-print-doc', '');
+    // Made on the server: the headless browser prints it; say when it's on the page.
+    if (headless) {
+      html.setAttribute('data-calc-pdf-ready', '');
+      return;
+    }
     const prev = document.title;
     const day = new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
     document.title = [customer || 'Teton', person ? `${person}’s numbers` : `Teton’s ${pg.caseName} case`, day].join(' – ');
@@ -516,7 +574,7 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
   );
 }
 
-function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byline, actions }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void; byline?: ReactNode; actions?: ReactNode }) {
+function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byline, actions, busy = false }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void; byline?: ReactNode; actions?: ReactNode; busy?: boolean }) {
   const alone = useContext(Standalone);
   const railTitle = ro ? 'What changed' : 'What you changed';
   const stripTitle = ro ? (changes.keys.length === 1 ? 'number changed' : 'numbers changed') : changes.keys.length === 1 ? 'number you changed' : 'numbers you changed';
@@ -534,8 +592,9 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
           )}
         </div>
         <div className="no-print flex items-center gap-2 mb-3.5 sm:mt-5 flex-shrink-0">
-          <button type="button" onClick={onDownload} className="h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] transition-colors duration-150">
-            <span aria-hidden="true">⤓</span> Download PDF
+          <button type="button" onClick={onDownload} disabled={busy} aria-label="Download PDF" className="h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] disabled:opacity-70 transition-colors duration-150">
+            {busy ? <span className="w-3 h-3 rounded-full border-2 border-[#1B2430]/25 border-t-[#1B2430] animate-spin motion-reduce:animate-none" aria-hidden="true" /> : <span aria-hidden="true">⤓</span>}
+            {busy ? 'Making PDF…' : 'Download PDF'}
           </button>
           {actions}
         </div>
