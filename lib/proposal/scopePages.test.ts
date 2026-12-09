@@ -78,7 +78,7 @@ describe('devices by room type', () => {
       ['Memory care suite', 24, 24, 1, 24, 24, 24, 24],
     ]);
     expect(d.areas).toEqual({ count: 2, sensors: 6, wall: 2 });
-    // 3% of 84 room sensors (2.52), rounded to the nearest sensor.
+    // 3% of 84 room sensors (2.52), rounded up to a whole sensor.
     expect(d.contingency.sensors).toBe(3);
     expect(d.total).toMatchObject({ rooms: 78, residents: 84, sensors: 84 + 6 + 3, edges: 78, wear: 84, wall: 78 + 2 });
     expect(d.monitoring && d.ecall).toBe(true);
