@@ -59,7 +59,20 @@ export function joinNames(names: string[]): string {
  * A draft for the ROI calculator with the proposal's community choice on it (roiOnly). Read-only: set where the
  * calculator gets its figures from a version and its proposal, never saved.
  */
-export function withRoiScope(draft: QuoteDraft, ids: readonly string[] | undefined | null): QuoteDraft {
+export function withRoiScope(draft: QuoteDraft, ids: readonly string[] | undefined | null, line?: boolean): QuoteDraft {
   const mask = roiMask(draft.communities, ids);
-  return mask ? { ...draft, roiOnly: draft.communities.filter((_, i) => mask[i]).map((c) => c.id) } : draft;
+  return mask ? { ...draft, roiOnly: draft.communities.filter((_, i) => mask[i]).map((c) => c.id), ...(line === false ? { roiLine: false as const } : {}) } : draft;
+}
+
+/** The communities the ROI covers, the same on every page and document of a proposal version: sets it on the version's layout and every document's. */
+export function withRoiChoice<L extends { bcRoiComms?: string[]; bcRoiCommsLine?: false; bcDocs?: Array<{ layout: L }> }>(l: L, v: { ids: string[] | undefined; line: false | undefined }): L {
+  const one = <X extends { bcRoiComms?: string[]; bcRoiCommsLine?: false }>(x: X): X => {
+    const n = { ...x, bcRoiComms: v.ids?.length ? [...v.ids] : undefined, bcRoiCommsLine: v.line };
+    if (!n.bcRoiComms) delete n.bcRoiComms;
+    if (n.bcRoiCommsLine === undefined) delete n.bcRoiCommsLine;
+    return n;
+  };
+  const out = one(l);
+  if (l.bcDocs) out.bcDocs = l.bcDocs.map((d) => ({ ...d, layout: one(d.layout) }));
+  return out;
 }

@@ -4,8 +4,9 @@ import { defaultDraft, newCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { computeOutputs } from '@/lib/quote/outputs';
 import { annualCostOf, calcPage } from '@/lib/roiCalc/page';
 import { calc } from '@/lib/roiCalc/calc';
-import { communityCostWeights, costShare, joinNames, roiMask, withRoiScope } from './roiScope';
-import { sanitizeLayout } from './layout';
+import { communityCostWeights, costShare, joinNames, roiMask, withRoiChoice, withRoiScope } from './roiScope';
+import { sanitizeLayout, type ProposalLayout, type BcDoc } from './layout';
+import { addDoc } from './docs';
 
 const book = priceBook();
 const draft = (presentation: QuoteDraft['presentation'] = 'opex'): QuoteDraft => {
@@ -78,9 +79,29 @@ describe('ROI for some communities', () => {
     expect(pSome.scope).toBe('Based on Maple Grove and Cedar Ridge (2 of 3 communities).');
     expect(pSome.cost + pThird.cost).toBeCloseTo(annualCostOf(d, out), 6);
     expect(pSome.cost).toBeLessThan(pAll.cost);
+    // The calculator's own "don't name them" setting drops the line, not the scope.
+    const quiet = calcPage(withRoiScope(d, [d.communities[0].id, d.communities[1].id], false), out, {});
+    expect(quiet.scope).toBeNull();
+    expect(quiet.cost).toBeCloseTo(pSome.cost, 6);
     // Teton's own case columns follow too.
     const modeled = (p: typeof pAll) => p.cols.find((c) => c.modeled)!.total;
     expect(modeled(pSome) + modeled(pThird)).toBeCloseTo(modeled(pAll), 6);
+  });
+
+  it('one choice for every page of the version: the proposal and each document', () => {
+    const doc = (id: string, extra: Partial<ProposalLayout> = {}): BcDoc => ({ id, name: id, type: 'roi', edits: {}, layout: { bcPages: ['success', 'whatif'], ...extra } as ProposalLayout });
+    const l = { bcPages: ['success'], bcDocs: [doc('doc-aaaa'), doc('doc-bbbb', { bcRoiComms: ['x'] })] } as ProposalLayout;
+    const set = withRoiChoice(l, { ids: ['c-1'], line: false });
+    expect(set.bcRoiComms).toEqual(['c-1']);
+    expect(set.bcDocs!.map((d) => [d.layout.bcRoiComms, d.layout.bcRoiCommsLine])).toEqual([[['c-1'], false], [['c-1'], false]]);
+    const all = withRoiChoice(set, { ids: undefined, line: undefined });
+    expect('bcRoiComms' in all).toBe(false);
+    expect(all.bcDocs!.every((d) => !('bcRoiComms' in d.layout) && !('bcRoiCommsLine' in d.layout))).toBe(true);
+    // A new document starts with the version's choice.
+    const added = addDoc(set, doc('doc-cccc'));
+    expect(added.bcDocs!.at(-1)!.layout.bcRoiComms).toEqual(['c-1']);
+    expect(added.bcDocs!.at(-1)!.layout.bcRoiCommsLine).toBe(false);
+    expect('bcRoiComms' in addDoc(all, doc('doc-dddd')).bcDocs!.at(-1)!.layout).toBe(false);
   });
 
   it('the layout keeps a clean choice', () => {

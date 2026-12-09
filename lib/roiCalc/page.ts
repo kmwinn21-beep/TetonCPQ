@@ -66,7 +66,7 @@ export function calcPage(draft: QuoteDraft, outputs: StoredOutputs, o: Overrides
     if (modeled && changed) cols.push({ id: 'yours', name: 'Yours', modeled: false, lines: Object.fromEntries(mine.lines.map((l) => [l.id, l.value])), total: mine.total });
   }
   const names = mask ? draft.communities.filter((_, i) => mask[i]).map((c, i) => c.name?.trim() || `Community ${i + 1}`) : [];
-  const scope = mask ? `Based on ${joinNames(names)} (${names.length} of ${draft.communities.length} communities).` : null;
+  const scope = mask && draft.roiLine !== false ? `Based on ${joinNames(names)} (${names.length} of ${draft.communities.length} communities).` : null;
   return { cost, scope, caseName: CASE_NAME[outputs.roiCase], base, mine, changed, baseValues: bv, stress: calcStress(mine, cost), baseStress: calcStress(base, cost), cols };
 }
 

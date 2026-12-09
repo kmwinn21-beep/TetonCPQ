@@ -28,6 +28,7 @@ import {
   sectionFor,
   CALC_TITLE,
   DEFAULT_CALC,
+  type CalcSettings,
   type CardIconChoice,
   type Resource,
   type ResourceKind,
@@ -104,9 +105,17 @@ export async function saveRoom(db: Client, quoteId: number, patch: Partial<Recor
 // ---------------------------------------------------------------- cards
 
 /** The calculator's settings from a patch, over what's there now. */
-function calcSettings(v: unknown, cur: { lockPerf: boolean; notify: boolean }) {
+function calcSettings(v: unknown, cur: CalcSettings) {
   const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
-  return { lockPerf: o.lockPerf === undefined ? cur.lockPerf : o.lockPerf === true, notify: o.notify === undefined ? cur.notify : o.notify !== false };
+  const comms = 'comms' in o ? calcComms(o.comms) : cur.comms;
+  const line = 'commsLine' in o ? (o.commsLine === false ? false : undefined) : cur.commsLine;
+  return { lockPerf: o.lockPerf === undefined ? cur.lockPerf : o.lockPerf === true, notify: o.notify === undefined ? cur.notify : o.notify !== false, ...(comms ? { comms } : {}), ...(line === false ? { commsLine: false as const } : {}) };
+}
+/** Community ids as saved (unset when none). */
+function calcComms(v: unknown): string[] | undefined {
+  if (!Array.isArray(v)) return undefined;
+  const ids = [...new Set(v.filter((x): x is string => typeof x === 'string' && /^[A-Za-z0-9_-]{1,64}$/.test(x)))].slice(0, 200);
+  return ids.length ? ids : undefined;
 }
 
 /** A card icon as saved: a known pack icon and tint, or a saved image's key. Anything else means "by type". */
@@ -119,7 +128,7 @@ export function iconChoice(v: unknown): CardIconChoice | null {
 }
 
 const toResource = (r: Row): Resource => {
-  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean; lockPerf?: boolean; notify?: boolean }>(r.meta, {});
+  const meta = json<{ roomNumbers?: boolean; duration?: number; recommended?: boolean; icon?: unknown; comments?: boolean; lockPerf?: boolean; notify?: boolean; comms?: unknown; commsLine?: boolean }>(r.meta, {});
   const kind = String(r.kind) as ResourceKind;
   const url = r.url == null ? null : String(r.url);
   return {
@@ -141,7 +150,7 @@ const toResource = (r: Row): Resource => {
     recommended: meta.recommended === true,
     comments: meta.comments !== false,
     icon: iconChoice(meta.icon),
-    ...(kind === 'calculator' ? { calc: { lockPerf: meta.lockPerf === true, notify: meta.notify !== false } } : {}),
+    ...(kind === 'calculator' ? { calc: { lockPerf: meta.lockPerf === true, notify: meta.notify !== false, ...(calcComms(meta.comms) ? { comms: calcComms(meta.comms) } : {}), ...(meta.commsLine === false ? { commsLine: false as const } : {}) } } : {}),
     blocks: normalizeBlocks(json(r.blocks, [])),
     updatedAt: String(r.updated_at),
     libraryItemId: r.library_item_id == null ? null : Number(r.library_item_id),

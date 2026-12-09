@@ -31,6 +31,7 @@ import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
+import { calcCommsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 
 interface Data {
@@ -168,7 +169,7 @@ export function ResourcesEditor({
   const [activity, setActivity] = useState<Activity | null>(null);
   // The ROI calculator: its usage (reloaded when the card changes) and whose numbers the Page tab shows.
   const calcCard = d?.resources.find((x) => x.kind === 'calculator') ?? null;
-  const calc = useCalcInfo(quoteId, `${d?.resources.length ?? 0}|${calcCard?.id ?? ''}|${calcCard?.calc?.lockPerf ?? ''}|${calcCard?.hidden ?? ''}`);
+  const calc = useCalcInfo(quoteId, `${d?.resources.length ?? 0}|${calcCard?.id ?? ''}|${calcCard?.calc?.lockPerf ?? ''}|${calcCard?.calc?.comms?.join(',') ?? ''}|${calcCard?.calc?.commsLine ?? ''}|${calcCard?.hidden ?? ''}`);
   const [calcPerson, setCalcPerson] = useState<string | null>(() => (typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('person')));
   const [showActivity, setShowActivity] = useState(startWithActivity);
   const [closing, setClosing] = useState(false);
@@ -787,7 +788,7 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', calcCommsLabel(calcInfo?.communities ?? [], x.calc?.comms), ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].filter(Boolean).join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;

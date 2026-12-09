@@ -24,6 +24,7 @@ import type { EmailText } from '@/lib/email/registry';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
 import { StakeholderPicker } from './StakeholderPicker';
+import { CalcCommsPicker, type CalcComm, type CalcCommsValue } from '@/components/roiCalc/CalcComms';
 import { DEAL_DETAILS_SAVED } from '@/components/quote/DealHeaderCards';
 import { STAKEHOLDER_EDIT } from '@/components/quote/Stakeholders';
 import { openPanel } from '@/components/quote/panelNav';
@@ -223,6 +224,19 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const [calcEdit, setCalcEdit] = useState(true);
   const [calcAdd, setCalcAdd] = useState(true);
   const [calcTitle, setCalcTitle] = useState(CALC_TITLE);
+  // The communities the calculator covers (the deal room card's setting, saved with the link), once loaded.
+  const [calcComms, setCalcComms] = useState<CalcCommsValue | null>(null);
+  const [calcAll, setCalcAll] = useState<CalcComm[]>([]);
+  useEffect(() => {
+    void fetch(`/api/quotes/${quoteId}/resources/calculator`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { communities?: CalcComm[]; choice?: { comms: string[] | null; line: boolean } } | null) => {
+        if (!j?.choice) return;
+        setCalcAll(j.communities ?? []);
+        setCalcComms({ comms: j.choice.comms, line: j.choice.line });
+      })
+      .catch(() => {});
+  }, [quoteId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -358,7 +372,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         versionId: content === 'room' ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
         calcEdit,
         calcAddPeople: calcAdd,
-        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE } : {}),
+        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE, ...(calcComms ? { calcComms: calcComms.comms ?? [], calcCommsLine: calcComms.line } : {}) } : {}),
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
@@ -574,6 +588,16 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     </span>
                     <b className="text-[13px] font-semibold whitespace-nowrap">v{calcVersionNo}</b>
                   </div>
+                  {calcComms && (
+                    <CalcCommsPicker
+                      all={calcAll}
+                      value={calcComms}
+                      onChange={setCalcComms}
+                      disabled={!canEdit}
+                      row={row}
+                      hint="The same setting as the calculator’s Settings in the deal room. Separate from the proposal’s choice."
+                    />
+                  )}
                   <div className={row}>
                     <span>
                       Let them change numbers

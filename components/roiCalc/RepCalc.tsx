@@ -12,11 +12,14 @@ import { CALC_INPUTS, PERF_KEYS, changedKeys, fmtValue } from '@/lib/roiCalc/cal
 import { calcPage, times } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { RoiCalcPage } from './RoiCalcPage';
+import { CalcCommsPicker, type CalcComm } from './CalcComms';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
   /** Why the calculator can't be added (null: it can). */
   addBlocker: string | null;
+  /** The deal's communities, for its community choice. */
+  communities?: CalcComm[];
 }
 
 /** The calculator's usage for the editor; reloads when the room's cards change (added, removed, settings). */
@@ -87,7 +90,7 @@ function Sw({ on, onChange, label, disabled }: { on: boolean; onChange: (v: bool
 }
 
 /** Settings: the lock and notifications. */
-export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean }) => void }) {
+export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resource; info: CalcInfo | null; edit: boolean; versionNo: number | null; onCalc: (c: { lockPerf?: boolean; notify?: boolean; comms?: string[]; commsLine?: boolean }) => void }) {
   const c = r.calc ?? { lockPerf: false, notify: true };
   const u = info?.usage;
   const caseName = u?.outputs ? calcPage(u.draft!, u.outputs, {}).caseName : null;
@@ -105,6 +108,13 @@ export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resou
           </>
         )}
       </p>
+      <CalcCommsPicker
+        all={info?.communities ?? []}
+        value={{ comms: c.comms?.length ? c.comms : null, line: c.commsLine !== false }}
+        disabled={!edit}
+        onChange={(v) => onCalc({ comms: v.comms ?? [], commsLine: v.line })}
+        hint="Separate from the proposal’s choice: changing one never changes the other. Values and Teton’s cost cover these communities only. Numbers people already changed stay as they are; only the starting numbers move."
+      />
       <div className={row}>
         <div className="flex-1 min-w-0">
           <b className="block text-[13px] font-semibold">Prospect can change Teton Performance numbers</b>

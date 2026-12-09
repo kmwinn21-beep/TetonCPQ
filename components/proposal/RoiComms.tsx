@@ -10,7 +10,12 @@ import { Collapse } from '@/components/form/fields';
 import { CommentPageContext } from './Comments';
 import { T, useProposalText } from './EditableText';
 import { InPanelCtx, InspRow, InspSeg, InspToggle, useInspector } from './Inspector';
-import { joinNames } from '@/lib/proposal/roiScope';
+import { joinNames, withRoiChoice } from '@/lib/proposal/roiScope';
+import { bcPagesOf } from '@/lib/proposal/bcPages';
+import { useDocs } from './Documents';
+
+const ROI_PAGES = ['success', 'whatif'];
+const PAGE_NAME: Record<string, string> = { success: 'Measuring success', whatif: 'What if' };
 
 export type RoiComm = { id: string; name: string; sub?: string };
 
@@ -32,12 +37,23 @@ export function RoiCommsPicker({ comms }: { comms: RoiComm[] }) {
   const inPanel = useContext(InPanelCtx);
   const page = useContext(CommentPageContext);
   const { layout, setLayout, editable } = useProposalText();
+  const docs = useDocs();
   const [warn, setWarn] = useState(false);
   if (!editable || comms.length < 2) return null;
+  // One choice for the whole version: the Proposal and every document (the open document's own copy too).
+  const apply = (v: { ids: string[] | undefined; line: false | undefined }) => {
+    if (docs?.setProposal) docs.setProposal((l) => withRoiChoice(l, v));
+    if (!docs?.setProposal || docs.open) setLayout((l) => withRoiChoice(l, v));
+  };
+  const where = docs
+    ? [{ name: 'Proposal', pages: docs.proposalPages }, ...docs.docs.map((d) => ({ name: d.name, pages: bcPagesOf(d.layout) }))]
+        .map((w) => ({ name: w.name, pages: ROI_PAGES.filter((p) => w.pages.includes(p)) }))
+        .filter((w) => w.pages.length)
+    : [];
   const ids = layout.bcRoiComms?.filter((id) => comms.some((c) => c.id === id));
   const pick = !!ids?.length;
   const on = (id: string) => !pick || ids!.includes(id);
-  const set = (next: string[] | undefined) => setLayout((l) => ({ ...l, bcRoiComms: next?.length ? next : undefined }));
+  const set = (next: string[] | undefined) => apply({ ids: next?.length ? next : undefined, line: layout.bcRoiCommsLine === false ? false : undefined });
   const toggle = (id: string) => {
     const cur = comms.filter((c) => on(c.id)).map((c) => c.id);
     const next = cur.includes(id) ? cur.filter((x) => x !== id) : comms.filter((c) => c.id === id || cur.includes(c.id)).map((c) => c.id);
@@ -78,11 +94,24 @@ export function RoiCommsPicker({ comms }: { comms: RoiComm[] }) {
           {warn && <p className="text-[11.5px] text-[#C2412D] px-1.5">Keep at least one community.</p>}
         </div>
         <InspRow label="Name them under the title">
-          <InspToggle on={layout.bcRoiCommsLine !== false} label="Name the communities under the page title" onChange={(v) => setLayout((l) => ({ ...l, bcRoiCommsLine: v ? undefined : false }))} />
+          <InspToggle on={layout.bcRoiCommsLine !== false} label="Name the communities under the page title" onChange={(v) => apply({ ids: pick ? ids : undefined, line: v ? undefined : false })} />
         </InspRow>
       </Collapse>
+      {where.length > 1 || (where.length === 1 && where[0].pages.length > 1) ? (
+        <div className="mt-2 rounded-lg border border-[#DCE6F5] bg-[#F3F6FB] px-2.5 py-2 text-[11px] leading-snug text-[#4B5563]">
+          <p>One choice for every ROI page in v{docs?.versionNo}. Changing it here changes all of them:</p>
+          <ul className="mt-1">
+            {where.map((w) => (
+              <li key={w.name} className="flex justify-between gap-2 border-t border-dashed border-[#E3E8F0] first:border-t-0 py-0.5">
+                <b className="font-semibold text-teton-ink truncate">{w.name}</b>
+                <span className="flex-none">{w.pages.map((p) => PAGE_NAME[p]).join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       <p className="text-[11px] leading-snug text-teton-ui-gray mt-1">
-        Return by ROI type, the stress tests, ROI sensitivity and the ROI calculator show the return for {pick ? 'these communities only, against their share of the cost of Teton' : 'every community, including any added later'}. Pricing pages always cover every community.
+        Return by ROI type, the stress tests and ROI sensitivity show the return for {pick ? 'these communities only, against their share of the cost of Teton' : 'every community, including any added later'}. Pricing pages always cover every community. The ROI calculator has its own choice in the deal room.
       </p>
     </div>
   );

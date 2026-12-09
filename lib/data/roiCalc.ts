@@ -8,7 +8,6 @@
  */
 import type { Client } from '@libsql/client';
 import { getVersion } from './quotes';
-import { getProposalCustomization } from './proposalText';
 import { withRoiScope } from '@/lib/proposal/roiScope';
 import { listResources, dealOfQuote } from './dealRooms';
 import { prospectAccess } from './agreementDocs';
@@ -33,11 +32,8 @@ async function calcCard(db: Client, dealId: number): Promise<Resource | null> {
   return (await listResources(db, dealId)).find((r) => r.kind === 'calculator') ?? null;
 }
 
-/** The calculator's draft for a version: the communities its proposal shows the return for (bcRoiComms) on it. */
-async function calcDraft(db: Client, versionId: number, draft: QuoteDraft): Promise<QuoteDraft> {
-  const c = await getProposalCustomization(db, versionId).catch(() => null);
-  return withRoiScope(draft, c?.layout.bcRoiComms);
-}
+/** The calculator's draft: the communities its own settings cover (separate from the proposal's choice). */
+const calcDraft = (card: Resource, draft: QuoteDraft): QuoteDraft => withRoiScope(draft, card.calc?.comms, card.calc?.commsLine);
 
 /**
  * Whether this person on this link can use the calculator: the card, the version's figures, and a return. A
@@ -51,7 +47,7 @@ export async function calcForLink(db: Client, l: PublicLink, who: { email: strin
   if (!who.team && !l.calcShared && !(await prospectAccess(db, l.dealId, who.email)).showProposal) return null;
   const v = await getVersion(db, await calcVersionId(db, l.dealId, l.content, l.versionId));
   if (!v || !v.outputs || calcUnavailable(v.inputs, !!v.outputs)) return null;
-  return { card, draft: await calcDraft(db, v.id, v.inputs), outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };
+  return { card, draft: calcDraft(card, v.inputs), outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };
 }
 
 /** A person's saved changes, as they apply now (locked performance numbers dropped). */
@@ -126,6 +122,19 @@ export interface CalcUsage {
   people: CalcPerson[];
 }
 
+/** The deal's communities, for picking the ones the calculator covers (from the active version, else the latest). */
+export async function calcCommunities(db: Client, quoteId: number): Promise<Array<{ id: string; name: string }>> {
+  const r = await db.execute({ sql: 'SELECT id FROM quote_versions WHERE quote_id = ? ORDER BY (SELECT active_version_id FROM quotes WHERE id = ?) = id DESC, id DESC LIMIT 1', args: [quoteId, quoteId] });
+  const v = r.rows.length ? await getVersion(db, Number(r.rows[0].id)) : null;
+  return (v?.inputs.communities ?? []).map((c, i) => ({ id: c.id, name: c.name || `Community ${i + 1}` }));
+}
+
+/** The calculator card's community choice (none yet: every community, named). */
+export async function calcChoice(db: Client, quoteId: number): Promise<{ comms: string[] | null; line: boolean }> {
+  const card = await calcCard(db, (await dealOfQuote(db, quoteId)).dealId);
+  return { comms: card?.calc?.comms ?? null, line: card?.calc?.commsLine !== false };
+}
+
 /** For the team: everyone who opened or changed the calculator, with their numbers. */
 export async function calcUsage(db: Client, quoteId: number): Promise<CalcUsage | null> {
   const d = await dealOfQuote(db, quoteId);
@@ -175,7 +184,7 @@ export async function calcUsage(db: Client, quoteId: number): Promise<CalcUsage 
     resourceId: card.id,
     lockPerf,
     versionId: v && !unavailable ? v.id : null,
-    draft: v && !unavailable ? await calcDraft(db, v.id, v.inputs) : null,
+    draft: v && !unavailable ? calcDraft(card, v.inputs) : null,
     outputs: v && !unavailable ? (v.outputs as StoredOutputs) : null,
     unavailable,
     people: [...people.values()].filter((p) => !team.has(p.email) || names.has(p.email)).sort((a, b) => String(b.lastAt ?? '').localeCompare(String(a.lastAt ?? ''))),
