@@ -217,7 +217,7 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
     const l = links.filter((x) => Number(x.deal_id) === id).pop();
     if (l) {
       if (String(l.content) !== 'room' && l.version_no != null) out.push({ key: 'p', short: `P${l.version_no}`, label: `Proposal v${l.version_no}`, tone: 'p' });
-      if (Number(l.calc_only) === 1) out.push({ key: 'rm', short: '⇅', label: 'ROI calculator', tone: 'rm' });
+      if (Number(l.calc_only) === 1) out.push({ key: 'rm', short: 'ROI', label: 'ROI calculator', tone: 'rm' });
       else if (String(l.content) === 'room' || Number(l.has_room) === 1) out.push({ key: 'rm', short: 'DR', label: 'Deal room', tone: 'rm' });
     }
     const ds = docs.filter((x) => Number(x.deal_id) === id).map((x) => String(x.status));
