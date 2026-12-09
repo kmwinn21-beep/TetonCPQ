@@ -20,7 +20,7 @@ describe('proposal variables', () => {
     expect(by(/^Beds$/)?.value).toBe(22);
     expect(by(/Installation.*unit price/)?.value).toBe(d.commercial.installRate);
     expect(vs.some((v) => v.group === 'Totals')).toBe(true);
-    expect(vs.filter((v) => v.group === 'Options').length).toBe(16);
+    expect(vs.filter((v) => v.group === 'Options').length).toBe(20); // 4 options × 5 (with a pilot, per bed per paid month too)
     expect(vs.some((v) => v.group === 'Inputs' || v.group === 'Unit prices')).toBe(true);
     // Keys are tokens text can hold, and unique.
     expect(vs.every((v) => /^v_[A-Za-z0-9_]+$/.test(v.key))).toBe(true);

@@ -1,0 +1,265 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROI communities v3</title>
+<style>
+  :root {
+    --bc-cream:#FBF8F3; --bc-ink:#16181D; --bc-body:#3A3F47; --bc-muted:#6E737B; --bc-line:#ECE7DF;
+    --bc-coral:#D9553F; --blue:#2F7BE6; --new:#FFE7A8; --newInk:#7A5200;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#EFEEEB; color:var(--bc-ink); font-family:Inter, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:24px 16px 56px; }
+  h1.t { font-size:20px; margin:0 0 4px; }
+  .lede0 { font-size:13px; color:#5B616A; margin:0 0 6px; line-height:1.5; max-width:900px; }
+  .eyebrow0 { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:28px 0 10px; }
+  .new { display:inline-block; font-size:9px; font-weight:800; letter-spacing:.04em; border-radius:5px; padding:1px 5px; background:var(--new); color:var(--newInk); text-transform:uppercase; vertical-align:1px; margin-left:6px; font-style:normal; }
+  .hl { outline:2px dashed #E8B64A; outline-offset:4px; border-radius:6px; }
+  .grid2 { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; align-items:start; }
+  .grid2 > * { min-width:0; }
+  .split { display:grid; grid-template-columns:minmax(0,1fr) 360px; gap:16px; align-items:start; }
+  .split > * { min-width:0; }
+
+  /* Options panel (same look as the app) */
+  .panel { background:#fff; border:1px solid #E6E3DE; border-radius:12px; box-shadow:0 6px 22px rgba(0,0,0,.07); overflow:hidden; font-size:12.5px; }
+  .ph { padding:12px 16px 8px; }
+  .ph small { font-size:11px; color:var(--blue); }
+  .ph b { display:block; font-size:15px; margin-top:4px; font-weight:600; }
+  .ps { padding:12px 16px; border-top:1px solid #F0EDE8; }
+  .pt { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:0 0 10px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; }
+  .row > span { color:#2A2E35; } .row > span small { display:block; color:#8A9098; font-size:11px; }
+  .sg { display:inline-flex; background:#F3F2EF; border-radius:8px; padding:2px; position:relative; flex:none; }
+  .sg button { border:0; background:none; font:500 11.5px Inter, sans-serif; color:#6B7380; padding:4px 10px; min-height:28px; border-radius:6px; cursor:pointer; position:relative; z-index:1; transition:color .2s; }
+  .sg button.on { color:#fff; }
+  .sg .knob { position:absolute; top:2px; bottom:2px; border-radius:6px; background:var(--bc-ink); transition:left .25s, width .25s; }
+  .clist { overflow:hidden; transition:max-height .3s ease, opacity .3s ease; max-height:260px; }
+  .clist.closed { max-height:0; opacity:0; }
+  .citem { display:flex; align-items:center; gap:9px; padding:6px 4px; border-radius:8px; cursor:pointer; min-height:38px; }
+  .citem:hover { background:#F7F6F3; }
+  .box { width:16px; height:16px; border-radius:4px; border:1.5px solid #B9BEC5; display:grid; place-items:center; flex:none; transition:background .15s, border-color .15s; }
+  .citem.on .box { background:var(--bc-ink); border-color:var(--bc-ink); }
+  .citem.on .box::after { content:''; width:8px; height:4px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translate(1px,-1px); }
+  .citem .nm { flex:1; font-weight:500; }
+  .sw { position:relative; width:34px; height:20px; border-radius:99px; background:#3F8CEA; border:0; cursor:pointer; flex:none; transition:background .2s; }
+  .sw::after { content:''; position:absolute; top:2px; left:2px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.2); transition:transform .2s; transform:translateX(14px); }
+  .sw.off { background:#D5D9DE; } .sw.off::after { transform:none; }
+  .hint { font-size:11px; color:#8A9098; margin:6px 0 0; line-height:1.45; }
+  .linked { display:flex; gap:7px; align-items:flex-start; font-size:11px; color:#4B5563; background:#F3F6FB; border:1px solid #DCE6F5; border-radius:8px; padding:7px 9px; margin-top:8px; line-height:1.4; }
+  .linked svg { flex:none; margin-top:1px; color:var(--blue); }
+  .warn { font-size:11.5px; color:#A63A22; margin:6px 0 0; display:none; }
+  .flash { animation:flash 1s ease; }
+  @keyframes flash { 0% { background:#FFF3CF; } 100% { background:transparent; } }
+
+  /* Deal room editor: calculator settings (same look as the app) */
+  .sec { font-size:13px; margin-top:14px; border-radius:15px; border:1px solid #E8E4DC; background:#fff; padding:16px 18px; }
+  .sec .h { margin:0 0 4px; font-size:10.5px; font-weight:800; text-transform:uppercase; letter-spacing:1.6px; color:#8A919C; }
+  .sec p.sub { font-size:12px; color:#6B7380; margin:0 0 8px; line-height:1.45; }
+  .srow { display:flex; align-items:center; gap:12px; padding:10px 0; border-top:1px solid #F0EDE7; }
+  .srow > div:first-child { flex:1; min-width:0; }
+  .srow b { display:block; font-size:13px; font-weight:600; }
+  .srow span.d { font-size:12px; color:#6B7380; line-height:1.4; }
+  .shead { display:flex; gap:8px; margin-bottom:6px; }
+  .shead span { font-size:12px; font-weight:600; padding:6px 12px; border-radius:8px; color:#6B7380; }
+  .shead span.on { background:#16181D; color:#fff; }
+  .inset { padding:0 0 4px; }
+  .newblock { position:relative; }
+
+  /* Prospect calculator (same look as the app) */
+  .calc { background:#fff; border-radius:14px; box-shadow:0 2px 14px rgba(0,0,0,.08); padding:18px 20px; }
+  .calc .eb { font-size:10.5px; letter-spacing:.14em; color:var(--bc-coral); font-weight:800; text-transform:uppercase; }
+  .calc .tt { font-size:17px; font-weight:700; margin:4px 0 2px; }
+  .calc .sb { font-size:12.5px; color:#5B616A; margin:0; }
+  .calc .scope { font-size:11.5px; color:#8A9098; margin:4px 0 0; }
+  .cards { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px; margin-top:12px; }
+  .cards > div { border:1px solid #ECE7DF; border-radius:12px; padding:12px 14px; min-width:0; }
+  .tag { display:inline-block; font-size:9px; letter-spacing:.12em; font-weight:800; text-transform:uppercase; padding:2px 7px; border-radius:99px; }
+  .tag.g { background:#E3F4EA; color:#22764A; } .tag.b { background:#E6EEFB; color:#2F5FB3; }
+  .cards b.big { display:block; font-size:22px; margin:6px 0 4px; font-variant-numeric:tabular-nums; }
+  .ln { display:flex; justify-content:space-between; font-size:11.5px; padding:4px 0; border-top:1px solid #F3F0EA; font-variant-numeric:tabular-nums; }
+  .rail { border:1px solid #ECE7DF; border-radius:12px; padding:12px 14px; display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; }
+  .rail small { display:block; font-size:9.5px; letter-spacing:.12em; text-transform:uppercase; color:#8A9098; font-weight:700; }
+  .rail b { font-size:15px; font-variant-numeric:tabular-nums; } .rail b.v { color:#6A5BC7; }
+
+  .notes { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; margin-top:22px; }
+  .notes > div { background:#fff; border:1px solid #E6E3DE; border-radius:12px; padding:12px 16px; font-size:12.5px; line-height:1.5; min-width:0; }
+  .notes .q { background:#FFFBF0; border-color:#F0D9A6; }
+  .notes ul { margin:6px 0 0; padding-left:18px; } .notes li { margin:3px 0; }
+
+  @media (max-width: 900px) {
+    .grid2, .split, .notes { grid-template-columns:1fr; }
+  }
+  @media (max-width: 480px) { .cards { grid-template-columns:1fr; } .rail { grid-template-columns:1fr 1fr; } }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; animation:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="t">ROI for selected communities · v3</h1>
+  <p class="lede0">Two changes. <b>1.</b> Measuring success and What if keep one shared choice, and the panel says so. <b>2.</b> The ROI calculator gets its own picker in the deal room editor, separate from the proposal. Click either panel to try it.</p>
+
+  <p class="eyebrow0">1 · Proposal pages: one choice, shown on both pages</p>
+  <div class="grid2">
+    <div class="panel" data-page="success">
+      <div class="ph"><small>Page 1 · Measuring success</small><b>Measuring success</b></div>
+      <div class="ps picker"></div>
+    </div>
+    <div class="panel" data-page="whatif">
+      <div class="ph"><small>Page 2 · What if</small><b>What if</b></div>
+      <div class="ps picker"></div>
+    </div>
+  </div>
+  <p class="hint" style="margin-top:10px">Tick a box in one panel and the other follows (it flashes). They already share one setting under the hood. The new part is the blue note, so the rep knows a change on one page also changes the other.</p>
+
+  <p class="eyebrow0">2 · Deal room editor → ROI calculator → Settings</p>
+  <div class="split">
+    <div>
+      <div class="shead"><span>Page</span><span class="on">Settings</span></div>
+      <div class="sec">
+        <p class="h">Calculator</p>
+        <p class="sub">Starts from the shared proposal (v8), Teton’s <b style="color:#16181D">Target</b> case. Their changes never alter the proposal.</p>
+        <div class="newblock hl">
+          <div class="srow" style="border-top:0">
+            <div><b>Communities in the calculator <i class="new">New</i></b><span class="d" id="cSub">All 3 communities</span></div>
+            <div class="sg" id="cSeg"><span class="knob"></span><button data-v="all" class="on">All</button><button data-v="choose">Choose</button></div>
+          </div>
+          <div class="clist closed inset" id="cList"></div>
+          <p class="warn" id="cWarn">Keep at least one community.</p>
+          <div class="srow">
+            <div><b>Name them under the headings</b><span class="d">“Based on …” under Measuring success and ROI scenarios</span></div>
+            <button class="sw" id="cLine" aria-label="Name them under the headings"></button>
+          </div>
+          <p class="hint" style="margin:0 0 8px">Separate from the proposal’s choice: changing one never changes the other. Values and Teton’s cost cover these communities only. Numbers people already changed stay as they are; only the starting numbers move.</p>
+        </div>
+        <div class="srow">
+          <div><b>Prospect can change Teton Performance numbers</b><span class="d">Fall reduction, care-level gaps found a month, move-in uplift, staffing alignment, tech replacement.</span></div>
+          <button class="sw" aria-label="Lock"></button>
+        </div>
+        <div class="srow">
+          <div><b>Notify me when someone changes numbers</b><span class="d">One notification per visit, not per change</span></div>
+          <button class="sw" aria-label="Notify"></button>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <p class="eyebrow0" style="margin-top:0">What the prospect sees</p>
+      <div class="calc">
+        <p class="eb">Measuring success</p>
+        <p class="tt">Annual Return on Teton Analysis</p>
+        <p class="sb">The annual impact we believe Teton will have across your community.</p>
+        <p class="scope hl" id="pScope" style="display:none"></p>
+        <div class="cards">
+          <div><span class="tag g">1 · Cost savings / avoidance</span><b class="big" id="pS"></b>
+            <div class="ln"><span>Staffing Alignment</span><span id="l1"></span></div>
+            <div class="ln"><span>Fall cost avoidance</span><span id="l2"></span></div>
+            <div class="ln"><span>Tech replacement</span><span id="l3"></span></div></div>
+          <div><span class="tag b">2 · Revenue growth</span><b class="big" id="pR"></b>
+            <div class="ln"><span>Care Revenue Capture</span><span id="l4"></span></div>
+            <div class="ln"><span>Move-in impact</span><span id="l5"></span></div>
+            <div class="ln"><span>Increased Length of Stay</span><span id="l6"></span></div></div>
+        </div>
+      </div>
+      <p class="eyebrow0">Assumption Editor (right rail)</p>
+      <div class="rail">
+        <div><small>Annual return</small><b id="rA"></b></div>
+        <div><small>Teton cost</small><b id="rC"></b></div>
+        <div><small>Return</small><b class="v" id="rX"></b></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div>
+      <b>How it behaves</b>
+      <ul>
+        <li>Default is All. A community added to the deal later joins only while it’s on All, the same rule as the proposal.</li>
+        <li>The calculator’s choice is saved on the deal room’s calculator, not on a proposal version, so sharing a new version doesn’t reset it.</li>
+        <li>Calculator-only links use the same setting.</li>
+        <li>The PDF download carries the same “Based on …” line.</li>
+        <li>Who’s used it compares people against Teton’s return for the chosen communities.</li>
+      </ul>
+    </div>
+    <div class="q">
+      <b>Why your calculator showed every community</b>
+      <p style="margin:6px 0 0">The calculator currently follows the <i>shared</i> proposal version. Proposal v8 isn’t sent yet, so the deal room was still reading the earlier version, which covered every community. Once the calculator has its own picker, that link goes away.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const COMMS = [['a','Maple Grove'],['b','Cedar Ridge'],['c','Pine Hollow']];
+  // Demo per-community values (made up).
+  const V = { a:[96000,21000,47000,352000,141000,72000, 98000], b:[84000,16500,39000,301000,118000,61000, 81000], c:[59000,12000,27000,214000,92000,44000, 61000] };
+  const usd = (n) => '$' + Math.round(n).toLocaleString('en-US');
+  const names = (ids) => { const n = ids.map((i) => COMMS.find((c) => c[0] === i)[1]); return n.length < 2 ? n[0] : n.slice(0,-1).join(', ') + ' and ' + n.at(-1); };
+
+  function seg(el, value, on) {
+    const k = el.querySelector('.knob'); const bs = [...el.querySelectorAll('button')];
+    const place = () => { const b = bs.find((x) => x.dataset.v === value()); bs.forEach((x) => x.classList.toggle('on', x === b)); k.style.left = b.offsetLeft + 'px'; k.style.width = b.offsetWidth + 'px'; };
+    bs.forEach((b) => b.onclick = () => { on(b.dataset.v); place(); });
+    requestAnimationFrame(place); return place;
+  }
+  function list(el, sel, onTick, warn) {
+    el.innerHTML = COMMS.map(([id, n]) => `<div class="citem" role="checkbox" data-id="${id}"><span class="box"></span><span class="nm">${n}</span></div>`).join('');
+    const paint = () => el.querySelectorAll('.citem').forEach((c) => { const on = sel().includes(c.dataset.id); c.classList.toggle('on', on); c.setAttribute('aria-checked', on); });
+    el.querySelectorAll('.citem').forEach((c) => c.onclick = () => {
+      const s = sel(), id = c.dataset.id;
+      if (s.includes(id) && s.length === 1) { warn.style.display = 'block'; return; }
+      warn.style.display = 'none'; onTick(s.includes(id) ? s.filter((x) => x !== id) : [...s, id]);
+    });
+    return paint;
+  }
+
+  // 1 · Proposal pages share one choice.
+  let prop = null; // null = All
+  const painters = [];
+  document.querySelectorAll('.panel[data-page]').forEach((p) => {
+    const other = p.dataset.page === 'success' ? 'What if' : 'Measuring success';
+    p.querySelector('.picker').innerHTML = `
+      <p class="pt">Display</p>
+      <div class="row"><span>Communities in the ROI<small class="cnt"></small></span><div class="sg"><span class="knob"></span><button data-v="all">All</button><button data-v="choose">Choose</button></div></div>
+      <div class="clist closed"></div><p class="warn">Keep at least one community.</p>
+      <div class="row"><span>Name them under the title</span><button class="sw"></button></div>
+      <div class="linked hl"><svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M6.5 9.5l3-3M7 4.5l1.2-1.2a2.6 2.6 0 013.6 3.6L10.6 8M9 11.5l-1.2 1.2a2.6 2.6 0 01-3.6-3.6L5.4 8"/></svg><span>Same choice as <b>${other}</b>. Changing it here changes both pages. <i class="new">New</i></span></div>
+      <p class="hint">Return by ROI type, the stress tests and ROI sensitivity show the return for these communities only, against their share of the cost of Teton. Pricing pages always cover every community. The ROI calculator has its own choice in the deal room.</p>`;
+    const cl = p.querySelector('.clist'), w = p.querySelector('.warn'), cnt = p.querySelector('.cnt');
+    const set = (v) => { prop = v; painters.forEach((f) => f(p)); };
+    const place = seg(p.querySelector('.sg'), () => prop ? 'choose' : 'all', (v) => set(v === 'all' ? null : COMMS.map((c) => c[0])));
+    const paintList = list(cl, () => prop ?? [], (s) => set(s.length === COMMS.length ? s : s), w);
+    painters.push((src) => {
+      place(); paintList(); cl.classList.toggle('closed', !prop);
+      cnt.textContent = prop ? `${prop.length} of ${COMMS.length}` : '';
+      if (src && src !== p) { p.classList.remove('flash'); void p.offsetWidth; p.classList.add('flash'); }
+    });
+  });
+  painters.forEach((f) => f());
+
+  // 2 · Calculator's own choice.
+  let calc = null, line = true;
+  const cList = document.getElementById('cList'), cWarn = document.getElementById('cWarn');
+  const render = () => {
+    const ids = calc ?? COMMS.map((c) => c[0]);
+    const s = [0,0,0,0,0,0,0]; ids.forEach((i) => V[i].forEach((x, k) => s[k] += x));
+    ['l1','l2','l3','l4','l5','l6'].forEach((id, k) => document.getElementById(id).textContent = usd(s[k]));
+    const S = s[0]+s[1]+s[2], R = s[3]+s[4]+s[5];
+    document.getElementById('pS').textContent = usd(S); document.getElementById('pR').textContent = usd(R);
+    document.getElementById('rA').textContent = usd(S+R); document.getElementById('rC').textContent = usd(s[6]);
+    document.getElementById('rX').textContent = ((S+R)/s[6]).toFixed(1) + '×';
+    const sc = document.getElementById('pScope');
+    sc.style.display = calc && line ? 'block' : 'none';
+    sc.textContent = calc ? `Based on ${names(calc)} (${calc.length} of ${COMMS.length} communities).` : '';
+    document.getElementById('cSub').textContent = calc ? `${calc.length} of ${COMMS.length} communities` : `All ${COMMS.length} communities`;
+    cList.classList.toggle('closed', !calc); paintC(); placeC();
+  };
+  const placeC = seg(document.getElementById('cSeg'), () => calc ? 'choose' : 'all', (v) => { calc = v === 'all' ? null : COMMS.map((c) => c[0]); render(); });
+  const paintC = list(cList, () => calc ?? [], (s) => { calc = s; render(); }, cWarn);
+  const lineBtn = document.getElementById('cLine');
+  lineBtn.onclick = () => { line = !line; lineBtn.classList.toggle('off', !line); render(); };
+  document.querySelectorAll('.sec .sw:not(#cLine)').forEach((b) => b.onclick = () => b.classList.toggle('off'));
+  render();
+</script>
+</body>
+</html>

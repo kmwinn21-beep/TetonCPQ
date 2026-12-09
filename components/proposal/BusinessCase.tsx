@@ -48,6 +48,7 @@ import { copyBlockId, copyScope, dropCopies, removeCopy } from '@/lib/proposal/b
 import { dropLists, listBlockId, listHeadingKey, listScope, removeList } from '@/lib/proposal/bcLists';
 import { dropElems, elemBlockId, elemLabel, removeElem } from '@/lib/proposal/elems';
 import { ElemBody, ElemOptions, ValuePicker } from './CustomElems';
+import { useAlignedTables } from './alignTables';
 import { proposalVariables, variableValues } from '@/lib/proposal/variables';
 import { scenariosOf } from '@/lib/proposal/comparison';
 import { BulletBox } from './BulletBox';
@@ -75,6 +76,8 @@ import { useDocs } from './Documents';
 import { MissingPlanPill } from './FloorPlanStatus';
 import { CallOut } from './CallOut';
 import { ViewSwitch } from './ViewSwitch';
+import { RoiCommsPicker, RoiScopeLine, type RoiComm } from './RoiComms';
+import { communityCostWeights, costShare, roiMask } from '@/lib/proposal/roiScope';
 import { Collapse } from '@/components/form/fields';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 import { UnitCard, unitPriceOf } from './UnitPriceCards';
@@ -97,8 +100,7 @@ import { ONE_PAGERS, onePagerInfo, onePagerParts } from '@/lib/proposal/onePager
 const Logo = () => (
   <span className="bc-logo">
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src="/teton-logo.png" alt="" aria-hidden="true" />
-    Teton
+    <img src="/TetonLogoWordmark.png" alt="Teton" width={3037} height={686} />
   </span>
 );
 
@@ -1464,6 +1466,8 @@ function AddPreviewPage({ props, layout, page, edits }: { props: BcProps; layout
 
 function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onlyNo }: BcProps & { /** Render just this page (a page showing another mix). */ only?: string; onlyNo?: number }) {
   const articleId = useContext(ArticleIdContext);
+  // Filled columns line up from table to table on each page; pills span their columns' header text.
+  useAlignedTables(articleId);
   const mixInfo = useMix();
   // Scope approved (and this version has the approved counts): the stamp on the Scope page.
   const scopeStamp = useProposalScopeStamp();
@@ -4059,10 +4063,23 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
 
   // ---------- ROI credibility: Measuring success, What if, Staff & resident impact (off until added) ----------
   {
-    const crRows = sourceRows({ stretch: outputs.annual.stretch.totals, target: outputs.annual.target.totals, base: outputs.annual.base.totals, underperforming: outputs.annual.underperforming.totals });
+    // The communities the ROI covers (bcRoiComms; unset: every one): only their value counts, against only their
+    // share of the cost of Teton (split by what each community pays). The deal's totals when it's every community.
+    const roiComms: RoiComm[] = draft.communities.map((dc, i) => ({ id: dc.id, name: d.perCommunity[i]?.name || dc.name || `Community ${i + 1}`, sub: d.perCommunity[i]?.detail || undefined }));
+    const roiSel = roiMask(draft.communities, layout.bcRoiComms);
+    const commPrice = communityCostWeights(draft, outputs, capexShown);
+    const roiCost = tetonAnnual * costShare(commPrice, roiSel);
+    const caseTotals = (c: (typeof CRED_CASES)[number]) => {
+      const a = outputs.annual[c];
+      if (!roiSel) return a.totals;
+      const t = { ...a.totals } as Record<string, number>;
+      for (const s of [...SOURCES.map((x) => x.field), 'annualRoi'] as const) t[s] = a.communities.reduce((n, cm, i) => n + (roiSel[i] ? Number(cm[s]) || 0 : 0), 0);
+      return t as unknown as typeof a.totals;
+    };
+    const crRows = sourceRows({ stretch: caseTotals('stretch'), target: caseTotals('target'), base: caseTotals('base'), underperforming: caseTotals('underperforming') });
     const selCase = outputs.roiCase;
     const groups = groupsByType(crRows, selCase, draft.roiTags);
-    const stress = stressTests(crRows, selCase, draft.roiTags, tetonAnnual);
+    const stress = stressTests(crRows, selCase, draft.roiTags, roiCost);
     const grossSel = groups.reduce((s, g) => s + g.total, 0);
     const pct0 = (n: number) => `${Math.round(n * 100)}%`;
     const x1 = (n: number) => `${n.toFixed(1)}×`;
@@ -4073,7 +4090,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
       savings: 'Lower costs you’ll see in your P&L, and costs that never happen. The most certain.',
       growth: 'Revenue from the residents you have and the ones Teton helps you win. You can track it in billing and census.',
     };
-    const costLeft = grossSel > 0 ? Math.min(100, (tetonAnnual / grossSel) * 100) : 0;
+    const costLeft = grossSel > 0 ? Math.min(100, (roiCost / grossSel) * 100) : 0;
     const coversOnSavings = stress.savingsOnly >= 1;
     const MEASURES: Array<[string, string]> = [
       ['Falls and ER transfers', 'Falls per month over the last 12 months, and how many led to an ER transfer.'],
@@ -4093,6 +4110,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <p className="bc-eyebrow"><T k="bc.cr.ms.eyebrow" d="Measuring success" /></p>
         <h1 className="bc-h1">{coversOnSavings ? <T k="bc.cr.ms.title" d="Teton pays for itself on cost savings alone" /> : <T k="bc.cr.ms.title2" d="Where the return comes from" />}</h1>
         <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.ms.lede" d="The return, sorted by how certain it is: costs you stop paying or never have to, then revenue that grows as your teams act on what Teton shows them." /></p>
+        <RoiScopeLine comms={roiComms} mask={roiSel} />
+        <RoiCommsPicker comms={roiComms} />
         <Blocks page="success">
           <B id="ladder" label="Return by ROI type">
             <div className="bc-cr-ladder" style={{ ['--n' as string]: Math.min(3, Math.max(1, groups.length)) }}>
@@ -4117,9 +4136,9 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
             <div className="bc-cr-barlbl">
               <span style={costLeft < 10 ? { visibility: 'hidden' } : undefined}>$0</span>
               {costLeft <= 60 ? (
-                <span className="bc-cr-costlbl" style={{ left: `calc(${costLeft}% - 4px)` }}><i>▲</i><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /></span>
+                <span className="bc-cr-costlbl" style={{ left: `calc(${costLeft}% - 4px)` }}><i>▲</i><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(roiCost) }} /></span>
               ) : (
-                <span className="bc-cr-costlbl" style={{ right: `calc(${100 - costLeft}% - 6px)` }}><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(tetonAnnual) }} /><i>▲</i></span>
+                <span className="bc-cr-costlbl" style={{ right: `calc(${100 - costLeft}% - 6px)` }}><T k="bc.cr.ms.costLbl" d="Teton costs {cost} a year" v={{ cost: usd(roiCost) }} /><i>▲</i></span>
               )}
               <span><T k="bc.cr.ms.totalLbl" d="{total} a year" v={{ total: usd(grossSel) }} /></span>
             </div>
@@ -4164,7 +4183,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     const sensCases = CRED_CASES.filter((c) => !sensHidden.has(c)).length ? CRED_CASES.filter((c) => !sensHidden.has(c)) : [selCase];
     const rowKey = (k: string) => `${SENS}.${k.replace(/[^a-z0-9_.-]+/gi, '_').replace(/^[_.-]+/, '').slice(0, 50)}`.slice(0, 80);
     const sensRows = crRows.filter((r) => !((layout.hiddenRows ?? {})[rowKey(r.key)] != null));
-    const sens = sensitivity(sensRows, sensCases, tetonAnnual);
+    const sens = sensitivity(sensRows, sensCases, roiCost);
     const COL_NAME: Record<string, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Under Perform' };
     const selCls = (c: string) => `bc-cr-c${c === selCase ? ' bc-cr-sel' : ''}`;
     // Every case column the table writes (RTable drops the cells of removed columns).
@@ -4172,27 +4191,21 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
     // By community: each community's sources (the model's own per-community figures) and its share of the cost of
     // Teton, split by what it actually pays (its yearly subscription, or its cost of ownership on an equipment purchase).
     const sensView = layout.bcSensView;
-    const commPrice = draft.communities.map((_, i) => {
-      if (capexShown) {
-        const cc = capex.communities[i];
-        if (!cc) return 0;
-        const months = capex.ownershipMonths;
-        return cc.equipment + (capex.softwareBilling === 'upfront' ? (cc.softwareUpfront ?? 0) : cc.softwareMonthly * months) + cc.renewals + (cc.itemsMonthly ?? 0) * months + (cc.itemsRenewals ?? 0) + (cc.pilotFees ?? 0);
-      }
-      return (d.perCommunity[i]?.monthly ?? 0) * 12;
-    });
+    // (Each community's cost is its share of the whole deal's, so the chosen ones add up to roiCost.)
     const commSens = byCommunity(
       Object.fromEntries(CRED_CASES.map((c) => [c, outputs.annual[c].communities])) as unknown as Parameters<typeof byCommunity>[0],
       sensRows.map((r) => r.key),
       commPrice,
       tetonAnnual,
     );
-    const sensComms = draft.communities.map((dc, i) => ({
-      id: dc.id,
-      name: <CommunityName index={i}>{d.perCommunity[i]?.name || dc.name}</CommunityName>,
-      sub: d.perCommunity[i]?.detail || undefined,
-      cs: commSens[i] ?? { i, v: { stretch: 0, target: 0, base: 0, underperforming: 0 }, rows: [], cost: 0 },
-    }));
+    const sensComms = draft.communities
+      .map((dc, i) => ({
+        id: dc.id,
+        name: <CommunityName index={i}>{d.perCommunity[i]?.name || dc.name}</CommunityName>,
+        sub: d.perCommunity[i]?.detail || undefined,
+        cs: commSens[i] ?? { i, v: { stretch: 0, target: 0, base: 0, underperforming: 0 }, rows: [], cost: 0 },
+      }))
+      .filter((_, i) => !roiSel || roiSel[i]);
     const caseShown: SensCase = layout.bcSensCase === 'avg' || (layout.bcSensCase && sensCases.includes(layout.bcSensCase)) ? layout.bcSensCase : sensCases.includes(selCase) ? selCase : sensCases[0];
     const atCase = (v: Record<(typeof CRED_CASES)[number], number>) => (caseShown === 'avg' ? sensCases.reduce((t, c) => t + v[c], 0) / sensCases.length : v[caseShown]);
     const sensCostNote = (
@@ -4213,6 +4226,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
         <p className="bc-eyebrow"><T k="bc.cr.wi.eyebrow" d="What if" /></p>
         <h1 className="bc-h1"><T k="bc.cr.wi.title" d="Planning for “What Happens IF…”" /></h1>
         <p className="bc-lede" style={{ marginTop: 10 }}><T k="bc.cr.wi.lede" d="How much room there is before Teton stops paying for itself, across every case we model." /></p>
+        <RoiScopeLine comms={roiComms} mask={roiSel} />
+        <RoiCommsPicker comms={roiComms} />
         <Blocks page="whatif">
           <B id="stress" label="Stress test scenarios">
             <p className="bc-eyebrow bc-gray"><T k="bc.cr.wi.stress" d="Stress test scenarios (1.0× is break even)" /></p>
@@ -4243,6 +4258,17 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     value={sensView ?? 'src'}
                     onChange={(v) => setLayout((l) => ({ ...l, bcSensView: v === 'src' ? undefined : v }))}
                   />
+                  {sensView === 'community' && (
+                    <ViewSwitch
+                      field="bcSensFig"
+                      position="relative mx-0.5"
+                      hover="!opacity-100"
+                      label="Show"
+                      options={[['usd', 'Dollars'], ['roc', 'Return on cost']] as const}
+                      value={layout.bcSensFig ?? 'usd'}
+                      onChange={(v) => setLayout((l) => ({ ...l, bcSensFig: v === 'roc' ? 'roc' : undefined }))}
+                    />
+                  )}
                   {sensView === 'columns' && (
                     <ViewSwitch
                       field="bcSensCase"
@@ -4273,7 +4299,7 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                   id={SENS}
                   comms={sensComms}
                   usd={usd}
-                  annualCost={tetonAnnual}
+                  annualCost={roiCost}
                   costNote={sensCostNote}
                   cols={sensCols}
                   shown={sensCases}
@@ -4287,11 +4313,12 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                     return { ...l, bcSensOpen: next.length ? next : undefined };
                   })}
                   srcLabel={srcLabel}
+                  fig={layout.bcSensFig}
                 />
               </div>
             ) : sensView === 'columns' ? (
               <div className="bc-card bc-tbl bc-cr-sens bc-cs bc-cs-cols">
-                <SensColumns id={SENS} comms={sensComms} usd={usd} annualCost={tetonAnnual} costNote={<T k="bc.cr.wi.costNote.share" d="Each community’s share, by price" />} rows={sensRows} at={atCase} srcLabel={srcLabel} />
+                <SensColumns id={SENS} comms={sensComms} usd={usd} annualCost={roiCost} costNote={<T k="bc.cr.wi.costNote.share" d="Each community’s share, by price" />} rows={sensRows} at={atCase} srcLabel={srcLabel} some={!!roiSel} />
               </div>
             ) : (
             <div className="bc-card bc-tbl bc-cr-sens">
@@ -4332,8 +4359,8 @@ function BusinessCaseBody({ draft, outputs, lines, versionNo, savedAt, only, onl
                         />
                       </small>
                     </td>
-                    {sensCols.map((c) => <td key={c} className={selCls(c)}>−{usd(tetonAnnual)}</td>)}
-                    <td className="bc-cr-c bc-cr-avg">−{usd(tetonAnnual)}</td>
+                    {sensCols.map((c) => <td key={c} className={selCls(c)}>−{usd(roiCost)}</td>)}
+                    <td className="bc-cr-c bc-cr-avg">−{usd(roiCost)}</td>
                   </tr>
                   <tr key="net" className="bc-tot" data-pin>
                     <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>

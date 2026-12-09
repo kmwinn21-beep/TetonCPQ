@@ -291,9 +291,10 @@ export function WhatIfWorkspace({
         setSelected(null);
         setCommunity({ index, isNew: false, session: Date.now() });
       },
-      addCommunity: (pilot = false) => {
+      // New communities start as pilot sites (when the deal has a pilot phase).
+      addCommunity: () => {
         const list = previewCommunities;
-        const c: DraftCommunity = { ...newCommunity(list.length), pilot: pilot && !!preview.draft.schedule.withPilot };
+        const c: DraftCommunity = { ...newCommunity(list.length), pilot: !!preview.draft.schedule.withPilot };
         setChange('communities', [...list, c]);
         setSelected(null);
         setCommunity({ index: list.length, isNew: true, session: Date.now() });

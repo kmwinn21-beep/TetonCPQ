@@ -90,6 +90,10 @@ export interface CalcSettings {
   lockPerf: boolean;
   /** Tell the deal's owner when someone changes numbers (once a visit). */
   notify: boolean;
+  /** The communities its ROI covers (unset: every one, including ones added later). Separate from the proposal's choice. */
+  comms?: string[];
+  /** false: don't name them under its headings (true or unset: name them). */
+  commsLine?: boolean;
 }
 export const DEFAULT_CALC: CalcSettings = { lockPerf: false, notify: true };
 export const CALC_TITLE = 'Your numbers';

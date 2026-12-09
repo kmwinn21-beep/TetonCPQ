@@ -75,7 +75,7 @@ function layout(l: Layout): string {
 <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;background:#ffffff;border:1px solid #ECE7DF;border-radius:14px">
 <tr><td style="padding:30px 34px 28px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
-<tr><td style="font:700 19px ${FONT};color:${C.ink}"><img src="${l.baseUrl}/teton-logo.png" width="24" height="24" alt="" style="vertical-align:-5px;margin-right:8px;border:0">Teton</td></tr>
+<tr><td><img src="${l.baseUrl}/TetonLogoWordmark.png" width="106" height="24" alt="Teton" style="display:block;border:0;height:24px;width:106px"></td></tr>
 <tr><td style="padding:26px 0 6px;font:800 10.5px ${FONT};letter-spacing:2.5px;text-transform:uppercase;color:${C.coral}">${esc(l.eyebrow)}</td></tr>
 <tr><td style="font:600 23px/1.25 ${FONT};color:${C.ink}">${esc(l.heading)}</td></tr>
 <tr><td${l.marks ? ' data-part="intro"' : ''} style="padding-top:10px;font:400 15px/1.55 ${FONT};color:${C.body}">${para(l.lede)}</td></tr>

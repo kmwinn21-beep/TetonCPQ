@@ -87,7 +87,14 @@ export function createDoc(proposal: { edits: TextEdits; layout: ProposalLayout }
 }
 
 export const canAddDoc = (l: Pick<ProposalLayout, 'bcDocs'>) => docsOf(l).length < MAX_DOCS;
-export const addDoc = (l: ProposalLayout, d: BcDoc): ProposalLayout => (canAddDoc(l) ? { ...l, bcDocs: [...docsOf(l), d] } : l);
+/** A new document takes the version's ROI community choice (one choice for every page of the version). */
+export const addDoc = (l: ProposalLayout, d: BcDoc): ProposalLayout => {
+  if (!canAddDoc(l)) return l;
+  const layout = { ...d.layout, bcRoiComms: l.bcRoiComms, bcRoiCommsLine: l.bcRoiCommsLine };
+  if (!layout.bcRoiComms) delete layout.bcRoiComms;
+  if (layout.bcRoiCommsLine === undefined) delete layout.bcRoiCommsLine;
+  return { ...l, bcDocs: [...docsOf(l), { ...d, layout }] };
+};
 export const removeDoc = (l: ProposalLayout, id: string): ProposalLayout => {
   const left = docsOf(l).filter((d) => d.id !== id);
   return { ...l, bcDocs: left.length ? left : undefined };

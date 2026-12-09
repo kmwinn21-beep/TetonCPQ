@@ -7,7 +7,7 @@ import { migrate } from '@/lib/db/migrate';
 import { createDeal, getVersion, saveVersion } from './quotes';
 import { linkByToken, prospectNotifications, saveShareLink, type PublicLink } from './shareLinks';
 import { addResource, deleteResource, logEvent, roomForLink, updateResource } from './dealRooms';
-import { calcAddBlocker, calcForLink, calcUsage, numbersFor, saveNumbers } from './roiCalc';
+import { calcAddBlocker, calcChoice, calcCommunities, calcForLink, calcUsage, numbersFor, saveNumbers } from './roiCalc';
 import { baseValues } from '@/lib/roiCalc/calc';
 
 let db: Client;
@@ -75,6 +75,20 @@ describe('ROI calculator in the deal room', () => {
     const kept = await saveNumbers(db, l, dana, { fallRed: 0.2, wage: 30 });
     expect(kept).toEqual({ wage: 30 });
     await updateResource(db, quoteId, cardId, { calc: { lockPerf: false, notify: false } });
+  });
+
+  it('keeps its own community choice, separate from the proposal', async () => {
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true });
+    const ids = (await calcCommunities(db, quoteId)).map((c) => c.id);
+    expect(ids.length).toBeGreaterThan(0);
+    const r = await updateResource(db, quoteId, cardId, { calc: { comms: [ids[0], ids[0], 'bad id!', 7], commsLine: false } });
+    expect(r.calc).toMatchObject({ lockPerf: false, notify: false, comms: [ids[0]], commsLine: false });
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: [ids[0]], line: false });
+    // Other settings leave it alone; [] and a true line put it back to every community, named.
+    expect((await updateResource(db, quoteId, cardId, { calc: { notify: false } })).calc?.comms).toEqual([ids[0]]);
+    const back = await updateResource(db, quoteId, cardId, { calc: { comms: [], commsLine: true } });
+    expect(back.calc).toEqual({ lockPerf: false, notify: false });
+    expect(await calcChoice(db, quoteId)).toEqual({ comms: null, line: true });
   });
 
   it('shows the team who opened it and their numbers; the team’s own looks aren’t saved', async () => {

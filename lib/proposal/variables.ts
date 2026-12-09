@@ -147,8 +147,9 @@ export function proposalVariables(draft: QuoteDraft, outputs: StoredOutputs | nu
         const id = o.deal ? 'deal' : o.id;
         add(`opt_${id}_upfront`, `${nm} · upfront`, 'Options', f.upfront, 'usd');
         add(`opt_${id}_monthly`, `${nm} · per month`, 'Options', f.monthly, 'usd');
-        add(`opt_${id}_total`, `${nm} · over 4 years`, 'Options', f.total, 'usd');
+        add(`opt_${id}_total`, `${nm} · ${f.pilotMonths ? 'pilot + 4 years' : 'over 4 years'}`, 'Options', f.total, 'usd');
         add(`opt_${id}_perbed`, `${nm} · per bed per month`, 'Options', f.perBedMonth, 'usd');
+        if (f.pilotMonths) add(`opt_${id}_perbed_paid`, `${nm} · per bed per paid month`, 'Options', f.perBedPaidMonth, 'usd');
       }
     } catch {
       /* as above */

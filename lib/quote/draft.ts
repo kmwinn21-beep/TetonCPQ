@@ -225,6 +225,13 @@ export interface QuoteDraft {
   scenarios?: import('./scenarios').Scenario[];
   /** ROI Setup: departments impacted and ROI type per ROI component (lib/quote/roiTags). Missing = the defaults. */
   roiTags?: import('./roiTags').RoiTags;
+  /**
+   * The ROI calculator only: the communities (ids) the proposal shows the return for (unset: every community). Set
+   * where the calculator reads a version's figures (withRoiScope), from the proposal's layout; never saved.
+   */
+  roiOnly?: string[];
+  /** With roiOnly: don't name them under the calculator's headings (never saved). */
+  roiLine?: false;
   /** Department and ROI type options made for this deal only. */
   roiCustom?: import('./roiTags').RoiCustom;
 }

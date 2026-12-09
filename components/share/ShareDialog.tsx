@@ -24,6 +24,7 @@ import type { EmailText } from '@/lib/email/registry';
 import type { DealDetails } from '@/lib/data/dealDetails';
 import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
 import { StakeholderPicker } from './StakeholderPicker';
+import { CalcCommsPicker, type CalcComm, type CalcCommsValue } from '@/components/roiCalc/CalcComms';
 import { DEAL_DETAILS_SAVED } from '@/components/quote/DealHeaderCards';
 import { STAKEHOLDER_EDIT } from '@/components/quote/Stakeholders';
 import { openPanel } from '@/components/quote/panelNav';
@@ -223,6 +224,23 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const [calcEdit, setCalcEdit] = useState(true);
   const [calcAdd, setCalcAdd] = useState(true);
   const [calcTitle, setCalcTitle] = useState(CALC_TITLE);
+  // The communities the calculator covers (the deal room card's setting, saved with the link), once loaded.
+  const [calcComms, setCalcComms] = useState<CalcCommsValue | null>(null);
+  const [calcAll, setCalcAll] = useState<CalcComm[]>([]);
+  // What's saved on the card, so a change in the picker counts as unsaved (Save changes, not Done).
+  const [calcCommsSaved, setCalcCommsSaved] = useState<CalcCommsValue | null>(null);
+  const commsKey = (v: CalcCommsValue | null) => (v ? JSON.stringify([v.comms?.length && v.comms.length < calcAll.length ? [...v.comms].sort() : null, v.line]) : '');
+  useEffect(() => {
+    void fetch(`/api/quotes/${quoteId}/resources/calculator`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { communities?: CalcComm[]; choice?: { comms: string[] | null; line: boolean } } | null) => {
+        if (!j?.choice) return;
+        setCalcAll(j.communities ?? []);
+        setCalcComms({ comms: j.choice.comms, line: j.choice.line });
+        setCalcCommsSaved({ comms: j.choice.comms, line: j.choice.line });
+      })
+      .catch(() => {});
+  }, [quoteId]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -358,7 +376,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         versionId: content === 'room' ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
         calcEdit,
         calcAddPeople: calcAdd,
-        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE } : {}),
+        ...(calc ? { calcTitle: calcTitle.trim() || CALC_TITLE, ...(calcComms ? { calcComms: calcComms.comms ?? [], calcCommsLine: calcComms.line } : {}) } : {}),
         emails: list.map((p) => ({ email: p.email, name: p.name.trim() || null, ...(p.first != null ? { first: p.first, last: p.last, title: p.title, types: p.types } : {}) })),
         allowComments,
         allowPdf,
@@ -376,6 +394,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       return null;
     }
     fill(j.link);
+    if (calc && calcComms) setCalcCommsSaved(calcComms);
     // New people became stakeholders: the Deal details card and panel show them (with a bubble for what's missing).
     if (j.details && j.added?.length) {
       const all = j.details.signatories;
@@ -436,6 +455,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     link.calcEdit !== calcEdit ||
     link.calcAddPeople !== calcAdd ||
     (calc && (link.calcTitle ?? CALC_TITLE) !== (calcTitle.trim() || CALC_TITLE)) ||
+    (calc && commsKey(calcComms) !== commsKey(calcCommsSaved)) ||
     link.allowComments !== allowComments ||
     link.allowPdf !== allowPdf ||
     link.verifyEmail !== verifyEmail ||
@@ -574,6 +594,16 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     </span>
                     <b className="text-[13px] font-semibold whitespace-nowrap">v{calcVersionNo}</b>
                   </div>
+                  {calcComms && (
+                    <CalcCommsPicker
+                      all={calcAll}
+                      value={calcComms}
+                      onChange={setCalcComms}
+                      disabled={!canEdit}
+                      row={row}
+                      hint="The same setting as the calculator’s Settings in the deal room. Separate from the proposal’s choice."
+                    />
+                  )}
                   <div className={row}>
                     <span>
                       Let them change numbers
@@ -847,6 +877,11 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               )
             ) : calc ? (
               <>
+                {canEdit && link && changed && (
+                  <button type="button" className={btn} disabled={busy} onClick={() => void save()}>
+                    {busy ? 'Saving…' : 'Save changes'}
+                  </button>
+                )}
                 {canEdit && (!link || changed) ? (
                   <button type="button" className={dark} disabled={busy} onClick={() => void saveAndCopy()}>
                     {busy ? 'Saving…' : copied ? 'Saved · link copied ✓' : 'Save & copy link'}

@@ -5,6 +5,7 @@
  * moved page breaks. All documents go in one package, signed in one session.
  */
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib';
+import { WORDMARK_PNG_BASE64 } from '@/lib/brand/wordmarkPng';
 
 export interface PackageSigner {
   /** SignuDoc's reference for the signer ("p1", "p2", "t1"). */
@@ -41,6 +42,7 @@ export async function buildPackage(input: PackageInput): Promise<{ pdf: Uint8Arr
   const font = await out.embedFont(StandardFonts.Helvetica);
   const bold = await out.embedFont(StandardFonts.HelveticaBold);
   const fields: PackageField[] = [];
+  const logo = await out.embedPng(Buffer.from(WORDMARK_PNG_BASE64, 'base64'));
   for (const d of input.docs) {
     let src: PDFDocument;
     try {
@@ -52,7 +54,8 @@ export async function buildPackage(input: PackageInput): Promise<{ pdf: Uint8Arr
     const page = out.addPage([W, H]);
     const pageNo = out.getPageCount();
     const text = (s: string, x: number, y: number, size: number, f = font, color = ink) => page.drawText(s, { x, y, size, font: f, color, maxWidth: W - x - 48 });
-    text(`Signatures · ${d.name}`, 54, H - 72, 16, bold);
+    page.drawImage(logo, { x: 54, y: H - 50, width: (logo.width / logo.height) * 16, height: 16 });
+    text(`Signatures · ${d.name}`, 54, H - 76, 16, bold);
     text(`Between ${input.prospectEntity} and ${input.tetonEntity}. Signed electronically.`, 54, H - 94, 10, font, muted);
     // Two columns: the prospect's signers on the left (stacked), Teton's on the right.
     const block = (s: PackageSigner, x: number, top: number, entity: string, first: boolean) => {

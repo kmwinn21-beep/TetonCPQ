@@ -5,7 +5,7 @@
  * (landscape: totals and one row per community, continued on more pages for long deals), then each community in
  * turn: its summary page (covering all its plans), then its plans exactly as the single-plan download draws them.
  */
-import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFPage } from 'pdf-lib';
+import { PDFDocument, StandardFonts, rgb, type PDFFont, type PDFImage, type PDFPage } from 'pdf-lib';
 import { badgeOf, type CareProducts, type CommonArea, type RoomType } from '@/lib/quote/roomTypes';
 import type { ScopeApproval } from '@/lib/quote/scopeStamp';
 import { appendPlanPages, drawStamp, hex, INK, LINE, MUTED, safe, summary } from './scopePdf';
@@ -56,7 +56,8 @@ export async function scopeBookPdf(input: ScopeBookInput, onProgress?: (text: st
       await appendPlanPages(out, bold, reg, { url: p.url, mime: p.mime, planId: p.id, planName: planNames[p.id], communityName: c.name, types: c.types, allowancePct: c.allowancePct, products: c.products, areas: c.areas, devices: c.devices, stamp: input.stamp });
     }
   }
-  covers.forEach((page, k) => drawCover(page, bold, reg, input, k, out.getPageCount()));
+  const logo = await wordmark(out);
+  covers.forEach((page, k) => drawCover(page, bold, reg, input, k, out.getPageCount(), logo));
   const pdf = await out.save();
   return new Blob([pdf.slice().buffer as ArrayBuffer], { type: 'application/pdf' });
 }
@@ -66,7 +67,18 @@ const FIRST_ROWS = 12;
 const MORE_ROWS = 17;
 const fmt = (n: number | null) => (n == null ? '-' : n.toLocaleString('en-US'));
 
-function drawCover(p: PDFPage, bold: PDFFont, reg: PDFFont, input: ScopeBookInput, k: number, pages: number) {
+/** The Teton wordmark (public/TetonLogoWordmark.png) for the header; null if it can't be loaded (the name in text then). */
+async function wordmark(out: PDFDocument): Promise<PDFImage | null> {
+  try {
+    const res = await fetch('/TetonLogoWordmark.png');
+    if (!res.ok) return null;
+    return await out.embedPng(await res.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+function drawCover(p: PDFPage, bold: PDFFont, reg: PDFFont, input: ScopeBookInput, k: number, pages: number, logo: PDFImage | null = null) {
   const W = 792;
   const H = 612;
   const M = 40;
@@ -92,8 +104,14 @@ function drawCover(p: PDFPage, bold: PDFFont, reg: PDFFont, input: ScopeBookInpu
 
   // Header line.
   let y = H - M;
-  text('Teton', M, y, 12, bold);
-  text('Scope of work', M + 40, y, 9.5, reg, MUTED);
+  let after = M + 40;
+  if (logo) {
+    const h = 13;
+    const w = (logo.width / logo.height) * h;
+    p.drawImage(logo, { x: M, y: y - 2.5, width: w, height: h });
+    after = M + w + 10;
+  } else text('Teton', M, y, 12, bold);
+  text('Scope of work', after, y, 9.5, reg, MUTED);
   text(`${input.dealName} · prepared ${date}`, W - M, y, 9, reg, MUTED, 'r');
   y -= 10;
   p.drawLine({ start: { x: M, y }, end: { x: W - M, y }, thickness: 0.6, color: LINE });

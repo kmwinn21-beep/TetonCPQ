@@ -51,6 +51,9 @@ export async function GET(req: Request, { params }: { params: { versionId: strin
       }, only);
       if (onlyTitle == null) throw Object.assign(new Error('That page isn’t in this proposal'), { status: 404 });
     }
+    // Lay the page out for paper, then line the tables up again at that width (filled columns and pills are measured).
+    await page.emulateMediaType('print');
+    await page.evaluate(() => (window as Window & { __bcAlignTables?: () => void }).__bcAlignTables?.());
     const pdf = await page.pdf({ printBackground: true, preferCSSPageSize: true, format: 'letter', margin: { top: 0, right: 0, bottom: 0, left: 0 } });
     const name = doc
       ? `${v.inputs.customerName || 'Customer'} - ${docFileName(doc.name)} (v${v.versionNo})${onlyTitle ? ` - ${onlyTitle.replace(/[\\/:*?"<>|]+/g, '-')}` : ''}.pdf`

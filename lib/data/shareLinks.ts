@@ -174,6 +174,9 @@ export interface ShareLinkInput {
   calcAddPeople?: boolean;
   /** Calculator only: the calculator page's heading (its card's title). Blank keeps what's there. */
   calcTitle?: string | null;
+  /** Calculator only: the communities it covers ([] or null: every one), and whether to name them under its headings. Saved on the calculator card. */
+  calcComms?: unknown;
+  calcCommsLine?: unknown;
   allowComments?: boolean;
   allowPdf?: boolean;
   /** yyyy-mm-dd; default 30 days from today. Before the first email this sets how long it lasts from that email. */
@@ -246,7 +249,7 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   // A deal-room-only link needs the deal room on.
   if (content === 'room' && !calcOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
   // Calculator only: the deal room's calculator card is what it opens (added, or shown again, if need be).
-  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null);
+  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null, input.calcComms === undefined ? undefined : { comms: Array.isArray(input.calcComms) ? input.calcComms : [], commsLine: input.calcCommsLine !== false });
   return (await linkRow(db, 'l.id = ?', [id]))!;
 }
 
@@ -277,14 +280,15 @@ async function calcBlocker(db: Client, versionId: number): Promise<string | null
 }
 
 /** The deal room's ROI calculator card: added if there isn't one, shown again if it was hidden. */
-async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userId: number, title: string | null) {
+async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userId: number, title: string | null, calc?: { comms: unknown[]; commsLine: boolean }) {
   const c = await db.execute({ sql: "SELECT id FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [dealId] });
+  const { addResource, updateResource } = await import('./dealRooms');
   if (c.rows.length) {
     await db.execute({ sql: 'UPDATE deal_resources SET hidden = 0, title = COALESCE(?, title) WHERE id = ?', args: [title, Number(c.rows[0].id)] });
+    if (calc) await updateResource(db, quoteId, Number(c.rows[0].id), { calc });
     return;
   }
-  const { addResource } = await import('./dealRooms');
-  await addResource(db, quoteId, { kind: 'calculator', ...(title ? { title } : {}) }, userId);
+  await addResource(db, quoteId, { kind: 'calculator', ...(title ? { title } : {}), ...(calc ? { calc } : {}) }, userId);
 }
 
 /** The link's name for emails and pages: the proposal's, "{deal} deal room", or "{deal} ROI calculator". */

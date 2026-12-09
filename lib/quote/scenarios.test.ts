@@ -3,7 +3,7 @@ import { priceBook, SKU } from '@/lib/pricing/catalog';
 import { defaultDraft, newCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { namesFromBook } from '@/lib/proposal/names';
 import { applyChoices, choicesOf, dealProducts } from './products';
-import { dealOption, generateScenarios, makeScenarioDeal, normalizeScenarios, optionFigures, optionKey, optionName, productLabel, scenarioDraft, shownOptions, standardIncluded } from './scenarios';
+import { compareSchedule, dealOption, generateScenarios, makeScenarioDeal, normalizeScenarios, optionFigures, optionKey, optionName, productLabel, scenarioDraft, shownOptions, standardIncluded } from './scenarios';
 
 const book = priceBook();
 /** Resident monitoring only, as a subscription, 22 memory care beds with a free 3-month pilot. */
@@ -46,13 +46,34 @@ describe('scenarios', () => {
     expect(sub.upfront).toBe(0);
     expect(sub.monthly).toBeCloseTo(22 * d.commercial.platformRate, 2);
     expect(sub.pilot).toBe(0);
-    // The free pilot, then 45 months at the monthly price.
-    expect(sub.total).toBeCloseTo(45 * sub.monthly, 2);
-    expect(sub.years).toHaveLength(4);
-    expect(sub.years[0]).toBeCloseTo(9 * sub.monthly, 2);
+    // The free pilot, then 48 full months at the monthly price.
+    expect(sub.total).toBeCloseTo(48 * sub.monthly, 2);
+    expect(sub.months).toBe(51);
+    expect(sub.schedule.map((r) => [r.kind, r.year, r.from, r.to])).toEqual([
+      ['pilot', 0, 1, 3],
+      ['year', 1, 4, 12],
+      ['year', 2, 13, 24],
+      ['year', 3, 25, 36],
+      ['year', 4, 37, 48],
+      ['year', 5, 49, 51],
+    ]);
+    expect(sub.schedule[1].paid).toBeCloseTo(9 * sub.monthly, 2);
+    expect(sub.perBedPaidMonth * 48).toBeCloseTo(sub.perBedMonth * 51, 6);
     const cx = optionFigures(scenarioDraft(d, { ecall: 'none', buy: 'capex' }, book), book);
     expect(cx.upfront).toBeCloseTo(22 * d.commercial.capex.basePrice, 2);
     expect(cx.monthly).toBeCloseTo(22 * d.commercial.capex.softwareRate, 2);
+  });
+
+  it('schedule: pilot + 48 paid months, by calendar year', () => {
+    const span = (p: number) => compareSchedule(p, 0, 0, 1).map((r) => `${r.kind === 'pilot' ? 'P' : 'Y' + r.year} ${r.from}-${r.to}`);
+    // No pilot: unchanged, years 1–4.
+    expect(span(0)).toEqual(['Y1 1-12', 'Y2 13-24', 'Y3 25-36', 'Y4 37-48']);
+    expect(span(6)).toEqual(['P 1-6', 'Y1 7-12', 'Y2 13-24', 'Y3 25-36', 'Y4 37-48', 'Y5 49-54']);
+    // A year-long pilot covers Year 1 entirely: it's left out.
+    expect(span(12)).toEqual(['P 1-12', 'Y2 13-24', 'Y3 25-36', 'Y4 37-48', 'Y5 49-60']);
+    // A paid pilot shows in its own row and every row after; installation counts at the end of the pilot.
+    const s = compareSchedule(3, 500, 1000, 10);
+    expect(s.map((r) => r.paid)).toEqual([500, 500 + 1000 + 90, 500 + 1000 + 210, 500 + 1000 + 330, 500 + 1000 + 450, 500 + 1000 + 480]);
   });
 
   it("a scenario's own prices apply to it only", () => {

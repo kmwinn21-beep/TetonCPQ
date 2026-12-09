@@ -7,6 +7,7 @@ import type { RoiCase } from '@/lib/model/types';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { capexFor, type StoredOutputs } from '@/lib/quote/outputs';
 import { CRED_CASES } from '@/lib/proposal/credibility';
+import { communityCostWeights, costShare, joinNames, roiMask } from '@/lib/proposal/roiScope';
 import { calc, calcStress, changedKeys, baseValues, LINES, type CalcResult, type LineId, type Overrides } from './calc';
 
 /** What Teton costs a year: the equipment purchase spread over its useful life, or the run-rate subscription. */
@@ -39,12 +40,16 @@ export interface CalcPage {
   baseValues: ReturnType<typeof baseValues>;
   stress: ReturnType<typeof calcStress>;
   baseStress: ReturnType<typeof calcStress>;
+  /** The communities it covers, when the proposal shows the return for some only ("Based on … (2 of 3 communities).") */
+  scope: string | null;
   /** Sensitivity columns: Teton's four cases, with "Yours" after the modeled one once something has changed. */
   cols: Array<{ id: RoiCase | 'yours'; name: string; modeled: boolean; lines: Record<string, number>; total: number }>;
 }
 
 export function calcPage(draft: QuoteDraft, outputs: StoredOutputs, o: Overrides): CalcPage {
-  const cost = annualCostOf(draft, outputs);
+  // Some communities only (draft.roiOnly): their value, against their share of the cost of Teton.
+  const mask = roiMask(draft.communities, draft.roiOnly);
+  const cost = annualCostOf(draft, outputs) * costShare(mask ? communityCostWeights(draft, outputs, draft.presentation !== 'opex') : [], mask);
   const base = calc(draft, {});
   const mine = calc(draft, o);
   const bv = baseValues(draft);
@@ -53,12 +58,16 @@ export function calcPage(draft: QuoteDraft, outputs: StoredOutputs, o: Overrides
   const cols: CalcPage['cols'] = [];
   for (const c of CRED_CASES) {
     const t = outputs.annual[c].totals;
-    const lines = Object.fromEntries(LINES.filter((l) => lineIds.has(l.id)).map((l) => [l.id, Number(t[FIELD[l.id]]) || 0]));
+    const comms = outputs.annual[c].communities ?? [];
+    const at = (f: (typeof FIELD)[LineId]) => (mask ? comms.reduce((s, x, i) => s + (mask[i] ? Number(x[f]) || 0 : 0), 0) : Number(t[f]) || 0);
+    const lines = Object.fromEntries(LINES.filter((l) => lineIds.has(l.id)).map((l) => [l.id, at(FIELD[l.id])]));
     const modeled = c === outputs.roiCase;
     cols.push({ id: c, name: modeled ? `Modeled ${CASE_NAME[c]}` : CASE_NAME[c], modeled, lines, total: Object.values(lines).reduce((s, v) => s + v, 0) });
     if (modeled && changed) cols.push({ id: 'yours', name: 'Yours', modeled: false, lines: Object.fromEntries(mine.lines.map((l) => [l.id, l.value])), total: mine.total });
   }
-  return { cost, caseName: CASE_NAME[outputs.roiCase], base, mine, changed, baseValues: bv, stress: calcStress(mine, cost), baseStress: calcStress(base, cost), cols };
+  const names = mask ? draft.communities.filter((_, i) => mask[i]).map((c, i) => c.name?.trim() || `Community ${i + 1}`) : [];
+  const scope = mask && draft.roiLine !== false ? `Based on ${joinNames(names)} (${names.length} of ${draft.communities.length} communities).` : null;
+  return { cost, scope, caseName: CASE_NAME[outputs.roiCase], base, mine, changed, baseValues: bv, stress: calcStress(mine, cost), baseStress: calcStress(base, cost), cols };
 }
 
 export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;

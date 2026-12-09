@@ -7,6 +7,8 @@
  * - Columns (view "columns"): sources down the side and a column per community for one case, with each community's
  *   share of the cost of Teton (split by what it actually pays), its net and its return on cost.
  * Both use the sources the table by source shows (rows removed there drop out here too).
+ * The rows can show each community's return on cost instead (fig 'roc'): its gross ÷ its share of the cost of
+ * Teton in each case, opening to its gross, its cost and its net.
  */
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
@@ -48,7 +50,10 @@ export function SensRows({
   open: saved,
   onToggle,
   srcLabel,
+  fig,
 }: Common & {
+  /** Each community's return on cost instead of its dollars. */
+  fig?: 'roc';
   /** Case columns written (RTable drops removed ones), and the cases that count toward the average. */
   cols: RoiCase[];
   shown: RoiCase[];
@@ -76,6 +81,13 @@ export function SensRows({
   const mean = (f: (c: RoiCase) => number) => (shown.length ? shown.reduce((s, c) => s + f(c), 0) / shown.length : 0);
   const avgGross = mean(gross);
   const roc = (g: number) => (annualCost > 0 ? g / annualCost : 0);
+  const ofComm = (cm: Common['comms'][number], g: number) => (cm.cs.cost > 0 ? x1(g / cm.cs.cost) : '–');
+  // Return on cost: what a community's row opens to (its gross, its share of the cost, its net), in dollars.
+  const rocSubs: Array<{ key: string; label: React.ReactNode; cls?: string; v: (cm: Common['comms'][number], g: number) => string }> = [
+    { key: 'gross', label: <T k="bc.cr.wi.cs.gross" d="Gross annual benefit" />, v: (_cm, g) => usd(g) },
+    { key: 'cost', label: <T k="bc.cr.wi.cs.cost" d="Cost of Teton" />, cls: ' bc-cs-neg', v: (cm) => `−${usd(cm.cs.cost)}` },
+    { key: 'net', label: <T k="bc.cr.wi.cs.net" d="Net annual benefit" />, v: (cm, g) => usd(g - cm.cs.cost) },
+  ];
   return (
     <RTable>
       <thead>
@@ -92,17 +104,25 @@ export function SensRows({
             <tr key={cm.id} className={`bc-cs-row${isOpen ? ' bc-cs-open' : ''}`} data-fixed>
               <td className="bc-m">
                 <span className="bc-cs-name">
-                  <button type="button" className="bc-cs-tog no-print" aria-expanded={isOpen} onClick={() => toggle(cm.id)} aria-label={isOpen ? 'Hide its sources of value' : 'Show its sources of value'} title={isOpen ? 'Hide its sources of value' : 'Show its sources of value'}>
+                  <button type="button" className="bc-cs-tog no-print" aria-expanded={isOpen} onClick={() => toggle(cm.id)} aria-label={fig ? (isOpen ? 'Hide its value and cost' : 'Show its value and cost') : isOpen ? 'Hide its sources of value' : 'Show its sources of value'} title={fig ? (isOpen ? 'Hide its value and cost' : 'Show its value and cost') : isOpen ? 'Hide its sources of value' : 'Show its sources of value'}>
                     <svg viewBox="0 0 10 10" width="9" height="9" aria-hidden="true"><path d="M3.5 2l3 3-3 3" fill="none" stroke="currentColor" strokeWidth={1.6} strokeLinecap="round" strokeLinejoin="round" /></svg>
                   </button>
                   <b>{cm.name}</b>
                 </span>
                 {cm.sub && <small>{cm.sub}</small>}
               </td>
-              {cols.map((c) => <td key={c} className={selCls(c)}>{usd(cm.cs.v[c])}</td>)}
-              <td className="bc-cr-c bc-cr-avg">{usd(mean((c) => cm.cs.v[c]))}</td>
+              {cols.map((c) => <td key={c} className={`${selCls(c)}${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, cm.cs.v[c]) : usd(cm.cs.v[c])}</td>)}
+              <td className={`bc-cr-c bc-cr-avg${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, mean((c) => cm.cs.v[c])) : usd(mean((c) => cm.cs.v[c]))}</td>
             </tr>,
-            ...cm.cs.rows.map((r) => (
+            ...(fig ? rocSubs.map((s) => (
+              <tr key={`${cm.id}-${s.key}`} className={`bc-cs-sub${isOpen ? '' : ' bc-cs-shut'}`} data-fixed>
+                <td className="bc-m"><Collapse open={isOpen}><div className="bc-cs-in">{s.label}</div></Collapse></td>
+                {cols.map((c) => (
+                  <td key={c} className={`${selCls(c)}${s.cls ?? ''}`}><Collapse open={isOpen}><div className="bc-cs-in">{s.v(cm, cm.cs.v[c])}</div></Collapse></td>
+                ))}
+                <td className={`bc-cr-c bc-cr-avg${s.cls ?? ''}`}><Collapse open={isOpen}><div className="bc-cs-in">{s.v(cm, mean((c) => cm.cs.v[c]))}</div></Collapse></td>
+              </tr>
+            )) : cm.cs.rows.map((r) => (
               <tr key={`${cm.id}-${r.key}`} className={`bc-cs-sub${isOpen ? '' : ' bc-cs-shut'}`} data-fixed>
                 <td className="bc-m"><Collapse open={isOpen}><div className="bc-cs-in">{srcLabel(r)}</div></Collapse></td>
                 {cols.map((c) => (
@@ -110,7 +130,7 @@ export function SensRows({
                 ))}
                 <td className="bc-cr-c bc-cr-avg"><Collapse open={isOpen}><div className="bc-cs-in">{usd(mean((c) => r.v[c]))}</div></Collapse></td>
               </tr>
-            )),
+            ))),
           ];
         })}
         <tr key="gross" className="bc-tot" data-pin>
@@ -149,7 +169,10 @@ export function SensColumns({
   rows,
   at,
   srcLabel,
+  some = false,
 }: Common & {
+  /** Only some of the deal's communities are shown (the last column totals these, not every community). */
+  some?: boolean;
   /** The sources shown (in the table by source's order). */
   rows: SourceRow[];
   /** A source's (or a community's) figure in the case shown. */
@@ -174,7 +197,7 @@ export function SensColumns({
               {cm.sub && <small className="bc-cs-thsub">{cm.sub}</small>}
             </th>
           ))}
-          <th className="bc-cr-c bc-cr-avg"><T k="bc.cr.wi.all" d="All communities" /></th>
+          <th className="bc-cr-c bc-cr-avg">{some ? <T k="bc.cr.wi.these" d="Total" /> : <T k="bc.cr.wi.all" d="All communities" />}</th>
         </tr>
       </thead>
       <RTbody id={id} name="ROI sensitivity" reorder>

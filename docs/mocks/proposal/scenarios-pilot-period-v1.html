@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Scenarios: pilot + 4 years</title>
+<style>
+  :root { --ink:#1B2430; --muted:#6B7380; --line:#E9E7E2; --bg:#FBF8F3; --coral:#D9553A; --green:#EEF8F1; --greenInk:#1F6B3A; --amber:#FFF4D6; --amberInk:#8A5A00; --purple:#EFEAFB; --purpleInk:#5B3FA8; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--ink); font-family:Inter, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width:1060px; margin:0 auto; padding:24px 16px 48px; }
+  h1 { font-size:20px; margin:0 0 4px; }
+  .lede { font-size:13px; color:var(--muted); margin:0 0 20px; line-height:1.5; }
+  .eyebrow { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:26px 0 8px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:14px; }
+  .scroll { overflow-x:auto; }
+  /* Rule card */
+  .rule { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:10px; }
+  .rule .card { padding:12px 14px; font-size:12.5px; line-height:1.45; }
+  .rule b { display:block; font-size:13px; margin-bottom:4px; }
+  .was { color:#9AA1AB; text-decoration:line-through; }
+  .now { color:var(--greenInk); font-weight:700; }
+  code { font-family:ui-monospace, Menlo, monospace; font-size:11.5px; background:#F4F2EE; border-radius:5px; padding:1px 5px; }
+  /* Deal-page scenarios table */
+  .scen { padding:14px 16px 12px; }
+  .scen-h { display:flex; justify-content:space-between; align-items:flex-start; gap:10px; margin-bottom:10px; }
+  .scen-h b { font-size:14px; } .scen-h small { display:block; font-size:12px; color:var(--muted); }
+  .btn { height:30px; padding:0 10px; border-radius:8px; border:1px solid #D5D9DE; background:#fff; font:600 12px Inter, sans-serif; white-space:nowrap; }
+  .btn.dark { background:var(--ink); color:#fff; border-color:var(--ink); }
+  table { border-collapse:collapse; width:100%; }
+  .st { min-width:640px; }
+  .st th { font-size:10px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted); font-weight:700; text-align:right; padding:6px 10px; white-space:nowrap; }
+  .st th:first-child { text-align:left; }
+  .st td { padding:10px; text-align:right; font-variant-numeric:tabular-nums; font-size:15px; border-top:1px solid var(--line); white-space:nowrap; }
+  .st td:first-child { text-align:left; font-size:13px; white-space:normal; }
+  .st td:first-child b { display:block; } .st td:first-child small { font-size:11.5px; color:var(--muted); }
+  .st .total { font-weight:700; }
+  .st .total small { display:block; font-size:10.5px; font-weight:500; color:var(--muted); }
+  .hl { background:#F2FBF5; box-shadow:inset 0 0 0 2px #9ED3B0; border-radius:6px; }
+  .pill { display:inline-block; font-size:10px; font-weight:700; border-radius:99px; padding:1px 7px; margin-right:4px; }
+  .p-purple { background:var(--purple); color:var(--purpleInk); } .p-amber { background:var(--amber); color:var(--amberInk); }
+  .foot { font-size:11.5px; color:var(--muted); margin:8px 2px 0; }
+  /* Proposal page */
+  .page { background:#FAF7F2; border:1px solid var(--line); border-radius:12px; padding:28px 34px 30px; }
+  .top { display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #E6E1D8; padding-bottom:14px; }
+  .top img { height:24px; } .top span { font-size:11px; letter-spacing:.2em; color:var(--muted); }
+  .kicker { font-size:11px; font-weight:700; letter-spacing:.2em; color:var(--coral); margin:20px 0 4px; }
+  .h1 { font-size:25px; font-weight:600; letter-spacing:-.4px; margin:0 0 14px; }
+  .sub { font-size:10.5px; font-weight:700; letter-spacing:.18em; text-transform:uppercase; color:var(--muted); margin:18px 0 8px; }
+  .pt { min-width:560px; background:#fff; border:1px solid var(--line); border-radius:12px; overflow:hidden; border-collapse:separate; border-spacing:0; }
+  .pt th { font-size:10px; letter-spacing:.16em; text-transform:uppercase; color:var(--muted); font-weight:600; padding:10px 12px; text-align:right; }
+  .pt th.lbl { text-align:left; color:var(--coral); font-weight:700; }
+  .pt th.col, .pt td.col { background:var(--green); }
+  .pt td { padding:8px 12px; font-size:12.5px; border-top:1px solid #EEEAE3; text-align:right; font-variant-numeric:tabular-nums; }
+  .pt td:first-child { text-align:left; font-weight:600; }
+  .pt td:first-child small { font-weight:400; color:var(--muted); margin-left:6px; }
+  .pt tr.sum td { border-top:1.5px solid var(--ink); font-size:15px; font-weight:700; }
+  .pt tr.new td { background-image:linear-gradient(90deg, rgba(255,214,120,.18), rgba(255,214,120,.18)); }
+  .grp { text-align:center !important; padding-top:12px !important; }
+  .grp i { font-style:normal; font-size:9.5px; font-weight:700; letter-spacing:.14em; background:#DDF1E3; color:var(--greenInk); border-radius:99px; padding:3px 10px; }
+  .note { font-size:11px; color:var(--muted); line-height:1.5; margin:10px 0 0; }
+  .tag { display:inline-block; font-size:9.5px; font-weight:700; letter-spacing:.04em; border-radius:5px; padding:1px 5px; background:#FFE7A8; color:#7A5200; margin-left:6px; vertical-align:1px; }
+  .two { display:grid; grid-template-columns:minmax(0,1fr) 300px; gap:16px; align-items:start; }
+  .two > * { min-width:0; }
+  .side .card { padding:12px 14px; font-size:12px; line-height:1.5; margin-bottom:10px; }
+  .side b { font-size:12.5px; }
+  .side ul { margin:6px 0 0; padding-left:16px; } .side li { margin:3px 0; }
+  .q { border-color:#F0D9A6; background:#FFFBF0; }
+  @media (max-width: 860px) { .two { grid-template-columns:1fr; } .rule { grid-template-columns:1fr; } .page { padding:20px 16px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Scenarios with a pilot: compare over the pilot + 4 full years</h1>
+  <p class="lede">Example: a 3-month free pilot, then the subscription at $12,771/mo or the purchase at $626,880 + $1,290/mo (129 beds). Today the 4-year window <em>includes</em> the pilot, so only 45 paid months are counted. With the change, the window is the pilot <em>plus</em> 48 paid months: 51 months in all.</p>
+
+  <div class="rule">
+    <div class="card"><b>Over 4 years: subscription</b><span class="was">$12,771 × 45 = $574,695</span><br><span class="now">$12,771 × 48 = $613,008</span></div>
+    <div class="card"><b>Over 4 years: purchase</b><span class="was">$626,880 + $1,290 × 45 = $684,930</span><br><span class="now">$626,880 + $1,290 × 48 = $688,800</span></div>
+    <div class="card"><b>The rule</b>Pilot fees + due at installation + monthly × 48. The window is <code>pilot months + 48</code>; with no pilot it stays 48 months, exactly as today.</div>
+  </div>
+
+  <p class="eyebrow">1 · Deal page → Products &amp; pricing → Scenarios</p>
+  <div class="card scen">
+    <div class="scen-h"><div><b>Scenarios</b><small>1 scenario</small></div><div style="display:flex;gap:6px"><button class="btn">⇄ Compare options</button><button class="btn dark">+ Add scenario</button></div></div>
+    <div class="scroll">
+      <table class="st">
+        <thead><tr><th>Option</th><th>Upfront</th><th>Per month</th><th>Pilot + 4 years</th><th>Shown</th></tr></thead>
+        <tbody>
+          <tr><td><b>Teton One · Purchase</b><small>The deal · results, ROI and the agreement use this</small></td><td>$626,880</td><td>$1,290</td><td class="total"><span class="hl" style="padding:2px 6px">$688,800</span><small>3-mo pilot + 48 mo</small></td><td style="font-size:11.5px;color:var(--muted)">Always</td></tr>
+          <tr><td><b>Teton One · Subscription</b><span class="pill p-purple">Subscription</span><span class="pill p-amber">1 price</span></td><td>$0</td><td>$12,771</td><td class="total"><span class="hl" style="padding:2px 6px">$613,008</span><small>3-mo pilot + 48 mo</small></td><td>●</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="foot">The column reads “Pilot + 4 years” when the deal has a pilot, and “Over 4 years” when it doesn’t.</p>
+  </div>
+
+  <p class="eyebrow">2 · Proposal → Comparing the options</p>
+  <div class="two">
+    <div class="page">
+      <div class="top"><img src="../../../public/TetonLogoWordmark.png" alt="Teton"><span>OPTIONS</span></div>
+      <p class="kicker">COMPARING THE OPTIONS</p>
+      <p class="h1">What each option costs over the pilot and 4 years</p>
+
+      <p class="sub">At a glance</p>
+      <div class="scroll"><table class="pt">
+        <tr><th></th><th class="col grp" colspan="2"><i>TETON ONE</i></th></tr>
+        <tr><th class="lbl">Option</th><th class="col">Subscription</th><th class="col">Purchase</th></tr>
+        <tr><td>The pilot, 3 months</td><td class="col">$0</td><td class="col">$0</td></tr>
+        <tr><td>Due at installation</td><td class="col">$0</td><td class="col">$626,880</td></tr>
+        <tr><td>Per month after the pilot</td><td class="col">$12,771</td><td class="col">$1,290</td></tr>
+        <tr class="sum"><td>Pilot + 4 years <small>51 months</small></td><td class="col">$613,008</td><td class="col">$688,800</td></tr>
+        <tr><td>Per bed per month, over the 51 months</td><td class="col">$93</td><td class="col">$105</td></tr>
+      </table></div>
+
+      <p class="sub">Year by year · total paid to date</p>
+      <div class="scroll"><table class="pt">
+        <tr><th></th><th class="col grp" colspan="2"><i>TETON ONE</i></th></tr>
+        <tr><th class="lbl">End of</th><th class="col">Subscription</th><th class="col">Purchase</th></tr>
+        <tr class="new"><td>Pilot <small>months 1–3</small><span class="tag">NEW ROW</span></td><td class="col">$0</td><td class="col">$0</td></tr>
+        <tr><td>Year 1 <small>months 4–12</small></td><td class="col">$114,939</td><td class="col">$638,490</td></tr>
+        <tr><td>Year 2 <small>months 13–24</small></td><td class="col">$268,191</td><td class="col">$653,970</td></tr>
+        <tr><td>Year 3 <small>months 25–36</small></td><td class="col">$421,443</td><td class="col">$669,450</td></tr>
+        <tr><td>Year 4 <small>months 37–48</small></td><td class="col">$574,695</td><td class="col">$684,930</td></tr>
+        <tr class="sum new"><td>Year 5 <small>months 49–51</small><span class="tag">NEW ROW</span></td><td class="col">$613,008</td><td class="col">$688,800</td></tr>
+      </table></div>
+      <p class="note">Each total adds the pilot, what’s due at installation, and the months after the pilot at the monthly price, counted from the first month of the pilot. A subscription spreads the cost evenly and keeps the equipment Teton’s; a purchase front-loads it, then costs less each month.</p>
+    </div>
+
+    <div class="side">
+      <div class="card"><b>What changes</b>
+        <ul>
+          <li>“Over 4 years” becomes <b>pilot + 48 paid months</b> everywhere it shows: the Scenarios table, the At a glance table, the Compare options page and the one-page comparison.</li>
+          <li>The year-by-year table gets its own <b>Pilot</b> row, then calendar years by month number. The paid months that spill past month 48 show as a short <b>Year 5</b> (here months 49–51).</li>
+          <li>Deals without a pilot are unchanged: Years 1–4, months 1–48.</li>
+        </ul>
+      </div>
+      <div class="card"><b>Edge cases</b>
+        <ul>
+          <li><b>12-month pilot:</b> Pilot (1–12), then Years 2–5 (13–60). Year 1 has no paid months, so it’s left out.</li>
+          <li><b>6-month pilot:</b> Pilot (1–6), Year 1 (7–12), Years 2–4, Year 5 (49–54).</li>
+          <li><b>Paid pilot:</b> the Pilot row shows the pilot fees, and every row after includes them.</li>
+        </ul>
+      </div>
+      <div class="card q"><b>To confirm</b>
+        <ul>
+          <li><b>48 months, or the deal’s term?</b> Your example uses 48 (4 years). The pilot hint on the deal page mentions a 36-month term. I’d keep a fixed 48 so every option compares over the same window. Say if it should follow the term instead.</li>
+          <li><b>Per bed per month:</b> divided over all 51 months (shown), or over the 48 paid months ($99 / $111)?</li>
+          <li><b>Installation in the purchase:</b> counted at the end of the pilot (Year 1 row), as the PDF does today.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</div>
+</body>
+</html>

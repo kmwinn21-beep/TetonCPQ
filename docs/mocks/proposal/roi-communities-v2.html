@@ -1,0 +1,323 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ROI communities v2</title>
+<style>
+  :root {
+    --bc-cream:#FBF8F3; --bc-ink:#16181D; --bc-body:#3A3F47; --bc-muted:#6E737B; --bc-line:#ECE7DF;
+    --bc-coral:#D9553F; --bc-night:#0F1720; --bc-lav:#E7E2FB; --bc-lav-ink:#6A5BC7;
+    --blue:#2F7BE6; --new:#FFE7A8; --newInk:#7A5200;
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; background:#EFEEEB; color:var(--bc-ink); font-family:Inter, system-ui, -apple-system, sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:24px 16px 56px; }
+  h1.t { font-size:20px; margin:0 0 4px; }
+  .lede0 { font-size:13px; color:#5B616A; margin:0 0 6px; line-height:1.5; max-width:900px; }
+  .eyebrow0 { font-size:10.5px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:28px 0 10px; }
+  .split { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:16px; align-items:start; }
+  .split > * { min-width:0; }
+  .new { display:inline-block; font-size:9px; font-weight:800; letter-spacing:.04em; border-radius:5px; padding:1px 5px; background:var(--new); color:var(--newInk); text-transform:uppercase; vertical-align:1px; margin-left:6px; font-style:normal; }
+  .hl { outline:2px dashed #E8B64A; outline-offset:4px; border-radius:6px; }
+
+  /* Proposal page (same styles as the app) */
+  .bc-page { background:var(--bc-cream); border-radius:4px; padding:34px 48px 36px; box-shadow:0 2px 14px rgba(0,0,0,.08); }
+  .bc-top { display:flex; justify-content:space-between; align-items:center; }
+  .bc-top img { height:22px; }
+  .bc-crumb { font-size:10.5px; letter-spacing:2px; color:var(--bc-muted); text-transform:uppercase; }
+  .bc-eyebrow { font-size:11px; letter-spacing:3px; font-weight:800; color:var(--bc-coral); text-transform:uppercase; margin:28px 0 10px; }
+  .bc-eyebrow.bc-gray { color:var(--bc-muted); margin:18px 0 6px; font-size:10px; }
+  .bc-h1 { font-size:36px; line-height:1.13; font-weight:500; letter-spacing:-.8px; margin:0; }
+  .bc-lede { font-size:14.5px; line-height:1.55; color:var(--bc-body); margin:14px 0 0; max-width:690px; }
+  .bc-card { background:#fff; border:1px solid var(--bc-line); border-radius:14px; }
+  .bc-cr-stress { display:grid; grid-template-columns:1fr 1.25fr 1.25fr; grid-template-rows:1fr 1fr; gap:10px; }
+  .bc-cr-be { grid-row:1 / span 2; padding:16px 18px; display:flex; flex-direction:column; justify-content:center; }
+  .bc-cr-be .bc-crumb { text-align:left; letter-spacing:1.5px; }
+  .bc-cr-be > b { display:block; font-size:44px; font-weight:500; letter-spacing:-1.2px; line-height:1.05; margin-top:6px; }
+  .bc-cr-be > span:last-child { display:block; font-size:12px; color:var(--bc-body); line-height:1.45; margin-top:6px; }
+  .bc-cr-s { display:flex; align-items:center; gap:12px; padding:10px 14px; }
+  .bc-cr-s > b { font-size:24px; font-weight:500; letter-spacing:-.5px; min-width:52px; white-space:nowrap; }
+  .bc-cr-s > span { font-size:11.5px; color:var(--bc-body); line-height:1.4; }
+  .bc-tbl { overflow:hidden; }
+  .bc-tbl table { width:100%; border-collapse:collapse; }
+  .bc-tbl th { font-size:9.5px; letter-spacing:2px; color:var(--bc-muted); font-weight:700; text-align:left; padding:14px 16px 12px; text-transform:uppercase; vertical-align:bottom; }
+  .bc-tbl td { padding:11px 16px; border-top:1px solid var(--bc-line); font-size:12.5px; vertical-align:top; color:var(--bc-body); font-variant-numeric:tabular-nums; }
+  .bc-tbl td.bc-m { font-weight:700; color:var(--bc-ink); font-size:13px; }
+  .bc-tbl td small { display:block; color:var(--bc-muted); font-size:11px; margin-top:2px; line-height:1.4; font-weight:400; }
+  .bc-cr-sel { background:var(--bc-lav); }
+  th.bc-cr-sel { color:var(--bc-lav-ink) !important; }
+  .pill { display:inline-block; background:var(--bc-lav-ink); color:#fff; font-size:8px; letter-spacing:1px; border-radius:99px; padding:2px 7px; margin-bottom:4px; }
+  tr.bc-tot td { border-top:1.5px solid var(--bc-ink); font-weight:700; color:var(--bc-ink); padding-top:9px; padding-bottom:9px; }
+  tr.bc-cr-roc td { padding-top:11px; padding-bottom:13px; }
+  tr.bc-cr-roc td.c b { display:block; font-size:22px; font-weight:500; letter-spacing:-.5px; color:var(--bc-ink); }
+  tr.bc-cr-roc td.bc-cr-sel b { color:var(--bc-lav-ink); }
+  tr.bc-cr-roc td.c small { font-size:10.5px; margin-top:0; }
+  .cs-row td { padding-top:8px; padding-bottom:8px; }
+  .cs-row td:first-child { padding-left:34px; }
+  .cs-name { display:inline-flex; align-items:center; gap:6px; margin-left:-18px; cursor:pointer; }
+  .cs-name svg { transition:transform .2s ease-out; color:var(--bc-muted); }
+  .cs-row.open .cs-name svg { transform:rotate(90deg); }
+  .cs-row.open td:not(.bc-cr-sel) { background:#FBF8F3; }
+  .cs-sub td { padding:0 !important; border-top:0; }
+  .cs-in { overflow:hidden; transition:max-height .3s ease, opacity .3s ease; max-height:40px; }
+  .cs-sub.shut .cs-in { max-height:0; opacity:0; }
+  .cs-in > div { padding:2px 16px; border-top:1px dashed var(--bc-line); font-size:12px; }
+  .cs-sub td:first-child .cs-in > div { padding-left:34px; font-weight:500; color:var(--bc-body); font-size:11.5px; }
+  .cs-sub .neg { color:#B2432F; }
+  td.c, th.c { text-align:left; }
+  .roc-cell b { font-weight:600; color:var(--bc-ink); }
+  .bc-cr-sel.roc-cell b { color:var(--bc-lav-ink); }
+  .caption { font-size:11px; color:var(--bc-muted); margin:8px 2px 0; line-height:1.45; }
+  .scope-line { font-size:12px; color:var(--bc-muted); margin:10px 0 0; line-height:1.5; }
+  .scope-line b { color:var(--bc-body); font-weight:600; }
+  .fade { transition:opacity .25s ease; }
+
+  /* Rep panel (same look as the app's options panel) */
+  .panel { background:#fff; border:1px solid #E6E3DE; border-radius:12px; box-shadow:0 6px 22px rgba(0,0,0,.07); overflow:hidden; font-size:12.5px; }
+  .ph { padding:12px 16px 6px; }
+  .ph small { font-size:11px; color:#6B7380; } .ph small span { color:var(--blue); }
+  .ph b { display:block; font-size:15px; margin-top:4px; font-weight:600; }
+  .tabs { display:flex; background:#F3F2EF; border-radius:9px; padding:3px; margin:10px 16px 4px; position:relative; }
+  .tabs button, .sg button { flex:1; border:0; background:none; font:500 12px Inter, sans-serif; color:#6B7380; padding:6px 6px; border-radius:7px; cursor:pointer; position:relative; z-index:1; transition:color .2s; min-height:30px; }
+  .tabs button.on { color:var(--bc-ink); }
+  .knob { position:absolute; top:3px; bottom:3px; border-radius:7px; background:#fff; box-shadow:0 1px 2px rgba(0,0,0,.12); transition:left .25s, width .25s; }
+  .ps { padding:12px 16px; border-top:1px solid #F0EDE8; }
+  .pt { font-size:10px; font-weight:700; letter-spacing:.12em; text-transform:uppercase; color:#6B7380; margin:0 0 10px; }
+  .row { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:4px 0; }
+  .row > span { color:#2A2E35; }
+  .sg { display:inline-flex; background:#F3F2EF; border-radius:8px; padding:2px; position:relative; }
+  .sg button { flex:none; font-size:11.5px; padding:4px 9px; min-height:28px; }
+  .sg button.on { color:#fff; }
+  .sg .knob { background:var(--bc-ink); top:2px; bottom:2px; }
+  .clist { overflow:hidden; transition:max-height .3s ease, opacity .3s ease; max-height:200px; }
+  .clist.closed { max-height:0; opacity:0; }
+  .citem { display:flex; align-items:center; gap:9px; padding:6px 4px; border-radius:8px; cursor:pointer; min-height:38px; }
+  .citem:hover { background:#F7F6F3; }
+  .box { width:16px; height:16px; border-radius:4px; border:1.5px solid #B9BEC5; display:grid; place-items:center; flex:none; transition:background .15s, border-color .15s; }
+  .citem.on .box { background:var(--bc-ink); border-color:var(--bc-ink); }
+  .citem.on .box::after { content:''; width:8px; height:4px; border-left:2px solid #fff; border-bottom:2px solid #fff; transform:rotate(-45deg) translate(1px,-1px); }
+  .citem .nm { flex:1; font-weight:500; } .citem .nm small { display:block; color:#8A9098; font-size:11px; font-weight:400; }
+  .hint { font-size:11px; color:#8A9098; margin:6px 0 0; line-height:1.45; }
+  .warn { font-size:11.5px; color:#A63A22; margin:6px 0 0; display:none; }
+  .disabled { opacity:.45; pointer-events:none; }
+
+  /* Other places the line shows */
+  .others { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; }
+  .others > * { min-width:0; }
+  .mini { background:var(--bc-cream); border-radius:4px; padding:22px 26px; box-shadow:0 2px 14px rgba(0,0,0,.08); }
+  .mini .bc-h1 { font-size:26px; }
+  .calc { background:#fff; border-radius:12px; padding:16px 18px; box-shadow:0 2px 14px rgba(0,0,0,.08); }
+  .calc .k { font-size:11px; color:#6B7380; }
+  .calc .h { font-size:18px; font-weight:600; margin:2px 0 0; }
+  .notes { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:16px; margin-top:22px; }
+  .notes > div { background:#fff; border:1px solid #E6E3DE; border-radius:12px; padding:12px 16px; font-size:12.5px; line-height:1.5; }
+  .notes .q { background:#FFFBF0; border-color:#F0D9A6; }
+  .notes ul { margin:6px 0 0; padding-left:18px; } .notes li { margin:3px 0; }
+  .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; font-size:12px; color:#5B616A; margin:0 0 10px; }
+
+  @media (max-width: 900px) {
+    .split, .others, .notes { grid-template-columns:1fr; }
+    .bc-page { padding:22px 16px; }
+    .bc-h1 { font-size:28px; }
+    .bc-cr-stress { grid-template-columns:repeat(2, minmax(0,1fr)); grid-template-rows:none; }
+    .bc-cr-be { grid-row:auto; grid-column:1 / -1; }
+    .tblwrap { overflow-x:auto; }
+    .bc-tbl table { min-width:560px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition:none !important; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1 class="t">ROI for selected communities · v2</h1>
+  <p class="lede0">Nothing about the elements changes. The rep picks the communities in the page panel, and one line on the page names them. The only other addition is a switch on ROI sensitivity by community to show each community's <b>return on cost</b> instead of dollars. Use the panel to try both.</p>
+
+  <p class="eyebrow0">1 · What if page, with the rep's panel</p>
+  <div class="split">
+    <div class="bc-page">
+      <div class="bc-top"><img src="../../../public/TetonLogoWordmark.png" alt="Teton"><span class="bc-crumb">What if</span></div>
+      <p class="bc-eyebrow">ROI scenarios</p>
+      <h2 class="bc-h1">What happens if…</h2>
+      <p class="bc-lede">The best case scenario looks good on paper, but Teton specializes in reality.</p>
+      <p class="scope-line hl fade" data-line="page"></p>
+
+      <p class="bc-eyebrow bc-gray">Stress test scenarios (1.0× is break even)</p>
+      <div class="bc-cr-stress">
+        <div class="bc-card bc-cr-be"><span class="bc-crumb">To break even</span><b data-v="be"></b><span>of Teton’s projected value needs to be delivered.</span></div>
+        <div class="bc-card bc-cr-s"><b data-v="s1"></b><span>return if Teton only generates cost savings and avoidance</span></div>
+        <div class="bc-card bc-cr-s"><b data-v="s2"></b><span>return if staffing isn’t impacted at all</span></div>
+        <div class="bc-card bc-cr-s"><b data-v="s3"></b><span>return if every source of value is cut in half (in modeled target)</span></div>
+        <div class="bc-card bc-cr-s"><b data-v="s4"></b><span>return if Teton under performs</span></div>
+      </div>
+      <p class="caption hl fade" data-line="el"></p>
+
+      <p class="bc-eyebrow bc-gray" style="margin-top:20px">ROI sensitivity by community</p>
+      <div class="tblwrap"><div class="bc-card bc-tbl"><table>
+        <thead><tr><th>Community</th><th class="c">Stretch</th><th class="c bc-cr-sel"><span class="pill">MODELED</span><br>Target</th><th class="c">Base</th><th class="c">Under perform</th></tr></thead>
+        <tbody data-sens></tbody>
+      </table></div></div>
+      <p class="caption hl fade" data-line="el"></p>
+    </div>
+
+    <aside class="panel" aria-label="Options">
+      <div class="ph"><small>Page 2 · What if › <span data-crumb>ROI sensitivity</span></small><b data-ptitle>ROI sensitivity</b></div>
+      <div class="tabs" data-tabs><span class="knob"></span><button type="button" data-t="table">Table</button><button type="button" data-t="section" class="on">Section</button><button type="button" data-t="page">Page</button></div>
+
+      <div data-pane="section">
+        <div class="ps">
+          <p class="pt">Display</p>
+          <div class="row"><span>Break down by</span><span class="sg" data-sg="view"><span class="knob"></span><button type="button" data-v="src">Source</button><button type="button" data-v="comm" class="on">Community</button><button type="button" data-v="cols">Columns</button></span></div>
+          <div class="row"><span>Show <i class="new">New</i></span><span class="sg" data-sg="fig"><span class="knob"></span><button type="button" data-v="usd" class="on">Dollars</button><button type="button" data-v="roc">Return on cost</button></span></div>
+          <p class="hint">Return on cost: each community’s value against its own share of the cost of Teton. Its row opens to the value, the cost and the net.</p>
+          <div class="row" style="margin-top:6px"><span>Table rows</span><span class="sg" data-sg="rows"><span class="knob"></span><button type="button" data-v="full">Full</button><button type="button" data-v="compact" class="on">Compact</button></span></div>
+        </div>
+        <div class="ps"><p class="pt">Position on the page</p><div class="row"><span>Order<br><small style="color:#8A9098">2 of 3 sections</small></span><span style="color:#8A9098">↑ ↓</span></div></div>
+      </div>
+
+      <div data-pane="page" hidden>
+        <div class="ps">
+          <p class="pt">Communities in the ROI <i class="new">New</i></p>
+          <div class="row"><span>Show the ROI for</span><span class="sg" data-sg="mode"><span class="knob"></span><button type="button" data-v="all">All</button><button type="button" data-v="pick" class="on">Choose</button></span></div>
+          <div class="clist" data-list></div>
+          <p class="warn" data-warn>Keep at least one community.</p>
+          <p class="hint">Used by Return by ROI type, the stress tests, ROI sensitivity and the ROI calculator. Pricing pages still cover every community.</p>
+        </div>
+        <div class="ps" data-whereps>
+          <p class="pt">Name the communities on the page</p>
+          <div class="row"><span>Where</span><span class="sg" data-sg="where"><span class="knob"></span><button type="button" data-v="page" class="on">Under the title</button><button type="button" data-v="el">Under each</button><button type="button" data-v="off">Off</button></span></div>
+          <p class="hint">Shown only when it isn’t every community. The wording can be edited like any other text.</p>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <p class="eyebrow0">2 · The same line wherever the ROI appears</p>
+  <div class="others">
+    <div class="mini">
+      <div class="bc-top"><img src="../../../public/TetonLogoWordmark.png" alt="Teton"><span class="bc-crumb">Measuring success</span></div>
+      <p class="bc-eyebrow">Measuring success</p>
+      <h2 class="bc-h1">Annual Return on Teton Analysis</h2>
+      <p class="scope-line hl fade" data-line="page"></p>
+      <p class="bc-eyebrow bc-gray">Return by ROI type</p>
+      <p class="caption" style="margin:0">(Element unchanged.)</p>
+    </div>
+    <div class="calc">
+      <div class="k">ROI calculator in the deal room</div>
+      <div class="h">Annual Return on Teton Analysis</div>
+      <p class="scope-line hl fade" data-line="calc" style="margin-top:6px"></p>
+      <p class="caption" style="margin:10px 0 0">The prospect sees the line; the communities are set by the rep. Starting numbers add up these communities only.</p>
+    </div>
+  </div>
+
+  <div class="notes">
+    <div><b>How it behaves</b>
+      <ul>
+        <li><b>All</b> is the default, and the line doesn’t show. A community added to the deal later is included.</li>
+        <li>With <b>Choose</b>, every ROI figure on these elements uses only the ticked communities, against only their share of Teton’s cost.</li>
+        <li>ROI sensitivity lists only the chosen communities; Net Annual Benefit and Return on cost are for those communities.</li>
+        <li><b>Return on cost</b> view: each community row shows its multiple in every case. Open a row to see its value, its cost of Teton and its net.</li>
+      </ul>
+    </div>
+    <div class="q"><b>To decide</b>
+      <ul>
+        <li>Where the line goes by default: <b>under the page title</b> (one line per page) or <b>under each element</b>?</li>
+        <li>Should the <b>Return on cost</b> view also be offered in the Columns layout, or only by community (shown)?</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Placeholder figures for the mock (not real deal data).
+  const C = [
+    { name: 'Maple Grove', beds: 64, cost: 52000, v: { stretch: 228000, target: 168000, base: 125000, under: 56000 },
+      src: [['Care Revenue Capture', .44], ['Move-in impact', .17], ['Staffing Alignment', .18], ['Increased Length of Stay', .09], ['Tech replacement', .09], ['Fall cost avoidance', .03]] },
+    { name: 'Cedar Ridge', beds: 48, cost: 39000, v: { stretch: 150000, target: 110000, base: 82000, under: 36000 } },
+    { name: 'Pine Hollow', beds: 52, cost: 42000, v: { stretch: 112000, target: 78000, base: 60000, under: 30000 } },
+  ];
+  C[1].src = C[0].src; C[2].src = C[0].src;
+  const CASES = ['stretch', 'target', 'base', 'under'];
+  const S = { mode: 'pick', on: [true, true, false], fig: 'usd', where: 'page', open: [0], tab: 'section', view: 'comm', rows: 'compact' };
+  const $ = (s, r = document) => r.querySelector(s);
+  const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+  const usd = (n) => (n < 0 ? '−' : '') + '$' + Math.abs(Math.round(n)).toLocaleString('en-US');
+  const x = (n) => n.toFixed(1) + '×';
+  const sel = () => (S.mode === 'all' ? C.map(() => true) : S.on);
+  const list = (names) => names.length === 1 ? names[0] : names.slice(0, -1).join(', ') + ' and ' + names[names.length - 1];
+
+  function knob(el) {
+    const b = $('button.on', el); const k = $('.knob', el); if (!b || !k) return;
+    k.style.left = b.offsetLeft + 'px'; k.style.width = b.offsetWidth + 'px';
+  }
+  function setSg(name, v) { $$(`[data-sg="${name}"] button`).forEach((b) => b.classList.toggle('on', b.dataset.v === v)); knob($(`[data-sg="${name}"]`)); }
+
+  function render() {
+    const s = sel();
+    const cs = C.filter((_, i) => s[i]);
+    const sum = (f) => cs.reduce((t, c) => t + f(c), 0);
+    const cost = sum((c) => c.cost);
+    const g = (k) => sum((c) => c.v[k]);
+    const all = cs.length === C.length;
+    // The line naming the communities.
+    const text = `Based on <b>${list(cs.map((c) => c.name))}</b> (${cs.length} of ${C.length} communities).`;
+    $$('[data-line]').forEach((el) => {
+      const kind = el.dataset.line;
+      const show = !all && S.where !== 'off' && (kind === 'calc' || kind === S.where || (kind === 'page' && el.closest('.mini') && S.where === 'el'));
+      el.innerHTML = kind === 'el' ? `ROI for ${list(cs.map((c) => c.name))} only (${cs.length} of ${C.length} communities).` : kind === 'calc' ? `Communities: <b>${list(cs.map((c) => c.name))}</b> (${cs.length} of ${C.length})` : text;
+      el.style.display = show ? '' : 'none';
+    });
+    // Stress tests (same cards, figures for the chosen communities).
+    const t = g('target');
+    const set = (k, v) => $$(`[data-v="${k}"]`).forEach((e) => (e.textContent = v));
+    set('be', Math.round((cost / t) * 100) + '%');
+    set('s1', x((t * 0.55) / cost)); set('s2', x((t * 0.82) / cost)); set('s3', x(t / 2 / cost)); set('s4', x(g('under') / cost));
+    // Sensitivity by community.
+    const selCls = (k) => (k === 'target' ? 'c bc-cr-sel' : 'c');
+    const rows = [];
+    C.forEach((c, i) => {
+      if (!s[i]) return;
+      const open = S.open.includes(i);
+      const head = `<td class="bc-m"><span class="cs-name" data-open="${i}"><svg viewBox="0 0 10 10" width="9" height="9"><path d="M3.5 2l3 3-3 3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>${c.name}</span></td>`;
+      if (S.fig === 'usd') {
+        rows.push(`<tr class="cs-row ${open ? 'open' : ''}">${head}${CASES.map((k) => `<td class="${selCls(k)}">${usd(c.v[k])}</td>`).join('')}</tr>`);
+        c.src.forEach(([nm, sh]) => rows.push(`<tr class="cs-sub ${open ? '' : 'shut'}"><td><div class="cs-in"><div>${nm}</div></div></td>${CASES.map((k) => `<td class="${selCls(k)}"><div class="cs-in"><div>${usd(c.v[k] * sh)}</div></div></td>`).join('')}</tr>`));
+      } else {
+        rows.push(`<tr class="cs-row ${open ? 'open' : ''}">${head}${CASES.map((k) => `<td class="${selCls(k)} roc-cell"><b>${x(c.v[k] / c.cost)}</b></td>`).join('')}</tr>`);
+        const sub = [['Gross annual benefit', (k) => usd(c.v[k]), ''], ['Cost of Teton', () => usd(-c.cost), 'neg'], ['Net annual benefit', (k) => usd(c.v[k] - c.cost), '']];
+        sub.forEach(([nm, f, cls]) => rows.push(`<tr class="cs-sub ${open ? '' : 'shut'}"><td><div class="cs-in"><div>${nm}</div></div></td>${CASES.map((k) => `<td class="${selCls(k)} ${cls}"><div class="cs-in"><div>${f(k)}</div></div></td>`).join('')}</tr>`));
+      }
+    });
+    rows.push(`<tr class="bc-tot"><td class="bc-m">Net Annual Benefit</td>${CASES.map((k) => `<td class="${selCls(k)}">${usd(g(k) - cost)}</td>`).join('')}</tr>`);
+    rows.push(`<tr class="bc-cr-roc"><td class="bc-m">Return on cost</td>${CASES.map((k) => `<td class="${selCls(k)}"><b>${x(g(k) / cost)}</b></td>`).join('')}</tr>`);
+    $('[data-sens]').innerHTML = rows.join('');
+    $$('[data-open]').forEach((el) => el.addEventListener('click', () => { const i = +el.dataset.open; S.open = S.open.includes(i) ? S.open.filter((n) => n !== i) : [...S.open, i]; render(); }));
+    // Panel.
+    $('[data-list]').classList.toggle('closed', S.mode === 'all');
+    $('[data-list]').innerHTML = C.map((c, i) => `<div class="citem ${S.on[i] ? 'on' : ''}" role="checkbox" aria-checked="${S.on[i]}" tabindex="0" data-i="${i}"><span class="box"></span><span class="nm">${c.name}<small>${c.beds} beds</small></span></div>`).join('');
+    $$('[data-list] .citem').forEach((el) => el.addEventListener('click', () => {
+      const n = S.on.slice(); n[+el.dataset.i] = !n[+el.dataset.i];
+      if (n.some(Boolean)) { S.on = n; $('[data-warn]').style.display = 'none'; } else $('[data-warn]').style.display = 'block';
+      render();
+    }));
+    $('[data-whereps]').classList.toggle('disabled', S.mode === 'all');
+    $('[data-sg="fig"]').closest('.row').classList.toggle('disabled', S.view !== 'comm');
+    $$('[data-tabs] button').forEach((b) => b.classList.toggle('on', b.dataset.t === S.tab));
+    $$('[data-pane]').forEach((p) => (p.hidden = p.dataset.pane !== S.tab));
+    $('[data-ptitle]').textContent = S.tab === 'page' ? 'What if' : 'ROI sensitivity';
+    $('[data-crumb]').textContent = S.tab === 'page' ? 'Page' : 'ROI sensitivity';
+    knob($('[data-tabs]'));
+    ['mode', 'fig', 'where', 'view', 'rows'].forEach((n) => setSg(n, S[n]));
+  }
+  $$('[data-tabs] button').forEach((b) => b.addEventListener('click', () => { S.tab = b.dataset.t === 'table' ? 'section' : b.dataset.t; render(); }));
+  $$('[data-sg] button').forEach((b) => b.addEventListener('click', () => { const n = b.closest('[data-sg]').dataset.sg; S[n] = b.dataset.v; render(); }));
+  const q = new URLSearchParams(location.search);
+  if (q.get('tab')) S.tab = q.get('tab');
+  if (q.get('fig')) S.fig = q.get('fig');
+  if (q.get('where')) S.where = q.get('where');
+  if (q.get('open')) S.open = q.get('open').split(',').map(Number);
+  window.addEventListener('resize', render);
+  render();
+</script>
+</body>
+</html>
