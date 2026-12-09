@@ -3,7 +3,7 @@
 /**
  * The ROI calculator's page in the deal room ("Your numbers"): the Annual Return and What happens if… pages on one page,
  * with the panel beside it where every assumption behind the return can be changed. Phones get the panel as a sheet
- * from a "Change the numbers" button. Read only (the rep looking at someone's numbers) when there's no `onChange`.
+ * from a "Adjust the Numbers" button. Read only (the rep looking at someone's numbers) when there's no `onChange`.
  */
 import { createContext, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
@@ -119,9 +119,9 @@ export function RoiCalcPage(p: RoiCalcProps) {
         </aside>
       ) : (
         <>
-          <div className={`fixed left-3.5 bottom-3.5 z-40 ${ro ? "right-3.5" : "right-[84px]"}`}>
+          <div className={`fixed left-3.5 bottom-3.5 z-40 ${ro || p.standalone ? "right-3.5" : "right-[84px]"}`}>
             <button type="button" onClick={() => setSheet(true)} className="w-full h-[46px] rounded-xl bg-[#1B2430] text-white font-bold text-[14px] inline-flex items-center justify-center gap-2 shadow-[0_8px_20px_rgba(0,0,0,.25)]">
-              ⇅ {ro ? 'See the numbers' : 'Change the numbers'}
+              ⇅ {ro ? 'See the numbers' : 'Adjust the Numbers'}
             </button>
           </div>
           <SwipeSheet open={sheet} onClose={() => (setSheet(false), setPop(null))} title={who} eyebrow={`${times(pg.mine.total / (pg.cost || 1))} · ${changed ? (ro ? 'their numbers' : 'yours') : `Teton’s case`}`}>
