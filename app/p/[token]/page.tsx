@@ -19,12 +19,14 @@ import { StakeholderVarsProvider } from '@/components/proposal/stakeholderVars';
 import { stakeholderVarsFor } from '@/lib/data/dealDetails';
 import { calcForLink } from '@/lib/data/roiCalc';
 import { ProspectCalcView } from '@/components/share/ProspectCalcView';
+import { matrixForLink } from '@/lib/data/decisionMatrix';
+import { ProspectMatrixOnly } from '@/components/matrix/ProspectMatrixOnly';
 
 export const dynamic = 'force-dynamic';
 
 export async function generateMetadata({ params }: { params: { token: string } }): Promise<Metadata> {
   const l = await linkByToken(await getDb(), params.token);
-  return { title: l ? (l.calcOnly ? `ROI calculator for ${l.dealName} — Teton` : l.content === 'room' ? `Deal room for ${l.dealName} — Teton` : `Proposal for ${l.dealName} — Teton`) : 'Proposal — Teton', robots: { index: false, follow: false } };
+  return { title: l ? (l.matrixOnly ? `Vendor decision matrix for ${l.dealName} — Teton` : l.calcOnly ? `ROI calculator for ${l.dealName} — Teton` : l.content === 'room' ? `Deal room for ${l.dealName} — Teton` : `Proposal for ${l.dealName} — Teton`) : 'Proposal — Teton', robots: { index: false, follow: false } };
 }
 
 /**
@@ -38,7 +40,30 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const state = linkState(l);
   if (state !== 'ok') return <ProspectClosed reason={state} ownerName={l.ownerName} ownerEmail={l.ownerEmail} expiresOn={l.expiresOn} />;
   const who = await prospectSession(l);
-  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} calc={l.calcOnly} teamOnly={!l.people.length} />;
+  if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} calc={l.calcOnly} matrix={l.matrixOnly} teamOnly={!l.people.length} />;
+
+  // Decision matrix only: the matrix fills the page.
+  if (l.matrixOnly) {
+    const m = await matrixForLink(db, l, who);
+    if (!m) return <ProspectClosed reason="missing" ownerName={l.ownerName} ownerEmail={l.ownerEmail} />;
+    if (!who.team) await recordOpen(db, l, who.email);
+    const left = daysLeft(l.expiresOn);
+    return (
+      <ProspectMatrixOnly
+        token={l.token}
+        dealName={l.dealName}
+        ownerName={l.ownerName}
+        ownerEmail={l.ownerEmail}
+        email={who.email}
+        name={l.people.find((x) => x.email === who.email.toLowerCase())?.name ?? null}
+        team={!!who.team}
+        teamOnly={!!who.team && !l.people.length}
+        resourceId={m.resourceId}
+        firstVisit={!!m.firstVisit}
+        expiryWarning={l.expiryDays == null && left <= EXPIRY_WARNING_DAYS ? left : null}
+      />
+    );
+  }
 
   // Calculator only: the calculator fills the page.
   if (l.calcOnly) {

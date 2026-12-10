@@ -64,6 +64,8 @@ export interface MxState {
   masked: boolean;
   /** The prospect may change the setup and their scores. */
   canEdit: boolean;
+  /** The person looking hasn't saved anything yet (first visit: the welcome and privacy choice). */
+  firstVisit?: boolean;
 }
 
 export const MAX_VENDORS = 6;

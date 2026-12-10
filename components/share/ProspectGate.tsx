@@ -23,8 +23,8 @@ function Card({ children }: { children: React.ReactNode }) {
   );
 }
 
-export function ProspectGate({ token, dealName, ownerName, needsCode, room = false, calc = false, teamOnly = false }: { token: string; dealName: string; ownerName: string; ownerEmail?: string; /** The link verifies emails: a 6-digit code is emailed to them. */ needsCode: boolean; /** Deal room only (no proposal yet). */ room?: boolean; /** The ROI calculator only. */ calc?: boolean; /** Nobody outside the team is on the link yet. */ teamOnly?: boolean }) {
-  const what = calc ? 'ROI calculator' : room ? 'deal room' : 'proposal';
+export function ProspectGate({ token, dealName, ownerName, needsCode, room = false, calc = false, matrix = false, teamOnly = false }: { token: string; dealName: string; ownerName: string; ownerEmail?: string; /** The link verifies emails: a 6-digit code is emailed to them. */ needsCode: boolean; /** Deal room only (no proposal yet). */ room?: boolean; /** The ROI calculator only. */ calc?: boolean; /** The vendor decision matrix only. */ matrix?: boolean; /** Nobody outside the team is on the link yet. */ teamOnly?: boolean }) {
+  const what = matrix ? 'decision matrix' : calc ? 'ROI calculator' : room ? 'deal room' : 'proposal';
   const router = useRouter();
   const [email, setEmail] = useState('');
   const [name, setName] = useState('');
@@ -64,7 +64,7 @@ export function ProspectGate({ token, dealName, ownerName, needsCode, room = fal
   const input = 'w-full h-11 rounded-[11px] border border-[#D5D9DE] px-3.5 text-[14px] outline-none focus:border-[#3F8CEA] focus:ring-[3px] focus:ring-[#3F8CEA]/15';
   return (
     <Card>
-      <p className="mt-6 text-[10.5px] font-extrabold uppercase tracking-[2.5px] text-[#D9553F]">{step === 'code' ? 'Check your email' : calc ? 'ROI calculator' : room ? 'Deal room' : 'Proposal'}</p>
+      <p className="mt-6 text-[10.5px] font-extrabold uppercase tracking-[2.5px] text-[#D9553F]">{step === 'code' ? 'Check your email' : matrix ? 'Vendor decision matrix' : calc ? 'ROI calculator' : room ? 'Deal room' : 'Proposal'}</p>
       <h1 className="mt-1.5 text-[24px] font-semibold leading-tight tracking-[-.3px] text-teton-ink">{step === 'code' ? 'Enter the 6-digit code' : dealName}</h1>
       <p className="mt-2.5 text-[13.5px] leading-relaxed text-[#5A6270]">
         {step === 'code' ? (
@@ -73,7 +73,7 @@ export function ProspectGate({ token, dealName, ownerName, needsCode, room = fal
           </>
         ) : (
           <>
-            {teamOnly ? `Only the Teton team can open this ${what} so far. Enter your Teton email to preview it` : `${ownerName} shared ${calc ? 'an ROI calculator' : room ? 'this deal room' : 'this proposal'} with you. Enter your email to open it`}{needsCode ? '; we’ll email you a code to confirm it’s you' : ''}.
+            {teamOnly ? `Only the Teton team can open this ${what} so far. Enter your Teton email to preview it` : `${ownerName} shared ${matrix ? 'a vendor decision matrix' : calc ? 'an ROI calculator' : room ? 'this deal room' : 'this proposal'} with you. Enter your email to open it`}{needsCode ? '; we’ll email you a code to confirm it’s you' : ''}.
           </>
         )}
       </p>

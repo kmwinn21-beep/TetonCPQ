@@ -59,7 +59,7 @@ describe('decision matrix only links', () => {
     const setup = await setupFor(db, dealId);
     expect(setup.vendors.map((v) => v.name)).toEqual(['Current state', 'Teton', 'Inspiren', '']);
     // Not yet the prospect's: the rep can still change where it starts.
-    expect(await matrixStartState(db, quoteId)).toMatchObject({ started: false, vendors: 2 });
+    expect(await matrixStartState(db, quoteId)).toMatchObject({ started: false, vendors: 2, names: ['Teton', 'Inspiren'], blank: false });
     await saveShareLink(db, quoteId, { content: 'matrix', emails: ['Jamie Kim <jamie@abc.com>'], matrixStart: { vendors: ['SafelyYou'] } }, kw);
     expect((await matrixForLink(db, await link(), jamie))!.setup.vendors.map((v) => v.name)).toEqual(['Current state', 'Teton', 'Inspiren', '']);
   });

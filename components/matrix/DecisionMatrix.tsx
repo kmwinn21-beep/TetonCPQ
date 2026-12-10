@@ -46,10 +46,10 @@ export interface MatrixApi {
   saveMine: (p: { scores?: MxScores; share?: MxShare }) => Promise<void>;
 }
 
-const SHARE: Record<MxShare, { i: string; t: string; d: string }> = {
+export const SHARE: Record<MxShare, { i: string; t: string; d: string }> = {
   full: { i: '👁', t: 'Full scores', d: 'Your name, your scores and the vendor names.' },
   anon: { i: '🕶', t: 'Anonymized', d: 'Your scores, shown as “Evaluator N”. Vendors show as Vendor 1, 2, 3…' },
-  hidden: { i: '🔒', t: 'Hidden', d: 'Teton sees none of your scores.' },
+  hidden: { i: '🔒', t: 'Private', d: 'Teton sees that you’re scoring, not your scores.' },
 };
 const today = () => new Date().toLocaleDateString(undefined, { month: 'long', day: 'numeric', year: 'numeric' });
 const sc = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(1));
@@ -318,7 +318,7 @@ function SharePicker({ me, index, onPick }: { me: MxPerson; index: number; onPic
 }
 
 function ShareTag({ p }: { p: MxPerson }) {
-  return p.share === 'full' ? <span className="tag ok">👁 Teton sees scores</span> : p.share === 'anon' ? <span className="tag an">🕶 Anonymized for Teton</span> : <span className="tag">🔒 Hidden from Teton</span>;
+  return p.share === 'full' ? <span className="tag ok">👁 Teton sees scores</span> : p.share === 'anon' ? <span className="tag an">🕶 Anonymized for Teton</span> : <span className="tag">🔒 Private from Teton</span>;
 }
 
 /* ---------------- set up ---------------- */
@@ -600,7 +600,7 @@ function ScorePane(props: {
         </span>
       </div>
       {!ed && who && <div className={`banner ${ro ? 'lock' : ''}`}>{ro ? `You’re viewing ${who.name}’s scores. Read only.` : `You’re viewing ${who.name}’s scores. Read only. Only they can change them.`}</div>}
-      {ed && me?.share === 'hidden' && <div className="banner lock">🔒 Your scores are hidden from Teton. Your team still sees them.</div>}
+      {ed && me?.share === 'hidden' && <div className="banner lock">🔒 Your scores are private from Teton. Your team still sees them.</div>}
       {ed && me?.share === 'anon' && <div className="banner lock">🕶 Teton sees your scores without your name, and with vendors shown as Vendor 1, 2, 3…</div>}
       {s.cats.map((k, ci) => {
         const isOpen = open.has(k.id);

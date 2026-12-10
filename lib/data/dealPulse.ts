@@ -134,8 +134,8 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
   };
 
   // Opened the link (first time per person).
-  for (const r of await q("SELECT l.deal_id, l.content, l.calc_only, e.id, e.email, e.name, e.first_opened_at FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id IN (:ids) AND e.first_opened_at >= datetime('now', ?)", [since]))
-    push(Number(r.deal_id), { id: `open-${r.id}`, at: String(r.first_opened_at), who: who(r.deal_id, r.email, r.name), text: `opened the ${Number(r.calc_only) === 1 ? 'ROI calculator' : String(r.content) === 'room' ? 'deal room' : 'proposal'}`, detail: null, kind: 'visits', icon: 'visit', action: null });
+  for (const r of await q("SELECT l.deal_id, l.content, l.calc_only, l.matrix_only, e.id, e.email, e.name, e.first_opened_at FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id IN (:ids) AND e.first_opened_at >= datetime('now', ?)", [since]))
+    push(Number(r.deal_id), { id: `open-${r.id}`, at: String(r.first_opened_at), who: who(r.deal_id, r.email, r.name), text: `opened the ${Number(r.calc_only) === 1 ? 'ROI calculator' : Number(r.matrix_only) === 1 ? 'decision matrix' : String(r.content) === 'room' ? 'deal room' : 'proposal'}`, detail: null, kind: 'visits', icon: 'visit', action: null });
 
   // What they did on the link: pages (grouped into a visit per person per hour), resources opened / clicked / downloaded.
   const ev = await q(
@@ -209,7 +209,7 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
   }
 
   // What's shared: the newest live link (proposal version and/or room), the agreement, signatures.
-  const links = await q("SELECT l.deal_id, l.content, l.calc_only, v.version_no, EXISTS (SELECT 1 FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.deleted_at IS NULL) AS has_room FROM share_links l LEFT JOIN quote_versions v ON v.id = l.version_id WHERE l.deal_id IN (:ids) AND l.revoked_at IS NULL ORDER BY l.id");
+  const links = await q("SELECT l.deal_id, l.content, l.calc_only, l.matrix_only, v.version_no, EXISTS (SELECT 1 FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.deleted_at IS NULL) AS has_room FROM share_links l LEFT JOIN quote_versions v ON v.id = l.version_id WHERE l.deal_id IN (:ids) AND l.revoked_at IS NULL ORDER BY l.id");
   const docs = await q("SELECT deal_id, status FROM agreement_docs WHERE deal_id IN (:ids) AND status <> 'draft'");
   const shared = new Map<number, SharedBadge[]>();
   for (const id of ids) {
@@ -218,6 +218,7 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
     if (l) {
       if (String(l.content) !== 'room' && l.version_no != null) out.push({ key: 'p', short: `P${l.version_no}`, label: `Proposal v${l.version_no}`, tone: 'p' });
       if (Number(l.calc_only) === 1) out.push({ key: 'rm', short: 'ROI', label: 'ROI calculator', tone: 'rm' });
+      else if (Number(l.matrix_only) === 1) out.push({ key: 'rm', short: 'DM', label: 'Decision matrix only', tone: 'rm' });
       else if (String(l.content) === 'room' || Number(l.has_room) === 1) out.push({ key: 'rm', short: 'DR', label: 'Deal room', tone: 'rm' });
     }
     const ds = docs.filter((x) => Number(x.deal_id) === id).map((x) => String(x.status));

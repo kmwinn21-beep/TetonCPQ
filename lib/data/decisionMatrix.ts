@@ -109,8 +109,9 @@ export async function matrixForLink(db: Client, l: PublicLink, who: { email: str
   const people = await peopleFor(db, l.dealId, setup);
   if (who.team) return { ...repView(setup, people.map(strip)), rep: true, canEdit: false, resourceId: card.id };
   const me = lc(who.email);
+  const firstVisit = !(await db.execute({ sql: 'SELECT 1 FROM decision_matrix_scores WHERE deal_id = ? AND email = ?', args: [l.dealId, me] })).rows.length;
   if (!people.some((p) => p.email === me)) people.push({ id: `p${people.length + 1}`, email: me, name: me, role: null, c: PCOL[people.length % PCOL.length], share: DEFAULT_SHARE, scores: {} });
-  return { setup, people: people.map((p) => ({ ...strip(p), ...(p.email === me ? { me: true } : {}) })), rep: false, masked: false, canEdit: true, resourceId: card.id };
+  return { setup, people: people.map((p) => ({ ...strip(p), ...(p.email === me ? { me: true } : {}) })), rep: false, masked: false, canEdit: true, firstVisit, resourceId: card.id };
 }
 
 async function editable(db: Client, l: PublicLink, who: { email: string; team?: boolean | null }) {
@@ -190,13 +191,14 @@ export async function ensureMatrixCard(db: Client, quoteId: number, dealId: numb
 }
 
 /** The rep's Share dialog: whether the prospect's team has set the matrix up yet (then the starting point is theirs). */
-export async function matrixStartState(db: Client, quoteId: number): Promise<{ started: boolean; vendors: number; cats: number }> {
+export async function matrixStartState(db: Client, quoteId: number): Promise<{ started: boolean; vendors: number; cats: number; names: string[] | null; blank: boolean }> {
   const d = await dealOfQuote(db, quoteId);
   const r = await db.execute({ sql: 'SELECT setup, updated_by FROM decision_matrix WHERE deal_id = ?', args: [d.dealId] });
-  if (!r.rows.length) return { started: false, vendors: 0, cats: 0 };
+  if (!r.rows.length) return { started: false, vendors: 0, cats: 0, names: null, blank: false };
   const s = sanitizeSetup(parse(r.rows[0].setup), '');
   const scored = await db.execute({ sql: "SELECT 1 FROM decision_matrix_scores WHERE deal_id = ? AND scores <> '{}' LIMIT 1", args: [d.dealId] });
-  return { started: r.rows[0].updated_by != null || scored.rows.length > 0, vendors: s.vendors.filter((v) => !v.base && v.name.trim()).length, cats: s.cats.length };
+  const names = s.vendors.filter((v) => !v.base && v.name.trim()).map((v) => v.name.trim());
+  return { started: r.rows[0].updated_by != null || scored.rows.length > 0, vendors: names.length, cats: s.cats.length, names, blank: s.cats.length === 1 && !s.cats[0].name.trim() };
 }
 
 export interface MatrixTeamPerson {
