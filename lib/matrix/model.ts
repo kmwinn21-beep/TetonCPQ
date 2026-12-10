@@ -102,6 +102,26 @@ export function blankSetup(org: string): MxSetup {
   };
 }
 
+/**
+ * Where a newly shared matrix starts: Teton's standard criteria (or one empty category, to build their own), and the
+ * vendors the rep listed (padded with blank ones so there are at least three to fill in), after Current state.
+ */
+export function startingSetup(org: string, opts: { blank?: boolean; vendors?: unknown }): MxSetup {
+  const s = blankSetup(org);
+  const names: string[] = [];
+  for (const v of Array.isArray(opts.vendors) ? opts.vendors : []) {
+    const n = typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, 60) : '';
+    if (n && !names.some((x) => x.toLowerCase() === n.toLowerCase()) && n.toLowerCase() !== 'current state') names.push(n);
+  }
+  const comps = names.slice(0, MAX_VENDORS).map((name, i) => ({ id: `v${i + 1}`, name, ab: '', c: VCOL[i % VCOL.length] }));
+  for (let i = comps.length; i < 3; i++) comps.push({ id: `v${i + 1}`, name: '', ab: '', c: VCOL[i % VCOL.length] });
+  return {
+    ...s,
+    vendors: [s.vendors[0], ...comps],
+    cats: opts.blank ? [{ id: 'c1', name: '', w: 5, notes: '', rows: [{ id: 'r1', t: '', w: 3 }] }] : s.cats,
+  };
+}
+
 const str = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, '').slice(0, max) : '');
 const okId = (v: unknown) => typeof v === 'string' && /^[\w-]{1,24}$/.test(v);
 const clampInt = (v: unknown, lo: number, hi: number, d: number) => {
@@ -354,11 +374,12 @@ export function lanes<T extends LaneItem>(items: T[], gap: number): { items: Arr
 }
 export const laneY = (l: number) => (l === 0 ? 0 : (l % 2 ? -1 : 1) * Math.ceil(l / 2));
 
-/** How many scores a person has entered, out of every vendor × criterion. */
+/** How many scores a person has entered, out of every named vendor × criterion (a vendor not named yet can't be scored). */
 export function progress(s: MxSetup, p: MxPerson | undefined) {
   const live = s.cats.flatMap(liveRows);
-  const need = live.length * s.vendors.length;
-  const ids = new Set(s.vendors.map((v) => v.id));
+  const named = s.vendors.filter((v) => v.base || v.name.trim());
+  const need = live.length * named.length;
+  const ids = new Set(named.map((v) => v.id));
   const done = p ? live.reduce((a, r) => a + Object.keys(p.scores[r.id] ?? {}).filter((k) => ids.has(k)).length, 0) : 0;
   return { done, need };
 }

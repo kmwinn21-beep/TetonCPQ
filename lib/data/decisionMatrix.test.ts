@@ -69,6 +69,9 @@ describe('vendor decision matrix', () => {
     const [cs, a, b] = setup.vendors.map((v) => v.id);
     const kept = await saveMine(db, l, dana, { scores: { [r0]: { [a]: 5, [b]: 1, [cs]: 7 }, [r1]: { [a]: 2.5 }, nope: { [a]: 3 } } });
     expect(kept.scores).toEqual({ [r0]: { [a]: 5, [b]: 1 } });
+    // Nothing goes to Teton until they choose to share.
+    expect(kept.share).toBe('hidden');
+    await saveMine(db, l, dana, { share: 'full' });
     await saveMine(db, l, maria, { scores: { [r0]: { [a]: 2, [b]: 4 } }, share: 'anon' });
     await saveMine(db, l, jordan, { scores: { [r0]: { [a]: 4, [b]: 4 } }, share: 'hidden' });
     const m = (await matrixForLink(db, l, maria))!;

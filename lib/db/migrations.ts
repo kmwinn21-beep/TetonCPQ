@@ -1706,4 +1706,18 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 67,
+    name: 'decision-matrix-only links',
+    sql: [
+      // The link opens the vendor decision matrix on its own (stored as a deal-room link, like calculator only).
+      `ALTER TABLE share_links ADD COLUMN matrix_only INTEGER NOT NULL DEFAULT 0`,
+      // People on a matrix-only link may bring in teammates.
+      `ALTER TABLE share_links ADD COLUMN matrix_add_people INTEGER NOT NULL DEFAULT 1`,
+      // Their role, when the teammate who added them gave one (shown in the matrix).
+      `ALTER TABLE share_link_emails ADD COLUMN role TEXT`,
+      // When they first scored everything (the rep is told once).
+      `ALTER TABLE decision_matrix_scores ADD COLUMN done_at TEXT`,
+    ],
+  },
 ];
