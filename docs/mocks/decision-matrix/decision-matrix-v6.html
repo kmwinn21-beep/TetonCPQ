@@ -1,0 +1,654 @@
+<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Vendor decision matrix v6</title>
+<style>
+:root{--bg:#FAF8F4;--ink:#1B2430;--mut:#6B7380;--card:#fff;--line:#ECE8DF;--soft:#F4F1EA;--blue:#3F8CEA}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1180px;margin:0 auto;padding:24px 16px 60px}
+/* mock notes */
+.notes{background:#fff;border:1px dashed #C9C2B3;border-radius:14px;padding:16px 18px;margin-bottom:22px}
+.notes h1{font-size:22px;margin:0 0 4px}.notes h2{font-size:15px;margin:16px 0 4px}.notes p,.notes li{color:var(--mut);margin:4px 0}.notes b{color:var(--ink)}.notes ul{padding-left:20px;margin:4px 0}
+.viewas{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;background:var(--soft);border-radius:12px;font-size:13px}
+/* tool shell */
+.app{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:clip}
+.top{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:1px solid var(--line)}
+.brand{display:flex;gap:10px;align-items:center;min-width:0}.mark{width:30px;height:30px;border-radius:8px;background:#1B2430;color:#fff;display:grid;place-items:center;font-weight:800;font-size:15px;flex:none}
+.brand h2{font-size:17px;margin:0;line-height:1.2}.brand p{margin:0;color:var(--mut);font-size:12.5px}
+.acts{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.saved{font-size:12px;color:var(--mut);display:flex;align-items:center;gap:6px;white-space:nowrap}.saved i{width:7px;height:7px;border-radius:50%;background:#2f9e62;display:inline-block;transition:background .2s}.saved.busy i{background:#E0A43B}
+.btn{border:1px solid var(--line);background:#fff;border-radius:10px;padding:8px 13px;cursor:pointer;font-weight:600;font-size:13px;min-height:38px;transition:background .15s}.btn:hover{background:var(--soft)}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}.btn.pri:hover{background:#2c3846}
+.btn.link{border:0;background:none;color:var(--blue);padding:6px 4px;min-height:0}.btn.link:hover{text-decoration:underline;background:none}
+.me{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:12px;padding:4px 10px 4px 4px;font-size:12.5px}
+.av{width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:#fff;flex:none}
+/* switch */
+.sw{display:inline-flex;align-items:center;gap:8px;border:0;background:none;cursor:pointer;padding:4px 0;font-size:12.5px;min-height:36px;text-align:left}
+.sw .tr{width:36px;height:20px;border-radius:99px;background:#CFCAC0;position:relative;transition:background .2s;flex:none}
+.sw .kn{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25);transition:transform .2s}
+.sw[aria-checked=true] .tr{background:#2f9e62}.sw[aria-checked=true] .kn{transform:translateX(16px)}
+.sw small{display:block;color:var(--mut);font-size:11px;line-height:1.2}
+/* seg group */
+.seg{position:relative;display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;max-width:100%;overflow-x:auto;scrollbar-width:none}
+.seg .pill{position:absolute;top:3px;bottom:3px;left:0;border-radius:9px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.12);transition:transform .25s ease,width .25s ease}
+.seg button{position:relative;z-index:1;border:0;background:none;padding:7px 14px;border-radius:9px;font-weight:600;font-size:13px;color:var(--mut);cursor:pointer;min-height:36px;transition:color .2s;white-space:nowrap;display:inline-flex;align-items:center;gap:6px}.seg button.on{color:var(--ink)}
+.seg button:disabled{cursor:not-allowed;opacity:.55}
+.seg button em{font-style:normal;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:#DCD8CF;color:#fff;font-size:11px;transition:background .2s}.seg button.on em{background:var(--ink)}
+.seg .av{width:20px;height:20px;font-size:9px}
+.tabsbar{padding:12px 20px;border-bottom:1px solid var(--line);position:sticky;top:0;background:color-mix(in srgb,var(--card) 92%,transparent);backdrop-filter:blur(6px);z-index:5;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+.prog{font-size:12.5px;color:var(--mut);display:flex;align-items:center;gap:8px;margin-left:auto}.prog .bar{width:120px;height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.prog .bar i{display:block;height:100%;background:#2f9e62;border-radius:9px;transition:width .3s}
+.pane{padding:20px}.pane[hidden]{display:none}
+.panein{animation:fadeup .25s ease}@keyframes fadeup{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mut);margin:0 0 8px}
+.card{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:14px}.card>.hd{padding:14px 16px}
+.grid2{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:14px}@media(max-width:860px){.grid2{grid-template-columns:1fr}}
+.hint{color:var(--mut);font-size:12.5px;margin:2px 0 10px}
+.fld{display:block;margin-bottom:10px}.fld span{display:block;font-size:12px;color:var(--mut);margin-bottom:3px}
+.in{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;background:#fff;min-height:38px}.in:focus,.sel:focus,textarea:focus{outline:2px solid rgb(63 140 234/.45);border-color:transparent}
+.in:disabled,textarea:disabled{background:var(--soft);color:var(--mut)}
+.vrow{display:flex;gap:8px;align-items:center;margin-bottom:8px}.vrow .in{flex:1}.vrow .vn{width:22px;color:var(--mut);font-size:12px;text-align:right;flex:none}
+.x{border:0;background:none;color:#A3A9B2;cursor:pointer;width:34px;height:34px;border-radius:8px;font-size:17px;flex:none;line-height:1}.x:hover{background:var(--soft);color:#B4413A}
+.tag{display:inline-block;font-size:11px;font-weight:600;border-radius:99px;padding:1px 8px;background:var(--soft);color:var(--mut);white-space:nowrap}
+.legend{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}@media(max-width:520px){.legend{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.legend div{display:flex;gap:8px;align-items:center;font-size:12.5px;border-radius:9px;padding:6px 8px}.legend b{font-size:14px;width:16px;text-align:center}
+.crow{display:grid;grid-template-columns:12px minmax(0,1.4fr) minmax(110px,1fr) 64px 34px;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}.crow:first-of-type{border-top:0}
+.crow .sq{width:12px;height:12px;border-radius:3px}.crow .meta{font-size:11.5px;color:var(--mut)}
+.rng{display:flex;align-items:center;gap:8px}.rng input{flex:1;accent-color:var(--ink)}.rng b{width:22px;text-align:right}
+.share{height:6px;border-radius:9px;background:var(--soft);overflow:hidden}.share i{display:block;height:100%;transition:width .3s}.shareP{font-size:11.5px;color:var(--mut);text-align:right}
+@media(max-width:560px){.crow{grid-template-columns:12px minmax(0,1fr) 34px}.crow .rng,.crow .sp{grid-column:2/3}}
+.ppl{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:13px}.ppl:first-of-type{border-top:0}.ppl .nm{flex:1;min-width:0}.ppl .nm small{display:block;color:var(--mut);font-size:11.5px}
+/* collapse */
+.col{display:grid;grid-template-rows:0fr;opacity:0;transition:grid-template-rows .3s ease,opacity .3s ease}.col.open{grid-template-rows:1fr;opacity:1}.col>div{overflow:hidden;min-height:0}
+@media(prefers-reduced-motion:reduce){.colm .tot,.clg button,.ctip,.col,.seg .pill,.panein,.chev,.prog .bar i,.share i,.sw .tr,.sw .kn,.seg button,.bar3 i,.colm .stk{transition:none!important;animation:none!important}}
+/* score pane */
+.scorebar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-bottom:12px}
+.banner{font-size:12.5px;border-radius:10px;padding:8px 12px;margin-bottom:12px;background:#EAF2FD;color:#24507F}
+.banner.lock{background:#F4F1EA;color:var(--mut)}
+.cat{border:1px solid var(--line);border-radius:14px;background:#fff;margin-bottom:12px;border-left:4px solid var(--cc)}
+.cathd{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto 22px;gap:14px;align-items:center;padding:14px 16px;background:none;border:0;cursor:pointer;text-align:left}
+.cathd h3{margin:0;font-size:15.5px}.cathd .sub{font-size:12px;color:var(--mut)}
+.mini{display:flex;gap:4px;align-items:flex-end;height:30px}.mini i{width:12px;border-radius:3px 3px 0 0;background:var(--cc);transition:height .3s;min-height:2px}.mini i.b{opacity:.35}
+.chev{transition:transform .3s;color:var(--mut)}.open-cat .chev{transform:rotate(180deg)}
+.trow{display:grid;grid-template-columns:26px minmax(220px,1fr) 70px repeat(var(--v),108px) 34px;gap:8px;align-items:start;padding:8px 16px;border-top:1px solid var(--line)}
+.trow.th{font-size:11px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.05em;align-items:end;background:var(--soft)}
+.trow.th .vh{text-transform:none;letter-spacing:0;font-size:12px;color:var(--ink);line-height:1.2}
+.num{color:var(--mut);font-size:12px;padding-top:9px;text-align:right}
+textarea.crit{width:100%;border:1px solid transparent;border-radius:8px;padding:7px 8px;resize:none;background:transparent;line-height:1.4;field-sizing:content;min-height:36px;overflow:hidden}textarea.crit:hover:not(:disabled){border-color:var(--line)}textarea.crit:disabled{background:none;color:var(--ink)}
+.sel{appearance:none;-webkit-appearance:none;width:100%;border:1px solid var(--line);border-radius:8px;padding:7px 22px 7px 9px;min-height:36px;cursor:pointer;font-weight:600;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%236B7380' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 8px center;transition:background-color .2s}
+.sel.empty{color:#A3A9B2;border-style:dashed;font-weight:400}
+.ro{border:1px solid transparent;border-radius:8px;padding:7px 9px;min-height:36px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:4px}.ro.empty{color:#A3A9B2;font-weight:400;border:1px dashed var(--line)}.ro small{font-weight:500;color:var(--mut);font-size:10.5px}
+.wro{padding:7px 9px;font-weight:600}
+.addrow{padding:10px 16px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.catnotes{padding:0 16px 16px}.catnotes textarea{width:100%;border:1px solid var(--line);border-radius:9px;padding:8px 10px;min-height:60px;resize:vertical}
+.lbl{display:none}
+@media(max-width:700px){
+ .trow{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 10px;padding:12px 14px;position:relative}
+ .trow.th,.trow .num{display:none}
+ .trow .ctext{grid-column:1/-1;padding-right:30px}
+ .trow .del{position:absolute;right:8px;top:10px}
+ .lbl{display:block;font-size:11.5px;color:var(--mut);margin-bottom:3px}
+ .cathd{grid-template-columns:minmax(0,1fr) 22px}.cathd .mini{display:none}
+ .prog{margin-left:0;width:100%}.tip{display:none}
+}
+/* results */
+.exhd{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px}
+.exhd h3{font-size:22px;margin:0}.exhd p{margin:2px 0 0;color:var(--mut)}
+.headline{font-size:15px;background:var(--soft);border-radius:12px;padding:12px 14px;margin-bottom:14px}
+.chart{border:1px solid var(--line);border-radius:14px;padding:16px 16px 10px;margin-bottom:14px}
+.chart{position:relative}
+.chd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:6px}.chd .eyebrow{margin:0}.chd p{margin:2px 0 0;font-size:12px;color:var(--mut)}
+.plot{position:relative;height:300px;margin:70px 0 0 40px}
+.yt{position:absolute;left:-42px;width:34px;text-align:right;font-size:11px;color:var(--mut);transform:translateY(50%)}
+.gl{position:absolute;left:0;right:0;border-top:1px solid #F0ECE4}.gl.z{border-top:1px solid #D9D4CA}
+.gl.top{border-top:1.5px dashed #B9B2A4}
+.cols{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:space-evenly;padding:0 4px;gap:clamp(8px,3vw,36px)}
+.colm{flex:1;max-width:104px;height:100%;position:relative;display:flex;flex-direction:column;justify-content:flex-end}
+.colm .ghost{position:absolute;left:0;right:0;bottom:0;height:100%;border-radius:8px 8px 0 0;background:repeating-linear-gradient(135deg,#F6F3EE 0 6px,#FBFAF7 6px 12px)}
+.colm .stk{position:relative;display:flex;flex-direction:column-reverse;gap:2px;transition:height .45s ease}
+.colm .sg{display:grid;place-items:center;color:#fff;font-size:11px;font-weight:600;min-height:0;overflow:hidden;transition:height .45s ease,opacity .2s;cursor:default}
+.colm .sg:last-child{border-radius:6px 6px 0 0}
+.colm .tot{position:absolute;left:-12px;right:-12px;bottom:100%;text-align:center;line-height:1.15;padding-bottom:8px}
+.colm .tot b{display:block;font-size:17px;font-weight:800}.colm .tot small{color:var(--mut);font-size:11px}
+.colm .badge{display:inline-block;font-size:10px;font-weight:700;background:var(--ink);color:#fff;border-radius:99px;padding:1px 7px;margin-bottom:3px}
+.colm.base .stk{opacity:.55}
+.sepv{width:0;align-self:stretch;border-left:1px dashed #D9D4CA;margin:0 -4px}
+.xl{display:flex;justify-content:space-evenly;gap:clamp(8px,3vw,36px);padding:8px 4px 0;margin-left:40px}.xl div{flex:1;max-width:104px;text-align:center;font-size:12.5px;font-weight:700;line-height:1.25}.xl div small{display:block;color:var(--mut);font-weight:500;font-size:11px}.xl div.sepv{flex:0 0 1px;max-width:1px;margin:0 -4px}
+.clg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px;justify-content:center}
+.clg button{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:99px;padding:4px 10px;font-size:12px;color:var(--mut);cursor:pointer;min-height:30px;transition:opacity .2s,border-color .2s,color .2s}
+.clg button i{width:9px;height:9px;border-radius:3px}.clg button.on{border-color:var(--ink);color:var(--ink)}
+.chart.focus .sg:not(.on){opacity:.15}.chart.focus .clg button:not(.on){opacity:.5}
+.ctip{position:absolute;z-index:4;pointer-events:none;background:var(--ink);color:#fff;border-radius:8px;padding:6px 9px;font-size:12px;line-height:1.35;opacity:0;transition:opacity .12s;white-space:nowrap}.ctip.show{opacity:1}.ctip small{color:#C9CED6}
+@media(max-width:600px){.plot{height:240px;margin-left:32px}.yt{left:-34px;width:28px}.xl{margin-left:32px}.colm .sg{font-size:9.5px}.colm .tot b{font-size:13px}.colm .tot small{font-size:10px}.colm .badge{display:none}.plot{margin-top:52px}.xl div{font-size:11px}.clg{justify-content:flex-start}.clg button{font-size:11px;padding:3px 8px;min-height:28px}}
+
+/* fulfillment views */
+.ful{border:1px solid var(--line);border-radius:14px;padding:14px 16px 16px;margin-bottom:14px}
+.fhd{display:flex;justify-content:space-between;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px}.fhd .eyebrow{margin:0}.fhd p{margin:2px 0 0;font-size:12px;color:var(--mut)}
+.optbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px;padding:8px 10px;border:1px dashed #C9C2B3;border-radius:12px;font-size:12px;color:var(--mut)}
+.fg{display:grid;grid-template-columns:minmax(120px,1.25fr) repeat(var(--n),minmax(0,1fr));align-items:stretch}
+.fg>div{padding:7px 6px;display:flex;align-items:center;justify-content:center;text-align:center;min-width:0}
+.fg .rl{justify-content:flex-start;text-align:left;font-size:13px;line-height:1.25;gap:8px}.fg .rl small{display:block;color:var(--mut);font-size:11px}
+.fg .rl i{width:10px;height:10px;border-radius:3px;flex:none}
+.fg .vh{font-size:12.5px;font-weight:700;line-height:1.2;flex-direction:column;padding-bottom:9px;align-self:end}.fg .vh small{color:var(--mut);font-weight:500;font-size:10.5px}
+.fg .sep{grid-column:1/-1;height:0;border-top:1px solid var(--line);padding:0;margin:4px 0}
+.fg .base{opacity:.6}
+/* A heatmap */
+.hm{border-radius:9px;margin:2px;font-weight:700;font-size:13px;min-height:38px;position:relative;transition:transform .15s}
+.hm.lead{box-shadow:0 0 0 2px var(--ink) inset}.hm.lead::after{content:"★";position:absolute;top:2px;right:5px;font-size:9px;color:inherit;opacity:.85}
+.fg .ov .hm{min-height:56px;font-size:18px;font-weight:800}
+.fg .ov.rl{font-weight:800;font-size:14px}
+/* B bars */
+.bc{flex-direction:column;align-items:stretch!important;gap:3px}
+.bc .tk{height:10px;border-radius:99px;background:var(--soft);overflow:hidden}.bc .tk i{display:block;height:100%;border-radius:99px;background:#C3C9D2;transition:width .4s}
+.bc b{font-size:12px;font-weight:600;color:var(--mut);text-align:left}
+.bc.lead .tk i{background:#1E9E52}.bc.lead b{color:var(--ink);font-weight:800}.bc.lead b::before{content:"● ";color:#1E9E52;font-size:9px;vertical-align:1px}
+.fg .ov.bc .tk{height:16px}.fg .ov.bc b{font-size:15px}
+/* C dot plot */
+.dp{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,3fr) 92px;align-items:center;column-gap:14px}
+.dp>div{padding:8px 0;min-width:0}
+.dp .rl{font-size:13px;line-height:1.25;display:flex;gap:8px;align-items:center}.dp .rl small{display:block;color:var(--mut);font-size:11px}.dp .rl i{width:10px;height:10px;border-radius:3px;flex:none}
+.dtk{position:relative;height:34px}
+.dtk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--soft)}
+.dtk .tick{position:absolute;top:30%;bottom:30%;border-left:1px solid #E4DFD5}
+.dot{position:absolute;top:50%;width:26px;height:26px;margin-left:-13px;margin-top:-13px;border-radius:50%;background:#fff;border:2px solid #AEB5BF;color:var(--mut);font-size:10px;font-weight:800;display:grid;place-items:center;transition:left .4s}
+.dot.lead{background:#1E9E52;border-color:#1E9E52;color:#fff;z-index:2;box-shadow:0 2px 6px rgba(30,158,82,.35)}
+.dot.base{border-style:dashed;opacity:.75}
+.dp .win{font-size:12px;line-height:1.2}.dp .win b{display:block;font-size:13px}.dp .win small{color:var(--mut)}
+.dp .ov{font-weight:800}.dp .ov .dtk{height:44px}.dp .ov .dot{width:32px;height:32px;margin-left:-16px;margin-top:-16px;font-size:11px}
+.dp .axis{font-size:10.5px;color:var(--mut);position:relative;height:14px}.dp .axis span{position:absolute;transform:translateX(-50%)}.dp .axis span:last-child{transform:translateX(-100%)}.dp .axis span:first-child{transform:none}.dp .ahd{align-self:end}
+.dkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin-top:8px}.dkey span{display:inline-flex;gap:6px;align-items:center}.dkey span.dot{display:grid;position:static;margin:0;width:20px;height:20px;font-size:9px}
+@media(max-width:600px){.fg{grid-template-columns:minmax(96px,1.3fr) repeat(var(--n),minmax(0,1fr))}.fg .rl{font-size:11.5px}.fg .rl i{display:none}.hm{font-size:11.5px;min-height:34px}.fg .ov .hm{font-size:14px;min-height:44px}.fg .vh{font-size:11px}
+ .dp{grid-template-columns:minmax(0,1fr) 70px}.dp .rl{grid-column:1/-1;padding-bottom:0}.dp .rl i{display:none}.dp .axis{display:none}.dp .ahd{display:none}}
+.sdwrap{overflow-x:auto;border:1px solid var(--line);border-radius:14px;margin-bottom:14px}
+.sd{width:100%;border-collapse:separate;border-spacing:0;font-size:12px;min-width:900px}
+.sd th,.sd td{padding:7px 5px;text-align:center;border-top:1px solid var(--line);white-space:nowrap}
+.sd thead tr:first-child th{border-top:0}
+.sd .cn{color:#fff;font-weight:700;font-size:12px;white-space:normal;line-height:1.25}
+.sd .cw{font-size:10.5px;color:var(--mut);white-space:normal}.sd .cw b{color:var(--ink);font-size:13px}
+.sd .sub th{font-size:10.5px;font-weight:600;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.sd th:first-child,.sd td:first-child{text-align:left;position:sticky;left:0;background:#fff;z-index:1;min-width:96px;white-space:normal;font-weight:700}
+.sd td.p{font-weight:700}.sd td.f{color:var(--mut)}
+.sd td.tt{font-weight:800;background:var(--soft)}
+.sd .fl{min-width:100px}.bar3{height:22px;border-radius:6px;background:var(--soft);position:relative;overflow:hidden}.bar3 i{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,#1E9E52,#9EDDB1);transition:width .4s}.bar3 b{position:relative;font-size:12px;line-height:22px}
+.sd tr.mx td{background:#FBFAF7;color:var(--mut)}.sd tr.mx td:first-child{background:#FBFAF7}
+.hl{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;margin-bottom:6px}
+.hl ul{margin:0;padding-left:18px}.hl li{margin:4px 0;color:var(--mut)}.hl li b{color:var(--ink)}
+.method{font-size:12px;color:var(--mut);border-top:1px solid var(--line);padding-top:10px;margin-top:6px}
+.dsec{border:1px solid var(--line);border-left:4px solid var(--cc);border-radius:14px;margin-bottom:10px;background:#fff}
+.dt{width:100%;border-collapse:collapse;font-size:12.5px}.dt th,.dt td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}.dt thead th{font-size:11px;color:var(--mut);text-transform:uppercase;letter-spacing:.04em;background:var(--soft);border-top:0;text-align:center}.dt thead th:nth-child(2){text-align:left}
+.dt td.s{text-align:center;font-weight:700;width:70px}.dt td.w{text-align:center;color:var(--mut);width:56px}.dt td.n{color:var(--mut);width:26px;text-align:right}.dt tfoot td{font-weight:700;background:var(--soft)}
+.dtwrap{overflow-x:auto;margin:0 16px 12px;border:1px solid var(--line);border-radius:10px}
+.cbars{padding:0 16px 12px;display:grid;gap:6px}.cbars div{display:grid;grid-template-columns:130px minmax(0,1fr) 52px;gap:8px;align-items:center;font-size:12.5px}.cbars span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.cbars b{text-align:right}
+.hbar{height:8px;border-radius:9px;background:var(--soft);overflow:hidden}.hbar i{display:block;height:100%;border-radius:9px}
+.cnote{margin:0 16px 14px;font-size:12.5px;color:var(--mut);background:var(--soft);border-radius:9px;padding:8px 10px}
+
+/* v5: vendor identity */
+.vchip{display:inline-grid;place-items:center;min-width:24px;height:24px;padding:0 3px;border-radius:99px;background:var(--vc);color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.02em;flex:none;line-height:1}
+.vchip.base{background:#fff;color:#7A828C;border:1.5px dashed #9AA1AA}
+.vchip.sm{min-width:20px;height:20px;font-size:8.5px}
+.vrow .in.ab{flex:0 0 62px;text-align:center;text-transform:uppercase;font-weight:700;letter-spacing:.04em}
+.vhint{display:flex;gap:8px;font-size:11px;color:var(--mut);margin:-2px 0 6px 32px}.vhint span:first-child{flex:1}.vhint span:last-child{flex:0 0 62px;text-align:center}.vhint span.sp{flex:0 0 34px}
+.trow.th .vh{display:flex;gap:5px;align-items:center}
+/* v5: share popover */
+.shwrap{position:relative}
+.shbtn{display:inline-flex;align-items:center;gap:8px;border:1px solid var(--line);background:#fff;border-radius:12px;padding:5px 10px 5px 6px;cursor:pointer;text-align:left;font-size:12.5px;font-weight:600;min-height:40px;transition:border-color .2s,background .2s}
+.shbtn:hover{background:var(--soft)}.shbtn small{display:block;font-weight:500;color:var(--mut);font-size:11px;line-height:1.15}
+.shbtn .ic{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;font-size:14px;background:var(--soft)}
+.shbtn[data-s=full] .ic{background:#E3F4EA}.shbtn[data-s=anon] .ic{background:#ECE6F8}.shbtn[data-s=hidden] .ic{background:#F1EEE8}
+.shbtn svg{transition:transform .2s;color:var(--mut)}.shbtn[aria-expanded=true] svg{transform:rotate(180deg)}
+.pop{position:absolute;right:0;top:calc(100% + 8px);width:340px;max-width:calc(100vw - 32px);background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(27,36,48,.16);padding:12px;z-index:20;opacity:0;transform:translateY(-6px) scale(.98);transform-origin:top right;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.pop.open{opacity:1;transform:none;pointer-events:auto}
+.pop .eyebrow{margin:2px 4px 8px}
+.opt{display:grid;grid-template-columns:18px 30px minmax(0,1fr);gap:10px;align-items:center;width:100%;border:1px solid transparent;background:none;border-radius:11px;padding:9px 8px;cursor:pointer;text-align:left;transition:background .15s,border-color .15s}
+.opt:hover{background:var(--soft)}.opt.on{border-color:var(--ink);background:#fff}
+.opt .rad{width:18px;height:18px;border-radius:50%;border:2px solid #C4BFB5;display:grid;place-items:center;transition:border-color .2s}
+.opt .rad::after{content:"";width:8px;height:8px;border-radius:50%;background:var(--ink);transform:scale(0);transition:transform .2s ease}
+.opt.on .rad{border-color:var(--ink)}.opt.on .rad::after{transform:scale(1)}
+.opt .oi{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:15px;background:var(--soft)}
+.opt b{display:block;font-size:13px}.opt small{display:block;color:var(--mut);font-size:11.5px;line-height:1.3}
+.opt .eg{display:flex;gap:4px;margin-top:5px;align-items:center;flex-wrap:wrap}.opt .eg .av{width:20px;height:20px;font-size:8.5px}
+.pnote{font-size:11.5px;color:var(--mut);margin:8px 4px 2px}
+@media(max-width:600px){.pop{right:auto;left:0;transform-origin:top left}}
+.tag.ok{background:#E3F4EA;color:#23784A}.tag.an{background:#ECE6F8;color:#5B3FA0}
+/* v5: chart modes */
+.chd .seg button{padding:6px 12px;min-height:34px}
+.cv[hidden]{display:none}
+.cvsub{margin:0 0 4px;font-size:12px;color:var(--mut)}
+.xl div .vchip{margin:0 auto 4px;display:grid;width:max-content}
+.printonly{display:none}
+/* v5 dot plot */
+.dp{display:grid;grid-template-columns:minmax(130px,1.1fr) minmax(0,3fr) 110px;align-items:center;column-gap:16px;margin-top:8px}
+.dp>div{padding:6px 0;min-width:0}
+.dp .rl{font-size:13px;line-height:1.25;display:flex;gap:8px;align-items:center}.dp .rl small{display:block;color:var(--mut);font-size:11px}.dp .rl i{width:10px;height:10px;border-radius:3px;flex:none}
+.trk{position:relative}
+.trk::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--soft)}
+.trk .tick{position:absolute;top:calc(50% - 7px);height:14px;border-left:1px solid #E4DFD5}
+.dot{position:absolute;top:50%;width:26px;height:26px;margin-left:-13px;margin-top:-13px;border-radius:50%;background:#fff;border:2px solid var(--vc);color:var(--vc);font-size:9.5px;font-weight:800;display:grid;place-items:center;transition:left .4s,top .3s;z-index:1}
+.dot.lead{background:var(--vc);color:#fff;z-index:3;box-shadow:0 2px 7px color-mix(in srgb,var(--vc) 45%,transparent)}
+.dot.base{--vc:#8A929C;border-style:dashed;background:#fff}
+.dp .ov{font-weight:800}.dp .ov .dot{width:32px;height:32px;margin-left:-16px;margin-top:-16px;font-size:11px}
+.dp .axis{font-size:10.5px;color:var(--mut);position:relative;height:14px}.dp .axis span{position:absolute;transform:translateX(-50%)}.dp .axis span:last-child{transform:translateX(-100%)}.dp .axis span:first-child{transform:none}
+.dp .ahd{align-self:end;font-size:10.5px;color:var(--mut)}
+.dp .win{display:flex;gap:7px;align-items:center;font-size:12px;line-height:1.15}.dp .win b{display:block;font-size:12.5px}.dp .win small{color:var(--mut)}
+.dp .sep{grid-column:1/-1;border-top:1px solid var(--line);padding:0;margin:2px 0}
+.dkey{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--mut);margin-top:10px;align-items:center}.dkey>span{display:inline-flex;gap:6px;align-items:center}
+.dkey .dot{position:static;margin:0;width:22px;height:22px;font-size:8.5px}
+.dkey .k2{margin-left:auto;font-size:11.5px}
+@media(max-width:600px){.dp{grid-template-columns:minmax(0,1fr) 84px;column-gap:10px}.dp .rl{grid-column:1/-1;padding-bottom:0}.dp .rl i{display:none}.dp .axis,.dp .ahd{display:none}
+ .dot{width:22px;height:22px;margin-left:-11px;margin-top:-11px;font-size:8px}.dp .ov .dot{width:26px;height:26px;margin-left:-13px;margin-top:-13px;font-size:9px}.dp .win .vchip{display:none}.dkey .k2{margin-left:0}}
+/* v5 insights */
+.ins{display:grid;grid-template-columns:1fr;gap:12px;margin-bottom:6px}
+.ins .card{margin:0}.ins .hd{padding:14px 16px 12px}
+.ins h4{margin:0 0 10px;font-size:15px}.ins h4 small{display:block;font-size:11.5px;color:var(--mut);font-weight:500;margin-top:2px}
+.wins{display:grid;grid-template-columns:minmax(150px,240px) repeat(var(--n),minmax(0,1fr)) 36px;gap:7px 8px;align-items:center}
+.wins .chn{font-size:11px;line-height:1.2;color:var(--mut);display:flex;flex-direction:column;gap:5px;align-self:end;padding-bottom:2px}
+.wins .ch{display:block;width:100%;height:5px;border-radius:3px}
+.wins .wv{display:flex;gap:7px;align-items:center;font-size:12.5px;font-weight:600;min-width:0}.wins .wv span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wins .sl{width:100%;height:20px;border-radius:6px;border:1.5px solid #E4DFD5;background:#fff;transition:background .3s}
+.wins .sl.w{background:var(--vc);border-color:var(--vc)}
+.wins b{font-size:15px;text-align:right}.wins b.z{color:#C4BFB5}
+.sax{position:relative;height:14px;font-size:10px;color:var(--mut);margin:0 11px}.sax span{position:absolute;transform:translateX(-50%)}
+.irow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:20px;align-items:center;padding:4px 0;border-top:1px solid var(--line)}.irow.ihd{border-top:0;padding:0}
+@media(max-width:700px){.irow{grid-template-columns:1fr;gap:0}.irow.ihd>div:first-child{display:none}.wins{grid-template-columns:minmax(0,1fr) repeat(var(--n),minmax(0,1fr)) 24px;gap:6px 4px}.wins .chn small{display:none}}
+.ilab{display:flex;gap:7px;align-items:center;font-size:12.5px;line-height:1.3;font-weight:600;min-width:0}
+.ilab i{width:8px;height:8px;border-radius:2px;flex:none}
+.ilab span.t{min-width:0;font-weight:500}
+.strip{position:relative;margin:0 11px}
+.strip::before{content:"";position:absolute;left:0;right:0;top:50%;border-top:2px solid var(--soft)}
+.strip .tick{position:absolute;top:calc(50% - 5px);height:10px;border-left:1px solid #E4DFD5}
+.strip .dot{width:22px;height:22px;margin-left:-11px;margin-top:-11px;font-size:8px}
+.pdot{position:absolute;width:24px;height:24px;margin-left:-12px;margin-top:-12px;border-radius:50%;color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.empty-ins{font-size:12.5px;color:var(--mut);margin:4px 0}
+@media(prefers-reduced-motion:reduce){.pop,.opt .rad::after,.shbtn svg,.dot,.wins .sl{transition:none!important}}
+.printhead{display:none}
+@media print{
+ @page{size:letter landscape;margin:11mm}
+ body{background:#fff;font-size:11px}
+ .notes,.top .acts,.tabsbar,#setup,#score,.noprint{display:none!important}
+ .wrap{padding:0;max-width:none}.app{border:0;border-radius:0;overflow:visible}
+ .top{padding:0 0 6px}
+ #results{display:block!important;padding:0}
+ .col{grid-template-rows:1fr!important;opacity:1!important}
+ .chev,.dsec .cathd .mini{display:none}
+ .plot{height:400px}.chart .eyebrow{margin-bottom:2px}.clg{margin-top:4px;font-size:10px}.xl div{font-size:11px}.colm .tot b{font-size:12px}.colm .tot small{font-size:9px}.colm .sg{font-size:9px}.chd p{display:none}.plot{margin-top:46px}.clg button{font-size:9.5px;padding:1px 7px;min-height:0}.exhd h3{display:none}.sd .cn{font-size:10px}.chart{padding:8px 12px 6px;margin-bottom:8px}.headline{padding:6px 10px;font-size:12px;margin-bottom:8px}.exhd{margin-bottom:6px}.exhd h3{font-size:17px}
+ .sdwrap{overflow:visible}.sd{min-width:0;font-size:10px}.sd th,.sd td{padding:4px 5px}.sd th:first-child,.sd td:first-child{position:static;min-width:0}
+ .cv{display:block!important}.cv.cvdots{display:none!important}.prdots{break-before:page;zoom:.74}.ins{break-before:page;zoom:.74;gap:8px}.ins .hd{padding:10px 14px 8px}.mark{display:none!important}.printonly{display:block}.chd .seg{display:none}
+ .ins .card{break-inside:avoid}
+ .pop{display:none}
+ .dsec{break-before:page;border:0}.dsec .cathd{padding:0 0 8px}.dtwrap,.cbars,.cnote{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
+ .chart,.ful,.sdwrap,.hl>div,.dt tr{break-inside:avoid}
+ *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
+ .printhead{display:block;font-size:10px;color:var(--mut)}
+}
+</style></head><body><div class=wrap>
+
+<section class=notes>
+ <h1>Vendor decision matrix · v6 (mock)</h1>
+ <p><b>New in v6:</b></p>
+ <ul>
+  <li><b>Printout:</b> the bar chart is taller and fills page 1. The Teton “T” mark is gone from the print so the report reads as neutral. Page 2 is the three insight charts, page 3 the dot plot, then one page per category.</li>
+  <li><b>Insights</b> (Category wins, Biggest splits, Where your team disagrees) now sit in their own full-width rows, on screen and in print. Each criterion sits on the left with its 0–5 line on the right. Category wins now names each category.</li>
+  <li><b>Set up:</b> Scoring scale moved above the category weights.</li>
+ </ul>
+ <p>Working prototype, as before. Sample vendors are <b>Teton, Inspiren, SafelyYou, Vayyar and Sage</b>; the scores are made up. <b>From v5:</b></p>
+ <ul>
+  <li><b>Bars / Dots switch</b> on the summary chart. Dots shows each vendor's % per category plus Overall on one line per row. The v4 fulfillment grid under the chart is gone, since Dots now covers it.</li>
+  <li><b>A color per vendor</b>, used everywhere (chips, dots, wins). In Dots, the frontrunner of each row is <b>filled</b> with its color; everyone else is a <b>hollow ring</b> in their color. Dots that would overlap move up or down a lane.</li>
+  <li><b>Short names</b> (TN, IN, SY, VA, SG; Current state is CS) are set next to each vendor in <b>Set up</b>. They label the dots.</li>
+  <li><b>“Teton sees” control</b> (top right) with three choices per person: <b>Full scores</b>, <b>Anonymized</b> (shows as “Evaluator 2”, and vendors as Vendor 1, 2, 3…), or <b>Hidden</b>. Sample: Dana full, Maria anonymized, Jordan hidden. Switch to the Teton rep below to see the result.</li>
+  <li>If anyone anonymizes, the rep sees <b>Vendor 1, 2, 3…</b> everywhere (in a shuffled order, with team notes hidden). Otherwise the rep could match names up by comparing views.</li>
+  <li>The three text boxes are now <b>three small visuals</b>: <b>Category wins</b> (a tally per vendor), <b>Biggest splits</b> (where vendors land on a 0–5 line), and <b>Where your team disagrees</b> (where each person lands).</li>
+ </ul>
+ <div class=viewas><b>Mock only: look at it as</b> <div class=seg id=viewas><span class=pill></span><button data-m=prospect>The prospect (Dana Lee)</button><button data-m=rep>The Teton rep</button></div></div>
+</section>
+
+<div class=app>
+ <div class=top>
+  <div class=brand><div class=mark>T</div><div><h2 id=evalTitle></h2><p id=evalSub></p></div></div>
+  <div class=acts id=acts></div>
+  <div class=printhead id=printhead></div>
+ </div>
+ <div class=tabsbar>
+  <div class=seg id=tabs role=tablist><span class=pill></span><button role=tab data-t=setup><em>1</em>Set up</button><button role=tab data-t=score><em>2</em>Score</button><button role=tab data-t=results><em>3</em>Results</button></div>
+  <div class=prog id=prog></div>
+ </div>
+ <section class=pane id=setup hidden></section>
+ <section class=pane id=score hidden></section>
+ <section class=pane id=results hidden></section>
+</div>
+</div>
+<script>
+const DEFAULT=[{"name":"Resident Safety","w":10,"rows":[["Prevention Alerts - notifies staff when a resident is at risk in real-time",5],["Full community coverage - realtime alerts and fall clip generation in hallways and common areas",5],["Coverage of high-risk transitions: bed exits, end of bed, leaving chair, bathroom entries/exits",5],["Alert thresholds configurable at a resident level - day/night, duration & location (in Bathroom for >10 minutes)",5],["Automatic alerts for mobility aid and wheelchair usage (leaving room without mobility aid, standing up from wheelchair)",5],["Real-time alerts fire automatically with no off-site human verification step delaying notification",5],["Mobile application for staff to receive alerts and understand resident current state",5],["Escalation workflow when an alert is not acknowledged",4],["Staff get an alert and fall clip the moment a fall happens (no off-site human verification step delaying clip generation)",5],["Digital safety checks giving a privacy first snapshot of resident in room, current state + duration (on back-sleeping 30 minutes), health signals , time stamp of when a physical and digital check was last completed",4],["Real-time Fall event documentation quality: timestamped full audit trail, privacy first-3D animation",5],["Incident output usable for state surveys and insurer documentation without rework",5],["False positive / alert fatigue rate (contextual alerts vs. undifferentiated noise)",4],["Documented reduction in falls & staff response time",5],["Ability to conduct scheduled or ad hoc privacy first digital checks (current state, body position, health signals, last staff presence)",5],["Auto risk profiles: Profiles stay current without manual updates. Updating from risk factors like past falls, sleep quality and walking aid use",4],["Resident wearabouts / current state and wandering detection with no resident wearable",5],["Full community coverage (hallways and common areas) with real-time alarms and fall animations created for falls outside of room",3]]},{"name":"Resident Wellness & Fall Prevention","w":6,"rows":[["Creates a baseline for each resident's wellbeing, activity, & care needs, then gives insights for significant changes against baseline",5],["Wellness score for each resident using metrics like sleep duration & schedule, inactivity, walking speed & respiration to understand resident state over time.",5],["Resident fall-risk score updates continuously",5],["Continuous measurement of respiration rate with no wearable",5],["Gait metrics (trunk forward lean, stride length etc) and walking speed measured with no wearable or additional hardware",5],["Sleep tracking: duration, quality (restless, calm) and location (bed, chair) tracking: regularity, latency, wake-ups, time in bed + presented trends",4],["Understand bathroom visits and activity trend analysis",4],["Ability to understand mobility aid and wheelchair usage trends with alerts for non-compliance",4],["Automatic Simple and actionable insights generated for meaningful deviations in resident wellbeing or behaviour",5],["Automatic risk profiles: The solution must update each resident's fall risk and alert settings automatically from risk factors such as past falls, sleep quality and walking aid use, so profiles stay current without manual updates",4],["Specific fall Prevention Alerts - notifies staff when a resident is at risk in real-time to enable intervention (leaving room without mobility aid)",4],["Identifies which residents most need clinical reassessment, with objective rationale from wellbeing and ADL / care need shifts",4],["Validated, published outcome data on measured fall rate reduction",3],["Customer references validating stated outcomes",5],["Real-time Fall event documentation quality: privacy first fall clip, timestamped full audit trail to determine cause & effect, and track interventions work with the a clinical success manager",5],["Automatically Generated fall patterns (resident trends, reaction times, laytimes etc)",4]]},{"name":"Financial Impact","w":9,"rows":[["Tracks ADL / care delivery in real time alongside with 3-D clips as evidence for each flag, not just staff time metrics through staff wearables / beacons",5],["Digests care / service plan from EHR and highlights residents most in need of reassessments with care delivery and with evidence health / acuity creep for data driven family conversations",5],["Quantifies avoided fall-related hospitalizations and their length-of-stay impact",5],["Documents reduction in injury- and health-related move-outs",5],["Delivers measurable value across multiple workflows, not fall reduction alone",5],["Replaces existing point solutions (fall mats, door alarms, bed sensors, nurse-call)",4],["Produces documentation that supports liability defense and insurance negotiation",4],["ROI model built from the operator's own census and incident data, not vendor averages",5],["Pricing basis clearly defined (per community, unit, bed, or resident)",3],["Impact on staffing alignment through clarity on actual & shifting acuity and care needs of the residents / community",5],["Software and recurring license cost",4],["Implementation cost",5],["Integration fees",4],["Additional or optional fees fully disclosed",4],["Annual recurring cost with escalation capped at CPI",4],["Four-year total cost of ownership",4],["Clarity on how impacts workflow efficiency and caregiver capacity (digital check adoption, fall reporting, intervention alerts, staff walkie-talkie and two-way resident communication)",4],["Ability to create an objective baseline on falls, resident wellbeing, care delivery and staff metrics",3],["Fully scoped Implementation (additional sensors required etc) and transparency in post-pilot pricing",4]]},{"name":"Workflows & Analytics","w":6,"rows":[["Bi-directional EHR integration with automated incident documentation write-back",5],["EHR integration",4],["Nurse call and e-call integration, or ability to replace or integrate legacy pendant infrastructure",4],["Alerts delivered to devices staff already carry, without forcing a second app",4],["Role- and shift-based alert routing with defined escalation paths",4],["Supports digital night check workflows (spontaneous or scheduled) with compliance reporting and escalation pathways",4],["Staff presence, number staff members, care delivered, visit volume, and visit duration visible without requiring staff wearables",4],["Portfolio-level dashboards with cross-community benchmarking",5],["Sophisticated reporting on alert and volumes with generated insights",4],["Documented and available APIs",4],["Single Sign-On (SSO)",3],["Strong APIs and engineering support for internal data lake / reporting and EHR architerure",4],["Walkie talkie + chat - comms between staff",4],["2 way communication with resident - automated messages (I am on my way) or speak with resident",4],["Showcased integration into IDT meetings, weekly care planning and ease of family reporting",3],["ability to ask questions in plain language for instant answers, with ability to create scheduled reports or alerts into your email inbox",5],["Uptime guarantee and service level agreement",5],["Disaster recovery and data backup process",5],["Operator retains full ownership and portability of its data",5]]},{"name":"Implementation & Privacy","w":10,"rows":[["No raw video or images is stored or leaves the resident room under standard operational use; processing occurs on-device (no blurred raw video with stick figure overlays)",5],["Evidential events rendered as anonymized representations, not identifiable footage whilst giving enough granularity for effective triaging",5],["Showcased strong adoption and consent rates in an assisted living setting (90%+ average)",5],["No staff beacons / wearables required",5],["No resident wearable required (pendant etc)",4],["No Charging required",3],["Robust Resident and family consent process",4],["No hardwiring requirement",4],["Vendor provides professional installation with no labor required from community staff",4],["Documented time to go-live and time to first measurable outcome",4],["Structured training across all shifts with clinician-led customer success",5],["HIPAA compliance",5],["SOC 2 certification",5],["Sensor placement centrally in the ceiling to avoid blind spots, avoiding reduced capability / accuracy in dark and better extraction of data from the environment / resident",4],["operates on wifi or ethernet",4],["Documented staff adoption rate",4],["Customer retention rate",4],["Three or more senior living customer references provided",4],["Access to a robust security and compliance portal (with access to certifications on request)",4]]},{"name":"Nurse / E-Call","w":5,"rows":[["offers a UL-2560 certified e-call solution",3],["can offer e-call as standalone or in a combined solution",4],["can integrate into existing e-call infrastructure",5],["Ability to take over existing inovonics based e-call systems",4],["context driven alarms - showing residents current state (awake, sitting on chair)",5],["Ability to open two way communication or automated messaging to the resident when a call is made",5],["Ability to perform a digital safety check when a call is made to triage fast and effectively",4],["Failsafe functionality that allows staff to receive calls on the Overview Screen even when WiFi is down",5],["All calls are logged and auditable (who was notified, who accepted it, how long it took and what care was delivered)",5],["Integrated into staff-to-staff communication platform (chat or walkie talkie)",5],["Call location context",5],["Staff emergency buttons available",5],["Usage and call analytics",5]]},{"name":"Care Calibration","w":5,"rows":[["Identifies which residents need reassessment with objective rationale, replacing full-census review on a fixed cadence or reassessment triggered only after a fall",5],["Compares care actually delivered against the resident's documented care level / assessment score, surfacing the discrepancy in both directions",5],["Distinguishes a sustained change from a temporary one: multi-week trend measured against the resident's own observed baseline, not a single difficult shift",5],["Measures assistance across core ADL domains (transferring, ambulation, toileting, bathing), including in-room and overnight care that goes undocumented today",5],["Captures staff time and number of caregivers per care event (1-person vs. 2-person assist) to quantify actual care hours delivered per resident",5],["Captures and quantifies care delivery beyond time spent in room (ie, caregiver spent 20 min assisting with toileting)",5],["Flags residents approaching the next care level (configurable threshold) before the change becomes obvious or urgent",5],["Operates and performs without an EHR integration",4],["Evidence attached to every flag: timestamped, privacy-first 3D clip of the care event, care area and direction of change, defensible in a family, billing or state survey conversation",4],["Output usable for staffing allocation and shift scheduling",4]]}]
+;
+const CATC=['#2B3A55','#3F7DD8','#EE8A3C','#2FA36B','#7B57C2','#22A3A3','#D35A8A','#A88A2E'];
+const LABELS=['None','Poor','Partial','Meets','Strong','Exceeds'];
+const LONG=['Doesn’t meet it','Poor','Partially meets','Meets it','Strong','Exceeds it'];
+const KEY='teton-dm-mock-v6';
+const VCOL=['#1D5FD8','#E8660C','#0E9F6E','#7C3AED','#D6336C','#0891B2'];
+let cmode='bars';
+let uid=1;const id=()=>'i'+(uid++);
+let mode='prospect';
+function people(){return [{id:id(),name:'Dana Lee',role:'VP of Operations',c:'#334155',me:true,share:'full'},{id:id(),name:'Maria Santos',role:'Director of Nursing',c:'#9A6B3F',share:'anon'},{id:id(),name:'Jordan Park',role:'Executive Director',c:'#6B7A3A',share:'hidden'}]}
+function sample(){
+  const P=people();
+  const vendors=[{id:id(),name:'Current state',base:true},...[['Teton','TN'],['Inspiren','IN'],['SafelyYou','SY'],['Vayyar','VA'],['Sage','SG']].map(([name,ab],i)=>({id:id(),name,ab,c:VCOL[i]}))];
+  let seed=11;const rnd=()=>{seed=(seed*9301+49297)%233280;return seed/233280};
+  const LEAD=[1,3,1,2,4,5,1];/* vendor index that leads each category */
+  const qualFor=ci=>vendors.map((v,vi)=>vi===0?[0,2]:vi===LEAD[ci]?[4,5]:vi===1?[2,4]:[1,4]);
+  const cats=DEFAULT.map((c,ci)=>({id:id(),name:c.name,w:c.w,open:ci===0,notes:ci===0?'Teton and SafelyYou both demoed fall video. Ask Inspiren and Vayyar for a reference site.':'',rows:c.rows.map(([t,w])=>{
+    const base=vendors.map((v,vi)=>Math.round(qualFor(ci)[vi][0]+rnd()*(qualFor(ci)[vi][1]-qualFor(ci)[vi][0])));
+    const s={};
+    P.forEach((p,pi)=>{
+      if(pi===2&&ci>3)return; // Jordan is part way through
+      const o={};vendors.forEach((v,vi)=>{if(vi===5&&ci<3)return;const big=pi===1&&rnd()<.1;o[v.id]=Math.max(0,Math.min(5,base[vi]+(big?(base[vi]>2?-2:2):rnd()<.3?(rnd()<.5?-1:1):0)))});s[p.id]=o});
+    return {id:id(),t,w,s};})}));
+  return {title:'Vendor decision matrix',org:'ABC Senior Living',vendors,cats,people:P};
+}
+function blank(keepPeople){
+  const P=keepPeople||people();
+  const vendors=[{id:id(),name:'Current state',base:true},...[0,1,2].map(i=>({id:id(),name:'',ab:'',c:VCOL[i]}))];
+  return {title:'Vendor decision matrix',org:'ABC Senior Living',vendors,people:P,cats:DEFAULT.map((c,ci)=>({id:id(),name:c.name,w:c.w,open:ci===0,notes:'',rows:c.rows.map(([t,w])=>({id:id(),t,w,s:{}}))}))};
+}
+let st;try{st=JSON.parse(localStorage.getItem(KEY));}catch(e){}
+if(!st||!st.cats||!st.people)st=sample();
+st.people.forEach(p=>{if(p.share===true)p.share='full';if(p.share===false||!p.share)p.share='hidden'});
+(function(){let m=0;JSON.stringify(st).replace(/"i(\d+)"/g,(_,n)=>{m=Math.max(m,+n)});uid=m+1})();
+let tab='score';
+const me=()=>st.people.find(p=>p.me);
+let scoreView=me().id;   // whose scores the Score tab shows
+let resView='all';       // Results: 'all' or a person id
+const rep=()=>mode==='rep';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const hash=s=>{let h=7;for(const ch of s)h=(h*31+ch.charCodeAt(0))%100003;return h};
+const anonOn=()=>rep()&&st.people.some(p=>p.share==='anon');
+const comps=()=>st.vendors.filter(x=>!x.base);
+function maskNo(v){return comps().map(x=>({x,h:hash(x.id+'·'+st.org)})).sort((a,b)=>a.h-b.h).findIndex(o=>o.x===v)+1}
+const vname=v=>{if(v.base)return v.name.trim()||'Current state';if(anonOn())return 'Vendor '+maskNo(v);if(v.name.trim())return v.name.trim();return 'Vendor '+(comps().indexOf(v)+1)};
+const vab=v=>{if(v.base)return 'CS';if(anonOn())return 'V'+maskNo(v);const a=(v.ab||'').trim();if(a)return a.toUpperCase().slice(0,3);const n=vname(v);const w=n.split(/\s+/);return (w.length>1&&/\d/.test(w[1])?'V'+w[1]:w.length>1?w[0][0]+w[1][0]:n.slice(0,2)).toUpperCase()};
+const vcol=v=>v.base?'#8A929C':anonOn()?VCOL[(maskNo(v)-1)%VCOL.length]:(v.c||VCOL[comps().indexOf(v)%VCOL.length]);
+const vlist=()=>anonOn()?[...st.vendors.filter(v=>v.base),...comps().sort((a,b)=>maskNo(a)-maskNo(b))]:st.vendors;
+const chip=(v,sm)=>`<span class="vchip ${v.base?'base':''} ${sm?'sm':''}" style="--vc:${vcol(v)}">${esc(vab(v))}</span>`;
+const isAnon=p=>rep()&&p.share==='anon';
+const pname=p=>isAnon(p)?'Evaluator '+(st.people.indexOf(p)+1):p.name;
+const pinit=p=>isAnon(p)?'E'+(st.people.indexOf(p)+1):initials(p.name);
+const pcol=p=>isAnon(p)?'#8A929C':p.c;
+const prole=p=>isAnon(p)?'Name and role hidden':p.role;
+const SHARE={full:{i:'👁',t:'Full scores',d:'Your name, your scores and the vendor names.'},anon:{i:'🕶',t:'Anonymized',d:'Your scores, shown as “Evaluator N”. Vendors show as Vendor 1, 2, 3…'},hidden:{i:'🔒',t:'Hidden',d:'Teton sees none of your scores.'}};
+const shareTag=p=>p.share==='full'?'<span class="tag ok">👁 Teton sees scores</span>':p.share==='anon'?'<span class="tag an">🕶 Anonymized for Teton</span>':'<span class=tag>🔒 Hidden from Teton</span>';
+const ccol=i=>CATC[i%CATC.length];
+const heat=s=>s==null?'#fff':`hsl(${s*26},62%,93%)`;
+const initials=n=>n.split(/\s+/).map(w=>w[0]).join('').slice(0,2).toUpperCase();
+const visible=p=>!rep()||p.share!=='hidden';
+const pct=x=>Math.round(x*100)+'%';
+const fmt=x=>(Math.round(x*10)/10).toLocaleString();
+let saveT;
+function save(){const el=$('#saved');if(el){el.classList.add('busy');el.lastChild.textContent='Saving…'}clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}if(el){el.classList.remove('busy');el.lastChild.textContent='Saved'}renderResults()},450);}
+
+/* ---- math (same as the workbook) ---- */
+function cell(r,vid,view){
+  if(view!=='all'){const v=r.s[view]?.[vid];return v==null?null:v}
+  const vals=st.people.filter(visible).map(p=>r.s[p.id]?.[vid]).filter(v=>v!=null);
+  return vals.length?vals.reduce((a,b)=>a+b,0)/vals.length:null;
+}
+function catCalc(c,view){
+  const live=c.rows.filter(r=>r.t.trim());const maxRaw=live.reduce((a,r)=>a+r.w*5,0);const f=c.w/10;const per={};
+  for(const v of st.vendors){let raw=0,n=0;for(const r of live){const s=cell(r,v.id,view);if(s!=null){raw+=r.w*s;n++}}per[v.id]={pts:raw*f,pct:maxRaw?raw/maxRaw:0,n}}
+  return {max:maxRaw*f,per,rows:live.length};
+}
+function totals(view){
+  const cs=st.cats.map(c=>catCalc(c,view));const max=cs.reduce((a,c)=>a+c.max,0);const per={};
+  for(const v of st.vendors){const pts=cs.reduce((a,c)=>a+c.per[v.id].pts,0);per[v.id]={pts,pct:max?pts/max:0,n:cs.reduce((a,c)=>a+c.per[v.id].n,0)}}
+  return {cs,max,per,rows:cs.reduce((a,c)=>a+c.rows,0)};
+}
+
+/* ---- seg groups (sliding pill) ---- */
+function movePill(seg){const b=seg.querySelector('button.on');const p=seg.querySelector('.pill');if(!b||!p)return;p.style.width=b.offsetWidth+'px';p.style.transform=`translateX(${b.offsetLeft}px)`}
+function segAll(){document.querySelectorAll('.seg').forEach(movePill)}
+addEventListener('resize',segAll);
+function setTab(t){tab=t;for(const b of document.querySelectorAll('#tabs button'))b.classList.toggle('on',b.dataset.t===t);
+  for(const p of ['setup','score','results']){const el=$('#'+p);el.hidden=p!==t;if(p===t){el.classList.remove('panein');void el.offsetWidth;el.classList.add('panein')}}
+  if(t==='setup')renderSetup();if(t==='score')renderScore();if(t==='results')renderResults();segAll()}
+document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>setTab(b.dataset.t));
+document.querySelectorAll('#viewas button').forEach(b=>b.onclick=()=>{mode=b.dataset.m;document.querySelectorAll('#viewas button').forEach(x=>x.classList.toggle('on',x===b));
+  if(rep()&&!visible(st.people.find(p=>p.id===scoreView)))scoreView=st.people.find(visible).id;if(rep()&&resView!=='all'&&!visible(st.people.find(p=>p.id===resView)))resView='all';
+  if(!rep())scoreView=me().id;renderHead();renderProg();setTab(tab)});
+
+function renderProg(){const T=totals(scoreView);const need=st.vendors.length*T.rows;const p=st.people.find(x=>x.id===scoreView);const done=st.vendors.reduce((a,v)=>a+T.per[v.id].n,0);
+  $('#prog').innerHTML=`<span>${p.me&&!rep()?'You have':esc(pname(p))+' has'} entered ${done} of ${need} scores</span><span class=bar><i style="width:${need?done/need*100:0}%"></i></span>`}
+function renderHead(){
+  $('#evalTitle').textContent=st.title||'Vendor decision matrix';$('#evalSub').textContent=st.org+' · '+st.people.length+' people scoring';
+  $('#printhead').textContent='Printed '+new Date().toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'});
+  const m=me();
+  $('#acts').innerHTML=rep()?`<span class=tag style="padding:6px 10px">Viewing as Teton · read only</span>${anonOn()?'<span class="tag an" style="padding:6px 10px">🕶 Vendor names hidden by the prospect</span>':''}<button class="btn pri" id=print>Print results</button>`:
+   `<span class=saved id=saved><i></i><span>Saved</span></span>
+    <div class=shwrap><button class=shbtn id=shbtn data-s=${m.share} aria-haspopup=dialog aria-expanded=false aria-controls=pop><span class=ic>${SHARE[m.share].i}</span><span>Teton sees<small>${SHARE[m.share].t}</small></span><svg width=14 height=14 viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill=none stroke=currentColor stroke-width=1.8 /></svg></button>
+     <div class=pop id=pop role=dialog aria-label="What Teton sees"><p class=eyebrow>What your Teton rep sees of your scores</p>
+      <div role=radiogroup>${Object.entries(SHARE).map(([k,o])=>`<button class="opt ${m.share===k?'on':''}" role=radio aria-checked=${m.share===k} data-sh=${k}><span class=rad></span><span class=oi>${o.i}</span><span><b>${o.t}</b><small>${o.d}</small>${k==='anon'?`<span class=eg><span class=av style="background:#8A929C">E${st.people.indexOf(m)+1}</span><small>Evaluator ${st.people.indexOf(m)+1}</small></span>`:''}</span></button>`).join('')}</div>
+      <p class=pnote>Your team always sees everyone’s scores. You can change this anytime.</p></div></div>
+    <span class=me><span class=av style="background:${m.c}">${initials(m.name)}</span>${esc(m.name)}</span>
+    <button class=btn id=reset>Start blank</button><button class="btn pri" id=print>Print results</button>`;
+  $('#print').onclick=()=>{setTab('results');setTimeout(()=>window.print(),60)};
+  if(!rep()){
+    const sb=$('#shbtn'),pop=$('#pop');const setOpen=o=>{pop.classList.toggle('open',o);sb.setAttribute('aria-expanded',o)};
+    sb.onclick=e=>{e.stopPropagation();setOpen(!pop.classList.contains('open'))};pop.onclick=e=>e.stopPropagation();
+    document.onclick=()=>setOpen(false);document.onkeydown=e=>{if(e.key==='Escape')setOpen(false)};
+    pop.querySelectorAll('.opt').forEach(b=>b.onclick=()=>{m.share=b.dataset.sh;pop.querySelectorAll('.opt').forEach(x=>{x.classList.toggle('on',x===b);x.setAttribute('aria-checked',x===b)});
+      sb.dataset.s=m.share;sb.querySelector('.ic').textContent=SHARE[m.share].i;sb.querySelector('small').textContent=SHARE[m.share].t;save();setTimeout(()=>{setOpen(false);if(tab!=='results')setTab(tab)},260)});
+    $('#reset').onclick=()=>{if(!confirm('Clear everyone’s scores and start from the default criteria with blank vendors?'))return;st=blank(st.people);scoreView=me().id;save();renderHead();renderProg();setTab(tab)};
+  }
+}
+
+/* ---- set up ---- */
+function renderSetup(){
+  const ro=rep()?'disabled':'';const wsum=st.cats.reduce((a,c)=>a+ +c.w,0);
+  $('#setup').innerHTML=`${rep()?'<div class="banner lock">You’re seeing the prospect’s setup. Only their team can change it.</div>':''}
+  <div class=grid2>
+   <div>
+    <div class=card><div class=hd><p class=eyebrow>About this evaluation</p>
+     <label class=fld><span>Title</span><input class=in data-k=title value="${esc(st.title)}" ${ro}></label>
+     <label class=fld style="margin:0"><span>Organization</span><input class=in data-k=org value="${esc(st.org)}" ${ro}></label></div></div>
+    <div class=card><div class=hd><p class=eyebrow>Vendors</p><p class=hint>Name up to 6, with a 2–3 letter short name for charts. Shared by everyone scoring. Keep “Current state” to compare against today.</p>
+     <div class=vhint><span>Name</span><span>Short</span>${ro?'':'<span class=sp></span>'}</div>
+     ${vlist().map((v,i)=>`<div class=vrow>${chip(v)}<input class=in data-v=${v.id} value="${esc(rep()?vname(v):v.name)}" placeholder="${esc(vname(v))}" aria-label="Vendor name" ${ro}><input class="in ab" data-ab=${v.id} maxlength=3 value="${esc(v.base?'CS':rep()?vab(v):v.ab||'')}" placeholder="${esc(vab(v))}" aria-label="Short name" ${ro||v.base?'disabled':''}>${ro?'':v.base?'<span style="width:34px;flex:none"></span>':`<button class=x data-delv=${v.id} title="Remove vendor" aria-label="Remove vendor">×</button>`}</div>`).join('')}
+     ${!ro&&st.vendors.filter(v=>!v.base).length<6?'<button class="btn link" id=addv>＋ Add vendor</button>':''}
+    </div></div>
+    <div class=card><div class=hd><p class=eyebrow>Who's scoring</p><p class=hint>Everyone scores on their own. Results can show each person or everyone combined.</p>
+     ${st.people.map(p=>rep()&&!visible(p)?`<div class=ppl><span class=av style="background:#B9B4AA">🔒</span><div class=nm>Private<small>Kept private from Teton</small></div></div>`:`<div class=ppl><span class=av style="background:${pcol(p)}">${pinit(p)}</span><div class=nm>${esc(pname(p))}${p.me&&!rep()?' (you)':''}<small>${esc(prole(p))}</small></div>${shareTag(p)}</div>`).join('')}
+     ${ro?'':'<button class="btn link">＋ Invite a teammate</button>'}</div></div>
+   </div>
+   <div>
+    <div class=card><div class=hd><p class=eyebrow>Scoring scale</p><p class=hint>Score each vendor 0–5 on each criterion. Leave a cell empty if you don't know yet.</p>
+     <div class=legend>${LONG.map((l,s)=>`<div style="background:${heat(s)}"><b>${s}</b>${l}</div>`).join('')}</div></div></div>
+   <div class=card><div class=hd><p class=eyebrow>Categories and how much each matters</p><p class=hint>Weight each category 1–10; the bar shows its share of the total score. Inside each category, every criterion has its own 1–5 weight.</p>
+    <div id=catlist>${st.cats.map((c,ci)=>{const share=wsum?c.w/wsum:0;return `<div class=crow><span class=sq style="background:${ccol(ci)}"></span><div><input class=in data-cn=${c.id} value="${esc(c.name)}" aria-label="Category name" ${ro}><div class=meta>${c.rows.filter(r=>r.t.trim()).length} criteria</div></div>
+      <div class=rng><input type=range min=1 max=10 value=${c.w} data-cw=${c.id} aria-label="Category weight" ${ro}><b>${c.w}</b></div>
+      <div class=sp><div class=share><i style="width:${share*100}%;background:${ccol(ci)}"></i></div><div class=shareP>${pct(share)}</div></div>
+      ${ro?'<span></span>':`<button class=x data-delc=${c.id} title="Remove category" aria-label="Remove category">×</button>`}</div>`}).join('')}</div>
+    ${ro?'':'<button class="btn link" id=addc>＋ Add category</button>'}</div>
+   </div></div>
+  </div>`;
+  if(ro)return;
+  const P=$('#setup');
+  P.querySelectorAll('[data-k]').forEach(el=>el.oninput=()=>{st[el.dataset.k]=el.value;renderHead();save()});
+  P.querySelectorAll('[data-v]').forEach(el=>el.oninput=()=>{const v=st.vendors.find(v=>v.id===el.dataset.v);v.name=el.value;const a=el.parentElement.querySelector('.ab');if(a&&!v.base)a.placeholder=vab(v);el.parentElement.querySelector('.vchip').textContent=vab(v);save()});
+  P.querySelectorAll('[data-ab]').forEach(el=>el.oninput=()=>{const v=st.vendors.find(v=>v.id===el.dataset.ab);v.ab=el.value.toUpperCase();el.parentElement.querySelector('.vchip').textContent=vab(v);save()});
+  P.querySelectorAll('[data-cn]').forEach(el=>el.oninput=()=>{st.cats.find(c=>c.id===el.dataset.cn).name=el.value;save()});
+  P.querySelectorAll('[data-cw]').forEach(el=>el.oninput=()=>{st.cats.find(c=>c.id===el.dataset.cw).w=+el.value;el.nextElementSibling.textContent=el.value;
+    const ws=st.cats.reduce((a,c)=>a+c.w,0);P.querySelectorAll('.crow').forEach((row,i)=>{const s=st.cats[i].w/ws;row.querySelector('.share i').style.width=s*100+'%';row.querySelector('.shareP').textContent=pct(s)});save()});
+  P.querySelectorAll('[data-delv]').forEach(el=>el.onclick=()=>{if(st.vendors.length<=2)return alert('Keep at least two to compare.');st.vendors=st.vendors.filter(v=>v.id!==el.dataset.delv);save();renderSetup();renderProg()});
+  P.querySelectorAll('[data-delc]').forEach(el=>el.onclick=()=>{const c=st.cats.find(c=>c.id===el.dataset.delc);if(st.cats.length<=1)return;if(c.rows.some(r=>Object.keys(r.s).length)&&!confirm(`Remove “${c.name}” and everyone’s scores in it?`))return;st.cats=st.cats.filter(x=>x!==c);save();renderSetup();renderProg()});
+  $('#addv')&&($('#addv').onclick=()=>{const used=st.vendors.map(v=>v.c);st.vendors.push({id:id(),name:'',ab:'',c:VCOL.find(c=>!used.includes(c))||VCOL[0]});save();renderSetup();renderProg();[...P.querySelectorAll('.vrow .in')].pop().focus()});
+  $('#addc').onclick=()=>{st.cats.push({id:id(),name:'New category',w:5,open:true,notes:'',rows:[{id:id(),t:'',w:3,s:{}}]});save();renderSetup();P.querySelector('#catlist .crow:last-child .in').select()};
+}
+
+/* ---- score ---- */
+const editable=()=>!rep()&&scoreView===me().id;
+function selHtml(val,attrs){const empty=val==null;return `<select class="sel ${empty?'empty':''}" ${attrs} style="background-color:${heat(val)}"><option value="">–</option>${[0,1,2,3,4,5].map(s=>`<option value=${s} ${val===s?'selected':''}>${s} · ${LABELS[s]}</option>`).join('')}</select>`}
+function roHtml(val){return val==null?'<div class="ro empty">–</div>':`<div class=ro style="background:${heat(Math.round(val))}">${Number.isInteger(val)?val:val.toFixed(1)}<small>${LABELS[Math.round(val)]}</small></div>`}
+function miniBars(c,ci,view){const k=catCalc(c,view);return vlist().map(v=>`<i class="${v.base?'b':''}" title="${esc(vname(v))} ${pct(k.per[v.id].pct)}" style="height:${Math.max(2,k.per[v.id].pct*30)}px"></i>`).join('')}
+function personSeg(id_,cur,withAll){
+  return `<div class=seg id=${id_}><span class=pill></span>${withAll?`<button data-p=all class="${cur==='all'?'on':''}">Combined</button>`:''}${st.people.map(p=>{const hid=!visible(p);return `<button data-p=${p.id} class="${cur===p.id?'on':''}" ${hid?'disabled title="Kept private from Teton"':''}><span class=av style="background:${hid?'#B9B4AA':pcol(p)}">${hid?'🔒':pinit(p)}</span>${hid?'Private':esc(pname(p))}${p.me&&!rep()?' (you)':''}</button>`}).join('')}</div>`}
+function personSegOld(id_,cur,withAll){
+  const list=st.people;
+  return `<div class=seg id=${id_}><span class=pill></span>${withAll?`<button data-p=all class="${cur==='all'?'on':''}">Combined</button>`:''}${list.map(p=>{const hid=rep()&&!p.share;return `<button data-p=${p.id} class="${cur===p.id?'on':''}" ${hid?'disabled title="Kept private from Teton"':''}><span class=av style="background:${hid?'#B9B4AA':p.c}">${hid?'🔒':initials(p.name)}</span>${esc(p.name)}${p.me&&!rep()?' (you)':''}${hid?' · private':''}</button>`}).join('')}</div>`}
+function renderScore(){
+  const V=vlist();const ed=editable();const who=st.people.find(p=>p.id===scoreView);
+  $('#score').innerHTML=`<div class=scorebar><span class=hint style="margin:0">Scores by</span>${personSeg('pseg',scoreView,false)}<span class="hint tip" style="margin:0 0 0 auto">${ed?'Tab moves across, ↑↓ changes a score':''}</span></div>
+  ${ed?'':`<div class="banner ${rep()?'lock':''}">${rep()?`You're viewing ${esc(pname(who))}'s scores. Read only.`:`You're viewing ${esc(who.name)}'s scores. Read only. Only they can change them.`}</div>`}
+  ${!rep()&&ed&&who.share==='hidden'?'<div class="banner lock">🔒 Your scores are hidden from Teton. Your team still sees them.</div>':''}${!rep()&&ed&&who.share==='anon'?'<div class="banner lock">🕶 Teton sees your scores without your name, and with vendors shown as Vendor 1, 2, 3…</div>':''}`+
+  st.cats.map((c,ci)=>`<div class="cat ${c.open?'open-cat':''}" data-c=${c.id} style="--cc:${ccol(ci)}">
+   <button class=cathd aria-expanded=${!!c.open} aria-controls=b-${c.id}><div><h3>${esc(c.name)}</h3><div class=sub>Weight ${c.w}/10 · <span class=cnt>${c.rows.filter(r=>r.t.trim()).length}</span> criteria</div></div><div class=mini>${miniBars(c,ci,scoreView)}</div><svg class=chev width=16 height=16 viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill=none stroke=currentColor stroke-width=1.8 /></svg></button>
+   <div class="col ${c.open?'open':''}" id=b-${c.id}><div>
+    <div class=tbl style="--v:${V.length}">
+     <div class="trow th"><div></div><div>Criterion</div><div>Weight</div>${V.map(v=>`<div class=vh>${chip(v,1)}${esc(vname(v))}</div>`).join('')}<div></div></div>
+     ${c.rows.map((r,ri)=>rowHtml(c,r,ri)).join('')}
+    </div>
+    ${rep()?'':`<div class=addrow><button class="btn link" data-addr=${c.id}>＋ Add criterion</button><span class=hint style="margin:0">Criteria and weights are shared; scores are each person's own.</span></div>`}
+    <div class=catnotes><label class=fld style="margin:0"><span>Team notes (print with this category)</span><textarea data-notes=${c.id} ${rep()?'disabled':''} placeholder="${anonOn()?'Team notes are hidden from Teton while scores are anonymized.':'What stood out in demos, references, open questions…'}">${anonOn()?'':esc(c.notes)}</textarea></label></div>
+   </div></div></div>`).join('');
+  wireScore();
+}
+function rowHtml(c,r,ri){const V=vlist();const ed=editable();const sv=rep()?'disabled':'';
+  return `<div class=trow data-r=${r.id}><div class=num>${ri+1}</div><div class=ctext><textarea class=crit rows=1 data-t=${r.id} ${sv} placeholder="Describe what you need…" aria-label="Criterion">${esc(r.t)}</textarea></div>
+  <div><span class=lbl>Weight</span>${rep()?`<div class=wro>${r.w}</div>`:`<select class=sel data-w=${r.id} aria-label="Criterion weight">${[1,2,3,4,5].map(w=>`<option ${r.w===w?'selected':''}>${w}</option>`).join('')}</select>`}</div>
+  ${V.map(v=>{const val=r.s[scoreView]?.[v.id];return `<div><span class=lbl>${esc(vname(v))}</span>${ed?selHtml(val??null,`data-s=${r.id} data-vv=${v.id} aria-label="${esc(vname(v))} score"`):roHtml(val??null)}</div>`}).join('')}
+  <div class=del>${rep()?'':`<button class=x data-delr=${r.id} title="Remove criterion" aria-label="Remove criterion">×</button>`}</div></div>`}
+function findRow(rid){for(const c of st.cats){const r=c.rows.find(r=>r.id===rid);if(r)return [c,r]}}
+function refreshCat(c){const ci=st.cats.indexOf(c);const el=document.querySelector(`.cat[data-c="${c.id}"]`);el.querySelector('.mini').innerHTML=miniBars(c,ci,scoreView);el.querySelector('.cnt').textContent=c.rows.filter(r=>r.t.trim()).length;renderProg()}
+function wireScore(){
+  const P=$('#score');
+  P.querySelectorAll('#pseg button').forEach(b=>b.onclick=()=>{scoreView=b.dataset.p;renderScore();renderProg();segAll()});
+  P.querySelectorAll('.cathd').forEach(b=>b.onclick=()=>{const el=b.parentElement;const c=st.cats.find(c=>c.id===el.dataset.c);c.open=!c.open;el.classList.toggle('open-cat',c.open);b.setAttribute('aria-expanded',c.open);el.querySelector('.col').classList.toggle('open',c.open);save()});
+  if(rep())return;
+  P.oninput=e=>{const t=e.target;
+    if(t.dataset.t){const[c,r]=findRow(t.dataset.t);r.t=t.value;refreshCat(c);save()}
+    if(t.dataset.notes){st.cats.find(c=>c.id===t.dataset.notes).notes=t.value;save()}};
+  P.onchange=e=>{const t=e.target;
+    if(t.dataset.s){const[c,r]=findRow(t.dataset.s);const v=t.value===''?null:+t.value;const o=r.s[me().id]||(r.s[me().id]={});if(v==null)delete o[t.dataset.vv];else o[t.dataset.vv]=v;t.classList.toggle('empty',v==null);t.style.backgroundColor=heat(v);refreshCat(c);save()}
+    if(t.dataset.w){const[c,r]=findRow(t.dataset.w);r.w=+t.value;refreshCat(c);save()}};
+  P.onclick=e=>{const t=e.target.closest('button');if(!t)return;
+    if(t.dataset.addr){const c=st.cats.find(c=>c.id===t.dataset.addr);const r={id:id(),t:'',w:3,s:{}};c.rows.push(r);const tb=t.closest('.cat').querySelector('.tbl');tb.insertAdjacentHTML('beforeend',rowHtml(c,r,c.rows.length-1));tb.lastElementChild.querySelector('textarea').focus();save()}
+    if(t.dataset.delr){const[c,r]=findRow(t.dataset.delr);if(Object.keys(r.s).length&&!confirm('Remove this criterion and everyone’s scores on it?'))return;c.rows=c.rows.filter(x=>x!==r);t.closest('.trow').remove();document.querySelectorAll(`.cat[data-c="${c.id}"] .trow:not(.th) .num`).forEach((n,i)=>n.textContent=i+1);refreshCat(c);save()}};
+}
+
+/* ---- results ---- */
+function niceStep(max){const raw=max/5;const p=10**Math.floor(Math.log10(raw));return [1,2,2.5,5,10].map(m=>m*p).find(s=>s>=raw)}
+function chartHtml(T){
+  const V=st.vendors;const comp=V.filter(v=>!v.base).sort((a,b)=>T.per[b.id].pts-T.per[a.id].pts);const base=V.filter(v=>v.base);
+  const lead=comp.find(v=>T.per[v.id].n)&&comp[0];
+  const H=300;const cols=[...comp,...base];
+  let ticks='';[0,.25,.5,.75].forEach(y=>{ticks+=`<div class="gl ${y===0?'z':''}" style="bottom:${y*100}%"></div><div class=yt style="bottom:${y*100}%">${y*100}%</div>`});
+  ticks+=`<div class="gl top" style="top:0"></div><div class=yt style="bottom:100%">100%</div>`;
+  const colHtml=v=>{const p=T.per[v.id];const segs=T.cs.map(k=>k.per[v.id].pts);
+    return `<div class="colm ${v.base?'base':''}"><div class=ghost></div><div class=stk style="height:${p.pct*100}%">${segs.map((s,i)=>`<div class=sg data-ci=${i} data-v="${esc(vname(v))}" data-pts="${s}" data-max="${T.cs[i].max}" style="height:${p.pts?s/p.pts*100:0}%;background:${ccol(i)}">${s/T.max*H>=18?Math.round(s):''}</div>`).join('')}</div>
+      <div class=tot>${v===lead?'<span class=badge>Highest</span>':''}<b>${p.n?pct(p.pct):'–'}</b><small>${fmt(p.pts)} pts</small></div></div>`};
+  return `<div class=chart id=chart><div class=chd><div><p class=eyebrow>How the vendors compare</p></div>
+    <div class="seg noprint" id=cmode role=tablist aria-label="Chart style"><span class=pill></span><button data-m=bars class="${cmode==='bars'?'on':''}"><svg width=14 height=14 viewBox="0 0 14 14"><rect x=1 y=6 width=3 height=7 rx=1 fill=currentColor /><rect x=5.5 y=2 width=3 height=11 rx=1 fill=currentColor /><rect x=10 y=4 width=3 height=9 rx=1 fill=currentColor /></svg>Bars</button><button data-m=dots class="${cmode==='dots'?'on':''}"><svg width=14 height=14 viewBox="0 0 14 14"><path d="M1 4h12M1 10h12" stroke=currentColor stroke-width=1.2 opacity=.5 /><circle cx=4 cy=4 r=2.4 fill=currentColor /><circle cx=10 cy=4 r=2.2 fill=none stroke=currentColor stroke-width=1.3 /><circle cx=8 cy=10 r=2.4 fill=currentColor /><circle cx=3 cy=10 r=2.2 fill=none stroke=currentColor stroke-width=1.3 /></svg>Dots</button></div></div>
+   <div class=cv data-m=bars ${cmode==='bars'?'':'hidden'}><p class=cvsub>Each column is a share of the most possible points (dashed line · ${fmt(T.max)} pts), split by category. Tap a category to compare it on its own.</p>
+   <div class=plot>${ticks}<div class=cols>${comp.map(colHtml).join('')}${base.length?'<div class=sepv></div>'+base.map(colHtml).join(''):''}</div></div>
+   <div class=xl>${comp.map(v=>`<div>${chip(v,1)}${esc(vname(v))}</div>`).join('')}${base.length?'<div class=sepv></div>'+base.map(v=>`<div>${chip(v,1)}${esc(vname(v))}<small>today</small></div>`).join(''):''}</div>
+   <div class=clg>${st.cats.map((c,i)=>`<button data-ci=${i} aria-pressed=false><i style="background:${ccol(i)}"></i>${esc(c.name)} <span style="opacity:.7">· ${c.w}/10</span></button>`).join('')}</div>
+   <div class=ctip id=ctip></div></div>
+   <div class="cv cvdots" data-m=dots ${cmode==='dots'?'':'hidden'}>${dotsHtml(T)}</div></div>`;
+}
+function wireChart(){
+  const ch=$('#chart');if(!ch)return;const tip=$('#ctip');let focus=null;
+  ch.querySelectorAll('.clg button').forEach(b=>b.onclick=()=>{const ci=b.dataset.ci;focus=focus===ci?null:ci;ch.classList.toggle('focus',focus!=null);
+    ch.querySelectorAll('.clg button').forEach(x=>{x.classList.toggle('on',x.dataset.ci===focus);x.setAttribute('aria-pressed',x.dataset.ci===focus)});
+    ch.querySelectorAll('.sg').forEach(s=>s.classList.toggle('on',s.dataset.ci===focus))});
+  ch.querySelectorAll('.sg').forEach(s=>{s.onmousemove=e=>{const r=ch.getBoundingClientRect();const c=st.cats[s.dataset.ci];const pts=+s.dataset.pts,mx=+s.dataset.max;
+    tip.innerHTML=`<b>${esc(s.dataset.v)}</b> · ${esc(c.name)}<br>${fmt(pts)} of ${fmt(mx)} pts <small>(${mx?pct(pts/mx):'–'} of this category)</small>`;
+    tip.style.left=Math.min(e.clientX-r.left+12,r.width-tip.offsetWidth-8)+'px';tip.style.top=(e.clientY-r.top-tip.offsetHeight-10)+'px';tip.classList.add('show')};
+    s.onmouseleave=()=>tip.classList.remove('show')});
+}
+
+function lanes(items,gap){const s=[...items].sort((a,b)=>a.x-b.x||(a.top?1:0)-(b.top?1:0));const last=[];
+  s.forEach(it=>{let l=0;while(last[l]!=null&&it.x-last[l]<gap)l++;it.lane=l;last[l]=it.x});return {items:s.sort((a,b)=>(a.top?1:0)-(b.top?1:0)),n:Math.max(1,last.length)}}
+const laneY=l=>l===0?0:(l%2?-1:1)*Math.ceil(l/2);
+function strip(items,o){const L=lanes(items,o.gap);const extra=Math.ceil((L.n-1)/2);const h=o.h+extra*2*o.step;
+  return `<div class="${o.cls}" style="height:${h}px">${(o.ticks||[]).map(x=>`<span class=tick style="left:${x*100}%"></span>`).join('')}${L.items.map(it=>`<span class="${it.cls}" style="left:${it.x*100}%;top:calc(50% + ${laneY(it.lane)*o.step}px);${it.style||''}" title="${esc(it.title||'')}">${it.html}</span>`).join('')}</div>`}
+function dotsHtml(T){
+  const V=st.vendors;const comp=V.filter(v=>!v.base).sort((a,b)=>T.per[b.id].pts-T.per[a.id].pts);const cols=[...comp,...V.filter(v=>v.base)];
+  const rows=[{ov:true,name:'Overall',sub:'All categories, weighted',get:v=>({pct:T.per[v.id].pct,n:T.per[v.id].n})},...st.cats.map((c,i)=>({ci:i,name:c.name,sub:`Weight ${c.w}/10`,get:v=>T.cs[i].per[v.id]}))];
+  const leadOf=r=>{let best=-1,who=null;comp.forEach(v=>{const p=r.get(v);if(p.n&&p.pct>best){best=p.pct;who=v}});return who};
+  const tk=[0,.25,.5,.75,1];
+  return `<p class=cvsub>Each dot is a vendor's share of the most possible points. <b style="color:var(--ink)">Filled</b> = frontrunner in that row.</p>
+   <div class=dp><div class=ahd></div><div class=axis>${tk.map(x=>`<span style="left:${x*100}%">${x*100}%</span>`).join('')}</div><div class=ahd>Frontrunner</div>
+   ${rows.map((r,ri)=>{const lead=leadOf(r);const lp=lead&&r.get(lead);
+     const items=cols.filter(v=>r.get(v).n).map(v=>{const p=r.get(v);return {x:p.pct,top:v===lead,cls:`dot ${v===lead?'lead':''} ${v.base?'base':''}`,style:`--vc:${vcol(v)}`,title:`${vname(v)} ${pct(p.pct)}`,html:esc(vab(v))}});
+     return `${ri===1?'<div class=sep></div>':''}<div class="rl ${r.ov?'ov':''}">${r.ov?'':`<i style="background:${ccol(r.ci)}"></i>`}<span>${esc(r.name)}<small>${r.sub}</small></span></div>
+       <div class=${r.ov?'ov':''}>${strip(items,{cls:'trk',h:r.ov?44:34,step:r.ov?30:25,gap:r.ov?.095:.085,ticks:tk})}</div>
+       <div class="win ${r.ov?'ov':''}">${lead?`${chip(lead,1)}<span><b style="color:${vcol(lead)}">${esc(vname(lead))}</b><small>${pct(lp.pct)}</small></span>`:'<small>Not scored</small>'}</div>`}).join('')}</div>
+   <div class=dkey>${cols.map(v=>`<span><span class="dot ${v.base?'base':''}" style="--vc:${vcol(v)}">${esc(vab(v))}</span>${esc(vname(v))}</span>`).join('')}<span class=k2><span class="dot lead" style="--vc:#1B2430;position:static;margin:0"></span>frontrunner <span class=dot style="--vc:#1B2430;position:static;margin:0 0 0 6px"></span>others</span></div>`;
+}
+function insightsHtml(T,view,diffs,dis,inc){
+  const V=st.vendors;const comp=V.filter(v=>!v.base);
+  const wonBy=T.cs.map(k=>{const sc=comp.filter(v=>k.per[v.id].n);const best=Math.max(0,...sc.map(v=>k.per[v.id].pct));return best>0?sc.filter(v=>k.per[v.id].pct===best):[]});
+  const tally=comp.map(v=>({v,n:wonBy.filter(w=>w.includes(v)).length})).sort((a,b)=>b.n-a.n||T.per[b.v.id].pts-T.per[a.v.id].pts);
+  const cut=(s,n)=>s.length>n?s.slice(0,s.lastIndexOf(' ',n-1)>n*.6?s.lastIndexOf(' ',n-1):n-1)+'…':s;
+  const sc=x=>Number.isInteger(x)?x:x.toFixed(1);const t05=[0,.2,.4,.6,.8,1];
+  const axis=`<div class="irow ihd"><div></div><div class=sax>${[0,1,2,3,4,5].map(i=>`<span style="left:${i*20}%">${i}</span>`).join('')}</div></div>`;
+  const wins=`<div class=card><div class=hd><h4>Category wins<small>Who led each of the ${st.cats.length} categories</small></h4>
+    <div class=wins style="--n:${st.cats.length}"><span></span>${st.cats.map((c,i)=>`<span class=chn title="${esc(c.name)}"><small>${esc(c.name)}</small><span class=ch style="background:${ccol(i)}"></span></span>`).join('')}<span></span>
+    ${tally.map(({v,n})=>`<span class=wv>${chip(v,1)}<span>${esc(vname(v))}</span></span>${st.cats.map((c,i)=>`<span class="sl ${wonBy[i].includes(v)?'w':''}" style="--vc:${vcol(v)}" title="${esc(c.name)}: ${T.cs[i].per[v.id].n?pct(T.cs[i].per[v.id].pct):'not scored'}"></span>`).join('')}<b class="${n?'':'z'}">${n}</b>`).join('')}</div></div></div>`;
+  const splits=`<div class=card><div class=hd><h4>Biggest splits between vendors<small>Criteria where vendors scored furthest apart (0–5)</small></h4>
+    ${diffs.length?axis+diffs.slice(0,4).map(d=>{const top=Math.max(...d.vals.map(x=>x[1]));return `<div class=irow><div class=ilab><i style="background:${ccol(st.cats.indexOf(d.c))}"></i><span class=t title="${esc(d.r.t)}">${esc(cut(d.r.t,110))}</span></div>
+      ${strip(d.vals.map(([v,s])=>({x:s/5,top:s===top,cls:`dot ${s===top?'lead':''}`,style:`--vc:${vcol(v)}`,title:`${vname(v)} ${sc(s)}`,html:esc(vab(v))})),{cls:'strip',h:30,step:23,gap:.09,ticks:t05})}</div>`}).join(''):'<p class=empty-ins>Score at least two vendors to see this.</p>'}</div></div>`;
+  const team=view==='all'&&inc.length>1?`<div class=card><div class=hd><h4>Where your team disagrees<small>Same vendor and criterion, scores 2+ points apart</small></h4>
+    ${dis.length?axis+dis.filter((d,i,a)=>a.findIndex(x=>x.r===d.r)===i).slice(0,4).map(d=>`<div class=irow><div class=ilab>${chip(d.v,1)}<span class=t title="${esc(d.r.t)}">${esc(cut(d.r.t,104))}</span></div>
+      ${strip(d.vals.map(([p,s])=>({x:s/5,cls:'pdot',style:`background:${pcol(p)}`,title:`${pname(p)} ${s}`,html:esc(pinit(p))})),{cls:'strip',h:30,step:23,gap:.09,ticks:t05})}</div>`).join(''):'<p class=empty-ins>Everyone is within a point of each other.</p>'}</div></div>`:'';
+  return `<div class=ins>${wins}${splits}${team}</div>`;
+}
+function detailsTable(T){
+  const V=st.vendors;const tint=i=>`color-mix(in srgb,${ccol(i)} 10%,white)`;
+  return `<div class=sdwrap><table class=sd>
+   <thead><tr><th rowspan=3>Score details</th>${st.cats.map((c,i)=>`<th colspan=2 class=cn style="background:${ccol(i)}">${esc(c.name)}</th>`).join('')}<th rowspan=3 style="background:var(--soft)">Total<br>score</th><th rowspan=3 style="background:var(--soft)">Criteria<br>fulfillment</th></tr>
+   <tr>${st.cats.map((c,i)=>`<th colspan=2 class=cw style="background:${tint(i)}">Weight <b>${c.w}</b>/10<br>Max <b>${fmt(T.cs[i].max)}</b></th>`).join('')}</tr>
+   <tr class=sub>${st.cats.map((c,i)=>`<th style="background:${tint(i)}">Points</th><th style="background:${tint(i)}">%</th>`).join('')}</tr></thead>
+   <tbody><tr class=mx><td>Most possible</td>${T.cs.map((k,i)=>`<td>${fmt(k.max)}</td><td>100%</td>`).join('')}<td class=tt>${fmt(T.max)}</td><td></td></tr>
+   ${V.map(v=>`<tr><td>${esc(vname(v))}${v.base?' <span class=tag>today</span>':''}</td>${T.cs.map((k,i)=>{const p=k.per[v.id];return `<td class=p style="background:${tint(i)}">${p.n?fmt(p.pts):'–'}</td><td class=f style="background:${tint(i)}">${p.n?pct(p.pct):''}</td>`}).join('')}<td class=tt>${fmt(T.per[v.id].pts)}</td><td class=fl><div class=bar3><i style="width:${T.per[v.id].pct*100}%"></i><b>${pct(T.per[v.id].pct)}</b></div></td></tr>`).join('')}</tbody></table></div>`;
+}
+function renderResults(){
+  const V=vlist();const view=resView;const T=totals(view);
+  const inc=st.people.filter(visible);const hidden=st.people.filter(p=>!visible(p));
+  const comp=V.filter(v=>!v.base).map(v=>({v,...T.per[v.id]})).sort((a,b)=>b.pts-a.pts);
+  const base=V.find(v=>v.base);const any=V.some(v=>T.per[v.id].n);
+  const nAnon=rep()?inc.filter(isAnon).length:0;
+  const whose=view==='all'?`Combined scores from ${inc.length} ${inc.length===1?'person':'people'}`+(nAnon||hidden.length?` (${[nAnon?nAnon+' anonymized':'',hidden.length?hidden.length+' kept private from Teton':''].filter(Boolean).join(', ')})`:''):`${esc(pname(st.people.find(p=>p.id===view)))}'s scores`;
+  let head='No scores yet. Enter scores on the <b>Score</b> tab.';
+  if(any&&comp[0]){const [a,b]=comp;head=`<b>${esc(vname(a.v))}</b> scores highest at <b>${pct(a.pct)}</b> of the possible score`+(b?`, ${Math.round((a.pct-b.pct)*100)} points ahead of ${esc(vname(b.v))} (${pct(b.pct)})`:'')+'.'+(base?` Your current state scores ${pct(T.per[base.id].pct)}.`:'')}
+  const leads=T.cs.map((k,ci)=>{const best=Math.max(...V.filter(v=>!v.base).map(v=>k.per[v.id].pct));return {ci,best,who:V.filter(v=>!v.base&&best>0&&k.per[v.id].pct===best)}});
+  const diffs=[];st.cats.forEach(c=>c.rows.forEach(r=>{if(!r.t.trim())return;const vals=V.filter(v=>!v.base).map(v=>[v,cell(r,v.id,view)]).filter(x=>x[1]!=null);if(vals.length<2)return;const n=vals.map(x=>x[1]);diffs.push({c,r,vals,spread:(Math.max(...n)-Math.min(...n))*r.w*c.w})}));diffs.sort((a,b)=>b.spread-a.spread);
+  const dis=[];if(view==='all'&&inc.length>1)st.cats.forEach(c=>c.rows.forEach(r=>{if(!r.t.trim())return;V.filter(v=>!v.base).forEach(v=>{const vals=inc.map(p=>[p,r.s[p.id]?.[v.id]]).filter(x=>x[1]!=null);if(vals.length<2)return;const n=vals.map(x=>x[1]);const sp=Math.max(...n)-Math.min(...n);if(sp>=2)dis.push({r,v,vals,sp:sp*r.w*c.w})})}));dis.sort((a,b)=>b.sp-a.sp);
+  const short=t=>esc(t.length>80?t.slice(0,78)+'…':t);const sc=x=>Number.isInteger(x)?x:x.toFixed(1);
+  $('#results').innerHTML=`
+   <div class="exhd"><div><p class=eyebrow>Executive summary</p><h3>${esc(st.title||'Vendor decision matrix')}</h3><p>${esc(st.org)} · ${whose} · ${new Date().toLocaleDateString(undefined,{month:'long',day:'numeric',year:'numeric'})}</p></div></div>
+   <div class="scorebar noprint"><span class=hint style="margin:0">Show</span>${personSeg('rseg',view,true)}</div>
+   ${rep()&&anonOn()?'<div class="banner lock noprint">🕶 Someone on this team chose to anonymize. Evaluators and vendors are shown without names.</div>':''}
+   <div class=headline>${head}</div>
+   ${chartHtml(T)}
+   ${insightsHtml(T,view,diffs,dis,inc)}
+   <div class="chart printonly prdots"><p class=eyebrow>Criteria fulfillment by category</p>${dotsHtml(T)}</div>
+   <p class=method>How the score works: each criterion is weighted 1–5 and scored 0–5${view==='all'?' (the combined view averages everyone who scored it)':''}. A category's points = Σ(criterion weight × score) × category weight ÷ 10. Criteria fulfillment = a vendor's points out of the most possible. Empty scores count as 0.</p>
+   <p class="eyebrow noprint" style="margin-top:18px">Category details</p>
+   ${st.cats.map((c,ci)=>{const k=T.cs[ci];const o=c.ropen;return `<div class="dsec ${o?'open-cat':''}" data-d=${c.id} style="--cc:${ccol(ci)}">
+     <button class=cathd aria-expanded=${!!o}><div><h3>${ci+1}. ${esc(c.name)}</h3><div class=sub>Weight ${c.w}/10 · ${k.rows} criteria · up to ${fmt(k.max)} points · ${whose}</div></div><div class=mini>${miniBars(c,ci,view)}</div><svg class=chev width=16 height=16 viewBox="0 0 16 16"><path d="M3 6l5 5 5-5" fill=none stroke=currentColor stroke-width=1.8 /></svg></button>
+     <div class="col ${o?'open':''}"><div>
+      <div class=cbars>${V.map(v=>`<div><span style="display:flex;gap:6px;align-items:center">${chip(v,1)}${esc(vname(v))}</span><div class=hbar><i style="width:${k.per[v.id].pct*100}%;background:${ccol(ci)};opacity:${v.base?.4:1}"></i></div><b>${k.per[v.id].n?pct(k.per[v.id].pct):'–'}</b></div>`).join('')}</div>
+      <div class=dtwrap><table class=dt><thead><tr><th></th><th>Criterion</th><th>Weight</th>${V.map(v=>`<th>${esc(vname(v))}</th>`).join('')}</tr></thead>
+       <tbody>${c.rows.filter(r=>r.t.trim()).map((r,ri)=>`<tr><td class=n>${ri+1}</td><td>${esc(r.t)}</td><td class=w>${r.w}</td>${V.map(v=>{const s=cell(r,v.id,view);return `<td class=s style="background:${heat(s==null?null:Math.round(s))}">${s==null?'–':sc(s)}</td>`}).join('')}</tr>`).join('')}</tbody>
+       <tfoot><tr><td></td><td>Category points (of ${fmt(k.max)})</td><td></td>${V.map(v=>`<td class=s>${fmt(k.per[v.id].pts)}</td>`).join('')}</tr></tfoot></table></div>
+      ${c.notes&&!anonOn()?`<div class=cnote><b style="color:var(--ink)">Team notes:</b> ${esc(c.notes)}</div>`:''}
+     </div></div></div>`}).join('')}`;
+  const R=$('#results');
+  wireChart();
+  R.querySelectorAll('#cmode button').forEach(b=>b.onclick=()=>{cmode=b.dataset.m;R.querySelectorAll('#cmode button').forEach(x=>x.classList.toggle('on',x===b));movePill($('#cmode'));
+    R.querySelectorAll('.cv').forEach(p=>{const on=p.dataset.m===cmode;p.hidden=!on;if(on){p.classList.remove('panein');void p.offsetWidth;p.classList.add('panein')}})});
+  R.querySelectorAll('#rseg button').forEach(b=>b.onclick=()=>{resView=b.dataset.p;renderResults();segAll()});
+  R.querySelectorAll('.dsec .cathd').forEach(b=>b.onclick=()=>{const el=b.parentElement;const c=st.cats.find(c=>c.id===el.dataset.d);c.ropen=!c.ropen;el.classList.toggle('open-cat',c.ropen);b.setAttribute('aria-expanded',c.ropen);el.querySelector('.col').classList.toggle('open',c.ropen)});
+  segAll();
+}
+addEventListener('beforeprint',()=>{renderResults();$('#results').hidden=false});
+addEventListener('afterprint',()=>{if(tab!=='results')$('#results').hidden=true});
+document.querySelector('#viewas button[data-m=prospect]').classList.add('on');
+renderHead();renderProg();setTab('score');renderResults();
+</script></body></html>
