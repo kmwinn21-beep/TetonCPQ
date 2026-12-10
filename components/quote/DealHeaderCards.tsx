@@ -459,9 +459,30 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
 }
 
 /** The thin stage row: the five steps, the current one's status, and the next step. */
-export function StageRow({ st, onApprove, openAgreement, details }: { st: StageData | null; onApprove: () => void; openAgreement: () => void; details: React.ReactNode }) {
-  const [open, setOpen] = useState(false);
-  if (!st) return <div className="h-[46px] animate-pulse rounded-2xl border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
+/** What to do next at this stage, with the button that does it (shared by the stage pill). */
+function stageNext(st: StageData, onApprove: () => void, openAgreement: () => void): { text: string; button?: { label: string; on: () => void } } | null {
+  const v = st.view;
+  const cur = v.stages[v.current];
+  const sc = st.detail.scoping;
+  const ag = st.detail.agreement;
+  if (v.won) return { text: 'Deal won' };
+  if (cur?.id === 'quote') return { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
+  if (cur?.id === 'scoping') {
+    const verb = sc.approval?.stale ? 're-approve the scope' : 'approve the scope';
+    if (sc.plans === 0 && !sc.approval) return { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
+    return st.caps.approveScope ? { text: verb, button: { label: sc.approval?.stale ? 'Re-approve scope' : 'Approve scope', on: onApprove } } : { text: `${verb} (Deal Desk)` };
+  }
+  if (cur?.id === 'proposal') return st.detail.proposal.sentAt ? { text: 'wait for the agreement request', button: { label: 'Agreement', on: openAgreement } } : { text: 'share the proposal', button: { label: 'Share…', on: openShare } };
+  if (cur?.id === 'agreement') return ag.turn === 'prospect' ? { text: 'with the prospect', button: { label: 'Agreement', on: openAgreement } } : { text: 'review the agreement', button: { label: 'Open agreement', on: openAgreement } };
+  return null;
+}
+
+/**
+ * The deal's stage as a compact pill (dots, stage, how long) with the next step beside it.
+ * The pill opens the stage details, which the page shows under the header (open / onToggle).
+ */
+export function StagePill({ st, open, onToggle, onApprove, openAgreement }: { st: StageData | null; open: boolean; onToggle: () => void; onApprove: () => void; openAgreement: () => void }) {
+  if (!st) return <div className="h-[30px] w-[260px] max-w-full animate-pulse rounded-full border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
   const v = st.view;
   const cur = v.stages[v.current];
   const sc = st.detail.scoping;
@@ -471,59 +492,48 @@ export function StageRow({ st, onApprove, openAgreement, details }: { st: StageD
     cur?.id === 'scoping'
       ? sc.approval ? (sc.approval.stale ? 'Re-approve scope' : 'Scope approved') : sc.plans > 0 ? 'Scoping' : null
       : cur?.id === 'agreement' && ag.turn ? TURN_LABEL[ag.turn] : null;
-  let next: { text: string; button?: { label: string; on: () => void } } | null = null;
-  if (v.won) next = { text: 'Deal won' };
-  else if (cur?.id === 'quote') next = { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
-  else if (cur?.id === 'scoping') {
-    const verb = sc.approval?.stale ? 're-approve the scope' : 'approve the scope';
-    if (sc.plans === 0 && !sc.approval) next = { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
-    else
-    next = st.caps.approveScope ? { text: verb, button: { label: sc.approval?.stale ? 'Re-approve scope' : 'Approve scope', on: onApprove } } : { text: `${verb} (Deal Desk)` };
-  } else if (cur?.id === 'proposal') next = st.detail.proposal.sentAt ? { text: 'wait for the agreement request', button: { label: 'Agreement', on: openAgreement } } : { text: 'share the proposal', button: { label: 'Share…', on: openShare } };
-  else if (cur?.id === 'agreement') next = ag.turn === 'prospect' ? { text: 'with the prospect', button: { label: 'Agreement', on: openAgreement } } : { text: 'review the agreement', button: { label: 'Open agreement', on: openAgreement } };
+  const next = stageNext(st, onApprove, openAgreement);
   return (
-    <div className="rounded-2xl border border-[#ECE8DF] bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3.5 py-2">
-        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex flex-none items-center gap-1.5 text-[10.5px] font-bold uppercase tracking-[1.2px] text-[#8A919C] hover:text-teton-ink" title={open ? 'Hide the stage details' : 'Stage details'}>
-          <span className={`inline-block transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">▸</span>
-          Stage
-        </button>
-        <ol className="flex min-w-0 flex-1 items-center" aria-label="Deal stage">
+    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
+      <button
+        type="button"
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls="deal-stage-details"
+        title={open ? 'Hide the stage details' : 'Stage details'}
+        className="flex max-w-full min-w-0 items-center gap-2 rounded-full border border-[#ECE8DF] bg-white py-1 pl-2.5 pr-2.5 hover:border-[#D5D1C7] max-sm:min-h-[36px]"
+      >
+        <ol className="flex flex-none items-center gap-[3px]" aria-label={`Stage ${v.current + 1} of ${v.stages.length}`}>
           {v.stages.map((s, i) => {
             const done = s.state === 'done' || (v.won && i <= v.current);
             const now = s.state === 'now' && !v.won;
             return (
-              <li key={s.id} className={`flex items-center ${i < v.stages.length - 1 ? 'min-w-0 flex-auto' : 'flex-none'}`}>
-                <span className={`flex flex-none items-center gap-1.5 whitespace-nowrap text-[12px] font-semibold ${done ? 'text-[#2f5d43]' : now ? 'text-teton-ink' : 'text-[#8A919C]'}`} aria-current={now ? 'step' : undefined}>
-                  <span className={`grid h-[18px] w-[18px] place-items-center rounded-full border-2 text-[9px] font-extrabold ${done ? 'border-[#2f9e62] bg-[#2f9e62] text-white' : now ? 'border-teton-ink bg-teton-ink text-white' : s.state === 'skipped' ? 'border-dashed border-[#D5D1C7] bg-white text-[#8A919C]' : 'border-[#D5D1C7] bg-white text-[#8A919C]'}`}>
-                    {done ? '✓' : i + 1}
-                  </span>
-                  <span className={now ? '' : 'max-md:hidden'}>{s.label}</span>
-                  {now && sub && <span className={`${pill} bg-[#E9F0FC] text-[#2F78C8] max-md:hidden`}>{sub}</span>}
-                  {now && days != null && <span className="text-[11px] font-medium text-[#8A919C] max-lg:hidden">{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
-                  {done && s.at && <span className="text-[11px] font-medium text-[#8A919C] max-xl:hidden">{shortDate(s.at)}</span>}
-                </span>
-                {i < v.stages.length - 1 && <span className={`mx-2 h-[3px] min-w-[14px] flex-1 rounded-full ${done ? 'bg-[#2f9e62]' : now ? 'bg-[linear-gradient(90deg,#14191F_50%,#ECE8DF_50%)]' : 'bg-[#ECE8DF]'}`} aria-hidden="true" />}
-              </li>
+              <li
+                key={s.id}
+                title={s.label}
+                aria-current={now ? 'step' : undefined}
+                className={`h-[7px] rounded-full ${now ? 'w-[18px] bg-teton-ink' : 'w-[7px]'} ${done ? 'bg-[#2f9e62]' : now ? '' : s.state === 'skipped' ? 'border border-dashed border-[#C9C4B8]' : 'bg-[#DCD8CF]'}`}
+              />
             );
           })}
         </ol>
-        {next && (
-          <div className="flex flex-none items-center gap-2.5 border-[#F1EEE7] text-[12.5px] max-md:basis-full max-md:justify-between max-md:border-t max-md:pt-2 md:border-l md:pl-4">
-            <span className="text-[#7A4B00]">
-              {v.won ? <b className="text-[#23774A]">🎉 Deal won</b> : <>{next.button ? '⚠ ' : ''}<b className="text-teton-ink">Next:</b> {next.text}</>}
-            </span>
-            {next.button && (
-              <button type="button" onClick={next.button.on} className="rounded-lg bg-teton-ink px-3 py-1.5 text-[12px] font-semibold text-white">
-                {next.button.label}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
-      <Collapse open={open}>
-        <div className="border-t border-[#F1EEE7] px-3 pb-3 pt-1">{details}</div>
-      </Collapse>
+        <span className="truncate font-semibold text-teton-ink">{v.won ? 'Won' : cur?.label}</span>
+        {!v.won && sub && <span className={`${pill} bg-[#E9F0FC] text-[#2F78C8]`}>{sub}</span>}
+        {!v.won && days != null && <span className="whitespace-nowrap text-[#8A919C]">{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
+        <span className={`text-[10px] text-[#8A919C] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+      </button>
+      {next && (
+        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
+          <span className="text-[#7A4B00]">
+            {v.won ? <b className="text-[#23774A]">🎉 Deal won</b> : <>{next.button ? '⚠ ' : ''}<b>Next:</b> {next.text}</>}
+          </span>
+          {next.button && (
+            <button type="button" onClick={next.button.on} className="whitespace-nowrap font-semibold text-[#2F78C8] hover:underline max-sm:py-1.5">
+              {next.button.label} →
+            </button>
+          )}
+        </span>
+      )}
     </div>
   );
 }

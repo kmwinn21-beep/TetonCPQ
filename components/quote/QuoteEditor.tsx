@@ -53,7 +53,7 @@ import { ArchivedBanner } from './ArchivedBanner';
 import { AgreementAlert, useDealAgreement } from './AgreementAlert';
 import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
 import { DealStages, useDealStage } from './DealStages';
-import { DealHeaderCards, StageRow } from './DealHeaderCards';
+import { DealHeaderCards, StagePill } from './DealHeaderCards';
 import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
@@ -483,6 +483,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
   );
   // The stepper folds away once the header sticks (scrolled down), so the sticky bar stays short.
   const stuckRef = useRef<HTMLDivElement>(null);
+  const [stageOpen, setStageOpen] = useState(false);
   const [stuck, setStuck] = useState(false);
   useEffect(() => {
     const el = stuckRef.current;
@@ -586,10 +587,14 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               readOnly={!access.inputs}
               {...register('customerName', { required: 'Customer name is required' })}
             />
-            <p className="text-sm text-teton-ui-gray mt-1 sm:col-span-2">
+            <p className="text-sm text-teton-ui-gray mt-1 sm:col-start-1 sm:row-start-3">
               {access.archived && <span className="mr-2 inline-flex h-5 items-center rounded-[5px] bg-[#ECEAE6] px-1.5 text-[10.5px] font-bold tracking-wide text-[#5A6270] align-[1px]">ARCHIVED</span>}
               Draft v{draftNo} · <span className={saveState === 'error' || saveState === 'conflict' ? 'bg-teton-red/30 rounded px-1 text-teton-ink' : ''}>{statusText[saveState]}</span>
             </p>
+            {/* The deal's stage, starting under Deal Room (w-0 min-w-full: it never widens the buttons' column). */}
+            <div className="mt-2 sm:mt-1 sm:col-start-2 sm:row-start-3 sm:w-0 sm:min-w-full">
+              <StagePill st={stage.data} open={stageOpen} onToggle={() => setStageOpen((o) => !o)} onApprove={() => setApproveOpen(true)} openAgreement={openAgreement} />
+            </div>
             {saveState === 'conflict' && (
               <div role="alert" className="sm:col-span-2 mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-teton-red/30 px-3 py-2 text-sm">
                 <span>This deal was changed in another tab or by someone else since you opened it. Edits made here since then weren’t saved yet, so nothing was overwritten. Keep your changes here (they replace the other version), or reload to see the other version (your unsaved changes here are lost).</span>
@@ -617,14 +622,19 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
           )}
         </header>
-        {/* The stage row, then the header cards (deal details, products, scope), then the unsaved changes. */}
+        {/* The stage details, opened from the stage pill in the header. */}
+        <Collapse open={stageOpen} id="deal-stage-details">
+          <div className="mb-3 rounded-2xl border border-[#ECE8DF] bg-white px-3 pb-3 pt-1">
+            <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
+          </div>
+        </Collapse>
+
+        {/* The input tabs: one row, pinned under the header while a long tab scrolls. */}
+        <div className="sticky top-[calc(var(--hdr-h,0px)-1rem)] lg:top-[calc(var(--hdr-h,0px)-1.5rem)] z-20 -mx-1 px-1 pt-1.5 pb-3 bg-teton-almost-white/95 backdrop-blur-sm">
+          <DealTabs tab={tab} onTab={setTab} />
+        </div>
+        {/* The header cards (deal details, products, scope), then the unsaved changes. */}
         <div className="mb-4 space-y-3">
-          <StageRow
-            st={stage.data}
-            onApprove={() => setApproveOpen(true)}
-            openAgreement={openAgreement}
-            details={<DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />}
-          />
           <DealHeaderCards
             quoteId={initial.quoteId}
             name={values.customerName ?? ''}
@@ -677,10 +687,6 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
         <SigningAlert sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} onOpen={openAgreement} />
         <FinalPdfsBanner sg={signing} quoteId={initial.quoteId} dealName={values.customerName ?? ''} place="deal" onChanged={() => setAgreementRefresh((n) => n + 1)} />
 
-        {/* The input tabs: one row, pinned under the header while a long tab scrolls. */}
-        <div className="sticky top-[calc(var(--hdr-h,0px)-1rem)] lg:top-[calc(var(--hdr-h,0px)-1.5rem)] z-20 -mx-1 px-1 pt-1.5 pb-3 bg-teton-almost-white/95 backdrop-blur-sm">
-          <DealTabs tab={tab} onTab={setTab} />
-        </div>
 
         {/* The chosen tab's inputs and the right panel share the room 1.75 : 1. */}
         <div id="deal-inputs" className="grid gap-6 grid-cols-1 xl:grid-cols-[minmax(0,1.75fr)_minmax(300px,1fr)]">
