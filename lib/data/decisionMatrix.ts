@@ -1,14 +1,14 @@
 /**
  * The deal room's vendor decision matrix, server side. The prospect's team shares one setup (vendors, categories,
- * criteria, weights, notes); each person's scores are their own, with their choice of what Teton sees of them (full,
- * anonymized or hidden; private until they choose otherwise). Teton only ever gets `repView`: hidden people's scores never leave the server, and once anyone
+ * criteria, weights, notes); each person's scores are their own, with their choice of what Teton sees of them
+ * (anonymized or hidden; private until they choose otherwise). Teton only ever gets `repView`: hidden people's scores never leave the server, and once anyone
  * anonymizes, the vendor names don't either.
  */
 import type { Client } from '@libsql/client';
 import { listResources, dealOfQuote } from './dealRooms';
 import { normalizePeople, type PublicLink } from './shareLinks';
 import type { Resource } from '@/lib/resources/model';
-import { PCOL, blankSetup, isShare, progress, repView, sanitizeScores, sanitizeSetup, startingSetup, type MxPerson, type MxScores, type MxSetup, type MxShare, type MxState } from '@/lib/matrix/model';
+import { PCOL, blankSetup, toShare, progress, repView, sanitizeScores, sanitizeSetup, startingSetup, type MxPerson, type MxScores, type MxSetup, type MxShare, type MxState } from '@/lib/matrix/model';
 
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
 const parse = (v: unknown): unknown => {
@@ -80,7 +80,7 @@ export async function peopleFor(db: Client, dealId: number, setup: MxSetup): Pro
       name,
       role: titles.get(email)?.title ?? roles.get(email) ?? null,
       c: PCOL[i % PCOL.length],
-      share: s && isShare(s.share) ? (s.share as MxShare) : DEFAULT_SHARE,
+      share: (s && toShare(s.share)) || DEFAULT_SHARE,
       scores: s ? sanitizeScores(parse(s.scores), setup) : {},
     };
   });
@@ -141,7 +141,7 @@ export async function saveMine(db: Client, l: PublicLink, who: { email: string; 
   const cur = (await db.execute({ sql: 'SELECT scores, share, done_at FROM decision_matrix_scores WHERE deal_id = ? AND email = ?', args: [l.dealId, email] })).rows[0];
   const setup = await setupFor(db, l.dealId);
   const scores = input.scores !== undefined ? sanitizeScores(input.scores, setup) : cur ? sanitizeScores(parse(cur.scores), setup) : {};
-  const share: MxShare = isShare(input.share) ? input.share : cur && isShare(cur.share) ? (cur.share as MxShare) : DEFAULT_SHARE;
+  const share: MxShare = toShare(input.share) ?? (cur && toShare(cur.share)) ?? DEFAULT_SHARE;
   const r = await db.execute({
     sql: `INSERT INTO decision_matrix_scores (deal_id, email, scores, share) VALUES (?, ?, ?, ?)
           ON CONFLICT(deal_id, email) DO UPDATE SET scores = excluded.scores, share = excluded.share, updated_at = datetime('now') RETURNING id`,
@@ -158,7 +158,7 @@ export async function saveMine(db: Client, l: PublicLink, who: { email: string; 
 }
 
 /**
- * How the "finished scoring" notification names someone, as of now: their name if they share full scores,
+ * How the "finished scoring" notification names someone, as of now:
  * "Evaluator N" (no email) if anonymized, null (no notification) if private.
  */
 export async function matrixDoneLabel(db: Client, dealId: number, email: string): Promise<{ who: string; email: string; done: number } | null> {
@@ -169,7 +169,7 @@ export async function matrixDoneLabel(db: Client, dealId: number, email: string)
   const p = people[i];
   if (p.share === 'hidden') return null;
   const done = progress(setup, p).done;
-  return p.share === 'anon' ? { who: `Evaluator ${i + 1}`, email: '', done } : { who: p.name, email: p.email, done };
+  return { who: `Evaluator ${i + 1}`, email: '', done };
 }
 
 /**

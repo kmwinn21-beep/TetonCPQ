@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { blankSetup, catCalc, categoryWins, lanes, laneY, progress, repView, sanitizeScores, sanitizeSetup, teamDisagreements, totals, vab, vendorSplits, type MxPerson, type MxSetup } from './model';
+import { blankSetup, catCalc, categoryWins, lanes, laneY, progress, repView, sanitizeScores, scoresOn, sanitizeSetup, teamDisagreements, totals, vab, vendorSplits, type MxPerson, type MxSetup } from './model';
 
 const setup = (): MxSetup => ({
   title: 'Vendor decision matrix',
@@ -14,7 +14,7 @@ const setup = (): MxSetup => ({
     { id: 'c2', name: 'Cost', w: 5, notes: '', rows: [{ id: 'r4', t: 'Price', w: 4 }] },
   ],
 });
-const person = (id: string, scores: MxPerson['scores'], extra: Partial<MxPerson> = {}): MxPerson => ({ id, name: id, role: null, c: '#334155', share: 'full', scores, ...extra });
+const person = (id: string, scores: MxPerson['scores'], extra: Partial<MxPerson> = {}): MxPerson => ({ id, name: id, role: null, c: '#334155', share: 'hidden', scores, ...extra });
 
 describe('decision matrix math (same as the workbook)', () => {
   it('category points = Σ(weight × score) × category weight ÷ 10; fulfillment out of the most possible; blank criteria skipped', () => {
@@ -33,7 +33,7 @@ describe('decision matrix math (same as the workbook)', () => {
 
   it('combined averages the people who scored each cell, leaving hidden people out', () => {
     const s = setup();
-    const p = [person('p1', { r1: { a: 5 } }), person('p2', { r1: { a: 2 } }), person('p3', { r1: { a: 0 } }, { hidden: true })];
+    const p = [person('p1', { r1: { a: 5 } }, { share: 'anon' }), person('p2', { r1: { a: 2 } }), person('p3', { r1: { a: 0 } }, { hidden: true })];
     expect(catCalc(s, p, s.cats[0], 'all').per.a.pts).toBeCloseTo(5 * 3.5);
   });
 
@@ -102,7 +102,7 @@ describe('cleaning what the browser sends', () => {
 describe('what Teton sees', () => {
   it('anonymizing masks every vendor name, in a steady shuffled order, and drops notes', () => {
     const s = { ...setup(), cats: setup().cats.map((c) => ({ ...c, notes: 'secret' })) };
-    const p = [person('p1', { r1: { a: 5 } }), person('p2', { r1: { b: 3 } }, { share: 'anon', name: 'Maria Santos', role: 'DON' }), person('p3', { r1: { a: 1 } }, { share: 'hidden', name: 'Jordan Park' })];
+    const p = [person('p1', { r1: { a: 5 } }, { share: 'anon' }), person('p2', { r1: { b: 3 } }, { share: 'anon', name: 'Maria Santos', role: 'DON' }), person('p3', { r1: { a: 1 } }, { share: 'hidden', name: 'Jordan Park' })];
     const v = repView(s, p);
     expect(v.masked).toBe(true);
     const text = JSON.stringify(v);
@@ -112,9 +112,24 @@ describe('what Teton sees', () => {
     expect(repView(s, p).setup.vendors.map((x) => x.id)).toEqual(v.setup.vendors.map((x) => x.id));
   });
 
-  it('without anyone anonymizing, names stay', () => {
+  it('with everyone private, vendor names stay', () => {
     const v = repView(setup(), [person('p1', {})]);
     expect(v.masked).toBe(false);
     expect(v.setup.vendors[1].name).toBe('Alpha Care');
+  });
+});
+
+const ds = { org: 'ABC Senior Living', vendors: [{ id: 'cs', name: '', base: true }, { id: 'a', name: 'Teton' }, { id: 'b', name: 'Sage' }], cats: [] } as unknown as MxSetup;
+const named = (id: string, name: string, scores: MxPerson['scores'], extra: Partial<MxPerson> = {}): MxPerson => ({ id, name, role: null, c: '#334155', share: 'hidden', scores, ...extra });
+
+describe('scores lost with deleted criteria', () => {
+  it('counts each person’s scores on those criteria, yours first, by first name', () => {
+    const people = [
+      named('p1', 'Maria Santos', { r1: { a: 3, b: 2 }, r2: { a: 1 }, r9: { a: 5 } }),
+      named('p2', 'Dana Lee', { r1: { cs: 1, a: 4 } }, { me: true }),
+      named('p3', 'Jordan Park', { r9: { a: 2 } }),
+    ];
+    expect(scoresOn(ds, people, new Set(['r1', 'r2']))).toEqual({ n: 5, line: '5 scores: 2 of yours, 3 of Maria’s' });
+    expect(scoresOn(ds, people, new Set(['r3'])).n).toBe(0);
   });
 });

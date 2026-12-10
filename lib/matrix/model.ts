@@ -7,7 +7,8 @@
  */
 import { DEFAULT_CATS } from './defaults';
 
-export type MxShare = 'full' | 'anon' | 'hidden';
+/** What Teton sees of a person's scores: anonymized ("Evaluator N", vendors masked) or nothing. */
+export type MxShare = 'anon' | 'hidden';
 export interface MxVendor {
   id: string;
   name: string;
@@ -189,7 +190,9 @@ export function sanitizeScores(raw: unknown, setup: MxSetup): MxScores {
   return out;
 }
 
-export const isShare = (v: unknown): v is MxShare => v === 'full' || v === 'anon' || v === 'hidden';
+export const isShare = (v: unknown): v is MxShare => v === 'anon' || v === 'hidden';
+/** A stored or sent choice as one of today's options: the retired "full scores" reads as anonymized. */
+export const toShare = (v: unknown): MxShare | null => (v === 'hidden' ? 'hidden' : v === 'anon' || v === 'full' ? 'anon' : null);
 
 const hash = (s: string) => {
   let h = 7;
@@ -384,4 +387,21 @@ export function progress(s: MxSetup, p: MxPerson | undefined) {
   const ids = new Set(named.map((v) => v.id));
   const done = p ? live.reduce((a, r) => a + Object.keys(p.scores[r.id] ?? {}).filter((k) => ids.has(k)).length, 0) : 0;
   return { done, need };
+}
+
+/** How many scores the team has on these criteria, and whose: "11 scores: 6 of yours, 5 of Maria's". */
+export function scoresOn(s: MxSetup, people: MxPerson[], ids: Set<string>): { n: number; line: string } {
+  const per = people
+    .filter((p) => !p.hidden)
+    .map((p) => {
+      let n = 0;
+      for (const id of ids) for (const v of s.vendors) if (p.scores[id]?.[v.id] != null) n++;
+      return { p, n };
+    })
+    .filter((x) => x.n > 0)
+    .sort((a, b) => Number(!!b.p.me) - Number(!!a.p.me) || b.n - a.n);
+  const n = per.reduce((a, x) => a + x.n, 0);
+  const named = per.slice(0, 3).map(({ p, n: k }) => `${k} of ${p.me ? 'yours' : `${p.name.split(' ')[0]}’s`}`);
+  const more = per.length > 3 ? `, and ${per.length - 3} more ${per.length - 3 === 1 ? 'person' : 'people'}` : '';
+  return { n, line: `${n} ${n === 1 ? 'score' : 'scores'}: ${named.join(', ')}${more}` };
 }

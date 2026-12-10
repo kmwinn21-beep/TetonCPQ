@@ -118,8 +118,8 @@ describe('decision matrix only links', () => {
     // Jordan finishes anonymized: "Evaluator 2", no email.
     await saveMine(db, l, { email: 'jordan@abc.com' }, { scores: all(), share: 'anon' });
     expect(await done()).toEqual([expect.objectContaining({ who: 'Evaluator 2', email: '' })]);
-    // Shown by name once they share fully.
+    // Even the retired "full scores" choice never names them.
     await saveMine(db, l, { email: 'jordan@abc.com' }, { share: 'full' });
-    expect((await done())[0]).toMatchObject({ who: 'Jordan Park', email: 'jordan@abc.com' });
+    expect((await done())[0]).toMatchObject({ who: 'Evaluator 2', email: '' });
   });
 });

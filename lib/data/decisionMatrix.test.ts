@@ -71,12 +71,13 @@ describe('vendor decision matrix', () => {
     expect(kept.scores).toEqual({ [r0]: { [a]: 5, [b]: 1 } });
     // Nothing goes to Teton until they choose to share.
     expect(kept.share).toBe('hidden');
+    // The retired "full scores" choice comes through as anonymized.
     await saveMine(db, l, dana, { share: 'full' });
     await saveMine(db, l, maria, { scores: { [r0]: { [a]: 2, [b]: 4 } }, share: 'anon' });
     await saveMine(db, l, jordan, { scores: { [r0]: { [a]: 4, [b]: 4 } }, share: 'hidden' });
     const m = (await matrixForLink(db, l, maria))!;
     expect(m.setup.vendors[1].name).toBe('Vendor Alpha');
-    expect(m.people.map((p) => p.share)).toEqual(['full', 'anon', 'hidden']);
+    expect(m.people.map((p) => p.share)).toEqual(['anon', 'anon', 'hidden']);
     // The team sees everyone's scores, whatever they chose for Teton.
     expect(m.people[2].scores[r0]).toEqual({ [a]: 4, [b]: 4 });
   });
@@ -88,8 +89,8 @@ describe('vendor decision matrix', () => {
     expect(rep.rep).toBe(true);
     expect(rep.masked).toBe(true);
     const text = JSON.stringify(rep);
-    for (const secret of ['Vendor Alpha', 'Vendor Beta', 'Maria', 'Jordan', 'Alpha demoed well', '@abc.com']) expect(text).not.toContain(secret);
-    expect(rep.people.map((p) => p.name)).toEqual(['Dana Lee', 'Evaluator 2', 'Private']);
+    for (const secret of ['Vendor Alpha', 'Vendor Beta', 'Dana', 'Maria', 'Jordan', 'Alpha demoed well', '@abc.com']) expect(text).not.toContain(secret);
+    expect(rep.people.map((p) => p.name)).toEqual(['Evaluator 1', 'Evaluator 2', 'Private']);
     expect(rep.people[2]).toMatchObject({ hidden: true, scores: {} });
     expect(rep.people[1].scores[r0]).toBeTruthy();
     expect(rep.setup.vendors.filter((v) => !v.base).map((v) => v.name).sort()).toEqual(['Vendor 1', 'Vendor 2', 'Vendor 3']);
@@ -98,13 +99,18 @@ describe('vendor decision matrix', () => {
     await expect(saveMine(db, l, { email: 'rep@teton.ai', team: true }, { scores: {} })).rejects.toThrow('Only the prospect');
   });
 
-  it('with no one anonymized, Teton sees vendor names; the combined score leaves hidden people out', async () => {
-    await saveMine(db, l, maria, { share: 'full' });
+  it('with everyone private, Teton sees vendor names but no scores; the combined score leaves hidden people out', async () => {
+    await saveMine(db, l, dana, { share: 'hidden' });
+    await saveMine(db, l, maria, { share: 'hidden' });
+    const priv = (await matrixForRep(db, quoteId))!;
+    expect(priv.masked).toBe(false);
+    expect(priv.setup.vendors[1].name).toBe('Vendor Alpha');
+    expect(priv.setup.cats[0].notes).toBe('Alpha demoed well');
+    expect(priv.people.every((p) => p.hidden)).toBe(true);
+    await saveMine(db, l, dana, { share: 'anon' });
+    await saveMine(db, l, maria, { share: 'anon' });
     const rep = (await matrixForRep(db, quoteId))!;
-    expect(rep.masked).toBe(false);
-    expect(rep.setup.vendors[1].name).toBe('Vendor Alpha');
-    expect(rep.setup.cats[0].notes).toBe('Alpha demoed well');
-    const a = rep.setup.vendors[1].id;
+    const a = rep.setup.vendors.find((v) => v.id === priv.setup.vendors[1].id)!.id;
     const r0 = rep.setup.cats[0].rows[0];
     // Dana 5 and Maria 2 (Jordan's 4 is hidden): 3.5 average on a weight-5 criterion, category weight 10.
     const T = totals(rep.setup, rep.people, 'all');

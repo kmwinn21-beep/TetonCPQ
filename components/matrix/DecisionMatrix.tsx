@@ -5,6 +5,7 @@ import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
+import { DeleteDialog, PhoneSelectBar, UndoToast } from './CriteriaDelete';
 import {
   LABELS,
   LONG,
@@ -24,6 +25,7 @@ import {
   newId,
   pct,
   progress,
+  scoresOn,
   teamDisagreements,
   totals,
   vab,
@@ -47,7 +49,6 @@ export interface MatrixApi {
 }
 
 export const SHARE: Record<MxShare, { i: string; t: string; d: string }> = {
-  full: { i: '👁', t: 'Full scores', d: 'Your name, your scores and the vendor names.' },
   anon: { i: '🕶', t: 'Anonymized', d: 'Your scores, shown as “Evaluator N”. Vendors show as Vendor 1, 2, 3…' },
   hidden: { i: '🔒', t: 'Private', d: 'Teton sees that you’re scoring, not your scores.' },
 };
@@ -231,7 +232,7 @@ export function DecisionMatrix({ initial, api }: { initial: MxState; api: Matrix
         )}
         {tab === 'score' && (
           <section className="pane panein" key="score">
-            <ScorePane c={c} ro={rep} me={me} view={scoreView} setView={setScoreView} open={openCats} setOpen={setOpenCats} setup={setup} setMine={setMine} masked={initial.masked} />
+            <ScorePane c={c} ro={rep} me={me} view={scoreView} setView={setScoreView} open={openCats} setOpen={setOpenCats} setup={setup} setMine={setMine} masked={initial.masked} goSetup={() => setTab('setup')} />
           </section>
         )}
         {tab === 'results' && (
@@ -318,7 +319,7 @@ function SharePicker({ me, index, onPick }: { me: MxPerson; index: number; onPic
 }
 
 function ShareTag({ p }: { p: MxPerson }) {
-  return p.share === 'full' ? <span className="tag ok">👁 Teton sees scores</span> : p.share === 'anon' ? <span className="tag an">🕶 Anonymized for Teton</span> : <span className="tag">🔒 Private from Teton</span>;
+  return p.share === 'anon' ? <span className="tag an">🕶 Anonymized for Teton</span> : <span className="tag">🔒 Private from Teton</span>;
 }
 
 /* ---------------- set up ---------------- */
@@ -569,17 +570,123 @@ function ScorePane(props: {
   setup: (fn: (x: MxSetup) => MxSetup) => void;
   setMine: (p: { scores?: (x: MxScores) => MxScores }) => void;
   masked: boolean;
+  goSetup: () => void;
 }) {
-  const { c, ro, me, view, setView, open, setOpen, setup, setMine, masked } = props;
+  const { c, ro, me, view, setView, open, setOpen, setup, setMine, masked, goSetup } = props;
   const { s, people } = c;
   const ed = !ro && !!me && view === me.id;
   const who = people.find((p) => p.id === view);
   const toggle = (id: string) => {
     const n = new Set(open);
-    if (n.has(id)) n.delete(id);
-    else n.add(id);
+    if (n.has(id)) {
+      n.delete(id);
+      if (selCat === id) exitSelect();
+    } else n.add(id);
     setOpen(n);
   };
+
+  // Deleting criteria: Select mode (one category at a time) or Delete all from the ⋯ menu. Both confirm, then the rows
+  // fade out and an Undo toast stays 8 seconds; the shared setup only changes once it goes.
+  const [selCat, setSelCat] = useState<string | null>(null);
+  const [picked, setPicked] = useState<Set<string>>(() => new Set());
+  const lastPick = useRef<number | null>(null);
+  const [menu, setMenu] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ cat: string; ids: string[]; all: boolean } | null>(null);
+  const [leaving, setLeaving] = useState<Set<string>>(() => new Set());
+  const [gone, setGone] = useState<{ cat: string; ids: Set<string>; msg: string } | null>(null);
+  const goneRef = useRef(gone);
+  const goneTimer = useRef<ReturnType<typeof setTimeout>>();
+  const setupRef = useRef(setup);
+  setupRef.current = setup;
+  const drop = (g: { cat: string; ids: Set<string> }) => setupRef.current((x) => ({ ...x, cats: x.cats.map((k) => (k.id === g.cat ? { ...k, rows: k.rows.filter((r) => !g.ids.has(r.id)) } : k)) }));
+  const commitGone = () => {
+    const g = goneRef.current;
+    clearTimeout(goneTimer.current);
+    goneRef.current = null;
+    setGone(null);
+    if (g) drop(g);
+  };
+  const undo = () => {
+    clearTimeout(goneTimer.current);
+    goneRef.current = null;
+    setGone(null);
+  };
+  useEffect(
+    () => () => {
+      clearTimeout(goneTimer.current);
+      if (goneRef.current) drop(goneRef.current);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [],
+  );
+  const exitSelect = () => {
+    setSelCat(null);
+    setPicked(new Set());
+    lastPick.current = null;
+  };
+  const startSelect = (id: string) => {
+    setMenu(null);
+    setSelCat(id);
+    setPicked(new Set());
+    lastPick.current = null;
+    if (!open.has(id)) setOpen(new Set([...open, id]));
+  };
+  const pick = (rows: MxRow[], i: number, shift: boolean) => {
+    const n = new Set(picked);
+    const on = !n.has(rows[i].id);
+    const from = shift && lastPick.current != null ? Math.min(lastPick.current, i) : i;
+    const to = shift && lastPick.current != null ? Math.max(lastPick.current, i) : i;
+    for (let j = from; j <= to; j++) {
+      if (on) n.add(rows[j].id);
+      else n.delete(rows[j].id);
+    }
+    lastPick.current = i;
+    setPicked(n);
+  };
+  const removeRows = (cat: string, ids: string[], all: boolean) => {
+    const k = s.cats.find((x) => x.id === cat);
+    if (!k) return;
+    setAsk(null);
+    exitSelect();
+    if (goneRef.current) commitGone();
+    const n = ids.length;
+    const msg = all ? `Deleted all ${n} ${n === 1 ? 'criterion' : 'criteria'} from ${k.name}` : `Deleted ${n} ${n === 1 ? 'criterion' : 'criteria'} from ${k.name}`;
+    setLeaving(new Set(ids));
+    setTimeout(
+      () => {
+        setLeaving(new Set());
+        const g = { cat, ids: new Set(ids), msg };
+        goneRef.current = g;
+        setGone(g);
+        goneTimer.current = setTimeout(commitGone, 8000);
+      },
+      matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
+    );
+  };
+  useEffect(() => {
+    if (!selCat && !menu) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || ask) return;
+      if (menu) setMenu(null);
+      else exitSelect();
+    };
+    const off = (e: MouseEvent) => menu && !(e.target as Element).closest?.('.catact') && setMenu(null);
+    addEventListener('keydown', esc);
+    document.addEventListener('mousedown', off);
+    return () => {
+      removeEventListener('keydown', esc);
+      document.removeEventListener('mousedown', off);
+    };
+  }, [selCat, menu, ask]);
+  const addRow = (cid: string) => {
+    const id = newId();
+    setCat(cid, (x) => ({ ...x, rows: [...x.rows, { id, t: '', w: 3 }] }));
+    if (!open.has(cid)) setOpen(new Set([...open, cid]));
+    setFocusRow(id);
+  };
+  const cats = s.cats.map((k) => (gone && k.id === gone.cat ? { ...k, rows: k.rows.filter((r) => !gone.ids.has(r.id)) } : k));
+  const askCat = ask && s.cats.find((k) => k.id === ask.cat);
+  const selRows = (selCat && cats.find((k) => k.id === selCat)?.rows) || [];
   const setCat = (id: string, fn: (k: MxCat) => MxCat) => setup((x) => ({ ...x, cats: x.cats.map((k) => (k.id === id ? fn(k) : k)) }));
   const setRow = (cid: string, rid: string, p: Partial<MxRow>) => setCat(cid, (k) => ({ ...k, rows: k.rows.map((r) => (r.id === rid ? { ...r, ...p } : r)) }));
   const [focusRow, setFocusRow] = useState<string | null>(null);
@@ -602,22 +709,121 @@ function ScorePane(props: {
       {!ed && who && <div className={`banner ${ro ? 'lock' : ''}`}>{ro ? `You’re viewing ${who.name}’s scores. Read only.` : `You’re viewing ${who.name}’s scores. Read only. Only they can change them.`}</div>}
       {ed && me?.share === 'hidden' && <div className="banner lock">🔒 Your scores are private from Teton. Your team still sees them.</div>}
       {ed && me?.share === 'anon' && <div className="banner lock">🕶 Teton sees your scores without your name, and with vendors shown as Vendor 1, 2, 3…</div>}
-      {s.cats.map((k, ci) => {
+      {cats.map((k, ci) => {
         const isOpen = open.has(k.id);
+        const sel = selCat === k.id;
+        const n = sel ? k.rows.filter((r) => picked.has(r.id)).length : 0;
+        const allOn = sel && n === k.rows.length && n > 0;
         return (
           <div className={`cat ${isOpen ? 'open-cat' : ''}`} key={k.id} style={{ '--cc': catColor(ci) } as React.CSSProperties}>
-            <button type="button" className="cathd" aria-expanded={isOpen} aria-controls={`mx-b-${k.id}`} onClick={() => toggle(k.id)}>
+            <div className="cathd">
+              <button type="button" className="cattg" aria-expanded={isOpen} aria-controls={`mx-b-${k.id}`} aria-label={k.name} onClick={() => toggle(k.id)} />
               <div>
                 <h3>{k.name}</h3>
                 <div className="sub">
-                  Weight {k.w}/10 · {liveRows(k).length} criteria
+                  Weight {k.w}/10 · {k.rows.length ? `${liveRows(k).length} criteria` : 'no criteria'}
                 </div>
               </div>
               <MiniBars c={c} k={k} view={view} />
+              {!ro && (
+                <div className="catact">
+                  <button type="button" className={`btn sm selb ${sel ? 'on' : ''}`} aria-pressed={sel} disabled={!k.rows.length && !sel} onClick={() => (sel ? exitSelect() : startSelect(k.id))}>
+                    <span aria-hidden="true">☑ </span>
+                    {sel ? 'Selecting' : 'Select'}
+                  </button>
+                  <button type="button" className="btn sm dots" aria-haspopup="menu" aria-expanded={menu === k.id} aria-label={`More for ${k.name}`} onClick={() => setMenu(menu === k.id ? null : k.id)}>
+                    ⋯
+                  </button>
+                  <div className={`pop cmenu ${menu === k.id ? 'open' : ''}`} role="menu" aria-hidden={menu !== k.id}>
+                    <button type="button" role="menuitem" tabIndex={menu === k.id ? 0 : -1} disabled={!k.rows.length} onClick={() => startSelect(k.id)}>
+                      <span className="mi" aria-hidden="true">☑</span>
+                      <span>
+                        Select criteria…<small>Pick several, then delete them</small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      tabIndex={menu === k.id ? 0 : -1}
+                      disabled={k.rows.length >= 80}
+                      onClick={() => {
+                        setMenu(null);
+                        addRow(k.id);
+                      }}
+                    >
+                      <span className="mi" aria-hidden="true">＋</span>
+                      <span>Add a criterion</span>
+                    </button>
+                    <hr />
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="red"
+                      tabIndex={menu === k.id ? 0 : -1}
+                      disabled={!k.rows.length}
+                      onClick={() => {
+                        setMenu(null);
+                        setAsk({ cat: k.id, ids: k.rows.map((r) => r.id), all: true });
+                      }}
+                    >
+                      <span className="mi" aria-hidden="true">🗑</span>
+                      <span>
+                        Delete all {k.rows.length} {k.rows.length === 1 ? 'criterion' : 'criteria'}…<small>Keeps the category, empty</small>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
               <Chev />
-            </button>
+            </div>
             <Collapse open={isOpen} id={`mx-b-${k.id}`}>
-              <div className="tbl" style={{ '--v': s.vendors.length } as React.CSSProperties}>
+              {!ro && (
+                <Collapse open={sel}>
+                  <div className="selbar">
+                    <button type="button" className={`tri ${allOn ? 'all' : n ? 'some' : ''}`} role="checkbox" aria-checked={allOn ? 'true' : n ? 'mixed' : 'false'} aria-label="Select all criteria" onClick={() => setPicked(allOn ? new Set() : new Set(k.rows.map((r) => r.id)))} />
+                    <span className="selct">
+                      <b>
+                        {n} of {k.rows.length} selected
+                      </b>
+                      {n < k.rows.length && (
+                        <button type="button" className="btn link" onClick={() => setPicked(new Set(k.rows.map((r) => r.id)))}>
+                          Select all {k.rows.length}
+                        </button>
+                      )}
+                      {n > 0 && (
+                        <button type="button" className="btn link" onClick={() => setPicked(new Set())}>
+                          Clear
+                        </button>
+                      )}
+                    </span>
+                    <span className="selbtns">
+                      <button type="button" className="btn danger" disabled={!n} onClick={() => setAsk({ cat: k.id, ids: k.rows.filter((r) => picked.has(r.id)).map((r) => r.id), all: false })}>
+                        🗑 Delete {n || ''}
+                      </button>
+                      <button type="button" className="btn" onClick={exitSelect}>
+                        Done
+                      </button>
+                    </span>
+                  </div>
+                </Collapse>
+              )}
+              {!k.rows.length ? (
+                <div className="catempty">
+                  <b>No criteria in this category</b>
+                  <p>It doesn’t count toward any vendor’s score until you add some.</p>
+                  {!ro && (
+                    <div>
+                      <button type="button" className="btn" onClick={() => addRow(k.id)}>
+                        ＋ Add a criterion
+                      </button>
+                      <button type="button" className="btn" onClick={goSetup}>
+                        Open Set up
+                      </button>
+                    </div>
+                  )}
+                </div>
+              ) : (
+              <div className={`tbl ${sel ? 'selmode' : ''}`} style={{ '--v': s.vendors.length } as React.CSSProperties}>
                 <div className="trow th">
                   <div />
                   <div>Criterion</div>
@@ -631,8 +837,15 @@ function ScorePane(props: {
                   <div />
                 </div>
                 {k.rows.map((r, ri) => (
-                  <div className="trow" key={r.id} data-row={r.id}>
-                    <div className="num">{ri + 1}</div>
+                  <div
+                    className={`trow ${sel && picked.has(r.id) ? 'picked' : ''} ${leaving.has(r.id) ? 'leaving' : ''}`}
+                    key={r.id}
+                    data-row={r.id}
+                    onClick={sel ? (e) => pick(k.rows, ri, e.shiftKey) : undefined}
+                  >
+                    <div className="num">
+                      {sel ? <input type="checkbox" className="cb" checked={picked.has(r.id)} onChange={() => {}} aria-label={`Select criterion ${ri + 1}: ${r.t || 'blank'}`} /> : ri + 1}
+                    </div>
                     <div className="ctext">
                       <textarea className="crit" rows={1} value={r.t} disabled={ro} maxLength={400} placeholder="Describe what you need…" aria-label="Criterion" onChange={(e) => setRow(k.id, r.id, { t: e.target.value })} />
                     </div>
@@ -694,7 +907,7 @@ function ScorePane(props: {
                       );
                     })}
                     <div className="del">
-                      {!ro && (
+                      {!ro && !sel && (
                         <button
                           type="button"
                           className="x"
@@ -712,18 +925,10 @@ function ScorePane(props: {
                   </div>
                 ))}
               </div>
-              {!ro && (
+              )}
+              {!ro && k.rows.length > 0 && (
                 <div className="addrow">
-                  <button
-                    type="button"
-                    className="btn link"
-                    disabled={k.rows.length >= 80}
-                    onClick={() => {
-                      const id = newId();
-                      setCat(k.id, (x) => ({ ...x, rows: [...x.rows, { id, t: '', w: 3 }] }));
-                      setFocusRow(id);
-                    }}
-                  >
+                  <button type="button" className="btn link" disabled={k.rows.length >= 80} onClick={() => addRow(k.id)}>
                     ＋ Add criterion
                   </button>
                   <span className="hint" style={{ margin: 0 }}>
@@ -747,6 +952,19 @@ function ScorePane(props: {
           </div>
         );
       })}
+      {ask && askCat && (
+        <DeleteDialog
+          all={ask.all}
+          catName={askCat.name}
+          weight={askCat.w}
+          texts={askCat.rows.filter((r) => ask.ids.includes(r.id)).map((r) => r.t.trim())}
+          scores={scoresOn(s, people, new Set(ask.ids))}
+          onCancel={() => setAsk(null)}
+          onConfirm={() => removeRows(ask.cat, ask.ids, ask.all)}
+        />
+      )}
+      {selCat && !ask && <PhoneSelectBar n={selRows.filter((r) => picked.has(r.id)).length} onDone={exitSelect} onDelete={() => setAsk({ cat: selCat, ids: selRows.filter((r) => picked.has(r.id)).map((r) => r.id), all: false })} />}
+      {gone && <UndoToast msg={gone.msg} onUndo={undo} onClose={commitGone} />}
     </>
   );
 }

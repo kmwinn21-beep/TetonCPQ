@@ -202,7 +202,7 @@ export function ProspectMatrixOnly(p: Props) {
               <p className="text-[13.5px] font-semibold text-[#1B2430]">First, what should Teton see?</p>
               <p className="mt-0.5 mb-2 text-[12px] text-[#6B7380]">Just for you. Each teammate chooses for themselves. Change it any time.</p>
               <SegGroup className="relative grid gap-1 rounded-[12px] bg-[#F4F2EE] p-[3px]" thumbClass="bg-white shadow-sm rounded-[10px] ring-1 ring-[#1B2430]" label="What Teton sees">
-                {(['full', 'anon', 'hidden'] as const).map((k) => (
+                {(['anon', 'hidden'] as const).map((k) => (
                   <button key={k} type="button" role="radio" aria-checked={pick === k} onClick={() => setPick(k)} className="relative z-[1] min-h-[48px] rounded-[10px] px-3 py-2 text-left flex items-start gap-2.5 transition-colors duration-200">
                     <span className="text-[15px] leading-5" aria-hidden="true">{SHARE[k].i}</span>
                     <span className="min-w-0">

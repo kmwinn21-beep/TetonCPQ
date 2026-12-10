@@ -820,7 +820,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     <Toggle on={mxAdd} onChange={setMxAdd} label="Let them add teammates" />
                   </div>
                   <p className="mt-1 rounded-[10px] bg-teton-almost-white px-3 py-2 text-[12px] leading-snug text-teton-dark-gray">
-                    <span aria-hidden="true">🕶 </span>Each person picks what Teton sees: <b>full scores</b>, <b>anonymized</b> or <b>private</b> (the starting choice). If anyone anonymizes, you’ll see vendors as Vendor 1, 2, 3…
+                    <span aria-hidden="true">🕶 </span>Each person picks what Teton sees: <b>anonymized</b> scores or nothing (<b>private</b>, the starting choice). If anyone anonymizes, you’ll see vendors as Vendor 1, 2, 3…
                   </p>
                 </div>
               </>

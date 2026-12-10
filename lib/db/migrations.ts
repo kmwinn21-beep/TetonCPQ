@@ -1720,4 +1720,12 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE decision_matrix_scores ADD COLUMN done_at TEXT`,
     ],
   },
+  {
+    id: 68,
+    name: 'decision matrix: retire full scores sharing',
+    sql: [
+      // Teton no longer sees named scores: anyone who shared them now shares anonymized.
+      `UPDATE decision_matrix_scores SET share = 'anon' WHERE share = 'full'`,
+    ],
+  },
 ];
