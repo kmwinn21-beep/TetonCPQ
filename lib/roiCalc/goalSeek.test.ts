@@ -100,7 +100,8 @@ describe('ROI goal seek: goals already met', () => {
 
 describe('ROI goal seek: a narrower scope', () => {
   it('counts only the picked communities and products, like the calculator does', () => {
-    const d = { ...draft(), roiOnly: [draft().communities[0].id] };
+    const base = draft();
+    const d = { ...base, roiOnly: [base.communities[0].id] };
     const out = computeOutputs(d, book).outputs;
     const b = returnBasis(d, out);
     expect(b.mask).toEqual([true, false]);
