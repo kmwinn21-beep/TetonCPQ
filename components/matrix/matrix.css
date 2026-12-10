@@ -162,10 +162,16 @@
 .dm .ctip small{color:#C9CED6}
 @media(max-width:600px){.dm .plot{height:240px;margin-left:32px}
 .dm .yt{left:-34px;width:28px}
-.dm .xl{margin-left:32px}
+.dm .xl{margin-left:32px;gap:0;padding:8px 0 0}
+.dm .xl div{min-width:0;font-size:10px}
+.dm .xl div .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 1px}
+.dm .xl div small{font-size:9.5px}
 .dm .colm .sg{font-size:9.5px}
 .dm .colm .tot b{font-size:13px}
 .dm .colm .tot small{font-size:10px}
+.dm .colm .tot small.ptp.ptp{padding:1px 5px;white-space:nowrap}
+.dm .ptp .pf,.dm .ptp .pu{display:none}
+.dm .ptp .ps{display:inline!important}
 .dm .colm .badge{display:none}
 .dm .plot{margin-top:52px}
 .dm .xl div{font-size:11px}
@@ -298,6 +304,7 @@
 .dm .pdot{position:absolute;width:24px;height:24px;margin-left:-12px;margin-top:-12px;border-radius:50%;color:#fff;font-size:9px;font-weight:700;display:grid;place-items:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.18)}
 .dm .empty-ins{font-size:12.5px;color:var(--mut);margin:4px 0}
 @media(prefers-reduced-motion:reduce){.dm .pop,.dm .opt .rad::after,.dm .shbtn svg,.dm .dot,.dm .wins .sl{transition:none!important}}
+.dm .ptp .ps{display:none}
 .dm .colm .tot small.ptp{display:inline-block;margin-top:3px;padding:1px 8px;border-radius:99px;background:color-mix(in srgb,var(--vc) 14%,white);color:color-mix(in srgb,var(--vc) 82%,black);font-weight:600}
 .dm .printhead{display:none}
 .dm .prt,.dm .prt>thead,.dm .prt>tbody,.dm .prt>*>tr,.dm .prt>*>tr>td{display:block}
@@ -337,8 +344,8 @@ body:has(>.dm-print)>*:not(.dm-print){display:none!important}
 .dm .exhd h3{font-size:17px}
 .dm .cv{display:block!important}
 .dm .cv.cvdots{display:none!important}
-.dm .prdots{break-before:page;zoom:.66}
-.dm .ins{break-before:page;zoom:.74;gap:8px}
+.dm .prdots{break-before:page;zoom:.58}
+.dm .ins{break-before:page;zoom:.64;gap:8px}
 .dm .ins .hd{padding:10px 14px 8px}
 .dm .mark{display:none!important}
 .dm .printonly{display:block}
@@ -351,4 +358,6 @@ body:has(>.dm-print)>*:not(.dm-print){display:none!important}
 .dm .dtwrap,.dm .cbars,.dm .cnote{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
 .dm .chart,.dm .dt tr{break-inside:avoid}
 .dm *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
-.dm .printhead{display:block;font-size:10px;color:var(--mut)}}
+.dm .printhead{display:block;font-size:10px;color:var(--mut)}}.dm .tbl{overflow-x:auto}
+.dm .tbl>.trow{min-width:fit-content}
+.dm h2,.dm h3,.dm h4{font-weight:700}

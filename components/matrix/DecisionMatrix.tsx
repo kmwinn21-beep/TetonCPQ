@@ -817,7 +817,9 @@ function Bars({ c, T }: { c: Ctx; T: Totals }) {
           {v === lead && <span className="badge">Highest</span>}
           <b>{p.n ? pct(p.pct) : '–'}</b>
           <small className="ptp" style={{ '--vc': vcol(s, v) } as React.CSSProperties}>
-            {fmt(p.pts)} pts
+            <span className="pf">{fmt(p.pts)}</span>
+            <span className="ps">{Math.round(p.pts).toLocaleString('en-US')}</span>
+            <span className="pu"> pts</span>
           </small>
         </div>
       </div>
@@ -850,9 +852,9 @@ function Bars({ c, T }: { c: Ctx; T: Totals }) {
       </div>
       <div className="xl">
         {comp.map((v) => (
-          <div key={v.id}>
+          <div key={v.id} title={vname(s, v)}>
             <Chip c={c} v={v} sm />
-            {vname(s, v)}
+            <span className="nm">{vname(s, v)}</span>
           </div>
         ))}
         {base.length > 0 && <div className="sepv" />}
@@ -1115,6 +1117,12 @@ function ResultsPane({ c, view, setView, open, setOpen, masked, print }: { c: Ct
     else n.add(id);
     setOpen(n);
   };
+  const method = (
+        <p className="method">
+          How the score works: each criterion is weighted 1–5 and scored 0–5{view === 'all' ? ' (the combined view averages everyone who scored it)' : ''}. A category’s points = Σ(criterion weight × score) × category weight ÷ 10. Criteria fulfillment = a vendor’s points out of the most possible. Empty scores
+          count as 0.
+        </p>
+  );
   return (
     <table className="prt">
       <thead>
@@ -1204,12 +1212,10 @@ function ResultsPane({ c, view, setView, open, setOpen, masked, print }: { c: Ct
               <div className="chart prdots">
                 <p className="eyebrow">Criteria fulfillment by category</p>
                 <Dots c={c} T={T} />
+                {method}
               </div>
             )}
-            <p className="method">
-              How the score works: each criterion is weighted 1–5 and scored 0–5{view === 'all' ? ' (the combined view averages everyone who scored it)' : ''}. A category’s points = Σ(criterion weight × score) × category weight ÷ 10. Criteria fulfillment = a vendor’s points out of the most possible. Empty scores
-              count as 0.
-            </p>
+            {!print && method}
             <p className="eyebrow noprint" style={{ marginTop: 18 }}>
               Category details
             </p>
