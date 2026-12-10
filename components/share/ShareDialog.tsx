@@ -8,7 +8,7 @@
  */
 import { CALC_TITLE } from '@/lib/resources/model';
 import { PersonAccess, usePeopleAccess } from './PersonAccess';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Collapse } from '@/components/form/fields';
 import { useDocs } from '@/components/proposal/Documents';
@@ -123,41 +123,49 @@ const OPT: Record<Content, { icon: string; title: string }> = {
 };
 
 /** Step one of sharing: what goes on the link. A menu under the button (a sheet on phones), not a dialog. */
-function SharePicker({ quoteId, anchor, onPick, onClose }: { quoteId: number; anchor: DOMRect | null; onPick: (c: Content) => void; onClose: () => void }) {
+function SharePicker({ quoteId, anchor, onPick, onClose, center = false, selected }: { quoteId: number; anchor: DOMRect | null; onPick: (c: Content) => void; onClose: () => void; center?: boolean; selected?: Content }) {
   const [now, setNow] = useState<{ c: Content; people: number } | null | undefined>(undefined);
   const [closing, setClosing] = useState(false);
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
       .then((j: { link?: ShareLink | null } | null) => setNow(j?.link ? { c: choiceOf(j.link), people: j.link.people.length } : null));
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && shut();
-    window.addEventListener('keydown', k);
-    return () => window.removeEventListener('keydown', k);
+    // Esc closes only this menu (over the Share dialog, the dialog stays).
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopImmediatePropagation();
+      shut();
+    };
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteId]);
   const shut = (then?: () => void) => { setClosing(true); setTimeout(then ?? onClose, 160); };
   const right = anchor ? Math.max(12, window.innerWidth - anchor.right) : 12;
   return (
-    <div className="no-print fixed inset-0 z-[90] whitespace-normal text-left" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <div className={`absolute inset-0 bg-black/30 sm:bg-transparent transition-opacity duration-150 ${closing ? 'opacity-0' : '[animation:fadeIn_.15s_ease-out]'}`} onClick={() => shut()} />
+    <div className={`no-print fixed inset-0 z-[90] whitespace-normal text-left ${center ? 'flex items-end sm:items-center justify-center' : ''}`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <div className={`absolute inset-0 ${center ? 'bg-black/30 backdrop-blur-[3px]' : 'bg-black/30 sm:bg-transparent'} transition-opacity duration-150 ${closing ? 'opacity-0' : '[animation:fadeIn_.15s_ease-out]'}`} onClick={() => shut()} />
       <div
         role="menu"
         aria-label="What do you want to share?"
-        className={`absolute max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-2xl sm:w-[380px] sm:rounded-2xl bg-white text-teton-ink shadow-[0_18px_50px_rgba(0,0,0,.22)] ring-1 ring-black/5 p-2 transition-[opacity,transform] duration-150 motion-reduce:transition-none motion-reduce:[animation:none] ${closing ? 'opacity-0 sm:-translate-y-1 max-sm:translate-y-4' : 'max-sm:[animation:sheetUp_.22s_ease-out] sm:[animation:fadeUp_.15s_ease-out]'}`}
-        style={typeof window !== 'undefined' && window.innerWidth >= 640 ? { top: (anchor?.bottom ?? 56) + 8, right } : undefined}
+        className={`${center ? 'relative max-sm:w-full sm:[animation:fadeScale_.18s_ease-out]' : 'absolute'} max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-2xl sm:w-[380px] sm:rounded-2xl bg-white text-teton-ink shadow-[0_18px_50px_rgba(0,0,0,.22)] ring-1 ring-black/5 p-2 transition-[opacity,transform] duration-150 motion-reduce:transition-none motion-reduce:[animation:none] ${closing ? 'opacity-0 sm:-translate-y-1 max-sm:translate-y-4' : center ? 'max-sm:[animation:sheetUp_.22s_ease-out]' : 'max-sm:[animation:sheetUp_.22s_ease-out] sm:[animation:fadeUp_.15s_ease-out]'}`}
+        style={!center && typeof window !== 'undefined' && window.innerWidth >= 640 ? { top: (anchor?.bottom ?? 56) + 8, right } : undefined}
       >
         <div className="sm:hidden mx-auto mb-1 mt-1 h-1 w-10 rounded-full bg-teton-pale-gray" />
         <p className="px-3 pt-2 pb-1.5 text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray">What do you want to share?</p>
         {(['both', 'room', 'calc'] as const).map((c) => {
           const cur = now?.c === c;
+          const sel = selected === c;
           return (
-            <button key={c} type="button" role="menuitem" onClick={() => shut(() => onPick(c))} className={`w-full min-h-[52px] flex items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-teton-almost-white ${cur ? 'bg-[#F4F8FE]' : ''}`}>
+            <button key={c} type="button" role="menuitem" onClick={() => shut(() => onPick(c))} className={`w-full min-h-[52px] flex items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-teton-almost-white ${sel ? 'ring-1 ring-teton-ink' : cur ? 'bg-[#F4F8FE]' : ''}`} aria-current={sel || undefined}>
               <span className="w-9 h-9 flex-shrink-0 rounded-[10px] bg-teton-almost-white flex items-center justify-center text-[16px]" aria-hidden="true">{OPT[c].icon}</span>
               <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                 <b className="text-[13.5px] font-semibold">{OPT[c].title}</b>
                 {cur && <span className="rounded-full bg-[#E9F0FC] px-1.5 py-px text-[10.5px] font-bold text-[#2F78C8] whitespace-nowrap">Shared now{now?.people ? ` · ${now.people} ${now.people === 1 ? 'person' : 'people'}` : ''}</span>}
               </span>
-              <svg className="w-3.5 h-3.5 flex-shrink-0 text-teton-pale-gray" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" /></svg>
+              {sel ? (
+                <svg className="w-4 h-4 flex-shrink-0 text-teton-ink" fill="none" stroke="currentColor" strokeWidth={2.6} viewBox="0 0 24 24" aria-label="Selected"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
+              ) : <svg className="w-3.5 h-3.5 flex-shrink-0 text-teton-pale-gray" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" /></svg>}
             </button>
           );
         })}
@@ -199,7 +207,7 @@ export function ShareButton({ quoteId, versionId, versionNo, className }: { quot
       </button>
       {/* On the page itself, not inside the toolbar (whose no-wrap text and layout would leak in). */}
       {menu !== false && createPortal(<SharePicker quoteId={quoteId} anchor={menu} onClose={() => setMenu(false)} onPick={(c) => { setMenu(false); setPick(c); setOpen('plain'); }} />, document.body)}
-      {open && createPortal(<ShareDialog key={pick} quoteId={quoteId} versionId={versionId} versionNo={versionNo} startThisVersion={open === 'version'} pick={open === 'plain' ? pick : undefined} onChange={() => { setOpen(false); setMenu(null); }} onClose={() => setOpen(false)} />, document.body)}
+      {open && createPortal(<ShareDialog key={pick} quoteId={quoteId} versionId={versionId} versionNo={versionNo} startThisVersion={open === 'version'} pick={open === 'plain' ? pick : undefined} pickFirst onClose={() => setOpen(false)} />, document.body)}
       {room !== false && createPortal(<ResourcesEditor quoteId={quoteId} versionId={versionId} linkUrl={room} onClose={closeRoom} />, document.body)}
     </>
   );
@@ -253,7 +261,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  * The Share dialog. `versionId` is the saved version being viewed (null on a deal with nothing saved yet: then only
  * the deal room can be shared, and the proposal can be added once a version is saved).
  */
-export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, onChange }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; onChange?: () => void }) {
+export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; pickFirst?: boolean }) {
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [canEdit, setCanEdit] = useState(true);
@@ -509,16 +517,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     const l = await save();
     if (l) await copy(`${window.location.origin}/p/${l.token}`);
   };
-  // Change (back to the menu): edits made in this dialog would be lost, so ask first.
-  const snap = JSON.stringify([people, draft.trim(), note, intro, proposalName, calcTitle, calcEdit, calcAdd, allowComments, allowPdf, verifyEmail, expiresOn, expiryDays, useThisVersion]);
-  const base = useRef<string | null>(null);
-  useEffect(() => {
-    if (loaded && base.current === null) base.current = snap;
-  }, [loaded, snap]);
-  const change = () => {
-    if (base.current !== null && base.current !== snap && !window.confirm('Discard your changes?')) return;
-    onChange?.();
-  };
+  // Change: the same menu, centered over this dialog; picking switches the dialog in place (edits stay).
+  const [picking, setPicking] = useState(false);
   const changed =
     !link ||
     useThisVersion ||
@@ -591,14 +591,14 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         ) : null}
         {loaded && (
           <div className={`flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-4 pb-2 ${tab === 'preview' && !calc ? 'hidden min-[1180px]:block' : ''}`}>
-            {onChange ? (
+            {pickFirst ? (
               <div className="mb-3 flex items-center gap-3 rounded-[12px] border border-teton-off-white bg-teton-almost-white px-3 py-2.5 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
                 <span className="w-8 h-8 flex-shrink-0 rounded-lg bg-white shadow-sm flex items-center justify-center text-[15px]" aria-hidden="true">{OPT[content].icon}</span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray">Sharing</span>
                   <b className="block text-[13px] font-semibold truncate">{OPT[content].title}</b>
                 </span>
-                <button type="button" className="min-h-[36px] px-3 rounded-lg text-[12.5px] font-semibold text-[#2F78C8] hover:bg-white" onClick={change}>Change</button>
+                <button type="button" className="min-h-[36px] px-3 rounded-lg text-[12.5px] font-semibold text-[#2F78C8] hover:bg-white" onClick={() => setPicking(true)}>Change</button>
               </div>
             ) : <>
             <p className={label}>What you’re sharing</p>
@@ -1005,6 +1005,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
           </aside>
         )}
       </div>
+      {picking && <SharePicker center quoteId={quoteId} anchor={null} selected={content} onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); pickContent(c); }} />}
     </div>
   );
 }
