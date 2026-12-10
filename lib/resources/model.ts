@@ -4,7 +4,7 @@
  */
 import { resolveEmbed, type Embed } from './embed';
 
-export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document' | 'calculator';
+export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document' | 'calculator' | 'matrix';
 export interface Section {
   id: string;
   name: string;

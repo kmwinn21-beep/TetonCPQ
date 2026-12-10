@@ -8,6 +8,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
+import { ProspectMatrix } from '@/components/matrix/MatrixPages';
 import { Collapse } from '@/components/form/fields';
 import { useComments } from '@/components/proposal/Comments';
 import { PersonPhoto } from '@/components/resources/Person';
@@ -482,6 +483,10 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
           ) : (
             <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
           )}
+        </main>
+      ) : r && r.kind === 'matrix' ? (
+        <main data-res-main className="flex-1 min-w-0">
+          <ProspectMatrix key={r.id} token={token} />
         </main>
       ) : (
       <main data-res-main className="flex-1 min-w-0 px-4 sm:px-8 lg:px-11 pt-6 sm:pt-8 pb-28 sm:pb-16">

@@ -1683,4 +1683,27 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE share_link_emails ADD COLUMN start_from TEXT`,
     ],
   },
+  {
+    id: 66,
+    name: 'vendor decision matrix',
+    sql: [
+      // The prospect team's shared setup (vendors, categories, criteria, weights, notes) as JSON, one per deal.
+      `CREATE TABLE decision_matrix (
+        deal_id INTEGER PRIMARY KEY REFERENCES deals(id),
+        setup TEXT NOT NULL,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // Each person's own scores (criterion id → vendor id → 0–5), and what Teton sees of them: full, anon or hidden.
+      `CREATE TABLE decision_matrix_scores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        scores TEXT NOT NULL DEFAULT '{}',
+        share TEXT NOT NULL DEFAULT 'full' CHECK (share IN ('full', 'anon', 'hidden')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (deal_id, email)
+      )`,
+    ],
+  },
 ];

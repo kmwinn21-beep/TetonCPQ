@@ -358,7 +358,8 @@ async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src
     }
     const blocks = await withFiles(c.blocks, copyFile);
     const sectionId = sections.some((s) => s.id === c.sectionId) ? c.sectionId : sectionFor(kind);
-    // One ROI calculator a room.
+    // One ROI calculator (and one decision matrix) a room.
+    if (kind === 'matrix' && (made.some((m) => m.kind === 'matrix') || (await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'matrix' AND deleted_at IS NULL", args: [dealId] })).rows.length)) continue;
     if (kind === 'calculator' && (made.some((m) => m.kind === 'calculator') || (await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [dealId] })).rows.length)) continue;
     const meta = { roomNumbers: c.meta.roomNumbers, duration: c.meta.duration, recommended: c.meta.recommended, comments: c.meta.comments, icon: c.meta.icon, ...(kind === 'calculator' ? { lockPerf: c.meta.lockPerf === true, notify: c.meta.notify !== false } : {}) };
     const r = await db.execute({

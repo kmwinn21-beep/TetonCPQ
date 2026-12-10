@@ -66,6 +66,8 @@ export function autoIcon(r: Pick<Resource, 'kind' | 'embed' | 'file'>): { id: st
       return { id: 'document', tint: 'mint' };
     case 'calculator':
       return { id: 'calculator', tint: 'sky' };
+    case 'matrix':
+      return { id: 'chart', tint: 'sky' };
     default:
       return { id: 'open-link', tint: 'sand' };
   }
