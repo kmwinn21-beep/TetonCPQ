@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Neutral scorecard (plan + mock)</title>
+<style>
+  :root { --ink:#1B2430; --gray:#6B7380; --muted:#8A919C; --line:#ECE8DF; --paper:#FAF8F4; --blue:#2F78C8;
+          --n-ink:#20252B; --n-line:#E3E5E8; --n-bg:#F6F7F8; --n-acc:#3D4A5C; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:Inter, system-ui, -apple-system, sans-serif; color:var(--ink); background:#DCD8D1; font-size:13px; }
+  .intro { max-width:1180px; margin:28px auto 6px; padding:0 16px; }
+  .intro h1 { font-size:20px; margin:0 0 6px; }
+  .intro p { margin:0 0 8px; color:#4A515C; line-height:1.55; max-width:930px; }
+  .label { max-width:1180px; margin:30px auto 10px; padding:0 16px; font-weight:800; font-size:14px; color:#4A515C; }
+  .label span.n { display:inline-block; background:var(--ink); color:#fff; border-radius:6px; padding:2px 8px; margin-right:8px; }
+  .label small { display:block; font-weight:500; color:#5A616C; margin-top:6px; font-size:12.5px; line-height:1.55; max-width:1000px; }
+  .frame { max-width:1180px; margin:0 auto 34px; background:var(--paper); border-radius:12px; padding:22px; overflow:hidden; }
+  .row2 { display:grid; grid-template-columns:minmax(0,1fr) 320px; gap:24px; align-items:start; }
+  @media (max-width:980px) { .row2 { grid-template-columns:1fr; } }
+  .side p { margin:0 0 12px; line-height:1.55; color:#3E4550; }
+  .side b { color:var(--ink); }
+  .key { display:inline-block; background:#FFF4DB; border:1px solid #F2D59A; color:#8A5A00; font-size:10.5px; font-weight:800; border-radius:5px; padding:1px 6px; letter-spacing:.4px; }
+
+  /* ---------- neutral product (prospect side) ---------- */
+  .nb { background:#fff; border:1px solid var(--n-line); border-radius:12px; overflow:hidden; font-family:"IBM Plex Sans", system-ui, sans-serif; color:var(--n-ink); }
+  .nb .bar { display:flex; align-items:center; gap:10px; padding:12px 16px; border-bottom:1px solid var(--n-line); flex-wrap:wrap; }
+  .nb .mark { width:22px; height:22px; border-radius:5px; background:var(--n-acc); display:grid; place-items:center; }
+  .nb .mark i { width:10px; height:10px; border:2px solid #fff; border-radius:2px; }
+  .nb .wm { font-weight:700; font-size:14px; }
+  .nb .ctx { color:#6A7078; font-size:12.5px; }
+  .nb .sp { flex:1; }
+  .nb .btn { height:32px; padding:0 12px; border-radius:8px; border:1px solid #CDD1D6; background:#fff; font:inherit; font-size:12.5px; font-weight:600; color:var(--n-ink); display:inline-flex; align-items:center; gap:6px; }
+  .nb .btn.pri { background:var(--n-acc); border-color:var(--n-acc); color:#fff; }
+  .nb .disc { display:flex; gap:10px; align-items:flex-start; background:var(--n-bg); border-bottom:1px solid var(--n-line); padding:10px 16px; font-size:12.5px; line-height:1.5; color:#3E454D; }
+  .nb .disc b { color:var(--n-ink); }
+  .nb .disc a { color:var(--n-acc); font-weight:600; text-decoration:underline; }
+  .nb .body { padding:16px; }
+  .nb .tabs { display:inline-flex; background:var(--n-bg); border:1px solid var(--n-line); border-radius:9px; padding:3px; gap:2px; margin-bottom:14px; }
+  .nb .tabs span { padding:5px 12px; border-radius:7px; font-size:12.5px; font-weight:600; color:#5A6068; }
+  .nb .tabs span.on { background:#fff; color:var(--n-ink); box-shadow:0 1px 2px rgba(0,0,0,.08); }
+  .nb .cat { border:1px solid var(--n-line); border-left:4px solid #7C8796; border-radius:10px; margin-bottom:10px; overflow:hidden; }
+  .nb .cat h3 { margin:0; font-size:14px; padding:11px 14px 2px; }
+  .nb .cat .sub { padding:0 14px 10px; font-size:11.5px; color:#6A7078; }
+  .nb table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .nb th { text-align:left; font-size:10.5px; letter-spacing:.5px; text-transform:uppercase; color:#6A7078; font-weight:700; padding:7px 10px; background:var(--n-bg); border-top:1px solid var(--n-line); }
+  .nb td { padding:8px 10px; border-top:1px solid var(--n-line); vertical-align:middle; }
+  .nb .sc { display:inline-block; min-width:78px; padding:4px 8px; border:1px solid #D7DADF; border-radius:7px; font-weight:600; }
+  .nb .sc.e { color:#A2A8AF; border-style:dashed; }
+  .nb .vh { display:inline-flex; gap:6px; align-items:center; }
+  .nb .vc { display:inline-grid; place-items:center; width:20px; height:20px; border-radius:50%; background:#E6E9ED; color:#3E454D; font-size:8.5px; font-weight:800; }
+  .nb .vc.cs { background:#fff; border:1.5px dashed #A2A8AF; }
+  .nb .card { border:1px solid var(--n-line); border-radius:10px; padding:14px; margin-bottom:12px; }
+  .nb .card h4 { margin:0 0 4px; font-size:14px; }
+  .nb .card p { margin:0 0 10px; color:#5A6068; font-size:12.5px; line-height:1.5; }
+  .nb input { width:100%; height:36px; border:1px solid #CDD1D6; border-radius:8px; padding:0 10px; font:inherit; font-size:13px; }
+  .nb .linkrow { display:flex; gap:8px; align-items:center; }
+  .nb .linkrow code { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; background:var(--n-bg); border:1px solid var(--n-line); border-radius:8px; padding:8px 10px; font-size:12px; }
+  .nb ul.who { margin:6px 0 0; padding:0; list-style:none; }
+  .nb ul.who li { display:flex; gap:8px; padding:7px 0; border-top:1px solid var(--n-line); font-size:12.5px; align-items:center; }
+  .nb ul.who li small { color:#6A7078; margin-left:auto; }
+  .nb .sees { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .nb .sees div { background:var(--n-bg); border-radius:8px; padding:10px 12px; font-size:12px; line-height:1.55; }
+  .nb .sees b { display:block; font-size:12px; margin-bottom:3px; }
+  @media (max-width:640px){ .nb .sees{grid-template-columns:1fr} .nb .hidem{display:none} }
+
+  /* ---------- Teton side (as built look) ---------- */
+  .tt { background:#fff; border:1px solid var(--line); border-radius:14px; padding:16px 18px; }
+  .tt h3 { margin:0; font-size:15px; display:flex; gap:8px; align-items:center; }
+  .tt .pill { font-size:11px; font-weight:700; border-radius:99px; padding:2px 9px; background:#E6F4EC; color:#1E7A46; }
+  .tt .pill.g { background:#EEF0F3; color:#4A515C; }
+  .tt .stats { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; margin:14px 0; }
+  .tt .stats div { background:#FAF8F4; border:1px solid var(--line); border-radius:10px; padding:10px 12px; }
+  .tt .stats b { display:block; font-size:20px; }
+  .tt .stats small { color:var(--gray); font-size:11.5px; }
+  @media (max-width:640px){ .tt .stats{grid-template-columns:1fr 1fr} }
+  .tt .eb { font-size:10.5px; font-weight:800; letter-spacing:.7px; text-transform:uppercase; color:var(--gray); margin:14px 0 8px; }
+  .tt .tl { list-style:none; margin:0; padding:0; }
+  .tt .tl li { display:flex; gap:10px; padding:7px 0; border-top:1px solid var(--line); font-size:12.5px; }
+  .tt .tl li i { width:8px; height:8px; border-radius:50%; background:#9AA3AE; margin-top:5px; flex:none; }
+  .tt .tl li i.g { background:#2E9E5B; } .tt .tl li i.b { background:var(--blue); }
+  .tt .tl li small { margin-left:auto; color:var(--gray); white-space:nowrap; }
+  .tt table { width:100%; border-collapse:collapse; font-size:12.5px; }
+  .tt th { text-align:left; font-size:10.5px; letter-spacing:.5px; text-transform:uppercase; color:var(--gray); padding:6px 8px; border-bottom:1px solid var(--line); }
+  .tt td { padding:7px 8px; border-bottom:1px solid var(--line); }
+  .tt td.h { font-weight:700; text-align:center; border-radius:6px; }
+  .bar2 { height:8px; border-radius:4px; background:#EEF0F3; overflow:hidden; } .bar2 i { display:block; height:100%; background:#5B6B80; }
+  .note { background:#FFF8E8; border:1px solid #F2D59A; border-radius:10px; padding:10px 12px; font-size:12.5px; line-height:1.5; color:#5C4300; margin-top:12px; }
+
+  /* plan tables */
+  .pt { width:100%; border-collapse:collapse; background:#fff; border-radius:12px; overflow:hidden; font-size:12.5px; }
+  .pt th { text-align:left; background:#F3F0EA; font-size:10.5px; letter-spacing:.6px; text-transform:uppercase; color:#5A616C; padding:9px 12px; }
+  .pt td { padding:10px 12px; border-top:1px solid var(--line); vertical-align:top; line-height:1.5; }
+  .pt td:first-child { font-weight:700; width:24%; }
+  .ph { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; }
+  @media (max-width:900px){ .ph{grid-template-columns:1fr 1fr} } @media (max-width:560px){ .ph{grid-template-columns:1fr} }
+  .ph > div { background:#fff; border-radius:12px; padding:14px; border-top:4px solid var(--ink); }
+  .ph h4 { margin:0 0 2px; font-size:13.5px; } .ph small { color:var(--gray); }
+  .ph ul { margin:8px 0 0; padding-left:18px; line-height:1.5; font-size:12.5px; }
+  ol.q { background:#fff; border-radius:12px; padding:16px 16px 16px 36px; margin:0; line-height:1.6; }
+  ol.q li { margin-bottom:6px; }
+</style>
+</head>
+<body>
+
+<div class="intro">
+  <h1>Neutral scorecard: an unbranded decision matrix, still tied to the deal</h1>
+  <p>Same matrix engine we just built (setup, per-person scores, results, PDF), in a second, plain look on its own neutral web address. Prospects open it from a link with no email or sign-in, invite their team with links, and score. Teton sees only three things: that it was opened, that it was shared, and the scores with no names attached.</p>
+  <p><b>One recommendation shapes the whole design: say who shared it.</b> The page looks neutral but carries one plain line: <i>"Shared by Teton. Teton sees when this is opened and your team's scores without names."</i> If a prospect later found out an "independent" tool quietly reported their competitor scores to one of the vendors, it would hurt the deal and Teton's name far more than a logo would. Tracking without disclosure is also a privacy-law risk (GDPR/CCPA notice rules). Being upfront is also the strongest answer to "is this biased?": the scoring is transparent, the prospect controls the criteria and weights, and they know exactly what is shared.</p>
+  <p style="font-size:12px;color:#6B7380">Mock only. Sample data: Willow Haven (made up). Vendor names are shown as entered by the prospect, in alphabetical order.</p>
+</div>
+
+<!-- 1 -->
+<div class="label"><span class="n">1</span>Prospect opens the link: first visit
+  <small>No email and no sign-in. The link is the key. The disclosure is a slim bar, not a wall; "What Teton sees" opens the panel in 3.</small></div>
+<div class="frame"><div class="row2">
+  <div class="nb">
+    <div class="bar"><span class="mark"><i></i></span><span class="wm">Vendor Scorecard</span><span class="ctx">· Willow Haven · Resident safety platform</span><span class="sp"></span><button class="btn">Share with team</button><button class="btn">Print</button></div>
+    <div class="disc"><span>ⓘ</span><span><b>Shared by Teton,</b> one of the vendors you may be scoring. Teton sees when this scorecard is opened and your team's scores <b>without names</b>. Names, notes and who scored what stay with your team. <a>What Teton sees</a></span></div>
+    <div class="body">
+      <div class="card" style="max-width:520px">
+        <h4>What should your team call you?</h4>
+        <p>Optional. Only your team sees it, so they know whose scores are whose. Teton sees "Evaluator 1, 2, 3…".</p>
+        <input value="Dana" aria-label="Your name" />
+        <div style="display:flex;gap:8px;margin-top:10px"><button class="btn pri">Start scoring</button><button class="btn">Skip</button></div>
+      </div>
+      <div class="card" style="max-width:520px;margin-bottom:0">
+        <h4>Vendors you're comparing</h4>
+        <p>Listed A–Z. Add, rename or remove any of them; colors are assigned in order, not by vendor.</p>
+        <ul class="who" style="margin:0">
+          <li><span class="vc cs">CS</span>Current state <small>your setup today</small></li>
+          <li><span class="vc">IN</span>Inspiren</li>
+          <li><span class="vc">SA</span>SafelyYou</li>
+          <li><span class="vc">TE</span>Teton</li>
+          <li style="color:#3D4A5C;font-weight:600">＋ Add a vendor</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Neutral look.</b> Own name and address (for example <code>vendorscorecard.app</code>; to be chosen and bought), plain gray palette, generic mark. No Teton logo, colors, fonts, rep card or "Prepared by". The page title, link preview image and PDF are neutral too.</p>
+    <p><b>Fair by construction.</b> Vendors sort A–Z, colors go in list order, Teton isn't pinned first or highlighted, and "frontrunner" is computed exactly as it is today. The starter criteria come from a neutral library the prospect can edit (no Teton-only features worded as criteria).</p>
+    <p><b>Still tied to the deal.</b> The link is created from the deal page, so scores land on that deal for Teton, like the matrix-only link today.</p>
+    <p><span class="key">DECISION</span> Should the rep pre-fill the vendor list, or leave it to the prospect? Recommended: pre-fill (saves them time), A–Z, fully editable.</p>
+  </div>
+</div></div>
+
+<!-- 2 -->
+<div class="label"><span class="n">2</span>Scoring, in the neutral look
+  <small>The Score and Results tabs are the components we already built (select, bulk score, delete, results, PDF), with a "neutral" theme. Only the chrome changes.</small></div>
+<div class="frame"><div class="row2">
+  <div class="nb">
+    <div class="bar"><span class="mark"><i></i></span><span class="wm">Vendor Scorecard</span><span class="ctx hidem">· Willow Haven</span><span class="sp"></span><span class="ctx">Dana · 3 people on your team</span></div>
+    <div class="body">
+      <div class="tabs"><span>Set up</span><span class="on">Score</span><span>Results</span></div>
+      <div class="cat">
+        <h3>Resident Safety</h3>
+        <div class="sub">Weight 10/10 · 5 criteria</div>
+        <table>
+          <tr><th>Criterion</th><th>Wt</th><th><span class="vh"><span class="vc cs">CS</span>Current</span></th><th><span class="vh"><span class="vc">IN</span>Inspiren</span></th><th class="hidem"><span class="vh"><span class="vc">SA</span>SafelyYou</span></th><th class="hidem"><span class="vh"><span class="vc">TE</span>Teton</span></th></tr>
+          <tr><td>Alerts reach devices staff already carry</td><td>4</td><td><span class="sc">2 · Partial</span></td><td><span class="sc">4 · Strong</span></td><td class="hidem"><span class="sc">3 · Meets</span></td><td class="hidem"><span class="sc e">–</span></td></tr>
+          <tr><td>Role- and shift-based routing with escalation</td><td>4</td><td><span class="sc">1 · Poor</span></td><td><span class="sc">3 · Meets</span></td><td class="hidem"><span class="sc">4 · Strong</span></td><td class="hidem"><span class="sc e">–</span></td></tr>
+          <tr><td>Documented, available APIs</td><td>3</td><td><span class="sc">0 · None</span></td><td><span class="sc e">–</span></td><td class="hidem"><span class="sc">3 · Meets</span></td><td class="hidem"><span class="sc e">–</span></td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Same tool, second skin.</b> The matrix components take a <code>theme</code> (Teton / neutral). Everything you approved (privacy choice aside) works the same: select, bulk score, delete with undo, results charts, PDF.</p>
+    <p><b>Privacy choice simplified.</b> In the neutral version, everyone's scores reach Teton anonymized, as the disclosure says. A person can still switch theirs to <b>Private</b> (Teton sees nothing from them), as today.</p>
+    <p><b>Team notes</b> never reach Teton in this version.</p>
+  </div>
+</div></div>
+
+<!-- 3 -->
+<div class="label"><span class="n">3</span>Share with your team (and "What Teton sees")
+  <small>Each invite is its own link, so Teton can see "shared with 2 people, both opened" without anyone giving an email.</small></div>
+<div class="frame"><div class="row2">
+  <div class="nb">
+    <div class="bar"><span class="wm">Share with your team</span><span class="sp"></span><span class="ctx">✕</span></div>
+    <div class="body">
+      <div class="card">
+        <h4>Invite a teammate</h4>
+        <p>Makes a new link for one person. Send it any way you like (email, Teams, text). Nothing is sent from here.</p>
+        <div class="linkrow"><input value="Maria (nursing)" aria-label="Label for this link" style="max-width:200px" /><code>vendorscorecard.app/s/k7Q2-mR9x</code><button class="btn pri">Copy</button></div>
+        <ul class="who">
+          <li>Dana <span style="color:#6A7078">(you)</span><small>this browser</small></li>
+          <li>Maria (nursing)<small>opened · scored 12</small></li>
+          <li>Jordan (IT)<small>not opened yet</small></li>
+        </ul>
+      </div>
+      <div class="card">
+        <h4>Use it on another device</h4>
+        <p>Your personal link keeps your scores together on your phone or another computer.</p>
+        <div class="linkrow"><code>vendorscorecard.app/me/Zp41-…</code><button class="btn">Copy</button></div>
+      </div>
+      <div class="card" style="margin-bottom:0">
+        <h4>What Teton sees</h4>
+        <div class="sees">
+          <div><b>Teton sees</b>When the scorecard was opened · how many people use it · that invite links were made and opened · scores as "Evaluator 1, 2, 3", per criterion and overall</div>
+          <div><b>Teton doesn't see</b>Names you enter · notes · which person gave which score · anything from people set to Private · your email (never asked)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="side">
+    <p><b>Why per-person links.</b> With no email, the link is the only way to tell people apart. A team link still works (anyone who opens it becomes a new evaluator), but invite links give cleaner counts and let the team remove one person's access.</p>
+    <p><b>Forwarded links.</b> Anyone with a link can score. The team can turn on a 4-digit team passcode, or replace a link (the old one stops working). Teton can replace the main link from the deal page too.</p>
+    <p><span class="key">DECISION</span> Passcode off by default (less friction), or on? Recommended: off, offered in this panel.</p>
+  </div>
+</div></div>
+
+<!-- 4 -->
+<div class="label"><span class="n">4</span>Teton's view on the deal page
+  <small>A "Neutral scorecard" card in the deal room / deal page. Activity, not identities; results reuse the Results tab in anonymized mode.</small></div>
+<div class="frame"><div class="row2">
+  <div class="tt">
+    <h3>Neutral scorecard <span class="pill">Active</span><span class="pill g">vendorscorecard.app/s/…Wq3</span></h3>
+    <div class="stats">
+      <div><b>9</b><small>opens</small></div>
+      <div><b>3</b><small>people (browsers)</small></div>
+      <div><b>2 of 2</b><small>invite links opened</small></div>
+      <div><b>78%</b><small>criteria scored</small></div>
+    </div>
+    <div class="eb">Activity</div>
+    <ul class="tl">
+      <li><i class="g"></i>Evaluator 2 scored 12 criteria<small>Dec 10, 3:42 pm</small></li>
+      <li><i class="b"></i>Invite link opened by a new person (Evaluator 3)<small>Dec 10, 9:15 am</small></li>
+      <li><i class="b"></i>2 invite links created<small>Dec 9, 4:02 pm</small></li>
+      <li><i></i>First opened<small>Dec 9, 2:14 pm</small></li>
+      <li><i></i>Link created by you<small>Dec 8, 11:30 am</small></li>
+    </ul>
+    <div class="eb">Scores, anonymized (3 evaluators, combined)</div>
+    <table>
+      <tr><th>Vendor</th><th>Overall</th><th style="width:40%"></th></tr>
+      <tr><td>Teton</td><td>71%</td><td><div class="bar2"><i style="width:71%"></i></div></td></tr>
+      <tr><td>SafelyYou</td><td>58%</td><td><div class="bar2"><i style="width:58%"></i></div></td></tr>
+      <tr><td>Inspiren</td><td>54%</td><td><div class="bar2"><i style="width:54%"></i></div></td></tr>
+      <tr><td>Current state</td><td>31%</td><td><div class="bar2"><i style="width:31%"></i></div></td></tr>
+    </table>
+    <p style="font-size:12px;color:#6B7380;margin:10px 0 0">Open full results → per category, per criterion, Evaluator 1/2/3 split, PDF. Same screens as today's anonymized view.</p>
+    <div class="note">With only one evaluator, "anonymized" scores are still that one person's scores. Recommended: show them anyway (the disclosure says so), but label it "1 evaluator" so nobody over-reads it.</div>
+  </div>
+  <div class="side">
+    <p><b>Notifications</b> to the rep: first open, first new person, first scores, "scoring looks done" (90%+ scored). No per-click noise.</p>
+    <p><b>Vendor names in Teton's view.</b> Today's anonymized mode also hides vendor names ("Vendor 1, 2, 3"). For this version the ask is anonymous <i>people</i>, so the mock shows real vendor names.</p>
+    <p><span class="key">DECISION</span> Teton sees vendor names (recommended, and the disclosure says "scores") or Vendor 1/2/3 like today's anonymized mode?</p>
+  </div>
+</div></div>
+
+<!-- 5 -->
+<div class="label"><span class="n">5</span>How "opened" and "shared" work without an email</div>
+<div class="frame">
+  <table class="pt">
+    <tr><th>Signal</th><th>How it's measured</th><th>Watch out for</th></tr>
+    <tr><td>Opened</td><td>The page sends an "opened" ping only after it has been visible for a few seconds in a real browser. Loading the link alone doesn't count.</td><td>Email and chat link scanners (Outlook Safe Links, Slack previews) fetch links automatically. Counting only after the page runs and stays visible, and ignoring known scanner agents, keeps those out.</td></tr>
+    <tr><td>Distinct people</td><td>First visit creates a random ID kept in that browser (no personal data). Each ID becomes "Evaluator N".</td><td>Same person on phone + laptop = 2 people, unless they use their "another device" link. Clearing cookies or private windows also look like a new person. Counts are "about", and labelled as browsers.</td></tr>
+    <tr><td>Shared</td><td>Invite links made in the Share panel, and opened by a new browser. A new browser on the main link also counts as "likely shared".</td><td>Teammates can share a screen or pass one laptop; that shows as one person.</td></tr>
+    <tr><td>Progress</td><td>Share of criteria with at least one score, per evaluator and combined.</td><td>None.</td></tr>
+  </table>
+</div>
+
+<!-- 6 -->
+<div class="label"><span class="n">6</span>Build plan</div>
+<div class="frame">
+  <div class="ph">
+    <div><h4>1 · Neutral shell</h4><small>Small–medium</small><ul>
+      <li>Second domain pointed at the same app; host-based routing so it only serves scorecard pages</li>
+      <li><code>theme</code> prop on matrix components; neutral palette, mark, page title, link preview, PDF header</li>
+      <li>Vendors A–Z, colors by list order; neutral starter criteria library</li></ul></div>
+    <div><h4>2 · Links + anonymous people</h4><small>Medium</small><ul>
+      <li>Scorecard links: main, invite (with team label), personal "another device", replace/revoke, optional passcode</li>
+      <li>Scores keyed by an anonymous person ID instead of email; reuses the current setup + scores tables</li>
+      <li>Disclosure bar + "What Teton sees" panel</li></ul></div>
+    <div><h4>3 · Activity tracking</h4><small>Small</small><ul>
+      <li>Events: link created, opened (visible-page ping), new person, invite made/opened, scored, printed</li>
+      <li>Scanner/bot filtering; rate limiting on the public pages</li>
+      <li>Rep notifications (first open, new person, first scores, nearly done)</li></ul></div>
+    <div><h4>4 · Teton view</h4><small>Small</small><ul>
+      <li>Deal page / deal room card: stats, activity, overall table</li>
+      <li>Full results in anonymized mode (existing screens)</li>
+      <li>One per deal; choose branded matrix <i>or</i> neutral scorecard when sharing</li></ul></div>
+  </div>
+  <p style="margin:12px 2px 0;color:#4A515C;line-height:1.55">Most of the work is phases 1–2; the matrix itself (scoring, results, bulk score, delete, PDF) is reused as is. Outside the code: buy and connect the domain, and have whoever owns privacy review the disclosure wording.</p>
+</div>
+
+<!-- 7 -->
+<div class="label"><span class="n">7</span>Decisions for you</div>
+<div class="frame">
+  <ol class="q">
+    <li><b>Disclosure:</b> OK with the visible "Shared by Teton…" line? (Strongly recommended; the alternative is a hidden tie to a vendor.)</li>
+    <li><b>Name and address:</b> a neutral product name and domain (e.g. "Vendor Scorecard", vendorscorecard.app). You'd pick and buy it.</li>
+    <li><b>Vendor names in Teton's view:</b> real names (recommended) or Vendor 1/2/3?</li>
+    <li><b>Vendor list:</b> rep pre-fills it (A–Z, editable), or the prospect starts blank?</li>
+    <li><b>Passcode:</b> off by default (recommended) or on?</li>
+    <li><b>Branded matrix:</b> keep both and choose per deal (recommended), or replace the branded one?</li>
+  </ol>
+</div>
+
+</body>
+</html>
