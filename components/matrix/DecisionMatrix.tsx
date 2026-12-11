@@ -619,6 +619,49 @@ function ScorePane(props: {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [],
   );
+  // Bulk scoring: in Select mode, give the picked criteria one score for one vendor (your own scores only).
+  const [bulkV, setBulkV] = useState(s.vendors[0]?.id ?? '');
+  const [bulkN, setBulkN] = useState('');
+  const [scored, setScored] = useState<{ msg: string; v: string; prev: Record<string, number | null> } | null>(null);
+  const scoredTimer = useRef<ReturnType<typeof setTimeout>>();
+  const [flash, setFlash] = useState<Set<string>>(() => new Set());
+  useEffect(() => () => clearTimeout(scoredTimer.current), []);
+  const bulkVendor = s.vendors.find((v) => v.id === bulkV) ?? s.vendors[0];
+  const putScores = (v: string, vals: Record<string, number | null>) =>
+    setMine({
+      scores: (x) => {
+        const out = { ...x };
+        for (const [rid, n] of Object.entries(vals)) {
+          const row = { ...(out[rid] ?? {}) };
+          if (n == null) delete row[v];
+          else row[v] = n;
+          if (Object.keys(row).length) out[rid] = row;
+          else delete out[rid];
+        }
+        return out;
+      },
+    });
+  const applyBulk = (ids: string[]) => {
+    if (!bulkVendor || !ids.length || bulkN === '') return;
+    const n = bulkN === 'clear' ? null : Number(bulkN);
+    const v = bulkVendor.id;
+    const prev: Record<string, number | null> = {};
+    for (const rid of ids) prev[rid] = who?.scores[rid]?.[v] ?? null;
+    putScores(v, Object.fromEntries(ids.map((rid) => [rid, n])));
+    if (goneRef.current) commitGone();
+    const c = ids.length;
+    const what = `${c} ${c === 1 ? 'criterion' : 'criteria'}`;
+    setScored({ msg: n == null ? `Cleared ${vname(s, bulkVendor)}’s score on ${what}` : `Scored ${vname(s, bulkVendor)} ${n} · ${LABELS[n]} on ${what}`, v, prev });
+    clearTimeout(scoredTimer.current);
+    scoredTimer.current = setTimeout(() => setScored(null), 8000);
+    setFlash(new Set(ids.map((rid) => `${rid}:${v}`)));
+    setTimeout(() => setFlash(new Set()), 1200);
+  };
+  const undoScored = () => {
+    if (scored) putScores(scored.v, scored.prev);
+    clearTimeout(scoredTimer.current);
+    setScored(null);
+  };
   const exitSelect = () => {
     setSelCat(null);
     setPicked(new Set());
@@ -641,6 +684,7 @@ function ScorePane(props: {
       else n.delete(rows[j].id);
     }
     lastPick.current = i;
+    if (shift) getSelection()?.removeAllRanges();
     setPicked(n);
   };
   const removeRows = (cat: string, ids: string[], all: boolean) => {
@@ -658,6 +702,7 @@ function ScorePane(props: {
         const g = { cat, ids: new Set(ids), msg };
         goneRef.current = g;
         setGone(g);
+        setScored(null);
         goneTimer.current = setTimeout(commitGone, 8000);
       },
       matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 300,
@@ -738,7 +783,7 @@ function ScorePane(props: {
                     <button type="button" role="menuitem" tabIndex={menu === k.id ? 0 : -1} disabled={!k.rows.length} onClick={() => startSelect(k.id)}>
                       <span className="mi" aria-hidden="true">☑</span>
                       <span>
-                        Select criteria…<small>Pick several, then delete them</small>
+                        Select criteria…<small>Pick several, then score or delete them</small>
                       </span>
                     </button>
                     <button
@@ -796,6 +841,31 @@ function ScorePane(props: {
                         </button>
                       )}
                     </span>
+                    {ed && bulkVendor && (
+                      <span className="bulk" role="group" aria-label="Score the selected criteria">
+                        <span className="bl">Score</span>
+                        <select className="sel" value={bulkVendor.id} aria-label="Vendor to score" onChange={(e) => setBulkV(e.target.value)}>
+                          {s.vendors.map((v) => (
+                            <option key={v.id} value={v.id}>
+                              {vname(s, v)}
+                            </option>
+                          ))}
+                        </select>
+                        <span className="bl">as</span>
+                        <select className={`sel ${bulkN === '' || bulkN === 'clear' ? 'empty' : ''}`} style={{ backgroundColor: bulkN === '' || bulkN === 'clear' ? undefined : heat(Number(bulkN)) }} value={bulkN} aria-label="Score to give" onChange={(e) => setBulkN(e.target.value)}>
+                          <option value="">Pick a score</option>
+                          {[0, 1, 2, 3, 4, 5].map((x) => (
+                            <option key={x} value={x}>
+                              {x} · {LABELS[x]}
+                            </option>
+                          ))}
+                          <option value="clear">– Clear score</option>
+                        </select>
+                        <button type="button" className="btn pri" disabled={!n || bulkN === ''} onClick={() => applyBulk(k.rows.filter((r) => picked.has(r.id)).map((r) => r.id))}>
+                          Apply{n ? ` to ${n}` : ''}
+                        </button>
+                      </span>
+                    )}
                     <span className="selbtns">
                       <button type="button" className="btn danger" disabled={!n} onClick={() => setAsk({ cat: k.id, ids: k.rows.filter((r) => picked.has(r.id)).map((r) => r.id), all: false })}>
                         🗑 Delete {n || ''}
@@ -866,7 +936,7 @@ function ScorePane(props: {
                     {s.vendors.map((v) => {
                       const val = who?.scores[r.id]?.[v.id] ?? null;
                       return (
-                        <div key={v.id}>
+                        <div key={v.id} className={`${flash.has(`${r.id}:${v.id}`) ? 'flash' : ''} ${sel && bulkVendor?.id === v.id && ed ? 'bulkcol' : ''}`}>
                           <span className="lbl">{vname(s, v)}</span>
                           {ed ? (
                             <select
@@ -963,8 +1033,29 @@ function ScorePane(props: {
           onConfirm={() => removeRows(ask.cat, ask.ids, ask.all)}
         />
       )}
-      {selCat && !ask && <PhoneSelectBar n={selRows.filter((r) => picked.has(r.id)).length} onDone={exitSelect} onDelete={() => setAsk({ cat: selCat, ids: selRows.filter((r) => picked.has(r.id)).map((r) => r.id), all: false })} />}
+      {selCat && !ask && (
+        <PhoneSelectBar
+          n={selRows.filter((r) => picked.has(r.id)).length}
+          onDone={exitSelect}
+          onDelete={() => setAsk({ cat: selCat, ids: selRows.filter((r) => picked.has(r.id)).map((r) => r.id), all: false })}
+          score={
+            ed && bulkVendor
+              ? {
+                  vendors: s.vendors.map((v) => ({ id: v.id, name: vname(s, v) })),
+                  v: bulkVendor.id,
+                  setV: setBulkV,
+                  val: bulkN,
+                  setVal: setBulkN,
+                  labels: LABELS,
+                  bg: heat,
+                  onApply: () => applyBulk(selRows.filter((r) => picked.has(r.id)).map((r) => r.id)),
+                }
+              : undefined
+          }
+        />
+      )}
       {gone && <UndoToast msg={gone.msg} onUndo={undo} onClose={commitGone} />}
+      {scored && !gone && <UndoToast msg={scored.msg} onUndo={undoScored} onClose={() => setScored(null)} lift={!!selCat} />}
     </>
   );
 }

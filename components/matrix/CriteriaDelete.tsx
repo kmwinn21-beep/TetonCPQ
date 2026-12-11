@@ -107,9 +107,9 @@ export function DeleteDialog(props: {
 }
 
 /** "Deleted 3 criteria from Resident Safety · Undo". Nothing is saved until it goes. */
-export function UndoToast({ msg, onUndo, onClose }: { msg: string; onUndo: () => void; onClose: () => void }) {
+export function UndoToast({ msg, onUndo, onClose, lift }: { msg: string; onUndo: () => void; onClose: () => void; lift?: boolean }) {
   return createPortal(
-    <div className="fixed inset-x-0 bottom-4 max-sm:bottom-[max(16px,env(safe-area-inset-bottom))] z-[96] flex justify-center px-4 pointer-events-none" style={FONT}>
+    <div className={`fixed inset-x-0 bottom-4 max-sm:bottom-[max(16px,env(safe-area-inset-bottom))] ${lift ? 'max-[700px]:!bottom-[136px]' : ''} z-[96] flex justify-center px-4 pointer-events-none`}  style={FONT}>
       <div role="status" className="pointer-events-auto flex items-center gap-3 rounded-xl bg-[#1B2430] pl-4 pr-2 py-2 text-[13px] text-white shadow-[0_12px_32px_rgba(0,0,0,.25)] [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
         <span className="min-w-0">{msg}</span>
         <button type="button" className="h-8 px-2 rounded-lg font-semibold text-[#8EC0FF] hover:bg-white/10" onClick={onUndo}>
@@ -125,15 +125,58 @@ export function UndoToast({ msg, onUndo, onClose }: { msg: string; onUndo: () =>
 }
 
 /** On phones, select mode's Done and Delete sit at the bottom of the screen, within thumb reach. */
-export function PhoneSelectBar({ n, onDone, onDelete }: { n: number; onDone: () => void; onDelete: () => void }) {
+export interface PhoneScore {
+  vendors: { id: string; name: string }[];
+  v: string;
+  setV: (id: string) => void;
+  val: string;
+  setVal: (v: string) => void;
+  labels: readonly string[];
+  bg: (n: number) => string;
+  onApply: () => void;
+}
+
+export function PhoneSelectBar({ n, onDone, onDelete, score }: { n: number; onDone: () => void; onDelete: () => void; score?: PhoneScore }) {
+  const SEL = 'h-11 min-w-0 flex-1 rounded-[10px] border border-[#D5D9DE] bg-white px-2 text-[14px] font-semibold';
   return createPortal(
-    <div className="min-[701px]:hidden fixed inset-x-0 bottom-0 z-[94] flex gap-2 border-t border-[#ECE8DF] bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,.08)] [animation:sheetUp_.2s_ease-out] motion-reduce:[animation:none]" style={FONT}>
+    <div className="min-[701px]:hidden fixed inset-x-0 bottom-0 z-[94] border-t border-[#ECE8DF] bg-white px-4 pt-3 pb-[max(12px,env(safe-area-inset-bottom))] shadow-[0_-8px_24px_rgba(0,0,0,.08)] [animation:sheetUp_.2s_ease-out] motion-reduce:[animation:none]" style={FONT}>
+      {score && (
+        <div className="mb-2 flex items-center gap-2" role="group" aria-label="Score the selected criteria">
+          <select className={SEL} value={score.v} aria-label="Vendor to score" onChange={(e) => score.setV(e.target.value)}>
+            {score.vendors.map((v) => (
+              <option key={v.id} value={v.id}>
+                {v.name}
+              </option>
+            ))}
+          </select>
+          <select
+            className={SEL}
+            style={{ backgroundColor: score.val === '' || score.val === 'clear' ? undefined : score.bg(Number(score.val)) }}
+            value={score.val}
+            aria-label="Score to give"
+            onChange={(e) => score.setVal(e.target.value)}
+          >
+            <option value="">Score…</option>
+            {[0, 1, 2, 3, 4, 5].map((x) => (
+              <option key={x} value={x}>
+                {x} · {score.labels[x]}
+              </option>
+            ))}
+            <option value="clear">– Clear</option>
+          </select>
+          <button type="button" className="h-11 shrink-0 rounded-[10px] bg-[#1B2430] px-4 text-white text-[14px] font-semibold disabled:opacity-40" disabled={!n || score.val === ''} onClick={score.onApply}>
+            Apply
+          </button>
+        </div>
+      )}
+      <div className="flex gap-2">
       <button type="button" className="h-11 flex-1 rounded-[10px] border border-[#D5D9DE] bg-white text-[14px] font-semibold" onClick={onDone}>
         Done
       </button>
       <button type="button" className="h-11 flex-[2] rounded-[10px] bg-[#C0392B] text-white text-[14px] font-semibold disabled:opacity-40" disabled={!n} onClick={onDelete}>
         🗑 Delete {n || ''}
       </button>
+      </div>
     </div>,
     document.body,
   );

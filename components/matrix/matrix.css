@@ -390,7 +390,15 @@ body:has(>.dm-print)>*:not(.dm-print){display:none!important}
 .dm .tri.all::after{content:'';position:absolute;left:5.5px;top:1.5px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 .dm .selct{display:flex;align-items:center;gap:10px;font-size:13px;flex-wrap:wrap}
 .dm .selbtns{margin-left:auto;display:flex;gap:8px}
-.dm .selmode .trow:not(.th){cursor:pointer;transition:background .15s}
+.dm .bulk{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding-left:12px;border-left:1px solid #C9DCF5}
+.dm .bulk .bl{font-size:12.5px;font-weight:600;color:var(--mut)}
+.dm .bulk .sel{width:auto;min-width:120px;max-width:190px;height:36px;background-color:#fff}
+.dm .btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.dm .btn.pri:hover:not(:disabled){filter:brightness(.94)}
+.dm .selmode .trow:not(.th)>div.bulkcol:not(.num):not(.ctext){opacity:1}
+.dm .trow>div.flash .sel,.dm .trow>div.flash .ro{animation:dm-flash 1.2s ease}
+@keyframes dm-flash{0%,30%{box-shadow:0 0 0 3px rgba(43,108,224,.45)}100%{box-shadow:0 0 0 0 rgba(43,108,224,0)}}
+.dm .selmode .trow:not(.th){cursor:pointer;transition:background .15s;user-select:none;-webkit-user-select:none}
 .dm .selmode .trow:not(.th):hover{background:#F7FAFE}
 .dm .selmode .trow.picked{background:#EEF5FE}
 .dm .selmode .trow:not(.th)>div:not(.num):not(.ctext){opacity:.4;pointer-events:none}
@@ -409,7 +417,9 @@ body:has(>.dm-print)>*:not(.dm-print){display:none!important}
 .dm .cmenu{position:fixed;left:0;right:0;top:auto;bottom:0;width:auto;max-width:none;border-radius:16px 16px 0 0;padding:10px 10px max(12px,env(safe-area-inset-bottom));transform:translateY(100%);z-index:60;box-shadow:0 -12px 32px rgba(27,36,48,.18)}
 .dm .cmenu.open{transform:none}
 .dm .selbtns{display:none}
+.dm .bulk{display:none}
+.dm .selmode{padding-bottom:120px}
 .dm .selmode .trow:not(.th) .num{display:block;position:absolute;left:12px;top:14px;padding:0}
 .dm .selmode .trow .ctext{padding-left:30px}
 .dm .selmode{padding-bottom:64px}}
-@media(prefers-reduced-motion:reduce){.dm .trow.leaving{animation:none}.dm .selmode .trow,.dm .tri,.dm .cmenu button{transition:none}}
+@media(prefers-reduced-motion:reduce){.dm .trow>div.flash .sel,.dm .trow>div.flash .ro{animation:none}.dm .trow.leaving{animation:none}.dm .selmode .trow,.dm .tri,.dm .cmenu button{transition:none}}
