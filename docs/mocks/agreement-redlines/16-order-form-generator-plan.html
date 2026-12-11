@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Order form generator: plan update</title>
+<style>
+:root{--ink:#1C1F24;--muted:#6B7380;--soft:#8A919C;--line:#ECE8DF;--bg:#F7F5F1;--blue:#2F62C8;--bluebg:#EEF4FD;--green:#1E7A4C;--greenbg:#E6F4EC;--amber:#8A5A0E;--amberbg:#FBEFD9;--violet:#5B47C2;--violetbg:#EFEAFC;--coral:#B3402A;--coralbg:#FDECE7}
+*{box-sizing:border-box}
+body{margin:0;background:#E9E6E0;font-family:Inter,system-ui,sans-serif;color:var(--ink);font-size:13px}
+.wrap{max-width:1180px;margin:0 auto;padding:28px 24px 48px}
+h1{font-size:20px;margin:0 0 4px} .lede{color:var(--muted);margin:0 0 4px;line-height:1.5;max-width:900px}
+.lbl{font-size:10.5px;font-weight:800;letter-spacing:1.3px;text-transform:uppercase;color:#7D7466;margin:30px 0 10px} .lbl span{font-weight:600;letter-spacing:0;text-transform:none;color:var(--soft);margin-left:6px;font-size:12px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.pad{padding:16px 18px}
+table{width:100%;border-collapse:collapse}
+th{font-size:10px;letter-spacing:1px;text-transform:uppercase;color:var(--soft);font-weight:700;text-align:left;padding:8px 10px;border-bottom:1px solid #F1EEE8;background:#FBFAF7}
+td{padding:8px 10px;border-bottom:1px solid #F5F2EC;vertical-align:top;font-size:12.5px;line-height:1.45}
+tr:last-child td{border-bottom:0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;background:#F4F2EE;border-radius:4px;padding:1px 5px;white-space:nowrap}
+.tag{font-size:10px;font-weight:700;border-radius:5px;padding:2px 6px;white-space:nowrap;display:inline-block}
+.have{background:var(--greenbg);color:var(--green)} .calc{background:var(--bluebg);color:var(--blue)} .new{background:var(--violetbg);color:var(--violet)} .fix{background:var(--amberbg);color:var(--amber)}
+.grp td{background:#FBFAF7;font-weight:700;font-size:11px;letter-spacing:.6px;text-transform:uppercase;color:#7D7466}
+.row{display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap}
+.side{font-size:12.5px;color:#4E5562;line-height:1.55;flex:1;min-width:260px} .side p{margin:0 0 10px} .side b{color:var(--ink)}
+/* The document */
+.doc{background:#fff;width:720px;max-width:100%;box-shadow:0 2px 14px rgba(0,0,0,.08);border-radius:6px;padding:34px 40px;font-family:Georgia,'Times New Roman',serif;font-size:12.5px;color:#222}
+.doc h3{font-family:Inter,sans-serif;font-size:13px;margin:16px 0 6px}
+.doc p{line-height:1.55;margin:0 0 10px}
+.doc table{font-family:Inter,sans-serif;margin:8px 0 16px;border:1px solid #CFCAC0}
+.doc caption{font-family:Inter,sans-serif;font-weight:700;font-size:12px;text-align:left;padding:6px 8px;background:#1C1F24;color:#fff;caption-side:top}
+.doc th{background:#F1EEE8;color:#333;text-transform:none;letter-spacing:0;font-size:10.5px;border:1px solid #DDD8CE;vertical-align:bottom}
+.doc td{border:1px solid #E5E1D8;font-size:11.5px;padding:6px 8px}
+.doc td.n{text-align:right;white-space:nowrap}
+.doc tr.tot td{font-weight:700;background:#FAF8F4}
+.doc tr.due td{font-weight:800;background:#F1EEE8}
+.doc tr.newrow td{background:#F3F0FD}
+.doc tr.newrow td:first-child{box-shadow:inset 3px 0 0 var(--violet)}
+.v{background:#FFF6D6;border-radius:3px;padding:0 2px;font-family:inherit}
+.f{display:block;font-family:ui-monospace,Menlo,monospace;font-size:9.5px;color:var(--violet);margin-top:2px;white-space:normal}
+.cond{border-left:3px solid var(--blue);padding-left:10px;margin-left:-13px}
+.cond small{display:block;font-family:Inter,sans-serif;font-size:10px;font-weight:700;color:var(--blue);letter-spacing:.4px;text-transform:uppercase;margin-bottom:2px}
+/* App screens */
+.app{background:var(--bg);border-radius:12px;box-shadow:0 2px 14px rgba(0,0,0,.08);padding:18px;width:560px;max-width:100%;font-family:Inter,sans-serif}
+.app h4{margin:0 0 2px;font-size:16px} .app .s{color:var(--muted);margin:0 0 12px;font-size:12px}
+.chk{background:#fff;border:1px solid var(--line);border-radius:10px;padding:4px 12px;margin-bottom:12px}
+.chk div{display:flex;gap:8px;align-items:center;padding:7px 0;border-bottom:1px solid #F3F0EA;font-size:12.5px} .chk div:last-child{border-bottom:0}
+.chk i{width:16px;height:16px;border-radius:99px;font-style:normal;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ok i{background:var(--greenbg);color:var(--green)} .miss i{background:var(--coralbg);color:var(--coral)}
+.chk em{margin-left:auto;font-style:normal;color:var(--blue);font-weight:600;font-size:12px}
+.btn{height:34px;padding:0 14px;border-radius:8px;border:1px solid #DCD8D0;background:#fff;font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:6px;color:var(--ink)}
+.btn.dark{background:var(--ink);color:#fff;border-color:var(--ink)} .btn.off{opacity:.45}
+.steps{background:#fff;border:1px solid var(--line);border-radius:12px;padding:18px 22px}
+.steps ol{margin:0;padding-left:18px;line-height:1.6;color:#3A3F47} .steps li{margin-bottom:8px} .steps li b{color:var(--ink)}
+@media (max-width:700px){code{white-space:normal;word-break:break-all}.doc{overflow-x:auto}.card{overflow-x:auto}.wrap{padding:16px}.doc{padding:20px 16px}.app{width:100%}}
+
+.phase{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.ph{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:6px}
+.ph h5{margin:0;font-size:13px} .ph .k{font-size:10px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:var(--soft)}
+.ph ul{margin:0;padding-left:16px;line-height:1.5;color:#3A3F47;font-size:12px} .ph li{margin-bottom:3px}
+.ph .gate{margin-top:auto;border-top:1px dashed #E2DDD3;padding-top:8px;font-size:11.5px;color:var(--muted)} .ph .gate b{color:var(--ink)}
+.ph.p0{border-top:3px solid var(--coral)} .ph.p1{border-top:3px solid var(--green)} .ph.p2{border-top:3px solid var(--blue)} .ph.p3{border-top:3px solid var(--violet)} .ph.p4{border-top:3px dashed #B9B2A4;background:#FBFAF7}
+.sz{font-size:10px;font-weight:700;border-radius:5px;padding:1px 6px;background:#F1EEE8;color:#5E5648;align-self:flex-start}
+.verdict td:first-child{font-weight:600}
+.agree{background:var(--greenbg);color:var(--green)} .adj{background:var(--amberbg);color:var(--amber)} .add{background:var(--violetbg);color:var(--violet)}
+.recon{width:640px}
+.rt td{font-size:12px} .rt td.m{color:var(--coral);font-weight:700} .rt tr.bad td{background:#FFF8F5}
+.choice{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px} .choice span{border:1px solid #DCD8D0;border-radius:7px;padding:3px 8px;font-size:11.5px;background:#fff;font-weight:600} .choice span.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.note{background:var(--amberbg);color:var(--amber);border-radius:8px;padding:8px 10px;font-size:12px;margin-top:8px}
+.ro td{color:var(--muted)} .ro td:first-child::before{content:'🔒 ';font-size:10px}
+.pol td:nth-child(2){font-weight:600}
+.tier{font-size:10px;font-weight:800;border-radius:5px;padding:2px 6px;white-space:nowrap}
+.t1{background:var(--greenbg);color:var(--green)} .t2{background:var(--amberbg);color:var(--amber)} .t3{background:var(--coralbg);color:var(--coral)}
+.q{background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px 18px} .q ol{margin:0;padding-left:18px;line-height:1.6} .q li{margin-bottom:8px}
+@media (max-width:1000px){.phase{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:600px){.phase{grid-template-columns:1fr}.recon{width:100%}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Order form generator: what the research adds to the plan</h1>
+  <p class="lede">A plan update, not a rebuild. It goes with <a href="14-order-form-generator.html">14 · Order form generator</a> and is based on the research doc (Dec 11). Most of the existing plan stands. Four things are added: <b>reconciliation at Mark final</b> as a core control, <b>amendments</b> as their own document type, <b>versioned paper</b>, and <b>tiered clause variants</b>. The build order changes too: the <b>MSA</b> goes first and the <b>clause library</b> goes last. Sample deal: ABC Senior Living (made up).</p>
+
+  <!-- 0. Verdicts -->
+  <div class="lbl">1 · The research, point by point <span>what changes in our plan</span></div>
+  <div class="card">
+    <table class="verdict">
+      <thead><tr><th style="width:26%">Research point</th><th style="width:90px">Our call</th><th>What it means for the plan</th></tr></thead>
+      <tbody>
+        <tr><td>Word stays Legal's authoring tool; placeholders are checked on upload; values come from the saved version; nothing is regenerated after sending; republished wording doesn't rewrite sent paper; checklist blocks only on Teton data</td><td><span class="tag agree">Keep</span></td><td>Already in the plan. No change.</td></tr>
+        <tr><td>Build the generator before the clause library</td><td><span class="tag agree">Adopt</span></td><td>The clause library, Legal approval and the Special terms panel move to phase 4, with no date. Until then, optional clauses are on or off by deal facts only (pilot, credits), as in mock 14 §3.</td></tr>
+        <tr><td>Build the MSA first</td><td><span class="tag agree">Adopt</span></td><td>Phase 1 is the MSA: a few fields, no tables. It proves upload, placeholder checks, merge, Word output and paper versioning before any fee table exists.</td></tr>
+        <tr><td>The read-back check is the core control</td><td><span class="tag add">Add · §3</span></td><td>Reconciliation at Mark final replaces the "active version matches" checkbox (today in <code>markFinal</code>). Each difference becomes a deviation record. It ships with the Order Form in phase 2.</td></tr>
+        <tr><td>Amendments are their own document type</td><td><span class="tag add">Add · §4</span></td><td>New <code>amendment</code> kind (Order Form #2, #3…). It references the signed form, shows existing communities read-only and is co-termed. It plugs into the Amend flow from the signed-lock mock. It's blocked on the expansion policy decisions in §4.</td></tr>
+        <tr><td>Record the template and clause versions with each document</td><td><span class="tag add">Add · §5</span></td><td>Every generated file stores its deal version, template version, clause versions and the merged values, so "what did we send in March" has an answer.</td></tr>
+        <tr><td>Tiers, not a flat list of variants</td><td><span class="tag add">Add · §6</span></td><td>Phase 4 clause variants are tagged Preferred / Acceptable / Last resort. Only the tier decides approval, using the existing guardrail approver setup.</td></tr>
+        <tr><td>Distance from standard as a computed field</td><td><span class="tag adj">Adjust</span></td><td>It falls out of the deviation records from phase 2 (a count per deal, split by tier once tiers exist). Phase 2 only reports it. Using it to skip review comes later, and only if you want reps sending without review at all.</td></tr>
+        <tr><td>Use docxtemplater</td><td><span class="tag adj">Adjust</span></td><td>Yes for merging (the free core). Our own Word code (<code>lib/agreement/docx.ts</code>) still handles reading tracked changes, diffs and reconciliation. The paid subtemplate module (€500/yr, price to confirm) only matters for the phase 4 clause library, so there's no spend now.</td></tr>
+        <tr><td>Spike the Implementation Fees table first</td><td><span class="tag agree">Adopt</span></td><td>Phase 0: a few days on the nested <code>{#sites}</code> / <code>{#sensors}</code> table rows, run against your real Word form, opened in Word and LibreOffice, before anything else is built.</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 1. Phases -->
+  <div class="lbl">2 · Build order <span>each gate is a real stopping point · sizes are relative</span></div>
+  <div class="phase">
+    <div class="ph p0"><span class="k">Phase 0</span><h5>Spike: the fee table</h5><span class="sz">Days</span>
+      <ul><li>Add docxtemplater (free core) next to our Word code</li><li>Your Order Form with nested rows: per community, plus a sensor row only when it has sensors</li><li>Split credit rows, totals, money and "three (3)" formatting</li><li>Open the output in Word, LibreOffice and the e-signature PDF render</li></ul>
+      <div class="gate"><b>Gate:</b> the table never breaks across 0–8 communities, with or without sensors. If it does, fall back to building that one table in our own code.</div></div>
+    <div class="ph p1"><span class="k">Phase 1</span><h5>Template pipeline + MSA</h5><span class="sz">Small–medium</span>
+      <ul><li>Settings → Agreement: upload a template per document kind, with a placeholder report and version history (same pattern as Default text)</li><li><b>Generate from the deal</b> for the MSA (entity, address, effective date, signer)</li><li>Paper versioning (§5)</li><li>Data the generator needs: address and billing contact in the agreement request form, per-deal service term, credit deadline, Order Form number, renewal and notice defaults, Teton signer; <b>Multicam</b> and <b>Phones</b> in the price book</li></ul>
+      <div class="gate"><b>Gate:</b> a generated MSA goes through the existing redline → final → e-sign flow unchanged.</div></div>
+    <div class="ph p2"><span class="k">Phase 2</span><h5>Order Form + reconciliation</h5><span class="sz">Medium</span>
+      <ul><li>Order Form generation as in mock 14 (subscription template)</li><li>Each merged value is wrapped in a tagged Word content control, so it can be found again after redlines</li><li><b>Reconcile at Mark final</b> (§3) replaces the checkbox</li><li>Deviation records + a per-deal "changes from standard" count</li><li>"Deal changed since generated" banner and Regenerate</li></ul>
+      <div class="gate"><b>Gate:</b> stop here and you have the generator and the control that keeps it honest.</div></div>
+    <div class="ph p3"><span class="k">Phase 3</span><h5>Amendments</h5><span class="sz">Medium · blocked on policy</span>
+      <ul><li><code>amendment</code> document kind, numbered #2, #3…</li><li>Starts from <b>Amend deal…</b> on a signed deal (signed-lock mock)</li><li>Existing vs added communities, co-termed end date, rate rules, proration</li><li>Reconciliation compares against the amended version</li></ul>
+      <div class="gate"><b>Gate:</b> needs the expansion policy decisions in §4 first.</div></div>
+    <div class="ph p4"><span class="k">Phase 4 · unscheduled</span><h5>Clause library</h5><span class="sz">Large</span>
+      <ul><li>Clauses as records with conditions, order and parent/child (hide a parent, hide its children)</li><li>Tiered variants and approval routing (§6)</li><li>Editing a clause on a deal copies it to that deal (copy-on-write)</li><li>Owner, review cadence, guidance notes</li><li>First-pass yield, rounds per clause, promote and prune</li></ul>
+      <div class="gate"><b>Start when:</b> phase 2's deviation records show which clauses actually get negotiated.</div></div>
+  </div>
+  <p class="lede" style="margin-top:10px;font-size:12px">The research estimates roughly 9–12 weeks to the end of phase 3. Phase 1 should come in at the low end because it reuses what's already built: Settings tabs, Default text's publish and history, the agreement workspace and the guardrail approvers. Phase 3's length depends on how quickly the expansion policy is settled, not on code.</p>
+
+  <!-- 3. Reconciliation -->
+  <div class="lbl">3 · Reconcile at Mark final <span>replaces "The deal's active version matches…" checkbox</span></div>
+  <div class="row">
+    <div class="app recon">
+      <h4>Mark the Order Form final</h4>
+      <p class="s">Round 3 (accepted by Dana Lee) compared with the deal’s active version, v12</p>
+      <div class="card">
+        <table class="rt">
+          <thead><tr><th>Field</th><th>Order Form says</th><th>Deal v12 says</th><th></th></tr></thead>
+          <tbody>
+            <tr><td>Communities, beds</td><td>Maple Grove 64 · Cedar Point 40</td><td>Same</td><td>✓</td></tr>
+            <tr><td>Platform rate</td><td>$99</td><td>$99</td><td>✓</td></tr>
+            <tr class="bad"><td>Service term</td><td class="m">3+24</td><td>3+36</td><td>≠</td></tr>
+            <tr class="bad"><td>Install credit</td><td class="m">100% (pilot) + 50% at conversion</td><td>100% (pilot) + 25% at conversion</td><td>≠</td></tr>
+            <tr><td>Additional sensors</td><td>18 × $300</td><td>Same</td><td>✓</td></tr>
+            <tr class="bad"><td>Clause text</td><td class="m">Break Clause: 90 → 60 days</td><td>Standard wording</td><td>≠</td></tr>
+            <tr><td>Billing contact</td><td>Filled in by client</td><td>(blank line)</td><td>＋ save to deal</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div style="margin-top:10px;font-size:12.5px"><b>Service term · 3+24 vs 3+36</b>
+        <div class="choice"><span class="on">Update the deal → new version v13</span><span>Keep as a deviation</span></div>
+        <div style="margin-top:8px;font-size:12px;color:var(--muted)">Updating the deal re-prices the term and saves v13 as active, then re-checks. A deviation needs a reason, and when it changes price, term or credits, the approver set for that guardrail must approve it.</div>
+      </div>
+      <div class="note">3 differences · 2 must be resolved before Mark final. The client-supplied billing contact is saved to Deal details; it isn't a deviation.</div>
+      <div style="display:flex;gap:8px;margin-top:12px"><span class="btn">Cancel</span><span class="btn dark off">Mark final (2 to resolve)</span></div>
+    </div>
+    <div class="side">
+      <p><b>How it reads the values back.</b> When the form is generated, each merged value (beds, rates, term, credits, dates) is wrapped in a Word content control tagged with its field name. Content controls survive redlining in Word. At Mark final the app reads those tags from the final round and compares them with the same values worked out fresh from the active version, using the same code that filled the form.</p>
+      <p><b>Clause text</b> is compared with the generated round 0 using the diff engine we already run between rounds. Every changed paragraph is one row.</p>
+      <p><b>When a value can't be found</b> (for example, the prospect's lawyer retyped the table), the row reads "Couldn't read this from the document" and asks for that one field to be confirmed by hand. It's narrower than today's checkbox, and the confirmation is logged.</p>
+      <p><b>Uploaded forms</b> (not generated) still get the checkbox, since there's nothing to read back.</p>
+      <p><b>Each resolution is stored</b> as a deviation record: field or clause, standard → agreed, who approved it, why, and when. Signing and the signed-lock "numbers freeze" then rest on a reconciled deal, not one someone ticked.</p>
+    </div>
+  </div>
+
+  <!-- 4. Amendments -->
+  <div class="lbl">4 · Amendments <span>Order Form #2 for a pilot-to-portfolio expansion</span></div>
+  <div class="row">
+    <div class="app">
+      <h4>Generate Amendment · Order Form #2</h4>
+      <p class="s">Started from <b>Amend deal…</b> on Nov 29’s signed agreement · amended version v14</p>
+      <div class="card" style="margin-bottom:10px">
+        <table>
+          <thead><tr><th>Community</th><th>Beds</th><th>Rate</th><th>Term</th></tr></thead>
+          <tbody>
+            <tr class="ro"><td>Maple Grove</td><td>64</td><td>$99 (locked)</td><td>ends Feb 2030</td></tr>
+            <tr class="ro"><td>Cedar Point</td><td>40</td><td>$99 (locked)</td><td>ends Feb 2030</td></tr>
+            <tr><td><b>＋ Oak Hill</b></td><td>52</td><td>$99</td><td>Jan 2027 → <b>Feb 2030</b> (co-termed)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="chk">
+        <div class="ok"><i>✓</i>References Order Form #1 · signed Nov 29, 2026</div>
+        <div class="ok"><i>✓</i>Existing communities unchanged · shown, not re-priced</div>
+        <div class="ok"><i>✓</i>End date co-termed with #1 (can't change in an amendment)</div>
+        <div class="miss"><i>!</i>First invoice for Oak Hill: monthly proration<em>Policy</em></div>
+        <div class="miss"><i>!</i>Pilot / credits for added communities<em>Policy</em></div>
+      </div>
+      <div style="display:flex;gap:8px"><span class="btn">Preview</span><span class="btn dark off">Generate Word file</span></div>
+    </div>
+    <div class="side">
+      <p><b>Why it's a separate document kind.</b> After the first close, every new piece of paper is an expansion. An amendment carries data the first form never needs: the original form's number and signing date, which communities are already live (read-only), which are being added, and a shared end date.</p>
+      <p><b>Where it starts.</b> The signed-lock mock already has <b>Amend deal… → Amendment (needs a new signature)</b>. That's where generation hooks in: the amended version becomes the source, and the document is an <code>amendment</code> kind in the agreement workspace with its own rounds, reconciliation and signature.</p>
+      <p><b>Template:</b> its own Word file in Settings → Agreement, with an <code>{#existing}</code> row block (read-only lines) and an <code>{#added}</code> block.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:12px">
+    <table class="pol">
+      <thead><tr><th style="width:34%">Expansion policy needed before phase 3</th><th style="width:28%">Suggested default</th><th>Why</th></tr></thead>
+      <tbody>
+        <tr><td>Do added communities get a pilot?</td><td>No pilot</td><td>The pilot proved the product; an expansion is a conversion. A rep can override, and that's a deviation.</td></tr>
+        <tr><td>Install and sensor credits re-applied?</td><td>Not by default</td><td>Credits were the incentive to sign the first form. Apply them only as an approved deviation.</td></tr>
+        <tr><td>Rate for added communities</td><td>Original contract rate</td><td>Existing lines keep their price, locked. Added lines default to the original rate so the portfolio stays uniform; the current price book rate is an option.</td></tr>
+        <tr><td>End date</td><td>Co-termed with Order Form #1</td><td>One renewal date per customer. The amendment can't move the original end date.</td></tr>
+        <tr><td>Proration of the first invoice</td><td>Monthly, matching billing</td><td>Quoting and billing must use the same method or the first invoice won't match. Confirm with whoever runs billing.</td></tr>
+        <tr><td>Proposal for an expansion</td><td>Uses the amended version</td><td>The deal room proposal shows the added communities; existing ones are labelled "live".</td></tr>
+      </tbody>
+    </table>
+  </div>
+
+  <!-- 5. Versioned paper -->
+  <div class="lbl">5 · Versioned paper <span>every generated file records what made it</span></div>
+  <div class="row">
+    <div class="card" style="flex:1;min-width:320px">
+      <table>
+        <thead><tr><th>Stored with each generated file</th><th>Example</th></tr></thead>
+        <tbody>
+          <tr><td>Deal version</td><td>v12</td></tr>
+          <tr><td>Template</td><td>Standard subscription Order Form · version 3 (published Nov 4 by Legal)</td></tr>
+          <tr><td>Clause versions (phase 4)</td><td>Break Clause v2 · Pilot Program v5 · Credits v1</td></tr>
+          <tr><td>Merged values</td><td>A snapshot of every placeholder's value, as sent</td></tr>
+          <tr><td>Generator and file</td><td>Generator version · SHA-256 of the .docx</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="side">
+      <p><b>Answers "what did we send in March":</b> open any round 0 and see the exact template, clause and deal versions that made it, and compare it with today's template.</p>
+      <p><b>Makes "republished wording doesn't rewrite sent paper" checkable:</b> forms show which template version they hold, and Settings → Agreement shows how many open deals still use an older one.</p>
+      <p><b>Reconciliation uses the merged-values snapshot</b> as its "what we sent" column when a value was changed in a redline.</p>
+    </div>
+  </div>
+
+  <!-- 6. Tiers -->
+  <div class="lbl">6 · Phase 4 preview: tiered clause variants <span>one extra column on each variant</span></div>
+  <div class="row">
+    <div class="card" style="flex:1;min-width:360px">
+      <table>
+        <thead><tr><th>Break Clause variant</th><th>Tier</th><th>Approval</th></tr></thead>
+        <tbody>
+          <tr><td>Terminate for convenience in the first 3 months, 90 days notice</td><td><span class="tier t1">Preferred</span></td><td>None, rep picks</td></tr>
+          <tr><td>Same, 60 days notice</td><td><span class="tier t2">Acceptable</span></td><td>Legal (guardrail approver)</td></tr>
+          <tr><td>No break clause / custom wording</td><td><span class="tier t3">Last resort</span></td><td>Legal + executive</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="side">
+      <p><b>The approval rule is attached to the tier, not the clause,</b> so the deal's "changes from standard" count splits into "2 Acceptable · 1 Last resort", and the reports show which clauses actually cost something.</p>
+      <p><b>Each clause has an owner, a review date and guidance</b> (what it protects, what each fallback gives up), shown to the rep when they pick.</p>
+      <p><b>Promote and prune:</b> a custom clause approved again and again becomes an Acceptable variant in one click. A variant nobody picks in 12 months is flagged for removal.</p>
+      <p><b>Sending without Legal</b> (standard paper, no changes to key terms, under a value threshold) becomes possible once tiers exist. It's your call whether you want that at all.</p>
+    </div>
+  </div>
+
+  <!-- 7. Decisions -->
+  <div class="lbl">7 · Decisions for you</div>
+  <div class="q">
+    <ol>
+      <li><b>Build order:</b> MSA first, then the Order Form with reconciliation, then amendments, with the clause library unscheduled. OK?</li>
+      <li><b>Expansion policy</b> (§4): pilot, credits, rate and proration for added communities. These block phase 3, and they're a business decision, not a code one.</li>
+      <li><b>Deviation approver:</b> reuse the guardrail approvers for price, term and credit deviations, and name one Legal approver for clause text?</li>
+      <li><b>docxtemplater:</b> OK to add the free core as a dependency now and decide on the paid subtemplate module only at phase 4?</li>
+      <li><b>Equipment purchase:</b> roughly what share of closed deals are purchases? The research and I both say defer, but that number decides it.</li>
+      <li><b>Multicam and Phones:</b> confirm prices ($300 one-time, $20/phone/month) so they can go in the price book in phase 1.</li>
+    </ol>
+  </div>
+</div>
+</body>
+</html>
