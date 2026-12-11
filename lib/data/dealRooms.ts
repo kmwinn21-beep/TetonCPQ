@@ -45,7 +45,7 @@ const json = <T,>(v: unknown, fb: T): T => {
     return fb;
   }
 };
-const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan', 'document', 'calculator'];
+const KINDS: ResourceKind[] = ['file', 'video', 'embed', 'link', 'onepager', 'floorplan', 'document', 'calculator', 'matrix'];
 
 export async function dealOfQuote(db: Client, quoteId: number) {
   const r = await db.execute({ sql: 'SELECT q.deal_id, d.owner_id, d.customer_name, q.active_version_id FROM quotes q JOIN deals d ON d.id = q.deal_id WHERE q.id = ?', args: [quoteId] });
@@ -239,6 +239,11 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
     const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'calculator' AND deleted_at IS NULL", args: [d.dealId] });
     if (dup.rows.length) throw httpError('This deal room already has an ROI calculator', 400);
     title ||= CALC_TITLE;
+  } else if (kind === 'matrix') {
+    // One a room: the team's setup and scores belong to the deal, not the card.
+    const dup = await db.execute({ sql: "SELECT 1 FROM deal_resources WHERE deal_id = ? AND kind = 'matrix' AND deleted_at IS NULL", args: [d.dealId] });
+    if (dup.rows.length) throw httpError('This deal room already has a decision matrix', 400);
+    title ||= 'Vendor decision matrix';
   } else if (kind === 'onepager') {
     pageId = line(input.pageId, 40).replace(/[^\w-]/g, '') || null;
     if (!pageId) throw httpError('Pick a one pager', 400);

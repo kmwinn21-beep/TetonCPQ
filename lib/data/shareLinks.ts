@@ -16,10 +16,10 @@ export const EXPIRY_WARNING_DAYS = 7;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 export type LinkContent = 'both' | 'room';
-export const linkContent = (v: unknown): LinkContent => (v === 'room' || v === 'calc' ? 'room' : 'both');
-/** What the rep picks in the Share dialog: the proposal + deal room, the deal room only, or the ROI calculator only. */
-export type ShareChoice = LinkContent | 'calc';
-export const shareChoice = (l: Pick<ShareLink, 'content' | 'calcOnly'>): ShareChoice => (l.calcOnly ? 'calc' : l.content);
+export const linkContent = (v: unknown): LinkContent => (v === 'room' || v === 'calc' || v === 'matrix' ? 'room' : 'both');
+/** What the rep picks in the Share dialog: the proposal + deal room, the deal room only, the ROI calculator only, or the decision matrix only. */
+export type ShareChoice = LinkContent | 'calc' | 'matrix';
+export const shareChoice = (l: Pick<ShareLink, 'content' | 'calcOnly'> & { matrixOnly?: boolean }): ShareChoice => (l.calcOnly ? 'calc' : l.matrixOnly ? 'matrix' : l.content);
 
 export interface ShareLinkPerson {
   email: string;
@@ -36,6 +36,8 @@ export interface ShareLinkPerson {
   addedByName: string | null;
   /** Added from the calculator: they started from Teton's case, or a copy of the adder's numbers. */
   startFrom: 'teton' | 'copy' | null;
+  /** Their role, when a teammate who added them gave one. */
+  role: string | null;
 }
 export interface ShareLink {
   id: number;
@@ -53,6 +55,10 @@ export interface ShareLink {
   calcEdit: boolean;
   /** Calculator only: people on the link may add others. */
   calcAddPeople: boolean;
+  /** Decision matrix only: the link opens the vendor decision matrix on its own (content is 'room'). */
+  matrixOnly: boolean;
+  /** Decision matrix only: people on the link may bring in teammates. */
+  matrixAddPeople: boolean;
   /** The calculator card's title: the calculator page's heading (null: no calculator card). */
   calcTitle: string | null;
   /** The deal's active version number: what the calculator reads on a calculator-only or deal-room-only link. */
@@ -128,6 +134,8 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   calcShared: Number(x.calc_shared) === 1 || Number(x.calc_only) === 1,
   calcEdit: x.calc_edit == null || Number(x.calc_edit) === 1,
   calcAddPeople: x.calc_add_people == null || Number(x.calc_add_people) === 1,
+  matrixOnly: Number(x.matrix_only) === 1 && Number(x.calc_only) !== 1,
+  matrixAddPeople: x.matrix_add_people == null || Number(x.matrix_add_people) === 1,
   calcTitle: x.calc_title == null ? null : String(x.calc_title),
   activeVersionNo: x.active_version_no == null ? null : Number(x.active_version_no),
   expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
@@ -149,6 +157,7 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
     addedBy: p.added_by == null ? null : String(p.added_by),
     addedByName: p.added_by == null ? null : (people.find((q) => String(q.email) === String(p.added_by))?.name as string | null | undefined) ?? null,
     startFrom: p.start_from === 'copy' ? 'copy' : p.start_from === 'teton' ? 'teton' : null,
+    role: p.role == null ? null : String(p.role),
   })),
 });
 
@@ -166,7 +175,7 @@ export async function getDealShareLink(db: Client, quoteId: number): Promise<Sha
 export interface ShareLinkInput {
   /** The version it shows. Deal room only: optional (any version of the deal; else the deal's draft). */
   versionId?: number | null;
-  /** 'calc': the ROI calculator only (stored as a deal-room link with calcOnly). */
+  /** 'calc': the ROI calculator only (stored as a deal-room link with calcOnly); 'matrix': the decision matrix only (likewise). */
   content?: ShareChoice;
   emails: unknown;
   /** Calculator: they may change the numbers (default on), and may add people (calculator only; default on). */
@@ -180,6 +189,10 @@ export interface ShareLinkInput {
   /** Calculator only: products left out where it starts, and whether the prospect can turn them on and off. Saved on the card. */
   calcOut?: unknown;
   calcProdSwitch?: unknown;
+  /** Decision matrix only: people on the link may bring in teammates (default on). */
+  matrixAddPeople?: boolean;
+  /** Decision matrix only: where a new matrix starts (ignored once the prospect's team has saved a setup). */
+  matrixStart?: { blank?: unknown; vendors?: unknown } | null;
   allowComments?: boolean;
   allowPdf?: boolean;
   /** yyyy-mm-dd; default 30 days from today. Before the first email this sets how long it lasts from that email. */
@@ -197,6 +210,7 @@ export interface ShareLinkInput {
 export async function saveShareLink(db: Client, quoteId: number, input: ShareLinkInput, userId: number, today = isoDay()): Promise<ShareLink> {
   const dealId = await dealOfQuote(db, quoteId);
   const calcOnly = input.content === 'calc';
+  const matrixOnly = input.content === 'matrix';
   const content = linkContent(input.content);
   const live0 = await getDealShareLink(db, quoteId);
   // The calculator needs a saved version's figures, like the proposal.
@@ -212,8 +226,8 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const emails = people.map((p) => p.email);
   const live = live0;
   // The countdown starts at the first email: until then the link keeps a length in days.
-  // Calculator only: nothing is emailed, so it counts down from today.
-  const pending = !calcOnly && (!live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt)));
+  // Calculator or matrix only: nothing is emailed, so it counts down from today.
+  const pending = !calcOnly && !matrixOnly && (!live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt)));
   let expiresOn: string;
   let expiryDays: number | null = null;
   if (pending && input.expiryDays != null) {
@@ -232,13 +246,14 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const opt = (v: unknown, max: number) => (v == null ? null : String(v).replace(/\r\n?/g, '\n').trim().slice(0, max) || null);
   const calcEdit = input.calcEdit ?? live0?.calcEdit ?? true;
   const calcAdd = input.calcAddPeople ?? live0?.calcAddPeople ?? true;
-  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000), calcOnly ? 1 : 0, calcShared ? 1 : 0, calcEdit ? 1 : 0, calcAdd ? 1 : 0];
+  const matrixAdd = input.matrixAddPeople ?? live0?.matrixAddPeople ?? true;
+  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000), calcOnly ? 1 : 0, calcShared ? 1 : 0, calcEdit ? 1 : 0, calcAdd ? 1 : 0, matrixOnly ? 1 : 0, matrixAdd ? 1 : 0];
   let id: number;
   if (live) {
     id = live.id;
-    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, calc_only = ?, calc_shared = ?, calc_edit = ?, calc_add_people = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
+    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, calc_only = ?, calc_shared = ?, calc_edit = ?, calc_add_people = ?, matrix_only = ?, matrix_add_people = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
   } else {
-    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, calc_only, calc_shared, calc_edit, calc_add_people, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
+    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, calc_only, calc_shared, calc_edit, calc_add_people, matrix_only, matrix_add_people, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
     id = Number(r.rows[0].id);
   }
   // People: keep the ones still listed (and when they opened it), add the new ones, drop the rest.
@@ -250,9 +265,14 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   // The proposal is now on the link: any "Request a proposal" waiting is done.
   if (content === 'both' && live0?.content === 'room') await db.execute({ sql: "UPDATE proposal_requests SET sent_at = datetime('now'), sent_by = ? WHERE deal_id = ? AND sent_at IS NULL", args: [userId, dealId] });
   // A deal-room-only link needs the deal room on.
-  if (content === 'room' && !calcOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
+  if (content === 'room' && !calcOnly && !matrixOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
   // Calculator only: the deal room's calculator card is what it opens (added, or shown again, if need be).
   if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null, input.calcComms === undefined ? undefined : { comms: Array.isArray(input.calcComms) ? input.calcComms : [], commsLine: input.calcCommsLine !== false, ...(input.calcOut !== undefined ? { prodOut: Array.isArray(input.calcOut) ? input.calcOut : [], prodSwitch: input.calcProdSwitch !== false } : {}) });
+  // Decision matrix only: the deal room's matrix card is what it opens (added, or shown again), starting where the rep chose.
+  if (matrixOnly) {
+    const { ensureMatrixCard } = await import('./decisionMatrix');
+    await ensureMatrixCard(db, quoteId, dealId, userId, input.matrixStart ?? null);
+  }
   return (await linkRow(db, 'l.id = ?', [id]))!;
 }
 
@@ -295,7 +315,7 @@ async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userI
 }
 
 /** The link's name for emails and pages: the proposal's, "{deal} deal room", or "{deal} ROI calculator". */
-export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'> & { calcOnly?: boolean }, dealName: string) => (l.calcOnly ? `${dealName} ROI calculator` : l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
+export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'> & { calcOnly?: boolean; matrixOnly?: boolean }, dealName: string) => (l.calcOnly ? `${dealName} ROI calculator` : l.matrixOnly ? `${dealName} vendor decision matrix` : l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
 
 /** The first email: the link starts counting down from today. */
 export async function startExpiry(db: Client, linkId: number, today = isoDay()): Promise<void> {
@@ -432,7 +452,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -450,6 +470,8 @@ export interface ProspectNotification {
   changed?: number;
   /** Added to the calculator: who they added (name, email) and whether they started from the adder's numbers. */
   added?: { name: string | null; email: string; copy: boolean } | null;
+  /** Decision matrix, finished scoring: how many scores (who is "Evaluator N", and email blank, for someone anonymized). */
+  matrixDone?: number;
   /** Proposal requests: what they asked for. */
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
 }
@@ -459,7 +481,7 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
   const r = await db.execute({
     sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
                  a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
-                 ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
+                 ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, md.email AS md_email, md.share AS md_share, md.deal_id AS md_deal, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
                  (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
           FROM user_notifications n
           LEFT JOIN proposal_comments c ON n.kind = 'prospect_comment' AND c.id = n.task_id
@@ -467,14 +489,29 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
           LEFT JOIN agreement_requests a ON n.kind = 'prospect_agreement' AND a.id = n.task_id
           LEFT JOIN proposal_requests pr ON n.kind = 'prospect_proposal' AND pr.id = n.task_id
           LEFT JOIN roi_calc_visits rc ON n.kind = 'prospect_calc' AND rc.id = n.task_id
-          LEFT JOIN share_link_emails ca ON n.kind = 'prospect_calc_add' AND ca.id = n.task_id
-          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc', 'prospect_calc_add') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
+          LEFT JOIN share_link_emails ca ON n.kind IN ('prospect_calc_add', 'prospect_matrix_add') AND ca.id = n.task_id
+          LEFT JOIN decision_matrix_scores md ON n.kind = 'prospect_matrix_done' AND md.id = n.task_id
+          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc', 'prospect_calc_add', 'prospect_matrix_add', 'prospect_matrix_done') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
+  // Finished scoring: named only for people who share full scores; "Evaluator N" for anonymized; nothing for private.
+  const doneWho = new Map<string, { who: string; email: string; done: number } | null>();
+  for (const x of r.rows.filter((y) => y.kind === 'prospect_matrix_done' && y.md_email != null)) {
+    const { matrixDoneLabel } = await import('./decisionMatrix');
+    doneWho.set(String(x.id), await matrixDoneLabel(db, Number(x.md_deal), String(x.md_email)));
+  }
   return r.rows
-    .filter((x) => (x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
+    .filter((x) => (x.kind === 'prospect_matrix_done' ? doneWho.get(String(x.id)) != null : x.kind === 'prospect_matrix_add' || x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
+      if (x.kind === 'prospect_matrix_done') {
+        const d = doneWho.get(String(x.id))!;
+        return { id: Number(x.id), kind: 'prospect_matrix_done', who: d.who, email: d.email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, matrixDone: d.done };
+      }
+      if (x.kind === 'prospect_matrix_add') {
+        const email = String(x.ca_by);
+        return { id: Number(x.id), kind: 'prospect_matrix_add', who: x.ca_by_name ? String(x.ca_by_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, added: { name: x.ca_name == null ? null : String(x.ca_name), email: String(x.ca_email), copy: false } };
+      }
       if (x.kind === 'prospect_calc_add') {
         const email = String(x.ca_by);
         return { id: Number(x.id), kind: 'prospect_calc_add', who: x.ca_by_name ? String(x.ca_by_name) : email, email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, added: { name: x.ca_name == null ? null : String(x.ca_name), email: String(x.ca_email), copy: x.ca_from === 'copy' } };

@@ -333,7 +333,12 @@ function EditDrawer({ editing, leaving, usage, onClose, onSaved, onRetire }: { e
                 <span className={lbl}>Default on new deals</span>
                 <span className="block text-[12px] text-[#8A919C] -mt-1">Added to resource allocation, with its description and hours, when a deal is created or a deal’s Default roles button is clicked.</span>
               </div>
-              <SwitchButton label="Default on new deals" on={!!meta.defaultOn} onChange={(v) => set({ defaultOn: v })} />
+              <span className="flex shrink-0 items-center gap-2 pt-0.5">
+                <span className={`text-[12.5px] font-semibold ${meta.defaultOn ? 'text-teton-ink' : 'text-[#8A919C]'}`} aria-hidden="true">
+                  {meta.defaultOn ? 'On' : 'Off'}
+                </span>
+                <SwitchButton lg label="Default on new deals" on={!!meta.defaultOn} onChange={(v) => set({ defaultOn: v })} />
+              </span>
             </div>
           )}
           {has('hours') && (

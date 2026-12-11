@@ -188,12 +188,18 @@ function DealDetailsCard({ quoteId, name }: { quoteId: number; name: string }) {
           <b className="block truncate text-[15px] leading-tight">{name || 'Untitled customer'}</b>
           <span className="text-[12px] text-[#6B7380]">
             {where.join(' · ')}
-            {d?.hubspotUrl && (
+            {d !== undefined && (
               <>
                 {where.length ? ' · ' : ''}
-                <a href={d.hubspotUrl} target="_blank" rel="noreferrer" className="font-semibold text-[#2F78C8] hover:underline" title="Open the deal in HubSpot (new tab)">
-                  HubSpot ↗
-                </a>
+                {d?.hubspotUrl ? (
+                  <a href={d.hubspotUrl} target="_blank" rel="noreferrer" className="inline-block rounded align-[-3px] transition-opacity duration-200 hover:opacity-75 motion-reduce:transition-none" title="Open the deal in HubSpot (new tab)">
+                    <HubSpotLogo />
+                  </a>
+                ) : (
+                  <span className="inline-block align-[-3px] opacity-40 grayscale" title="No HubSpot link yet: add one with Edit">
+                    <HubSpotLogo />
+                  </span>
+                )}
               </>
             )}
           </span>
@@ -574,5 +580,15 @@ export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove,
       <ScopeCard draft={draft} stage={stage} canApprove={canApprove} onApprove={onApprove} />
     </div>
     </CardsOpen.Provider>
+  );
+}
+
+/** The HubSpot wordmark (public/HubSpot-Logo.png), cropped to the letters: the file has wide empty margins. */
+function HubSpotLogo() {
+  return (
+    <span className="relative block h-[15px] w-[53px] overflow-hidden">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/HubSpot-Logo.png" alt="HubSpot" className="absolute left-[-2.4px] top-[-8.4px] h-[32.5px] w-auto max-w-none" />
+    </span>
   );
 }

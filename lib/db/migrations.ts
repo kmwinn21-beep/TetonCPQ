@@ -1683,4 +1683,49 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE share_link_emails ADD COLUMN start_from TEXT`,
     ],
   },
+  {
+    id: 66,
+    name: 'vendor decision matrix',
+    sql: [
+      // The prospect team's shared setup (vendors, categories, criteria, weights, notes) as JSON, one per deal.
+      `CREATE TABLE decision_matrix (
+        deal_id INTEGER PRIMARY KEY REFERENCES deals(id),
+        setup TEXT NOT NULL,
+        updated_by TEXT,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // Each person's own scores (criterion id → vendor id → 0–5), and what Teton sees of them: full, anon or hidden.
+      `CREATE TABLE decision_matrix_scores (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        email TEXT NOT NULL,
+        scores TEXT NOT NULL DEFAULT '{}',
+        share TEXT NOT NULL DEFAULT 'full' CHECK (share IN ('full', 'anon', 'hidden')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (deal_id, email)
+      )`,
+    ],
+  },
+  {
+    id: 67,
+    name: 'decision-matrix-only links',
+    sql: [
+      // The link opens the vendor decision matrix on its own (stored as a deal-room link, like calculator only).
+      `ALTER TABLE share_links ADD COLUMN matrix_only INTEGER NOT NULL DEFAULT 0`,
+      // People on a matrix-only link may bring in teammates.
+      `ALTER TABLE share_links ADD COLUMN matrix_add_people INTEGER NOT NULL DEFAULT 1`,
+      // Their role, when the teammate who added them gave one (shown in the matrix).
+      `ALTER TABLE share_link_emails ADD COLUMN role TEXT`,
+      // When they first scored everything (the rep is told once).
+      `ALTER TABLE decision_matrix_scores ADD COLUMN done_at TEXT`,
+    ],
+  },
+  {
+    id: 68,
+    name: 'decision matrix: retire full scores sharing',
+    sql: [
+      // Teton no longer sees named scores: anyone who shared them now shares anonymized.
+      `UPDATE decision_matrix_scores SET share = 'anon' WHERE share = 'full'`,
+    ],
+  },
 ];

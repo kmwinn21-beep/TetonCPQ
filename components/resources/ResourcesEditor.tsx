@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { RepMatrix } from '@/components/matrix/MatrixPages';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
@@ -281,7 +282,7 @@ export function ResourcesEditor({
       setD((x) => (x ? { ...x, resources: [...x.resources, j.resource] } : x));
       setSel(j.resource.id);
       setSheet(true);
-      setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' ? 'settings' : 'page');
+      setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' || j.resource.kind === 'matrix' ? 'settings' : 'page');
       // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
       if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
       return j.resource;
@@ -439,7 +440,7 @@ export function ResourcesEditor({
             d={d} sel={sel} setSel={(s) => (setSel(s), setMode(s === 'team' ? 'page' : mode), setSheet(true))} activity={activity} calcInfo={calc.info} reorder={reorder} setSettings={setSettings} setResource={setResource} removeResource={removeResource} addResource={addResource} upload={upload} openLibrary={(sectionId) => setPicker({ sectionId })} fileRef={fileRef} saveToLibrary={lib?.can.add ? (x) => (setAskFromMenu(true), setAskSave(x)) : null} />
           {phone ? (
             <SwipeSheet open={sheet} onClose={() => setSheet(false)} eyebrow={sel === 'team' || !r ? 'Start here' : d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label} title={sel === 'team' || !r ? 'Your Team' : r.title}>
-            <div className={`${r?.kind === 'calculator' && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
+            <div className={`${(r?.kind === 'calculator' || r?.kind === 'matrix') && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
               {sel === 'team' || !r ? (
                 <TeamEditor d={d} setSettings={setSettings} />
               ) : (
@@ -448,7 +449,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : r.kind === 'matrix' ? 'The prospect’s evaluation, as their sharing choices let Teton see it. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -470,6 +471,8 @@ export function ResourcesEditor({
                     }} />
                   ) : mode === 'settings' ? (
                     <ItemSettings key={r.id} calcInfo={calc.info} onSeeCalc={(email) => (setCalcPerson(email), setMode('page'))} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'matrix' ? (
+                    <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
                     <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
                   ) : r.kind === 'document' && r.pageId ? (
@@ -500,7 +503,7 @@ export function ResourcesEditor({
             </SwipeSheet>
           ) : (
             <main className="flex-1 min-w-0 overflow-y-auto overscroll-contain px-4 sm:px-8 pt-6 pb-16">
-            <div className={`${r?.kind === 'calculator' && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
+            <div className={`${(r?.kind === 'calculator' || r?.kind === 'matrix') && mode === 'page' ? 'max-w-[1240px]' : 'max-w-[920px]'} mx-auto`}>
               {sel === 'team' || !r ? (
                 <TeamEditor d={d} setSettings={setSettings} />
               ) : (
@@ -509,7 +512,7 @@ export function ResourcesEditor({
                     <div className="hidden md:block min-w-0 flex-1">
                       <p className="text-[10.5px] font-extrabold uppercase tracking-[2px] text-teton-ui-gray">{d.settings.sections.find((s) => s.id === r.sectionId)?.name ?? metaOf(r).label}</p>
                       <h2 className="mt-1 text-[22px] font-semibold tracking-[-.3px] break-words">{r.title}</h2>
-                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
+                      <p className="mt-1 text-[13px] text-teton-ui-gray">{mode === 'page' ? (r.kind === 'document' ? 'Its pages, as the prospect reads them.' : r.kind === 'calculator' ? 'The page as each person sees it, with their numbers. Read only.' : r.kind === 'matrix' ? 'The prospect’s evaluation, as their sharing choices let Teton see it. Read only.' : 'Click anything below the main view to change it; hover a block to move or remove it.') : 'The card and where it comes from.'}</p>
                     </div>
                     <SegGroup className="relative flex md:inline-flex w-full md:w-auto rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Settings or page">
                       {(['settings', 'page'] as const).map((m) => (
@@ -531,6 +534,8 @@ export function ResourcesEditor({
                     }} />
                   ) : mode === 'settings' ? (
                     <ItemSettings key={r.id} calcInfo={calc.info} onSeeCalc={(email) => (setCalcPerson(email), setMode('page'))} d={d} r={r} quoteId={quoteId} activity={activity} setResource={setResource} remove={() => void removeResource(r)} upload={upload} reload={reload} canLibrary={!!lib?.can.edit} />
+                  ) : r.kind === 'matrix' ? (
+                    <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
                     <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
                   ) : r.kind === 'document' && r.pageId ? (
@@ -873,6 +878,7 @@ function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary
     ['R', '#EEF8F1', 'Add a document from this deal', d.docs.length ? 'One of the documents made beside this proposal (ROI, pricing…), as the link shares it.' : 'Create one from the proposal’s + New document first.', () => setForm('document')],
     ['✓', '#EEF8F1', 'Add a one pager', 'One of this proposal’s one pagers, always current.', () => setForm('onepager')],
     ['⇅', '#E5EEFC', 'ROI calculator', 'The Annual Return and What happens if… on one page, where the prospect can change the assumptions and watch the return move.', async () => (await addResource({ kind: 'calculator' })) && reset(), calcBlocker ?? undefined],
+    ['▥', '#E5EEFC', 'Vendor decision matrix', 'A shared scorecard where the prospect’s team weighs what matters, scores each vendor 0–5 and compares them. Each person chooses what Teton sees of their scores.', async () => (await addResource({ kind: 'matrix' })) && reset(), d.resources.some((x) => x.kind === 'matrix') ? 'This deal room already has one' : undefined],
     ['▦', '#EEF5FE', 'Add scoped floor plans', 'Plans tagged in Scope Mode, with their room summary.', () => (setOpen(false), setPlans(true))],
     ['＋', '#F1EEE8', 'New section', 'Group cards under your own heading.', () => setForm('section')],
   ];
@@ -1293,6 +1299,11 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
                   </>
                 );
               })()
+            ) : r.kind === 'matrix' ? (
+              <>
+                <b className="block text-[13px]">Vendor decision matrix for the prospect’s team</b>
+                <small className="text-[11.5px] text-teton-ui-gray">They weigh what matters, score each vendor, and compare; each person chooses what Teton sees of their scores</small>
+              </>
             ) : r.kind === 'calculator' ? (
               <>
                 <b className="block text-[13px]">ROI calculator from the shared proposal</b>

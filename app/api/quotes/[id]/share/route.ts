@@ -9,6 +9,7 @@ import { isSlot } from '@/lib/resources/model';
 import { emailConfig } from '@/lib/email/registry';
 import { getDealShareLink, revokeShareLink, saveShareLink, type ShareLinkInput } from '@/lib/data/shareLinks';
 import { addStakeholdersFromShare } from '@/lib/data/dealDetails';
+import { matrixStartState } from '@/lib/data/decisionMatrix';
 
 /** The deal's shared link (null: none), for anyone who can open the deal. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -39,7 +40,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // When someone on the prospect's side last opened the link (for the deal page's Deal Room tile).
     const seen = link ? await db.execute({ sql: 'SELECT MAX(COALESCE(last_seen_at, last_opened_at)) AS at FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.token = ?', args: [link.token] }) : null;
     const lastOpened = seen?.rows[0]?.at == null ? null : String(seen.rows[0].at);
-    return NextResponse.json({ lastOpened, link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
+    // Decision matrix only: whether the prospect's team has set it up yet (then where it starts is theirs).
+    const matrixStart = await matrixStartState(db, q);
+    return NextResponse.json({ lastOpened, matrixStart, link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

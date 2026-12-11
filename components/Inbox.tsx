@@ -369,7 +369,29 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                 ),
               )}
               {d.prospect.map((n) =>
-                n.kind === 'prospect_calc_add' ? (
+                n.kind === 'prospect_matrix_add' ? (
+                  row(
+                    `pr${n.id}`,
+                    <span className="w-full h-full rounded-full flex items-center justify-center bg-[#F0EBFB] text-[#5B3FA8]" aria-hidden="true">+</span>,
+                    <>
+                      <b>{n.who}</b> added <b>{n.added?.name || n.added?.email}</b> to the decision matrix
+                    </>,
+                    `${n.added?.email ?? ''} · ${ago(n.createdAt)}`,
+                    () => go(`/quotes/${d.quoteId}?share=1`, { prospect: [n.id] }),
+                    () => void read({ prospect: [n.id] }),
+                  )
+                ) : n.kind === 'prospect_matrix_done' ? (
+                  row(
+                    `pr${n.id}`,
+                    <span className="w-full h-full rounded-full flex items-center justify-center bg-[#E4F4EA] text-[#2C7A4B]" aria-hidden="true">✓</span>,
+                    <>
+                      <b>{n.who}</b> finished scoring the decision matrix
+                    </>,
+                    `${n.email ? `${(n.matrixDone ?? 0).toLocaleString()} scores` : 'Someone who chose anonymized'} · ${ago(n.createdAt)}`,
+                    () => go(`/quotes/${d.quoteId}?resources=1`, { prospect: [n.id] }),
+                    () => void read({ prospect: [n.id] }),
+                  )
+                ) : n.kind === 'prospect_calc_add' ? (
                   row(
                     `pr${n.id}`,
                     <span className="w-full h-full rounded-full flex items-center justify-center bg-[#F0EBFB] text-[#5B3FA8]" aria-hidden="true">+</span>,
