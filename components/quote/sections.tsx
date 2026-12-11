@@ -313,7 +313,8 @@ export function SetupRow({ label, hint, sub, disabled, stack, children }: { labe
   );
 }
 
-export function SwitchButton({ label, on, onChange, disabled }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean }) {
+/** On/off switch. It never shrinks in a tight row; `lg` is a larger one for drawers and settings. */
+export function SwitchButton({ label, on, onChange, disabled, lg }: { label: string; on: boolean; onChange: (on: boolean) => void; disabled?: boolean; lg?: boolean }) {
   return (
     <button
       type="button"
@@ -322,9 +323,13 @@ export function SwitchButton({ label, on, onChange, disabled }: { label: string;
       aria-label={label}
       disabled={disabled}
       onClick={() => onChange(!on)}
-      className={`relative inline-flex h-5 w-9 rounded-full transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent disabled:cursor-not-allowed ${on ? 'bg-brand-secondary' : 'bg-teton-pale-gray'}`}
+      className={`relative inline-flex shrink-0 rounded-full transition-colors duration-200 motion-reduce:transition-none focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-accent disabled:cursor-not-allowed ${lg ? 'h-7 w-12' : 'h-5 w-9'} ${on ? 'bg-brand-secondary' : lg ? 'bg-[#C9CED5]' : 'bg-teton-pale-gray'}`}
     >
-      <span className={`inline-block h-4 w-4 mt-0.5 rounded-full bg-white shadow transition-transform duration-200 ease-out ${on ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+      <span
+        className={`inline-block rounded-full bg-white shadow transition-transform duration-200 ease-out motion-reduce:transition-none ${lg ? 'h-6 w-6 mt-0.5' : 'h-4 w-4 mt-0.5'} ${
+          on ? (lg ? 'translate-x-[22px]' : 'translate-x-[18px]') : 'translate-x-0.5'
+        }`}
+      />
     </button>
   );
 }
