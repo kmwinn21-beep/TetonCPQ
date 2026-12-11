@@ -1139,7 +1139,7 @@ function Bars({ c, T }: { c: Ctx; T: Totals }) {
   const cw = chart.current?.offsetWidth ?? 800;
   return (
     <div ref={chart} className={focus != null ? 'focus' : ''} style={{ position: 'relative' }}>
-      <p className="cvsub">Each column is a share of the most possible points (dashed line · {fmt(T.max)} pts), split by category. Tap a category to compare it on its own.</p>
+      <p className="cvsub barsub">Each column is a share of the most possible points (dashed line · {fmt(T.max)} pts), split by category. Tap a category to compare it on its own.</p>
       <div className="plot">
         {[0, 0.25, 0.5, 0.75].map((y) => (
           <Fragment key={y}>
@@ -1196,7 +1196,7 @@ function Bars({ c, T }: { c: Ctx; T: Totals }) {
   );
 }
 
-function Dots({ c, T }: { c: Ctx; T: Totals }) {
+function Dots({ c, T, print }: { c: Ctx; T: Totals; print?: boolean }) {
   const { s } = c;
   const comp = comps(s).sort((a, b) => T.per[b.id].pts - T.per[a.id].pts);
   const cols = [...comp, ...s.vendors.filter((v) => v.base)];
@@ -1244,7 +1244,7 @@ function Dots({ c, T }: { c: Ctx; T: Totals }) {
                 </span>
               </div>
               <div className={r.ov ? 'ov' : ''}>
-                <Strip items={items} cls="trk" h={r.ov ? 44 : 34} step={r.ov ? 30 : 25} gap={r.ov ? 0.095 : 0.085} ticks={tk} />
+                <Strip items={items} cls="trk" h={print ? (r.ov ? 48 : 38) : r.ov ? 44 : 34} step={print ? (r.ov ? 40 : 32) : r.ov ? 30 : 25} gap={r.ov ? 0.095 : 0.085} ticks={tk} />
               </div>
               <div className={`win ${r.ov ? 'ov' : ''}`}>
                 {lead ? (
@@ -1282,7 +1282,7 @@ function Dots({ c, T }: { c: Ctx; T: Totals }) {
   );
 }
 
-function Insights({ c, T, view }: { c: Ctx; T: Totals; view: string }) {
+function Insights({ c, T, view, print }: { c: Ctx; T: Totals; view: string; print?: boolean }) {
   const { s, people } = c;
   const inc = people.filter((p) => !p.hidden);
   const wonBy = categoryWins(s, T);
@@ -1356,8 +1356,8 @@ function Insights({ c, T, view }: { c: Ctx; T: Totals; view: string }) {
                     <Strip
                       items={d.vals.map(([v, x]) => ({ key: v.id, x: x / 5, top: x === top, cls: `dot ${x === top ? 'lead' : ''}`, style: { '--vc': vcol(s, v) } as React.CSSProperties, title: `${vname(s, v)} ${sc(x)}`, label: vab(s, v) }))}
                       cls="strip"
-                      h={30}
-                      step={23}
+                      h={print ? 40 : 30}
+                      step={print ? 32 : 23}
                       gap={0.09}
                       ticks={t05}
                     />
@@ -1516,11 +1516,11 @@ function ResultsPane({ c, view, setView, open, setOpen, masked, print }: { c: Ct
                 {print || mode === 'bars' ? <Bars c={c} T={T} /> : <Dots c={c} T={T} />}
               </div>
             </div>
-            <Insights c={c} T={T} view={view} />
+            <Insights c={c} T={T} view={view} print={print} />
             {print && (
               <div className="chart prdots">
                 <p className="eyebrow">Criteria fulfillment by category</p>
-                <Dots c={c} T={T} />
+                <Dots c={c} T={T} print />
                 {method}
               </div>
             )}

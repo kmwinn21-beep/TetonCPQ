@@ -359,7 +359,49 @@ body:has(>.dm-print)>*:not(.dm-print){display:none!important}
 .dm .dtwrap,.dm .cbars,.dm .cnote{margin-left:0;margin-right:0;padding-left:0;padding-right:0}
 .dm .chart,.dm .dt tr{break-inside:avoid}
 .dm *{-webkit-print-color-adjust:exact;print-color-adjust:exact;animation:none!important;transition:none!important}
-.dm .printhead{display:block;font-size:10px;color:var(--mut)}}.dm .tbl{overflow-x:auto}
+.dm .printhead{display:block;font-size:10px;color:var(--mut)}
+/* PDF: no text inside the bar chart; blurred shadows print as squares in some viewers */
+.dm .barsub{display:none}
+.dm .dot.lead{box-shadow:none}
+/* PDF page 2: Category wins + splits fill the page, larger text (zoom .64) */
+.dm .ins{display:flex;flex-direction:column;min-height:1050px}
+.dm .ins .card{flex:1 1 auto;display:flex;flex-direction:column}
+.dm .ins .card:nth-child(3){flex-grow:.6}
+.dm .ins .hd{flex:1;display:flex;flex-direction:column}
+.dm .ins h4{font-size:22px}
+.dm .ins h4 small{font-size:15px}
+.dm .ins .wins{flex:1;grid-template-rows:auto;grid-auto-rows:minmax(40px,1fr);gap:10px 12px;grid-template-columns:minmax(200px,280px) repeat(var(--n),minmax(0,1fr)) 44px}
+.dm .ins .wins .wv{font-size:20px;gap:10px}
+.dm .ins .wins .vchip.sm{min-width:30px;height:30px;font-size:12px}
+.dm .ins .wins .sl{height:30px;align-self:center}
+.dm .ins .wins b{font-size:22px}
+.dm .ins .irow{flex:1;padding:8px 0}
+.dm .ins .irow.ihd{flex:0 0 auto}
+.dm .ins .ilab{font-size:18px;gap:10px}
+.dm .ins .ilab i{width:11px;height:11px}
+.dm .ins .sax{font-size:14px;height:18px}
+.dm .ins .strip .dot{width:30px;height:30px;margin-left:-15px;margin-top:-15px;font-size:11px}
+.dm .ins .empty-ins{font-size:15px}
+/* PDF page 3: dot chart fills the page (zoom .58) */
+.dm .prdots{display:flex;flex-direction:column;min-height:1110px}
+.dm .prdots .dp>div{padding:2px 0}
+.dm .prdots .dp{flex:1;align-content:space-between;grid-template-columns:minmax(220px,1.1fr) minmax(0,3fr) 170px}
+.dm .prdots .dp .rl{font-size:20px;font-weight:700}
+.dm .prdots .dp .rl small{font-size:14px;font-weight:500}
+.dm .prdots .dp .rl i{width:13px;height:13px}
+.dm .prdots .dp .axis{font-size:15px;height:20px}
+.dm .prdots .dp .ahd{font-size:14px}
+.dm .prdots .dot{width:32px;height:32px;margin-left:-16px;margin-top:-16px;font-size:11.5px}
+.dm .prdots .dp .ov .dot{width:40px;height:40px;margin-left:-20px;margin-top:-20px;font-size:13.5px}
+.dm .prdots .dp .win{font-size:15px;gap:9px}
+.dm .prdots .dp .win b{font-size:20px}
+.dm .prdots .dp .win small{font-size:14px}
+.dm .prdots .dp .win .vchip.sm{min-width:28px;height:28px;font-size:11px}
+.dm .prdots .cvsub{font-size:15px}
+.dm .prdots .eyebrow{font-size:14px}
+.dm .prdots .dkey{font-size:15px}
+.dm .prdots .dkey .dot{width:28px;height:28px;font-size:10.5px;margin:0}
+.dm .prdots .method{font-size:13px}}.dm .tbl{overflow-x:auto}
 .dm .tbl>.trow{min-width:fit-content}
 .dm h2,.dm h3,.dm h4{font-weight:700}
 /* Score tab: Select / ⋯ on each category, select mode, empty category */
