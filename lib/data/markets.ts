@@ -5,7 +5,7 @@
 import type { Client } from '@libsql/client';
 import { DEFAULT_MARKET, cleanMarketPatch, homeOf, isMarketCode, marketAfterGeography, marketForNewDeal, type MarketAccess, type MarketStatus } from '@/lib/markets/access';
 import { MARKETS, seedMoneyFormat } from '@/lib/pricing/markets';
-import { moneyFormatOf, SEPARATORS, type MoneyFormat, type SeparatorKey } from '@/lib/money';
+import { moneyFormatOf, ROUND_STEPS, SEPARATORS, symbolWithSpacing, type MoneyFormat, type SeparatorKey } from '@/lib/money';
 import { marketReadiness, type Readiness, type ReadinessItem } from '@/lib/markets/readiness';
 import { costConversion, liveCostBook, startConvertedCostBook } from './costBook';
 import { setMarketPrice } from './priceBook';
@@ -173,14 +173,6 @@ export async function syncMarketFromGeography(db: Client, dealId: number, geogra
 }
 
 const bad = (msg: string) => Object.assign(new Error(msg), { status: 400 });
-const NBSP = ' ';
-
-/** How a symbol is stored: "kr" after → " kr"; "CHF" before → "CHF "; "$" before → "$" (no-break spaces). */
-export function storedSymbol(text: string, after: boolean): string {
-  const t = text.replace(/[\s ]/g, '');
-  if (after) return `${NBSP}${t}`;
-  return /[A-Za-z]$/.test(t) ? `${t}${NBSP}` : t;
-}
 
 export interface MarketFormatPatch {
   currency?: unknown;
@@ -214,7 +206,7 @@ export async function updateMarketFormat(db: Client, code: string, p: MarketForm
     if (!text || text.length > 5) throw bad('Enter a symbol of up to 5 characters');
     const curText = String(cur.symbol).replace(/[\s ]/g, '');
     // An unchanged symbol keeps its stored spacing ("€ 1.450" in Austria).
-    const sym = text === curText && after === (Number(cur.symbol_after) === 1) ? String(cur.symbol) : storedSymbol(text, after);
+    const sym = text === curText && after === (Number(cur.symbol_after) === 1) ? String(cur.symbol) : symbolWithSpacing(text, after);
     set('symbol', sym);
     set('symbol_after', after ? 1 : 0);
   }
@@ -238,8 +230,6 @@ export async function updateMarketFormat(db: Client, code: string, p: MarketForm
   return marketMoney(db, code);
 }
 
-/** The rounding steps the format drawer offers (none, or to these). */
-export const ROUND_STEPS = [0.05, 0.1, 0.5];
 
 export interface MarketRate {
   rate: number;

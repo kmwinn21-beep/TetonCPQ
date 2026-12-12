@@ -20,6 +20,7 @@ import { NewItem } from './NewItem';
 import { DeleteItemBox, RestoreBanner } from './DeleteItem';
 import { CoversBox } from './CoversBox';
 import { PilotBox } from './PilotBox';
+import { pilotOf } from '@/lib/pricing/pilot';
 import { GuardrailThresholds, ThresholdsContext } from './GuardrailThresholds';
 import type { ApprovalRole } from '@/lib/pricing/thresholds';
 import { FamilyNames, ProposalNamesTab, ProposalNamesTable } from './ProposalNames';
@@ -27,11 +28,14 @@ import type { ProductFamilies } from '@/lib/proposal/names';
 import type { LineupInfo } from '@/lib/data/lineup';
 import type { CostBookState } from '@/lib/data/costBook';
 import { CostBook } from './CostBook';
+import { MarketReadiness } from './MarketReadiness';
 import { SoftwareBillingDefault } from './SoftwareBillingDefault';
 import { TINTS, packIcon } from '@/lib/resources/iconPack';
 import { CATEGORIES, LIVE_MARKET, MARKETS, formatMarketPrice, placeFor } from '@/lib/pricing/markets';
 import { BILLING_LABEL, COUNT_LABEL, POLICY, billingOf, type Billing as ItemBilling, type CountBasis, type PricingModel } from '@/lib/pricing/catalog';
 import type { PriceBookRow } from '@/lib/data/priceBook';
+import type { MarketRow } from '@/lib/data/markets';
+import { formatMoney, type MoneyFormat } from '@/lib/money';
 
 type Billing = 'all' | 'monthly' | 'once';
 type Avail = 'all' | 'everywhere' | 'some' | 'notHere';
@@ -65,7 +69,10 @@ function priceIn(r: PriceBookRow, market: string): { price: number | null; notSo
 }
 const soldCount = (r: PriceBookRow) => MARKETS.filter((m) => priceIn(r, m.code).price != null).length;
 const notSoldCount = (r: PriceBookRow) => MARKETS.filter((m) => priceIn(r, m.code).notSold).length;
-const fmt = (r: PriceBookRow, market: string, v: number) => (r.pricingModel === 'multiplier' ? `${v}×` : formatMarketPrice(market, v));
+/** How each market writes money (Settings → Markets), set by PriceBookModule from the markets table before its children render. */
+let FORMATS: Record<string, MoneyFormat> = {};
+let STATUS: Record<string, 'live' | 'reference'> = {};
+const fmt = (r: PriceBookRow, market: string, v: number) => (r.pricingModel === 'multiplier' ? `${v}×` : FORMATS[market] ? formatMoney(FORMATS[market], v, { cents: 'upto' }) : formatMarketPrice(market, v));
 
 const Icon = ItemIcon;
 
@@ -106,7 +113,12 @@ function Dots({ r }: { r: PriceBookRow }) {
   );
 }
 
-export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false, canGuardrails = false, approvalRoles = [], people = [] }: { rows: PriceBookRow[]; /** Edit approval thresholds. */ canGuardrails?: boolean; approvalRoles?: ApprovalRole[]; /** Active people (approvers). */ people?: Array<{ id: number; name: string }>; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false, canGuardrails = false, approvalRoles = [], people = [], markets = [], canMarkets = false }: { rows: PriceBookRow[]; /** Markets with their format, status and rate (Settings → Markets). */ markets?: MarketRow[]; /** Make a market Live (admins, RevOps). */ canMarkets?: boolean; /** Edit approval thresholds. */ canGuardrails?: boolean; approvalRoles?: ApprovalRole[]; /** Active people (approvers). */ people?: Array<{ id: number; name: string }>; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+  const [marketRows, setMarketRows] = useState(markets);
+  FORMATS = Object.fromEntries(marketRows.map((m) => [m.code, m.money]));
+  STATUS = Object.fromEntries(marketRows.map((m) => [m.code, m.status]));
+  // The cost book's market (the readiness check's Review › opens a market's book).
+  const [costMarket, setCostMarket] = useState('US');
   // Admins also see the Core products tab (what each card on the deal page adds).
   const [area, setArea] = useState<'items' | 'cores' | 'costs'>('items');
   // ?area=costs (links from a deal's margin) opens the cost book.
@@ -182,6 +194,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
   }, [sel]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = MARKETS.find((x) => x.code === market) ?? MARKETS[0];
+  const mRow = marketRows.find((x) => x.code === market);
   const inCat = (r: PriceBookRow) => (!cat || placeFor(r).category === cat) && (!sub || placeFor(r).sub === sub);
   const list = useMemo(() => {
     const s = q.trim().toLowerCase();
@@ -541,9 +554,23 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
         <h1 className="text-[22px] font-semibold tracking-[-.3px]">{title}</h1>
         <p className="mt-1 text-[13px] text-[#6B7380]">
           {(cat && CATEGORY_NOTE[cat]) || 'Every product the proposals price, by category.'}{' '}
-          {market === LIVE_MARKET ? 'Prices shown are the US list prices that new deals start from.' : `Prices shown are ${m.name} reference prices (${m.currency}) from the official sheet; deals are priced in the US.`}
+          {market === LIVE_MARKET ? 'Prices shown are the US list prices that new deals start from.' : mRow?.status === 'live' ? `Prices shown are ${m.name}’s list prices (${mRow.currency}): deals in ${m.name} are priced from them.` : `Prices shown are ${m.name} reference prices (${mRow?.currency ?? m.currency}). Deals can’t be priced in ${m.name} until it’s Live.`}
         </p>
       </div>
+      {mRow && market !== LIVE_MARKET && !showArchived && (canEdit || canMarkets) && (
+        <div className="w-full">
+          <MarketReadiness
+            market={mRow}
+            canEdit={canEdit}
+            canMarkets={canMarkets}
+            stamp={live}
+            onRows={setRows}
+            onStatus={(st) => setMarketRows((ms) => ms.map((x) => (x.code === mRow.code ? { ...x, status: st } : x)))}
+            onNotHere={() => (setCat(null), setSub(null), setQ(''), setBilling('all'), setAvail('notHere'), setView('list'))}
+            onCosts={() => (setCostMarket(mRow.code), setArea('costs'))}
+          />
+        </div>
+      )}
     </div>
   );
 
@@ -704,7 +731,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
           )}
         </div>
       )}
-      {costBook && <div className={area === 'costs' ? 'flex-1 min-h-0 flex' : 'hidden'}><CostBook initial={costBook} canEdit={canCostEdit} /></div>}
+      {costBook && <div className={area === 'costs' ? 'flex-1 min-h-0 flex' : 'hidden'}><CostBook initial={costBook} canEdit={canCostEdit} markets={marketRows} market={costMarket} onMarket={setCostMarket} /></div>}
       <div className={area === 'items' ? 'contents' : 'hidden'}>
       {phone ? (
         <div className="flex-1 px-4 pt-5 pb-12">{content}</div>
@@ -798,6 +825,23 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
       setBusy(null);
     }
   };
+  const pilot = pilotOf(r);
+  const savePilot = async (code: string, value: number | null) => {
+    const k = `pilot:${code}`;
+    setErr(null);
+    setBusy(k);
+    try {
+      const res = await fetch(`/api/catalog/${encodeURIComponent(r.sku)}/markets`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ market: code, pilot: value }) });
+      const j = await res.json();
+      if (!res.ok) throw new Error(j.error ?? 'Could not save');
+      onSaved(j as PriceBookRow);
+      setTyped(({ [k]: _d, ...rest }) => rest);
+    } catch (e) {
+      setErr(e instanceof Error ? e.message : 'Could not save');
+    } finally {
+      setBusy(null);
+    }
+  };
   const when = (s: string) => {
     const d = new Date(s.replace(' ', 'T') + 'Z');
     return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
@@ -865,48 +909,84 @@ function ItemDetail({ r, canEdit, canDelete = canEdit, canSettings = canEdit, ma
         {tab === 'pricing' && (
           <div className={box}>
             <p className={h4}>Price by market</p>
+            <div className="grid grid-cols-[minmax(0,1fr)_116px_76px] sm:grid-cols-[minmax(0,1fr)_116px_76px_88px] gap-x-2 pb-1 text-[9.5px] font-extrabold uppercase tracking-[1.2px] text-[#A9ADB4]">
+              <span>Market</span>
+              <span className="text-right">List price</span>
+              <span className="text-right">Pilot price</span>
+              <span className="hidden sm:block text-right">Shows as</span>
+            </div>
             {MARKETS.map((x) => {
               const v = priceIn(r, x.code);
               const live = x.code === LIVE_MARKET;
+              const isLive = live || STATUS[x.code] === 'live';
               const value = x.code in typed ? typed[x.code] : v.price;
+              const pk = `pilot:${x.code}`;
+              const pv = pk in typed ? typed[pk] : (r.markets[x.code]?.pilot ?? null);
+              const shows = v.notSold ? 'Not sold' : value == null ? '—' : fmt(r, x.code, value);
+              const pilotPriced = pilot.rule === 'priced' && r.pricingModel !== 'multiplier';
               return (
-                <div key={x.code} className={`flex items-center gap-2.5 py-1.5 border-t border-[#F4F1EB] first-of-type:border-t-0 text-[12.5px] ${x.code === market ? 'font-semibold' : ''}`}>
-                  <span className={`w-7 h-5 rounded-[5px] border text-[10px] font-bold grid place-items-center flex-shrink-0 ${x.code === market ? 'bg-teton-ink border-teton-ink text-white' : 'border-[#E3DFD8]'}`}>{x.code}</span>
-                  <span className="min-w-0 flex-1 truncate">
-                    {x.name}
-                    {live && <small className="ml-1.5 text-[10.5px] font-semibold text-[#1E7A4C]">Live</small>}
+                <div key={x.code} className={`grid grid-cols-[minmax(0,1fr)_116px_76px] sm:grid-cols-[minmax(0,1fr)_116px_76px_88px] items-center gap-x-2 py-1.5 border-t border-[#F4F1EB] text-[12.5px] ${x.code === market ? 'font-semibold' : ''}`}>
+                  <span className="flex min-w-0 items-center gap-2">
+                    <span className={`w-7 h-5 rounded-[5px] border text-[10px] font-bold grid place-items-center flex-shrink-0 ${x.code === market ? 'bg-teton-ink border-teton-ink text-white' : 'border-[#E3DFD8]'}`}>{x.code}</span>
+                    <span className="min-w-0">
+                      <span className="block truncate">{x.name}</span>
+                      <small className={`block text-[10.5px] font-semibold ${isLive ? 'text-[#1E7A4C]' : 'text-[#A9ADB4]'}`}>
+                        {isLive ? 'Live' : 'Reference'}
+                        <span className="sm:hidden font-normal text-[#8A919C]"> · {shows}</span>
+                      </small>
+                    </span>
                   </span>
                   {canEdit && !(r.pricingModel === 'multiplier' && !live) ? (
-                    <span className="flex items-center gap-1.5">
+                    <span className="flex items-center justify-end gap-1">
                       {!live && (
-                        <button type="button" disabled={busy === x.code} onClick={() => save(x.code, v.notSold ? 'default' : 'not_sold')} className={`h-7 px-2 rounded-md text-[11px] font-semibold ${v.notSold ? 'bg-[#FEF6F4] text-[#C2412D]' : 'text-[#8A919C] hover:bg-[#F6F3EE]'}`} title={v.notSold ? 'Back to the sheet’s price' : 'Mark as not sold here'}>
+                        <button type="button" disabled={busy === x.code} onClick={() => save(x.code, v.notSold ? 'default' : 'not_sold')} className={`h-7 px-1.5 rounded-md text-[11px] font-semibold flex-shrink-0 ${v.notSold ? 'bg-[#FEF6F4] text-[#C2412D]' : 'text-[#8A919C] hover:bg-[#F6F3EE]'}`} title={v.notSold ? 'Back to the sheet’s price' : 'Mark as not sold here'} aria-label={v.notSold ? `Sold in ${x.name}` : `Not sold in ${x.name}`}>
                           {v.notSold ? 'Not sold' : '⊘'}
                         </button>
                       )}
                       {!v.notSold && (
-                        <span className="w-[112px]">
-                          <NumInput
-                            value={value}
-                            onChange={(n) => setTyped((t) => ({ ...t, [x.code]: n }))}
-                            onBlur={() => x.code in typed && save(x.code, live ? typed[x.code] : typed[x.code])}
-                            onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
-                            nullable={!live}
-                            placeholder="—"
-                            min={0}
-                            disabled={busy === x.code}
-                            aria-label={`${x.name} price`}
-                            className="text-right h-8"
-                          />
-                        </span>
+                        <NumInput
+                          value={value}
+                          onChange={(n) => setTyped((t) => ({ ...t, [x.code]: n }))}
+                          onBlur={() => x.code in typed && save(x.code, typed[x.code])}
+                          onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                          nullable={!live}
+                          placeholder="—"
+                          min={0}
+                          disabled={busy === x.code}
+                          aria-label={`${x.name} price`}
+                          className="text-right h-8 min-w-0"
+                        />
                       )}
                     </span>
                   ) : (
-                    <span className={`tabular-nums ${v.notSold ? 'text-[#C2412D] text-[11.5px] font-semibold' : v.price == null ? 'text-[#C9CDD3]' : 'font-semibold'}`}>{v.notSold ? 'Not sold' : v.price == null ? '—' : fmt(r, x.code, v.price)}</span>
+                    <span className={`text-right tabular-nums ${v.notSold ? 'text-[#C2412D] text-[11.5px] font-semibold' : v.price == null ? 'text-[#C9CDD3]' : 'font-semibold'}`}>{v.notSold ? 'Not sold' : v.price == null ? '—' : fmt(r, x.code, v.price)}</span>
                   )}
+                  {live || !pilotPriced || v.notSold ? (
+                    <span className="text-right text-[11.5px] text-[#A9ADB4]">{live && pilotPriced && pilot.price != null ? fmt(r, x.code, pilot.price) : live && pilotPriced ? '—' : v.notSold ? '' : 'rule'}</span>
+                  ) : canEdit ? (
+                    <NumInput
+                      value={pv}
+                      onChange={(n) => setTyped((t) => ({ ...t, [pk]: n }))}
+                      onBlur={() => pk in typed && savePilot(x.code, typed[pk])}
+                      onKeyDown={(e) => e.key === 'Enter' && (e.target as HTMLInputElement).blur()}
+                      nullable
+                      placeholder="rule"
+                      min={0}
+                      disabled={busy === pk}
+                      aria-label={`${x.name} pilot price`}
+                      className="text-right h-8 min-w-0"
+                    />
+                  ) : (
+                    <span className="text-right tabular-nums text-[12px]">{pv == null ? <span className="text-[#A9ADB4]">rule</span> : fmt(r, x.code, pv)}</span>
+                  )}
+                  <span className={`hidden sm:block text-right tabular-nums text-[12px] ${v.notSold ? 'text-[#C2412D]' : 'text-[#4E5562]'}`}>{shows}</span>
                 </div>
               );
             })}
-            <p className="mt-2 text-[11px] leading-snug text-[#8A919C]">US is the list price new deals start from. Other markets are reference prices from the official pricing sheet{canEdit ? '; ⊘ marks one as not sold there' : ''}.</p>
+            <p className="mt-2 text-[11px] leading-snug text-[#8A919C]">
+              Each market’s own price, set by hand; nothing is converted. Live markets price deals, the rest are reference only.{canEdit ? ' ⊘ marks an item not sold there.' : ''}
+              {pilot.rule === 'priced' && r.pricingModel !== 'multiplier' ? ' An empty pilot price uses the item’s pilot rule (the US pilot share of the list price).' : ''}
+            </p>
           </div>
         )}
         {tab === 'pricing' && <PilotBox r={r} canEdit={canEdit && !archived} onSaved={onSaved} />}
@@ -1023,15 +1103,17 @@ const changeLabel = (field: string) => {
   if (field === 'thresholds') return 'Approval thresholds';
   if (field === 'pilot') return 'During a pilot';
   if (DETAIL_FIELDS[field]) return DETAIL_FIELDS[field];
-  const code = field.replace('market:', '');
-  return `${MARKETS.find((m) => m.code === code)?.name ?? code} price`;
+  const pilot = field.startsWith('pilot:');
+  const code = field.replace(/^(market|pilot):/, '');
+  const name = MARKETS.find((m) => m.code === code)?.name ?? code;
+  return pilot ? `${name} pilot price` : `${name} price`;
 };
 const changeValue = (r: PriceBookRow, field: string, v: string | null) => {
   if (v == null) return '—';
   if (field === 'thresholds' || field === 'pilot') return v;
   if (field === 'sku' || field === 'name' || v === 'not sold' || DETAIL_FIELDS[field]) return field === 'billing' ? BILLING_LABEL[v as ItemBilling] ?? v : field === 'counted by' ? COUNT_LABEL[v as CountBasis] ?? v : v;
   const n = Number(v);
-  return Number.isFinite(n) ? fmt(r, field === 'list' ? 'US' : field.replace('market:', ''), n) : v;
+  return Number.isFinite(n) ? fmt(r, field === 'list' ? 'US' : field.replace(/^(market|pilot):/, ''), n) : v;
 };
 
 /** The item's SKU; admins click it to change it (recorded in History). */

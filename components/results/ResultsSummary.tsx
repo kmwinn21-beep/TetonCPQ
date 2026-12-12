@@ -83,6 +83,8 @@ export interface Headline {
   value: string;
   say: string;
   negative?: boolean;
+  /** Leaders only: the figure in USD at the market's rate. */
+  usd?: string;
 }
 
 interface Props {
@@ -222,6 +224,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
               <p className="text-xs font-medium text-teton-ui-gray">{h.label}<Fx onClick={() => show(h.id)} label={h.label} /></p>
               <p className={`text-[26px] font-semibold tracking-tight tabular-nums mt-0.5 ${h.negative ? 'inline-block bg-teton-red/30 rounded px-1' : ''}`}>{h.value}</p>
               <p className="text-[12.5px] text-[#3A3F47] mt-1 leading-snug">{h.say}</p>
+              {h.usd && <p className="text-[11.5px] text-[#8A919C] mt-1 tabular-nums" title="Leaders only: reps and prospects never see a conversion">{h.usd}</p>}
             </div>
           ))}
         </div>

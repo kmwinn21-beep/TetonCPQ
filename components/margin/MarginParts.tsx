@@ -6,6 +6,7 @@
  */
 import { useId, useState } from 'react';
 import { useMoney, type Money } from '@/components/money';
+import type { MoneyFormat } from '@/lib/money';
 import { COST_DEF, COST_KEYS, formatCost, type CostInputs, type CostKey } from '@/lib/margin/costBook';
 import type { CommunityMargin, DealMargin } from '@/lib/margin/dealMargin';
 
@@ -342,7 +343,7 @@ export function readingOf(m: DealMargin, inputs: CostInputs, { money }: ReturnTy
   return out;
 }
 
-export const inputLine = (inputs: CostInputs, k: CostKey) => `${formatCost(k, inputs[k].value)} ${COST_DEF[k].kind === 'months' ? '' : COST_DEF[k].unit.replace(/^per /, '/ ')}`.trim();
+export const inputLine = (inputs: CostInputs, k: CostKey, f?: MoneyFormat) => `${formatCost(k, inputs[k].value, f)} ${COST_DEF[k].kind === 'months' ? '' : COST_DEF[k].unit.replace(/^per /, '/ ')}`.trim();
 
 /** The core figures a what-if is compared on: [label, value, format, a higher value is better for Teton]. */
 function coreMetrics(m: DealMargin, { money, whole }: ReturnType<typeof marginMoney>): Array<{ label: string; v: number | null; f: (n: number) => string; up: boolean }> {

@@ -36,6 +36,16 @@ export const SEPARATORS = {
 } as const;
 export type SeparatorKey = keyof typeof SEPARATORS;
 
+/** The rounding steps the format drawer offers (or none). */
+export const ROUND_STEPS = [0.05, 0.1, 0.5];
+
+/** How a symbol is stored: "kr" after → " kr"; "CHF" before → "CHF "; "$" before → "$" (no-break spaces). */
+export function symbolWithSpacing(text: string, after: boolean): string {
+  const t = text.replace(/[\s\u00a0]/g, '');
+  if (after) return `\u00a0${t}`;
+  return /[A-Za-z]$/.test(t) ? `${t}\u00a0` : t;
+}
+
 export function separatorKey(f: Pick<MoneyFormat, 'group' | 'decimal'>): SeparatorKey {
   const hit = (Object.keys(SEPARATORS) as SeparatorKey[]).find((k) => SEPARATORS[k].group === f.group && SEPARATORS[k].decimal === f.decimal);
   return hit ?? 'comma-dot';

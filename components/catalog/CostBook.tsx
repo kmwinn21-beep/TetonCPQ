@@ -10,6 +10,8 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { Collapse } from '@/components/form/fields';
 import type { CostBookState } from '@/lib/data/costBook';
+import type { MarketRow } from '@/lib/data/markets';
+import { US_MONEY, symbolOnly, type MoneyFormat } from '@/lib/money';
 import { COST_DEF, COST_DEFS, COST_GROUPS, COST_KEYS, COST_SOURCES, emptyCostInputs, formatCost, missingCosts, normalizeCostInputs, sourceCounts, type CostInput, type CostInputs, type CostKey, type CostSource } from '@/lib/margin/costBook';
 
 export const SOURCE_CHIP: Record<CostSource, string> = {
@@ -35,9 +37,29 @@ async function call(url: string, init?: RequestInit): Promise<CostBookState> {
   return j as CostBookState;
 }
 
-export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit: boolean }) {
+export function CostBook({ initial, canEdit, markets = [], market = 'US', onMarket }: { initial: CostBookState; canEdit: boolean; /** One cost book per market, in its currency. */ markets?: MarketRow[]; market?: string; onMarket?: (code: string) => void }) {
   const phone = usePhone();
   const [state, setState] = useState(initial);
+  const mRow = markets.find((x) => x.code === market);
+  const mf: MoneyFormat = mRow?.money ?? US_MONEY;
+  const usRate = markets.find((x) => x.code === market)?.usdRate ?? null;
+  const q2 = market === 'US' ? '' : `?market=${market}`;
+  const [loading, setLoading] = useState(false);
+  // Another market's book: load it (the US one came with the page).
+  useEffect(() => {
+    if (state.market === market) return;
+    let on = true;
+    setLoading(true);
+    setMsg(null);
+    setSel(null);
+    call(`/api/cost-book${q2}`)
+      .then((s) => on && setState(s))
+      .catch((e: Error) => on && setMsg({ ok: false, text: e.message }))
+      .finally(() => on && setLoading(false));
+    return () => {
+      on = false;
+    };
+  }, [market]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = state.live?.inputs ?? emptyCostInputs();
   const inputs: CostInputs = state.draft?.inputs ?? live;
   const [filter, setFilter] = useState<'all' | CostSource>('all');
@@ -90,7 +112,7 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
       setBusy(false);
     }
   };
-  const saveDraft = (next: CostInputs, ok?: string) => run(() => call('/api/cost-book', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ inputs: next }) }), ok);
+  const saveDraft = (next: CostInputs, ok?: string) => run(() => call('/api/cost-book', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ inputs: next, market }) }), ok);
 
   const importFile = async (f: File) => {
     setBusy(true);
@@ -136,6 +158,7 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
       history={state.history.filter((v) => (v.changed as CostKey[]).includes(shown))}
       canEdit={canEdit}
       busy={busy}
+      mf={mf}
       bare={phone}
       onClose={() => setSel(null)}
       onSave={async (v) => {
@@ -153,8 +176,22 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
               Cost book
               <span className="ml-2 inline-flex items-center gap-1.5 rounded-full bg-[#FFF4D6] px-2.5 py-0.5 align-[4px] text-[11px] font-bold text-[#8A5A00]">🔒 Internal · never shown to customers</span>
             </h2>
-            <p className="mt-1 text-[13px] text-[#6B7380]">What it costs Teton to deliver. Used only for the internal deal margin on each deal’s results. {versionLine}</p>
+            <p className="mt-1 text-[13px] text-[#6B7380]">
+              What it costs Teton to deliver{markets.length > 1 ? `, in ${mRow?.name ?? market} (${mf.currency})` : ''}. Used only for the internal deal margin on each deal’s results{market === 'US' ? '' : ` in ${mRow?.name ?? market}`}. {versionLine}
+            </p>
           </div>
+          {markets.length > 1 && onMarket && (
+            <label className="flex items-center gap-2 text-[12.5px] font-semibold text-[#5A6270]">
+              Market
+              <select value={market} onChange={(e) => onMarket(e.target.value)} disabled={busy} aria-label="Cost book market" className="h-9 rounded-[10px] border border-[#D5D9DE] bg-white px-2 text-[13px] font-semibold text-teton-ink">
+                {markets.map((x) => (
+                  <option key={x.code} value={x.code}>
+                    {x.code} · {x.name} ({x.currency})
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           {canEdit && (
             <div className="flex flex-wrap gap-2">
               <input ref={file} type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" className="hidden" onChange={(e) => (e.target.files?.[0] && importFile(e.target.files[0]), (e.target.value = ''))} />
@@ -162,7 +199,7 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
                 ⤒ Import from Excel
               </button>
               {state.draft && (
-                <button type="button" className={btn} disabled={busy} onClick={() => confirm('Throw away the draft changes?') && run(() => call('/api/cost-book', { method: 'DELETE' }), 'Draft discarded.')}>
+                <button type="button" className={btn} disabled={busy} onClick={() => confirm('Throw away the draft changes?') && run(() => call(`/api/cost-book${q2}`, { method: 'DELETE' }), 'Draft discarded.')}>
                   Discard draft
                 </button>
               )}
@@ -179,12 +216,31 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
               {changed.length} {changed.length === 1 ? 'change' : 'changes'}. Every deal’s margin uses the new version once it’s published; proposals and prices don’t change.
             </span>
             <input value={note} onChange={(e) => setNote(e.target.value)} maxLength={200} placeholder="What changed (optional)" className="h-9 min-w-0 flex-1 rounded-[10px] border border-[#E4E0D6] px-3 text-[13px] sm:min-w-[220px]" />
-            <button type="button" className={dark} disabled={busy} onClick={async () => (await run(() => call('/api/cost-book/publish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note }) }), 'Published.')) && (setPublishing(false), setNote(''))}>
+            <button type="button" className={dark} disabled={busy} onClick={async () => (await run(() => call('/api/cost-book/publish', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ note, market }) }), 'Published.')) && (setPublishing(false), setNote(''))}>
               Publish
             </button>
           </div>
         </Collapse>
 
+        {loading && <p className="mt-3 text-[12.5px] text-[#8A919C]">Loading {mRow?.name ?? market}’s cost book…</p>}
+        <Collapse open={!loading && market !== 'US' && !state.live && !state.draft}>
+          <div className="mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-[#ECE8DF] bg-white px-4 py-3">
+            <span className="min-w-0 flex-1 text-[12.5px] text-[#4E5562]">
+              <b>{mRow?.name ?? market} has no cost book yet.</b> Deals there show no margin until it has one.{' '}
+              {usRate ? `Start from the US cost book: money inputs are converted at 1 USD = ${usRate} ${mf.currency}, the rest are copied, and the draft is marked to check.` : `Set ${mRow?.name ?? market}’s rate to USD in Settings → Markets to start from the US cost book, or enter each input.`}
+            </span>
+            {canEdit && usRate && (
+              <button type="button" className={dark} disabled={busy} onClick={() => run(() => call('/api/cost-book/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ market }) }), 'Started from the US cost book. Check the converted values, then publish.')}>
+                Start from the US cost book
+              </button>
+            )}
+          </div>
+        </Collapse>
+        {state.converted && !state.live && (
+          <p className="mt-3 rounded-[10px] border border-[#F5D9A8] bg-[#FFF6E5] px-3 py-2 text-[12.5px] text-[#7A4B00]">
+            ⚠ <b>Converted, check these.</b> Started from the US cost book at 1 USD = {state.converted.rate} {mf.currency} on {day(state.converted.at)}. Costs abroad aren’t US costs times a rate: check each money input (installers, shipping, support) before publishing.
+          </p>
+        )}
         {state.draft && (
           <p className="mt-3 rounded-[10px] border border-[#CFE0F7] bg-[#F3F8FE] px-3 py-2 text-[12.5px] text-[#2F5E99]">
             <b>Draft</b> · {changed.length} {changed.length === 1 ? 'change' : 'changes'} not in effect yet
@@ -265,7 +321,7 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
                       {d.label}
                       {d.target && <span className="ml-1.5 inline-block rounded-full bg-[#E3F4EA] px-2 py-px text-[10.5px] font-bold text-[#23774A]">Target</span>}
                     </span>
-                    <span className={`text-right font-bold tabular-nums ${c.value == null ? 'text-[#C2412D]' : d.target ? 'text-[#2f9e62]' : ''}`}>{c.value == null ? 'Not set' : formatCost(k, c.value)}</span>
+                    <span className={`text-right font-bold tabular-nums ${c.value == null ? 'text-[#C2412D]' : d.target ? 'text-[#2f9e62]' : ''}`}>{c.value == null ? 'Not set' : formatCost(k, c.value, mf)}</span>
                     <span className="text-[#6B7380] md:block">{d.kind === 'months' ? '' : d.unit}</span>
                     <span className="justify-self-end md:justify-self-start">
                       <SourceChip s={c.source} />
@@ -291,7 +347,7 @@ export function CostBook({ initial, canEdit }: { initial: CostBookState; canEdit
   );
 }
 
-function CostDetail({ k, input, liveInput, history, canEdit, busy, bare, onClose, onSave }: { k: CostKey; input: CostInput; liveInput: CostInput; history: CostBookState['history']; canEdit: boolean; busy: boolean; bare?: boolean; onClose: () => void; onSave: (v: CostInput) => void }) {
+function CostDetail({ k, input, liveInput, history, canEdit, busy, mf, bare, onClose, onSave }: { k: CostKey; input: CostInput; liveInput: CostInput; history: CostBookState['history']; canEdit: boolean; busy: boolean; mf: MoneyFormat; bare?: boolean; onClose: () => void; onSave: (v: CostInput) => void }) {
   const d = COST_DEF[k];
   const pct = d.kind === 'pct';
   const [value, setValue] = useState(input.value == null ? '' : String(pct ? Math.round(input.value * 10000) / 100 : input.value));
@@ -321,12 +377,12 @@ function CostDetail({ k, input, liveInput, history, canEdit, busy, bare, onClose
       <div>
         <div className={lab}>Value</div>
         <label className={`flex h-11 items-center gap-2 rounded-[10px] border px-3 ${bad ? 'border-[#E5484D]' : 'border-[#E4E0D6]'} focus-within:border-teton-ink`}>
-          {d.kind === 'money' && <span className="text-[14px] text-[#6B7380]">$</span>}
+          {d.kind === 'money' && !mf.after && <span className="text-[14px] text-[#6B7380]">{symbolOnly(mf)}</span>}
           <input value={value} onChange={(e) => setValue(e.target.value)} disabled={!canEdit} inputMode="decimal" placeholder="Not set" className="min-w-0 flex-1 bg-transparent text-[15px] font-semibold tabular-nums outline-none disabled:text-teton-ink" />
-          <span className="text-[12.5px] text-[#6B7380]">{pct ? `% ${d.unit}` : d.unit}</span>
+          <span className="text-[12.5px] text-[#6B7380]">{d.kind === 'money' && mf.after ? `${symbolOnly(mf)} ` : ''}{pct ? `% ${d.unit}` : d.unit}</span>
         </label>
         {bad && <p className="mt-1 text-[12px] text-[#B4232C]">{pct ? 'A percentage from 0 to 100.' : 'A number, 0 or more.'}</p>}
-        {liveInput.value !== input.value && <p className="mt-1 text-[12px] text-[#2F78C8]">In effect now: {formatCost(k, liveInput.value)}</p>}
+        {liveInput.value !== input.value && <p className="mt-1 text-[12px] text-[#2F78C8]">In effect now: {formatCost(k, liveInput.value, mf)}</p>}
       </div>
       <div>
         <div className={lab}>Where it comes from</div>

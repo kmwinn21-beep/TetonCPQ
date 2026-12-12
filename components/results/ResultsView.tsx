@@ -27,6 +27,7 @@ import { monthLabel, toModelInputs } from '@/lib/quote/toModelInputs';
 import type { StoredOutputs, VersionSummary } from '@/lib/data/quotes';
 import { count, dateLabel, multiple, pct } from '@/lib/format';
 import { useMoney } from '@/components/money';
+import { US_MONEY, formatMoney } from '@/lib/money';
 import { CumulativeChart, MonthlyBenefitCostChart, type MonthPoint } from './Charts';
 import { TraceDrawer } from './TraceDrawer';
 import { ImplementationGantt } from '@/components/implementation/ImplementationGantt';
@@ -67,9 +68,11 @@ interface Props {
   products: Product[];
   /** The cost book for the internal deal margin (null: not set up). Left out: this person can't see margins. */
   margin?: MarginCostBook | null;
+  /** The deal's market outside the US; usd is the leaders-only conversion (rate set in Settings → Markets). */
+  market?: { code: string; name: string; currency: string; usd: { rate: number; at: string | null } | null } | null;
 }
 
-export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products, margin }: Props) {
+export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products, margin, market }: Props) {
   const money = useMoney();
   const router = useRouter();
   const book = useMemo(() => priceBook(products), [products]);
@@ -168,11 +171,19 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   const stabilizedReturn = ccf
     ? capexAnnualCost > 0 ? sel.totals.annualRoi / capexAnnualCost : 0
     : sel.totals.annualRoi - k.runRateAnnualNetBenefit > 0 ? sel.totals.annualRoi / (sel.totals.annualRoi - k.runRateAnnualNetBenefit) : 0;
+  // Leaders only: "≈ $184,950 at 1 USD = 10.9 NOK (Dec 1)". Nothing for reps, prospects or US deals.
+  const usdHint = (v: number) => {
+    if (!market?.usd) return undefined;
+    const d = market.usd.at ? new Date(market.usd.at.replace(' ', 'T') + (/Z|[+-]\d\d:?\d\d$/.test(market.usd.at) ? '' : 'Z')) : null;
+    const when = d && !Number.isNaN(d.getTime()) ? ` (${d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })})` : '';
+    return `≈ ${formatMoney(US_MONEY, v / market.usd.rate)} at 1 USD = ${market.usd.rate} ${market.currency}${when}. Leaders only.`;
+  };
   const headlines: Headline[] = [
     {
       id: ccf ? 'capex.kpi.investment' : 'kpi.totalInvestment12',
       label: 'Year 1 investment',
       value: money(ccf ? ccf.investment12 : k.totalInvestment12),
+      usd: usdHint(ccf ? ccf.investment12 : k.totalInvestment12),
       say: ccf ? `Equipment, paid at install (software & services, ${money(ccf.running12)} in year 1, is counted in the net benefit)` : `${money(sum(cf.install.slice(0, w)))} one-time${priceLines.some((l) => l.billing === 'one_time' && l.unitNet < 0) ? ' after pilot credits' : ''} + ${money(sum(cf.recurringFees.slice(0, w)))} in monthly fees`,
     },
     { id: ccf ? 'capex.kpi.net' : 'kpi.netBenefit12', label: 'Year 1 net benefit', value: money(ccf ? ccf.net12 : k.netBenefit12), say: 'What they keep after paying Teton in the first 12 months', negative: (ccf ? ccf.net12 : k.netBenefit12) < 0 },
@@ -369,7 +380,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         </div>
       ) : (
         <div key="math" className="space-y-4 drawer-in">
-      <PricingCheck defaultOpen check={pcheck} oneTime={oneTime} dealName={draft.customerName} showing={stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`} />
+      <PricingCheck defaultOpen check={pcheck} oneTime={oneTime} dealName={draft.customerName} showing={stored ? `Version ${stored.versionNo}` : `Current draft (v${draftVersionNo})`} market={market ?? null} />
           <Fold id="fold-cases" title="All four cases" sub="Every case side by side">
 <div className="overflow-x-auto">
           <p className="text-sm text-teton-ui-gray mb-3">Every unit at post-pilot price plus full install, as in the workbook’s breakeven table.</p>

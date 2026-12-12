@@ -12,6 +12,8 @@ import { DEAL_DETAILS_EDIT, DEAL_DETAILS_SAVED } from './DealHeaderCards';
 import { typesNow, useTypes } from '@/lib/types/client';
 import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
 import { useAccess } from './AccessContext';
+import { useMoney } from '@/components/money';
+import { MARKETS } from '@/lib/pricing/markets';
 import { canAutoFocus } from '@/lib/client/focus';
 import { panelElId, usePanelOpener } from './panelNav';
 import { STAKEHOLDER_EDIT, TypePills, TypeToggles, useStakeholderTypes } from './Stakeholders';
@@ -72,6 +74,7 @@ const label = 'block text-[10px] font-semibold uppercase tracking-wider text-tet
 export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null, tiles }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null; /** Deal Room and Agreement: always shown, under the title. */ tiles?: React.ReactNode }) {
   useTypes();
   const acc = useAccess();
+  const mf = useMoney().fmt;
   const canEdit = acc.inputs;
   const [open, setOpen] = useState(false);
   usePanelOpener('deal-details', setOpen);
@@ -201,6 +204,11 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
                 <div className="min-w-0">
                   <span className={eyebrow}>Geography</span>
                   <InlineGeo canEdit={canEdit} d={d} onSave={(g, other) => save({ ...d, geography: g, geographyOther: other })} />
+                  {mf.code !== 'US' && (
+                    <p className="mt-1 text-[11.5px] leading-snug text-teton-ui-gray">
+                      Priced in {MARKETS.find((m) => m.code === mf.code)?.name ?? mf.code} ({mf.currency}), from the geography. Locked after the first saved version.
+                    </p>
+                  )}
                 </div>
                 <div className="min-w-0">
                   <span className={eyebrow}>HubSpot</span>

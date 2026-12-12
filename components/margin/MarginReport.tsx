@@ -1,5 +1,6 @@
 'use client';
 
+
 /**
  * The deal margin report: two letter-size pages (front: summary; back: detail), made to be scanned. Internal only.
  * The PDF route prints this page with headless Chrome; it also prints from the browser.
@@ -15,9 +16,11 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { BASIS_LABEL, dateOf, useDealMargins, type MarginCostBook } from './DealMarginView';
 import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, WhatMoved, costParts, inputLine, mo, pct, readingOf } from './MarginParts';
 import { useMarginMoney } from './MarginParts';
+import { useMoney } from '@/components/money';
 
 export function MarginReport({ draft, products, cost, basis, versionNo, by, whatIf = NO_WHAT_IF }: { draft: QuoteDraft; products: Product[]; cost: MarginCostBook; basis: MarginBasis; versionNo: number | null; by: string; /** From Sensitivity: printed as a third page. */ whatIf?: WhatIf }) {
   const { money, whole } = useMarginMoney();
+  const mf = useMoney().fmt;
   const book = useMemo(() => priceBook(products), [products]);
   const r = useDealMargins(draft, book, cost.inputs, basis);
   const kv = useMemo(() => costValues(cost.inputs), [cost.inputs]);
@@ -262,7 +265,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
                   <span className="pr-3">
                     <SourceChip s={k[x].source} />
                   </span>
-                  <b className="justify-end whitespace-nowrap">{inputLine(k, x)}</b>
+                  <b className="justify-end whitespace-nowrap">{inputLine(k, x, mf)}</b>
                 </Fragment>
               ))}
             </div>
@@ -289,8 +292,8 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
             <tbody>
               {impacts.map((x) => {
                 const isCost = x.side === 'cost';
-                const from = isCost ? formatCost(x.key as CostKey, kv[x.key as CostKey]) : formatValue(DEAL_INPUT[x.key as DealKey].kind, DEAL_INPUT[x.key as DealKey].get(draft));
-                const to = isCost ? formatCost(x.key as CostKey, wi.cost[x.key as CostKey]!) : formatValue(DEAL_INPUT[x.key as DealKey].kind, wi.deal[x.key as DealKey]!);
+                const from = isCost ? formatCost(x.key as CostKey, kv[x.key as CostKey], mf) : formatValue(DEAL_INPUT[x.key as DealKey].kind, DEAL_INPUT[x.key as DealKey].get(draft));
+                const to = isCost ? formatCost(x.key as CostKey, wi.cost[x.key as CostKey]!, mf) : formatValue(DEAL_INPUT[x.key as DealKey].kind, wi.deal[x.key as DealKey]!);
                 const c = 'border-b border-[#F1EEE7] px-1 py-1.5 text-right';
                 return (
                   <tr key={`${x.side}${x.key}`}>

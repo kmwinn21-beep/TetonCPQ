@@ -123,7 +123,7 @@ export function downloadPricingCheck(check: Check, dealName: string, showing: st
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = false }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string; defaultOpen?: boolean }) {
+export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = false, market = null }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string; defaultOpen?: boolean; /** A deal outside the US: which price book it's priced from. */ market?: { code: string; name: string; currency: string } | null }) {
   const money = useMoney();
   const [open, setOpen] = useState(defaultOpen);
   const [product, setProduct] = useState<ProductView>('all');
@@ -169,6 +169,11 @@ export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = 
           <h2 id="pcheck-h" className="text-base font-semibold flex flex-wrap items-center gap-x-2 gap-y-1">
             <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}><path d="M7 5l6 5-6 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Pricing check
+            {market && (
+              <span className="text-xs font-semibold rounded-full px-2 py-0.5 bg-[#F1EEE8] text-[#4E5562]">
+                {market.code} · {market.currency} <span className="font-normal text-teton-ui-gray">Price book: {market.name}</span>
+              </span>
+            )}
             <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${failed ? 'bg-teton-red/30 text-[#9B1C1C]' : warned ? 'bg-teton-pale-yellow text-[#8A5A00]' : 'bg-[#E8F4EC] text-[#2E7D52]'}`}>
               {failed ? `${failed} ${failed === 1 ? 'check fails' : 'checks fail'}` : warned ? `Checks pass · ${check.checks.find((c) => c.warn)?.label.toLowerCase()}` : 'All checks pass'}
             </span>

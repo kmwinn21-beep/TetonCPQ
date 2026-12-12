@@ -6,7 +6,8 @@ import { requirePageUser } from '@/lib/auth/server';
 import { allowed } from '@/lib/auth/permissions';
 import { liveCostBook } from '@/lib/data/costBook';
 import { MoneyProvider } from '@/components/money';
-import { dealMoney, quoteMarket } from '@/lib/data/markets';
+import { dealMoney, listMarkets, quoteMarket } from '@/lib/data/markets';
+import { ALL_MARKET_ROLES } from '@/lib/markets/access';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,13 +38,18 @@ export default async function ResultsPage({ params, searchParams }: { params: { 
   }
 
   // The internal deal margin: only for people who can see it, from the cost book in effect.
-  const live = allowed(user, 'margin.view') ? await liveCostBook(db, await quoteMarket(db, quoteId)) : undefined;
-  const margin = live === undefined ? undefined : live && { versionNo: live.versionNo, publishedAt: live.publishedAt, inputs: live.inputs };
+  const code = await quoteMarket(db, quoteId);
+  const mRow = code === 'US' ? null : (await listMarkets(db)).find((m) => m.code === code) ?? null;
+  const live = allowed(user, 'margin.view') ? await liveCostBook(db, code) : undefined;
+  const margin = live === undefined ? undefined : live && { versionNo: live.versionNo, publishedAt: live.publishedAt, inputs: live.inputs, market: mRow && { name: mRow.name, currency: mRow.currency } };
+  // Outside the US: the price book it's priced from, and (leaders only) the rate for a rough USD figure.
+  const market = mRow && { code: mRow.code, name: mRow.name, currency: mRow.currency, usd: ALL_MARKET_ROLES.includes(user.role) && mRow.usdRate ? { rate: mRow.usdRate, at: mRow.rateSetAt } : null };
 
   return (
     <MoneyProvider format={await dealMoney(db, editor.dealId)}>
     <ResultsView
       margin={margin}
+      market={market}
       versionId={version?.id ?? null}
       compare={compare}
       quoteId={quoteId}

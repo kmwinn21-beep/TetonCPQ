@@ -7,6 +7,7 @@ import { allowed } from "@/lib/auth/permissions";
 import { costBookState } from "@/lib/data/costBook";
 import { getApprovalRoles } from "@/lib/data/thresholds";
 import { listUsers } from "@/lib/data/users";
+import { listMarkets } from "@/lib/data/markets";
 
 export const dynamic = "force-dynamic";
 
@@ -28,5 +29,6 @@ export default async function CatalogPage() {
   const canGuardrails = allowed(user, "pricebook.guardrails");
   const approvalRoles = await getApprovalRoles(db);
   const people = canGuardrails ? (await listUsers(db)).filter((u) => u.active).map((u) => ({ id: u.id, name: u.name })) : [];
-  return <PriceBookModule canGuardrails={canGuardrails} approvalRoles={approvalRoles} people={people} rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} costBook={costBook} canCostEdit={allowed(user, "costbook.edit")} />;
+  const markets = await listMarkets(db);
+  return <PriceBookModule markets={markets} canMarkets={allowed(user, "markets.manage")} canGuardrails={canGuardrails} approvalRoles={approvalRoles} people={people} rows={rows} canEdit={allowed(user, "pricebook.edit")} canDelete={canDelete} canSettings={canLineup} softwareBilling={settings.softwareBilling} families={settings.families} lineup={lineup} archived={archived} costBook={costBook} canCostEdit={allowed(user, "costbook.edit")} />;
 }

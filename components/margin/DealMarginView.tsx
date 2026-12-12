@@ -25,6 +25,8 @@ export interface MarginCostBook {
   versionNo: number;
   publishedAt: string;
   inputs: CostInputs;
+  /** A market outside the US: its own cost book, in its currency. */
+  market?: { name: string; currency: string } | null;
 }
 
 export const BASIS_LABEL: Record<MarginBasis, string> = { subscription: 'Subscription', purchase: 'Equipment purchase' };
@@ -333,6 +335,7 @@ function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
 
 function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; all: DealMargin; scope: 'all' | number; setScope: (s: 'all' | number) => void; cost: MarginCostBook; assumptions: number }) {
   const { money, whole } = useMarginMoney();
+  const mf = useMoney().fmt;
   const t = m.total;
   const n = all.communities.length;
   const parts = costParts(t);
@@ -348,7 +351,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
   return (
     <div>
       <p className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#F4F2EE] px-2.5 py-1 text-[11.5px] text-[#6B7380]">
-        Costs from <b className="text-teton-ink">Cost book v{cost.versionNo}</b> · effective {dateOf(cost.publishedAt)} · {assumptions} {assumptions === 1 ? 'assumption' : 'assumptions'}
+        {cost.market ? `From the ${cost.market.name} cost book, in ${cost.market.currency}. ` : ''}Costs from <b className="text-teton-ink">Cost book v{cost.versionNo}</b> · effective {dateOf(cost.publishedAt)} · {assumptions} {assumptions === 1 ? 'assumption' : 'assumptions'}
         <Link href="/catalog?area=costs" className="font-semibold text-[#2F78C8]">
           Open in price book →
         </Link>
@@ -443,7 +446,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
         <div className={card}>
           <h3 className={h3}>At Teton’s target install rates</h3>
           <p className={ps}>
-            {inputLine(k, 'targetInstallRoom')} and {inputLine(k, 'targetInstallSensor')}, against the partner list ({inputLine(k, 'installRoom')} and {inputLine(k, 'installSensor')})
+            {inputLine(k, 'targetInstallRoom', mf)} and {inputLine(k, 'targetInstallSensor', mf)}, against the partner list ({inputLine(k, 'installRoom', mf)} and {inputLine(k, 'installSensor', mf)})
           </p>
           <BarRow label="Partner list" value={t.labour} max={Math.max(t.labour, t.target.labour)} color={C.s1} />
           <BarRow label="Target rates" value={t.target.labour} max={Math.max(t.labour, t.target.labour)} color={C.good} />
@@ -528,6 +531,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
 }
 
 function Inputs({ inputs }: { inputs: CostInputs }) {
+  const mf = useMoney().fmt;
   const [open, setOpen] = useState(true);
   const assumed = COST_KEYS.filter((k) => inputs[k].source === 'assumption').length;
   return (
@@ -546,7 +550,7 @@ function Inputs({ inputs }: { inputs: CostInputs }) {
               <span className="min-w-0 text-[#6B7380]">
                 {COST_DEF[k].label} <SourceChip s={inputs[k].source} />
               </span>
-              <b className="whitespace-nowrap font-semibold">{inputLine(inputs, k)}</b>
+              <b className="whitespace-nowrap font-semibold">{inputLine(inputs, k, mf)}</b>
             </div>
           ))}
         </div>
