@@ -10,7 +10,8 @@
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
 import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
-import { hasMarkets, newDealMarket, quoteMarket, quoteMoney } from './markets';
+import { hasMarkets, marketRoi, newDealMarket, quoteMarket, quoteMoney } from './markets';
+import { applyRoiDefaults } from '@/lib/markets/roi';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -237,7 +238,11 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   const { softwareBilling } = await getPriceBookSettings(db);
   const { lineup } = await getLineup(db);
   const draft = newDealDraft(name, book, now, softwareBilling, lineup);
-  if (market && market !== DEFAULT_MARKET) onlyWhatsSold(priceItemsInMarket(draft, book), book);
+  if (market && market !== DEFAULT_MARKET) {
+    onlyWhatsSold(priceItemsInMarket(draft, book), book);
+    // The business case starts from the market's own ROI figures, in its currency (the US ones until it has them).
+    applyRoiDefaults(draft, await marketRoi(db, market));
+  }
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
   draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;

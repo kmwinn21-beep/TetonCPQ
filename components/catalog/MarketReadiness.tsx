@@ -95,7 +95,12 @@ export function MarketReadiness({ market, canEdit, canMarkets, stamp, onRows, on
           Review ›
         </button>
       );
-    if (c.key === 'roi') return <span className="text-[11.5px] text-[#8A919C] whitespace-nowrap">Next phase</span>;
+    if (c.key === 'roi')
+      return canMarkets ? (
+        <Link href={`/settings/markets?market=${market.code}`} className={link}>
+          Set ›
+        </Link>
+      ) : null;
     return null;
   };
 

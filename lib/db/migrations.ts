@@ -1812,4 +1812,14 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE cost_book_versions_new RENAME TO cost_book_versions`,
     ],
   },
+  {
+    id: 72,
+    name: 'ROI defaults per market',
+    sql: [
+      // A market's own ROI money figures (wage, hospitalization cost, rent, …) in its currency; null: the US figures.
+      `ALTER TABLE markets ADD COLUMN roi_json TEXT`,
+      `ALTER TABLE markets ADD COLUMN roi_set_at TEXT`,
+      `ALTER TABLE markets ADD COLUMN roi_set_by INTEGER REFERENCES users(id)`,
+    ],
+  },
 ];

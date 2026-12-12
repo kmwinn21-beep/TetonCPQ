@@ -3,7 +3,8 @@
  * `signatories`, the name it had before people got types) and projected close date. One set per deal (not per
  * version), kept with the deal.
  */
-import { dealMarket, syncMarketFromGeography } from './markets';
+import { dealMarket, marketRoi, syncMarketFromGeography } from './markets';
+import { applyRoiDefaults } from '@/lib/markets/roi';
 import { loadPriceBook } from './quotes';
 import { normalizeDraft, repriceDraft, type QuoteDraft } from '@/lib/quote/draft';
 import type { Client } from '@libsql/client';
@@ -106,12 +107,13 @@ export async function stakeholderVarsFor(db: Client, dealId: number, usedIn?: st
   return usedIn == null ? all : all.filter((v) => usedIn.includes(`{${v.key}}`));
 }
 
-/** The deal moved market: its drafts take every price again from the new market's price book. */
+/** The deal moved market: its drafts take every price again from the new market's price book, and its ROI figures. */
 async function repriceDrafts(db: Client, dealId: number, market: string): Promise<void> {
   const { book } = await loadPriceBook(db, market);
+  const roi = await marketRoi(db, market);
   const rs = await db.execute({ sql: "SELECT v.id, v.inputs_json FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE q.deal_id = ? AND v.status = 'draft'", args: [dealId] });
   for (const r of rs.rows) {
-    const d = repriceDraft(normalizeDraft(JSON.parse(String(r.inputs_json)) as QuoteDraft), book, market);
+    const d = applyRoiDefaults(repriceDraft(normalizeDraft(JSON.parse(String(r.inputs_json)) as QuoteDraft), book, market), roi);
     await db.execute({ sql: 'UPDATE quote_versions SET inputs_json = ? WHERE id = ?', args: [JSON.stringify(d), Number(r.id)] });
   }
 }

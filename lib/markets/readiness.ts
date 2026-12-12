@@ -33,6 +33,8 @@ export interface ReadinessInput {
   rate: { rate: number; at: string | null } | null;
   items: ReadinessItem[];
   costBook: { published: boolean; converted: { rate: number; at: string } | null };
+  /** The market has its own ROI figures. */
+  roi?: boolean;
 }
 
 export interface Readiness {
@@ -78,7 +80,8 @@ export function marketReadiness(m: ReadinessInput): Readiness {
   else if (m.costBook.converted) checks.push({ key: 'costBook', state: 'warn', label: 'Cost book', detail: `Converted from the US at ${rateText(m.costBook.converted.rate)}. Nobody has checked it yet.` });
   else checks.push({ key: 'costBook', state: 'warn', label: 'Cost book', detail: m.rate ? 'None yet. Start one from the US cost book.' : `None yet. Set the rate to USD to start one from the US cost book.` });
 
-  checks.push({ key: 'roi', state: m.code === 'US' ? 'ok' : 'warn', label: 'ROI defaults', detail: m.code === 'US' ? 'The US figures' : 'Wages and hospitalization cost are still the US figures.' });
+  if (m.code === 'US' || m.roi) checks.push({ key: 'roi', state: 'ok', label: 'ROI defaults', detail: m.code === 'US' ? 'The US figures' : `${m.name}’s own, in ${m.money.currency}` });
+  else checks.push({ key: 'roi', state: 'warn', label: 'ROI defaults', detail: 'Wages and hospitalization cost are still the US figures.' });
   checks.push({ key: 'entity', state: 'ok', label: 'Contracting entity', detail: 'Teton (default for markets without their own)' });
 
   return { checks, ready: !checks.some((c) => c.state === 'block') };

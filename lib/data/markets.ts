@@ -9,6 +9,7 @@ import { moneyFormatOf, ROUND_STEPS, SEPARATORS, symbolWithSpacing, type MoneyFo
 import { marketReadiness, type Readiness, type ReadinessItem } from '@/lib/markets/readiness';
 import { costConversion, liveCostBook, startConvertedCostBook } from './costBook';
 import { setMarketPrice } from './priceBook';
+import { parseRoi, US_ROI, type RoiDefaults } from '@/lib/markets/roi';
 
 export interface MarketRow {
   code: string;
@@ -27,6 +28,9 @@ export interface MarketRow {
   /** Hand-entered rate, 1 USD = usdRate (null: not set). Leaders' roll-ups and a new cost book only. */
   usdRate: number | null;
   rateSetAt: string | null;
+  /** Its own ROI money figures, in its currency (null: not set; deals start from the US figures). */
+  roi: RoiDefaults | null;
+  roiSetAt: string | null;
 }
 
 /** Every market, in price book order, with how many people and deals are in each. */
@@ -49,7 +53,35 @@ export async function listMarkets(db: Client): Promise<MarketRow[]> {
     deals: Number(r.deals ?? 0),
     usdRate: r.usd_rate == null ? null : Number(r.usd_rate),
     rateSetAt: r.rate_set_at == null ? null : String(r.rate_set_at),
+    roi: roiOfRow(r),
+    roiSetAt: r.roi_set_at == null ? null : String(r.roi_set_at),
   }));
+}
+
+function roiOfRow(r: Record<string, unknown>): RoiDefaults | null {
+  if (r.roi_json == null) return null;
+  try {
+    return parseRoi(JSON.parse(String(r.roi_json)));
+  } catch {
+    return null;
+  }
+}
+
+/** The ROI figures a new deal in this market starts from: its own, or the US ones (the US, or none set yet). */
+export async function marketRoi(db: Client, code: string | null | undefined): Promise<RoiDefaults> {
+  if (!code || code === DEFAULT_MARKET || !(await hasMarkets(db))) return US_ROI;
+  const rs = await db.execute({ sql: 'SELECT * FROM markets WHERE code = ?', args: [code] }).catch(() => null);
+  return (rs?.rows[0] && roiOfRow(rs.rows[0] as Record<string, unknown>)) || US_ROI;
+}
+
+/** Settings → Markets: a market's ROI figures (all of them, in its currency). The US keeps the standard figures. */
+export async function setMarketRoi(db: Client, code: string, value: unknown, userId: number | null): Promise<RoiDefaults> {
+  if (code === DEFAULT_MARKET) throw bad('The US uses the standard ROI figures');
+  const roi = parseRoi(value);
+  if (!roi) throw bad('Enter every figure, as a number from 0 up');
+  const ok = await db.execute({ sql: "UPDATE markets SET roi_json = ?, roi_set_at = datetime('now'), roi_set_by = ? WHERE code = ?", args: [JSON.stringify(roi), userId, code] });
+  if (!ok.rowsAffected) throw bad('Unknown market');
+  return roi;
 }
 
 function formatOfRow(r: Record<string, unknown>): MoneyFormat {
@@ -283,6 +315,7 @@ export async function readinessOf(db: Client, code: string): Promise<Readiness &
     rate: m.usd_rate == null ? null : { rate: Number(m.usd_rate), at: m.rate_set_at == null ? null : String(m.rate_set_at) },
     items,
     costBook: { published, converted: published ? null : await costConversion(db, code) },
+    roi: !!roiOfRow(m),
   });
   return { ...r, status: String(m.status) === 'live' ? 'live' : 'reference', name: String(m.name) };
 }

@@ -3,12 +3,14 @@
 /**
  * Settings → Markets: the markets the price book knows, which ones deals can be priced in (Live), how many people and
  * deals are in each, and each market's format drawer: how it writes money (currency, symbol, separators, decimals,
- * rounding) and the hand-entered monthly rate to USD (leaders' roll-ups and a new cost book only; never prices a deal).
+ * rounding), the hand-entered monthly rate to USD (leaders' roll-ups and a new cost book only; never prices a deal) and
+ * its ROI defaults (the money figures a new deal's business case starts from, in its currency).
  * A market goes Live from the price book, after its readiness check.
  */
 import { useEffect, useMemo, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
-import { formatMoney, ROUND_STEPS, SEPARATORS, separatorKey, symbolWithSpacing, type MoneyFormat, type SeparatorKey } from '@/lib/money';
+import { convertRoi, ROI_FIELDS, US_ROI, type RoiDefaults, type RoiKey } from '@/lib/markets/roi';
+import { formatMoney, US_MONEY, ROUND_STEPS, SEPARATORS, separatorKey, symbolWithSpacing, type MoneyFormat, type SeparatorKey } from '@/lib/money';
 import type { MarketRow, MarketRate } from '@/lib/data/markets';
 
 const Code = ({ code, on }: { code: string; on?: boolean }) => (
@@ -28,9 +30,9 @@ const shortDate = (iso: string | null) => {
   return Number.isNaN(d.getTime()) ? '' : d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 };
 
-export function MarketsSettings({ markets: initial }: { markets: MarketRow[] }) {
+export function MarketsSettings({ markets: initial, openMarket = null }: { markets: MarketRow[]; /** From the price book's readiness check (?market=). */ openMarket?: string | null }) {
   const [markets, setMarkets] = useState(initial);
-  const [open, setOpen] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(initial.some((m) => m.code === openMarket) ? openMarket : null);
   const [leaving, setLeaving] = useState(false);
   const live = markets.filter((m) => m.status === 'live');
   const sel = markets.find((m) => m.code === open) ?? null;
@@ -47,7 +49,7 @@ export function MarketsSettings({ markets: initial }: { markets: MarketRow[] }) 
       <div className="mb-4">
         <h1 className="text-2xl font-semibold">Markets</h1>
         <p className="text-sm text-teton-ui-gray max-w-3xl">
-          Every deal belongs to one market and is priced in its currency, from that market’s own prices. Deals can only be priced in a <b className="text-teton-ink font-semibold">Live</b> market; a market goes Live from the price book once its readiness check is clear. Open a market to set how it writes money and its monthly rate to USD.
+          Every deal belongs to one market and is priced in its currency, from that market’s own prices. Deals can only be priced in a <b className="text-teton-ink font-semibold">Live</b> market; a market goes Live from the price book once its readiness check is clear. Open a market to set how it writes money, its monthly rate to USD and the ROI figures its deals start from.
         </p>
       </div>
 
@@ -119,7 +121,11 @@ function FormatDrawer({ market: m, leaving, onClose, onSaved }: { market: Market
   const [round, setRound] = useState<number | null>(m.money.round ?? null);
   const [rate, setRate] = useState(m.usdRate == null ? '' : String(m.usdRate));
   const [rates, setRates] = useState<MarketRate[]>([]);
-  const [busy, setBusy] = useState<'format' | 'rate' | null>(null);
+  const [busy, setBusy] = useState<'format' | 'rate' | 'roi' | null>(null);
+  const roiText = (r: RoiDefaults | null) => Object.fromEntries(ROI_FIELDS.map((f) => [f.key, r ? String(r[f.key]) : ''])) as Record<RoiKey, string>;
+  const [roi, setRoi] = useState(roiText(m.roi));
+  const roiDirty = ROI_FIELDS.some((f) => roi[f.key] !== roiText(m.roi)[f.key]);
+  const roiFull = ROI_FIELDS.every((f) => roi[f.key] !== '');
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
 
   useEffect(() => {
@@ -138,7 +144,7 @@ function FormatDrawer({ market: m, leaving, onClose, onSaved }: { market: Market
 
   const dirty = currency !== m.currency || symbol !== m.symbol.replace(/[\s ]/g, '') || after !== m.after || sep !== separatorKey(m.money) || minor !== m.money.minor || (round ?? null) !== (m.money.round ?? null);
 
-  const send = async (url: string, method: string, body: unknown, what: 'format' | 'rate') => {
+  const send = async (url: string, method: string, body: unknown, what: 'format' | 'rate' | 'roi') => {
     setBusy(what);
     setMsg(null);
     try {
@@ -149,7 +155,8 @@ function FormatDrawer({ market: m, leaving, onClose, onSaved }: { market: Market
       if (what === 'rate') {
         setRates(b.rates ?? []);
         setMsg({ ok: true, text: b.startedCostBook ? `Rate saved. ${m.name}’s cost book was started from the US one at this rate; check it in the price book’s Cost book tab.` : 'Rate saved.' });
-      } else setMsg({ ok: true, text: 'Format saved. Every deal in this market now reads this way.' });
+      } else if (what === 'roi') setMsg({ ok: true, text: `ROI defaults saved. New ${m.name} deals start from them.` });
+      else setMsg({ ok: true, text: 'Format saved. Every deal in this market now reads this way.' });
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : 'Could not save' });
     } finally {
@@ -274,6 +281,44 @@ function FormatDrawer({ market: m, leaving, onClose, onSaved }: { market: Market
                   ))}
                 </ul>
               )}
+            </div>
+          )}
+
+          {m.code !== 'US' && (
+            <div className="pt-3 border-t border-[#F1EEE7]">
+              <span className={label}>ROI defaults</span>
+              <p className="text-[12.5px] text-[#5A6270] mb-2.5">
+                Where a new {m.name} deal’s business case starts, in {m.currency}. Reps can still change them on a deal. Rates and ratios (occupancy, falls, staffing) are the same everywhere.
+              </p>
+              <div className="rounded-[12px] border border-[#ECE8DF] divide-y divide-[#F6F3EE]">
+                {ROI_FIELDS.map((f) => (
+                  <label key={f.key} className="flex flex-wrap sm:flex-nowrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
+                    <span className="basis-full sm:basis-auto min-w-0 flex-1 text-[13px]">
+                      <span className="block font-medium">{f.label}</span>
+                      <span className="block text-[11.5px] text-[#8A919C] tabular-nums">US: {formatMoney(US_MONEY, US_ROI[f.key])}{f.unit ? ` ${f.unit}` : ''}</span>
+                    </span>
+                    <span className="ml-auto flex items-center gap-1.5">
+                      <input className={`${input} w-[120px] text-right tabular-nums`} inputMode="decimal" value={roi[f.key]} onChange={(e) => setRoi({ ...roi, [f.key]: e.target.value.replace(/[^\d.,]/g, '') })} aria-label={`${f.label} (${m.currency})`} />
+                      <span className="w-9 text-[12.5px] text-[#6B7380]">{m.currency}</span>
+                    </span>
+                  </label>
+                ))}
+              </div>
+              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+                {m.usdRate ? (
+                  <button type="button" className="text-[12.5px] font-semibold text-[#2F78C8] hover:underline" onClick={() => setRoi(roiText(convertRoi(m.usdRate as number)))}>
+                    Fill from the US at 1 USD = {m.usdRate} {m.currency}
+                  </button>
+                ) : (
+                  <span className="text-[12px] text-[#6B7380]">Set the rate to USD to fill these from the US figures.</span>
+                )}
+                <button type="button" disabled={!roiDirty || !roiFull || busy != null} onClick={() => send(`/api/markets/${m.code}/roi`, 'POST', { roi }, 'roi')} className="h-10 px-4 rounded-full bg-teton-ink text-white text-[13px] font-semibold disabled:opacity-40 transition-opacity duration-150">
+                  {busy === 'roi' ? 'Saving…' : 'Save ROI defaults'}
+                </button>
+              </div>
+              <p className="mt-1.5 text-[12px] text-[#6B7380]">
+                {m.roi ? `Set ${shortDate(m.roiSetAt)}. Existing deals keep their figures.` : `Not set yet: ${m.name} deals start from the US figures.`}
+              </p>
             </div>
           )}
 
