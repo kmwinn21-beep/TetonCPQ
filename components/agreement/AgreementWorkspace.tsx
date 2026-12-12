@@ -49,6 +49,8 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const [sel, setSel] = useState<number | null>(null);
   const [mode, setMode] = useState<'round' | 'compare' | 'people'>('round');
   const [busy, setBusy] = useState(false);
+  // The file being uploaded (reading a .docx's tracked changes takes a while): shown as a spinner.
+  const [uploading, setUploading] = useState<string | null>(null);
   const [leaving, setLeaving] = useState(false);
   const [adding, setAdding] = useState(false);
   const [emailing, setEmailing] = useState(false);
@@ -146,6 +148,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   }
   async function upload(f: File, doc: number | null = docRef.current) {
     setBusy(true);
+    setUploading(f.name);
     setErr(null);
     try {
       const r = await fetch(`/api/quotes/${quoteId}/agreement-doc/upload?name=${encodeURIComponent(f.name)}${doc ? `&doc=${doc}` : ''}`, { method: 'POST', body: f });
@@ -158,6 +161,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
       setErr(e instanceof Error ? e.message : String(e));
     } finally {
       setBusy(false);
+      setUploading(null);
       if (fileRef.current) fileRef.current.value = '';
     }
   }
@@ -209,6 +213,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
       {activity && <ActivityPanel quoteId={quoteId} dealName={dealName} canLog={!!caps?.log} onClose={() => setActivity(false)} />}
       <OutsideStepDialog quoteId={quoteId} kind={outside} docId={v?.doc?.id ?? null} onClose={() => setOutside(null)} onDone={() => void load()} />
       {emailing && v && <TestEmail quoteId={quoteId} docs={v.documents} current={v.doc?.id ?? null} onClose={() => setEmailing(false)} />}
+      <UploadingToast name={uploading} />
       {err && <p role="alert" className="mx-4 sm:mx-5 mt-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[13px] text-[#B4442C] [animation:fadeIn_.2s_ease-out]">{err}</p>}
       {!v ? (
         <p className="m-auto text-sm text-teton-ui-gray">{err ? '' : 'Loading…'}</p>
@@ -234,7 +239,11 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
               <>
                 <input ref={fileRef} type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" className="hidden" onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
                 <button type="button" disabled={busy} onClick={() => fileRef.current?.click()} className="rounded-xl border-[1.5px] border-dashed border-[#CFC8BC] py-2.5 text-[12.5px] font-semibold text-teton-dark-gray hover:bg-white disabled:opacity-50">
-                  ⤒ {v.rounds.length ? (waiting?.side === 'teton' ? 'Replace Teton’s round' : 'Upload Teton’s response') : 'Upload Teton’s draft'} (.docx)
+                  {uploading ? (
+                    <span className="inline-flex items-center gap-2"><Spinner />Uploading…</span>
+                  ) : (
+                    <>⤒ {v.rounds.length ? (waiting?.side === 'teton' ? 'Replace Teton’s round' : 'Upload Teton’s response') : 'Upload Teton’s draft'} (.docx)</>
+                  )}
                 </button>
               </>
             )}
@@ -286,7 +295,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
               <Skipped doc={v.doc!} can={!!caps?.upload && v.status !== 'signed'} act={act} busy={busy} />
             ) : !round ? (
               <>
-                <Empty name={v.doc?.name ?? 'agreement'} canUpload={canUpload} onUpload={() => fileRef.current?.click()} restart={v.restart} />
+                <Empty name={v.doc?.name ?? 'agreement'} canUpload={canUpload} onUpload={() => fileRef.current?.click()} restart={v.restart} uploading={uploading} />
                 {v.documents.length > 1 && <SignBox st={st!} quoteId={quoteId} act={act} busy={busy} pick={(id) => void pickDoc(id)} onStartOver={() => setStartingOver('all')} />}
               </>
             ) : (
@@ -301,15 +310,42 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   );
 }
 
+/** A small spinning ring (static under reduced motion). */
+const Spinner = ({ light = false }: { light?: boolean }) => (
+  <span className={`inline-block h-3.5 w-3.5 flex-shrink-0 rounded-full border-2 animate-spin motion-reduce:animate-none ${light ? 'border-white/40 border-t-white' : 'border-teton-ink/25 border-t-teton-ink'}`} aria-hidden="true" />
+);
+
+/** While a file uploads, wherever it was started from (the rounds list, Add document, Start over). */
+function UploadingToast({ name }: { name: string | null }) {
+  const [shown, setShown] = useState<string | null>(name);
+  useEffect(() => {
+    if (name) return setShown(name);
+    const t = setTimeout(() => setShown(null), 180);
+    return () => clearTimeout(t);
+  }, [name]);
+  if (!shown) return null;
+  return (
+    <div role="status" aria-live="polite" className={`fixed bottom-5 left-1/2 z-[95] -translate-x-1/2 max-w-[calc(100vw-32px)] flex items-center gap-2.5 rounded-full bg-teton-ink px-4 py-2.5 text-[13px] text-white shadow-xl ${name ? 'drawer-in' : 'drawer-out'}`}>
+      <Spinner light />
+      <span className="truncate">Uploading <b className="font-semibold">{shown}</b>…</span>
+    </div>
+  );
+}
+
 const Eb = ({ children }: { children: React.ReactNode }) => <p className="mt-1.5 px-1 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">{children}</p>;
 
-function Empty({ name, canUpload, onUpload, restart }: { name: string; canUpload: boolean; onUpload: () => void; restart?: AgreementView['restart'] }) {
+function Empty({ name, canUpload, onUpload, restart, uploading = null }: { name: string; canUpload: boolean; onUpload: () => void; restart?: AgreementView['restart']; uploading?: string | null }) {
   return (
     <div className="max-w-md mx-auto mt-10 text-center">
       {restart && <p className="mb-4 rounded-xl border border-[#F2D9A6] bg-[#FFF8EA] px-3 py-2.5 text-left text-[12.5px] text-[#5E3E00]"><b className="block">Started over {ago(restart.at)} by {restart.by}</b>“{restart.reason}”. Version {restart.version} is kept under Previous versions.</p>}
       <p className="text-[16px] font-semibold">{restart ? `Upload the new ${name}` : `Start the ${name}`}</p>
       <p className="mt-1 text-[13px] text-teton-ui-gray">Upload Teton’s draft as a Word file (.docx). The prospect sees it once it’s sent, on the Agreement tab of the shared proposal link.</p>
-      {canUpload && <button type="button" onClick={onUpload} className="btn-primary mt-4">⤒ Upload Teton’s draft</button>}
+      {canUpload && (
+        <button type="button" onClick={onUpload} disabled={!!uploading} className="btn-primary mt-4 inline-flex items-center gap-2 disabled:opacity-80">
+          {uploading ? <><Spinner light />Uploading…</> : '⤒ Upload Teton’s draft'}
+        </button>
+      )}
+      {uploading && <p className="mt-2 text-[12.5px] text-teton-ui-gray [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">Reading the tracked changes in {uploading}. This can take a little while.</p>}
     </div>
   );
 }
@@ -703,7 +739,7 @@ function StartOverDialog({ scope: initial, doc, docs, act, upload, onClose }: { 
         <p className="mt-3 rounded-lg bg-[#FFF3D6] px-3 py-2 text-[12px] text-[#5E3E00]">Anything unsent is dropped: Teton’s round waiting to be sent, and any draft or review on the prospect’s side. A final file stays with the previous version.</p>
         <div className="mt-4 flex justify-end gap-2">
           <button type="button" className="btn-ghost" disabled={busy} onClick={close}>Cancel</button>
-          <button type="button" disabled={busy || !reason.trim() || (scope === 'all' ? !started.length : !doc?.started)} onClick={() => void go()} className="inline-flex items-center rounded-lg bg-[#B4442C] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#9C3A25] disabled:opacity-40">{busy ? 'Starting over…' : '↻ Start over'}</button>
+          <button type="button" disabled={busy || !reason.trim() || (scope === 'all' ? !started.length : !doc?.started)} onClick={() => void go()} className="inline-flex items-center rounded-lg bg-[#B4442C] px-4 py-2 text-[13px] font-semibold text-white hover:bg-[#9C3A25] disabled:opacity-40">{busy ? <span className="inline-flex items-center gap-2"><Spinner light />{file && scope === 'doc' ? 'Starting over and uploading…' : 'Starting over…'}</span> : '↻ Start over'}</button>
         </div>
       </div>
     </div>
@@ -716,6 +752,7 @@ function AddDocument({ onClose, act, upload, busy }: { onClose: () => void; act:
   const [kind, setKind] = useState('baa');
   const [name, setName] = useState('Business Associate Agreement');
   const [file, setFile] = useState<File | null>(null);
+  const [working, setWorking] = useState(false);
   const [leaving, setLeaving] = useState(false);
   const close = () => {
     setLeaving(true);
@@ -746,15 +783,20 @@ function AddDocument({ onClose, act, upload, busy }: { onClose: () => void; act:
           <button type="button" className="btn-ghost" onClick={close}>Cancel</button>
           <button
             type="button"
-            className="btn-primary"
-            disabled={busy || !name.trim()}
+            className="btn-primary inline-flex items-center gap-2"
+            disabled={busy || working || !name.trim()}
             onClick={async () => {
-              if (!(await act({ action: 'addDocument', name, kind, docId: null }))) return;
-              if (file) await upload(file);
-              close();
+              setWorking(true);
+              try {
+                if (!(await act({ action: 'addDocument', name, kind, docId: null }))) return;
+                if (file) await upload(file);
+                close();
+              } finally {
+                setWorking(false);
+              }
             }}
           >
-            Add document
+            {working ? <><Spinner light />{file ? 'Uploading…' : 'Adding…'}</> : 'Add document'}
           </button>
         </div>
       </div>
