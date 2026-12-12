@@ -43,6 +43,8 @@ export function CostBook({ initial, canEdit, markets = [], market = 'US', onMark
   const mRow = markets.find((x) => x.code === market);
   const mf: MoneyFormat = mRow?.money ?? US_MONEY;
   const usRate = markets.find((x) => x.code === market)?.usdRate ?? null;
+  // The US book is the one a market's book starts from (the page always loads it first).
+  const usLive = initial.market !== 'US' || !!initial.live || (state.market === 'US' && !!state.live);
   const q2 = market === 'US' ? '' : `?market=${market}`;
   const [loading, setLoading] = useState(false);
   // Another market's book: load it (the US one came with the page).
@@ -227,9 +229,9 @@ export function CostBook({ initial, canEdit, markets = [], market = 'US', onMark
           <div className="mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-[#ECE8DF] bg-white px-4 py-3">
             <span className="min-w-0 flex-1 text-[12.5px] text-[#4E5562]">
               <b>{mRow?.name ?? market} has no cost book yet.</b> Deals there show no margin until it has one.{' '}
-              {usRate ? `Start from the US cost book: money inputs are converted at 1 USD = ${usRate} ${mf.currency}, the rest are copied, and the draft is marked to check.` : `Set ${mRow?.name ?? market}’s rate to USD in Settings → Markets to start from the US cost book, or enter each input.`}
+              {!usLive ? 'Publish the US cost book first to start from it, or enter each input here.' : usRate ? `Start from the US cost book: money inputs are converted at 1 USD = ${usRate} ${mf.currency}, the rest are copied, and the draft is marked to check.` : `Set ${mRow?.name ?? market}’s rate to USD in Settings → Markets to start from the US cost book, or enter each input.`}
             </span>
-            {canEdit && usRate && (
+            {canEdit && usRate && usLive && (
               <button type="button" className={dark} disabled={busy} onClick={() => run(() => call('/api/cost-book/start', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ market }) }), 'Started from the US cost book. Check the converted values, then publish.')}>
                 Start from the US cost book
               </button>

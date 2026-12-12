@@ -287,7 +287,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
      <div className="pl-3 pr-7 pt-5 pb-8">
       <div className="px-1.5">
         <b className="block text-[16px]">Price Book</b>
-        <small className="text-[12px] text-[#6B7380]">US prices deals · 8 markets for reference</small>
+        <small className="text-[12px] text-[#6B7380]">{(() => { const n = marketRows.filter((x) => x.status === 'live').length || 1; return `${n} ${n === 1 ? 'market prices' : 'markets price'} deals · ${MARKETS.length - n} for reference`; })()}</small>
       </div>
       <p data-nv-sec className={eb}>Catalog</p>
       <button type="button" className={node(!cat)} onClick={() => (setCat(null), setSub(null))}>
@@ -324,7 +324,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
           <button key={x.code} type="button" role="radio" aria-checked={market === x.code} onClick={() => setMarket(x.code)} className={`w-full flex items-center gap-2 px-2 py-[5px] rounded-[8px] text-[12.5px] text-left transition-colors duration-150 ${market === x.code ? 'bg-white shadow-[0_0_0_1px_#E3DFD8] text-teton-ink font-semibold' : 'text-[#3F4753] hover:bg-white/70'}`}>
             <span className={`w-7 h-5 rounded-[5px] border text-[10px] font-bold grid place-items-center ${market === x.code ? 'bg-teton-ink border-teton-ink text-white' : 'bg-white border-[#E3DFD8]'}`}>{x.code}</span>
             {x.name}
-            <span className="ml-auto text-[11px] text-[#8A919C]">{x.code === LIVE_MARKET ? 'Live' : x.currency}</span>
+            <span className="ml-auto text-[11px] text-[#8A919C]">{STATUS[x.code] === 'live' || x.code === LIVE_MARKET ? `${x.currency} · Live` : x.currency}</span>
           </button>
         ))}
       </div>
@@ -407,7 +407,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
         <span>Item</span>
         <span>SKU</span>
         <span>Billing</span>
-        <span className="text-right">{m.code} price</span>
+        <span className="text-right">Price ({mRow?.currency ?? m.currency})</span>
         <span>Priced in</span>
         <span>Status</span>
       </div>
@@ -463,7 +463,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
             {MARKETS.map((x) => (
               <th key={x.code} className={`text-right px-3 py-2.5 ${x.code === market ? 'text-teton-ink' : ''}`}>
                 {x.code}
-                <small className="block font-semibold normal-case tracking-normal text-[#A9ADB4]">{x.code === LIVE_MARKET ? 'Live' : x.currency}</small>
+                <small className="block font-semibold normal-case tracking-normal text-[#A9ADB4]">{STATUS[x.code] === 'live' || x.code === LIVE_MARKET ? `${x.currency} · Live` : x.currency}</small>
               </th>
             ))}
           </tr>
