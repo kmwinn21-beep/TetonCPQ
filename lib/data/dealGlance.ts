@@ -11,7 +11,7 @@ import { dealProducts } from '@/lib/quote/products';
 import { loadPriceBook } from './quotes';
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { moneyOf } from '@/lib/money';
-import { dealMoney } from './markets';
+import { dealMarket, dealMoney } from './markets';
 
 /** Opening a deal marks its comments as seen (for the Deals page bubble). */
 export async function markDealSeen(db: Client, userId: number, dealId: number): Promise<void> {
@@ -75,7 +75,7 @@ export async function dealGlance(db: Client, quoteId: number, userId: number): P
   let contract: DealGlance['contract'] = null;
   try {
     if (ps.length && d.communities.length) {
-      const { book } = await loadPriceBook(db);
+      const { book } = await loadPriceBook(db, await dealMarket(db, dealId));
       const inputs = toModelInputs(d);
       const t = previewTotals(d, inputs, runModel(inputs), book);
       if (t.opex) contract = { value: Math.round(t.opex.contract), months: t.opex.termMonths, text: fmt(Math.round(t.opex.contract)) };

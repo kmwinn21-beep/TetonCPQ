@@ -11,7 +11,7 @@
  * Items added in the price book use their pilot rule (free / billed / own price; credited / full price / free).
  * The rest (common areas, devices, bundle, purchase items) follow fixed rules, shown as text.
  */
-import { POLICY, SKU, billingOf, type PilotRule, type Product } from './catalog';
+import { POLICY, SEED_PRODUCTS, SKU, billingOf, type PilotRule, type PriceBook, type Product } from './catalog';
 
 /** What the price book stores per item (missing parts use the item's default). */
 export interface PilotSettings {
@@ -113,4 +113,16 @@ export function pilotSummary(info: PilotInfo): string {
 /** The skilled nursing pilot rate a new deal starts with (null: the lower of the SNF and pilot rates, as before). */
 export function snfPilotDefault(info: PilotInfo): number | null {
   return info.rule === 'free' ? 0 : info.rule === 'priced' ? info.price : null;
+}
+
+/**
+ * The pilot and floor rules in a deal's currency. The US uses POLICY's figures; another market its own subscription
+ * pilot price, and a post-pilot floor at the same share of its list price as the US floor is of the US list.
+ */
+export function pilotPolicy(book: PriceBook, market: string | null | undefined): { standardPilot: number; postPilotFloor: number } {
+  if (!market || market === 'US') return { standardPilot: POLICY.standardPilotRate, postPilotFloor: POLICY.postPilotFloor };
+  const p = book[SKU.platform];
+  const usList = SEED_PRODUCTS.find((x) => x.sku === SKU.platform)?.list ?? 99;
+  const list = p?.list ?? 0;
+  return { standardPilot: p ? pilotOf(p).price ?? 0 : 0, postPilotFloor: Math.round(list * (POLICY.postPilotFloor / usList) * 100) / 100 };
 }

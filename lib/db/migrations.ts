@@ -1776,4 +1776,40 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       ),
     ],
   },
+  {
+    id: 71,
+    name: 'markets go live: rates, rounding, pilot prices, cost book per market',
+    sql: [
+      // Round prices to a step when shown (Switzerland: 0.05); null: no rounding.
+      `ALTER TABLE markets ADD COLUMN round_to REAL`,
+      `UPDATE markets SET round_to = 0.05 WHERE code = 'CH'`,
+      // Hand-entered monthly rate (1 USD = rate units of the market's currency): leaders' roll-ups and a new cost book only.
+      `ALTER TABLE markets ADD COLUMN usd_rate REAL`,
+      `ALTER TABLE markets ADD COLUMN rate_set_at TEXT`,
+      `ALTER TABLE markets ADD COLUMN rate_set_by INTEGER REFERENCES users(id)`,
+      `CREATE TABLE IF NOT EXISTS market_rates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        market TEXT NOT NULL,
+        rate REAL NOT NULL,
+        set_by INTEGER REFERENCES users(id),
+        set_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // A pilot price per market (null: the item's pilot rule).
+      `ALTER TABLE product_market_prices ADD COLUMN pilot_price REAL`,
+      // One cost book per market: versions are numbered within their market.
+      `CREATE TABLE cost_book_versions_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        market TEXT NOT NULL DEFAULT 'US',
+        version_no INTEGER NOT NULL,
+        inputs_json TEXT NOT NULL,
+        note TEXT,
+        published_by INTEGER REFERENCES users(id),
+        published_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (market, version_no)
+      )`,
+      `INSERT INTO cost_book_versions_new (id, market, version_no, inputs_json, note, published_by, published_at) SELECT id, 'US', version_no, inputs_json, note, published_by, published_at FROM cost_book_versions`,
+      `DROP TABLE cost_book_versions`,
+      `ALTER TABLE cost_book_versions_new RENAME TO cost_book_versions`,
+    ],
+  },
 ];

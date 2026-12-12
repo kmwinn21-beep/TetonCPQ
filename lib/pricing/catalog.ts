@@ -33,6 +33,8 @@ export interface Product {
   icon?: string | null;
   iconTint?: string | null;
   generic?: boolean;
+  /** Not sold (or not priced yet) in the price book's market: its list price there is 0. */
+  notSold?: boolean;
   /** E-Call items: the devices the price includes, per unit (a wearable and a wall-mounted device per bed). */
   covers?: { wear: number; wall: number } | null;
   /** The name customers see in proposals (tables, line items, quotes); unset: the item name. */

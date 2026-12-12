@@ -7,6 +7,7 @@ import { runModel, type ModelResult } from '@/lib/model';
 import { computeCapex, isEquipmentCapex, type CapexResult } from '@/lib/pricing/capex';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
+import { pilotPolicy } from '@/lib/pricing/pilot';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
 import type { QuoteDraft } from './draft';
 import { toModelInputs } from './toModelInputs';
@@ -22,7 +23,7 @@ export function computeOutputs(draft: QuoteDraft, book: PriceBook, money: Money 
   const guardrails = evaluateGuardrails(draft, book[SKU.platform]?.list ?? 99, {
     ble: book[SKU.ecallBle]?.list ?? 10,
     inovonics: book[SKU.ecallInovonics]?.list ?? 15,
-  }, money);
+  }, money, pilotPolicy(book, money.fmt.code));
   return { outputs, guardrails, lines: buildPriceLines(draft, inputs, book, undefined, money) };
 }
 

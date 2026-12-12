@@ -9,7 +9,7 @@ import { marginBases, type MarginBasis } from '@/lib/margin/dealMargin';
 import { MarginReport } from '@/components/margin/MarginReport';
 import { whatIfFromQuery } from '@/lib/margin/sensitivity';
 import { MoneyProvider } from '@/components/money';
-import { dealMoney } from '@/lib/data/markets';
+import { dealMoney, quoteMarket } from '@/lib/data/markets';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,7 +30,7 @@ export default async function MarginReportPage({ params, searchParams }: { param
     draft = v.inputs;
     versionNo = v.versionNo;
   }
-  const cost = await liveCostBook(db);
+  const cost = await liveCostBook(db, await quoteMarket(db, quoteId));
   if (!cost || missingCosts(cost.inputs).length) return <p style={{ padding: 40, fontFamily: 'Inter, system-ui, sans-serif' }}>The cost book isn’t complete yet, so there’s no margin to report.</p>;
   const bases = marginBases(draft);
   const basis = (bases as string[]).includes(searchParams.basis ?? '') ? (searchParams.basis as MarginBasis) : bases[0];

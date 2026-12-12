@@ -550,3 +550,55 @@ export function bedsOf(c: Partial<DraftCommunity> | undefined | null): number {
   const b = bedsByCare(c);
   return b.il + b.al + b.mc + b.snf;
 }
+
+/** Generic items' deal prices and pilot prices from a market's price book (a market deal doesn't use the US list in its line-up). */
+export function priceItemsInMarket(d: QuoteDraft, book: PriceBook): QuoteDraft {
+  const items: Record<string, number> = {};
+  const pilotPrices: Record<string, number> = {};
+  for (const p of Object.values(book)) {
+    if (!p.generic) continue;
+    items[p.sku] = p.list;
+    if (p.pilot?.price != null) pilotPrices[p.sku] = p.pilot.price;
+  }
+  d.commercial.items = items;
+  d.commercial.pilotPrices = pilotPrices;
+  return d;
+}
+
+/**
+ * A draft moved to another market (its geography changed before any saved version): every price the price book
+ * gave it is taken again from the new market's book. Choices (E-Call system, billing, credits, communities) stay.
+ */
+export function repriceDraft(d: QuoteDraft, book: PriceBook, market: string): QuoteDraft {
+  const fresh = defaultDraft(d.customerName ?? '', book).commercial;
+  const k = d.commercial;
+  d.commercial = {
+    ...k,
+    platformRate: fresh.platformRate,
+    pilotRate: fresh.pilotRate,
+    ecallRate: fresh.ecallRate,
+    ecallPilotRate: fresh.ecallPilotRate,
+    installRate: fresh.installRate,
+    sensorPrice: fresh.sensorPrice,
+    snfRate: fresh.snfRate,
+    snfPilotRate: fresh.snfPilotRate,
+    fullFacilityMultiplier: fresh.fullFacilityMultiplier,
+    bundleDiscount: fresh.bundleDiscount,
+    commonArea: fresh.commonArea,
+    ecallDevices: fresh.ecallDevices,
+    capex: { ...k.capex, ...fresh.capex, softwareBilling: k.capex.softwareBilling, conversionCredit: null, sensorConversionCredit: null },
+    finish: { ...fresh.finish, concealed: k.finish.concealed },
+    // Intro rates and E-Call comparison rates were in the old currency.
+    specialRate: null,
+    specialTermMonths: 0,
+    ...(k.ecallCompareRate != null ? { ecallCompareRate: null } : {}),
+    items: {},
+    pilotPrices: {},
+  };
+  if (market !== 'US') priceItemsInMarket(d, book);
+  else {
+    delete d.commercial.items;
+    delete d.commercial.pilotPrices;
+  }
+  return d;
+}

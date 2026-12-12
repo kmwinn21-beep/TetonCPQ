@@ -3,7 +3,9 @@
  * `signatories`, the name it had before people got types) and projected close date. One set per deal (not per
  * version), kept with the deal.
  */
-import { syncMarketFromGeography } from './markets';
+import { dealMarket, syncMarketFromGeography } from './markets';
+import { loadPriceBook } from './quotes';
+import { normalizeDraft, repriceDraft, type QuoteDraft } from '@/lib/quote/draft';
 import type { Client } from '@libsql/client';
 import { getList } from './types';
 import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type Stakeholder, type StakeholderVar } from '@/lib/stakeholders';
@@ -110,7 +112,9 @@ export async function saveDealDetails(db: Client, dealId: number, v: unknown): P
   // A new geography can move the deal to that geography's market (only a live one, and only before a saved version).
   if (d.geography !== (before?.geography ?? '')) {
     const geo = d.geography ? (await getList(db, 'geographies')).find((o) => o.key === d.geography) : null;
-    await syncMarketFromGeography(db, dealId, typeof geo?.meta.market === 'string' ? geo.meta.market : null);
+    const was = await dealMarket(db, dealId);
+    const now = await syncMarketFromGeography(db, dealId, typeof geo?.meta.market === 'string' ? geo.meta.market : null);
+    if (now !== was) await repriceDrafts(db, dealId, now);
   }
   return d;
 }
@@ -123,4 +127,14 @@ export async function stakeholderVarsFor(db: Client, dealId: number, usedIn?: st
   const people = (await getDealDetails(db, dealId))?.signatories ?? [];
   const all = stakeholderVariables(people, await getList(db, 'stakeholderTypes'));
   return usedIn == null ? all : all.filter((v) => usedIn.includes(`{${v.key}}`));
+}
+
+/** The deal moved market: its drafts take every price again from the new market's price book. */
+async function repriceDrafts(db: Client, dealId: number, market: string): Promise<void> {
+  const { book } = await loadPriceBook(db, market);
+  const rs = await db.execute({ sql: "SELECT v.id, v.inputs_json FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE q.deal_id = ? AND v.status = 'draft'", args: [dealId] });
+  for (const r of rs.rows) {
+    const d = repriceDraft(normalizeDraft(JSON.parse(String(r.inputs_json)) as QuoteDraft), book, market);
+    await db.execute({ sql: 'UPDATE quote_versions SET inputs_json = ? WHERE id = ?', args: [JSON.stringify(d), Number(r.id)] });
+  }
 }

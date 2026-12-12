@@ -10,7 +10,7 @@
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
 import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
-import { hasMarkets, newDealMarket, quoteMoney } from './markets';
+import { hasMarkets, newDealMarket, quoteMarket, quoteMoney } from './markets';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -20,7 +20,7 @@ import { runModel, ENGINE_VERSION, type ModelResult } from '@/lib/model';
 import { priceBook, SKU, type PriceBook, type Product, type PricingModel } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
-import { bedsOf, hasEcall, defaultDraft, normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
+import { bedsOf, hasEcall, defaultDraft, normalizeDraft, priceItemsInMarket, type QuoteDraft } from '@/lib/quote/draft';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { changeLines, diffDrafts } from '@/lib/quote/diff';
 import { fitCommunity } from '@/lib/quote/products';
@@ -107,11 +107,17 @@ import { assertKnownLineup, getLineup } from './lineup';
 import { namesFromBook } from '@/lib/proposal/names';
 import type { Lineup } from '@/lib/pricing/lineup';
 import { pilotBySku } from './pilot';
+import { pilotOf } from '@/lib/pricing/pilot';
 import { moneyOf } from '@/lib/money';
 
 const json = (v: unknown) => JSON.stringify(v);
 
-export async function loadPriceBook(db: Client): Promise<{ products: Product[]; book: PriceBook }> {
+/**
+ * The active price book. With a market other than the US, each item's list price is that market's own price (its
+ * column in the price book; not sold or unpriced: 0, marked notSold) and its pilot price the market's pilot price, or
+ * the item's pilot rule at the market's price. Nothing is converted.
+ */
+export async function loadPriceBook(db: Client, market: string = DEFAULT_MARKET): Promise<{ products: Product[]; book: PriceBook }> {
   // A database not migrated yet (a cold start racing the migration) has no covers column: read without it.
   const rs = await db
     .execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS} FROM products WHERE active = 1 ORDER BY rowid`)
@@ -128,7 +134,37 @@ export async function loadPriceBook(db: Client): Promise<{ products: Product[]; 
   // Pilot pricing set in the price book (a database not migrated that far has none).
   const pilots = await pilotBySku(db);
   for (const p of products) if (pilots[p.sku]) (p as Product).pilot = pilots[p.sku];
+  if (market !== DEFAULT_MARKET) await inMarket(db, products, market);
   return { products, book: priceBook(products) };
+}
+
+/** Re-price products in a market's column (see loadPriceBook). */
+async function inMarket(db: Client, products: Product[], market: string): Promise<void> {
+  const rs = await db.execute({ sql: 'SELECT * FROM product_market_prices WHERE market = ?', args: [market] }).catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
+  const by = new Map(rs.rows.map((r) => [String(r.sku), r as Record<string, unknown>]));
+  for (const p of products) {
+    const m = by.get(p.sku);
+    const notSold = Number(m?.not_sold ?? 0) === 1;
+    const usList = p.list;
+    const list = notSold || m?.price == null ? 0 : Number(m.price);
+    // A multiplier (full facility) is a ratio, not money: the market's own, else the US one.
+    if (p.pricingModel === 'multiplier') {
+      if (m?.price != null) p.list = Number(m.price);
+      continue;
+    }
+    p.list = list;
+    if (notSold || m?.price == null) p.notSold = true;
+    const info = pilotOf(p);
+    const own = m?.pilot_price == null ? null : Number(m.pilot_price);
+    if (own != null) p.pilot = { ...(p.pilot ?? {}), price: Math.min(own, list) };
+    else if (info.price != null) {
+      // No pilot price in this market: the item's pilot rule at the market's price (free stays free; a discount
+      // off list stays the same share of list).
+      const share = usList > 0 ? info.price / usList : 0;
+      const v = list * share;
+      p.pilot = { ...(p.pilot ?? {}), price: list >= 100 ? Math.round(v) : Math.round(v * 100) / 100 };
+    }
+  }
 }
 
 /**
@@ -195,15 +231,16 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   const now = opts.now ?? new Date();
   const name = customerName.trim();
   if (!name) throw new Error('Customer name is required');
-  const { book } = await loadPriceBook(db);
+  // (A database from before markets, as in migration tests, has no market column.)
+  const market = (await hasMarkets(db)) ? opts.market ?? (await newDealMarket(db, userId)) : null;
+  const { book } = await loadPriceBook(db, market ?? DEFAULT_MARKET);
   const { softwareBilling } = await getPriceBookSettings(db);
   const { lineup } = await getLineup(db);
   const draft = newDealDraft(name, book, now, softwareBilling, lineup);
+  if (market && market !== DEFAULT_MARKET) priceItemsInMarket(draft, book);
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
   draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;
-  // (A database from before markets, as in migration tests, has no market column.)
-  const market = (await hasMarkets(db)) ? opts.market ?? (await newDealMarket(db, userId)) : null;
   const tx = await db.transaction('write');
   try {
     const deal = market
@@ -283,7 +320,7 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
   });
   const draftRow = vs.rows.find((r) => r.status === 'draft');
   if (!draftRow) throw new Error(`Quote ${quoteId} has no draft`);
-  const { products } = await loadPriceBook(db);
+  const { products } = await loadPriceBook(db, await quoteMarket(db, quoteId));
   const activeId = await activeVersionId(db, quoteId);
   const activeRow = vs.rows.find((r) => Number(r.id) === activeId && r.status !== 'draft');
   return {
@@ -391,7 +428,7 @@ export async function writeVersionRows(tx: Pick<Client, 'execute'>, versionId: n
  * server, from the stored inputs) and open the next draft as a copy.
  */
 export async function saveVersion(db: Client, quoteId: number, changeNote: string | null, userId: number | null = null): Promise<{ versionId: number; versionNo: number }> {
-  const { book } = await loadPriceBook(db);
+  const { book } = await loadPriceBook(db, await quoteMarket(db, quoteId));
   const { softwareBilling, families } = await getPriceBookSettings(db);
   const money = moneyOf(await quoteMoney(db, quoteId));
   const tx = await db.transaction('write');

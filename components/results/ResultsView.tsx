@@ -31,6 +31,7 @@ import { CumulativeChart, MonthlyBenefitCostChart, type MonthPoint } from './Cha
 import { TraceDrawer } from './TraceDrawer';
 import { ImplementationGantt } from '@/components/implementation/ImplementationGantt';
 import { pilotPlan } from '@/lib/quote/pilotGoLives';
+import { pilotPolicy } from '@/lib/pricing/pilot';
 import { isDefaultPlan } from '@/lib/quote/implementationPlan';
 import { VersionCompare, type CompareTarget } from './VersionCompare';
 import { PricingCheck, downloadPricingCheck } from './PricingCheck';
@@ -95,7 +96,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   const out: Omit<ModelResult, 'traces'> = stored?.outputs ?? live;
   const capex = stored?.outputs ? capexFor(stored.outputs, draft) : capexLive;
   const finish = computeFinish(draft);
-  const guardrails = stored?.guardrails ?? evaluateGuardrails(draft, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money);
+  const guardrails = stored?.guardrails ?? evaluateGuardrails(draft, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money, pilotPolicy(book, money.fmt.code));
   const traces = live.traces;
   const drift =
     stored?.outputs &&
@@ -153,6 +154,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         book,
         capexSummary: draft.presentation !== 'opex',
         money: (n, c) => money(n, { cents: c }),
+        market: money.fmt.code,
         count,
       }),
     [draft, inputs, out, capex, capexLive, stored, book, priceLines, money],

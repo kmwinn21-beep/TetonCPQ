@@ -6,7 +6,7 @@ import { requirePageUser } from '@/lib/auth/server';
 import { allowed } from '@/lib/auth/permissions';
 import { liveCostBook } from '@/lib/data/costBook';
 import { MoneyProvider } from '@/components/money';
-import { dealMoney } from '@/lib/data/markets';
+import { dealMoney, quoteMarket } from '@/lib/data/markets';
 
 export const dynamic = 'force-dynamic';
 
@@ -37,7 +37,7 @@ export default async function ResultsPage({ params, searchParams }: { params: { 
   }
 
   // The internal deal margin: only for people who can see it, from the cost book in effect.
-  const live = allowed(user, 'margin.view') ? await liveCostBook(db) : undefined;
+  const live = allowed(user, 'margin.view') ? await liveCostBook(db, await quoteMarket(db, quoteId)) : undefined;
   const margin = live === undefined ? undefined : live && { versionNo: live.versionNo, publishedAt: live.publishedAt, inputs: live.inputs };
 
   return (

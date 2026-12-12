@@ -107,7 +107,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const docsOk = !!v.outputs && (roomOnly || canSeeProposal);
   const needLines = !roomOnly || docsOk;
   let lines = needLines ? await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community')) : [];
-  if (!lines.length && needLines) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book, undefined, moneyOf(money));
+  if (!lines.length && needLines) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db, money.code)).book, undefined, moneyOf(money));
   // The prospect's pages only: the rep's hidden pages and documents stay on the server.
   const stored = await getProposalCustomization(db, v.id);
   const custom = { ...stored, layout: prospectLayout(stored.layout) };

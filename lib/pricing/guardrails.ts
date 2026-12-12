@@ -75,7 +75,7 @@ export interface GuardrailResult {
   requiredApprover: ApproverRole | null;
 }
 
-export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall = { ble: 10, inovonics: 15 }, fmt: Money = USD): GuardrailResult {
+export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall = { ble: 10, inovonics: 15 }, fmt: Money = USD, policy: { standardPilot: number; postPilotFloor: number } = { standardPilot: POLICY.standardPilotRate, postPilotFloor: POLICY.postPilotFloor }): GuardrailResult {
   const money = (n: number) => fmt(n, { cents: 'auto' });
   const k = d.commercial;
   const findings: Finding[] = [];
@@ -90,8 +90,8 @@ export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall =
   for (const [label, rate] of rates) {
     if (rate < hardFloor) {
       findings.push({ code: 'BELOW_HARD_FLOOR', severity: 'approval', requiredApprover: 'deal_desk', message: `${label} ${money(rate)} is below the hard floor of ${money(hardFloor)} (50% of list). Needs tier 1 approval.` });
-    } else if (rate < POLICY.postPilotFloor) {
-      findings.push({ code: 'BELOW_POST_PILOT_FLOOR', severity: 'warning', message: `${label} ${money(rate)} is below the post-pilot floor of ${money(POLICY.postPilotFloor)}.` });
+    } else if (rate < policy.postPilotFloor) {
+      findings.push({ code: 'BELOW_POST_PILOT_FLOOR', severity: 'warning', message: `${label} ${money(rate)} is below the post-pilot floor of ${money(policy.postPilotFloor)}.` });
     } else if (rate < termFloor) {
       findings.push({ code: 'BELOW_SERVICE_TERM_FLOOR', severity: 'warning', message: `${label} ${money(rate)} is below 90% of list (${money(termFloor)}).` });
     }
@@ -109,15 +109,15 @@ export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall =
         requiredApprover: 'vp_sales_or_ceo',
         message: 'Free pilot (no subscription and no install) sits below the concession ladder. Needs written approval from the VP of Sales or the CEO.',
       });
-    } else if (k.pilotRate < POLICY.standardPilotRate * 0.5) {
+    } else if (k.pilotRate < policy.standardPilot * 0.5) {
       rung = null;
       findings.push({
         code: 'PILOT_BELOW_LADDER',
         severity: 'approval',
         requiredApprover: 'deal_desk',
-        message: `Pilot rate ${money(k.pilotRate)} is more than 50% off the standard ${money(POLICY.standardPilotRate)} pilot — below rung 4. Needs tier 1 approval.`,
+        message: `Pilot rate ${money(k.pilotRate)} is more than 50% off the standard ${money(policy.standardPilot)} pilot — below rung 4. Needs tier 1 approval.`,
       });
-    } else if (k.pilotRate < POLICY.standardPilotRate) {
+    } else if (k.pilotRate < policy.standardPilot) {
       rung = 4;
     } else if (k.installCreditPct >= 1 || k.installCreditPct > 0.5) {
       rung = 3;

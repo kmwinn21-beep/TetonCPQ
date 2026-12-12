@@ -1,7 +1,8 @@
 /**
- * Markets P1: one deal priced and saved in the US, Norway and the UK. The numbers are the same everywhere (P1
- * changes how money reads, not what it is), and every money string the deal stores or shows reads in its own
- * market's format: "1 450 kr" for Norway (no-break spaces), "£1,450" for the UK, never a "$".
+ * Markets: one deal priced and saved in the US, Norway and the UK. Each market prices from its own column of the price
+ * book; here Norway's and the UK's columns hold the US figures, so the numbers must come out the same everywhere and
+ * only how money reads changes. Every money string the deal stores or shows reads in its own market's format:
+ * "1 450 kr" for Norway (no-break spaces), "£1,450" for the UK, never a "$".
  */
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -23,6 +24,11 @@ beforeAll(async () => {
   dir = mkdtempSync(path.join(tmpdir(), 'teton-markets-money-'));
   db = createClient({ url: `file:${path.join(dir, 'test.db')}` });
   await migrate(db);
+  // Norway's and the UK's columns hold the US list prices (and no pilot prices of their own).
+  for (const m of ['NO', 'UK']) {
+    await db.execute({ sql: 'DELETE FROM product_market_prices WHERE market = ?', args: [m] });
+    await db.execute({ sql: 'INSERT INTO product_market_prices (sku, market, price, not_sold) SELECT sku, ?, list_price, 0 FROM products', args: [m] });
+  }
 });
 afterAll(() => {
   db.close();
@@ -37,11 +43,15 @@ function strings(v: unknown, out: string[] = []): string[] {
   return out;
 }
 
-/** Every number inside a value, in order: what the deal is worth, whatever it reads like. */
+/**
+ * Every number inside a value (objects by key, whatever order they were built in): what the deal is worth. A market
+ * deal keeps its generic items' prices on the deal (commercial.items / pilotPrices) where a US deal reads the same
+ * figures from its line-up, so those two are left out.
+ */
 function numbers(v: unknown, out: number[] = []): number[] {
   if (typeof v === 'number') out.push(v);
   else if (Array.isArray(v)) v.forEach((x) => numbers(x, out));
-  else if (v && typeof v === 'object') Object.values(v).forEach((x) => numbers(x, out));
+  else if (v && typeof v === 'object') Object.keys(v).sort().filter((k) => k !== 'items' && k !== 'pilotPrices').forEach((k) => numbers((v as Record<string, unknown>)[k], out));
   return out;
 }
 
@@ -64,7 +74,7 @@ async function dealIn(market: string) {
   const v2 = await saveVersion(db, quoteId, 'Cut');
   const v = (await getVersion(db, v2.versionId))!;
   const money = moneyOf(await quoteMoney(db, quoteId));
-  const { book } = await loadPriceBook(db);
+  const { book } = await loadPriceBook(db, market);
   const { outputs, lines } = computeOutputs(v.inputs, book, money);
   const proposal = buildProposalData(v.inputs, outputs, lines, money);
   return { money, version: v, outputs, lines, proposal };
@@ -76,7 +86,7 @@ describe('a deal in each market', () => {
     const no = await dealIn('NO');
     const uk = await dealIn('UK');
 
-    // The same deal is worth the same in every market (P2 brings per-market prices).
+    // The same prices make the same deal in every market.
     expect(numbers(no.version.outputs)).toEqual(numbers(us.version.outputs));
     expect(numbers(uk.version.outputs)).toEqual(numbers(us.version.outputs));
     expect(numbers(no.proposal)).toEqual(numbers(us.proposal));

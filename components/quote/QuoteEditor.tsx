@@ -18,6 +18,7 @@ import { FormProvider, useForm, useWatch } from 'react-hook-form';
 import { runModel, type ModelInputs, type ModelResult } from '@/lib/model';
 import { priceBook, SKU } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
+import { pilotPolicy } from '@/lib/pricing/pilot';
 import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { changeLines, diffDrafts } from '@/lib/quote/diff';
 import { versionChanges } from '@/lib/quote/liveFields';
@@ -203,7 +204,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
       return {
         inputs,
         result: runModel(inputs),
-        guardrails: evaluateGuardrails(deferred, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money),
+        guardrails: evaluateGuardrails(deferred, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money, pilotPolicy(book, money.fmt.code)),
         error: null,
       };
     } catch (e) {

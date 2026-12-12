@@ -32,7 +32,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       const doc = docsOf(custom.layout).find((d) => d.id === docId);
       if (!doc) continue;
       let lines = await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
-      if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book, undefined, moneyOf(await quoteMoney(db, quoteId)));
+      if (!lines.length) {
+        const fmt = await quoteMoney(db, quoteId);
+        lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db, fmt.code)).book, undefined, moneyOf(fmt));
+      }
       return NextResponse.json(
         { doc, from: t.from, ctx: { figures: { draft: v.inputs, outputs: v.outputs, lines }, defaults: custom.defaults ?? null, versionId: v.id, versionNo: v.versionNo, savedAt: v.savedAt, dealName: customer } },
         { headers: { 'cache-control': 'no-store' } },

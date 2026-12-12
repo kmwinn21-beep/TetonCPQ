@@ -19,6 +19,8 @@ export interface MoneyFormat {
   decimal: string;
   /** Decimal places the currency has (0 for ISK): amounts asked for in cents round to these. */
   minor: 0 | 2;
+  /** Prices with decimals round to this step when shown (0.05 for Swiss rappen); unset: no rounding. */
+  round?: number;
 }
 
 const NB = ' ';
@@ -73,7 +75,8 @@ export interface MoneyOpts {
 export function formatMoney(f: MoneyFormat, n: number | null | undefined, opts: MoneyOpts = {}): string {
   if (n == null || !Number.isFinite(n)) return '—';
   const neg = n < 0;
-  const a = Math.abs(n);
+  let a = Math.abs(n);
+  if (f.round && f.round > 0 && f.round < 1) a = Math.round(a / f.round) * f.round;
   if (opts.compact && a >= 1_000_000) return withSymbol(f, `${moneyNumber({ ...f, minor: 2 }, a / 1_000_000, 2)}M`, neg);
   if (opts.compact && a >= 10_000) return withSymbol(f, `${moneyNumber(f, a / 1_000, 0)}K`, neg);
   const c = opts.cents;
@@ -103,8 +106,9 @@ export const symbolOnly = (f: MoneyFormat) => f.symbol.replace(/[\s ]/g, '');
 export const oneUnit = (f: MoneyFormat) => withSymbol(f, '1');
 
 /** A format from a markets table row (or the seed list), with the US as the fallback for anything missing. */
-export function moneyFormatOf(r: { code: string; currency: string; symbol: string; after?: boolean; group?: string | null; decimal?: string | null; minor?: number | null }): MoneyFormat {
+export function moneyFormatOf(r: { code: string; currency: string; symbol: string; after?: boolean; group?: string | null; decimal?: string | null; minor?: number | null; round?: number | null }): MoneyFormat {
   return {
+    ...(r.round != null && r.round > 0 ? { round: r.round } : {}),
     code: r.code,
     currency: r.currency,
     symbol: r.symbol,
