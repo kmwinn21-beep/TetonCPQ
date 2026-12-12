@@ -4,34 +4,47 @@
  * Deals are priced in the US (the `products` table's list prices). The other markets' prices come from the official
  * Teton pricing sheet and are kept for reference in the price book (compare markets, gaps); they don't price deals.
  */
+import { formatMoney, moneyFormatOf, type MoneyFormat } from '@/lib/money';
+
 export interface Market {
   code: string;
   name: string;
   currency: string;
-  /** How prices are written: "$99", "£70", "875 kr", "CHF 80", "€90". */
+  /** How prices are written: "$99", "£70", "875 kr", "CHF 80", "90 €" (spaces are no-break spaces). */
   symbol: string;
   after?: boolean;
+  /** Thousands separator and decimal mark (default "," and "."). */
+  group?: string;
+  decimal?: string;
+  /** Decimal places the currency has (default 2; Iceland has none). */
+  minor?: 0 | 2;
 }
 
+const NB = '\u00a0';
+/** The seed list (Settings → Markets starts from it; the markets table is the source once migrated). */
 export const MARKETS: Market[] = [
   { code: 'US', name: 'United States', currency: 'USD', symbol: '$' },
   { code: 'UK', name: 'United Kingdom', currency: 'GBP', symbol: '£' },
-  { code: 'DK', name: 'Denmark', currency: 'DKK', symbol: ' kr', after: true },
-  { code: 'NO', name: 'Norway', currency: 'NOK', symbol: ' kr', after: true },
-  { code: 'IS', name: 'Iceland', currency: 'ISK', symbol: ' kr', after: true },
-  { code: 'SE', name: 'Sweden', currency: 'SEK', symbol: ' kr', after: true },
-  { code: 'CH', name: 'Switzerland', currency: 'CHF', symbol: 'CHF ' },
-  { code: 'AT', name: 'Austria', currency: 'EUR', symbol: '€' },
-  { code: 'DE', name: 'Germany', currency: 'EUR', symbol: '€' },
+  { code: 'DK', name: 'Denmark', currency: 'DKK', symbol: `${NB}kr.`, after: true, group: '.', decimal: ',' },
+  { code: 'NO', name: 'Norway', currency: 'NOK', symbol: `${NB}kr`, after: true, group: NB, decimal: ',' },
+  { code: 'IS', name: 'Iceland', currency: 'ISK', symbol: `${NB}kr.`, after: true, group: '.', decimal: ',', minor: 0 },
+  { code: 'SE', name: 'Sweden', currency: 'SEK', symbol: `${NB}kr`, after: true, group: NB, decimal: ',' },
+  { code: 'CH', name: 'Switzerland', currency: 'CHF', symbol: `CHF${NB}`, group: '’' },
+  { code: 'AT', name: 'Austria', currency: 'EUR', symbol: `€${NB}`, group: '.', decimal: ',' },
+  { code: 'DE', name: 'Germany', currency: 'EUR', symbol: `${NB}€`, after: true, group: '.', decimal: ',' },
 ];
 export const MARKET_CODES = MARKETS.map((m) => m.code);
 /** The market deals are priced in. */
 export const LIVE_MARKET = 'US';
 
+/** A seed market's money format (the US for an unknown code). */
+export function seedMoneyFormat(code: string | null | undefined): MoneyFormat {
+  return moneyFormatOf(MARKETS.find((x) => x.code === code) ?? MARKETS[0]);
+}
+
+/** A price in a market's seed format: "£1,450", "1 450 kr" (whole units unless it has cents, or decimals asked). */
 export function formatMarketPrice(code: string, v: number, decimals = 0): string {
-  const m = MARKETS.find((x) => x.code === code) ?? MARKETS[0];
-  const n = v.toLocaleString('en-US', { minimumFractionDigits: decimals, maximumFractionDigits: Math.max(decimals, Number.isInteger(v) ? 0 : 2) });
-  return m.after ? `${n}${m.symbol}` : `${m.symbol}${n}`;
+  return formatMoney(seedMoneyFormat(code), v, { cents: decimals > 0 ? true : 'upto' });
 }
 
 /** A non-US price from the official sheet: a number, or 'ns' (not sold there). Missing: no price on the sheet. */

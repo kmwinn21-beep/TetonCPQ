@@ -4,7 +4,8 @@
  */
 import type { Client } from '@libsql/client';
 import { DEFAULT_MARKET, cleanMarketPatch, homeOf, isMarketCode, marketAfterGeography, marketForNewDeal, type MarketAccess, type MarketStatus } from '@/lib/markets/access';
-import { MARKETS } from '@/lib/pricing/markets';
+import { MARKETS, seedMoneyFormat } from '@/lib/pricing/markets';
+import { moneyFormatOf, type MoneyFormat } from '@/lib/money';
 
 export interface MarketRow {
   code: string;
@@ -12,6 +13,8 @@ export interface MarketRow {
   currency: string;
   symbol: string;
   after: boolean;
+  /** How money is written in it. */
+  money: MoneyFormat;
   status: MarketStatus;
   liveAt: string | null;
   /** Active people whose home market it is. */
@@ -33,11 +36,44 @@ export async function listMarkets(db: Client): Promise<MarketRow[]> {
     currency: String(r.currency),
     symbol: String(r.symbol),
     after: Number(r.symbol_after) === 1,
+    money: formatOfRow(r),
     status: String(r.status) === 'live' ? 'live' : 'reference',
     liveAt: r.live_at == null ? null : String(r.live_at),
     people: Number(r.people ?? 0),
     deals: Number(r.deals ?? 0),
   }));
+}
+
+function formatOfRow(r: Record<string, unknown>): MoneyFormat {
+  return moneyFormatOf({
+    code: String(r.code),
+    currency: String(r.currency),
+    symbol: String(r.symbol),
+    after: Number(r.symbol_after) === 1,
+    group: r.group_sep == null ? null : String(r.group_sep),
+    decimal: r.decimal_sep == null ? null : String(r.decimal_sep),
+    minor: r.minor_units == null ? null : Number(r.minor_units),
+  });
+}
+
+/** How money is written in a market (the seed format before markets are migrated, the US for an unknown code). */
+export async function marketMoney(db: Client, code: string | null | undefined): Promise<MoneyFormat> {
+  if (!code || !(await hasMarkets(db))) return seedMoneyFormat(code);
+  const rs = await db.execute({ sql: 'SELECT * FROM markets WHERE code = ?', args: [code] });
+  return rs.rows[0] ? formatOfRow(rs.rows[0] as Record<string, unknown>) : seedMoneyFormat(code);
+}
+
+/** Every market's money format, by code (for lists that mix markets). */
+export async function marketMoneys(db: Client): Promise<Record<string, MoneyFormat>> {
+  if (!(await hasMarkets(db))) return Object.fromEntries(MARKETS.map((m) => [m.code, seedMoneyFormat(m.code)]));
+  const rs = await db.execute('SELECT * FROM markets');
+  return Object.fromEntries(rs.rows.map((r) => [String(r.code), formatOfRow(r as Record<string, unknown>)]));
+}
+
+/** How money is written in a deal (its market's format). */
+export async function dealMoney(db: Client, dealId: number): Promise<MoneyFormat> {
+  if (!(await hasMarkets(db))) return seedMoneyFormat(DEFAULT_MARKET);
+  return marketMoney(db, await dealMarket(db, dealId));
 }
 
 /** Whether the database has markets yet (it always does once migrated). */

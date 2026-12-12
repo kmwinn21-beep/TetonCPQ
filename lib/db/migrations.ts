@@ -1761,4 +1761,19 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE users ADD COLUMN market_list TEXT`,
     ],
   },
+  {
+    id: 70,
+    name: 'market money formats',
+    sql: [
+      // How each market writes money (P2's format drawer edits these): thousands separator, decimal mark, decimal places.
+      `ALTER TABLE markets ADD COLUMN group_sep TEXT NOT NULL DEFAULT ','`,
+      `ALTER TABLE markets ADD COLUMN decimal_sep TEXT NOT NULL DEFAULT '.'`,
+      `ALTER TABLE markets ADD COLUMN minor_units INTEGER NOT NULL DEFAULT 2 CHECK (minor_units IN (0, 2))`,
+      // The seeded markets get their local format (nothing could edit formats before this).
+      ...MARKETS.map(
+        (m) =>
+          `UPDATE markets SET symbol = '${m.symbol.replace(/'/g, "''")}', symbol_after = ${m.after ? 1 : 0}, group_sep = '${(m.group ?? ',').replace(/'/g, "''")}', decimal_sep = '${m.decimal ?? '.'}', minor_units = ${m.minor ?? 2} WHERE code = '${m.code}'`,
+      ),
+    ],
+  },
 ];
