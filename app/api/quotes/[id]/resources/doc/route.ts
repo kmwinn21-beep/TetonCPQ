@@ -7,6 +7,8 @@ import { getDealShareLink } from '@/lib/data/shareLinks';
 import { getProposalCustomization } from '@/lib/data/proposalText';
 import { docsOf } from '@/lib/proposal/docs';
 import { repFor } from '@/lib/resources/server';
+import { quoteMoney } from '@/lib/data/markets';
+import { moneyOf } from '@/lib/money';
 
 /**
  * A deal room document for the rep's Page view: the copy the prospect reads (the shared version's) when the link
@@ -30,7 +32,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       const doc = docsOf(custom.layout).find((d) => d.id === docId);
       if (!doc) continue;
       let lines = await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
-      if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
+      if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book, undefined, moneyOf(await quoteMoney(db, quoteId)));
       return NextResponse.json(
         { doc, from: t.from, ctx: { figures: { draft: v.inputs, outputs: v.outputs, lines }, defaults: custom.defaults ?? null, versionId: v.id, versionNo: v.versionNo, savedAt: v.savedAt, dealName: customer } },
         { headers: { 'cache-control': 'no-store' } },

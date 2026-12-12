@@ -10,6 +10,8 @@ import { previewTotals } from '@/lib/quote/previewTotals';
 import { dealProducts } from '@/lib/quote/products';
 import { loadPriceBook } from './quotes';
 import { pricedDraft } from '@/lib/pricing/lineup';
+import { moneyOf } from '@/lib/money';
+import { dealMoney } from './markets';
 
 /** Opening a deal marks its comments as seen (for the Deals page bubble). */
 export async function markDealSeen(db: Client, userId: number, dealId: number): Promise<void> {
@@ -47,19 +49,19 @@ export interface DealGlance {
   activeVersionId: number | null;
   products: string[];
   pricing: Array<[string, string]>;
-  contract: { value: number; months: number } | null;
+  contract: { value: number; months: number; /** The value in the deal's money ("$1,234"). */ text: string } | null;
   communities: Array<{ name: string; place: string; beds: number; pilot: boolean }>;
   agreement: { who: string; at: string } | null;
   comments: Array<{ id: number; who: string; prospect: boolean; label: string; body: string; at: string; isNew: boolean }>;
 }
-
-const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
 
 /** The side panel's quick look: pricing, communities, the open agreement request and recent comments. */
 export async function dealGlance(db: Client, quoteId: number, userId: number): Promise<DealGlance> {
   const q = (await db.execute({ sql: 'SELECT deal_id, active_version_id FROM quotes WHERE id = ?', args: [quoteId] })).rows[0];
   if (!q) throw Object.assign(new Error('Deal not found'), { status: 404 });
   const dealId = Number(q.deal_id);
+  const fmt = moneyOf(await dealMoney(db, dealId));
+  const money = (n: number) => fmt(n, { cents: 'upto' });
   const v = (await db.execute({ sql: "SELECT version_no, inputs_json FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] })).rows[0];
   const d = normalizeDraft(JSON.parse(String(v?.inputs_json ?? '{}')) as QuoteDraft);
   const ps = dealProducts(d);
@@ -76,9 +78,9 @@ export async function dealGlance(db: Client, quoteId: number, userId: number): P
       const { book } = await loadPriceBook(db);
       const inputs = toModelInputs(d);
       const t = previewTotals(d, inputs, runModel(inputs), book);
-      if (t.opex) contract = { value: Math.round(t.opex.contract), months: t.opex.termMonths };
+      if (t.opex) contract = { value: Math.round(t.opex.contract), months: t.opex.termMonths, text: fmt(Math.round(t.opex.contract)) };
       else if (t.capex) {
-        contract = { value: Math.round(t.capex.ownership), months: t.capex.years * 12 };
+        contract = { value: Math.round(t.capex.ownership), months: t.capex.years * 12, text: fmt(Math.round(t.capex.ownership)) };
       }
     }
   } catch {

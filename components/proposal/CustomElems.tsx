@@ -6,7 +6,7 @@
  * (cards per row, rows / columns, fills from the tints in use, pills, totals, pictures) in the options panel.
  */
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { DEAL_ONLY_GROUPS, isSomeDealsVar } from '@/lib/proposal/variables';
+import { DEAL_ONLY_GROUPS, formatVar, isSomeDealsVar } from '@/lib/proposal/variables';
 import { createPortal } from 'react-dom';
 import { DealVarsContext, serialize, TOUCH_TEXT, useProposalText } from './EditableText';
 import { useTouchText } from './touchText';
@@ -35,6 +35,7 @@ import {
   type Fill,
   type Tone,
 } from '@/lib/proposal/elems';
+import { useMoney } from '@/components/money';
 
 /* ---------- Editable text with variables ---------- */
 
@@ -556,6 +557,7 @@ export function ElemBody({ page, el }: { page: string; el: Elem }) {
 }
 
 function ElemTable({ el, up, vars, eyebrow }: { page: string; el: Elem; up: (f: (x: Elem) => Elem) => void; vars: Record<string, string>; eyebrow: React.ReactNode }) {
+  const money = useMoney();
   const { editable } = useProposalText();
   const cols = el.cols ?? [];
   const rows = el.rows ?? [];
@@ -637,7 +639,7 @@ function ElemTable({ el, up, vars, eyebrow }: { page: string; el: Elem; up: (f: 
                   ) : (
                     <td key={c.id} className={`bc-r bc-op-big ${c.fill ? FILL_CLASS[c.fill] : ''}`}>
                       {el.total === 'sum' ? (
-                        (el.totalCells?.[c.id] === '-' ? '' : columnSum(rows.map((r) => renderText(r.c[c.id] ?? '', vars))))
+                        (el.totalCells?.[c.id] === '-' ? '' : columnSum(rows.map((r) => renderText(r.c[c.id] ?? '', vars)), money))
                       ) : (
                         <ElemText value={el.totalCells?.[c.id]} onSave={(v) => up((x) => ({ ...x, totalCells: { ...(x.totalCells ?? {}), [c.id]: v } }))} placeholder="—" />
                       )}
@@ -849,6 +851,7 @@ export const ValuePickerDefaultsContext = createContext(false);
 const FMT_KEY = 'bc-value-fmt';
 
 export function ValuePicker({ entries }: { entries: VarEntry[] }) {
+  const money = useMoney();
   const vars = useContext(DealVarsContext);
   const forDefaults = useContext(ValuePickerDefaultsContext);
   const [at, setAt] = useState<{ x: number; y: number } | null>(null);
@@ -963,7 +966,7 @@ export function ValuePicker({ entries }: { entries: VarEntry[] }) {
         />
         <div className="mt-2 flex items-center gap-2 text-[11.5px] text-teton-ui-gray">
           Money as
-          <InspSeg label="Money format" options={[['', '$1,250'], ['k', '$1.3K'], ['c', '$1,250.00']] as const} value={fmt} onChange={(v) => setFmt(v)} />
+          <InspSeg label="Money format" options={[['', money(1250)], ['k', formatVar(1250, 'usd', 'k', money)], ['c', money(1250, { cents: true })]] as const} value={fmt} onChange={(v) => setFmt(v)} />
         </div>
         <div className="mt-2 max-h-[260px] overflow-y-auto overscroll-contain">
           {!shown.length && <p className="py-4 text-center text-[12.5px] text-teton-ui-gray">No values match “{q}”.</p>}

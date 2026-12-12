@@ -17,7 +17,8 @@ import { monthLabel } from '@/lib/quote/toModelInputs';
 import type { ModelInputs, ModelResult } from '@/lib/model';
 
 type CommunityCashFlow = ModelResult['cashFlow']['communities'][number];
-import { count, usd } from '@/lib/format';
+import { count } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { NumInput } from '@/components/form/NumInput';
 import { RoomTypesEditor } from './RoomTypesEditor';
 
@@ -96,6 +97,7 @@ export function CommunityEditor({
   onRemove: () => void;
   onClose?: () => void;
 }) {
+  const money = useMoney();
   const { control, register, setValue, getValues } = useFormContext<QuoteDraft>();
   const acc = useAccess();
   const row = useWatch({ control, name: `communities.${i}` });
@@ -308,7 +310,7 @@ export function CommunityEditor({
                     <p className="h-[34px] flex items-center gap-1.5 text-sm"><b className="tabular-nums">{count(Number(row?.commonAreaSensors) || 0)}</b><span className="rounded bg-[#E6F6F6] px-1.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#0F7C80]">From the floor plan</span></p>
                   </div>
                 </div>
-                <p className="hint">Edit the areas in Scope Mode (Common areas). {usd(commercial?.commonArea?.setup ?? 200)} setup + {usd(commercial?.commonArea?.monthly ?? 50)}/mo each.</p>
+                <p className="hint">Edit the areas in Scope Mode (Common areas). {money(commercial?.commonArea?.setup ?? 200)} setup + {money(commercial?.commonArea?.monthly ?? 50)}/mo each.</p>
               </div>
             );
           })()
@@ -320,7 +322,7 @@ export function CommunityEditor({
               name={`communities.${i}.commonAreaSensors`}
               render={({ field }) => <NumInput id={id('casensors')} value={field.value ?? 0} onChange={(v) => field.onChange(v ?? 0)} min={0} aria-label={`Community ${position} common-area sensors`} />}
             />
-            <p className="hint mt-1">{usd(commercial?.commonArea?.setup ?? 200)} setup + {usd(commercial?.commonArea?.monthly ?? 50)}/mo each</p>
+            <p className="hint mt-1">{money(commercial?.commonArea?.setup ?? 200)} setup + {money(commercial?.commonArea?.monthly ?? 50)}/mo each</p>
           </div>
         )}
       </Group>

@@ -5,6 +5,8 @@ import { ResultsView } from '@/components/results/ResultsView';
 import { requirePageUser } from '@/lib/auth/server';
 import { allowed } from '@/lib/auth/permissions';
 import { liveCostBook } from '@/lib/data/costBook';
+import { MoneyProvider } from '@/components/money';
+import { dealMoney } from '@/lib/data/markets';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,6 +41,7 @@ export default async function ResultsPage({ params, searchParams }: { params: { 
   const margin = live === undefined ? undefined : live && { versionNo: live.versionNo, publishedAt: live.publishedAt, inputs: live.inputs };
 
   return (
+    <MoneyProvider format={await dealMoney(db, editor.dealId)}>
     <ResultsView
       margin={margin}
       versionId={version?.id ?? null}
@@ -50,5 +53,6 @@ export default async function ResultsPage({ params, searchParams }: { params: { 
       draftVersionNo={editor.draftVersionNo}
       products={editor.products}
     />
+    </MoneyProvider>
   );
 }

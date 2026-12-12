@@ -9,7 +9,8 @@ import type { PriceBook } from '@/lib/pricing/catalog';
 import { previewTotals, type PreviewTotals } from '@/lib/quote/previewTotals';
 import type { VersionSummary } from '@/lib/data/quotes';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { count, dateLabel, usd } from '@/lib/format';
+import { count, dateLabel } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { openPanel, panelElId, usePanelOpener } from './panelNav';
 import type { DealAgreement } from '@/lib/data/agreements';
 import { AGREEMENT_OPEN, firstOf, partChips } from './AgreementAlert';
@@ -41,6 +42,7 @@ function Rows({ title, tag, rows }: { title: string; tag?: string; rows: Array<[
  * the pilot's cost table.
  */
 export function KpiPreview({ result, error, draft, inputs, book }: { result: ModelResult | null; error: string | null; draft?: QuoteDraft; inputs?: ModelInputs | null; book?: PriceBook }) {
+  const money = useMoney();
   // Collapsible; open by default, and remembered on this browser.
   const [open, setOpen] = usePersistedOpen('teton.livePreview.open', false, { phoneClosed: true });
   usePanelOpener('live-preview', setOpen);
@@ -53,14 +55,14 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
     t = null; // a half-entered draft
   }
   if (!t) return null;
-  const mo = (n: number) => `${usd(n)} / mo`;
+  const mo = (n: number) => `${money(n)} / mo`;
   return (
     <div className="card" id={panelElId('live-preview')}>
       <button type="button" className="flex w-full items-center gap-2 text-left" aria-expanded={open} aria-controls="live-preview" onClick={() => setOpen(!open)}>
         <Chevron open={open} />
         <h2 className="text-sm font-semibold">Live preview</h2>
         {/* The headline (the top cards' figures moved here): contract value, or the cost of ownership. */}
-        <span className="ml-auto text-xs text-teton-ui-gray tabular-nums">{t.opex ? `${usd(t.opex.contract)} · ${t.opex.termMonths} mo` : t.capex ? `${usd(t.capex.ownership)} · ${t.capex.years}-yr cost` : `${result.roiCase.charAt(0).toUpperCase() + result.roiCase.slice(1)} case`}</span>
+        <span className="ml-auto text-xs text-teton-ui-gray tabular-nums">{t.opex ? `${money(t.opex.contract)} · ${t.opex.termMonths} mo` : t.capex ? `${money(t.capex.ownership)} · ${t.capex.years}-yr cost` : `${result.roiCase.charAt(0).toUpperCase() + result.roiCase.slice(1)} case`}</span>
       </button>
       <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="live-preview" title="Live preview">
       <div className="pt-3 divide-y divide-teton-off-white [&>*]:pb-3 [&>*:last-child]:pb-0">
@@ -70,16 +72,16 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
             title="Investment"
             tag={t.opex ? '· CapEx' : undefined}
             rows={[
-              ['Base packages', usd(t.capex.basePackages)],
-              ...(t.capex.ecallUnits > 0 ? ([['E-Call units (E-Call only)', usd(t.capex.ecallUnits)]] as Array<[string, string]>) : []),
-              ['Additional sensors', usd(t.capex.sensors)],
-              ...(t.capex.items.filter((x) => x.billing !== 'monthly').map((x) => [x.name, usd(x.total)]) as Array<[string, string]>),
-              ['One-time equipment cost', usd(t.capex.equipment), true],
-              t.capex.softwareUpfront > 0 ? ['Software & services, upfront', usd(t.capex.softwareUpfront)] : ['Software & services', mo(t.capex.softwareMonthly)],
+              ['Base packages', money(t.capex.basePackages)],
+              ...(t.capex.ecallUnits > 0 ? ([['E-Call units (E-Call only)', money(t.capex.ecallUnits)]] as Array<[string, string]>) : []),
+              ['Additional sensors', money(t.capex.sensors)],
+              ...(t.capex.items.filter((x) => x.billing !== 'monthly').map((x) => [x.name, money(x.total)]) as Array<[string, string]>),
+              ['One-time equipment cost', money(t.capex.equipment), true],
+              t.capex.softwareUpfront > 0 ? ['Software & services, upfront', money(t.capex.softwareUpfront)] : ['Software & services', mo(t.capex.softwareMonthly)],
               ...(t.capex.items.filter((x) => x.billing === 'monthly').map((x) => [x.name, mo(x.total)]) as Array<[string, string]>),
-              ...(t.capex.renewals > 0 ? ([['E-Call renewals', usd(t.capex.renewals)]] as Array<[string, string]>) : []),
-              ...(t.capex.itemsRenewals > 0 ? ([['Item renewals', usd(t.capex.itemsRenewals)]] as Array<[string, string]>) : []),
-              [`${t.capex.years === 4 ? 'Four' : t.capex.years}-year cost of ownership`, usd(t.capex.ownership), true],
+              ...(t.capex.renewals > 0 ? ([['E-Call renewals', money(t.capex.renewals)]] as Array<[string, string]>) : []),
+              ...(t.capex.itemsRenewals > 0 ? ([['Item renewals', money(t.capex.itemsRenewals)]] as Array<[string, string]>) : []),
+              [`${t.capex.years === 4 ? 'Four' : t.capex.years}-year cost of ownership`, money(t.capex.ownership), true],
             ]}
           />
         )}
@@ -88,26 +90,26 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
             title="Investment"
             tag={t.capex ? '· OpEx' : undefined}
             rows={[
-              ['Installation', usd(t.opex.install)],
-              ['Additional sensors', usd(t.opex.sensors)],
-              ...(t.opex.items ? ([['Other one-time items', usd(t.opex.items)]] as Array<[string, string]>) : []),
+              ['Installation', money(t.opex.install)],
+              ['Additional sensors', money(t.opex.sensors)],
+              ...(t.opex.items ? ([['Other one-time items', money(t.opex.items)]] as Array<[string, string]>) : []),
               ['Monthly cost', mo(t.opex.monthly)],
-              ['Total Year 1 investment', usd(t.opex.year1), true],
-              [`Contract value · ${t.opex.termMonths} months`, usd(t.opex.contract), true],
+              ['Total Year 1 investment', money(t.opex.year1), true],
+              [`Contract value · ${t.opex.termMonths} months`, money(t.opex.contract), true],
             ]}
           />
         )}
-        {t.finish && <Rows title="Concealed finish" tag="· optional" rows={[['Add-on for the deal', t.finish.low === t.finish.high ? usd(t.finish.low) : `${usd(t.finish.low)}–${usd(t.finish.high)}`]]} />}
+        {t.finish && <Rows title="Concealed finish" tag="· optional" rows={[['Add-on for the deal', t.finish.low === t.finish.high ? money(t.finish.low) : `${money(t.finish.low)}–${money(t.finish.high)}`]]} />}
         {t.pilot && (
           <Rows
             title="Pilot"
             tag={`· ${t.pilot.months} months`}
             rows={[
-              ['Installation', usd(t.pilot.install)],
-              ['Additional sensors', usd(t.pilot.sensors)],
-              ...(t.pilot.items ? ([['Other one-time items', usd(t.pilot.items)]] as Array<[string, string]>) : []),
-              ['Monthly fees', usd(t.pilot.fees)],
-              ['Total pilot cost', usd(t.pilot.total), true],
+              ['Installation', money(t.pilot.install)],
+              ['Additional sensors', money(t.pilot.sensors)],
+              ...(t.pilot.items ? ([['Other one-time items', money(t.pilot.items)]] as Array<[string, string]>) : []),
+              ['Monthly fees', money(t.pilot.fees)],
+              ['Total pilot cost', money(t.pilot.total), true],
             ]}
           />
         )}
@@ -122,6 +124,7 @@ export function KpiPreview({ result, error, draft, inputs, book }: { result: Mod
  * equipment purchase) and three supporting figures, always visible. Details opens the full live preview below.
  */
 export function RailHero({ result, draft, inputs, book, unsaved, onSave, saving, draftNo }: { result: ModelResult | null; draft?: QuoteDraft; inputs?: ModelInputs | null; book?: PriceBook; unsaved: number; onSave?: () => void; saving?: boolean; draftNo: number }) {
+  const money = useMoney();
   let t: PreviewTotals | null = null;
   try {
     if (result && draft && inputs && book) t = previewTotals(draft, inputs, result, book);
@@ -130,9 +133,9 @@ export function RailHero({ result, draft, inputs, book, unsaved, onSave, saving,
   }
   const head = t?.opex ? { v: t.opex.contract, label: `contract value · ${t.opex.termMonths} months` } : t?.capex ? { v: t.capex.ownership, label: `${t.capex.years === 4 ? 'four' : t.capex.years}-year cost of ownership` } : null;
   const tiles: Array<[string, string]> = t?.capex && !t.opex
-    ? [['Equipment', usd(t.capex.equipment)], ['Software', t.capex.softwareUpfront ? usd(t.capex.softwareUpfront) : `${usd(t.capex.softwareMonthly)}/mo`], ['Pilot cost', t.pilot ? usd(t.pilot.total) : '—']]
+    ? [['Equipment', money(t.capex.equipment)], ['Software', t.capex.softwareUpfront ? money(t.capex.softwareUpfront) : `${money(t.capex.softwareMonthly)}/mo`], ['Pilot cost', t.pilot ? money(t.pilot.total) : '—']]
     : t?.opex
-      ? [['Monthly', `${usd(t.opex.monthly)}/mo`], ['One-time', usd(t.opex.install + t.opex.sensors + t.opex.items)], ['Pilot cost', t.pilot ? usd(t.pilot.total) : '—']]
+      ? [['Monthly', `${money(t.opex.monthly)}/mo`], ['One-time', money(t.opex.install + t.opex.sensors + t.opex.items)], ['Pilot cost', t.pilot ? money(t.pilot.total) : '—']]
       : [];
   return (
     <div className="px-4 pt-3.5 pb-3.5">
@@ -142,7 +145,7 @@ export function RailHero({ result, draft, inputs, book, unsaved, onSave, saving,
       </p>
       {head ? (
         <p className="flex flex-wrap items-baseline gap-x-2 mt-1.5">
-          <b className="text-[24px] font-bold tabular-nums tracking-tight">{usd(head.v)}</b>
+          <b className="text-[24px] font-bold tabular-nums tracking-tight">{money(head.v)}</b>
           <span className="text-[12px] text-[#6B7380]">{head.label}</span>
         </p>
       ) : (
@@ -193,6 +196,7 @@ const tagDate = (at: string) => {
 };
 
 function VersionCard({ v, quoteId, active, busy, onMakeActive, onDelete, readOnly, ag, shared }: { v: VersionSummary; quoteId: number; active: boolean; busy: boolean; onMakeActive: () => void; onDelete: () => void; readOnly?: boolean; ag?: VersionTag | null; shared?: boolean }) {
+  const money = useMoney();
   const [open, setOpen] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const name = v.changeNote || `v${v.versionNo}`;
@@ -271,7 +275,7 @@ function VersionCard({ v, quoteId, active, busy, onMakeActive, onDelete, readOnl
             </div>
           )}
           <p className="text-xs text-teton-ui-gray tabular-nums mt-2">
-            Year 1 investment {usd(v.totalInvestment12, { compact: true })} · net {usd(v.netBenefit12, { compact: true })}
+            Year 1 investment {money(v.totalInvestment12, { compact: true })} · net {money(v.netBenefit12, { compact: true })}
           </p>
         </div>
       </Collapse>
@@ -327,13 +331,14 @@ export interface UnsavedChanges {
 
 /** The amber card for unsaved changes: what changed, the Year 1 figures now, Save (a new version) or Discard. */
 function UnsavedCard({ u, readOnly }: { u: UnsavedChanges; readOnly?: boolean }) {
+  const money = useMoney();
   const [open, setOpen] = useState(true);
   const [confirming, setConfirming] = useState(false);
   const fig = (now: number | null, was: number | null | undefined) =>
     now == null ? '–' : (
       <>
-        {usd(now, { compact: true })}
-        {was != null && Math.round(was) !== Math.round(now) && <span className="text-[#8A5A00]/70"> (was {usd(was, { compact: true })})</span>}
+        {money(now, { compact: true })}
+        {was != null && Math.round(was) !== Math.round(now) && <span className="text-[#8A5A00]/70"> (was {money(was, { compact: true })})</span>}
       </>
     );
   return (

@@ -7,7 +7,8 @@
  * and can be removed (and added back), and table rows can be removed.
  */
 import { Fragment, useMemo } from 'react';
-import { count, usd } from '@/lib/format';
+import { count } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { onePagerCounts, onePagerParts, purchaseTable, subscriptionTable, type OnePagerId, type OpRow, type OpSys, type OpTable } from '@/lib/proposal/onePager';
 import { T, useProposalText } from './EditableText';
@@ -28,8 +29,6 @@ export interface OnePagerPilot {
 }
 
 const SYS_WORD: Record<OpSys, string> = { ble: 'Bluetooth', inov: 'Inovonics' };
-const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
-const per = (r: OpRow) => (r.min === r.max ? money(r.min) : `${money(r.min)}–${money(r.max)}`);
 
 const Icon = ({ k }: { k: 'res' | 's' | 'e' | 'dv' }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -69,6 +68,9 @@ export function OnePagerBody({
   Blocks: BlocksT;
   B: BT;
 }) {
+  const money = useMoney();
+  const exact = (n: number) => money(n, { cents: 'auto' });
+  const per = (r: OpRow) => (r.min === r.max ? exact(r.min) : `${exact(r.min)}–${exact(r.max)}`);
   const { layout, setLayout, editable } = useProposalText();
   const { scope, mode } = onePagerParts(id);
   const systems: Array<OpSys | null> = scope === 'rm' ? [null] : ['ble', 'inov'];
@@ -93,8 +95,8 @@ export function OnePagerBody({
     const out: { p: Partial<Record<string, OpTable>>; s: Partial<Record<string, OpTable>> } = { p: {}, s: {} };
     for (const sys of systems) {
       const key = sys ?? 'rm';
-      if (showP) out.p[key] = purchaseTable(draft, sys, { splitDevices });
-      if (showS) out.s[key] = subscriptionTable(draft, sys, { splitDevices });
+      if (showP) out.p[key] = purchaseTable(draft, sys, { splitDevices, money });
+      if (showS) out.s[key] = subscriptionTable(draft, sys, { splitDevices, money });
     }
     return out;
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,13 +189,13 @@ export function OnePagerBody({
                     return tot ? (
                       <Fragment key={s ?? 'rm'}>
                         <td className={u} />
-                        <td className={`bc-r bc-op-big ${c}`}>{usd(r.total)}</td>
+                        <td className={`bc-r bc-op-big ${c}`}>{money(r.total)}</td>
                       </Fragment>
                     ) : (
                       <Fragment key={s ?? 'rm'}>
                         <td className={`bc-r ${u}`}>{per(r)}</td>
                         <td className={`bc-r bc-op-strong ${c}`}>
-                          {money(r.total)}
+                          {exact(r.total)}
                           {r.kind === 'monthly' && <small> / mo</small>}
                         </td>
                       </Fragment>
@@ -334,17 +336,17 @@ export function OnePagerBody({
             <div className="bc-card bc-op-pcost">
               <div>
                 <span><T k="bc.op.p.install" d="Installation" /></span>
-                <b><CallOut k={`${id}.pilot.install`}>{usd(pilot.install)}</CallOut></b>
+                <b><CallOut k={`${id}.pilot.install`}>{money(pilot.install)}</CallOut></b>
                 <small><T k="bc.op.p.install.sub" d={pilot.installNote} /></small>
               </div>
               <div>
                 <span><T k="bc.op.p.fees" d="Monthly fees" /></span>
-                <b><CallOut k={`${id}.pilot.fees`}>{pilot.monthly > 0 ? `${money(pilot.monthly)} / mo` : usd(0)}</CallOut></b>
+                <b><CallOut k={`${id}.pilot.fees`}>{pilot.monthly > 0 ? `${exact(pilot.monthly)} / mo` : money(0)}</CallOut></b>
                 <small><T k="bc.op.p.fees.sub" d="during the pilot" /></small>
               </div>
               <div className="bc-op-pcost-tot">
                 <span><T k="bc.op.p.total" d="Total pilot cost" /></span>
-                <b><CallOut k={`${id}.pilot.total`}>{usd(pilot.total)}</CallOut></b>
+                <b><CallOut k={`${id}.pilot.total`}>{money(pilot.total)}</CallOut></b>
                 <small><T k="bc.op.p.total.sub" d={pilot.total > 0 ? 'everything paid during the pilot' : 'no one-time or monthly fees'} /></small>
               </div>
             </div>
@@ -400,9 +402,9 @@ export function OnePagerBody({
                     {/* Phones: the cards stack under no pill bar, so each names its system. */}
                     {pillBar && o.sys && <span className="bc-op-ot-sys">· {SYS_WORD[o.sys]}</span>}
                   </p>
-                  <b><CallOut k={`${id}.opt.${o.key}.up`}>{usd(o.t.upfront)}</CallOut></b>
+                  <b><CallOut k={`${id}.opt.${o.key}.up`}>{money(o.t.upfront)}</CallOut></b>
                   <span className="bc-op-ou"><T k="bc.op.upfront" d="upfront" /></span>
-                  <b><CallOut k={`${id}.opt.${o.key}.mo`}>{money(o.t.monthly)}</CallOut></b>
+                  <b><CallOut k={`${id}.opt.${o.key}.mo`}>{exact(o.t.monthly)}</CallOut></b>
                   <span className="bc-op-ou"><T k="bc.op.permonth" d="per month" /></span>
                 </div>
               ))}

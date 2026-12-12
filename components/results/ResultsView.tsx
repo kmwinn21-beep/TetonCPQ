@@ -25,7 +25,8 @@ import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrai
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { monthLabel, toModelInputs } from '@/lib/quote/toModelInputs';
 import type { StoredOutputs, VersionSummary } from '@/lib/data/quotes';
-import { count, dateLabel, multiple, pct, usd } from '@/lib/format';
+import { count, dateLabel, multiple, pct } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { CumulativeChart, MonthlyBenefitCostChart, type MonthPoint } from './Charts';
 import { TraceDrawer } from './TraceDrawer';
 import { ImplementationGantt } from '@/components/implementation/ImplementationGantt';
@@ -68,6 +69,7 @@ interface Props {
 }
 
 export function ResultsView({ versionId, compare, quoteId, draft, stored, versions, draftVersionNo, products, margin }: Props) {
+  const money = useMoney();
   const router = useRouter();
   const book = useMemo(() => priceBook(products), [products]);
   const [open, setOpen] = useState<Trace | null>(null);
@@ -93,7 +95,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   const out: Omit<ModelResult, 'traces'> = stored?.outputs ?? live;
   const capex = stored?.outputs ? capexFor(stored.outputs, draft) : capexLive;
   const finish = computeFinish(draft);
-  const guardrails = stored?.guardrails ?? evaluateGuardrails(draft, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 });
+  const guardrails = stored?.guardrails ?? evaluateGuardrails(draft, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money);
   const traces = live.traces;
   const drift =
     stored?.outputs &&
@@ -137,7 +139,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
   }));
 
   // Pricing check: the version's price lines and figures, rebuilt as inputs → formula → result.
-  const priceLines = useMemo(() => buildPriceLines(draft, inputs, book), [draft, inputs, book]);
+  const priceLines = useMemo(() => buildPriceLines(draft, inputs, book, undefined, money), [draft, inputs, book, money]);
   const oneTime = useMemo(() => oneTimeTable(draft, priceLines), [draft, priceLines]);
   const pcheck = useMemo(
     () =>
@@ -150,10 +152,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
         lines: priceLines,
         book,
         capexSummary: draft.presentation !== 'opex',
-        money: (n, c) => usd(n, { cents: c }),
+        money: (n, c) => money(n, { cents: c }),
         count,
       }),
-    [draft, inputs, out, capex, capexLive, stored, book, priceLines],
+    [draft, inputs, out, capex, capexLive, stored, book, priceLines, money],
   );
 
 
@@ -168,40 +170,40 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
     {
       id: ccf ? 'capex.kpi.investment' : 'kpi.totalInvestment12',
       label: 'Year 1 investment',
-      value: usd(ccf ? ccf.investment12 : k.totalInvestment12),
-      say: ccf ? `Equipment, paid at install (software & services, ${usd(ccf.running12)} in year 1, is counted in the net benefit)` : `${usd(sum(cf.install.slice(0, w)))} one-time${priceLines.some((l) => l.billing === 'one_time' && l.unitNet < 0) ? ' after pilot credits' : ''} + ${usd(sum(cf.recurringFees.slice(0, w)))} in monthly fees`,
+      value: money(ccf ? ccf.investment12 : k.totalInvestment12),
+      say: ccf ? `Equipment, paid at install (software & services, ${money(ccf.running12)} in year 1, is counted in the net benefit)` : `${money(sum(cf.install.slice(0, w)))} one-time${priceLines.some((l) => l.billing === 'one_time' && l.unitNet < 0) ? ' after pilot credits' : ''} + ${money(sum(cf.recurringFees.slice(0, w)))} in monthly fees`,
     },
-    { id: ccf ? 'capex.kpi.net' : 'kpi.netBenefit12', label: 'Year 1 net benefit', value: usd(ccf ? ccf.net12 : k.netBenefit12), say: 'What they keep after paying Teton in the first 12 months', negative: (ccf ? ccf.net12 : k.netBenefit12) < 0 },
+    { id: ccf ? 'capex.kpi.net' : 'kpi.netBenefit12', label: 'Year 1 net benefit', value: money(ccf ? ccf.net12 : k.netBenefit12), say: 'What they keep after paying Teton in the first 12 months', negative: (ccf ? ccf.net12 : k.netBenefit12) < 0 },
     { id: ccf ? 'capex.kpi.payback' : 'kpi.discountedPaybackMonth', label: 'Discounted payback', value: payback ? `Month ${payback}` : `Beyond month ${k.horizonMonths}`, say: payback ? `Pays for itself in month ${payback} after the contract starts` : `Doesn’t pay back within ${k.horizonMonths} months` },
-    { id: ccf ? 'capex.kpi.runRate' : 'kpi.runRateAnnualNetBenefit', label: 'Stabilized annual net benefit', value: usd(stabilized), say: nComm === 1 ? 'Every year once the community is live and ramped' : `Every year once all ${nComm} communities are live and ramped`, negative: stabilized < 0 },
+    { id: ccf ? 'capex.kpi.runRate' : 'kpi.runRateAnnualNetBenefit', label: 'Stabilized annual net benefit', value: money(stabilized), say: nComm === 1 ? 'Every year once the community is live and ramped' : `Every year once all ${nComm} communities are live and ramped`, negative: stabilized < 0 },
   ];
   const secondary = [
-    { label: 'Gross return per $1 (Year 1)', value: multiple(ccf ? ccf.grossReturn12 : k.grossReturnPerDollar12) },
-    { label: 'Stabilized return per $1', value: multiple(stabilizedReturn, 1) },
-    { label: 'Net benefit per occupied unit', value: `${usd(y1.perOccupiedUnitMonth)} / mo` },
-    { label: `Net benefit per unit (all ${count(inputs.cfo.portfolioUnits)})`, value: `${usd(y1.perUnitMonth)} / mo` },
+    { label: `Gross return per ${money.one} (Year 1)`, value: multiple(ccf ? ccf.grossReturn12 : k.grossReturnPerDollar12) },
+    { label: `Stabilized return per ${money.one}`, value: multiple(stabilizedReturn, 1) },
+    { label: 'Net benefit per occupied unit', value: `${money(y1.perOccupiedUnitMonth)} / mo` },
+    { label: `Net benefit per unit (all ${count(inputs.cfo.portfolioUnits)})`, value: `${money(y1.perUnitMonth)} / mo` },
   ];
 
   const breakdown: Array<[string, string, string]> = [
     ['annual.residentsRealigned', 'Residents realigned', count(sel.totals.residentsRealigned)],
     ['annual.costlyFallsPrevented', 'Costly falls prevented', count(sel.totals.costlyFallsPrevented)],
-    ['annual.fallCostAvoidance', 'Fall cost avoidance', usd(sel.totals.fallCostAvoidance)],
-    ['annual.revenueFromLosIncrease', 'Revenue from LOS increase', usd(sel.totals.revenueFromLosIncrease)],
-    ['annual.nightShiftSavings', 'Night shift savings', usd(sel.totals.nightShiftSavings)],
-    ['annual.moveInImpact', 'Move-in impact', usd(sel.totals.moveInImpact)],
-    ['annual.recapturedCareRevenue', 'Recaptured care revenue', usd(sel.totals.recapturedCareRevenue)],
-    ['annual.techReplacement', 'Tech replacement', usd(sel.totals.techReplacement)],
-    ['annual.totalRevenuePerMonth', 'Total revenue / month', usd(sel.totals.totalRevenuePerMonth)],
-    ['annual.annualRoi', 'Annual ROI', usd(sel.totals.annualRoi)],
+    ['annual.fallCostAvoidance', 'Fall cost avoidance', money(sel.totals.fallCostAvoidance)],
+    ['annual.revenueFromLosIncrease', 'Revenue from LOS increase', money(sel.totals.revenueFromLosIncrease)],
+    ['annual.nightShiftSavings', 'Night shift savings', money(sel.totals.nightShiftSavings)],
+    ['annual.moveInImpact', 'Move-in impact', money(sel.totals.moveInImpact)],
+    ['annual.recapturedCareRevenue', 'Recaptured care revenue', money(sel.totals.recapturedCareRevenue)],
+    ['annual.techReplacement', 'Tech replacement', money(sel.totals.techReplacement)],
+    ['annual.totalRevenuePerMonth', 'Total revenue / month', money(sel.totals.totalRevenuePerMonth)],
+    ['annual.annualRoi', 'Annual ROI', money(sel.totals.annualRoi)],
   ];
 
   const comparison: Array<{ id: string; label: string; fmt: (rc: RoiCase) => string }> = [
-    { id: 'annual.annualRoi', label: 'Annual ROI', fmt: (rc) => usd(out.annual[rc].totals.annualRoi, { compact: true }) },
+    { id: 'annual.annualRoi', label: 'Annual ROI', fmt: (rc) => money(out.annual[rc].totals.annualRoi, { compact: true }) },
     { id: 'annual.returnOnCost', label: 'Return on cost', fmt: (rc) => multiple(out.annual[rc].totals.returnOnCost, 1) },
     { id: 'annual.breakevenMonths', label: 'Breakeven', fmt: (rc) => `${out.annual[rc].totals.breakevenMonths.toFixed(1)} months` },
-    { id: 'annual.netRevpor', label: 'Net RevPOR (annual)', fmt: (rc) => usd(out.annual[rc].totals.netRevpor) },
-    { id: 'annual.annualNetNoiImpact', label: 'Annual net NOI impact', fmt: (rc) => usd(out.annual[rc].totals.annualNetNoiImpact, { compact: true }) },
-    { id: 'annual.valuationImpact', label: `Asset value added (${pct(inputs.valuation.capRate, 1)} cap)`, fmt: (rc) => usd(out.annual[rc].totals.valuationImpact, { compact: true }) },
+    { id: 'annual.netRevpor', label: 'Net RevPOR (annual)', fmt: (rc) => money(out.annual[rc].totals.netRevpor) },
+    { id: 'annual.annualNetNoiImpact', label: 'Annual net NOI impact', fmt: (rc) => money(out.annual[rc].totals.annualNetNoiImpact, { compact: true }) },
+    { id: 'annual.valuationImpact', label: `Asset value added (${pct(inputs.valuation.capRate, 1)} cap)`, fmt: (rc) => money(out.annual[rc].totals.valuationImpact, { compact: true }) },
   ];
 
   return (
@@ -404,10 +406,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
           <table className="w-full text-sm">
             <caption className="text-left text-xs font-medium text-teton-dark-gray pb-2">Subscription (opex) over {opex4.months / 12} years · no title transfer</caption>
             <tbody className="tabular-nums">
-              <tr className="border-t border-teton-off-white"><td className="py-2">Installation</td><td className="py-2 text-right">{usd(opex4.install)}</td></tr>
-              <tr className="border-t border-teton-off-white"><td className="py-2">Pilot fees</td><td className="py-2 text-right">{usd(opex4.pilotFees)}</td></tr>
-              <tr className="border-t border-teton-off-white"><td className="py-2">Subscription, {opex4.months} months after each pilot</td><td className="py-2 text-right">{usd(opex4.subscription)}</td></tr>
-              <tr className="border-t border-teton-off-white font-semibold"><td className="py-2">Total over {opex4.months / 12} years</td><td className="py-2 text-right">{usd(opex4.total)}</td></tr>
+              <tr className="border-t border-teton-off-white"><td className="py-2">Installation</td><td className="py-2 text-right">{money(opex4.install)}</td></tr>
+              <tr className="border-t border-teton-off-white"><td className="py-2">Pilot fees</td><td className="py-2 text-right">{money(opex4.pilotFees)}</td></tr>
+              <tr className="border-t border-teton-off-white"><td className="py-2">Subscription, {opex4.months} months after each pilot</td><td className="py-2 text-right">{money(opex4.subscription)}</td></tr>
+              <tr className="border-t border-teton-off-white font-semibold"><td className="py-2">Total over {opex4.months / 12} years</td><td className="py-2 text-right">{money(opex4.total)}</td></tr>
             </tbody>
           </table>
           <table className="w-full text-sm">
@@ -415,49 +417,49 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
             <tbody className="tabular-nums">
               {basePackageRows(capex).map((r) => (
                 <tr key={r.key} className="border-t border-teton-off-white">
-                  <td className="py-2">{r.label}s <span className="text-teton-ui-gray">· {count(r.beds)} beds × {unitPriceText(r, (n) => usd(n))}{r.credit ? '*' : ''}</span></td>
-                  <td className="py-2 text-right">{usd(r.total)}</td>
+                  <td className="py-2">{r.label}s <span className="text-teton-ui-gray">· {count(r.beds)} beds × {unitPriceText(r, (n) => money(n))}{r.credit ? '*' : ''}</span></td>
+                  <td className="py-2 text-right">{money(r.total)}</td>
                 </tr>
               ))}
               {(sensorRows(capex).length ? sensorRows(capex) : [{ key: 'none', list: capex.pricing.sensorPrice, credit: 0, perUnit: capex.pricing.sensorPrice, units: 0, total: 0 }]).map((r) => (
-                <tr key={r.key} className="border-t border-teton-off-white"><td className="py-2">Additional sensors <span className="text-teton-ui-gray">· {count(r.units)} × {unitPriceText(r, (n) => usd(n))}{r.credit ? '*' : ''}</span></td><td className="py-2 text-right">{usd(r.total)}</td></tr>
+                <tr key={r.key} className="border-t border-teton-off-white"><td className="py-2">Additional sensors <span className="text-teton-ui-gray">· {count(r.units)} × {unitPriceText(r, (n) => money(n))}{r.credit ? '*' : ''}</span></td><td className="py-2 text-right">{money(r.total)}</td></tr>
               ))}
               {(capex.items ?? []).filter((x) => x.billing !== 'monthly').map((x) => (
-                <tr key={x.sku} className="border-t border-teton-off-white"><td className="py-2">{x.name} <span className="text-teton-ui-gray">· {count(x.qty)} × {usd(x.perUnit)}{x.billing === 'years' ? `, again every ${x.everyYears ?? 1} years` : ''}</span></td><td className="py-2 text-right">{usd(x.total)}</td></tr>
+                <tr key={x.sku} className="border-t border-teton-off-white"><td className="py-2">{x.name} <span className="text-teton-ui-gray">· {count(x.qty)} × {money(x.perUnit)}{x.billing === 'years' ? `, again every ${x.everyYears ?? 1} years` : ''}</span></td><td className="py-2 text-right">{money(x.total)}</td></tr>
               ))}
               {(capex.ecallDevices ?? 0) > 0 && (
-                <tr className="border-t border-teton-off-white"><td className="py-2">E-Call devices <span className="text-teton-ui-gray">· {ecallDeviceNote(capex, draft.commercial.ecall)}</span></td><td className="py-2 text-right">{usd(capex.ecallDeviceCost ?? 0)}</td></tr>
+                <tr className="border-t border-teton-off-white"><td className="py-2">E-Call devices <span className="text-teton-ui-gray">· {ecallDeviceNote(capex, draft.commercial.ecall, money)}</span></td><td className="py-2 text-right">{money(capex.ecallDeviceCost ?? 0)}</td></tr>
               )}
               <tr className="border-t border-teton-off-white font-semibold">
                 <td className="py-2"><button type="button" className="hover:underline text-left" onClick={() => setOpen(capexLive.trace)}>One-time equipment cost</button></td>
-                <td className="py-2 text-right">{usd(capex.equipment)}</td>
+                <td className="py-2 text-right">{money(capex.equipment)}</td>
               </tr>
-              <tr className="border-t border-teton-off-white"><td className="py-2">Software &amp; services <span className="text-teton-ui-gray">· {capex.softwareBilling === 'upfront' ? 'paid upfront' : `${usd(capex.softwareMonthly)}/mo × ${capex.ownershipMonths}`}</span></td><td className="py-2 text-right">{usd(capex.software)}</td></tr>
-              {capex.renewals > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">E-Call renewals within {capex.ownershipMonths / 12} years</td><td className="py-2 text-right">{usd(capex.renewals)}</td></tr>}
+              <tr className="border-t border-teton-off-white"><td className="py-2">Software &amp; services <span className="text-teton-ui-gray">· {capex.softwareBilling === 'upfront' ? 'paid upfront' : `${money(capex.softwareMonthly)}/mo × ${capex.ownershipMonths}`}</span></td><td className="py-2 text-right">{money(capex.software)}</td></tr>
+              {capex.renewals > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">E-Call renewals within {capex.ownershipMonths / 12} years</td><td className="py-2 text-right">{money(capex.renewals)}</td></tr>}
               {(capex.items ?? []).filter((x) => x.billing === 'monthly').map((x) => (
-                <tr key={x.sku} className="border-t border-teton-off-white"><td className="py-2">{x.name} <span className="text-teton-ui-gray">· {usd(x.total)}/mo × {capex.ownershipMonths}</span></td><td className="py-2 text-right">{usd(x.total * capex.ownershipMonths)}</td></tr>
+                <tr key={x.sku} className="border-t border-teton-off-white"><td className="py-2">{x.name} <span className="text-teton-ui-gray">· {money(x.total)}/mo × {capex.ownershipMonths}</span></td><td className="py-2 text-right">{money(x.total * capex.ownershipMonths)}</td></tr>
               ))}
-              {(capex.itemsRenewals ?? 0) > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">Item renewals within {capex.ownershipMonths / 12} years</td><td className="py-2 text-right">{usd(capex.itemsRenewals ?? 0)}</td></tr>}
-              {(capex.pilotFees ?? 0) > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">Pilot fees <span className="text-teton-ui-gray">· pilot communities, before the purchase</span></td><td className="py-2 text-right">{usd(capex.pilotFees ?? 0)}</td></tr>}
-              <tr className="border-t border-teton-off-white font-semibold"><td className="py-2">{capex.ownershipMonths / 12}-year cost of ownership</td><td className="py-2 text-right">{usd(capex.ownershipTotal)}</td></tr>
+              {(capex.itemsRenewals ?? 0) > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">Item renewals within {capex.ownershipMonths / 12} years</td><td className="py-2 text-right">{money(capex.itemsRenewals ?? 0)}</td></tr>}
+              {(capex.pilotFees ?? 0) > 0 && <tr className="border-t border-teton-off-white"><td className="py-2">Pilot fees <span className="text-teton-ui-gray">· pilot communities, before the purchase</span></td><td className="py-2 text-right">{money(capex.pilotFees ?? 0)}</td></tr>}
+              <tr className="border-t border-teton-off-white font-semibold"><td className="py-2">{capex.ownershipMonths / 12}-year cost of ownership</td><td className="py-2 text-right">{money(capex.ownershipTotal)}</td></tr>
             </tbody>
           </table>
           {(conversionCreditOf(capex) > 0 || sensorConversionCreditOf(capex) > 0) && (
             <p className="text-xs text-teton-ui-gray mt-1">
               {sensorCreditDiffers(capex)
-                ? `*A ${usd(conversionCreditOf(capex))} conversion credit has been applied to the per bed Base Package${conversionNoteParts(capex, (n) => usd(n)).sensors} (pilot communities).`
-                : `*A ${usd(conversionCreditOf(capex))} conversion credit has been applied to the per bed Base Package and per additional sensor (pilot communities).`}
+                ? `*A ${money(conversionCreditOf(capex))} conversion credit has been applied to the per bed Base Package${conversionNoteParts(capex, (n) => money(n)).sensors} (pilot communities).`
+                : `*A ${money(conversionCreditOf(capex))} conversion credit has been applied to the per bed Base Package and per additional sensor (pilot communities).`}
             </p>
           )}
         </div>
         {finish.concealed && (
           <p className="text-sm mt-3 rounded-lg bg-teton-almost-white px-3 py-2">
-            <span className="font-medium">Concealed installation (optional):</span> {count(finish.rooms)} rooms × {rangeText(finish.netLow, finish.netHigh, usd)} after the {usd(finish.credit)} standard credit ={' '}
-            <span className="font-semibold tabular-nums">{rangeText(finish.totalLow, finish.totalHigh, usd)}</span>, pending the site survey. Not included in either total above.
+            <span className="font-medium">Concealed installation (optional):</span> {count(finish.rooms)} rooms × {rangeText(finish.netLow, finish.netHigh, money)} after the {money(finish.credit)} standard credit ={' '}
+            <span className="font-semibold tabular-nums">{rangeText(finish.totalLow, finish.totalHigh, money)}</span>, pending the site survey. Not included in either total above.
           </p>
         )}
         <p className="text-xs text-teton-ui-gray mt-3">
-          About {Math.round(capex.equipmentShare * 100)}% of the equipment-purchase cost is equipment (capital). Over {capex.ownershipMonths / 12} years, the equipment purchase costs {usd(Math.abs(opex4.total - capex.ownershipTotal))} {capex.ownershipTotal <= opex4.total ? 'less' : 'more'} than the subscription. The ROI figures use the subscription pricing.
+          About {Math.round(capex.equipmentShare * 100)}% of the equipment-purchase cost is equipment (capital). Over {capex.ownershipMonths / 12} years, the equipment purchase costs {money(Math.abs(opex4.total - capex.ownershipTotal))} {capex.ownershipTotal <= opex4.total ? 'less' : 'more'} than the subscription. The ROI figures use the subscription pricing.
         </p>
       </div>
           </Fold>
@@ -487,10 +489,10 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
                   <td className="py-2 text-right">{count(sel.drivers[i].totalFalls / (inputs.client.fallsPerResidentYear || 1))}</td>
                   <td className="py-2">{monthLabel(start, cc.goLiveMonth)} (m{cc.goLiveMonth})</td>
                   <td className="py-2 text-right">month {cc.roiStartMonth}</td>
-                  <td className="py-2 text-right">{usd(sel.communities[i].annualRoi)}</td>
-                  <td className="py-2 text-right">{usd(cc.installCost)}</td>
-                  <td className="py-2 text-right">{usd(sum(cc.fees.slice(0, w)))}</td>
-                  <td className="py-2 text-right">{usd(sum(cc.gross.slice(0, w)))}</td>
+                  <td className="py-2 text-right">{money(sel.communities[i].annualRoi)}</td>
+                  <td className="py-2 text-right">{money(cc.installCost)}</td>
+                  <td className="py-2 text-right">{money(sum(cc.fees.slice(0, w)))}</td>
+                  <td className="py-2 text-right">{money(sum(cc.gross.slice(0, w)))}</td>
                 </tr>
               );
             })}
@@ -538,7 +540,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
                 <tr key={label} className={label.startsWith('Total') || label === 'Net benefit' ? 'font-semibold' : ''}>
                   <th scope="row" className={`sticky left-0 bg-white text-left py-1.5 pr-4 border-t border-teton-off-white ${label.startsWith('Total') || label === 'Net benefit' ? 'font-semibold' : 'font-normal'}`}>{label}</th>
                   {row.map((v, i) => (
-                    <td key={i} className="py-1.5 px-2 text-right whitespace-nowrap border-t border-teton-off-white">{usd(v)}</td>
+                    <td key={i} className="py-1.5 px-2 text-right whitespace-nowrap border-t border-teton-off-white">{money(v)}</td>
                   ))}
                 </tr>
               ))}

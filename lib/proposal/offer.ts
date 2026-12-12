@@ -15,6 +15,7 @@ import { grossBaseRows, grossSensorRow, type CapexResult } from '@/lib/pricing/c
 import { SKU } from '@/lib/pricing/catalog';
 import { capexDeviceRows, deviceSkus } from './devices';
 import { cardName, displayName, type ProposalNames } from './names';
+import { USD, type Money } from '@/lib/money';
 
 export type Mix = 'mon' | 'ecall' | 'both';
 export const MIXES: readonly Mix[] = ['mon', 'ecall', 'both'];
@@ -195,11 +196,11 @@ export interface SoftwareRow {
 }
 
 /** The equipment purchase's software rows: Software & services for monitored beds, E-Call software for E-Call-only beds. */
-export function capexSoftwareRows(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }): SoftwareRow[] {
+export function capexSoftwareRows(capex: Omit<CapexResult, 'trace'>, d: Pick<QuoteDraft, 'commercial' | 'communities'> & { names?: ProposalNames }, fmt: Money = USD): SoftwareRow[] {
   const parts = bedParts(d);
   const monBeds = parts.mon + parts.both;
   const upfront = capex.softwareBilling === 'upfront';
-  const money = (n: number) => `$${n.toLocaleString('en-US', { maximumFractionDigits: 2, minimumFractionDigits: Number.isInteger(n) ? 0 : 2 })}`;
+  const money = (n: number) => fmt(n, { cents: 'auto' });
   const rows: SoftwareRow[] = [];
   const monName = displayName(d, upfront ? SKU.capexSoftwareUpfront : SKU.capexSoftware, 'Software & services');
   const ecName = displayName(d, upfront ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware, 'E-Call software');

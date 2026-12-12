@@ -13,7 +13,6 @@ import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { clawbackOn, creditSplits, installCreditPhases, monitors, scopeOf, sensorCreditPhases, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonAreaOffered, dealProducts, hasImplementation, hasSensors, KITS, sensorCounts, visibleSettings, type Choices, type DealProduct, type Structure } from '@/lib/quote/products';
-import { usd } from '@/lib/format';
 import { activeItems, itemQty } from '@/lib/pricing/items';
 import { COUNT_LABEL, type CountBasis } from '@/lib/pricing/catalog';
 import { BUILTIN_CORES, CONVERTIBLE, isRemoved, lineupOf, offeredFor, removedRoles, ROLE_BY_SKU, sameLineup, SIDES, type ItemSpec, type Lineup } from '@/lib/pricing/lineup';
@@ -23,8 +22,10 @@ import { SegGroup } from '@/components/form/SegGroup';
 import { usePriceBookLineup } from './LineupContext';
 import { ItemIcon } from '@/components/catalog/ItemIcon';
 import { PilotCredit, Seg, Switch, SwitchButton, type FieldName } from './sections';
+import { useMoney, type Money } from '@/components/money';
 
-const money = (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
+/** An amount as typed (up to 2 decimals) in the deal's money, or a dash. */
+const exactOf = (m: Money) => (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : m(Number(n), { cents: 'upto' }));
 const eyebrow = 'text-[10.5px] font-semibold uppercase tracking-[.14em] text-[#8A919C]';
 
 /** Totals across the communities (for "Applies to"). */
@@ -52,13 +53,14 @@ function counts(d: QuoteDraft) {
 
 /** The purchase sensors' conversion credit: the same as the base package's, or an amount of their own. */
 function SensorConversionCredit({ base }: { base: number }) {
+  const exact = exactOf(useMoney());
   const { control, setValue } = useFormContext<QuoteDraft>();
   const v = useWatch({ control, name: 'commercial.capex.sensorConversionCredit' }) as number | null | undefined;
   const same = v == null;
   return (
     <div className="flex flex-wrap items-center gap-2">
       <SegGroup label="Sensor conversion credit" className="inline-flex rounded-lg bg-teton-off-white p-0.5">
-        {([['same', `Same as base package${base ? ` (${money(base)})` : ''}`], ['own', 'Its own']] as const).map(([key, text]) => {
+        {([['same', `Same as base package${base ? ` (${exact(base)})` : ''}`], ['own', 'Its own']] as const).map(([key, text]) => {
           const on = (key === 'same') === same;
           return (
             <button
@@ -81,6 +83,8 @@ function SensorConversionCredit({ base }: { base: number }) {
 
 /** A price on a line or a setting: "$ [ 99 ]". */
 function Price({ name, nullable, placeholder, suffix, label, list, pill = true }: { name: FieldName; nullable?: boolean; placeholder?: string; suffix?: string; label: string; list?: number | null; pill?: boolean }) {
+  const money = useMoney();
+  const exact = exactOf(money);
   const { control } = useFormContext<QuoteDraft>();
   return (
     <Controller
@@ -95,8 +99,7 @@ function Price({ name, nullable, placeholder, suffix, label, list, pill = true }
               value={v}
               onChange={field.onChange}
               onBlur={field.onBlur}
-              prefix="$"
-              suffix={suffix}
+              {...money.affix(suffix)}
               nullable={nullable}
               placeholder={placeholder}
               min={0}
@@ -105,9 +108,9 @@ function Price({ name, nullable, placeholder, suffix, label, list, pill = true }
               className={`${pill ? 'w-[118px]' : 'w-[112px]'} flex-shrink-0 ${off ? '' : '[&_input]:border-dashed'}`}
             />
             {off && pill && (
-              <span className="hidden xl:inline-flex h-[22px] items-center px-2 rounded-[7px] bg-[#FBF0D9] text-[#9A6512] text-[11px] font-semibold whitespace-nowrap" title={`List ${money(list)}`}>
+              <span className="hidden xl:inline-flex h-[22px] items-center px-2 rounded-[7px] bg-[#FBF0D9] text-[#9A6512] text-[11px] font-semibold whitespace-nowrap" title={`List ${exact(list)}`}>
                 {Number(v) < list! ? '−' : '+'}
-                {money(Math.abs(Number(v) - list!))}
+                {exact(Math.abs(Number(v) - list!))}
               </span>
             )}
           </div>
@@ -262,6 +265,7 @@ const UNIT_WORD: Record<CountBasis, [string, string]> = { monitoredBeds: ['bed',
 
 /** The bundle's deal price: subscription + E-Call less the bundle saving. Editing it changes the saving. */
 function BundlePrice({ sys, list, label }: { sys: 'ble' | 'inovonics'; list: number | null; label: string }) {
+  const money = useMoney();
   const { control, setValue } = useFormContext<QuoteDraft>();
   const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
   const parts = (Number(k.platformRate) || 0) + (Number(k.ecallRate) || 0);
@@ -275,8 +279,7 @@ function BundlePrice({ sys, list, label }: { sys: 'ble' | 'inovonics'; list: num
         const next = Math.max(0, Math.round((parts - (Number(x) || 0)) * 100) / 100);
         setValue(`commercial.bundleDiscount.${sys}` as FieldName, next as never, { shouldDirty: true });
       }}
-      prefix="$"
-      suffix="/bed"
+      {...money.affix('/bed')}
       min={0}
       max={parts}
       aria-label={label}
@@ -414,6 +417,8 @@ function BuildPanel({ c, onChange, disabled, lineup, extra, onExtra }: { c: Choi
 }
 
 export function ProductsPricing({ book }: { book: PriceBook }) {
+  const exact = exactOf(useMoney());
+  const money = useMoney();
   const { control, getValues, setValue } = useFormContext<QuoteDraft>();
   const d = useWatch({ control }) as QuoteDraft;
   const readOnly = useContext(ReadOnlyContext);
@@ -486,7 +491,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           <b className="block text-[12.5px] font-semibold">Upgrade to concealed finish</b>
           <small className="block text-[11.5px] leading-snug text-[#8A919C]">Cables behind the wall or above the ceiling, no raceway · quoted per room after the site survey</small>
         </span>
-        {choices.finish && <span className="max-sm:basis-full max-sm:pl-[48px] text-[12.5px] font-semibold tabular-nums whitespace-nowrap">{money(fin.low)}–{money(fin.high)} / room</span>}
+        {choices.finish && <span className="max-sm:basis-full max-sm:pl-[48px] text-[12.5px] font-semibold tabular-nums whitespace-nowrap">{exact(fin.low)}–{exact(fin.high)} / room</span>}
       </div>
       <Collapse open={choices.finish}>
         <div className="mt-2.5 grid gap-x-4 gap-y-2.5 sm:grid-cols-3">
@@ -504,7 +509,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           </label>
         </div>
         <p className="mt-2 text-[12px] text-[#6B7380]">
-          Add-on for the deal: <b className="text-teton-ink tabular-nums">{money(n.rooms * Math.max(0, (fin.low ?? 0) - (fin.credit ?? 0)))} to {money(n.rooms * Math.max(0, (fin.high ?? 0) - (fin.credit ?? 0)))}</b> · {n.rooms} rooms × (concealed price − standard credit)
+          Add-on for the deal: <b className="text-teton-ink tabular-nums">{exact(n.rooms * Math.max(0, (fin.low ?? 0) - (fin.credit ?? 0)))} to {exact(n.rooms * Math.max(0, (fin.high ?? 0) - (fin.credit ?? 0)))}</b> · {n.rooms} rooms × (concealed price − standard credit)
         </p>
       </Collapse>
     </div>
@@ -598,7 +603,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                     )}
                     <small className="block text-[11.5px] text-[#8A919C] mt-0.5">
                       <span className="font-mono">{book[l.sku]?.itemCode ?? l.code ?? l.sku}</span> · {l.unit}
-                      {l.bundle && <> · subscription {money(k.platformRate)} + E-Call {money(k.ecallRate)} − saving</>}
+                      {l.bundle && <> · subscription {exact(k.platformRate)} + E-Call {exact(k.ecallRate)} − saving</>}
                     </small>
                   </div>
                   <span className="md:hidden col-start-3 row-start-1 justify-self-end">{action(l)}</span>
@@ -630,7 +635,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                           <SensorConversionCredit base={convBase} />
                         </SettingRow>
                       )}
-                      <SettingRow label="Price per sensor" hint={`List ${money(l.list ?? 0)}`}>
+                      <SettingRow label="Price per sensor" hint={`List ${exact(l.list ?? 0)}`}>
                         <Price name={l.field!} label={`${l.name} deal price`} list={l.list ?? null} />
                       </SettingRow>
                       {n.pilotSensors > 0 && (() => {
@@ -638,16 +643,16 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                         const off = l.key === 'sensor' ? price * sensorPct : Math.min(price, convSensor);
                         return (
                           <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
-                            <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * price)}</b></span>
+                            <span>List value <b className="tabular-nums text-teton-ink">{money(n.pilotSensors * price)}</b></span>
                             {l.key === 'sensor' && senPh.after != null ? (
                               <SplitStrip units={n.pilotSensors} price={price} p={{ pilot: senPh.pilot, after: senPh.after }} />
                             ) : (
                               <>
-                                <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotSensors * off)}</b></span>
-                                <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotSensors * (price - off))}</b></span>
+                                <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{money(n.pilotSensors * off)}</b></span>
+                                <span>They pay <b className="tabular-nums text-teton-ink">{money(n.pilotSensors * (price - off))}</b></span>
                               </>
                             )}
-                            <span className="sm:ml-auto">{n.pilotSensors} pilot sensors × {money(price)}</span>
+                            <span className="sm:ml-auto">{n.pilotSensors} pilot sensors × {exact(price)}</span>
                           </div>
                         );
                       })()}
@@ -666,21 +671,21 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
                           <Switch name="commercial.installClawback" label="Clawback if they don’t convert" disabled={!k.installCreditPct && !(hasSensors(d) && sensorPct)} />
                         </SettingRow>
                       )}
-                      <SettingRow label="Price per bed" hint={`List ${money(book[SKU.install]?.list)}`}>
+                      <SettingRow label="Price per bed" hint={`List ${exact(book[SKU.install]?.list)}`}>
                         <Price name="commercial.installRate" label="Implementation price per bed" list={book[SKU.install]?.list ?? null} />
                       </SettingRow>
                       {pilot && n.pilotBeds > 0 && (
                         <div className="flex flex-wrap gap-x-5 gap-y-1 rounded-[10px] border border-[#ECE8DF] bg-white px-3 py-2 text-[12px] text-[#6B7380]">
-                          <span>List value <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate)}</b></span>
+                          <span>List value <b className="tabular-nums text-teton-ink">{money(n.pilotBeds * k.installRate)}</b></span>
                           {instPh.after != null ? (
                             <SplitStrip units={n.pilotBeds} price={k.installRate} p={{ pilot: instPh.pilot, after: instPh.after }} />
                           ) : (
                             <>
-                              <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{usd(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
-                              <span>They pay <b className="tabular-nums text-teton-ink">{usd(n.pilotBeds * k.installRate * (1 - k.installCreditPct))}</b></span>
+                              <span>Credit <b className="tabular-nums text-[#2F8F5B]">−{money(n.pilotBeds * k.installRate * k.installCreditPct)}</b></span>
+                              <span>They pay <b className="tabular-nums text-teton-ink">{money(n.pilotBeds * k.installRate * (1 - k.installCreditPct))}</b></span>
                             </>
                           )}
-                          <span className="sm:ml-auto">{n.pilotBeds} pilot beds × {money(k.installRate)}</span>
+                          <span className="sm:ml-auto">{n.pilotBeds} pilot beds × {exact(k.installRate)}</span>
                         </div>
                       )}
                     </div>
@@ -721,7 +726,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
               </SettingRow>
               {/* Both ways to buy: an equipment purchase's pilot is billed at this rate too (the proposal's pilot section). */}
               {pilot && !lines.some((l) => l.key === 'sub') && (
-                <SettingRow label="Pilot rate per bed / month" hint={`Standard $${POLICY.standardPilotRate}${!ps.includes('subscription') ? ' · billed during the pilot, before the purchase' : ''}`} note={Number(k.pilotRate) === 0 ? <Tag tone="amber">Free pilot</Tag> : null}>
+                <SettingRow label="Pilot rate per bed / month" hint={`Standard ${money(POLICY.standardPilotRate)}${!ps.includes('subscription') ? ' · billed during the pilot, before the purchase' : ''}`} note={Number(k.pilotRate) === 0 ? <Tag tone="amber">Free pilot</Tag> : null}>
                   <Price name="commercial.pilotRate" label="Pilot rate per bed / month" suffix="/bed" />
                 </SettingRow>
               )}
@@ -814,7 +819,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           <Price name={name} label={label} suffix={suffix} nullable={opts.nullable} placeholder={opts.placeholder} pill={false} />
         </div>
       ) : (
-        text(`${money(value)}${suffix ? ` ${suffix}` : ''}`, opts.sub ?? `${pilotMonths} mo · set in the price book`)
+        text(`${exact(value)}${suffix ? ` ${suffix}` : ''}`, opts.sub ?? `${pilotMonths} mo · set in the price book`)
       );
     const months = `${pilotMonths} mo`;
     switch (l.key) {
@@ -829,18 +834,18 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
         return rate('commercial.ecallPilotRate', 'E-Call pilot rate', l.suffix, pinfo(l.sku).editable, k.ecallPilotRate, { sub: k.ecallPilotRate ? months : `${months} · free` });
       case 'bundle': {
         const disc = Math.max(0, Number(k.bundleDiscount?.[l.bundle === 'inovonics' ? 'inovonics' : 'ble']) || 0);
-        return text(money(k.pilotRate + k.ecallPilotRate - Math.min(disc, Math.max(0, k.ecallPilotRate))), 'subscription + E-Call pilot rates');
+        return text(exact(k.pilotRate + k.ecallPilotRate - Math.min(disc, Math.max(0, k.ecallPilotRate))), 'subscription + E-Call pilot rates');
       }
       case 'impl':
         if (!l.field) return text('—');
-        return credit(instPh, () => setImplOpen((o) => !o), instPh.pilot > 0 ? `${money((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - instPh.pilot))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable);
+        return credit(instPh, () => setImplOpen((o) => !o), instPh.pilot > 0 ? `${exact((l.field === 'commercial.installRate' ? k.installRate : Number(k.ecallInstallRate) || 0) * (1 - instPh.pilot))} on pilot sites` : 'Full price on pilot sites', pinfo(SKU.install).editable);
       case 'sensor':
-        return credit(senPh, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), senPh.pilot > 0 ? `${money(k.sensorPrice * (1 - senPh.pilot))} on pilot sites` : '', pinfo(SKU.sensor).editable);
+        return credit(senPh, () => setSensorOpen((o) => ({ ...o, [l.key]: !o[l.key] })), senPh.pilot > 0 ? `${exact(k.sensorPrice * (1 - senPh.pilot))} on pilot sites` : '', pinfo(SKU.sensor).editable);
       case 'sensorCx':
-        return text(`${money(convSensor)} credit`, 'per sensor on pilot sites');
+        return text(`${exact(convSensor)} credit`, 'per sensor on pilot sites');
       case 'capex':
       case 'capexEc':
-        return text(`${money(convBase)} credit`, 'conversion credit');
+        return text(`${exact(convBase)} credit`, 'conversion credit');
       case 'ca2':
         return text('Free', 'billing starts after the pilot');
       case 'ca1':
@@ -872,7 +877,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           )}
         />
       ) : (
-        text(`${Math.round(pct * 100)}% credit`, `${money(dealPrice * (1 - pct))} on pilot sites`)
+        text(`${Math.round(pct * 100)}% credit`, `${exact(dealPrice * (1 - pct))} on pilot sites`)
       );
     }
     return <span className="text-[12px] text-[#C9CDD3]">—</span>;
@@ -929,14 +934,15 @@ function AskPanel({ d, onCancel, onClearSensors }: { d: QuoteDraft; onCancel: ()
 
 /** The list price; amber (with the difference on hover) when the deal price is different. */
 function ListCell({ l }: { l: Line }) {
+  const exact = exactOf(useMoney());
   const { control } = useFormContext<QuoteDraft>();
   const v = useWatch({ control, name: (l.field ?? 'customerName') as FieldName }) as unknown;
   if (l.list == null) return <span className="max-md:hidden" />;
   const n = Number(v);
   const off = !!l.field && v != null && Number.isFinite(n) && Math.abs(n - l.list) > 1e-9;
   return (
-    <span className={`max-md:hidden text-right tabular-nums ${off ? 'text-[#9A6512] font-semibold' : 'text-[#8A919C]'}`} title={off ? `List ${money(l.list)} · deal ${n < l.list ? '−' : '+'}${money(Math.abs(n - l.list))}` : 'List price'}>
-      {money(l.list)}
+    <span className={`max-md:hidden text-right tabular-nums ${off ? 'text-[#9A6512] font-semibold' : 'text-[#8A919C]'}`} title={off ? `List ${exact(l.list)} · deal ${n < l.list ? '−' : '+'}${exact(Math.abs(n - l.list))}` : 'List price'}>
+      {exact(l.list)}
     </span>
   );
 }
@@ -984,6 +990,7 @@ function SettingRow({ label, hint, note, children }: { label: string; hint?: str
 }
 
 function EcallSettings({ book, opex }: { book: PriceBook; opex: boolean }) {
+  const money = useMoney();
   const { control } = useFormContext<QuoteDraft>();
   const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
   const products = useWatch({ control, name: 'products' }) as DealProduct[] | undefined;
@@ -1018,7 +1025,7 @@ function EcallSettings({ book, opex }: { book: PriceBook; opex: boolean }) {
         <Switch name="commercial.ecallCompare" label="Compare Bluetooth and Inovonics" />
       </SettingRow>
       {k.ecallCompare && (
-        <SettingRow label={`${other === 'ble' ? 'Bluetooth' : 'Inovonics'} per ${unit} / month`} hint={`For the comparison · list $${listOf(other)}`}>
+        <SettingRow label={`${other === 'ble' ? 'Bluetooth' : 'Inovonics'} per ${unit} / month`} hint={`For the comparison · list ${money(listOf(other))}`}>
           <Price name="commercial.ecallCompareRate" label="Comparison rate" nullable placeholder={String(listOf(other))} suffix={`/${unit === 'room' ? 'room' : 'dev'}`} />
         </SettingRow>
       )}
@@ -1027,6 +1034,7 @@ function EcallSettings({ book, opex }: { book: PriceBook; opex: boolean }) {
 }
 
 function CapexSettings({ book }: { book: PriceBook }) {
+  const money = useMoney();
   const { control, setValue } = useFormContext<QuoteDraft>();
   const k = useWatch({ control, name: 'commercial' }) as QuoteDraft['commercial'];
   const existing = k.capex?.ecallExisting === true;
@@ -1039,8 +1047,8 @@ function CapexSettings({ book }: { book: PriceBook }) {
           <SegGroup label="Inovonics system" className="inline-flex max-w-full rounded-lg bg-teton-off-white p-0.5">
             {(
               [
-                [false, `New system · $${install}/bed`],
-                [true, `Existing (takeover) · $${takeover}/room`],
+                [false, `New system · ${money(install)}/bed`],
+                [true, `Existing (takeover) · ${money(takeover)}/room`],
               ] as const
             ).map(([v, text]) => (
               <button
@@ -1066,13 +1074,14 @@ function CapexSettings({ book }: { book: PriceBook }) {
 
 /** With a separate after-pilot credit: what pilot units are charged for the pilot and again when it converts. */
 function SplitStrip({ units, price, p }: { units: number; price: number; p: { pilot: number; after: number } }) {
+  const money = useMoney();
   const pilotCharge = units * price * (1 - p.pilot);
   const atConversion = units * price * (1 - p.after);
   return (
     <>
-      <span>Pilot charge ({Math.round(p.pilot * 100)}% credit) <b className="tabular-nums text-teton-ink">{usd(pilotCharge)}</b></span>
-      <span>At conversion ({Math.round(p.after * 100)}% credit) <b className="tabular-nums text-teton-ink">{usd(atConversion)}</b></span>
-      <span>Total billed <b className="tabular-nums text-teton-ink">{usd(pilotCharge + atConversion)}</b></span>
+      <span>Pilot charge ({Math.round(p.pilot * 100)}% credit) <b className="tabular-nums text-teton-ink">{money(pilotCharge)}</b></span>
+      <span>At conversion ({Math.round(p.after * 100)}% credit) <b className="tabular-nums text-teton-ink">{money(atConversion)}</b></span>
+      <span>Total billed <b className="tabular-nums text-teton-ink">{money(pilotCharge + atConversion)}</b></span>
     </>
   );
 }

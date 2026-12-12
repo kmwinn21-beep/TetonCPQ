@@ -13,9 +13,11 @@ import { priceBook } from '@/lib/pricing/catalog';
 import type { Product } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { BASIS_LABEL, dateOf, useDealMargins, type MarginCostBook } from './DealMarginView';
-import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, WhatMoved, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
+import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, WhatMoved, costParts, inputLine, mo, pct, readingOf } from './MarginParts';
+import { useMarginMoney } from './MarginParts';
 
 export function MarginReport({ draft, products, cost, basis, versionNo, by, whatIf = NO_WHAT_IF }: { draft: QuoteDraft; products: Product[]; cost: MarginCostBook; basis: MarginBasis; versionNo: number | null; by: string; /** From Sensitivity: printed as a third page. */ whatIf?: WhatIf }) {
+  const { money, whole } = useMarginMoney();
   const book = useMemo(() => priceBook(products), [products]);
   const r = useDealMargins(draft, book, cost.inputs, basis);
   const kv = useMemo(() => costValues(cost.inputs), [cost.inputs]);
@@ -32,7 +34,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
   const name = draft.customerName || 'Deal';
   const k = cost.inputs;
   const parts = costParts(t);
-  const reading = readingOf(m, k);
+  const reading = readingOf(m, k, { money, whole });
   const assumed = COST_KEYS.filter((x) => k[x].source === 'assumption');
   const pcts = m.communities.map((c) => c.marginPct);
   const recoupMax = Math.max(1, ...m.communities.map((c) => c.recoup ?? 0), t.recoup ?? 0);
@@ -120,7 +122,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
           <div className={box}>
             <h2 className={h2}>What it costs to deliver</h2>
             <p className={ps}>
-              Upfront {money(t.upfront)} · {usd(t.upfrontPerBed)} per bed
+              Upfront {money(t.upfront)} · {whole(t.upfrontPerBed)} per bed
             </p>
             <CostStack t={t} />
             <div className="mt-1 text-[10px] [&_div]:my-1 [&_div]:text-[10px]">
@@ -211,16 +213,16 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
                   <td className={cell}>{c.apts.toLocaleString()}</td>
                   <td className={cell}>{c.beds.toLocaleString()}</td>
                   <td className={cell}>{c.sensors.toLocaleString()}</td>
-                  <td className={cell}>{usd(c.upfront)}</td>
-                  <td className={cell}>{usd(c.upfrontPerBed)}</td>
-                  <td className={cell}>{usd(c.netUpfront)}</td>
-                  <td className={cell}>{usd(c.contribution)}</td>
+                  <td className={cell}>{whole(c.upfront)}</td>
+                  <td className={cell}>{whole(c.upfrontPerBed)}</td>
+                  <td className={cell}>{whole(c.netUpfront)}</td>
+                  <td className={cell}>{whole(c.contribution)}</td>
                   <td className={`${cell} !text-left whitespace-nowrap`}>
                     <span className="mr-1.5 inline-block h-2 rounded-r-full align-middle" style={{ width: `${((c.recoup ?? recoupMax) / recoupMax) * 60}px`, background: tot ? C.ink : C.s1 }} />
                     {mo(c.recoup)}
                   </td>
                   <td className={cell}>{pct(c.marginPct)}</td>
-                  {t.exit && <td className={`${cell} text-[#B4232C]`}>{c.exit ? usd(c.exit.net) : '—'}</td>}
+                  {t.exit && <td className={`${cell} text-[#B4232C]`}>{c.exit ? whole(c.exit.net) : '—'}</td>}
                 </tr>
               );
             })}
@@ -349,7 +351,7 @@ export function MarginReport({ draft, products, cost, basis, versionNo, by, what
                           <td className={c}>{pair(money(a.netUpfront), money(b?.netUpfront ?? 0))}</td>
                           <td className={c}>{pair(mo(a.recoup), mo(b?.recoup ?? null))}</td>
                           <td className={c}>{pair(pct(a.marginPct), pct(b?.marginPct ?? 0))}</td>
-                          {n > 16 && t.exit && <td className={`${c} text-[#B4232C]`}>{a.exit ? pair(usd(a.exit.net), usd(b?.exit?.net ?? 0)) : '—'}</td>}
+                          {n > 16 && t.exit && <td className={`${c} text-[#B4232C]`}>{a.exit ? pair(whole(a.exit.net), whole(b?.exit?.net ?? 0)) : '—'}</td>}
                         </tr>
                       );
                     })}

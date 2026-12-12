@@ -12,6 +12,7 @@ import { headerFigures } from '@/lib/quote/headerFigures';
 import { optionFigures, optionName, scenarioDraft, shownOptions, type Scenario } from '@/lib/quote/scenarios';
 import { FIELDS, getPath, type FieldKind } from './whatIf';
 import { onePagerCounts, purchaseTable, subscriptionTable } from './onePager';
+import { USD, type Money } from '@/lib/money';
 
 export type VarFmt = 'usd' | 'usd2' | 'count' | 'pct' | 'months' | 'mult' | 'num';
 
@@ -29,17 +30,13 @@ const slug = (s: string) => s.replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g,
 const KIND: Partial<Record<FieldKind, VarFmt>> = { usd: 'usd', usd2: 'usd2', pct: 'pct', num: 'num', months: 'months', weeks: 'num', mult: 'mult' };
 
 /** A value in a format: $1,250 · $1.3K (compact) · $1,250.00 (cents) · 36 · 50% · 3 months · 1.3×. */
-export function formatVar(value: number, fmt: VarFmt, variant: '' | 'k' | 'c' = ''): string {
+export function formatVar(value: number, fmt: VarFmt, variant: '' | 'k' | 'c' = '', m: Money = USD): string {
   if (!Number.isFinite(value)) return '—';
-  const money = (n: number, cents: boolean) => {
-    const neg = n < 0;
-    const s = Math.abs(n).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
-    return `${neg ? '−' : ''}$${s}`;
-  };
+  const money = (n: number, cents: boolean) => m(n, { cents });
   const compact = (n: number) => {
     const a = Math.abs(n);
-    const s = a >= 1e6 ? `${(a / 1e6).toFixed(a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${(a / 1e3).toFixed(a >= 1e4 ? 0 : 1)}K` : String(Math.round(a));
-    return `${n < 0 ? '−' : ''}$${s.replace(/\.0([KM])$/, '$1')}`;
+    const s = a >= 1e6 ? `${m.num(a / 1e6, 0, a >= 1e7 ? 0 : 1)}M` : a >= 1e3 ? `${m.num(a / 1e3, 0, a >= 1e4 ? 0 : 1)}K` : m.num(Math.round(a));
+    return m.wrap(s, n < 0);
   };
   switch (fmt) {
     case 'usd':
@@ -177,13 +174,13 @@ export const isSomeDealsVar = (key: string) => /^v_(pilot_|sub_|cap_|ecall_|comm
 export const DEAL_ONLY_GROUPS: readonly string[] = ['Options'];
 
 /** The token values for text: each variable as standard, compact and with cents. */
-export function variableValues(vars: ProposalVar[]): Record<string, string> {
+export function variableValues(vars: ProposalVar[], money: Money = USD): Record<string, string> {
   const out: Record<string, string> = {};
   for (const v of vars) {
-    out[v.key] = formatVar(v.value, v.fmt);
+    out[v.key] = formatVar(v.value, v.fmt, '', money);
     if (v.fmt === 'usd' || v.fmt === 'usd2') {
-      out[`${v.key}__k`] = formatVar(v.value, v.fmt, 'k');
-      out[`${v.key}__c`] = formatVar(v.value, v.fmt, 'c');
+      out[`${v.key}__k`] = formatVar(v.value, v.fmt, 'k', money);
+      out[`${v.key}__c`] = formatVar(v.value, v.fmt, 'c', money);
     }
   }
   return out;

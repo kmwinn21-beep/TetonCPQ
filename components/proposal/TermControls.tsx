@@ -12,10 +12,12 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { TemplateInput } from '@/components/form/TemplateInput';
 import { useWhatIf } from './WhatIf';
 import { canAutoFocus } from '@/lib/client/focus';
+import { useMoney } from '@/components/money';
 
 export function TermsList({ draft, kind = 'terms' }: { draft: QuoteDraft; kind?: ListKind }) {
+  const money = useMoney();
   const w = useWhatIf();
-  const terms = resolveTerms(draft, kind);
+  const terms = resolveTerms(draft, kind, money);
   const editable = !!w?.enabled;
   const shown = editable ? terms : terms.filter((t) => renderText(t.template, t.vars).trim());
   return (

@@ -13,6 +13,7 @@ import { calcPage, changeCount, prodChanges, times } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { RoiCalcPage } from './RoiCalcPage';
 import { CalcCommsPicker, type CalcComm, type CalcProducts } from './CalcComms';
+import { useMoney } from '@/components/money';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
@@ -140,6 +141,7 @@ export function CalcSettingsBox({ r, info, edit, versionNo, onCalc }: { r: Resou
 
 /** Settings: who's used it. `linkPeople` is everyone on the link (some may not have opened it). */
 export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null; linkPeople: Array<{ email: string; name: string | null; emailedAt: string | null }>; onSee: (email: string) => void }) {
+  const money = useMoney();
   const u = info?.usage;
   const [open, setOpen] = useState<string | null>(null);
   const rows = useMemo(() => {
@@ -208,7 +210,7 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
                       ))}
                       {keys.map((k) => (
                         <span key={k} className="text-[11.5px] bg-[#F7F5F0] rounded-[7px] px-2 py-0.5">
-                          {CALC_INPUTS[k].label} <s className="text-[#A3A9B2]">{fmtValue(k, base.baseValues[k])}</s> → <b>{fmtValue(k, p.overrides[k]!)}</b>
+                          {CALC_INPUTS[k].label} <s className="text-[#A3A9B2]">{fmtValue(k, base.baseValues[k], money)}</s> → <b>{fmtValue(k, p.overrides[k]!, money)}</b>
                         </span>
                       ))}
                     </div>

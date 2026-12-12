@@ -22,14 +22,20 @@ import type { StageData } from './DealStages';
 import { DEAL_TAB_PICKED } from './DealNavigator';
 import { CopyEmailButton, MailButton, STAKEHOLDER_EDIT, TypePills, useStakeholderTypes } from './Stakeholders';
 import { fullName, missingOf, needsLabel, sortStakeholders } from '@/lib/stakeholders';
+import { useMoney, type Money } from '@/components/money';
 
 /** Sent when the deal details are saved (the Deal panel), and to ask the panel to start editing. */
 export const DEAL_DETAILS_SAVED = 'teton:deal-details';
 export const DEAL_DETAILS_EDIT = 'teton:deal-details-edit';
 
-const usd0 = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
-const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
-const short = (n: number) => (Math.abs(n) >= 1e6 ? `$${(n / 1e6).toFixed(2)}M` : Math.abs(n) >= 1e4 ? `$${Math.round(n / 1e3)}K` : usd0(n));
+/** The card's money formats in the deal's money: whole, with cents when it has them, short ($1.25M / $45K). */
+const cardMoney = (m: Money) => {
+  const usd0 = (n: number) => m(n);
+  const usdc = (n: number) => m(n, { cents: 'auto' });
+  const short = (n: number) => (Math.abs(n) >= 1e4 ? m(n, { compact: true }) : usd0(n));
+  const unitPrice = (u: number[]) => (u.length ? (u.length > 1 ? `${usdc(u[0])}–${usdc(u[u.length - 1])}` : usdc(u[0])) : '—');
+  return { usd0, usdc, short, unitPrice };
+};
 const initials = (s: string) => s.trim().split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase() || '—';
 
 type CardId = 'details' | 'products' | 'scope';
@@ -275,7 +281,6 @@ function DealDetailsCard({ quoteId, name }: { quoteId: number; name: string }) {
 }
 
 const BILLING: Record<ProductRow['billing'], [string, string]> = { monthly: ['Monthly', 'bg-[#E9F0FC] text-[#2F78C8]'], one_time: ['One-time', 'bg-[#F1EEE8] text-[#4E5562]'], renewal: ['Renewal', 'bg-[#EFEAFC] text-[#6E5BD0]'] };
-const unitPrice = (u: number[]) => (u.length ? (u.length > 1 ? `${usdc(u[0])}–${usdc(u[u.length - 1])}` : usdc(u[0])) : '—');
 
 function Tile({ label, value, unit, sub, tone }: { label: string; value: React.ReactNode; unit?: string; sub: React.ReactNode; tone?: 'opex' | 'capex' }) {
   const t = tone === 'opex' ? 'border-[1.5px] border-[#C9DEF7] bg-[#EEF6FF] [&_b]:text-[#24589A]' : tone === 'capex' ? 'border-[1.5px] border-[#DCD1F7] bg-[#F3EEFD] [&_b]:text-[#5B48B8]' : 'border border-[#F1EEE7] bg-[#FBFAF7]';
@@ -292,6 +297,7 @@ function Tile({ label, value, unit, sub, tone }: { label: string; value: React.R
 }
 
 function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: PriceBook; onPricing: () => void }) {
+  const { usd0, usdc, short, unitPrice } = cardMoney(useMoney());
   const f = useMemo(() => {
     try {
       return headerFigures(draft, book);

@@ -10,10 +10,11 @@ import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrai
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
 import type { QuoteDraft } from './draft';
 import { toModelInputs } from './toModelInputs';
+import { USD, type Money } from '@/lib/money';
 
 export type StoredOutputs = Omit<ModelResult, 'traces'> & { capex?: Omit<CapexResult, 'trace'> };
 
-export function computeOutputs(draft: QuoteDraft, book: PriceBook): { outputs: StoredOutputs; guardrails: GuardrailResult; lines: PriceLine[] } {
+export function computeOutputs(draft: QuoteDraft, book: PriceBook, money: Money = USD): { outputs: StoredOutputs; guardrails: GuardrailResult; lines: PriceLine[] } {
   const inputs = toModelInputs(draft);
   const { traces: _traces, ...model } = runModel(inputs);
   const { trace: _capexTrace, ...capex } = computeCapex(draft);
@@ -21,8 +22,8 @@ export function computeOutputs(draft: QuoteDraft, book: PriceBook): { outputs: S
   const guardrails = evaluateGuardrails(draft, book[SKU.platform]?.list ?? 99, {
     ble: book[SKU.ecallBle]?.list ?? 10,
     inovonics: book[SKU.ecallInovonics]?.list ?? 15,
-  });
-  return { outputs, guardrails, lines: buildPriceLines(draft, inputs, book) };
+  }, money);
+  return { outputs, guardrails, lines: buildPriceLines(draft, inputs, book, undefined, money) };
 }
 
 /**

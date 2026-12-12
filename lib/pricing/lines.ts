@@ -13,6 +13,7 @@ import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
 import { POLICY, SKU, type PriceBook } from './catalog';
 import { isRemoved, pricedDraft, removedRoles } from './lineup';
 import { itemPilotCredit, itemPilotPrice, itemPrice, itemQty, itemsOn } from './items';
+import { USD, type Money } from '@/lib/money';
 
 export interface PriceLine {
   communityPosition: number;
@@ -43,11 +44,10 @@ export const pilotPhaseLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !==
 /** Lines for after the pilot: without the pilot units' pilot charge (their charge at conversion stands instead). */
 export const postPilotLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !== 'pilot');
 
-const money = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-
 export const lineTotal = (l: PriceLine) => l.qty * l.unitNet * (l.billing === 'monthly' ? (l.termMonths ?? 0) : 1);
 
-export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths: number = POLICY.serviceTermMonths): PriceLine[] {
+export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths: number = POLICY.serviceTermMonths, fmt: Money = USD): PriceLine[] {
+  const money = (n: number) => fmt(n, { cents: 'upto' });
   // Priced with the deal's line-up: items it takes away are free, and their lines are left out (not part of the offer).
   draft = pricedDraft(draft);
   const removed = removedRoles(draft.lineup);

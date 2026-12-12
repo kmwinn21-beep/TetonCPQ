@@ -10,7 +10,7 @@
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
 import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
-import { hasMarkets, newDealMarket } from './markets';
+import { hasMarkets, newDealMarket, quoteMoney } from './markets';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -107,6 +107,7 @@ import { assertKnownLineup, getLineup } from './lineup';
 import { namesFromBook } from '@/lib/proposal/names';
 import type { Lineup } from '@/lib/pricing/lineup';
 import { pilotBySku } from './pilot';
+import { moneyOf } from '@/lib/money';
 
 const json = (v: unknown) => JSON.stringify(v);
 
@@ -392,6 +393,7 @@ export async function writeVersionRows(tx: Pick<Client, 'execute'>, versionId: n
 export async function saveVersion(db: Client, quoteId: number, changeNote: string | null, userId: number | null = null): Promise<{ versionId: number; versionNo: number }> {
   const { book } = await loadPriceBook(db);
   const { softwareBilling, families } = await getPriceBookSettings(db);
+  const money = moneyOf(await quoteMoney(db, quoteId));
   const tx = await db.transaction('write');
   try {
     const d = await tx.execute({ sql: "SELECT id, version_no, inputs_json FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] });
@@ -402,11 +404,11 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
     // The version keeps the proposal names as they are now (price book display and card names, product families):
     // a saved or sent proposal never changes when the price book does; the next version picks changes up.
     const draft = { ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) };
-    const { outputs, guardrails, lines } = computeOutputs(draft, book);
+    const { outputs, guardrails, lines } = computeOutputs(draft, book, money);
     // What changed from the version this draft was based on.
     const baseId = await activeVersionId(tx, quoteId);
     const base = baseId ? await tx.execute({ sql: 'SELECT inputs_json FROM quote_versions WHERE id = ?', args: [baseId] }) : null;
-    const changes = base?.rows.length ? changeLines(diffDrafts(normalizeDraft(JSON.parse(String(base.rows[0].inputs_json))), draft)) : [];
+    const changes = base?.rows.length ? changeLines(diffDrafts(normalizeDraft(JSON.parse(String(base.rows[0].inputs_json))), draft, money)) : [];
 
     await tx.execute({
       sql: `UPDATE quote_versions SET status = 'saved', inputs_json = ?, engine_version = ?, outputs_json = ?, guardrail_json = ?, inputs_hash = ?,

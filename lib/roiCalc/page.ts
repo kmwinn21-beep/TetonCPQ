@@ -107,7 +107,6 @@ export function calcPage(draft: QuoteDraft, outputs: StoredOutputs, o: Overrides
   return { cost, baseCost, prodChanges: pc, scope, products, caseName: CASE_NAME[outputs.roiCase], base, mine, changed, baseValues: bv, stress: calcStress(mine, cost), baseStress: calcStress(base, baseCost), cols };
 }
 
-export const money = (n: number) => `${n < 0 ? '−' : ''}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
 export const times = (n: number) => `${n.toFixed(1)}×`;
 /** A signed whole percent (−37.5% shows as −38%, not −37%). */
 export const signedPct = (d: number) => `${d < 0 ? '−' : '+'}${Math.round(Math.abs(d) * 100)}%`;

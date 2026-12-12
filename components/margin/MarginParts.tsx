@@ -5,21 +5,20 @@
  * the charts (cash curve, cost stack, pilot-exit waterfall, sensitivity tornado, bar rows) and the "Reading it" notes.
  */
 import { useId, useState } from 'react';
+import { useMoney, type Money } from '@/components/money';
 import { COST_DEF, COST_KEYS, formatCost, type CostInputs, type CostKey } from '@/lib/margin/costBook';
 import type { CommunityMargin, DealMargin } from '@/lib/margin/dealMargin';
 
 export const C = { good: '#2aac6b', crit: '#dc4c4d', ink: '#15181d', s1: '#3F8CEA', s2: '#7FB2F0', s3: '#2F9E62', s4: '#F2A93B', s5: '#8E7CE0', s6: '#A9B1BC' };
 
-const sign = (n: number) => (n < 0 ? '−' : '');
-/** $1.23M / $521.7K / $950. */
-export const money = (n: number) => {
-  const a = Math.abs(n);
-  if (a >= 1e6) return `${sign(n)}$${(a / 1e6).toFixed(2)}M`;
-  if (a >= 1e4) return `${sign(n)}$${(a / 1e3).toFixed(0)}K`;
-  if (a >= 1e3) return `${sign(n)}$${(a / 1e3).toFixed(1)}K`;
-  return `${sign(n)}$${Math.round(a)}`;
-};
-export const usd = (n: number) => `${sign(n)}$${Math.round(Math.abs(n)).toLocaleString('en-US')}`;
+/** The margin's two money formats, in the deal's currency: money() is short ($1.23M / $521.7K / $950), whole() is $1,234. */
+export function marginMoney(m: Money) {
+  return {
+    money: (n: number) => m.short(n, 2, Math.abs(n) >= 1e4 ? 0 : 1),
+    whole: (n: number) => m(n),
+  };
+}
+export const useMarginMoney = () => marginMoney(useMoney());
 export const pct = (f: number) => `${Math.round(f * 1000) / 10}%`;
 export const mo = (n: number | null, unit = ' mo') => (n == null ? 'Never' : n <= 0 ? (unit ? 'At signing' : '0') : `${(Math.round(n * 10) / 10).toFixed(1)}${unit}`);
 
@@ -39,6 +38,7 @@ export function costParts(t: CommunityMargin): Array<{ label: string; value: num
 
 /** A labelled horizontal bar (value against a max). */
 export function BarRow({ label, value, max, color, text, bold }: { label: React.ReactNode; value: number; max: number; color: string; text?: React.ReactNode; bold?: boolean }) {
+  const { money, whole } = useMarginMoney();
   return (
     <div className="my-1.5 grid grid-cols-[minmax(84px,auto)_minmax(0,1fr)_minmax(72px,auto)] items-center gap-2.5 text-[12.5px]">
       <span className={bold ? 'font-bold' : ''}>{label}</span>
@@ -58,6 +58,7 @@ const niceStep = (span: number, n = 4) => {
 
 /** Cumulative cash by month after signing: red below zero, green above, the lowest point and break-even marked. */
 export function CashChart({ m, interactive = true, height = 240, ghost }: { m: DealMargin; interactive?: boolean; height?: number; /** The deal as it stands, drawn dashed under a what-if. */ ghost?: DealMargin | null }) {
+  const { money, whole } = useMarginMoney();
   const [hover, setHover] = useState<number | null>(null);
   const rows = m.cash;
   const W = 640;
@@ -163,9 +164,9 @@ export function CashChart({ m, interactive = true, height = 240, ghost }: { m: D
       {h && (
         <div className="pointer-events-none absolute top-2 z-10 whitespace-nowrap rounded-lg bg-[#15181d] px-2.5 py-1.5 text-[11.5px] text-white shadow" style={{ left: `min(calc(${(x(h.month) / W) * 100}% + 10px), calc(100% - 190px))` }}>
           <b className="block text-[12px]">Month {h.month}</b>
-          Cash out {usd(h.out)} · in {usd(h.in)}
+          Cash out {whole(h.out)} · in {whole(h.in)}
           <br />
-          Running total {usd(h.cum)}
+          Running total {whole(h.cum)}
         </div>
       )}
     </div>
@@ -174,12 +175,13 @@ export function CashChart({ m, interactive = true, height = 240, ghost }: { m: D
 
 /** One stacked bar that adds up to the upfront cost. */
 export function CostStack({ t }: { t: CommunityMargin }) {
+  const { money, whole } = useMarginMoney();
   const parts = costParts(t);
   const total = parts.reduce((s, p) => s + p.value, 0) || 1;
   return (
     <div className="flex h-5 gap-[2px] overflow-hidden rounded-md">
       {parts.map((p) => (
-        <span key={p.label} title={`${p.label}: ${usd(p.value)} (${pct(p.value / total)})`} style={{ flex: p.value, background: p.color }} />
+        <span key={p.label} title={`${p.label}: ${whole(p.value)} (${pct(p.value / total)})`} style={{ flex: p.value, background: p.color }} />
       ))}
     </div>
   );
@@ -187,6 +189,7 @@ export function CostStack({ t }: { t: CommunityMargin }) {
 
 /** Sunk cost and removal down, fees kept and reusable hardware back up, to the net result. */
 export function ExitWaterfall({ exit }: { exit: NonNullable<CommunityMargin['exit']> }) {
+  const { money, whole } = useMarginMoney();
   const steps: Array<[string, number]> = [
     ['Sunk', -exit.sunk],
     ['Removal', -exit.removal],
@@ -219,7 +222,7 @@ export function ExitWaterfall({ exit }: { exit: NonNullable<CommunityMargin['exi
         return (
           <g key={n}>
             <rect x={xx} y={top} width={bw} height={hgt} rx="3" fill={v < 0 ? C.crit : C.good} opacity={v < 0 ? 1 : 0.85}>
-              <title>{`${n}: ${usd(v)}`}</title>
+              <title>{`${n}: ${whole(v)}`}</title>
             </rect>
             <text x={xx + bw / 2} y={H - 7} textAnchor="middle" fontSize="10" fill="#6B7380">
               {n}
@@ -237,7 +240,7 @@ export function ExitWaterfall({ exit }: { exit: NonNullable<CommunityMargin['exi
         return (
           <g>
             <rect x={xx} y={top} width={bw} height={hgt} rx="3" fill={C.ink}>
-              <title>{`Net result: ${usd(run)}`}</title>
+              <title>{`Net result: ${whole(run)}`}</title>
             </rect>
             <text x={xx + bw / 2} y={H - 7} textAnchor="middle" fontSize="10" fill="#6B7380">
               Net
@@ -303,7 +306,7 @@ export interface Reading {
 }
 
 /** Three short notes on what matters most for this deal. */
-export function readingOf(m: DealMargin, inputs: CostInputs): Reading[] {
+export function readingOf(m: DealMargin, inputs: CostInputs, { money }: ReturnType<typeof marginMoney>): Reading[] {
   const t = m.total;
   const out: Reading[] = [];
   const base = t.recoup;
@@ -342,12 +345,12 @@ export function readingOf(m: DealMargin, inputs: CostInputs): Reading[] {
 export const inputLine = (inputs: CostInputs, k: CostKey) => `${formatCost(k, inputs[k].value)} ${COST_DEF[k].kind === 'months' ? '' : COST_DEF[k].unit.replace(/^per /, '/ ')}`.trim();
 
 /** The core figures a what-if is compared on: [label, value, format, a higher value is better for Teton]. */
-function coreMetrics(m: DealMargin): Array<{ label: string; v: number | null; f: (n: number) => string; up: boolean }> {
+function coreMetrics(m: DealMargin, { money, whole }: ReturnType<typeof marginMoney>): Array<{ label: string; v: number | null; f: (n: number) => string; up: boolean }> {
   const t = m.total;
   return [
     { label: `Margin over ${m.hasPilot ? 'the pilot and term' : 'the term'}`, v: t.margin, f: money, up: true },
     { label: 'Time to recoup', v: t.recoup, f: (n) => mo(n), up: false },
-    { label: 'Contribution per month', v: t.contribution, f: usd, up: true },
+    { label: 'Contribution per month', v: t.contribution, f: whole, up: true },
     { label: 'Cost to deliver', v: t.upfront, f: money, up: false },
     ...(t.exit ? [{ label: 'If pilot communities end', v: t.exit.net, f: money, up: true }] : []),
     { label: 'Net upfront investment', v: t.netUpfront, f: money, up: false },
@@ -361,8 +364,9 @@ function coreMetrics(m: DealMargin): Array<{ label: string; v: number | null; f:
  * own change (a longer time to recoup reads +14%, in red).
  */
 export function WhatMoved({ was, now, compact = false }: { was: DealMargin; now: DealMargin; compact?: boolean }) {
-  const a = coreMetrics(was);
-  const b = coreMetrics(now);
+  const mm = useMarginMoney();
+  const a = coreMetrics(was, mm);
+  const b = coreMetrics(now, mm);
   const rows = a
     .map((x, i) => {
       const y = b.find((z) => z.label === x.label) ?? b[i];

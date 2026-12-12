@@ -76,6 +76,13 @@ export async function dealMoney(db: Client, dealId: number): Promise<MoneyFormat
   return marketMoney(db, await dealMarket(db, dealId));
 }
 
+/** How money is written in a quote's deal. */
+export async function quoteMoney(db: Client, quoteId: number): Promise<MoneyFormat> {
+  if (!(await hasMarkets(db))) return seedMoneyFormat(DEFAULT_MARKET);
+  const rs = await db.execute({ sql: 'SELECT d.market FROM quotes q JOIN deals d ON d.id = q.deal_id WHERE q.id = ?', args: [quoteId] });
+  return marketMoney(db, rs.rows[0]?.market == null ? DEFAULT_MARKET : String(rs.rows[0].market));
+}
+
 /** Whether the database has markets yet (it always does once migrated). */
 export async function hasMarkets(db: Client): Promise<boolean> {
   const rs = await db.execute("SELECT 1 FROM pragma_table_info('deals') WHERE name = 'market'");

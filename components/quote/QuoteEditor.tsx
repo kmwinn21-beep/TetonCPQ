@@ -55,6 +55,7 @@ import { ProposalAlert, useDealProposalRequest } from './ProposalAlert';
 import { DealStages, useDealStage } from './DealStages';
 import { DealHeaderCards, StagePill } from './DealHeaderCards';
 import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
+import { useMoney } from '@/components/money';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
 
@@ -139,6 +140,7 @@ export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; acc
 }
 
 function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; tab: DealTab; setTab: (t: DealTab) => void }) {
+  const money = useMoney();
   const sections = useSections();
   // Switching tabs while scrolled down a long one: bring the new tab's top up under the pinned tabs.
   const firstTab = useRef(true);
@@ -201,13 +203,13 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
       return {
         inputs,
         result: runModel(inputs),
-        guardrails: evaluateGuardrails(deferred, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }),
+        guardrails: evaluateGuardrails(deferred, book[SKU.platform]?.list, { ble: book[SKU.ecallBle]?.list ?? 10, inovonics: book[SKU.ecallInovonics]?.list ?? 15 }, money),
         error: null,
       };
     } catch (e) {
       return { inputs: null, result: null, guardrails: null, error: e instanceof Error ? e.message : String(e) };
     }
-  }, [deferred, book]);
+  }, [deferred, book, money]);
 
   // ---- autosave ----
   const access = useAccess();

@@ -22,6 +22,7 @@
  * label (the relief the checker asks for). Bar direction is a second cue.
  */
 import { monthName } from '@/lib/format';
+import { useMoney, type Money } from '@/components/money';
 
 const GREEN = '#66C995';
 const RED = '#FC6845';
@@ -34,12 +35,12 @@ const AXIS = '#656E77';
 const LABEL = '#394147';
 const INK = '#1E1E1E';
 
-function money(v: number, sign = false): string {
+const moneyOfChart = (m: Money) => (v: number, sign = false): string => {
   const a = Math.abs(v);
-  if (a < 0.5) return '$0';
-  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
+  if (a < 0.5) return m.wrap('0');
+  const s = m.short(a, 1, 0);
   return sign ? `${v >= 0 ? '+' : '−'}${s}` : `${v < 0 ? '−' : ''}${s}`;
-}
+};
 
 function niceStep(range: number): number {
   const raw = range / 5;
@@ -68,6 +69,7 @@ export function QuarterlyWaterfall({
   /** Legend wording (e.g. editable text on the business case). */
   labels?: { gain?: React.ReactNode; cost?: React.ReactNode; gainQ?: React.ReactNode; costQ?: React.ReactNode };
 }) {
+  const money = moneyOfChart(useMoney());
   const quarters: Array<{ label: string; delta: number; from: number; to: number }> = [];
   let cum = 0;
   for (let q = 0; q * 3 < discountedNet.length; q++) {
@@ -109,7 +111,7 @@ export function QuarterlyWaterfall({
           <g key={t}>
             <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={t === 0 ? AXIS : GRID} strokeWidth={1} />
             <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize={11} fill={AXIS}>
-              {t === 0 ? '$0' : money(t)}
+              {money(t)}
             </text>
           </g>
         ))}

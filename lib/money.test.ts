@@ -53,3 +53,15 @@ describe('formatMoney', () => {
     expect(formatMarketPrice('NO', 1250)).toBe(`1${NB}250${NB}kr`);
   });
 });
+
+describe('table column sums in a market', () => {
+  it('reads and writes the market format', async () => {
+    const { columnSum, cellNumber } = await import('@/lib/proposal/elems');
+    const no = moneyOf(f('NO'));
+    expect(cellNumber(`1${NB}450,50${NB}kr`, no)).toBe(1450.5);
+    expect(cellNumber('1 450 kr / mo', no)).toBe(1450);
+    expect(columnSum([`1${NB}450${NB}kr / mo`, `550${NB}kr / mo`], no)).toBe(`2${NB}000${NB}kr / mo`);
+    expect(columnSum(['£400', '£1,250.50'], moneyOf(f('UK')))).toBe('£1,650.50');
+    expect(columnSum([`1.450${NB}€`, `50${NB}€`], moneyOf(f('DE')))).toBe(`1.500${NB}€`);
+  });
+});

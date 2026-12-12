@@ -21,6 +21,9 @@ import { calcForLink } from '@/lib/data/roiCalc';
 import { ProspectCalcView } from '@/components/share/ProspectCalcView';
 import { matrixForLink } from '@/lib/data/decisionMatrix';
 import { ProspectMatrixOnly } from '@/components/matrix/ProspectMatrixOnly';
+import { MoneyProvider } from '@/components/money';
+import { dealMoney } from '@/lib/data/markets';
+import { moneyOf } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
 
@@ -41,6 +44,9 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   if (state !== 'ok') return <ProspectClosed reason={state} ownerName={l.ownerName} ownerEmail={l.ownerEmail} expiresOn={l.expiresOn} />;
   const who = await prospectSession(l);
   if (!who) return <ProspectGate token={l.token} dealName={l.dealName} ownerName={l.ownerName} ownerEmail={l.ownerEmail} needsCode={l.verifyEmail} room={l.content === 'room'} calc={l.calcOnly} matrix={l.matrixOnly} teamOnly={!l.people.length} />;
+
+  // Every amount on the page is in the deal's market's money.
+  const money = await dealMoney(db, l.dealId);
 
   // Decision matrix only: the matrix fills the page.
   if (l.matrixOnly) {
@@ -72,6 +78,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
     if (!who.team) await recordOpen(db, l, who.email);
     const left = daysLeft(l.expiresOn);
     return (
+      <MoneyProvider format={money}>
       <ProspectCalcView
         token={l.token}
         dealName={l.dealName}
@@ -86,6 +93,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
         outputs={c.outputs}
         expiryWarning={l.expiryDays == null && left <= EXPIRY_WARNING_DAYS ? left : null}
       />
+      </MoneyProvider>
     );
   }
 
@@ -99,7 +107,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const docsOk = !!v.outputs && (roomOnly || canSeeProposal);
   const needLines = !roomOnly || docsOk;
   let lines = needLines ? await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community')) : [];
-  if (!lines.length && needLines) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
+  if (!lines.length && needLines) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book, undefined, moneyOf(money));
   // The prospect's pages only: the rep's hidden pages and documents stay on the server.
   const stored = await getProposalCustomization(db, v.id);
   const custom = { ...stored, layout: prospectLayout(stored.layout) };
@@ -120,6 +128,7 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const calcNow = hideProposal && l.calcShared ? await calcForLink(db, l, who) : null;
   const calcFigures = calcNow ? { draft: calcNow.draft, outputs: calcNow.outputs } : null;
   return (
+    <MoneyProvider format={money}>
     <StakeholderVarsProvider value={stakeVars}>
     <ScopeStampProvider value={scopeStamp}>
     <ScopeDataProvider data={scopeData} quoteId={v.quoteId} token={l.token}>
@@ -151,5 +160,6 @@ export default async function SharedProposalPage({ params }: { params: { token: 
     </ScopeDataProvider>
     </ScopeStampProvider>
     </StakeholderVarsProvider>
+    </MoneyProvider>
   );
 }

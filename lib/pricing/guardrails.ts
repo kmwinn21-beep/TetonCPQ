@@ -8,6 +8,7 @@
  */
 import { POLICY } from './catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
+import { USD, type Money } from '@/lib/money';
 
 export type Severity = 'info' | 'warning' | 'approval';
 export type ApproverRole = 'deal_desk' | 'vp_sales_or_ceo';
@@ -74,9 +75,8 @@ export interface GuardrailResult {
   requiredApprover: ApproverRole | null;
 }
 
-const money = (n: number) => `$${n.toFixed(2).replace(/\.00$/, '')}`;
-
-export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall = { ble: 10, inovonics: 15 }): GuardrailResult {
+export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall = { ble: 10, inovonics: 15 }, fmt: Money = USD): GuardrailResult {
+  const money = (n: number) => fmt(n, { cents: 'auto' });
   const k = d.commercial;
   const findings: Finding[] = [];
   const hasPilot = d.schedule.withPilot && d.communities.some((c) => c.pilot);
@@ -155,5 +155,7 @@ export function evaluateGuardrails(d: QuoteDraft, listPlatform = 99, listEcall =
       ? 'deal_desk'
       : null;
 
-  return { rung, rungDetail: rung ? LADDER[rung - 1] : null, findings, requiredApprover };
+  // The ladder's wording is written in dollars; the deal reads it in its own money.
+  const detail = rung ? LADDER[rung - 1] : null;
+  return { rung, rungDetail: detail && { ...detail, terms: detail.terms.replace(/\$(\d+)/g, (_, n: string) => fmt(Number(n))) }, findings, requiredApprover };
 }

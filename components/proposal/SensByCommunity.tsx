@@ -23,7 +23,7 @@ type Common = {
   /** The table id (shared with the table by source, so removed rows and columns carry over). */
   id: string;
   comms: Array<{ id: string; name: React.ReactNode; sub?: string; cs: CommunitySens }>;
-  usd: (n: number) => string;
+  money: (n: number) => string;
   annualCost: number;
   costNote: React.ReactNode;
 };
@@ -39,7 +39,7 @@ const pct0 = (n: number) => `${Math.round(n * 100)}%`;
 export function SensRows({
   id,
   comms,
-  usd,
+  money,
   annualCost,
   costNote,
   cols,
@@ -84,9 +84,9 @@ export function SensRows({
   const ofComm = (cm: Common['comms'][number], g: number) => (cm.cs.cost > 0 ? x1(g / cm.cs.cost) : '–');
   // Return on cost: what a community's row opens to (its gross, its share of the cost, its net), in dollars.
   const rocSubs: Array<{ key: string; label: React.ReactNode; cls?: string; v: (cm: Common['comms'][number], g: number) => string }> = [
-    { key: 'gross', label: <T k="bc.cr.wi.cs.gross" d="Gross annual benefit" />, v: (_cm, g) => usd(g) },
-    { key: 'cost', label: <T k="bc.cr.wi.cs.cost" d="Cost of Teton" />, cls: ' bc-cs-neg', v: (cm) => `−${usd(cm.cs.cost)}` },
-    { key: 'net', label: <T k="bc.cr.wi.cs.net" d="Net annual benefit" />, v: (cm, g) => usd(g - cm.cs.cost) },
+    { key: 'gross', label: <T k="bc.cr.wi.cs.gross" d="Gross annual benefit" />, v: (_cm, g) => money(g) },
+    { key: 'cost', label: <T k="bc.cr.wi.cs.cost" d="Cost of Teton" />, cls: ' bc-cs-neg', v: (cm) => `−${money(cm.cs.cost)}` },
+    { key: 'net', label: <T k="bc.cr.wi.cs.net" d="Net annual benefit" />, v: (cm, g) => money(g - cm.cs.cost) },
   ];
   return (
     <RTable>
@@ -111,8 +111,8 @@ export function SensRows({
                 </span>
                 {cm.sub && <small>{cm.sub}</small>}
               </td>
-              {cols.map((c) => <td key={c} className={`${selCls(c)}${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, cm.cs.v[c]) : usd(cm.cs.v[c])}</td>)}
-              <td className={`bc-cr-c bc-cr-avg${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, mean((c) => cm.cs.v[c])) : usd(mean((c) => cm.cs.v[c]))}</td>
+              {cols.map((c) => <td key={c} className={`${selCls(c)}${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, cm.cs.v[c]) : money(cm.cs.v[c])}</td>)}
+              <td className={`bc-cr-c bc-cr-avg${fig ? ' bc-cs-x' : ''}`}>{fig ? ofComm(cm, mean((c) => cm.cs.v[c])) : money(mean((c) => cm.cs.v[c]))}</td>
             </tr>,
             ...(fig ? rocSubs.map((s) => (
               <tr key={`${cm.id}-${s.key}`} className={`bc-cs-sub${isOpen ? '' : ' bc-cs-shut'}`} data-fixed>
@@ -126,27 +126,27 @@ export function SensRows({
               <tr key={`${cm.id}-${r.key}`} className={`bc-cs-sub${isOpen ? '' : ' bc-cs-shut'}`} data-fixed>
                 <td className="bc-m"><Collapse open={isOpen}><div className="bc-cs-in">{srcLabel(r)}</div></Collapse></td>
                 {cols.map((c) => (
-                  <td key={c} className={selCls(c)}><Collapse open={isOpen}><div className="bc-cs-in">{usd(r.v[c])}</div></Collapse></td>
+                  <td key={c} className={selCls(c)}><Collapse open={isOpen}><div className="bc-cs-in">{money(r.v[c])}</div></Collapse></td>
                 ))}
-                <td className="bc-cr-c bc-cr-avg"><Collapse open={isOpen}><div className="bc-cs-in">{usd(mean((c) => r.v[c]))}</div></Collapse></td>
+                <td className="bc-cr-c bc-cr-avg"><Collapse open={isOpen}><div className="bc-cs-in">{money(mean((c) => r.v[c]))}</div></Collapse></td>
               </tr>
             ))),
           ];
         })}
         <tr key="gross" className="bc-tot" data-pin>
           <td className="bc-m"><T k="bc.roi.gross" d="Gross Annual Benefit" /></td>
-          {cols.map((c) => <td key={c} className={selCls(c)}>{usd(gross(c))}</td>)}
-          <td className="bc-cr-c bc-cr-avg">{usd(avgGross)}</td>
+          {cols.map((c) => <td key={c} className={selCls(c)}>{money(gross(c))}</td>)}
+          <td className="bc-cr-c bc-cr-avg">{money(avgGross)}</td>
         </tr>
         <tr key="cost" className="bc-cr-costrow" data-pin>
           <td className="bc-m"><T k="bc.roi.cost" d="Cost of Teton" /><small>{costNote}</small></td>
-          {cols.map((c) => <td key={c} className={selCls(c)}>−{usd(annualCost)}</td>)}
-          <td className="bc-cr-c bc-cr-avg">−{usd(annualCost)}</td>
+          {cols.map((c) => <td key={c} className={selCls(c)}>−{money(annualCost)}</td>)}
+          <td className="bc-cr-c bc-cr-avg">−{money(annualCost)}</td>
         </tr>
         <tr key="net" className="bc-tot" data-pin>
           <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>
-          {cols.map((c) => <td key={c} className={selCls(c)}>{usd(gross(c) - annualCost)}</td>)}
-          <td className="bc-cr-c bc-cr-avg">{usd(avgGross - annualCost)}</td>
+          {cols.map((c) => <td key={c} className={selCls(c)}>{money(gross(c) - annualCost)}</td>)}
+          <td className="bc-cr-c bc-cr-avg">{money(avgGross - annualCost)}</td>
         </tr>
         <tr key="roc" className="bc-cr-roc" data-pin>
           <td className="bc-m"><T k="bc.cr.wi.roc" d="Return on cost" /></td>
@@ -163,7 +163,7 @@ export function SensRows({
 export function SensColumns({
   id,
   comms,
-  usd,
+  money,
   annualCost,
   costNote,
   rows,
@@ -204,24 +204,24 @@ export function SensColumns({
         {rows.map((r) => (
           <tr key={r.key}>
             <td className="bc-m">{srcLabel(r)}</td>
-            {comms.map((cm) => <td key={cm.id} className="bc-cr-c">{usd(val(cm, r.key))}</td>)}
-            <td className="bc-cr-c bc-cr-avg">{usd(at(r.v))}</td>
+            {comms.map((cm) => <td key={cm.id} className="bc-cr-c">{money(val(cm, r.key))}</td>)}
+            <td className="bc-cr-c bc-cr-avg">{money(at(r.v))}</td>
           </tr>
         ))}
         <tr key="gross" className="bc-tot" data-pin>
           <td className="bc-m"><T k="bc.roi.gross" d="Gross Annual Benefit" /></td>
-          {comms.map((cm, i) => <td key={cm.id} className="bc-cr-c">{usd(gross[i])}</td>)}
-          <td className="bc-cr-c bc-cr-avg">{usd(all)}</td>
+          {comms.map((cm, i) => <td key={cm.id} className="bc-cr-c">{money(gross[i])}</td>)}
+          <td className="bc-cr-c bc-cr-avg">{money(all)}</td>
         </tr>
         <tr key="cost" className="bc-cr-costrow" data-pin>
           <td className="bc-m"><T k="bc.roi.cost" d="Cost of Teton" /><small>{costNote}</small></td>
-          {comms.map((cm) => <td key={cm.id} className="bc-cr-c">−{usd(cm.cs.cost)}</td>)}
-          <td className="bc-cr-c bc-cr-avg">−{usd(annualCost)}</td>
+          {comms.map((cm) => <td key={cm.id} className="bc-cr-c">−{money(cm.cs.cost)}</td>)}
+          <td className="bc-cr-c bc-cr-avg">−{money(annualCost)}</td>
         </tr>
         <tr key="net" className="bc-tot" data-pin>
           <td className="bc-m"><T k="bc.roi.net" d="Net Annual Benefit" /></td>
-          {comms.map((cm, i) => <td key={cm.id} className="bc-cr-c">{usd(gross[i] - cm.cs.cost)}</td>)}
-          <td className="bc-cr-c bc-cr-avg">{usd(all - annualCost)}</td>
+          {comms.map((cm, i) => <td key={cm.id} className="bc-cr-c">{money(gross[i] - cm.cs.cost)}</td>)}
+          <td className="bc-cr-c bc-cr-avg">{money(all - annualCost)}</td>
         </tr>
         <tr key="roc" className="bc-cr-roc" data-pin>
           <td className="bc-m"><T k="bc.cr.wi.roc" d="Return on cost" /></td>

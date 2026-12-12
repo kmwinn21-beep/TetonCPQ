@@ -12,18 +12,19 @@ import { POLICY } from '@/lib/pricing/catalog';
 import { capexFor } from '@/lib/quote/outputs';
 import { hasEcall, installCreditNetOf, sensorCreditNetOf, placeOf, scopeOf, type QuoteDraft } from '@/lib/quote/draft';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
-import { count, monthName, multiple, pct, usd } from '@/lib/format';
+import { count, monthName, multiple, pct } from '@/lib/format';
 import { longDate } from '@/components/implementation/ImplementationGantt';
 import { pilotPlan } from '@/lib/quote/pilotGoLives';
 import { allocationTable } from '@/lib/quote/resources';
 import { computeFinish } from '@/lib/pricing/finish';
 import { capexCashFlow } from '@/lib/pricing/capexCashFlow';
 import { year1Figures } from '@/lib/quote/year1';
+import { USD, type Money } from '@/lib/money';
 
 export const CASE_LABEL: Record<RoiCase, string> = { stretch: 'Stretch', target: 'Target', base: 'Base', underperforming: 'Underperforming' };
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
 
-export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lines: PriceLine[]) {
+export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lines: PriceLine[], fmt: Money = USD) {
   // Prices as the deal is priced (items its line-up takes away are free).
   draft = pricedDraft(draft);
   const inputs = toModelInputs(draft);
@@ -120,7 +121,7 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
   const installList =
     listOf((l) => l.description === 'Installation & implementation') ?? listOf((l) => l.description === 'Installation & implementation, full-facility coverage', k.fullFacilityMultiplier);
   const ecallList = listOf((l) => l.description.startsWith('E-Call (') );
-  const money = (n: number) => usd(n, { cents: !Number.isInteger(n) });
+  const money = (n: number) => fmt(n, { cents: !Number.isInteger(n) });
   const rateSummary: Array<{ key: string; label: string; value: string; list?: string }> = [
     { key: 'rate.subscription', label: 'Teton subscription', value: `${money(k.platformRate)}/bed/mo`, list: platformList != null && platformList > k.platformRate ? money(platformList) : undefined },
     ...(k.ecall !== 'none' && draft.communities.some((dc) => hasEcall(dc))
@@ -147,8 +148,8 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
   const outcomes: Array<{ key: string; value: string; label: string; v?: Record<string, string> }> = [
     { key: 'roi.outcome.realigned', value: count(sel.residentsRealigned), label: 'residents realigned to the right level of care' },
     { key: 'roi.outcome.falls', value: count(sel.costlyFallsPrevented), label: 'costly falls prevented' },
-    { key: 'roi.outcome.noi', value: usd(sel.annualNetNoiImpact, { compact: true }), label: 'annual net operating income impact' },
-    { key: 'roi.outcome.valuation', value: usd(sel.valuationImpact, { compact: true }), label: 'Asset Value Impact (one year @ {capRate} Cap)', v: { capRate } },
+    { key: 'roi.outcome.noi', value: fmt(sel.annualNetNoiImpact, { compact: true }), label: 'annual net operating income impact' },
+    { key: 'roi.outcome.valuation', value: fmt(sel.valuationImpact, { compact: true }), label: 'Asset Value Impact (one year @ {capRate} Cap)', v: { capRate } },
   ];
 
   // `fig` / `noteKey`: on an equipment purchase the figures (and their notes) are different numbers, so they get their own keys.
@@ -156,15 +157,15 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
   const cards: Array<{ key: string; label: string; value: string; note: string; v?: Record<string, string>; fig?: string; noteKey?: string }> = [
     cx
       ? capex.pilotFees
-        ? { key: 'card.investment', label: 'Total Investment — Year 1', value: usd(year1.investment), note: 'The one-time equipment purchase, paid at install. Pilot fees ({pilot}) and software & services ({software} a month) are counted in the net benefit.', v: { software: usd(capex.softwareMonthly), pilot: usd(capex.pilotFees) }, fig: 'bc.capex.investment.value', noteKey: 'card.investment.note.capexPilot' }
-        : { key: 'card.investment', label: 'Total Investment — Year 1', value: usd(year1.investment), note: 'The one-time equipment purchase, paid at install. Software & services ({software} a month) are counted in the net benefit.', v: { software: usd(capex.softwareMonthly) }, fig: 'bc.capex.investment.value', noteKey: 'card.investment.note.capex' }
-      : { key: 'card.investment', label: 'Total Investment — Year 1', value: usd(year1.investment), note: 'Everything paid to Teton in the first 12 months: installation plus monthly subscription.' },
-    { key: 'card.net', label: 'Net Benefit — Year 1', value: usd(year1.net), note: 'How much better off your communities are in year one after paying for everything.', fig: cx ? 'bc.capex.net.value' : undefined },
+        ? { key: 'card.investment', label: 'Total Investment — Year 1', value: fmt(year1.investment), note: 'The one-time equipment purchase, paid at install. Pilot fees ({pilot}) and software & services ({software} a month) are counted in the net benefit.', v: { software: fmt(capex.softwareMonthly), pilot: fmt(capex.pilotFees) }, fig: 'bc.capex.investment.value', noteKey: 'card.investment.note.capexPilot' }
+        : { key: 'card.investment', label: 'Total Investment — Year 1', value: fmt(year1.investment), note: 'The one-time equipment purchase, paid at install. Software & services ({software} a month) are counted in the net benefit.', v: { software: fmt(capex.softwareMonthly) }, fig: 'bc.capex.investment.value', noteKey: 'card.investment.note.capex' }
+      : { key: 'card.investment', label: 'Total Investment — Year 1', value: fmt(year1.investment), note: 'Everything paid to Teton in the first 12 months: installation plus monthly subscription.' },
+    { key: 'card.net', label: 'Net Benefit — Year 1', value: fmt(year1.net), note: 'How much better off your communities are in year one after paying for everything.', fig: cx ? 'bc.capex.net.value' : undefined },
     {
       key: 'card.gross',
-      label: 'Gross Return per $1 Invested (Year 1)',
+      label: `Gross Return per ${fmt.one} Invested (Year 1)`,
       value: multiple(year1.gross),
-      note: 'Stabilized return per $1 invested: {stabilized}, once every community is live and fully ramped.',
+      note: `Stabilized return per ${fmt.one} invested: {stabilized}, once every community is live and fully ramped.`,
       v: { stabilized: multiple(year1.stabilizedReturn, 1) },
       fig: cx ? 'bc.capex.gross.value' : undefined,
     },
@@ -177,41 +178,41 @@ export function buildProposalData(draft: QuoteDraft, outputs: StoredOutputs, lin
       fig: cx ? 'bc.capex.payback.value' : undefined,
     },
     cx
-      ? { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after the annual cost of Teton (four-year cost of ownership ÷ 4).', fig: 'bc.capex.runRate.value', noteKey: 'card.runRate.note.capex' }
-      : { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: usd(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after subscription fees.' },
+      ? { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: fmt(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after the annual cost of Teton (four-year cost of ownership ÷ 4).', fig: 'bc.capex.runRate.value', noteKey: 'card.runRate.note.capex' }
+      : { key: 'card.runRate', label: 'Stabilized Annual Net Benefit', value: fmt(year1.runRate), note: 'The yearly value once every community is live and fully ramped, after subscription fees.' },
     {
       key: 'card.perUnit',
       label: 'Net Benefit per Unit per Month',
-      value: usd(perUnit.perOccupiedUnitMonth),
+      value: fmt(perUnit.perOccupiedUnitMonth),
       note: 'Per occupied apartment once fully ramped ({perUnit} per unit across all {units}).',
-      v: { perUnit: usd(perUnit.perUnitMonth), units: `${count(inputs.cfo.portfolioUnits)} units` },
+      v: { perUnit: fmt(perUnit.perUnitMonth), units: `${count(inputs.cfo.portfolioUnits)} units` },
       fig: cx ? 'bc.capex.perUnit.value' : undefined,
     },
   ];
 
   const benefits: Array<[string, string, string]> = [
-    ['roi.benefit.care', 'Recaptured care revenue', usd(sel.recapturedCareRevenue)],
-    ['roi.benefit.falls', 'Fall cost avoidance', usd(sel.fallCostAvoidance)],
-    ['roi.benefit.los', 'Revenue from longer length of stay', usd(sel.revenueFromLosIncrease)],
-    ['roi.benefit.staffing', 'Night shift savings', usd(sel.nightShiftSavings)],
-    ['roi.benefit.moveIn', 'Move-in impact', usd(sel.moveInImpact)],
-    ['roi.benefit.tech', 'Tech replacement', usd(sel.techReplacement)],
+    ['roi.benefit.care', 'Recaptured care revenue', fmt(sel.recapturedCareRevenue)],
+    ['roi.benefit.falls', 'Fall cost avoidance', fmt(sel.fallCostAvoidance)],
+    ['roi.benefit.los', 'Revenue from longer length of stay', fmt(sel.revenueFromLosIncrease)],
+    ['roi.benefit.staffing', 'Night shift savings', fmt(sel.nightShiftSavings)],
+    ['roi.benefit.moveIn', 'Move-in impact', fmt(sel.moveInImpact)],
+    ['roi.benefit.tech', 'Tech replacement', fmt(sel.techReplacement)],
   ];
 
   const c = inputs.client;
   const assumptions: Array<[string, string, string]> = [
     ['assume.occupancy', 'Occupancy', pct(c.occupancy)],
-    ['assume.rent', 'Average rent / resident / month', usd(c.avgRent)],
-    ['assume.care', 'Care revenue / resident / month', usd(c.careRevenuePerResident)],
-    ['assume.locUplift', 'Care revenue uplift per level-of-care step', `${usd(c.locGapUpliftPerTierStep)} / month`],
+    ['assume.rent', 'Average rent / resident / month', fmt(c.avgRent)],
+    ['assume.care', 'Care revenue / resident / month', fmt(c.careRevenuePerResident)],
+    ['assume.locUplift', 'Care revenue uplift per level-of-care step', `${fmt(c.locGapUpliftPerTierStep)} / month`],
     ['assume.falls', 'Falls per resident per year', String(c.fallsPerResidentYear)],
     ['assume.hospitalization', 'Falls leading to hospitalization', pct(c.pctFallsHospitalization)],
-    ['assume.hospitalCost', 'Cost per hospitalization', usd(c.costPerHospitalization)],
+    ['assume.hospitalCost', 'Cost per hospitalization', fmt(c.costPerHospitalization)],
     ['assume.discharge', 'Falls leading to discharge', pct(c.pctFallsDischarge)],
     ['assume.los', 'Length-of-stay protected per avoided discharge', `${c.losIncreaseMonths} months`],
     ['assume.moveIns', 'Move-ins per month (share of occupied)', pct(c.moveInRatePerMonth)],
     ['assume.nightRatio', 'Night staffing ratio (residents per staff)', String(c.nightResidentToStaffRatio)],
-    ['assume.wage', 'Night staff hourly wage', usd(c.nightHourlyWage, { cents: true })],
+    ['assume.wage', 'Night staff hourly wage', fmt(c.nightHourlyWage, { cents: true })],
     ['assume.discountRate', 'Your discount rate', pct(inputs.cfo.annualDiscountRate)],
     ['assume.benefitStart', 'Benefits start after go-live', `${inputs.schedule.roiStartDelayMonths} months, ramping over ${inputs.schedule.rampMonths}`],
   ];

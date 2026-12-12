@@ -129,6 +129,11 @@ export interface Money {
   symbol: string;
   /** "$1", "1 kr": for "per $1 invested". */
   one: string;
+  /**
+   * An amount input's prefix / suffix: "$" before the number, or "kr" after it (joined to any unit suffix:
+   * "kr/bed").
+   */
+  affix: (suffix?: string) => { prefix?: string; suffix?: string };
 }
 
 /** A Money for a format (components get one from useMoney()). */
@@ -140,6 +145,7 @@ export function moneyOf(f: MoneyFormat): Money {
   m.wrap = (body, negative) => withSymbol(f, body, negative);
   m.symbol = symbolOnly(f);
   m.one = oneUnit(f);
+  m.affix = (suffix) => (f.after ? { suffix: `${m.symbol}${suffix ?? ''}` } : { prefix: m.symbol, suffix });
   return m;
 }
 

@@ -424,7 +424,7 @@ function Glance({ d, onCollapse }: { d: DealSummary | null; onCollapse: () => vo
                       {data.pricing.map(([k, v]) => (
                         <FragmentRow key={k} k={k} v={v} />
                       ))}
-                      {data.contract && data.contract.value > 0 && <FragmentRow k={`Contract value · ${data.contract.months} months`} v={`$${data.contract.value.toLocaleString('en-US')}`} strong />}
+                      {data.contract && data.contract.value > 0 && <FragmentRow k={`Contract value · ${data.contract.months} months`} v={data.contract.text} strong />}
                     </div>
                   ) : (
                     <p className="text-[#8A919C]">No products yet.</p>

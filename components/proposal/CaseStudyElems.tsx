@@ -15,6 +15,7 @@ import { ElemText } from './CustomElems';
 import { InspRow, InspSeg, inspBtn, inspIconBtn } from './Inspector';
 import { CUSTOMER_COLORS, MAX_ITEMS, MAX_RESULT_ROWS, STAT_COLORS, labelSpots, newId, newItem, resultValue, updateElem, type Elem, type ElemItem, type ElemRow } from '@/lib/proposal/elems';
 import { formatVar } from '@/lib/proposal/variables';
+import { useMoney } from '@/components/money';
 
 /** The deal's annual return in its selected case, and each source of value in it (largest first). */
 export interface DealImpact {
@@ -34,7 +35,6 @@ const SOURCE_DESC: Record<string, string> = {
   'roi.benefit.falls': 'Fall costs avoided: fewer falls, and fewer that end in a hospital visit.',
 };
 
-const usdK = (n: number) => formatVar(n, 'usd', 'k');
 const colorOf = (i: number) => CUSTOMER_COLORS[i % CUSTOMER_COLORS.length];
 
 type Up = (f: (x: Elem) => Elem) => void;
@@ -64,6 +64,7 @@ function SourceSwitch({ value, onChange, className = '' }: { value: 'case' | 'de
 }
 
 export function ImpactBody({ page, el, eyebrow }: { page: string; el: Elem; eyebrow: React.ReactNode }) {
+  const money = useMoney();
   const { editable } = useProposalText();
   const up = useUp(page, el);
   const deal = useContext(DealImpactContext);
@@ -93,7 +94,7 @@ export function ImpactBody({ page, el, eyebrow }: { page: string; el: Elem; eyeb
           ) : (
             <>
               <span className="bc-ic-k"><ElemText value={t.dk ?? 'Projected annual impact'} onSave={setT('dk')} placeholder="Label" /></span>
-              <b className="bc-ic-v">{usdK(deal!.gross)}</b>
+              <b className="bc-ic-v">{formatVar(deal!.gross, 'usd', 'k', money)}</b>
               <span className="bc-ic-s"><ElemText value={t.ds ?? `a year, across ${n} communit${n === 1 ? 'y' : 'ies'}`} onSave={setT('ds')} placeholder="What it covers" /></span>
               <span className="bc-ic-f"><ElemText value={t.df ?? 'Built from this proposal’s own figures; every source is in the Sources of value table.'} onSave={setT('df')} placeholder="Footnote" /></span>
             </>
@@ -112,7 +113,7 @@ export function ImpactBody({ page, el, eyebrow }: { page: string; el: Elem; eyeb
               ))
             : top.map((s) => (
                 <div className="bc-ic-c" key={s.key}>
-                  <b className="bc-ic-cv">{usdK(s.value)}</b>
+                  <b className="bc-ic-cv">{formatVar(s.value, 'usd', 'k', money)}</b>
                   <div>
                     <b className="bc-ic-ct"><T k={`bc.${s.key}.label`} d={s.label} /></b>
                     <p><ElemText value={t[`dd${s.idx}`] ?? SOURCE_DESC[s.key] ?? ''} onSave={setT(`dd${s.idx}`)} placeholder="What it is" /></p>
