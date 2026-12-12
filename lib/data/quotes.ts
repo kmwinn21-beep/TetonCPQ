@@ -12,6 +12,7 @@
 import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
 import { hasMarkets, marketRoi, newDealMarket, quoteMarket, quoteMoney } from './markets';
 import { applyRoiDefaults } from '@/lib/markets/roi';
+import { dealEntitySnapshot } from './entities';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -600,12 +601,16 @@ export interface ProposalExport {
 export async function markSent(db: Client, versionId: number, sentTo: string, html: string, userId: number | null = null): Promise<{ exportId: number }> {
   if (!sentTo.trim()) throw new Error('Say who it was sent to');
   if (!html || html.length < 100) throw new Error('Missing proposal snapshot');
+  // The contracting entity as it stands now, copied in (editing it later never changes what was sent).
+  const dealId = (await db.execute({ sql: 'SELECT q.deal_id FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE v.id = ?', args: [versionId] })).rows[0]?.deal_id;
+  const entity = dealId == null ? null : await dealEntitySnapshot(db, Number(dealId));
   const tx = await db.transaction('write');
   try {
     const v = await tx.execute({ sql: 'SELECT status FROM quote_versions WHERE id = ?', args: [versionId] });
     if (!v.rows.length) throw new Error('Version not found');
     if (v.rows[0].status === 'draft') throw new Error('Save the draft as a version before sending it');
     await tx.execute({ sql: "UPDATE quote_versions SET status = 'sent', sent_at = datetime('now'), sent_to = ?, sent_by = ? WHERE id = ?", args: [sentTo.trim(), userId, versionId] });
+    if (entity) await tx.execute({ sql: 'UPDATE quote_versions SET entity_json = ? WHERE id = ?', args: [JSON.stringify(entity), versionId] });
     const ex = await tx.execute({
       sql: 'INSERT INTO proposal_exports (quote_version_id, html_snapshot, template_version, created_by) VALUES (?, ?, ?, ?) RETURNING id',
       args: [versionId, html, PROPOSAL_TEMPLATE_VERSION, userId],

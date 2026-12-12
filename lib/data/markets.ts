@@ -3,13 +3,14 @@
  * The rules themselves are in lib/markets/access.ts.
  */
 import type { Client } from '@libsql/client';
-import { DEFAULT_MARKET, cleanMarketPatch, homeOf, isMarketCode, marketAfterGeography, marketForNewDeal, type MarketAccess, type MarketStatus } from '@/lib/markets/access';
+import { ALL_MARKETS, DEFAULT_MARKET, cleanMarketPatch, homeOf, isMarketCode, marketAfterGeography, marketForNewDeal, type MarketAccess, type MarketStatus } from '@/lib/markets/access';
 import { MARKETS, seedMoneyFormat } from '@/lib/pricing/markets';
 import { moneyFormatOf, ROUND_STEPS, SEPARATORS, symbolWithSpacing, type MoneyFormat, type SeparatorKey } from '@/lib/money';
 import { marketReadiness, type Readiness, type ReadinessItem } from '@/lib/markets/readiness';
 import { costConversion, liveCostBook, startConvertedCostBook } from './costBook';
 import { setMarketPrice } from './priceBook';
 import { parseRoi, US_ROI, type RoiDefaults } from '@/lib/markets/roi';
+import { marketEntity } from './entities';
 
 export interface MarketRow {
   code: string;
@@ -184,6 +185,25 @@ export async function newDealMarket(db: Client, userId: number | null): Promise<
   return marketForNewDeal(rs.rows[0] ? homeOf({ role: '', homeMarket: rs.rows[0].home_market == null ? null : String(rs.rows[0].home_market) }) : null, live);
 }
 
+/** The market the Deals switcher last showed this person (a code or 'ALL'; null: not chosen yet). */
+export async function lastViewedMarket(db: Client, userId: number): Promise<string | null> {
+  const rs = await db.execute({ sql: 'SELECT last_market FROM users WHERE id = ?', args: [userId] }).catch(() => null);
+  const v = rs?.rows[0]?.last_market;
+  return v == null ? null : String(v);
+}
+
+/** Remember the switcher's choice on the user, so it follows them across devices. */
+export async function setLastViewedMarket(db: Client, userId: number, code: unknown): Promise<string> {
+  const v = String(code ?? '');
+  if (v !== ALL_MARKETS && !isMarketCode(v)) throw bad('Unknown market');
+  if (v !== ALL_MARKETS) {
+    const rs = await db.execute({ sql: 'SELECT 1 FROM markets WHERE code = ?', args: [v] });
+    if (!rs.rows.length) throw bad('Unknown market');
+  }
+  await db.execute({ sql: 'UPDATE users SET last_market = ? WHERE id = ?', args: [v, userId] });
+  return v;
+}
+
 export async function dealMarket(db: Client, dealId: number): Promise<string> {
   const rs = await db.execute({ sql: 'SELECT market FROM deals WHERE id = ?', args: [dealId] });
   return isMarketCode(rs.rows[0]?.market) ? String(rs.rows[0].market) : DEFAULT_MARKET;
@@ -316,6 +336,7 @@ export async function readinessOf(db: Client, code: string): Promise<Readiness &
     items,
     costBook: { published, converted: published ? null : await costConversion(db, code) },
     roi: !!roiOfRow(m),
+    entity: await marketEntity(db, code).then((e) => (e ? { name: e.entity.name, own: e.own } : null)),
   });
   return { ...r, status: String(m.status) === 'live' ? 'live' : 'reference', name: String(m.name) };
 }

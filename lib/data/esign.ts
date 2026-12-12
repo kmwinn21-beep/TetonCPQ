@@ -12,6 +12,7 @@ import { allowed } from '@/lib/auth/permissions';
 import { grantsForRole } from './permissions';
 import { getDealDetails, signorsOfDetails } from './dealDetails';
 import { readBytes, saveBytes } from './storedFiles';
+import { dealEntitySnapshot } from './entities';
 import { agreementLog, agreementPeople, markSignedElectronically, type Actor } from './agreementDocs';
 import { esignMode, signudoc, verifyWebhook, webhookEnvelopeId, type EnvelopeState, type EsignMode } from '@/lib/esign/client';
 import { buildPackage, testCertificate, testSigned } from '@/lib/esign/package';
@@ -230,14 +231,16 @@ export async function sendForSignature(db: Client, dealId: number, actor: Extrac
   for (const d of view.docs) pdfs.push({ name: d.name, pdf: (await readBytes(db, dealId, d.pdf!.id)).data });
   const prospect = signers.map((s, i) => ({ ref: `p${i + 1}`, name: s.name, title: s.title || null }));
   const teton = { ref: 't1', name: String(ctUser?.name ?? cs.name), title: csTitle == null ? null : String(csTitle) };
-  const pkg = await buildPackage({ docs: pdfs, prospectEntity: entity, tetonEntity: TETON_ENTITY(), prospect, teton });
+  // Teton's side signs as the deal's contracting entity, copied into the request as it stands now.
+  const seller = await dealEntitySnapshot(db, dealId);
+  const pkg = await buildPackage({ docs: pdfs, prospectEntity: entity, tetonEntity: seller?.legalName ?? TETON_ENTITY(), prospect, teton });
   const title = `${String(deal?.customer_name ?? 'Agreement')} · ${view.docs.map((d) => d.name).join(', ')}`;
   const fileName = `${String(deal?.customer_name ?? 'Agreement').replace(/[\\/:*?"<>|]+/g, ' ').slice(0, 60)} - for signature.pdf`;
   const packageId = await saveBytes(db, dealId, { name: fileName, mime: 'application/pdf', data: pkg.pdf }, actor.id);
   const note = line(input.note, 1000) || null;
   const req = await db.execute({
-    sql: 'INSERT INTO signature_requests (deal_id, status, countersigner_id, documents, note, expires_on, reminder_days, package_file_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
-    args: [dealId, 'sent', cs.id, JSON.stringify(view.docs.map((d) => ({ docId: d.id, name: d.name }))), note, isoDay(new Date(), days), remind, packageId, actor.id],
+    sql: 'INSERT INTO signature_requests (deal_id, status, countersigner_id, documents, note, expires_on, reminder_days, package_file_id, created_by, entity_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
+    args: [dealId, 'sent', cs.id, JSON.stringify(view.docs.map((d) => ({ docId: d.id, name: d.name }))), note, isoDay(new Date(), days), remind, packageId, actor.id, seller ? JSON.stringify(seller) : null],
   });
   const requestId = Number(req.rows[0].id);
   const all = [...signers.map((s, i) => ({ ...s, ref: `p${i + 1}`, side: 'prospect' as const, step: 1, userId: null as number | null })), { name: teton.name, email: cs.email.toLowerCase(), title: teton.title ?? '', ref: 't1', side: 'teton' as const, step: 2, userId: cs.id }];

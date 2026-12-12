@@ -1822,4 +1822,41 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE markets ADD COLUMN roi_set_by INTEGER REFERENCES users(id)`,
     ],
   },
+  {
+    id: 73,
+    name: 'Market switcher: the last market each person looked at',
+    sql: [
+      // A market code, or 'ALL'; null: their home market. Stored on the user so it follows them across devices.
+      `ALTER TABLE users ADD COLUMN last_market TEXT`,
+    ],
+  },
+  {
+    id: 74,
+    name: 'Contracting entities',
+    sql: [
+      // The Teton company that signs a deal. A list (Settings → Contracting entities), a default per market and an
+      // override per deal. legal_name null on the seeded one: TETON_LEGAL_NAME, as before.
+      `CREATE TABLE contracting_entities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        legal_name TEXT,
+        address TEXT,
+        registration_no TEXT,
+        tax_no TEXT,
+        bank_details TEXT,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+      `INSERT INTO contracting_entities (name, is_default) VALUES ('Teton', 1)`,
+      // null: the default entity.
+      `ALTER TABLE markets ADD COLUMN entity_id INTEGER REFERENCES contracting_entities(id)`,
+      // null: the market's entity.
+      `ALTER TABLE deals ADD COLUMN entity_id INTEGER REFERENCES contracting_entities(id)`,
+      // What was copied in when it went out, so editing an entity later never changes what was sent or signed.
+      `ALTER TABLE quote_versions ADD COLUMN entity_json TEXT`,
+      `ALTER TABLE signature_requests ADD COLUMN entity_json TEXT`,
+    ],
+  },
 ];

@@ -113,7 +113,7 @@ function Dots({ r }: { r: PriceBookRow }) {
   );
 }
 
-export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false, canGuardrails = false, approvalRoles = [], people = [], markets = [], canMarkets = false }: { rows: PriceBookRow[]; /** Markets with their format, status and rate (Settings → Markets). */ markets?: MarketRow[]; /** Make a market Live (admins, RevOps). */ canMarkets?: boolean; /** Edit approval thresholds. */ canGuardrails?: boolean; approvalRoles?: ApprovalRole[]; /** Active people (approvers). */ people?: Array<{ id: number; name: string }>; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
+export function PriceBookModule({ initialMarket, rows: initial, canEdit, canDelete = canEdit, canSettings = canEdit, softwareBilling, families, lineup, archived: archivedInitial = [], costBook, canCostEdit = false, canGuardrails = false, approvalRoles = [], people = [], markets = [], canMarkets = false }: { /** The market to open on (the Deals switcher's last choice). */ initialMarket?: string; rows: PriceBookRow[]; /** Markets with their format, status and rate (Settings → Markets). */ markets?: MarketRow[]; /** Make a market Live (admins, RevOps). */ canMarkets?: boolean; /** Edit approval thresholds. */ canGuardrails?: boolean; approvalRoles?: ApprovalRole[]; /** Active people (approvers). */ people?: Array<{ id: number; name: string }>; /** The cost book (internal; only for people who can see margins). */ costBook?: CostBookState | null; canCostEdit?: boolean; /** Product family names (Core products). */ families?: ProductFamilies; /** Edit prices and items (roles & permissions). */ canEdit: boolean; /** Delete and restore items. */ canDelete?: boolean; /** Price book settings (the software billing default). */ canSettings?: boolean; softwareBilling: 'monthly' | 'upfront'; lineup?: LineupInfo | null; archived?: PriceBookRow[] }) {
   const [marketRows, setMarketRows] = useState(markets);
   FORMATS = Object.fromEntries(marketRows.map((m) => [m.code, m.money]));
   STATUS = Object.fromEntries(marketRows.map((m) => [m.code, m.status]));
@@ -146,7 +146,7 @@ export function PriceBookModule({ rows: initial, canEdit, canDelete = canEdit, c
   const rows = showArchived ? archivedRows : live;
   const [cat, setCat] = useState<string | null>(null);
   const [sub, setSub] = useState<string | null>(null);
-  const [market, setMarket] = useState(LIVE_MARKET);
+  const [market, setMarket] = useState(initialMarket ?? LIVE_MARKET);
   const [billing, setBilling] = useState<Billing>('all');
   const [avail, setAvail] = useState<Avail>('all');
   const [view, setView] = useState<'list' | 'compare' | 'names'>('list');

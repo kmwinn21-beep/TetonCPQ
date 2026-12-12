@@ -23,6 +23,8 @@ import { allReasons, reasonLabel, reasonTone } from '@/components/quote/archiveR
 import { useTypes } from '@/lib/types/client';
 import type { DealPulse } from '@/lib/data/dealPulse';
 import { tint, initials } from './tint';
+import { MarketChip, MarketCode, MarketSwitcher } from './MarketSwitcher';
+import { ALL_MARKETS, type SwitcherMarket } from '@/lib/markets/access';
 import { ActivityPanel, LastActivityCell, SharedCell, StageCell, ago, useDealPulse } from './DealActivity';
 
 type Group = 'mine' | 'shared' | 'others';
@@ -32,9 +34,18 @@ const when = (iso: string) => {
   return d === today ? 'Today' : dateLabel(d).replace(/, \d{4}$/, (m) => (d.slice(0, 4) === today.slice(0, 4) ? '' : m));
 };
 
-export function DealsModule({ deals, userId, archivedView, reason, justArchived, canCreate = true }: { deals: DealSummary[]; userId: number; /** The user may create deals (roles & permissions). */ canCreate?: boolean; archivedView: boolean; reason?: string; justArchived?: DealSummary }) {
+export function DealsModule({ deals: everyDeal, userId, archivedView, reason, justArchived, canCreate = true, switcher = null, chip = null }: { /** The market switcher (more than one market to look at). */ switcher?: { options: SwitcherMarket[]; current: string } | null; /** One market: which one, quietly. */ chip?: { code: string; name: string; currency: string } | null; deals: DealSummary[]; userId: number; /** The user may create deals (roles & permissions). */ canCreate?: boolean; archivedView: boolean; reason?: string; justArchived?: DealSummary }) {
   useTypes();
   const phone = usePhone();
+  const [mk, setMk] = useState(switcher?.current ?? ALL_MARKETS);
+  const viewing = switcher?.options.find((o) => o.code === mk) ?? null;
+  const deals = switcher && viewing ? everyDeal.filter((d) => d.market === mk) : everyDeal;
+  // All markets: each deal says which market (and so which currency) it's in.
+  const tag = !!switcher && !viewing;
+  const live = switcher?.options.filter((o) => o.live) ?? [];
+  const newDeal = <NewDealButton market={viewing?.live ? viewing.code : undefined} choices={viewing ? [] : live} />;
+  const marketsShown = new Set(deals.filter((d) => !d.archived).map((d) => d.market)).size;
+  const switchEl = switcher && <MarketSwitcher options={switcher.options} value={mk} onChange={(c) => (setMk(c), setSel(null))} phone={phone} />;
   const [q, setQ] = useState('');
   const [group, setGroup] = useState<Group | 'all'>('all');
   const [sel, setSel] = useState<number | null>(null);
@@ -81,14 +92,14 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
               {g.deals.length === 0 ? (
                 <p className="px-4 py-4 text-[13px] text-[#6B7380]">{g.key === 'mine' ? 'You haven’t created a deal yet. Start one with New deal.' : 'None.'}</p>
               ) : phone ? (
-                <ul>{g.deals.map((d) => <DealCard key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} />)}</ul>
+                <ul>{g.deals.map((d) => <DealCard key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} tag={tag} />)}</ul>
               ) : (
                 <div role="table" aria-label={g.title}>
                   <div role="row" className={`grid ${ROW_COLS} gap-2.5 items-center px-3.5 h-9 border-b border-[#F1EEE7] text-[10.5px] font-semibold uppercase tracking-[.12em] text-[#8A919C]`}>
                     <span /><span>Deal</span><span>Owner</span><span>Stage</span><span>Shared</span><span>Last activity</span><span className="leading-tight">Last change</span><span className="text-center">Tasks</span>
                   </div>
                   {g.deals.map((d) => (
-                    <DealRow key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} selected={sel === d.quoteId} onSelect={() => (setSel(d.quoteId), setPanelOpen(true))} />
+                    <DealRow key={d.dealId} d={d} p={byQuote.get(d.quoteId)} now={pulse?.now} tag={tag} selected={sel === d.quoteId} onSelect={() => (setSel(d.quoteId), setPanelOpen(true))} />
                   ))}
                 </div>
               )}
@@ -128,6 +139,12 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   const header = (
     <div data-nv-sec>
       <h1 className="text-[22px] font-bold tracking-tight">{archivedView ? 'Archived deals' : 'Active deals'}</h1>
+      {chip && <p className="mt-1"><MarketChip m={chip} /></p>}
+      {switcher && !archivedView && (
+        <p className="mt-1 text-[12.5px] text-[#4E5562]">
+          {viewing ? `${plural(active.length, 'deal')} in ${viewing.name} · prices in ${viewing.currency}` : `${plural(active.length, 'deal')} in ${plural(marketsShown, 'market')} · each in its own currency`}
+        </p>
+      )}
       <p className="text-[13px] text-[#6B7380] mt-0.5 mb-4">{archivedView ? 'Read-only, with why and when they were archived.' : 'Every proposal, with every version that was saved. Most recently changed first.'}</p>
     </div>
   );
@@ -137,8 +154,9 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
       <div className="-m-4 bg-[#FBF8F3] min-h-full text-teton-ink">
         <div className="flex items-center gap-2 px-4 pt-4 pb-2">
           <b className="text-[19px] flex-1">Deals</b>
-          {canCreate && <NewDealButton />}
+          {canCreate && newDeal}
         </div>
+        {switchEl && <div className="px-4 pb-2.5">{switchEl}</div>}
         <div className="flex gap-1.5 overflow-x-auto px-4 py-2.5 bg-[#F6F3EE] border-y border-[#ECE8DF] no-scrollbar">
           <Chip href="/deals" on={!archivedView && group === 'all'} onClick={() => setGroup('all')}>Active · {active.length}</Chip>
           {!archivedView && <Chip on={group === 'mine'} onClick={() => setGroup('mine')}>Yours · {counts.mine}</Chip>}
@@ -202,7 +220,8 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
       <main className="flex-1 min-w-0 flex flex-col">
         <div className="h-[60px] flex-shrink-0 flex items-center gap-3 px-6 border-b border-[#ECE8DF]">
           <p className="flex-1 text-[12.5px] text-[#6B7380]">Sales / <b className="text-teton-ink">Deals</b></p>
-          {canCreate && <NewDealButton />}
+          {switchEl}
+          {canCreate && newDeal}
         </div>
         <div className="flex-1 min-h-0">
           <ScrollPanel names={['Overview', ...groups.map((g) => g.title)]} fade="#FBF8F3">
@@ -221,6 +240,7 @@ export function DealsModule({ deals, userId, archivedView, reason, justArchived,
   );
 }
 
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
 const NavTile = ({ cls, children }: { cls: string; children: React.ReactNode }) => <span className={`w-6 h-6 rounded-[7px] grid place-items-center text-[10px] font-bold flex-shrink-0 ${cls}`} aria-hidden="true">{children}</span>;
 const Count = ({ dark, children }: { dark?: boolean; children: React.ReactNode }) => <span className={`min-w-[22px] h-5 px-1.5 rounded-full text-[11px] font-semibold grid place-items-center ${dark ? 'bg-teton-ink text-white' : 'bg-[#E9E5DC] text-[#4E5562]'}`}>{children}</span>;
 
@@ -292,7 +312,7 @@ const TaskBadge = ({ d }: { d: DealSummary }) => (
 /** Deal, owner, stage, shared, last activity, last change, tasks. */
 const ROW_COLS = 'grid-cols-[32px_minmax(140px,1fr)_46px_100px_96px_minmax(140px,190px)_62px_36px]';
 
-function DealRow({ d, p, now, selected, onSelect }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined; selected: boolean; onSelect: () => void }) {
+function DealRow({ d, p, now, selected, onSelect, tag = false }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined; selected: boolean; onSelect: () => void; /** Show the deal's market. */ tag?: boolean }) {
   return (
     <div
       role="row"
@@ -307,6 +327,7 @@ function DealRow({ d, p, now, selected, onSelect }: { d: DealSummary; p: DealPul
         <Link href={`/quotes/${d.quoteId}`} onClick={(e) => e.stopPropagation()} className="text-[13.5px] font-semibold hover:underline truncate">
           {d.customerName}
         </Link>
+        {tag && <MarketCode code={d.market} />}
         {d.agreementRequested && <AgreementPill />}
       </span>
       <span><OwnerBadge name={d.ownerName} /></span>
@@ -319,13 +340,13 @@ function DealRow({ d, p, now, selected, onSelect }: { d: DealSummary; p: DealPul
   );
 }
 
-function DealCard({ d, p, now }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined }) {
+function DealCard({ d, p, now, tag = false }: { d: DealSummary; p: DealPulse | undefined; now: string | undefined; tag?: boolean }) {
   return (
     <li className="relative border-b border-[#F1EEE7] last:border-b-0">
       <Link href={`/quotes/${d.quoteId}`} className="flex items-center gap-3 px-4 py-3 pr-14 active:bg-[#FBFAF7]">
         <DealAvatar d={d} />
         <span className="min-w-0 flex-1">
-          <b className="block text-[14px] font-semibold leading-snug">{d.customerName}</b>
+          <b className="flex items-center gap-1.5 text-[14px] font-semibold leading-snug">{d.customerName}{tag && <MarketCode code={d.market} />}</b>
           <small className="block text-[12px] text-[#6B7380] mt-0.5">{[p?.stage?.label, when(d.updatedAt), d.openTasks ? `${d.openTasks} open ${d.openTasks === 1 ? 'task' : 'tasks'}` : ''].filter(Boolean).join(' · ')}</small>
           {p?.live ? (
             <small className="block text-[12px] font-semibold text-[#23774A] mt-0.5">● Viewing now · {p.live.who}</small>

@@ -35,6 +35,8 @@ export interface ReadinessInput {
   costBook: { published: boolean; converted: { rate: number; at: string } | null };
   /** The market has its own ROI figures. */
   roi?: boolean;
+  /** The entity its deals contract under; own: the market points at it (else it's the default). */
+  entity?: { name: string; own: boolean } | null;
 }
 
 export interface Readiness {
@@ -82,7 +84,8 @@ export function marketReadiness(m: ReadinessInput): Readiness {
 
   if (m.code === 'US' || m.roi) checks.push({ key: 'roi', state: 'ok', label: 'ROI defaults', detail: m.code === 'US' ? 'The US figures' : `${m.name}’s own, in ${m.money.currency}` });
   else checks.push({ key: 'roi', state: 'warn', label: 'ROI defaults', detail: 'Wages and hospitalization cost are still the US figures.' });
-  checks.push({ key: 'entity', state: 'ok', label: 'Contracting entity', detail: 'Teton (default for markets without their own)' });
+  const ent = m.entity ?? { name: 'Teton', own: false };
+  checks.push({ key: 'entity', state: 'ok', label: 'Contracting entity', detail: ent.own ? ent.name : `${ent.name} (default for markets without their own)` });
 
   return { checks, ready: !checks.some((c) => c.state === 'block') };
 }

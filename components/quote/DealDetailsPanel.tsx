@@ -261,6 +261,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
               {error && <p className="mt-2 text-xs text-[#9A2E1C] drawer-in" role="alert">{error}</p>}
             </>
           )}
+          <ContractingEntity quoteId={quoteId} eyebrow={eyebrow} />
         </div>
       </SheetOrCollapse>
     </section>
@@ -422,6 +423,66 @@ function Inline({ canEdit, value, display, type = 'text', validate, onSave }: { 
       />
       <span className={`block text-[10.5px] mt-0.5 ${err ? 'text-[#9A2E1C]' : 'text-teton-ui-gray'}`}>{err ?? 'Enter to save · Esc to cancel'}</span>
     </span>
+  );
+}
+
+type EntityInfo = { entity: { id: number; name: string; source: 'deal' | 'market' | 'default' } | null; canChange: boolean; count: number; entities: Array<{ id: number; name: string }> };
+
+/**
+ * The Teton company this deal signs under: its market's (or the default) unless deal desk switched it. Shown once
+ * there's more than one entity to choose from; deal desk and admins can change it.
+ */
+function ContractingEntity({ quoteId, eyebrow }: { quoteId: number; eyebrow: string }) {
+  const [info, setInfo] = useState<EntityInfo | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/quotes/${quoteId}/entity`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((b) => live && b && setInfo(b))
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [quoteId]);
+  if (!info?.entity || (info.count < 2 && info.entity.source !== 'deal')) return null;
+  const e = info.entity;
+  const note = e.source === 'deal' ? 'Switched for this deal' : e.source === 'market' ? 'From the deal’s market' : 'The default entity';
+  const change = async (v: string) => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const r = await fetch(`/api/quotes/${quoteId}/entity`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ entityId: v === '' ? null : Number(v) }) });
+      const b = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(b.error ?? 'Could not change it');
+      setInfo({ ...info, entity: b.entity });
+    } catch (x) {
+      setErr(x instanceof Error ? x.message : 'Could not change it');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="mt-3 text-[13px] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+      <span className={eyebrow}>Contracting entity</span>
+      {info.canChange ? (
+        <select className="input-field text-sm py-1 max-w-full" value={e.source === 'deal' ? String(e.id) : ''} disabled={busy} onChange={(ev) => void change(ev.target.value)} aria-label="Contracting entity">
+          <option value="">{e.source === 'deal' ? 'The market’s entity' : `${e.name} (${e.source === 'market' ? 'market' : 'default'})`}</option>
+          {info.entities.map((x) => (
+            <option key={x.id} value={String(x.id)}>
+              {x.name}
+            </option>
+          ))}
+        </select>
+      ) : (
+        <span className="block font-medium">{e.name}</span>
+      )}
+      <p className="mt-1 text-[11.5px] leading-snug text-teton-ui-gray">
+        {info.canChange && e.source === 'deal' ? `${e.name}, switched for this deal.` : note}. Signs the agreement; copied in when it’s sent.
+      </p>
+      {err && <p className="mt-1 text-[12px] text-[#8E3524]">{err}</p>}
+    </div>
   );
 }
 

@@ -112,3 +112,39 @@ export function marketAfterGeography(current: string, geographyMarket: string | 
   if (!geographyMarket || !live.includes(geographyMarket)) return current;
   return geographyMarket;
 }
+
+/** The market switcher's "All markets" choice. */
+export const ALL_MARKETS = 'ALL';
+
+export interface SwitcherMarket {
+  code: string;
+  name: string;
+  currency: string;
+  live: boolean;
+  /** Active deals in it this person can see. */
+  deals: number;
+}
+
+/**
+ * The markets a person's Deals switcher lists: the live ones they have access to, plus any other market where they
+ * can see a deal (a collaborator on a deal elsewhere). Reference-only markets with nothing in them stay out.
+ */
+export function switcherMarkets(u: MarketPerson, markets: Array<{ code: string; name: string; currency: string; status: string }>, dealMarkets: string[]): SwitcherMarket[] {
+  const n = new Map<string, number>();
+  for (const c of dealMarkets) n.set(c, (n.get(c) ?? 0) + 1);
+  return markets
+    .filter((m) => (m.status === 'live' && seesMarket(u, m.code)) || n.has(m.code))
+    .map((m) => ({ code: m.code, name: m.name, currency: m.currency, live: m.status === 'live', deals: n.get(m.code) ?? 0 }));
+}
+
+/**
+ * Which market the Deals list shows: null when there's nothing to switch between (one market: no switcher);
+ * otherwise their last choice when it's still on the list, else their home market, else All markets.
+ */
+export function viewMarket(u: MarketPerson, last: string | null | undefined, options: SwitcherMarket[]): string | null {
+  if (options.length < 2) return null;
+  if (last === ALL_MARKETS) return ALL_MARKETS;
+  if (last && options.some((o) => o.code === last)) return last;
+  const home = homeOf(u);
+  return options.some((o) => o.code === home) ? home : ALL_MARKETS;
+}
