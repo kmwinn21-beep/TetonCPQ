@@ -10,7 +10,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import type { AgreementCommunity, AgreementPayload, AgreementRequestInfo } from '@/lib/data/agreements';
-import type { Signatory } from '@/lib/data/dealDetails';
+import type { Signatory } from '@/lib/dealDetails/shared';
 
 interface Info {
   entity: string;

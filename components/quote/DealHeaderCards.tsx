@@ -8,7 +8,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
-import type { DealDetails } from '@/lib/data/dealDetails';
+import type { DealDetails } from '@/lib/dealDetails/shared';
 import type { PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { headerFigures, scopeSummary } from '@/lib/quote/headerFigures';

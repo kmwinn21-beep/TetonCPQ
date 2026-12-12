@@ -10,7 +10,7 @@ import { Collapse, SheetOrCollapse } from '@/components/form/fields';
 import { TileCompactContext } from './DealLinkButtons';
 import { DEAL_DETAILS_EDIT, DEAL_DETAILS_SAVED } from './DealHeaderCards';
 import { typesNow, useTypes } from '@/lib/types/client';
-import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/data/dealDetails';
+import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Geography, type Signatory } from '@/lib/dealDetails/shared';
 import { useAccess } from './AccessContext';
 import { useMoney } from '@/components/money';
 import { MARKETS } from '@/lib/pricing/markets';

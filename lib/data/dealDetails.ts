@@ -8,37 +8,14 @@ import { loadPriceBook } from './quotes';
 import { normalizeDraft, repriceDraft, type QuoteDraft } from '@/lib/quote/draft';
 import type { Client } from '@libsql/client';
 import { getList } from './types';
-import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type Stakeholder, type StakeholderVar } from '@/lib/stakeholders';
+import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type StakeholderVar } from '@/lib/stakeholders';
 
-/** A geography's key (Settings → Types → Geographies). "Other" asks for the name. */
-export type Geography = string;
-
-/** A stakeholder (see lib/stakeholders). */
-export type Signatory = Stakeholder;
-export interface DealDetails {
-  legalEntity: string;
-  geography: Geography | '';
-  /** The geography typed in when Other is chosen. */
-  geographyOther: string;
-  hubspotUrl: string;
-  /** The stakeholders (every person, whatever their types). */
-  signatories: Signatory[];
-  /** YYYY-MM-DD. */
-  closeDate: string;
-  updatedAt?: string;
-}
+import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Signatory } from '@/lib/dealDetails/shared';
+export { defaultCloseDate, EMAIL, isHubspotUrl };
+export type { DealDetails, Geography, Signatory } from '@/lib/dealDetails/shared';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const isHubspotUrl = (v: string) => /^https:\/\/\S+\.\S+/i.test(v.trim());
-
-/** 45 days from `today`, as YYYY-MM-DD (the default close date). */
-export function defaultCloseDate(today = new Date()): string {
-  const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + 45));
-  return d.toISOString().slice(0, 10);
-}
-
 export const emptyDetails = (today = new Date()): DealDetails => ({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [], closeDate: defaultCloseDate(today) });
 
 /** Clean details; throws a 400 with a plain message when something required is missing or wrong. */

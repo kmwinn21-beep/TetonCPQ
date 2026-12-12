@@ -21,7 +21,7 @@ import { ResourcesSection } from '@/components/resources/ResourcesSection';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
 import type { ShareLink } from '@/lib/data/shareLinks';
 import type { EmailText } from '@/lib/email/registry';
-import type { DealDetails } from '@/lib/data/dealDetails';
+import type { DealDetails } from '@/lib/dealDetails/shared';
 import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
 import { StakeholderPicker } from './StakeholderPicker';
 import { CalcCommsPicker, type CalcComm, type CalcCommsValue, type CalcProducts } from '@/components/roiCalc/CalcComms';
