@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markets v2: currency (plan + mock)</title>
+<style>
+:root{--ink:#15181d;--muted:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--soft:#FBFAF7;--bg:#F7F5F0;--green:#2f9e62;--blue:#2F78C8;--amber:#93620a;--red:#C2412D}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#e9e7e2}
+.intro{max-width:1240px;margin:28px auto 6px;padding:0 16px}
+.intro h1{font-size:21px;margin:0 0 6px}
+.intro p{margin:0 0 8px;color:#4A515C;max-width:1000px}
+.label{max-width:1240px;margin:30px auto 10px;padding:0 16px;font-weight:800;font-size:14px;color:#4A515C}
+.label .n{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:2px 8px;margin-right:8px}
+.label small{display:block;font-weight:500;color:#5A616C;margin-top:6px;font-size:12.5px;max-width:1060px}
+.frame{max-width:1240px;margin:0 auto 34px;background:var(--bg);border-radius:12px;overflow:hidden;border:1px solid #dcd8d1;padding:22px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.side p{margin:0 0 11px;color:#3E4550}.side b{color:var(--ink)}
+.side ul{margin:0 0 11px;padding-left:18px;color:#3E4550}.side li{margin:3px 0}
+.key{display:inline-block;background:#FFF4DB;border:1px solid #F2D59A;color:#8A5A00;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;letter-spacing:.4px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ch{display:flex;align-items:center;gap:10px;padding:14px 16px;border-bottom:1px solid var(--line)}
+.ch b{font-size:15px}.ch .sp{flex:1}
+.cb{padding:14px 16px}
+.sp{flex:1}
+.mc{display:inline-grid;place-items:center;min-width:26px;height:20px;padding:0 5px;border:1px solid #D9D4CA;border-radius:5px;font-size:10px;font-weight:800;background:#fff}
+.mc.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.pill{font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px;white-space:nowrap}
+.pill.ok{background:#e3f4ea;color:#23774a}.pill.ch2{background:#fdf1dc;color:#93620a}.pill.new{background:#e9f0fc;color:var(--blue)}.pill.bad{background:#fde9e5;color:var(--red)}.pill.gray{background:#f1f2f4;color:#4a5058}
+.btn{display:inline-flex;align-items:center;gap:6px;height:34px;background:var(--ink);color:#fff;border-radius:9px;padding:0 14px;font-weight:600}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+table.t{width:100%;border-collapse:collapse}
+.t th{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut2);text-align:left;font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line)}
+.t td{padding:10px 12px;border-bottom:1px solid var(--line2);vertical-align:top}
+.t tr:last-child td{border-bottom:0}
+.t td.w{font-weight:600}
+.t small{display:block;color:var(--muted);font-size:11.5px;margin-top:2px}
+.num{font-variant-numeric:tabular-nums;text-align:right;font-weight:600;white-space:nowrap}
+.wrap-x{overflow-x:auto}
+.seg{display:inline-flex;background:#EFEDE8;border-radius:9px;padding:3px}
+.seg span{padding:5px 12px;font-size:12px;font-weight:600;color:var(--muted);border-radius:7px}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.fl{font-weight:600;margin:0 0 6px}.fl span{font-weight:400;color:var(--muted)}
+.inp{height:38px;border:1px solid #D9D4CA;border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff}
+.help{color:var(--muted);font-size:11.5px;margin:5px 0 14px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.preview{background:#F4F1EA;border-radius:10px;padding:12px 14px;display:grid;grid-template-columns:auto 1fr;gap:4px 16px;font-size:12.5px}
+.preview span{color:var(--muted)}.preview b{font-variant-numeric:tabular-nums}
+.ready{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2)}
+.ready:last-child{border-bottom:0}
+.tick{width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:800;flex:none}
+.tick.y{background:#e3f4ea;color:#23774a}.tick.n{background:#fdf1dc;color:#93620a}
+.ready small{display:block;color:var(--muted)}
+.ready a{color:var(--blue);font-weight:600;text-decoration:none;margin-left:auto;white-space:nowrap}
+.mrow{display:grid;grid-template-columns:30px minmax(0,1fr) 110px 110px 110px;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line2)}
+.mrow:last-child{border-bottom:0}
+.mrow.hd{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:600}
+.box{height:34px;border:1px solid #D9D4CA;border-radius:8px;display:flex;align-items:center;justify-content:flex-end;padding:0 10px;background:#fff;font-variant-numeric:tabular-nums}
+.box.ns{color:var(--mut2);justify-content:center;background:#FAF9F6}
+.box.miss{border-color:#F2D59A;background:#FFF9EC;color:#93620a;justify-content:center}
+.deal{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:14px}
+.line{display:grid;grid-template-columns:minmax(0,1fr) 120px 130px;gap:10px;padding:9px 0;border-bottom:1px solid var(--line2);align-items:center}
+.line:last-child{border-bottom:0}
+.line small{display:block;color:var(--muted);font-size:11.5px}
+.big{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.fx{color:var(--muted);font-size:11.5px}
+.ent{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr 1fr 90px;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line2)}
+.ent:last-child{border-bottom:0}
+.ent b{display:block}.ent small{color:var(--muted)}
+.chips{display:flex;gap:4px;flex-wrap:wrap}
+.plan{background:#fff;border-radius:12px;padding:20px 24px;border:1px solid #dcd8d1;max-width:1240px;margin:0 auto 34px}
+.plan h3{margin:18px 0 6px;font-size:15px}.plan h3:first-child{margin-top:0}
+.plan p,.plan li{color:#3E4550}
+.plan table{border-collapse:collapse;width:100%}
+.plan th,.plan td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.plan th{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2)}
+@media (max-width:900px){
+  .two,.deal,.grid2{grid-template-columns:1fr}
+  .frame{padding:14px}
+  .mrow{grid-template-columns:30px minmax(0,1fr) 90px}
+  .mrow > :nth-child(n+4){display:none}
+  .ent{grid-template-columns:1fr}
+  .line{grid-template-columns:minmax(0,1fr) 110px}.line > :nth-child(2){display:none}
+}
+</style></head>
+<body>
+
+<div class="intro">
+  <h1>Markets v2: currency, read straight from the price book</h1>
+  <p><b>What I found.</b> The price book already knows nine markets, each with a currency and symbol (US, UK, DK, NO, IS, SE, CH, AT, DE), and holds each item's price in each of them. But those prices are <b>reference only</b>. Every deal is still priced from the US list price, every figure is printed through one US-dollar formatter (<code>usd()</code>, used about 490 times across 25 files), and a few things around the price book only exist once, in dollars.</p>
+  <p><b>The change, in one line:</b> a market's column in the price book stops being "for reference" and becomes <b>that market's list price</b>, once the market is switched to Live. Everything a deal shows is then printed in the deal's market currency. No currency conversion happens anywhere in pricing; Norway's 1,450 kr is a price someone set, not $200 converted.</p>
+  <p><b>Analogy:</b> today the price book is a menu with a US column you can order from and eight columns that are translations for interest. After this, each column is a real menu for that country's restaurant, and the kitchen (the pricing engine) cooks from whichever menu the table is seated at.</p>
+</div>
+
+<!-- 1 -->
+<div class="label"><span class="n">1</span>Price book audit: what changes
+  <small>Everything below was checked against how the price book stores things today. "OK" means it already works per market; the other rows are the work.</small>
+</div>
+<div class="frame">
+  <div class="card wrap-x">
+    <table class="t">
+      <thead><tr><th style="width:24%">Part of the price book</th><th style="width:30%">Today</th><th style="width:34%">Change</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="w">Market list</td><td>Nine markets written into the code, with currency and symbol.</td><td>Move to <b>Settings → Markets</b> (seeded with the same nine) so a market can be added, set Live or given a format without a code change.</td><td><span class="pill ch2">Change</span></td></tr>
+        <tr><td class="w">Price per market</td><td>Stored per item and market, with "not sold here". US is the only one deals use.</td><td>Keep the storage. A <b>Live</b> market's column becomes its list price for deals in that market.</td><td><span class="pill ok">OK</span></td></tr>
+        <tr><td class="w">Price formatting</td><td>Every market uses US separators: <code>1,450 kr</code>, <code>CHF 1,234.5</code>.</td><td>Per-market format: symbol and its position, thousands separator, decimal places, rounding. Norway prints <code>1 450 kr</code>, Germany <code>1.450 €</code>, Iceland has no decimals.</td><td><span class="pill ch2">Change</span></td></tr>
+        <tr><td class="w">Market gaps</td><td>Shown as a count ("26 not-sold cells across 9 markets").</td><td>Becomes the market's <b>readiness check</b>: a market can't go Live while an item it sells has no price.</td><td><span class="pill new">New</span></td></tr>
+        <tr><td class="w">Equipment purchase prices</td><td>The sheet prices these for the US and UK only.</td><td>The other seven markets show them as gaps. Either price them or mark them "not sold"; a market can go Live without equipment purchase.</td><td><span class="pill ch2">Data</span></td></tr>
+        <tr><td class="w">Pilot pricing per item</td><td>One default pilot price per item, in USD.</td><td>A pilot price per market, next to the list price in the item's Pricing tab.</td><td><span class="pill ch2">Change</span></td></tr>
+        <tr><td class="w">Guardrail thresholds</td><td>Already stored per market.</td><td>Nothing; they start applying once a market is Live.</td><td><span class="pill ok">OK</span></td></tr>
+        <tr><td class="w">Installation finish and credits</td><td>Flat amounts in USD (concealed install, standard credit).</td><td>Priced per market like any other item, since they're already price book items.</td><td><span class="pill ch2">Change</span></td></tr>
+        <tr><td class="w">Cost book</td><td>One cost book, in USD.</td><td>One cost book per market, in its currency. A new market starts from the US cost book converted at the market's rate, marked "converted, check these".</td><td><span class="pill ch2">Change</span></td></tr>
+        <tr><td class="w">Proposal names, display names, SKUs, core products</td><td>Shared by all markets.</td><td>Stay shared (English is fine for now).</td><td><span class="pill ok">OK</span></td></tr>
+        <tr><td class="w">Geographies (Settings → Types)</td><td>Each geography can already point at a price book market.</td><td>Becomes how a deal's market is picked: choose the geography on Deal details, and the market (and currency) follows. That's one field the rep already fills in, not a new one.</td><td><span class="pill ok">Reuse</span></td></tr>
+        <tr><td class="w">Export</td><td>One price column per market.</td><td>Add the currency code to each column header.</td><td><span class="pill ch2">Small</span></td></tr>
+        <tr><td class="w">ROI assumptions <span class="key">OUTSIDE THE PRICE BOOK</span></td><td>US figures in USD (night-shift hourly wage $22, cost per hospitalization, and so on).</td><td>Per-market ROI defaults, in the market's currency. Without them, a Norwegian business case would compare kroner prices with dollar savings.</td><td><span class="pill bad">Must do</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 2 -->
+<div class="label"><span class="n">2</span>Price book: a market's readiness and the Live switch
+  <small>Selecting a market in the price book's Market list shows its status at the top. Switching it to Live is what lets deals be priced in it; until then it's reference only, as today.</small>
+</div>
+<div class="frame">
+  <div class="two">
+    <div class="card">
+      <div class="ch"><span class="mc on">NO</span><b>Norway</b><span class="pill gray">Reference only</span><span class="sp"></span><span class="btn ghost">Format…</span><span class="btn" style="opacity:.45">Make Live</span></div>
+      <div class="cb">
+        <p style="margin:0 0 6px;font-weight:600">Before Norway can price deals</p>
+        <div class="ready"><span class="tick y">✓</span><div>Currency and format<small>NOK · <code>1 450 kr</code> · no decimals on totals</small></div></div>
+        <div class="ready"><span class="tick y">✓</span><div>Platform and add-on prices<small>24 of 24 items priced or marked not sold</small></div></div>
+        <div class="ready"><span class="tick n">!</span><div>Equipment purchase<small>11 items have no price. Price them, or mark equipment purchase as not sold in Norway.</small></div><a>Fix ›</a></div>
+        <div class="ready"><span class="tick n">!</span><div>Cost book<small>Converted from the US at 1 USD = 10.9 NOK. Nobody has checked it yet.</small></div><a>Review ›</a></div>
+        <div class="ready"><span class="tick n">!</span><div>ROI defaults<small>Wages and hospitalization cost are still the US figures.</small></div><a>Set ›</a></div>
+        <div class="ready"><span class="tick y">✓</span><div>Contracting entity<small>Teton (default for markets without their own)</small></div></div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Why a gate?</b> Once a market is Live, a rep can send a proposal from it. Missing prices would show up as zeros on a customer's page. The check makes "ready" visible and blocks only on what would make a wrong proposal.</p>
+      <p><b>Going Live doesn't touch existing deals.</b> US deals stay in USD. Norwegian deals can now be created (or a geography switched to Norway on a deal with no saved versions).</p>
+      <p>The existing "Market gaps" card and the green dots in the list are reused; they just become the to-do list.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 3 -->
+<div class="label"><span class="n">3</span>Item drawer, Pricing tab: list and pilot price per market
+  <small>This is the drawer from your screenshot. The prices are the same ones already there; the changes are the Live/Reference status, a pilot price per market, and each price shown in its own market's format.</small>
+</div>
+<div class="frame">
+  <div class="two">
+    <div class="card">
+      <div class="ch"><b>Common area setup</b><span class="pill ch2" style="background:#FDEBD3">One-time</span><span class="sp"></span><span style="color:var(--mut2)">TT-ADD-003</span></div>
+      <div class="cb">
+        <div class="mrow hd"><span></span><span>Market</span><span style="text-align:right">List price</span><span style="text-align:right">Pilot price</span><span style="text-align:right">Shows as</span></div>
+        <div class="mrow"><span class="mc">US</span><span>United States <span class="pill ok">Live</span></span><span class="box">200</span><span class="box">0</span><span class="num">$200</span></div>
+        <div class="mrow"><span class="mc">UK</span><span>United Kingdom <span class="pill ok">Live</span></span><span class="box">200</span><span class="box">0</span><span class="num">£200</span></div>
+        <div class="mrow"><span class="mc">DK</span><span>Denmark</span><span class="box">1000</span><span class="box">0</span><span class="num">1.000 kr.</span></div>
+        <div class="mrow"><span class="mc on">NO</span><span>Norway</span><span class="box">1450</span><span class="box">0</span><span class="num">1 450 kr</span></div>
+        <div class="mrow"><span class="mc">IS</span><span>Iceland</span><span class="box">18500</span><span class="box">0</span><span class="num">18.500 kr.</span></div>
+        <div class="mrow"><span class="mc">SE</span><span>Sweden</span><span class="box">2700</span><span class="box miss">—</span><span class="num">2 700 kr</span></div>
+        <div class="mrow"><span class="mc">CH</span><span>Switzerland</span><span class="box">300</span><span class="box">0</span><span class="num">CHF 300</span></div>
+        <div class="mrow"><span class="mc">AT</span><span>Austria</span><span class="box">200</span><span class="box">0</span><span class="num">200 €</span></div>
+        <div class="mrow"><span class="mc">DE</span><span>Germany</span><span class="box">200</span><span class="box">0</span><span class="num">200 €</span></div>
+        <p class="help" style="margin-bottom:0">Each market's own price, set by hand. Nothing is converted. An empty pilot price uses the item's pilot rule (here: free during the pilot).</p>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>"Shows as"</b> is a live preview of the market's format, so a misplaced zero in Iceland (18 500 vs 1 850) is obvious.</p>
+      <p><b>Guardrails</b> stay on their own tab, already per market.</p>
+      <p><b>History</b> already logs per-market price changes; it gains the currency in each entry ("Norway: 1 300 kr → 1 450 kr").</p>
+    </div>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="label"><span class="n">4</span>Settings → Markets: format drawer
+  <small>Each currency's writing rules in one place, so nobody has to remember that Swiss prices round to 5 rappen or that Denmark writes "kr." with a full stop.</small>
+</div>
+<div class="frame">
+  <div class="two">
+    <div class="card" style="max-width:560px">
+      <div class="ch"><span class="mc on">NO</span><b>Norway</b><span class="sp"></span><span style="color:var(--mut2)">✕</span></div>
+      <div class="cb">
+        <div class="grid2">
+          <div><p class="fl">Currency</p><div class="inp">NOK · Norwegian krone<span class="sp"></span>▾</div></div>
+          <div><p class="fl">Symbol</p><div class="inp">kr<span class="sp"></span><span class="seg" style="padding:2px"><span style="padding:2px 8px">Before</span><span class="on" style="padding:2px 8px">After</span></span></div></div>
+          <div><p class="fl">Thousands / decimal</p><div class="inp">Space and comma (1 450,50)<span class="sp"></span>▾</div></div>
+          <div><p class="fl">Decimals on totals</p><div class="seg"><span class="on">None</span><span>2</span></div></div>
+          <div><p class="fl">Round prices to <span>(optional)</span></p><div class="inp">Nearest 1<span class="sp"></span>▾</div></div>
+          <div><p class="fl">Dates</p><div class="inp">1. mars 2027 → 1 Mar 2027<span class="sp"></span>▾</div></div>
+        </div>
+        <p class="help">Dates stay in English month names, since proposals are in English.</p>
+        <p class="fl">Rate to USD <span>(only for roll-ups and starting a cost book)</span></p>
+        <div class="inp" style="max-width:260px">1 USD = 10.9 NOK<span class="sp"></span><span style="color:var(--muted);font-size:11.5px">set Dec 1</span></div>
+        <p class="help">Entered by hand each month to match finance. Never used to price a deal.</p>
+        <div class="preview">
+          <span>Price</span><b>1 450 kr</b>
+          <span>Monthly per bed</span><b>1 250 kr / bed / month</b>
+          <span>Total, 3 years</span><b>4 815 000 kr</b>
+          <span>Small number</span><b>12,50 kr</b>
+        </div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Starting values</b> for the nine markets:</p>
+      <ul>
+        <li>UK: <code>£1,450.50</code></li>
+        <li>DK: <code>1.450,50 kr.</code> · IS: <code>1.450 kr.</code> (no decimals)</li>
+        <li>NO, SE: <code>1 450,50 kr</code></li>
+        <li>CH: <code>CHF 1’450.50</code> (rounds to 0.05)</li>
+        <li>AT, DE: <code>1.450,50 €</code></li>
+      </ul>
+      <p>Users can still type <code>1450</code> or <code>1450.5</code> into any field; only the display changes.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="label"><span class="n">5</span>A deal priced in Norway
+  <small>The deal page, proposal, PDF and deal room all print through the deal's market. Leaders get a small "≈ USD" hint; reps and prospects never see a conversion.</small>
+</div>
+<div class="frame">
+  <div class="deal">
+    <div class="card">
+      <div class="ch"><b>Pricing check</b><span class="pill gray">NO · NOK</span><span class="sp"></span><span style="color:var(--muted);font-size:12px">Price book: Norway</span></div>
+      <div class="cb">
+        <div class="line"><div><b>Teton Platform</b><small>120 beds · per bed / month</small></div><span class="num" style="font-weight:400;color:var(--muted)">1 250 kr</span><span class="num">150 000 kr / mo</span></div>
+        <div class="line"><div><b>E-Call (Bluetooth)</b><small>120 beds · per bed / month</small></div><span class="num" style="font-weight:400;color:var(--muted)">150 kr</span><span class="num">18 000 kr / mo</span></div>
+        <div class="line"><div><b>Common area setup</b><small>6 sensors · one-time</small></div><span class="num" style="font-weight:400;color:var(--muted)">1 450 kr</span><span class="num">8 700 kr</span></div>
+        <div class="line"><div><b>Teton installation</b><small>120 beds · one-time</small></div><span class="num" style="font-weight:400;color:var(--muted)">2 900 kr</span><span class="num">348 000 kr</span></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="cb">
+        <p style="margin:0;color:var(--muted)">Annual contract value</p>
+        <div class="big">2 016 000 kr</div>
+        <p class="fx">≈ $184,950 at 1 USD = 10.9 NOK (Dec 1). Leaders only.</p>
+        <hr style="border:0;border-top:1px solid var(--line2);margin:12px 0">
+        <p style="margin:0;color:var(--muted)">Deal margin <span class="key">INTERNAL</span></p>
+        <div class="big" style="font-size:18px">61%</div>
+        <p class="fx">From the Norway cost book, in NOK.</p>
+        <hr style="border:0;border-top:1px solid var(--line2);margin:12px 0">
+        <p style="margin:0;color:var(--muted)">Market</p>
+        <p style="margin:2px 0 0">Norway, from the geography on Deal details. Locked after the first saved version.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 6 -->
+<div class="label"><span class="n">6</span>Contracting entity: flexible until you decide
+  <small>You're not sure yet whether each market signs under its own Teton company. This keeps that decision out of the code: entities are a list, each market points at one, and a deal can be switched. Today, all markets point at the same one.</small>
+</div>
+<div class="frame">
+  <div class="two">
+    <div class="card">
+      <div class="ch"><b>Settings → Contracting entities</b><span class="sp"></span><span class="btn">＋ New entity</span></div>
+      <div class="cb">
+        <div class="ent" style="font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2);font-weight:600;padding-top:0"><span>Entity</span><span>Used by markets</span><span>Signs as</span><span></span></div>
+        <div class="ent"><div><b>Teton (US entity)</b><small>Legal name, address, registration no., tax no., bank details</small></div><div class="chips"><span class="mc">US</span><span class="mc">UK</span><span class="mc">DK</span><span class="mc">NO</span><span class="mc">IS</span><span class="mc">SE</span><span class="mc">CH</span><span class="mc">AT</span><span class="mc">DE</span></div><span>Jordan Park, COO</span><span class="pill ok">Default</span></div>
+        <div class="ent" style="opacity:.55"><div><b>Teton UK Ltd</b> <span class="key">EXAMPLE</span><small>Added later, if you set one up</small></div><div class="chips"><span class="mc">UK</span></div><span>Riley Chen, Director</span><span></span></div>
+        <p class="help" style="margin-bottom:0">The order form, agreement header, e-sign sender and invoice details all read from the deal's entity. When a version is sent for signature, the entity's details are copied into it, so editing an entity later never changes a signed contract.</p>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>How it bends to your decision:</b></p>
+      <ul>
+        <li><b>One company everywhere:</b> leave it as it is.</li>
+        <li><b>A company per market:</b> add the entity and point the market at it. New deals pick it up.</li>
+        <li><b>An exception for one deal</b> (say, a UK operator contracting through a US parent): Deal details has a "Contracting entity" field defaulting to the market's. Changing it needs deal desk or admin.</li>
+      </ul>
+      <p>Currency stays with the market, not the entity, so one entity can contract in several currencies.</p>
+    </div>
+  </div>
+</div>
+
+<!-- plan -->
+<div class="label"><span class="n">7</span>Plan, updated with your decisions</div>
+<div class="plan">
+  <h3>Decisions so far</h3>
+  <table>
+    <tr><th style="width:28%">Question</th><th>Answer → what it means</th></tr>
+    <tr><td>Currency</td><td>Read from the price book. A market's column becomes its list price once the market is Live. No conversion in pricing; a hand-entered monthly rate is used only for leaders' roll-ups and to start a new market's cost book.</td></tr>
+    <tr><td>Language</td><td>English only. Per-market default text handles spelling and wording ("care home").</td></tr>
+    <tr><td>Legal entity</td><td>Not decided, so it's a list in Settings, a default per market and an override per deal. Today everything points at one entity.</td></tr>
+    <tr><td>Collaborators across markets</td><td>Yes. Being added to a deal opens it, whatever your market. The deal still shows its own currency.</td></tr>
+  </table>
+
+  <h3>Phases</h3>
+  <table>
+    <tr><th style="width:22%">Phase</th><th>What ships</th><th style="width:8%">Size</th></tr>
+    <tr><td>P0 · Markets in Settings</td><td>The market list moves from code to Settings, seeded with today's nine and their prices. US is Live, the rest Reference. Users get home market and market access. Deals get a market from their geography (existing deals: US). No visible change for US deals.</td><td>M</td></tr>
+    <tr><td>P1 · One money formatter</td><td>Replace <code>usd()</code> (about 490 uses in 25 files) and about 40 hand-written "$" strings with a formatter that takes the deal's market: app, proposal, PDFs, deal room, emails, ROI calculator. Tests run a full NOK and a full GBP deal end to end and compare with the US totals.</td><td>L</td></tr>
+    <tr><td>P2 · Price book per market</td><td>Live switch and readiness check, format drawer, pilot price per market, per-market cost book, the engine reads the deal market's column.</td><td>M</td></tr>
+    <tr><td>P3 · ROI per market</td><td>ROI defaults (wages, hospitalization cost and so on) per market, in its currency.</td><td>S–M</td></tr>
+    <tr><td>P4 · Switcher and entities</td><td>Deals header switcher, All markets view, Contracting entities with per-market default and per-deal override, entity copied into the version on send.</td><td>M</td></tr>
+  </table>
+
+  <h3>Still open</h3>
+  <ul>
+    <li><b>UK Live first?</b> It's the only market with equipment purchase prices already in the sheet, so it can go Live soonest.</li>
+    <li><b>Who can switch a market to Live:</b> admin only, or deal desk too?</li>
+    <li><b>Rate source:</b> who enters the monthly USD rate? (Finance, through a Settings page with history.)</li>
+  </ul>
+</div>
+
+</body></html>
