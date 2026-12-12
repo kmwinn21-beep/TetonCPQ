@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Markets (plan + mock)</title>
+<style>
+:root{--ink:#15181d;--muted:#6B7380;--mut2:#8A919C;--line:#ECE8DF;--line2:#F1EEE7;--soft:#FBFAF7;--bg:#F7F5F0;--green:#2f9e62;--blue:#2F78C8;--violet:#6E5BD0;--amber:#93620a}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.45 Inter,system-ui,sans-serif;color:var(--ink);background:#e9e7e2}
+.intro{max-width:1240px;margin:28px auto 6px;padding:0 16px}
+.intro h1{font-size:21px;margin:0 0 6px}
+.intro p{margin:0 0 8px;color:#4A515C;max-width:980px}
+.label{max-width:1240px;margin:30px auto 10px;padding:0 16px;font-weight:800;font-size:14px;color:#4A515C}
+.label .n{display:inline-block;background:var(--ink);color:#fff;border-radius:6px;padding:2px 8px;margin-right:8px}
+.label small{display:block;font-weight:500;color:#5A616C;margin-top:6px;font-size:12.5px;max-width:1040px}
+.frame{max-width:1240px;margin:0 auto 34px;background:var(--bg);border-radius:12px;overflow:hidden;border:1px solid #dcd8d1}
+.pad{padding:22px}
+.key{display:inline-block;background:#FFF4DB;border:1px solid #F2D59A;color:#8A5A00;font-size:10.5px;font-weight:800;border-radius:5px;padding:1px 6px;letter-spacing:.4px}
+
+/* app chrome */
+.app{display:grid;grid-template-columns:60px minmax(0,1fr)}
+.rail{background:#1c1d1f;display:flex;flex-direction:column;align-items:center;padding:18px 0;gap:20px}
+.rail i{width:20px;height:20px;border-radius:5px;background:#3a3c40;display:block}.rail i.on{background:#55585e;outline:8px solid #2e3033}
+main{min-width:0;padding:24px 26px 30px}
+.top{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.top h2{font-size:24px;margin:0}
+.sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:6px;height:38px;background:var(--ink);color:#fff;border-radius:10px;padding:0 16px;font-weight:600;border:0;font:inherit;font-weight:600}
+.btn.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.lede{margin:4px 0 18px;color:var(--muted)}
+
+/* market switcher */
+.mk{position:relative}
+.mkbtn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 12px 0 10px;border:1px solid #D9D4CA;border-radius:10px;background:#fff;font-weight:600}
+.mkbtn .cur{font-size:11px;font-weight:700;color:var(--muted);background:#F1EEE7;border-radius:6px;padding:2px 6px}
+.mkbtn .chev{color:var(--mut2);margin-left:2px}
+.flag{width:20px;height:14px;border-radius:3px;display:inline-grid;place-items:center;font-size:8.5px;font-weight:800;color:#fff;letter-spacing:.2px}
+.f-us{background:#3B5BA9}.f-uk{background:#1F3A6E}.f-ca{background:#C8312C}.f-au{background:#1B6E5A}.f-all{background:#6B7380}
+.menu{position:absolute;right:0;top:44px;width:330px;background:#fff;border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(20,22,26,.16);z-index:5;overflow:hidden}
+.menu .mh{font-size:10.5px;letter-spacing:1.5px;color:var(--mut2);font-weight:700;padding:12px 14px 6px;text-transform:uppercase}
+.mi{display:grid;grid-template-columns:24px minmax(0,1fr) auto;gap:10px;align-items:center;padding:9px 14px}
+.mi:hover{background:var(--soft)}
+.mi.on{background:#F4F1EA}
+.mi b{font-weight:600}.mi small{display:block;color:var(--muted);font-size:11.5px}
+.mi .ct{font-size:11px;font-weight:600;color:var(--muted)}
+.mi .ck{color:var(--green);font-weight:800}
+.menu .mf{border-top:1px solid var(--line2);padding:10px 14px;color:var(--muted);font-size:11.5px}
+
+/* deal list */
+.sec{background:#fff;border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-bottom:14px}
+.sh{height:44px;display:flex;align-items:center;gap:10px;padding:0 16px;background:var(--soft);border-bottom:1px solid var(--line)}
+.sh b{font-size:11px;letter-spacing:1.6px;text-transform:uppercase;color:#4E5562}
+.sh .c{min-width:22px;height:20px;border-radius:99px;background:#E9E5DC;font-size:11px;font-weight:600;display:grid;place-items:center;padding:0 6px}
+.sh .tot{margin-left:auto;font-size:12px;color:var(--muted)}.sh .tot strong{color:var(--ink)}
+.row{display:grid;grid-template-columns:minmax(170px,1.4fr) 110px 130px 120px 130px;gap:12px;align-items:center;padding:0 16px;min-height:54px;border-bottom:1px solid var(--line2)}
+.row:last-child{border-bottom:0}
+.row.hd{min-height:34px;font-size:10px;font-weight:600;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut2)}
+.nm{font-weight:600;font-size:13.5px}.nm small{display:block;font-weight:400;color:var(--muted);font-size:11.5px}
+.r{text-align:right}
+.money{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+.money small{display:block;font-weight:400;color:var(--mut2);font-size:11px}
+.stage{display:flex;gap:3px;margin-bottom:3px}.stage i{width:14px;height:5px;border-radius:3px;background:#e1e4e8}.stage i.on{background:var(--ink)}
+.sm{font-size:11px;color:var(--muted)}
+.ow{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:#FCE7F0;color:#B8457A;font-size:9.5px;font-weight:700}
+.ow.b{background:#e9f0fc;color:var(--blue)}.ow.g{background:#e3f4ea;color:#23774a}.ow.a{background:#fdf1dc;color:#93620a}
+
+/* all markets strip */
+.strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) minmax(0,1.15fr);gap:10px;margin-bottom:16px}
+.card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.card .t{display:flex;align-items:center;gap:7px;font-weight:600}
+.card .v{font-size:20px;font-weight:700;margin-top:6px;font-variant-numeric:tabular-nums}
+.card .s{color:var(--muted);font-size:11.5px}
+.card.conv{background:#F4F1EA;border-style:dashed}
+.chip{font-size:10.5px;font-weight:600;border-radius:99px;padding:2px 8px;background:#f1f2f4;color:#4a5058;white-space:nowrap}
+.chip.mkt{display:inline-flex;align-items:center;gap:5px;background:#F1EEE7}
+
+/* notes column */
+.two{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+.side p{margin:0 0 11px;color:#3E4550}.side b{color:var(--ink)}
+.side ul{margin:0 0 11px;padding-left:18px;color:#3E4550}.side li{margin:3px 0}
+
+/* drawers / dialogs */
+.sheet{background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 10px 30px rgba(20,22,26,.08);overflow:hidden}
+.sheet .hd{display:flex;align-items:center;justify-content:space-between;padding:16px 18px;border-bottom:1px solid var(--line)}
+.sheet .hd b{font-size:16px}
+.sheet .bd{padding:16px 18px}
+.fl{font-weight:600;margin:0 0 6px}.fl span{font-weight:400;color:var(--muted)}
+.inp{height:40px;border:1px solid #D9D4CA;border-radius:9px;display:flex;align-items:center;gap:8px;padding:0 12px;background:#fff;margin-bottom:6px}
+.help{color:var(--muted);font-size:11.5px;margin:0 0 16px}
+.seg{display:inline-flex;background:#EFEDE8;border-radius:9px;padding:3px;margin-bottom:8px}
+.seg span{padding:5px 12px;font-size:12px;font-weight:600;color:var(--muted);border-radius:7px}
+.seg span.on{background:#fff;color:var(--ink);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.checks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.cb{display:flex;align-items:center;gap:8px;border:1px solid var(--line);border-radius:9px;padding:8px 10px}
+.cb i{width:16px;height:16px;border-radius:4px;border:1.5px solid #B9B3A8;display:grid;place-items:center;font-style:normal;font-size:11px;color:#fff}
+.cb.on i{background:var(--ink);border-color:var(--ink)}
+.cb small{margin-left:auto;color:var(--mut2)}
+.lock{display:flex;gap:8px;align-items:flex-start;background:#F4F1EA;border-radius:9px;padding:9px 11px;color:#4A515C;font-size:12px}
+
+/* settings markets table */
+.mt{width:100%;border-collapse:collapse}
+.mt th{font-size:10px;letter-spacing:1.3px;text-transform:uppercase;color:var(--mut2);text-align:left;font-weight:600;padding:9px 12px;border-bottom:1px solid var(--line)}
+.mt td{padding:11px 12px;border-bottom:1px solid var(--line2);vertical-align:middle}
+.mt tr:last-child td{border-bottom:0}
+.mt td.nm2{font-weight:600}
+.pill{font-size:10.5px;font-weight:700;border-radius:99px;padding:2px 8px}
+.pill.live{background:#e3f4ea;color:#23774a}.pill.set{background:#fdf1dc;color:#93620a}
+
+/* plan */
+.plan{background:#fff;border-radius:12px;padding:20px 24px;border:1px solid #dcd8d1;max-width:1240px;margin:0 auto 34px}
+.plan h3{margin:18px 0 6px;font-size:15px}.plan h3:first-child{margin-top:0}
+.plan p,.plan li{color:#3E4550}
+.plan table{border-collapse:collapse;width:100%;margin:6px 0 4px}
+.plan th,.plan td{text-align:left;padding:7px 10px;border-bottom:1px solid var(--line2);vertical-align:top}
+.plan th{font-size:10.5px;letter-spacing:1.2px;text-transform:uppercase;color:var(--mut2)}
+.wrap-x{overflow-x:auto}
+
+/* phone */
+.phone{width:390px;border:1px solid #d6d1c7;border-radius:28px;background:var(--bg);overflow:hidden;margin:0 auto}
+.phone .pt{padding:18px 16px 10px}
+.phone .ph-row{display:flex;align-items:center;gap:8px;margin-top:10px}
+.phone .mkbtn{height:44px;flex:1}
+.phone .btn{height:44px}
+.phone .pc{background:#fff;border:1px solid var(--line);border-radius:12px;margin:0 16px 10px;padding:12px 14px}
+
+@media (max-width:900px){
+  .two{grid-template-columns:1fr}
+  .strip{grid-template-columns:1fr 1fr}
+  .app{grid-template-columns:1fr}.rail{display:none}
+  main{padding:18px 16px}
+  .row{grid-template-columns:minmax(140px,1fr) 110px;}
+  .row > :nth-child(n+3){display:none}
+  .checks{grid-template-columns:1fr}
+}
+</style></head>
+<body>
+
+<div class="intro">
+  <h1>Markets: one app, separate deal books per country</h1>
+  <p><b>The short version.</b> Your instinct is right, with one change. A market shouldn't be just a filter on the deals list. It should be a first-class setting that owns its own <b>currency, price book, cost book, number and date format</b>.</p>
+  <p>Every deal belongs to one market and is priced in that market's currency from start to finish. Each user has a <b>home market</b>, plus the markets they're allowed to see. A rep in one market never sees a switcher; their app simply <em>is</em> their market. Leaders get the market switcher in the deals header, as you suggested. Their choice also carries over to the price book, library and templates, so they never look at UK deals against US prices.</p>
+  <p><b>Analogy:</b> think of separate company branches sharing one head office. Each branch has its own till, its own currency and its own price list. Head office can step into any branch, or stand on the balcony and see them all at once. It never adds pounds and dollars together without saying the exchange rate.</p>
+</div>
+
+<!-- 1 -->
+<div class="label"><span class="n">1</span>Leader view: market switcher in the deals header
+  <small>Shown only to people with access to more than one market (by default admin, RevOps / deal desk, VP of Sales and CEO; you can grant it per user). It sits in the same row as New deal. The choice is remembered per person, and New deal creates the deal in the market being viewed.</small>
+</div>
+<div class="frame"><div class="app">
+  <div class="rail"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+  <main>
+    <div class="top">
+      <h2>Deals</h2>
+      <span class="sp"></span>
+      <div class="mk">
+        <span class="mkbtn"><span class="flag f-uk">GB</span>United Kingdom <span class="cur">GBP £</span><span class="chev">▾</span></span>
+        <div class="menu">
+          <div class="mh">Show deals for</div>
+          <div class="mi"><span class="flag f-all">ALL</span><span><b>All markets</b><small>Grouped by market, each in its own currency</small></span><span class="ct">96</span></div>
+          <div class="mi"><span class="flag f-us">US</span><span><b>United States</b><small>USD $ · Price book US-2027</small></span><span class="ct">71</span></div>
+          <div class="mi on"><span class="flag f-uk">GB</span><span><b>United Kingdom</b><small>GBP £ · Price book UK-2027</small></span><span class="ck">✓</span></div>
+          <div class="mi"><span class="flag f-ca">CA</span><span><b>Canada</b><small>CAD $ · Price book CA-2027</small></span><span class="ct">9</span></div>
+          <div class="mi"><span class="flag f-au">AU</span><span><b>Australia</b><small>AUD $ · Setting up</small></span><span class="ct">0</span></div>
+          <div class="mf">Also switches the Price book, Content library and Templates to this market.</div>
+        </div>
+      </div>
+      <span class="btn">＋ New deal</span>
+    </div>
+    <p class="lede">16 deals in the United Kingdom · prices in GBP</p>
+    <div class="sec" style="max-width:820px;margin-bottom:110px">
+      <div class="sh"><b>Open deals</b><span class="c">12</span><span class="tot">Pipeline <strong>£1.84m</strong> / yr</span></div>
+      <div class="row hd"><span>Deal</span><span>Owner</span><span>Stage</span><span class="r">Beds</span><span class="r">Annual value</span></div>
+      <div class="row"><span class="nm">Oakfield Care Homes<small>4 homes · Leeds</small></span><span><span class="ow b">JP</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="r">212</span><span class="money">£318,400</span></div>
+      <div class="row"><span class="nm">Thornbury House<small>1 home · Bristol</small></span><span><span class="ow g">RC</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sm">Teton Review</span></span><span class="r">64</span><span class="money">£96,000</span></div>
+      <div class="row"><span class="nm">Elmwood Living<small>7 homes · Manchester</small></span><span><span class="ow b">JP</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sm">Agreement</span></span><span class="r">389</span><span class="money">£583,500</span></div>
+    </div>
+  </main>
+</div></div>
+
+<!-- 2 -->
+<div class="label"><span class="n">2</span>Leader view: All markets
+  <small>Deals are grouped by market, and every figure is in its own market's currency. Totals are never added across currencies silently. There's one optional "converted" card, clearly labelled with the rate and the date of the rate, for board-level roll-ups.</small>
+</div>
+<div class="frame"><div class="app">
+  <div class="rail"><i></i><i class="on"></i><i></i><i></i><i></i></div>
+  <main>
+    <div class="top">
+      <h2>Deals</h2><span class="sp"></span>
+      <span class="mkbtn"><span class="flag f-all">ALL</span>All markets<span class="chev">▾</span></span>
+      <span class="btn">＋ New deal</span>
+    </div>
+    <p class="lede">96 deals in 3 markets · New deal asks which market</p>
+    <div class="strip">
+      <div class="card"><div class="t"><span class="flag f-us">US</span>United States</div><div class="v">$9.42m</div><div class="s">71 deals · open pipeline / yr</div></div>
+      <div class="card"><div class="t"><span class="flag f-uk">GB</span>United Kingdom</div><div class="v">£1.84m</div><div class="s">16 deals · open pipeline / yr</div></div>
+      <div class="card"><div class="t"><span class="flag f-ca">CA</span>Canada</div><div class="v">CA$0.71m</div><div class="s">9 deals · open pipeline / yr</div></div>
+      <div class="card"><div class="t"><span class="flag f-au">AU</span>Australia</div><div class="v" style="color:var(--mut2)">—</div><div class="s">Setting up · no deals yet</div></div>
+      <div class="card conv"><div class="t">≈ Total in USD <span class="key">OPTIONAL</span></div><div class="v">$12.27m</div><div class="s">Converted at rates of Dec 1, 2026 (£1 = $1.27, CA$1 = $0.72). For roll-ups only; never shown on proposals.</div></div>
+    </div>
+    <div class="sec">
+      <div class="sh"><span class="flag f-us">US</span><b>United States</b><span class="c">71</span><span class="tot">USD $</span></div>
+      <div class="row"><span class="nm">ABC Senior Living<small>6 communities</small></span><span><span class="ow">DL</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="r">410</span><span class="money">$642,000</span></div>
+      <div class="row"><span class="nm">Maple Grove<small>2 communities</small></span><span><span class="ow a">MS</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sm">Teton Review</span></span><span class="r">148</span><span class="money">$231,600</span></div>
+      <div class="row hd" style="justify-content:start"><span style="color:var(--blue);letter-spacing:.3px;text-transform:none;font-size:12px">Show all 71 ›</span></div>
+    </div>
+    <div class="sec">
+      <div class="sh"><span class="flag f-uk">GB</span><b>United Kingdom</b><span class="c">16</span><span class="tot">GBP £</span></div>
+      <div class="row"><span class="nm">Elmwood Living<small>7 homes</small></span><span><span class="ow b">JP</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i><i></i></span><span class="sm">Agreement</span></span><span class="r">389</span><span class="money">£583,500</span></div>
+      <div class="row"><span class="nm">Oakfield Care Homes<small>4 homes</small></span><span><span class="ow b">JP</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="r">212</span><span class="money">£318,400</span></div>
+    </div>
+  </main>
+</div></div>
+
+<!-- 3 -->
+<div class="label"><span class="n">3</span>Rep view: no switcher at all
+  <small>A rep with access to one market sees exactly what they see today. The only change is a quiet market chip under the title, so a screenshot shared in Slack still says which currency it's in. Desktop and phone are shown side by side.</small>
+</div>
+<div class="frame pad">
+  <div class="two" style="grid-template-columns:minmax(0,1fr) 390px">
+    <div class="sec" style="margin:0">
+      <div style="padding:18px 18px 12px;display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+        <div><h2 style="margin:0;font-size:22px">Deals</h2><span class="chip mkt" style="margin-top:6px;display:inline-flex"><span class="flag f-ca" style="width:16px;height:11px;font-size:7px">CA</span>Canada · CAD</span></div>
+        <span class="sp"></span><span class="btn">＋ New deal</span>
+      </div>
+      <div class="row hd"><span>Deal</span><span>Owner</span><span>Stage</span><span class="r">Beds</span><span class="r">Annual value</span></div>
+      <div class="row"><span class="nm">Cedar Ridge<small>3 communities · Calgary</small></span><span><span class="ow g">RC</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i></i><i></i><i></i></span><span class="sm">Teton Review</span></span><span class="r">180</span><span class="money">CA$288,000</span></div>
+      <div class="row"><span class="nm">Willow Haven<small>1 community · Ottawa</small></span><span><span class="ow g">RC</span></span><span><span class="stage"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i></span><span class="sm">Prospect Review</span></span><span class="r">72</span><span class="money">CA$115,200</span></div>
+    </div>
+    <div class="phone">
+      <div class="pt">
+        <h2 style="margin:0;font-size:22px">Deals</h2>
+        <div class="ph-row">
+          <span class="mkbtn"><span class="flag f-uk">GB</span>United Kingdom<span class="sp"></span><span class="chev">▾</span></span>
+          <span class="btn">＋</span>
+        </div>
+        <p class="sm" style="margin:8px 0 0">Leader on a phone: the switcher takes the full row and opens as a bottom sheet.</p>
+      </div>
+      <div class="pc"><div class="nm">Oakfield Care Homes<small>4 homes · Prospect Review</small></div><div class="money" style="text-align:left;margin-top:6px">£318,400 / yr</div></div>
+      <div class="pc"><div class="nm">Thornbury House<small>1 home · Teton Review</small></div><div class="money" style="text-align:left;margin-top:6px">£96,000 / yr</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- 4 -->
+<div class="label"><span class="n">4</span>Settings → Users: home market and market access
+  <small>This is your "Market field on each user", split into two parts. The <b>home market</b> is where their new deals go and what they see first. <b>Market access</b> controls what they can open. Leader roles default to All, and anyone can be widened, so a UK rep covering Ireland gets two markets.</small>
+</div>
+<div class="frame pad">
+  <div class="two">
+    <div class="sheet" style="max-width:520px">
+      <div class="hd"><b>Edit user · Jordan Park</b><span style="color:var(--mut2)">✕</span></div>
+      <div class="bd">
+        <p class="fl">Role</p><div class="inp">Rep<span class="sp"></span>▾</div><p class="help"></p>
+        <p class="fl">Home market</p>
+        <div class="inp"><span class="flag f-uk">GB</span>United Kingdom · GBP<span class="sp"></span>▾</div>
+        <p class="help">New deals they create go here. Their deals list opens here.</p>
+        <p class="fl">Market access</p>
+        <div class="seg"><span>Home only</span><span class="on">Chosen markets</span><span>All markets</span></div>
+        <div class="checks">
+          <div class="cb on"><i>✓</i><span class="flag f-uk">GB</span>United Kingdom<small>home</small></div>
+          <div class="cb on"><i>✓</i><span class="flag f-us">US</span>United States</div>
+          <div class="cb"><i></i><span class="flag f-ca">CA</span>Canada</div>
+          <div class="cb"><i></i><span class="flag f-au">AU</span>Australia</div>
+        </div>
+        <div class="lock">ⓘ<span>With more than one market, Jordan gets the market switcher on Deals. Collaborators added to a deal can always open that deal, whatever their market.</span></div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Defaults by role</b>, which an admin can change under Permissions like any other grant:</p>
+      <ul>
+        <li>Rep: <b>Home only</b></li>
+        <li>Deal desk / RevOps: <b>All markets</b></li>
+        <li>VP of Sales, CEO, Admin: <b>All markets</b></li>
+      </ul>
+      <p>This plugs into the existing <em>reach</em> model (own / collab / all). Market is checked first, then the existing rules. A rep's "all deals" becomes "all deals <em>in my markets</em>".</p>
+      <p><b>Why not one market per user?</b> Regional leads, people covering two countries and new hires shadowing another market all break a single field. Home market plus access covers them with no special cases.</p>
+    </div>
+  </div>
+</div>
+
+<!-- 5 -->
+<div class="label"><span class="n">5</span>Settings → Markets (admin)
+  <small>A market is more than a label. This is where each one gets its currency, formats, price book and tax wording. A market stays in "Setting up" (hidden from switchers) until it has a price book, so nobody can quote Australia from US prices.</small>
+</div>
+<div class="frame pad">
+  <div class="sec wrap-x" style="margin:0">
+    <table class="mt">
+      <thead><tr><th>Market</th><th>Currency</th><th>Formats</th><th>Price book</th><th>Cost book</th><th>Tax line</th><th>People</th><th>Deals</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td class="nm2"><span class="flag f-us">US</span> United States</td><td>USD $</td><td>1,234.56 · Mar 1, 2027</td><td>US-2027</td><td>US</td><td>None</td><td>14</td><td>71</td><td><span class="pill live">Live</span></td></tr>
+        <tr><td class="nm2"><span class="flag f-uk">GB</span> United Kingdom</td><td>GBP £</td><td>1,234.56 · 1 Mar 2027</td><td>UK-2027</td><td>UK</td><td>+ VAT 20%</td><td>4</td><td>16</td><td><span class="pill live">Live</span></td></tr>
+        <tr><td class="nm2"><span class="flag f-ca">CA</span> Canada</td><td>CAD $</td><td>1,234.56 · 2027-03-01</td><td>CA-2027</td><td>CA</td><td>+ GST/HST</td><td>2</td><td>9</td><td><span class="pill live">Live</span></td></tr>
+        <tr><td class="nm2"><span class="flag f-au">AU</span> Australia</td><td>AUD $</td><td>1,234.56 · 1 Mar 2027</td><td style="color:var(--amber)">Needs one</td><td>—</td><td>+ GST 10%</td><td>0</td><td>0</td><td><span class="pill set">Setting up</span></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="sm" style="margin:10px 2px 0">"+ New market" starts by copying an existing market's price book. You re-enter the prices; currencies are never auto-converted into list prices.</p>
+</div>
+
+<!-- 6 -->
+<div class="label"><span class="n">6</span>New deal: market chosen once, then locked
+  <small>This defaults to the market being viewed, or the person's home market. Once a version is saved, the market (and so the currency) is locked. Moving a deal means "Duplicate into another market", which re-prices it from that market's price book.</small>
+</div>
+<div class="frame pad">
+  <div class="two">
+    <div class="sheet" style="max-width:460px">
+      <div class="hd"><b>New deal</b><span style="color:var(--mut2)">✕</span></div>
+      <div class="bd">
+        <p class="fl">Prospect name</p><div class="inp">Oakfield Care Homes</div><p class="help"></p>
+        <p class="fl">Market</p>
+        <div class="inp"><span class="flag f-uk">GB</span>United Kingdom · GBP · Price book UK-2027<span class="sp"></span>▾</div>
+        <div class="lock" style="margin-top:8px">🔒<span>Prices, the proposal and the order form will be in <b>GBP</b>. You can't change the market after the first version is saved; use Duplicate into another market instead.</span></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:16px"><span class="btn ghost">Cancel</span><span class="btn">Create deal</span></div>
+      </div>
+    </div>
+    <div class="side">
+      <p><b>Why lock it?</b> A version is a frozen price quote. If the market could change, the saved versions, the shared link and a signed order form could disagree about currency. Locking keeps every artifact honest.</p>
+      <p><b>Reps with one market</b> never see this field; it's filled in silently.</p>
+    </div>
+  </div>
+</div>
+
+<!-- plan -->
+<div class="label"><span class="n">7</span>Plan</div>
+<div class="plan">
+  <h3>What belongs to a market, and what's shared</h3>
+  <div class="wrap-x"><table>
+    <tr><th>Per market (separate copy)</th><th>Shared, with per-market overrides</th><th>Global (one for everyone)</th></tr>
+    <tr>
+      <td>Currency, number and date format · Price book (SKUs, prices, display names) · Cost book and margin targets · Guardrail thresholds and approvers · Tax line wording · E-sign sender / legal entity name</td>
+      <td>Proposal templates and default text (UK spelling, "care home" vs "community") · Content library items (tag an item to markets; untagged means everywhere) · Deal room templates · Email templates</td>
+      <td>Users, roles and permissions · Types lists (customer roles, stages, stakeholders) · Notifications · Decision matrix criteria library</td>
+    </tr>
+  </table></div>
+
+  <h3>How it works underneath</h3>
+  <ul>
+    <li><b>Markets table:</b> id, name, country code, currency (ISO code), locale, tax label, status. The US is seeded as the first market, and every existing deal, price book and cost book is backfilled to US. Nothing changes for anyone today.</li>
+    <li><b>Deals</b> get a <code>market_id</code> that's locked after the first saved version. Every list, search, notification feed and activity panel filters by the viewer's market access.</li>
+    <li><b>Users</b> get <code>home_market</code> and <code>market_access</code> (home / chosen list / all). This is checked on the server for every deal API, not just hidden in the UI.</li>
+    <li><b>Money formatting:</b> today about 135 places hard-code <code>en-US</code> / <code>USD</code>. They all move to one <code>money(draft, n)</code> helper that reads the deal's market. This is the biggest and most important step, and it's mechanical.</li>
+    <li><b>Price book and cost book</b> become keyed by market. The pricing engine is currency-agnostic already (it's numbers); only labels and formatting change.</li>
+    <li><b>The switcher remembers</b> the last market per person (stored on the user, so it follows them across devices) and applies to Deals, Price book, Content library and Templates.</li>
+  </ul>
+
+  <h3>Phases</h3>
+  <div class="wrap-x"><table>
+    <tr><th>Phase</th><th>What ships</th><th>Size</th></tr>
+    <tr><td>P0 · Foundations</td><td>Markets table, US seeded and backfilled, market on deals and users, server-side access checks. No visible change.</td><td>M</td></tr>
+    <tr><td>P1 · Money everywhere</td><td>One money/date formatter driven by the deal's market across the app, proposal, PDFs, emails and the deal room. Tests run a full GBP deal end to end.</td><td>L</td></tr>
+    <tr><td>P2 · Market books</td><td>Price book, cost book and guardrails per market. "New market" copies a price book's structure. The Setting up → Live gate.</td><td>M</td></tr>
+    <tr><td>P3 · Switcher and views</td><td>Header switcher, All markets view, rep chip, Users drawer fields, New deal market field, phone layouts, Duplicate into another market.</td><td>M</td></tr>
+    <tr><td>P4 · Localized content</td><td>Per-market default text and template overrides, library market tags, tax line on proposals and order forms, optional converted roll-up card.</td><td>M</td></tr>
+  </table></div>
+
+  <h3>Decisions for you</h3>
+  <ul>
+    <li><b>Converted totals:</b> show the optional "≈ Total in USD" card at all, and if so, who sets the rate (manual monthly rate vs. a rates feed)? I'd recommend a manual rate in Settings → Markets, so the numbers match finance.</li>
+    <li><b>Language:</b> is English-only fine for now (UK/CA/AU), with spelling handled through per-market default text? Full translation is a much bigger project and isn't needed for English-speaking markets.</li>
+    <li><b>Legal entity:</b> does each market sign under its own Teton entity? If so, the order form and e-sign need that per market.</li>
+    <li><b>Collaborators across markets:</b> the mock lets a US solutions engineer added to a UK deal open it. Is that what you want?</li>
+  </ul>
+</div>
+
+</body></html>
