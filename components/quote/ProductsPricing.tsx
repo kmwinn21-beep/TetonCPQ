@@ -9,7 +9,7 @@
 import { pilotOf } from '@/lib/pricing/pilot';
 import { useContext, useEffect, useMemo, useState } from 'react';
 import { Controller, useFormContext, useWatch } from 'react-hook-form';
-import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
+import { POLICY, SKU, purchaseSold, type PriceBook } from '@/lib/pricing/catalog';
 import { clawbackOn, creditSplits, installCreditPhases, monitors, scopeOf, sensorCreditPhases, sensorCreditPctOf, type DraftCommunity, type QuoteDraft } from '@/lib/quote/draft';
 import { sharedResidents } from '@/lib/quote/roomTypes';
 import { applyChoices, applyKit, changeNote, choicesOf, clearSensors, commonAreaOffered, dealProducts, hasImplementation, hasSensors, KITS, sensorCounts, visibleSettings, type Choices, type DealProduct, type Structure } from '@/lib/quote/products';
@@ -295,7 +295,7 @@ const STRUCTURES: Array<[Structure, string]> = [
 ];
 
 /** The two questions: how they buy, and what they're getting (plus options). */
-function BuildPanel({ c, onChange, disabled, lineup, extra, onExtra }: { c: Choices; onChange: (next: Choices) => void; disabled: boolean; lineup: Lineup; extra: string[]; onExtra: (ids: string[]) => void }) {
+function BuildPanel({ c, onChange, disabled, lineup, extra, onExtra, purchase = true }: { c: Choices; onChange: (next: Choices) => void; disabled: boolean; lineup: Lineup; extra: string[]; onExtra: (ids: string[]) => void; /** The deal's market sells equipment purchase. */ purchase?: boolean }) {
   // Core products added in the price book: cards (or option chips) of their own, picked per deal.
   const customs = lineup.cores.filter((x) => !BUILTIN_CORES.includes(x.id as never));
   const notOffered = (id: string) => !offeredFor(lineup, id, c.structure);
@@ -320,7 +320,7 @@ function BuildPanel({ c, onChange, disabled, lineup, extra, onExtra }: { c: Choi
     <div className="px-4 py-3.5 border-b border-[#ECE8DF]">
       <p className={`${eyebrow} mb-2`}>1 · How do they buy?</p>
       <SegGroup label="How do they buy?" className="inline-flex max-w-full rounded-[11px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white">
-        {STRUCTURES.map(([v, t]) => (
+        {STRUCTURES.filter(([v]) => purchase || v === 'subscription').map(([v, t]) => (
           <button
             key={v}
             type="button"
@@ -334,6 +334,7 @@ function BuildPanel({ c, onChange, disabled, lineup, extra, onExtra }: { c: Choi
           </button>
         ))}
       </SegGroup>
+      {!purchase && <p className="mt-1.5 text-[12px] text-[#6B7380]">Equipment purchase isn’t sold in this deal’s market (price book).</p>}
       <p className={`${eyebrow} mt-4 mb-2`}>2 · What are they getting?</p>
       <div className="grid gap-2.5 sm:grid-cols-3">
         <button type="button" role="checkbox" aria-checked={c.monitoring} disabled={disabled} onClick={() => onChange({ ...c, monitoring: !c.monitoring })} className={card(c.monitoring)}>
@@ -555,6 +556,7 @@ export function ProductsPricing({ book }: { book: PriceBook }) {
           lineup={dealLineup}
           extra={(d.extraCores ?? []).filter((id) => dealLineup.cores.some((x) => x.id === id))}
           onExtra={(ids) => setValue('extraCores', ids, { shouldDirty: true })}
+          purchase={purchaseSold(book)}
         />
         <Collapse open={!!toast}>
           {toast && (

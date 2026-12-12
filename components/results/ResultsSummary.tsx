@@ -93,6 +93,8 @@ interface Props {
   inPilot: boolean[];
   pilotMonths: number;
   capex: Omit<CapexResult, 'trace'>;
+  /** The deal's market sells equipment purchase (else no "Or buy it"). */
+  purchase?: boolean;
   /** Subscription totals over the purchase's ownership period (to compare). */
   opexTotal: number;
   headlines: Headline[];
@@ -103,7 +105,7 @@ interface Props {
   folds: React.ReactNode;
 }
 
-export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opexTotal, headlines, secondary, communities, caseName, show, folds }: Props) {
+export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opexTotal, headlines, secondary, communities, caseName, show, folds, purchase = true }: Props) {
   const money = useMoney();
   const exact = (n: number) => money(n, { cents: 'auto' });
   const scope = scopeByCommunity(draft);
@@ -179,7 +181,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
       </section>
 
       {/* What they pay */}
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr_1fr]">
+      <div className={`grid gap-4 ${purchase ? 'lg:grid-cols-[1.15fr_1fr_1fr]' : 'lg:grid-cols-2'}`}>
         {anyPilot ? (
           <Block title="The pilot" sub={`${pilotMonths} months · ${pilotPos.size} ${pilotPos.size === 1 ? 'community' : 'communities'}${pilotBeds ? ` · ${count(pilotBeds)} beds` : ''}`}>
             {pInsG.length > 0 && <Row label="Installation" sub={`${count(qty(pInsG))} × ${per(pInsG)}${pct(pInsC, pInsT)}`} value={money(pInsT - pInsC)} />}
@@ -204,7 +206,8 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
           {anyPilot && goLiveOnce > 0 && <Row label="One-time at other communities" sub="At their go-live" value={money(goLiveOnce)} />}
           {clawback > 0 && <Row label="Credits repaid if they don’t convert" sub="Clawback" value={money(clawback)} tone="credit" />}
         </Block>
-        <Block title="Or buy it" sub={`${years}-year cost of ownership`}>
+        {purchase && (
+          <Block title="Or buy it" sub={`${years}-year cost of ownership`}>
           <Row label="Equipment, one-time" sub={`${count(sum(capex.communities.flatMap((c) => (c.parts ?? []).filter((p) => p.monitoring).map((p) => p.beds))))} base packages + ${count(capex.sensors)} sensors`} value={money(capex.equipment)} />
           {capex.softwareBilling === 'upfront' ? (
             <Row label="Software & services, upfront" value={money(capex.software)} />
@@ -214,6 +217,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
           <Row label={`${years}-year cost of ownership`} value={money(capex.ownershipTotal)} strong />
           <Row label={`vs subscription over ${years} years`} value={`${vsSub > 0 ? '+' : vsSub < 0 ? '−' : ''}${money(Math.abs(vsSub))}`} tone={vsSub > 0 ? 'warn' : 'credit'} />
         </Block>
+        )}
       </div>
 
       {/* Headline returns */}

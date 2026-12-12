@@ -20,7 +20,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { runModel, subscriptionTotals, type ModelResult, type RoiCase, type Trace } from '@/lib/model';
-import { priceBook, SKU, type Product } from '@/lib/pricing/catalog';
+import { priceBook, purchaseSold, SKU, type Product } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { monthLabel, toModelInputs } from '@/lib/quote/toModelInputs';
@@ -311,6 +311,7 @@ export function ResultsView({ versionId, compare, quoteId, draft, stored, versio
       {tab === 'summary' ? (
         <div key="summary" className="drawer-in">
           <ResultsSummary
+            purchase={purchaseSold(book)}
             draft={draft}
             lines={priceLines}
             inPilot={cf.communities.map((c) => c.inPilot)}

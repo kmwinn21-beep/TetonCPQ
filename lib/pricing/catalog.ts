@@ -158,6 +158,15 @@ export const productGroup = (sku: string): 'subscription' | 'capex' | 'finish' =
 /** List prices keyed by SKU, as the app reads them. */
 export type PriceBook = Record<string, Product>;
 
+/** An equipment purchase item (capital purchase). */
+export const isPurchaseItem = (p: Pick<Product, 'sku'> & { category?: string | null }) => p.sku.startsWith('CAPEX-') || p.category === 'Capital purchase';
+
+/** Whether the deal's market sells equipment purchase: not when every purchase item is marked not sold there. */
+export function purchaseSold(book: PriceBook): boolean {
+  const items = Object.values(book).filter(isPurchaseItem);
+  return !items.length || items.some((p) => !p.notSold);
+}
+
 export function priceBook(products?: Product[]): PriceBook {
   // The built-in items alone: with their standard proposal names.
   const list = products ?? SEED_PRODUCTS.map((p) => (PROPOSAL_NAME_DEFAULTS[p.sku] ? { ...p, displayName: PROPOSAL_NAME_DEFAULTS[p.sku].display, cardName: PROPOSAL_NAME_DEFAULTS[p.sku].card } : p));

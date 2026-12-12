@@ -12,7 +12,7 @@ import { capexPricingFrom, type CapexPricing } from '@/lib/pricing/capex';
 import { finishFrom, normalizeFinish, type FinishSetting } from '@/lib/pricing/finish';
 import { normalizeLineup } from '@/lib/pricing/lineup';
 import { STANDARD_CASE_METRICS, DEFAULT_CLIENT, type CaseMetrics, type ClientAssumptions, type ComponentToggles, type RoiCase } from '@/lib/model';
-import { coversOf, POLICY, SEED_PRODUCTS, SKU, type PriceBook } from '@/lib/pricing/catalog';
+import { coversOf, POLICY, SEED_PRODUCTS, SKU, purchaseSold, type PriceBook } from '@/lib/pricing/catalog';
 import { defaultPlan, normalizePlan, type ImplementationPlan } from './implementationPlan';
 import { normalizeTerms, type TermsSetting } from './terms';
 import { normalizeResources, type Resources } from './resources';
@@ -552,6 +552,12 @@ export function bedsOf(c: Partial<DraftCommunity> | undefined | null): number {
 }
 
 /** Generic items' deal prices and pilot prices from a market's price book (a market deal doesn't use the US list in its line-up). */
+/** A market that doesn't sell equipment purchase: the deal is a subscription (the proposal can't show a purchase). */
+export function onlyWhatsSold(d: QuoteDraft, book: PriceBook): QuoteDraft {
+  if (d.presentation !== 'opex' && !purchaseSold(book)) d.presentation = 'opex';
+  return d;
+}
+
 export function priceItemsInMarket(d: QuoteDraft, book: PriceBook): QuoteDraft {
   const items: Record<string, number> = {};
   const pilotPrices: Record<string, number> = {};
@@ -600,5 +606,5 @@ export function repriceDraft(d: QuoteDraft, book: PriceBook, market: string): Qu
     delete d.commercial.items;
     delete d.commercial.pilotPrices;
   }
-  return d;
+  return onlyWhatsSold(d, book);
 }

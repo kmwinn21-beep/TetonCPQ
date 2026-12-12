@@ -20,7 +20,7 @@ import { runModel, ENGINE_VERSION, type ModelResult } from '@/lib/model';
 import { priceBook, SKU, type PriceBook, type Product, type PricingModel } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
-import { bedsOf, hasEcall, defaultDraft, normalizeDraft, priceItemsInMarket, type QuoteDraft } from '@/lib/quote/draft';
+import { bedsOf, hasEcall, defaultDraft, normalizeDraft, onlyWhatsSold, priceItemsInMarket, type QuoteDraft } from '@/lib/quote/draft';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { changeLines, diffDrafts } from '@/lib/quote/diff';
 import { fitCommunity } from '@/lib/quote/products';
@@ -237,7 +237,7 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   const { softwareBilling } = await getPriceBookSettings(db);
   const { lineup } = await getLineup(db);
   const draft = newDealDraft(name, book, now, softwareBilling, lineup);
-  if (market && market !== DEFAULT_MARKET) priceItemsInMarket(draft, book);
+  if (market && market !== DEFAULT_MARKET) onlyWhatsSold(priceItemsInMarket(draft, book), book);
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
   draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;
@@ -320,7 +320,7 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
   });
   const draftRow = vs.rows.find((r) => r.status === 'draft');
   if (!draftRow) throw new Error(`Quote ${quoteId} has no draft`);
-  const { products } = await loadPriceBook(db, await quoteMarket(db, quoteId));
+  const { products, book } = await loadPriceBook(db, await quoteMarket(db, quoteId));
   const activeId = await activeVersionId(db, quoteId);
   const activeRow = vs.rows.find((r) => Number(r.id) === activeId && r.status !== 'draft');
   return {
@@ -331,7 +331,8 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
     quoteName: String(q.rows[0].name),
     draftVersionId: Number(draftRow.id),
     draftVersionNo: Number(draftRow.version_no),
-    draft: normalizeDraft(JSON.parse(String(draftRow.inputs_json))),
+    // A market that doesn't sell equipment purchase opens as a subscription.
+    draft: onlyWhatsSold(normalizeDraft(JSON.parse(String(draftRow.inputs_json))), book),
     draftUpdatedAt: String(draftRow.updated_at),
     versions: vs.rows.filter((r) => r.status !== 'draft').map(versionSummary),
     products,
@@ -380,6 +381,8 @@ export class DraftConflictError extends Error {
 export async function saveDraft(db: Client, quoteId: number, draft: QuoteDraft, baseUpdatedAt?: string | null, tab?: string | null): Promise<{ updatedAt: string }> {
   assertDraft(draft);
   await assertKnownLineup(db, draft);
+  // Equipment purchase can't be chosen in a market that doesn't sell it.
+  if (draft.presentation !== 'opex') onlyWhatsSold(draft, (await loadPriceBook(db, await quoteMarket(db, quoteId))).book);
   const t = tab ? String(tab).slice(0, 64) : null;
   // A save applies when the draft is still at the revision this tab saw, or when this same tab made the last save
   // (its own earlier save landing first, or a reply lost on the way back, is not a conflict).
@@ -440,7 +443,7 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
     const inputsJson = String(d.rows[0].inputs_json);
     // The version keeps the proposal names as they are now (price book display and card names, product families):
     // a saved or sent proposal never changes when the price book does; the next version picks changes up.
-    const draft = { ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) };
+    const draft = onlyWhatsSold({ ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) }, book);
     const { outputs, guardrails, lines } = computeOutputs(draft, book, money);
     // What changed from the version this draft was based on.
     const baseId = await activeVersionId(tx, quoteId);
