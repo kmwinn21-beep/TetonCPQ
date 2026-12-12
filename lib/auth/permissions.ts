@@ -113,6 +113,7 @@ export const CAPABILITIES: Capability[] = [
   { key: 'users.manage', group: 'users', label: 'Add users, change roles, deactivate', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'permissions.manage', group: 'users', label: 'Edit roles & permissions', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'types.manage', group: 'users', label: 'Manage types', sub: 'Settings → Types: the lists reps pick from (departments, care settings, roles…)', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'markets.manage', group: 'users', label: 'Manage markets', sub: 'Settings → Markets: the markets deals can be priced in, and switching one live', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },
 ];
 
 export type CapKey = (typeof CAPABILITIES)[number]['key'];

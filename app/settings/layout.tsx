@@ -5,7 +5,7 @@ import { SettingsTabs } from '@/components/settings/SettingsTabs';
 
 export const dynamic = 'force-dynamic';
 
-/** Settings: Types (the lists reps pick from), Users and Permissions. */
+/** Settings: Types (the lists reps pick from), Markets, Users and Permissions. */
 export default async function SettingsLayout({ children }: { children: React.ReactNode }) {
   const user = await requirePageUser();
   const tabs = settingsTabsFor(user);

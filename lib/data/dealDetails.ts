@@ -3,6 +3,7 @@
  * `signatories`, the name it had before people got types) and projected close date. One set per deal (not per
  * version), kept with the deal.
  */
+import { syncMarketFromGeography } from './markets';
 import type { Client } from '@libsql/client';
 import { getList } from './types';
 import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type Stakeholder, type StakeholderVar } from '@/lib/stakeholders';
@@ -106,6 +107,11 @@ export async function saveDealDetails(db: Client, dealId: number, v: unknown): P
   const kinds = new Set((await getList(db, 'stakeholderTypes')).map((o) => o.key));
   d.signatories = d.signatories.map((p) => ({ ...p, types: p.types.filter((t) => kinds.has(t)) }));
   await db.execute({ sql: "UPDATE deals SET details = ?, updated_at = datetime('now') WHERE id = ?", args: [JSON.stringify(d), dealId] });
+  // A new geography can move the deal to that geography's market (only a live one, and only before a saved version).
+  if (d.geography !== (before?.geography ?? '')) {
+    const geo = d.geography ? (await getList(db, 'geographies')).find((o) => o.key === d.geography) : null;
+    await syncMarketFromGeography(db, dealId, typeof geo?.meta.market === 'string' ? geo.meta.market : null);
+  }
   return d;
 }
 

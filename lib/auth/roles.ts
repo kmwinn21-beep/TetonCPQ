@@ -29,4 +29,10 @@ export interface User {
   createdAt: string;
   /** Their role's permissions (set for the signed-in user; see lib/auth/permissions.ts). */
   grants?: import('./permissions').Grants;
+  /** Their home market (where new deals go; lib/markets/access.ts). */
+  homeMarket?: string;
+  /** Which markets they see (null: their role's default). */
+  marketAccess?: import('@/lib/markets/access').MarketAccess | null;
+  /** For chosen access: the markets besides home. */
+  marketList?: string[];
 }

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import type { Role, RoleDef } from '@/lib/auth/roles';
 import type { TeamUser } from '@/lib/data/userTokens';
 import { Collapse } from '@/components/form/fields';
+import { UserMarketsDrawer, type MarketChoice } from '@/components/settings/UserMarketsDrawer';
+import { accessSummary } from '@/lib/markets/access';
 
 async function call(url: string, method: string, body?: unknown) {
   const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -30,8 +32,10 @@ const PILL: Record<TeamUser['status'], [string, string]> = {
   off: ['Switched off', 'bg-[#ECEEF1] text-[#4A5563]'],
 };
 
-export function UsersAdmin({ initial, meId, roles }: { initial: TeamUser[]; meId: number; /** Every role, in order (from Roles & permissions). */ roles: RoleDef[] }) {
+export function UsersAdmin({ initial, meId, roles, markets }: { initial: TeamUser[]; meId: number; /** Every role, in order (from Roles & permissions). */ roles: RoleDef[]; /** Settings → Markets, for home market and market access. */ markets: MarketChoice[] }) {
   const [users, setUsers] = useState(initial);
+  const [marketsFor, setMarketsFor] = useState<TeamUser | null>(null);
+  const roleName = (key: string) => roles.find((r) => r.key === key)?.name ?? 'This role';
   const [form, setForm] = useState({ name: '', email: '', role: 'rep' as Role, password: '' });
   const [withPassword, setWithPassword] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -170,11 +174,12 @@ export function UsersAdmin({ initial, meId, roles }: { initial: TeamUser[]; meId
       </form>
 
       <div className="card p-0 overflow-x-auto">
-        <table className="m-stack w-full text-sm sm:min-w-[640px]">
+        <table className="m-stack w-full text-sm sm:min-w-[760px]">
           <thead className="bg-teton-almost-white text-left text-xs text-teton-dark-gray">
             <tr>
               <th className="px-4 py-2.5 font-medium">Person</th>
               <th className="px-4 py-2.5 font-medium">Role</th>
+              <th className="px-4 py-2.5 font-medium">Markets</th>
               <th className="px-4 py-2.5 font-medium">Status</th>
               <th className="px-4 py-2.5 font-medium" />
             </tr>
@@ -201,6 +206,18 @@ export function UsersAdmin({ initial, meId, roles }: { initial: TeamUser[]; meId
                     </select>
                   </td>
                   <td className="px-4 py-3">
+                    <button
+                      type="button"
+                      aria-label={`Markets for ${u.name}: ${accessSummary(u)}`}
+                      className="inline-flex items-center gap-1.5 min-h-[36px] rounded-lg border border-[#E3DED4] bg-white px-2.5 text-[12.5px] font-medium whitespace-nowrap hover:bg-[#FBFAF7] disabled:opacity-50"
+                      disabled={busy}
+                      onClick={() => setMarketsFor(u)}
+                    >
+                      {accessSummary(u)}
+                      <span aria-hidden="true" className="text-teton-ui-gray">›</span>
+                    </button>
+                  </td>
+                  <td className="px-4 py-3">
                     <span className={`inline-block whitespace-nowrap rounded-md px-2 py-0.5 text-[11px] font-bold ${tone}`}>{label}</span>
                     {m && <span className="block text-[11px] text-teton-ui-gray mt-1">{m}</span>}
                   </td>
@@ -213,6 +230,7 @@ export function UsersAdmin({ initial, meId, roles }: { initial: TeamUser[]; meId
           </tbody>
         </table>
       </div>
+      <UserMarketsDrawer user={marketsFor} markets={markets} roleName={roleName} onClose={() => setMarketsFor(null)} onSaved={refresh} />
     </div>
   );
 }

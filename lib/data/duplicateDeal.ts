@@ -10,6 +10,7 @@ import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { normalizeCommonAreas, normalizeRoomTypes } from '@/lib/quote/roomTypes';
 import { createDeal, saveDraft, saveVersion } from './quotes';
 import { emptyDetails, getDealDetails } from './dealDetails';
+import { dealMarket } from './markets';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 
@@ -140,7 +141,8 @@ export async function duplicateDeal(db: Client, quoteId: number, userId: number,
   const draft = withoutPlanTags({ ...normalizeDraft(JSON.parse(inputsRow.inputs)), customerName: name });
   const fromLabel = opts.from === 'draft' ? `${srcName} (unsaved changes)` : `${srcName} v${inputsRow.no}`;
 
-  const created = await createDeal(db, name, { userId });
+  // A copy stays in the original's market (its prices are that market's).
+  const created = await createDeal(db, name, { userId, market: await dealMarket(db, srcDealId) });
   try {
     await saveDraft(db, created.quoteId, draft);
     await db.execute({ sql: 'UPDATE quotes SET name = ?, presentation = ? WHERE id = ?', args: [String(s.name ?? 'Proposal'), String(s.presentation ?? 'opex'), created.quoteId] });

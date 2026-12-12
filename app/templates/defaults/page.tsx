@@ -19,7 +19,7 @@ export default async function DefaultTextPage({ searchParams }: { searchParams: 
   const user = await requirePageUser();
   const db = await getDb();
   const { book } = await loadPriceBook(db);
-  const deals = (await listDeals(db, user.id)).filter((d) => d.savedVersions > 0).map((d) => ({ quoteId: d.quoteId, name: d.customerName }));
+  const deals = (await listDeals(db, user.id, user)).filter((d) => d.savedVersions > 0).map((d) => ({ quoteId: d.quoteId, name: d.customerName }));
 
   let preview = null as null | { source: number | null; draft: Awaited<ReturnType<typeof sampleDraft>>; outputs: ReturnType<typeof computeOutputs>['outputs']; lines: ReturnType<typeof computeOutputs>['lines'] };
   const dealId = Number(searchParams.deal);

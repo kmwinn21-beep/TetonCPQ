@@ -11,6 +11,7 @@ import type { Client } from '@libsql/client';
 import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { initialsOf } from './planNotes';
 import { reaches, type Grants } from '@/lib/auth/permissions';
+import { seesMarket, type MarketAccess } from '@/lib/markets/access';
 
 export type Permission = 'inputs' | 'scope' | 'deliverables' | 'versions' | 'share' | 'room';
 export interface DealAccess {
@@ -42,6 +43,10 @@ export interface Actor {
   role: string;
   /** Their role's permissions (the signed-in user has them; without them the defaults apply). */
   grants?: Grants;
+  /** Their market access (lib/markets/access.ts); without it: home market US, their role's default access. */
+  homeMarket?: string;
+  marketAccess?: MarketAccess | null;
+  marketList?: string[];
 }
 export interface Collaborator {
   user: { id: number; name: string; email: string; initials: string };
@@ -55,7 +60,7 @@ const forbidden = (msg: string) => Object.assign(new Error(msg), { status: 403 }
 const notFound = (msg: string) => Object.assign(new Error(msg), { status: 404 });
 
 async function accessForDeal(db: Client, dealId: number, quoteId: number, u: Actor): Promise<DealAccess> {
-  const d = await db.execute({ sql: 'SELECT d.owner_id, u.name FROM deals d LEFT JOIN users u ON u.id = d.owner_id WHERE d.id = ?', args: [dealId] });
+  const d = await db.execute({ sql: 'SELECT d.owner_id, d.market, u.name FROM deals d LEFT JOIN users u ON u.id = d.owner_id WHERE d.id = ?', args: [dealId] });
   if (!d.rows.length) throw notFound('Deal not found');
   const ownerId = d.rows[0].owner_id == null ? null : Number(d.rows[0].owner_id);
   const owner = ownerId == null ? null : { id: ownerId, name: String(d.rows[0].name ?? 'Someone'), initials: initialsOf(String(d.rows[0].name ?? '')) };
@@ -63,6 +68,8 @@ async function accessForDeal(db: Client, dealId: number, quoteId: number, u: Act
   const isAdmin = u.role === 'admin';
   const c = await db.execute({ sql: 'SELECT can_inputs, can_scope, can_deliverables FROM deal_collaborators WHERE deal_id = ? AND user_id = ?', args: [dealId, u.id] });
   const r = c.rows[0];
+  // A deal in a market they can't see: hidden, unless it's theirs or they collaborate on it.
+  if (!isOwner && !r && !seesMarket(u, d.rows[0].market == null ? null : String(d.rows[0].market))) throw notFound('Deal not found');
   const archived = await archiveInfo(db, dealId);
   // Archived deals are read-only for everyone (whoever may archive it can unarchive or delete it).
   const on = (v: unknown) => Number(v) === 1;

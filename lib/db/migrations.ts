@@ -5,6 +5,8 @@
  * Money is stored in dollars (REAL) to match the engine; quote versions store
  * the full inputs and outputs as JSON so a sent quote never changes.
  */
+import { MARKETS } from '@/lib/pricing/markets';
+
 export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
   {
     id: 1,
@@ -1726,6 +1728,37 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
     sql: [
       // Teton no longer sees named scores: anyone who shared them now shares anonymized.
       `UPDATE decision_matrix_scores SET share = 'anon' WHERE share = 'full'`,
+    ],
+  },
+  {
+    id: 69,
+    name: 'markets',
+    sql: [
+      // The markets the price book knows (lib/pricing/markets seeds them). Live: deals can be priced in it; reference:
+      // its prices are kept for comparison only. Admins and RevOps switch a market to live by hand.
+      `CREATE TABLE markets (
+        code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        symbol_after INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'reference' CHECK (status IN ('live', 'reference')),
+        sort INTEGER NOT NULL DEFAULT 0,
+        live_at TEXT,
+        live_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      ...MARKETS.map(
+        (m, i) =>
+          `INSERT OR IGNORE INTO markets (code, name, currency, symbol, symbol_after, status, sort, live_at) VALUES ('${m.code}', '${m.name.replace(/'/g, "''")}', '${m.currency}', '${m.symbol.replace(/'/g, "''")}', ${m.after ? 1 : 0}, '${m.code === 'US' ? 'live' : 'reference'}', ${i}, ${m.code === 'US' ? "datetime('now')" : 'NULL'})`,
+      ),
+      // Every deal is in one market; existing deals are US deals.
+      `ALTER TABLE deals ADD COLUMN market TEXT NOT NULL DEFAULT 'US'`,
+      // A person's home market (null: US) and which markets they can see (null: their role's default, lib/markets/access).
+      `ALTER TABLE users ADD COLUMN home_market TEXT`,
+      `ALTER TABLE users ADD COLUMN market_access TEXT CHECK (market_access IS NULL OR market_access IN ('home', 'chosen', 'all'))`,
+      // For 'chosen': the other markets, comma-separated.
+      `ALTER TABLE users ADD COLUMN market_list TEXT`,
     ],
   },
 ];

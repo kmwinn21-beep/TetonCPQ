@@ -9,6 +9,8 @@
  *     copied from it;
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
+import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
+import { hasMarkets, newDealMarket } from './markets';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -28,6 +30,8 @@ export interface DealSummary {
   dealId: number;
   quoteId: number;
   customerName: string;
+  /** The market it's priced in (lib/markets/access.ts). */
+  market: string;
   status: string;
   updatedAt: string;
   savedVersions: number;
@@ -126,10 +130,14 @@ export async function loadPriceBook(db: Client): Promise<{ products: Product[]; 
   return { products, book: priceBook(products) };
 }
 
-export async function listDeals(db: Client, userId: number | null = null): Promise<DealSummary[]> {
+/**
+ * Every deal, newest first. With `viewer`: only deals in markets they can see, plus their own and ones they
+ * collaborate on (lib/markets/access.ts).
+ */
+export async function listDeals(db: Client, userId: number | null = null, viewer?: MarketPerson): Promise<DealSummary[]> {
   const rs = await db.execute({
     sql: `
-    SELECT d.id AS deal_id, q.id AS quote_id, d.customer_name, d.status, d.updated_at, d.owner_id,
+    SELECT d.id AS deal_id, q.id AS quote_id, d.customer_name, d.status, d.market, d.updated_at, d.owner_id,
            c.can_inputs, c.can_scope, c.can_deliverables, c.user_id AS collab,
            (SELECT COUNT(*) FROM quote_versions v WHERE v.quote_id = q.id AND v.status <> 'draft') AS saved_versions,
            (SELECT inputs_json FROM quote_versions v WHERE v.quote_id = q.id AND v.status = 'draft') AS draft_json,
@@ -145,12 +153,14 @@ export async function listDeals(db: Client, userId: number | null = null): Promi
     args: [userId ?? 0],
   });
   const fresh = userId ? await newCommentsByDeal(db, userId) : new Map<number, { count: number; authors: string[] }>();
-  return rs.rows.map((r) => {
+  const rows = viewer ? rs.rows.filter((r) => r.collab != null || (userId != null && Number(r.owner_id) === userId) || seesMarket(viewer, r.market == null ? null : String(r.market))) : rs.rows;
+  return rows.map((r) => {
     const draft = r.draft_json ? (JSON.parse(String(r.draft_json)) as QuoteDraft) : null;
     return {
       dealId: Number(r.deal_id),
       quoteId: Number(r.quote_id),
       customerName: String(r.customer_name),
+      market: r.market == null ? DEFAULT_MARKET : String(r.market),
       status: String(r.status),
       updatedAt: String(r.updated_at),
       savedVersions: Number(r.saved_versions),
@@ -179,7 +189,7 @@ export function newDealDraft(name: string, book: PriceBook, now: Date, softwareB
   return d;
 }
 
-export async function createDeal(db: Client, customerName: string, opts: { userId?: number | null; now?: Date } = {}): Promise<{ dealId: number; quoteId: number }> {
+export async function createDeal(db: Client, customerName: string, opts: { userId?: number | null; now?: Date; /** Default: the creator's home market when it's live (lib/data/markets). */ market?: string } = {}): Promise<{ dealId: number; quoteId: number }> {
   const userId = opts.userId ?? null;
   const now = opts.now ?? new Date();
   const name = customerName.trim();
@@ -191,9 +201,13 @@ export async function createDeal(db: Client, customerName: string, opts: { userI
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
   draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;
+  // (A database from before markets, as in migration tests, has no market column.)
+  const market = (await hasMarkets(db)) ? opts.market ?? (await newDealMarket(db, userId)) : null;
   const tx = await db.transaction('write');
   try {
-    const deal = await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });
+    const deal = market
+      ? await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id, market) VALUES (?, ?, ?) RETURNING id', args: [name, userId, market] })
+      : await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });
     const dealId = Number(deal.rows[0].id);
     const quote = await tx.execute({ sql: "INSERT INTO quotes (deal_id, name, created_by) VALUES (?, 'Proposal', ?) RETURNING id", args: [dealId, userId] });
     const quoteId = Number(quote.rows[0].id);

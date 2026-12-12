@@ -4,6 +4,7 @@
  * until it expires, and stops working when a newer link of the same kind is sent or it's cancelled.
  */
 import { createHash, randomBytes } from 'node:crypto';
+import { marketFieldsOf } from './markets';
 import type { Client, Row } from '@libsql/client';
 import type { User } from '@/lib/auth/roles';
 import { checkPasswordRules, hashPassword } from '@/lib/auth/password';
@@ -118,7 +119,7 @@ export async function listTeam(db: Client, now = new Date()): Promise<TeamUser[]
     LEFT JOIN users s ON s.id = t.created_by
     ORDER BY u.active DESC, u.name`);
   return r.rows.map((x) => {
-    const base: User = { id: Number(x.id), email: String(x.email), name: String(x.name), role: String(x.role_key ?? x.role), active: Number(x.active) === 1, createdAt: String(x.created_at) };
+    const base: User = { id: Number(x.id), email: String(x.email), name: String(x.name), role: String(x.role_key ?? x.role), active: Number(x.active) === 1, createdAt: String(x.created_at), ...marketFieldsOf(x) };
     const hasPw = Number(x.has_pw) === 1;
     const open = x.inv_at != null && x.inv_used == null && x.inv_cancel == null && fromSql(String(x.inv_exp)).getTime() > now.getTime();
     const status: TeamStatus = !base.active ? 'off' : hasPw ? 'active' : open ? 'invited' : 'expired';

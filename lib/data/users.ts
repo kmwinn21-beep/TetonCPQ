@@ -4,6 +4,7 @@ import { checkPasswordRules, hashPassword, verifyPassword } from '@/lib/auth/pas
 
 import { type Role, type User } from '@/lib/auth/roles';
 import { legacyRole } from './roles';
+import { marketFieldsOf } from './markets';
 
 export { ROLES, ROLE_LABEL, type Role, type User } from '@/lib/auth/roles';
 
@@ -15,6 +16,7 @@ const toUser = (r: Row): User => ({
   role: String(r.role_key ?? r.role),
   active: Number(r.active) === 1,
   createdAt: String(r.created_at),
+  ...marketFieldsOf(r),
 });
 
 let dummy: Promise<string> | null = null;

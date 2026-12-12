@@ -4,8 +4,8 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { SegGroup } from '@/components/form/SegGroup';
 
-export type SettingsTab = 'types' | 'users' | 'permissions';
-const LABEL: Record<SettingsTab, string> = { types: 'Types', users: 'Users', permissions: 'Permissions' };
+export type SettingsTab = 'types' | 'markets' | 'users' | 'permissions';
+const LABEL: Record<SettingsTab, string> = { types: 'Types', markets: 'Markets', users: 'Users', permissions: 'Permissions' };
 
 /** Settings' tabs (only those the person can open); the pill slides to the open one. */
 export function SettingsTabs({ tabs }: { tabs: SettingsTab[] }) {

@@ -6,8 +6,8 @@ import { requireAllowed, requireApiUser } from '@/lib/auth/server';
 
 export async function GET() {
   try {
-    await requireApiUser();
-    return NextResponse.json(await listDeals(await getDb()));
+    const user = await requireApiUser();
+    return NextResponse.json(await listDeals(await getDb(), user.id, user));
   } catch (e) {
     return jsonError(e, 500);
   }
