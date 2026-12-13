@@ -1859,4 +1859,30 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE signature_requests ADD COLUMN entity_json TEXT`,
     ],
   },
+  {
+    id: 75,
+    name: 'Commission calculator: plan rates and each rep’s numbers',
+    sql: [
+      // One row: the defaults RevOps sets (Settings → Commission). Null: not set yet.
+      `CREATE TABLE commission_plan (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        arr_rate REAL,
+        point_value REAL,
+        tiers_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+      `INSERT INTO commission_plan (id) VALUES (1)`,
+      // Per rep: their own rate and point value (null: the plan's), and this year's totals so far.
+      `CREATE TABLE commission_reps (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id),
+        arr_rate REAL,
+        point_value REAL,
+        ytd_arr REAL,
+        ytd_points REAL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+    ],
+  },
 ];

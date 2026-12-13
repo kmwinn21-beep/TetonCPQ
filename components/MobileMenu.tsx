@@ -9,7 +9,7 @@ import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ADMIN_NAV, NAV, type ShellUser } from './Sidebar';
+import { ADMIN_NAV, COMMISSION_NAV, NAV, type ShellUser } from './Sidebar';
 import { BELL, CountBubble, TASKS_ICON, useInbox } from './Inbox';
 
 export function MobileMenu({ user }: { user: ShellUser }) {
@@ -35,7 +35,7 @@ export function MobileMenu({ user }: { user: ShellUser }) {
     router.refresh();
   }
 
-  const items = [...NAV, ...(user.settings ? ADMIN_NAV : [])];
+  const items = [...NAV, ...(user.commission ? [COMMISSION_NAV] : []), ...(user.settings ? ADMIN_NAV : [])];
   const inbox = useInbox();
   const total = (inbox?.counts.notifications ?? 0) + (inbox?.counts.tasks ?? 0);
   const active = (href: string) => pathname === href || pathname.startsWith(href + '/');
