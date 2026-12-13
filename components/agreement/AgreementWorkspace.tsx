@@ -358,6 +358,8 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
   const open = round.changes.filter((c) => !c.decision).length;
   const [confirm, setConfirm] = useState(false);
   const [sending, setSending] = useState(false);
+  const [goTo, setGoTo] = useState<{ id: number; at: number } | null>(null);
+  const goToChange = (id: number) => (setSel(id), setGoTo({ id, at: Date.now() }));
   const roundNotes = notes.filter((n) => n.roundId === round.id && n.changeId == null);
   const status = v.readOnly
     ? { tone: 'blue', title: `${round.side === 'teton' ? 'Teton’s' : 'The prospect’s'} round ${round.no} · previous version ${v.version}`, body: 'Read-only: kept for reference after this document was started over.' }
@@ -417,6 +419,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           changes={round.changes}
           selected={sel}
           onSelect={setSel}
+          goTo={goTo}
           renderCard={(id) => {
             const i = round.changes.findIndex((x) => x.id === id);
             const c = round.changes[i];
@@ -427,7 +430,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           {done && finish}
           {round.changes.length === 0 && <p className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-3 text-[12.5px] text-teton-ui-gray">No tracked changes in this round.</p>}
           {round.changes.map((c, i) => (
-            <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} />
+            <ChangeCard key={c.id} n={i + 1} c={c} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} onGoTo={c.kind !== 'untracked' || c.paragraph != null ? () => goToChange(c.id) : undefined} canDecide={reviewable && caps.review} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} />
           ))}
           {round.doc.comments.length > 0 && (
             <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
@@ -448,7 +451,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
   );
 }
 
-function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canReply, canNote, act, busy, bare = false }: { bare?: boolean; n: number; c: ChangeView; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
+function ChangeCard({ n, c, where, notes, selected, onSelect, onGoTo, canDecide, canReply, canNote, act, busy, bare = false }: { bare?: boolean; /** Scrolls the document to the change. */ onGoTo?: () => void; n: number; c: ChangeView; where: string | null; notes: NoteView[]; selected: boolean; onSelect: () => void; canDecide: boolean; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
   // Brought into view inside the right column (which scrolls on its own), leaving the document where it is.
   useEffect(() => {
@@ -464,7 +467,14 @@ function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canRepl
   return (
     <div ref={ref} onClick={onSelect} className={bare ? '' : `rounded-xl bg-white border px-3 py-2.5 transition-shadow duration-200 ${selected ? 'border-[#3F8CEA] shadow-[0_0_0_3px_rgba(63,140,234,.15)]' : 'border-[#E7E2D9]'}`}>
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className={`inline-grid place-items-center w-5 h-5 rounded-full text-[10px] font-extrabold ${c.kind === 'untracked' ? 'border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6]' : c.decision === 'accepted' ? 'bg-[#1F6B3A] text-white' : c.decision === 'rejected' ? 'bg-[#B4442C] text-white' : 'bg-[#E8664A] text-white'}`}>{n}</span>
+        {(() => {
+          const look = `inline-grid place-items-center w-5 h-5 rounded-full text-[10px] font-extrabold ${c.kind === 'untracked' ? 'border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6]' : c.decision === 'accepted' ? 'bg-[#1F6B3A] text-white' : c.decision === 'rejected' ? 'bg-[#B4442C] text-white' : 'bg-[#E8664A] text-white'}`;
+          return onGoTo && !bare ? (
+            <button type="button" title="Go to this change in the document" aria-label={`Go to change ${n} in the document`} onClick={(e) => (e.stopPropagation(), onGoTo())} className={`${look} relative transition-transform duration-150 hover:scale-110 motion-reduce:hover:scale-100 before:absolute before:-inset-2.5 before:content-['']`}>{n}</button>
+          ) : (
+            <span className={look}>{n}</span>
+          );
+        })()}
         <b className="text-[12px]">{kindLabel(c.kind)}</b>
         {c.commercial && <span className="rounded-full bg-[#FDEDE8] px-1.5 py-px text-[10px] font-bold text-[#A63A22]" title="Mentions price, term, pilot or other commercial terms: check it against the price book’s rules">◆ Commercial terms</span>}
         <span className="ml-auto text-[11px] text-teton-ui-gray truncate max-w-[45%]">{c.author}</span>
@@ -478,6 +488,12 @@ function ChangeCard({ n, c, where, notes, selected, onSelect, canDecide, canRepl
           <button type="button" disabled={busy} onClick={() => void act({ action: 'decide', changeId: c.id, decision: c.decision === 'accepted' ? null : 'accepted' })} className={`h-7 px-2.5 rounded-lg text-[12px] font-semibold border ${c.decision === 'accepted' ? 'bg-[#1F6B3A] border-[#1F6B3A] text-white' : 'border-[#CFE8D7] text-[#1F6B3A] hover:bg-[#E3F4E8]'}`}>Accept</button>
           <button type="button" disabled={busy} onClick={() => void act({ action: 'decide', changeId: c.id, decision: c.decision === 'rejected' ? null : 'rejected' })} className={`h-7 px-2.5 rounded-lg text-[12px] font-semibold border ${c.decision === 'rejected' ? 'bg-[#B4442C] border-[#B4442C] text-white' : 'border-[#F2C5B8] text-[#B4442C] hover:bg-[#FDEDE8]'}`}>Reject</button>
           {canNote && <button type="button" onClick={() => setNoting((x) => !x)} className="h-7 px-2.5 rounded-lg text-[12px] font-semibold border border-[#E7E2D9] hover:bg-[#FBFAF7]">Note{notes.length ? ` (${notes.length})` : ''}</button>}
+          {onGoTo && !bare && <button type="button" onClick={onGoTo} className="ml-auto h-7 px-2.5 rounded-lg text-[12px] font-semibold border border-[#BCD4F5] bg-[#EAF2FD] text-[#1E5BB0] hover:bg-[#DCE9FB]">↓ Go to</button>}
+        </div>
+      )}
+      {!canDecide && onGoTo && !bare && (
+        <div className="mt-2 flex" onClick={(e) => e.stopPropagation()}>
+          {onGoTo && !bare && <button type="button" onClick={onGoTo} className="ml-auto h-7 px-2.5 rounded-lg text-[12px] font-semibold border border-[#BCD4F5] bg-[#EAF2FD] text-[#1E5BB0] hover:bg-[#DCE9FB]">↓ Go to</button>}
         </div>
       )}
       {(notes.length > 0 || noting || (!canDecide && canNote)) && (
