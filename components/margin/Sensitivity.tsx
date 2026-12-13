@@ -4,6 +4,7 @@
  * Sensitivity (Internal Cost Analysis): move cost book inputs or the deal's own terms and see the margin as it would
  * be, against the deal as it stands. Nothing here is saved; the what-if can be printed as an extra page of the PDF.
  */
+import { useMoney } from '@/components/money';
 import { useEffect, useMemo, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
@@ -13,7 +14,8 @@ import type { DealMargin, MarginBasis } from '@/lib/margin/dealMargin';
 import { PRESETS, changeCount, changeImpacts, cleanWhatIf, dealInputsFor, formatValue, whatIfMargins, type DealInputDef, type DealKey, type WhatIf } from '@/lib/margin/sensitivity';
 import type { PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import { C, CashChart, WhatMoved, mo, money, pct, usd } from './MarginParts';
+import { C, CashChart, WhatMoved, mo, pct } from './MarginParts';
+import { useMarginMoney } from './MarginParts';
 import type { MarginCostBook } from './DealMarginView';
 
 const card = 'rounded-[14px] border border-[#ECE8DF] bg-white px-4 py-3.5';
@@ -216,6 +218,7 @@ function Group({ label, changed, startOpen, children }: { label: string; changed
 }
 
 function Row({ id, label, chip, kind, unit, base, value, up, was, onChange }: { id: string; label: string; chip: React.ReactNode; kind: 'money' | 'pct' | 'months'; unit: string; base: number; value: number; up: boolean; was: string; onChange: (v: number) => void }) {
+  const sym = useMoney();
   const changed = Math.abs(value - base) > 1e-9;
   const [min, max, step] = rangeOf(id, kind, base, value);
   const shown = kind === 'pct' ? Math.round(value * 1000) / 10 : value;
@@ -242,7 +245,7 @@ function Row({ id, label, chip, kind, unit, base, value, up, was, onChange }: { 
             ↺
           </button>
           <span className={`inline-flex items-center overflow-hidden rounded-[8px] border bg-white transition-shadow duration-200 ${changed ? 'border-[#F2A93B] shadow-[0_0_0_3px_rgba(242,169,59,.15)]' : 'border-[#E2DED6]'}`}>
-            {kind === 'money' && <span className="pl-2 text-[12px] text-[#6B7380]">$</span>}
+            {kind === 'money' && !sym.fmt.after && <span className="pl-2 text-[12px] text-[#6B7380]">{sym.symbol}</span>}
             <input
               inputMode="decimal"
               aria-label={label}
@@ -253,7 +256,7 @@ function Row({ id, label, chip, kind, unit, base, value, up, was, onChange }: { 
               onKeyDown={(e) => e.key === 'Enter' && (e.currentTarget as HTMLInputElement).blur()}
               className="w-[64px] bg-transparent py-1.5 pl-1 pr-1.5 text-right text-[12.5px] font-semibold tabular-nums outline-none"
             />
-            <span className="whitespace-nowrap pr-2 text-[11px] text-[#6B7380]">{suffix}</span>
+            <span className="whitespace-nowrap pr-2 text-[11px] text-[#6B7380]">{kind === 'money' && sym.fmt.after ? `${sym.symbol} ${suffix}` : suffix}</span>
           </span>
         </span>
       </div>
@@ -278,6 +281,7 @@ function Delta({ d, good, fmt }: { d: number | null; good: boolean; fmt: (n: num
 }
 
 function Kpis({ was, now, changed }: { was: DealMargin; now: DealMargin; changed: boolean }) {
+  const { money, whole } = useMarginMoney();
   const a = was.total;
   const b = now.total;
   const rec = b.recoup != null && a.recoup != null ? b.recoup - a.recoup : null;
@@ -307,6 +311,7 @@ function Kpis({ was, now, changed }: { was: DealMargin; now: DealMargin; changed
 }
 
 function Impacts({ impacts, together }: { impacts: ReturnType<typeof changeImpacts>; together: number | null }) {
+  const { money, whole } = useMarginMoney();
   if (!impacts.length) return <p className="py-6 text-center text-[12.5px] text-[#6B7380]">Change an input or pick a preset to see what it does.</p>;
   const max = Math.max(0.5, ...impacts.map((x) => Math.abs(x.recoup ?? 0)));
   return (
@@ -339,6 +344,7 @@ function Impacts({ impacts, together }: { impacts: ReturnType<typeof changeImpac
 }
 
 function ByCommunity({ was, now }: { was: DealMargin; now: DealMargin }) {
+  const { money, whole } = useMarginMoney();
   const cell = (b: number | null, a: number | null, f: (n: number) => string, eps = 0.5) => (
     <>
       {a != null && b != null && Math.abs(b - a) > eps && <s className="mr-1 text-[11px] text-[#A3A9B2]">{f(a)}</s>}
@@ -366,12 +372,12 @@ function ByCommunity({ was, now }: { was: DealMargin; now: DealMargin }) {
             {rows.map(({ c, o, tot }, i) => (
               <tr key={i} className={tot ? 'font-bold [&>td]:border-t [&>td]:border-t-[#15181d]' : ''}>
                 <td className={`${td} !text-left`}>{tot ? 'Total' : <b>{c.name}</b>}</td>
-                <td className={td}>{cell(c.upfront, o?.upfront ?? null, usd)}</td>
-                <td className={td}>{cell(c.netUpfront, o?.netUpfront ?? null, usd)}</td>
-                <td className={td}>{cell(c.contribution, o?.contribution ?? null, usd)}</td>
+                <td className={td}>{cell(c.upfront, o?.upfront ?? null, whole)}</td>
+                <td className={td}>{cell(c.netUpfront, o?.netUpfront ?? null, whole)}</td>
+                <td className={td}>{cell(c.contribution, o?.contribution ?? null, whole)}</td>
                 <td className={td}>{cell(c.recoup, o?.recoup ?? null, (x) => mo(x), 0.05)}</td>
                 <td className={td}>{cell(c.marginPct * 100, (o?.marginPct ?? 0) * 100, (x) => `${(Math.round(x * 10) / 10).toFixed(1)}%`, 0.05)}</td>
-                {was.total.exit && <td className={`${td} text-[#B4232C]`}>{c.exit ? cell(c.exit.net, o?.exit?.net ?? null, usd) : '—'}</td>}
+                {was.total.exit && <td className={`${td} text-[#B4232C]`}>{c.exit ? cell(c.exit.net, o?.exit?.net ?? null, whole) : '—'}</td>}
               </tr>
             ))}
           </tbody>

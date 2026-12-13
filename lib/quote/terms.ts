@@ -10,9 +10,9 @@
  */
 import { pricedDraft } from '@/lib/pricing/lineup';
 import { POLICY } from '@/lib/pricing/catalog';
-import { usd } from '@/lib/format';
 import { renderText } from '@/lib/proposal/text';
 import { clawbackOn, installCreditPhases, sensorCreditPctOf, sensorCreditPhases, type QuoteDraft } from './draft';
+import { USD, type Money } from '@/lib/money';
 
 export const STANDARD_TERM_IDS = ['pilot', 'service', 'credit', 'intro', 'billing'] as const;
 export type StandardTermId = (typeof STANDARD_TERM_IDS)[number];
@@ -86,7 +86,7 @@ function standardSteps(d: QuoteDraft): Array<{ id: string; template: string; var
 }
 
 /** Standard items of a list that apply to this deal, in their usual order, with wording and values. */
-export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ id: string; template: string; vars: Record<string, string> }> {
+export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms', money: Money = USD): Array<{ id: string; template: string; vars: Record<string, string> }> {
   if (kind === 'nextSteps') return standardSteps(d);
   const term = POLICY.serviceTermMonths;
   const pilot = hasPilot(d);
@@ -97,7 +97,7 @@ export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ 
     out.push({
       id: 'pilot',
       template: `Pilot: {pilotMonths} at {pilotRate} per bed per month${ecallFree ? ', with E-Call included at no charge' : ''}, converting to a {term} service term.`,
-      vars: { pilotMonths: `${d.schedule.pilotLengthMonths} months`, pilotRate: usd(k.pilotRate), term: `${term}-month` },
+      vars: { pilotMonths: `${d.schedule.pilotLengthMonths} months`, pilotRate: money(k.pilotRate), term: `${term}-month` },
     });
   out.push({
     id: 'service',
@@ -152,7 +152,7 @@ export function standardTerms(d: QuoteDraft, kind: ListKind = 'terms'): Array<{ 
     out.push({
       id: 'intro',
       template: 'Introductory rate of {rate} per bed for the first {months} of the service term.',
-      vars: { rate: usd(k.specialRate, { cents: true }), months: `${k.specialTermMonths} months` },
+      vars: { rate: money(k.specialRate, { cents: true }), months: `${k.specialTermMonths} months` },
     });
   out.push({
     id: 'billing',
@@ -183,8 +183,8 @@ export function normalizeTerms(input: unknown, kind: ListKind = 'terms'): TermsS
 }
 
 /** The terms to show, in order: standard ones that apply (unless removed) and custom ones. */
-export function resolveTerms(d: QuoteDraft, kind: ListKind = 'terms'): ResolvedTerm[] {
-  const std = standardTerms(d, kind);
+export function resolveTerms(d: QuoteDraft, kind: ListKind = 'terms', money: Money = USD): ResolvedTerm[] {
+  const std = standardTerms(d, kind, money);
   const s = normalizeTerms(d[FIELD[kind]], kind);
   const visibleStd = std.filter((t) => !s?.removed.includes(t.id));
   const ids: string[] = (s?.order ?? []).filter((id) => (isStandardId(id, kind) ? visibleStd.some((t) => t.id === id) : true));
@@ -209,7 +209,7 @@ export function resolveTerms(d: QuoteDraft, kind: ListKind = 'terms'): ResolvedT
 }
 
 /** Rendered plain text of each term, as shown on the proposal. */
-export const termTexts = (d: QuoteDraft, kind: ListKind = 'terms') => resolveTerms(d, kind).map((t) => renderText(t.template, t.vars));
+export const termTexts = (d: QuoteDraft, kind: ListKind = 'terms', money: Money = USD) => resolveTerms(d, kind, money).map((t) => renderText(t.template, t.vars));
 
 /* ------------------------------------------------------------------ */
 /* Changes                                                             */

@@ -12,7 +12,7 @@ import { capexPricingFrom, type CapexPricing } from '@/lib/pricing/capex';
 import { finishFrom, normalizeFinish, type FinishSetting } from '@/lib/pricing/finish';
 import { normalizeLineup } from '@/lib/pricing/lineup';
 import { STANDARD_CASE_METRICS, DEFAULT_CLIENT, type CaseMetrics, type ClientAssumptions, type ComponentToggles, type RoiCase } from '@/lib/model';
-import { coversOf, POLICY, SEED_PRODUCTS, SKU, type PriceBook } from '@/lib/pricing/catalog';
+import { coversOf, POLICY, SEED_PRODUCTS, SKU, purchaseSold, type PriceBook } from '@/lib/pricing/catalog';
 import { defaultPlan, normalizePlan, type ImplementationPlan } from './implementationPlan';
 import { normalizeTerms, type TermsSetting } from './terms';
 import { normalizeResources, type Resources } from './resources';
@@ -549,4 +549,62 @@ export function bedsOf(c: Partial<DraftCommunity> | undefined | null): number {
   if (!c) return 0;
   const b = bedsByCare(c);
   return b.il + b.al + b.mc + b.snf;
+}
+
+/** Generic items' deal prices and pilot prices from a market's price book (a market deal doesn't use the US list in its line-up). */
+/** A market that doesn't sell equipment purchase: the deal is a subscription (the proposal can't show a purchase). */
+export function onlyWhatsSold(d: QuoteDraft, book: PriceBook): QuoteDraft {
+  if (d.presentation !== 'opex' && !purchaseSold(book)) d.presentation = 'opex';
+  return d;
+}
+
+export function priceItemsInMarket(d: QuoteDraft, book: PriceBook): QuoteDraft {
+  const items: Record<string, number> = {};
+  const pilotPrices: Record<string, number> = {};
+  for (const p of Object.values(book)) {
+    if (!p.generic) continue;
+    items[p.sku] = p.list;
+    if (p.pilot?.price != null) pilotPrices[p.sku] = p.pilot.price;
+  }
+  d.commercial.items = items;
+  d.commercial.pilotPrices = pilotPrices;
+  return d;
+}
+
+/**
+ * A draft moved to another market (its geography changed before any saved version): every price the price book
+ * gave it is taken again from the new market's book. Choices (E-Call system, billing, credits, communities) stay.
+ */
+export function repriceDraft(d: QuoteDraft, book: PriceBook, market: string): QuoteDraft {
+  const fresh = defaultDraft(d.customerName ?? '', book).commercial;
+  const k = d.commercial;
+  d.commercial = {
+    ...k,
+    platformRate: fresh.platformRate,
+    pilotRate: fresh.pilotRate,
+    ecallRate: fresh.ecallRate,
+    ecallPilotRate: fresh.ecallPilotRate,
+    installRate: fresh.installRate,
+    sensorPrice: fresh.sensorPrice,
+    snfRate: fresh.snfRate,
+    snfPilotRate: fresh.snfPilotRate,
+    fullFacilityMultiplier: fresh.fullFacilityMultiplier,
+    bundleDiscount: fresh.bundleDiscount,
+    commonArea: fresh.commonArea,
+    ecallDevices: fresh.ecallDevices,
+    capex: { ...k.capex, ...fresh.capex, softwareBilling: k.capex.softwareBilling, conversionCredit: null, sensorConversionCredit: null },
+    finish: { ...fresh.finish, concealed: k.finish.concealed },
+    // Intro rates and E-Call comparison rates were in the old currency.
+    specialRate: null,
+    specialTermMonths: 0,
+    ...(k.ecallCompareRate != null ? { ecallCompareRate: null } : {}),
+    items: {},
+    pilotPrices: {},
+  };
+  if (market !== 'US') priceItemsInMarket(d, book);
+  else {
+    delete d.commercial.items;
+    delete d.commercial.pilotPrices;
+  }
+  return onlyWhatsSold(d, book);
 }

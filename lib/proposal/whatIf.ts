@@ -14,6 +14,7 @@ import { normalizeTerms, termsChanges, type TermsSetting } from '@/lib/quote/ter
 import { normalizeResources, resourcesChanges, type Resources } from '@/lib/quote/resources';
 import { communitiesChanges, normalizeCommunities } from '@/lib/quote/communityChanges';
 import type { DraftCommunity } from '@/lib/quote/draft';
+import { USD, type Money } from '@/lib/money';
 
 export type FieldKind = 'usd' | 'usd2' | 'pct' | 'num' | 'months' | 'weeks' | 'mult' | 'toggle' | 'choice' | 'plan' | 'terms' | 'resources' | 'communities';
 
@@ -409,7 +410,7 @@ export function effectiveChanges(draft: QuoteDraft, changes: Changes): Changes {
 }
 
 /** Display a field value: "$99", "90%", "3 mo", "1.3×". */
-export function formatField(f: WhatIfField, v: unknown): string {
+export function formatField(f: WhatIfField, v: unknown, money: Money = USD): string {
   if (f.kind === 'toggle') return v ? 'On' : 'Off';
   if (f.kind === 'choice') return f.options?.find(([o]) => o === v)?.[1] ?? String(v);
   if (f.kind === 'terms') return v == null ? (f.path === 'nextSteps' ? 'standard next steps' : 'standard terms') : f.path === 'nextSteps' ? 'customized next steps' : 'customized terms';
@@ -429,9 +430,9 @@ export function formatField(f: WhatIfField, v: unknown): string {
   const n = Number(v);
   switch (f.kind) {
     case 'usd':
-      return `$${n.toLocaleString('en-US', { maximumFractionDigits: 0 })}`;
+      return money(n);
     case 'usd2':
-      return `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+      return money(n, { cents: 'auto' });
     case 'pct':
       return `${Number((n * 100).toFixed(2))}%`;
     case 'months':

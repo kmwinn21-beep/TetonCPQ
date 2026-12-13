@@ -8,7 +8,7 @@
  * Green is below 3:1 on white, so the monthly table below is the relief.
  */
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis, type TooltipProps } from 'recharts';
-import { usd } from '@/lib/format';
+import { useMoney, type Money } from '@/components/money';
 
 const BENEFIT = '#66C995';
 const COST = '#3F8CEA';
@@ -23,13 +23,11 @@ export interface MonthPoint {
   cumulativeDiscounted: number;
 }
 
-const compact = (v: number) => {
-  const a = Math.abs(v);
-  const s = a >= 1_000_000 ? `${(a / 1_000_000).toFixed(a >= 10_000_000 ? 0 : 1)}M` : a >= 1_000 ? `${Math.round(a / 1_000)}K` : `${Math.round(a)}`;
-  return `${v < 0 ? '−' : ''}$${s}`;
-};
+/** Axis labels: $1.2M, $45K, $950. */
+const compactOf = (m: Money) => (v: number) => m.short(v, Math.abs(v) >= 10_000_000 ? 0 : 1);
 
 function Tip({ active, payload, label }: TooltipProps<number, string>) {
+  const money = useMoney();
   if (!active || !payload?.length) return null;
   return (
     <div className="bg-white border border-teton-off-white shadow-md rounded-lg px-3 py-2 text-xs">
@@ -37,7 +35,7 @@ function Tip({ active, payload, label }: TooltipProps<number, string>) {
       {payload.map((p) => (
         <p key={p.dataKey as string} className="flex items-center gap-2">
           <span className="inline-block w-3 h-0.5 rounded" style={{ background: p.color }} />
-          <span className="font-semibold tabular-nums">{usd(p.value as number)}</span>
+          <span className="font-semibold tabular-nums">{money(p.value as number)}</span>
           <span className="text-teton-dark-gray">{p.name}</span>
         </p>
       ))}
@@ -59,6 +57,7 @@ function Legend({ items }: { items: Array<[string, string]> }) {
 }
 
 export function MonthlyBenefitCostChart({ data }: { data: MonthPoint[] }) {
+  const compact = compactOf(useMoney());
   const barSize = Math.max(3, Math.min(12, Math.floor(560 / data.length / 2.5)));
   return (
     <div>
@@ -80,6 +79,7 @@ export function MonthlyBenefitCostChart({ data }: { data: MonthPoint[] }) {
 }
 
 export function CumulativeChart({ data, paybackMonth }: { data: MonthPoint[]; paybackMonth: number | null }) {
+  const compact = compactOf(useMoney());
   return (
     <div>
       <p className="text-xs text-teton-dark-gray mb-2">

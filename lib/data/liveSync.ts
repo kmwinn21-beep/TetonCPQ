@@ -17,6 +17,8 @@ import { applyLive, liveChangeLines } from '@/lib/quote/liveFields';
 import { computeOutputs } from '@/lib/quote/outputs';
 import type { PriceLine } from '@/lib/pricing/lines';
 import { getDraftInputs, getVersionLines, loadPriceBook, writeVersionRows } from './quotes';
+import { moneyOf } from '@/lib/money';
+import { quoteMarket, quoteMoney } from './markets';
 
 export type LiveSync =
   | { kind: 'updated'; versionId: number; versionNo: number }
@@ -62,8 +64,8 @@ export async function syncLive(db: Client, quoteId: number, userId: number | nul
   const next = applyLive(current, draft);
   if (JSON.stringify(next) === JSON.stringify(current)) return null;
 
-  const { book } = await loadPriceBook(db);
-  const { outputs, guardrails, lines } = computeOutputs(next, book);
+  const { book } = await loadPriceBook(db, await quoteMarket(db, quoteId));
+  const { outputs, guardrails, lines } = computeOutputs(next, book, moneyOf(await quoteMoney(db, quoteId)));
   const before = await getVersionLines(db, activeId, []);
   if (priceKey(before) !== priceKey(lines)) return { kind: 'held', versionId: activeId, versionNo };
 

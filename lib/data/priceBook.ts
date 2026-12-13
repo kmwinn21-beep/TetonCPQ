@@ -18,6 +18,8 @@ import { pilotBySku } from './pilot';
 export interface MarketPrice {
   price: number | null;
   notSold: boolean;
+  /** The market's pilot price (null or missing: the item's pilot rule). */
+  pilot?: number | null;
 }
 
 export interface PriceBookRow extends Product {
@@ -223,8 +225,8 @@ export async function setSoftwareBillingDefault(db: Client, value: unknown, user
 async function marketPrices(db: Client): Promise<Record<string, Record<string, MarketPrice>>> {
   const out: Record<string, Record<string, MarketPrice>> = {};
   try {
-    const rs = await db.execute('SELECT sku, market, price, not_sold FROM product_market_prices');
-    for (const r of rs.rows) (out[String(r.sku)] ??= {})[String(r.market)] = { price: r.price == null ? null : Number(r.price), notSold: Number(r.not_sold) === 1 };
+    const rs = await db.execute('SELECT * FROM product_market_prices');
+    for (const r of rs.rows) (out[String(r.sku)] ??= {})[String(r.market)] = { price: r.price == null ? null : Number(r.price), notSold: Number(r.not_sold) === 1, ...(r.pilot_price == null ? {} : { pilot: Number(r.pilot_price) }) };
   } catch {
     // Before the migration: no reference prices.
   }
@@ -276,6 +278,33 @@ export async function setMarketPrice(db: Client, sku: string, market: string, va
     args: [sku, market, next.price, next.notSold ? 1 : 0, userId],
   });
   if (show(next) !== was) await logChange(db, sku, `market:${market}`, was, show(next), userId);
+  const row = (await listPriceBookRows(db)).find((r) => r.sku === sku);
+  if (!row) throw new Error('Product not found');
+  return row;
+}
+
+/**
+ * Set a product's pilot price in a market outside the US: a number, or null (the item's pilot rule). The US pilot
+ * price is the item's pilot settings (setItemPilot).
+ */
+export async function setMarketPilotPrice(db: Client, sku: string, market: string, value: unknown, userId: number | null): Promise<PriceBookRow> {
+  if (market === LIVE_MARKET || !MARKET_CODES.includes(market)) throw new Error('Unknown market');
+  const cur = await db.execute({ sql: 'SELECT pricing_model FROM products WHERE sku = ? AND active = 1', args: [sku] });
+  if (!cur.rows.length) throw new Error('Product not found');
+  let next: number | null = null;
+  if (value !== null && value !== '' && value !== undefined) {
+    const n = typeof value === 'number' ? value : Number(value);
+    if (!Number.isFinite(n) || n < 0 || n > 10_000_000) throw new Error('Enter a pilot price');
+    next = Math.round(n * 100) / 100;
+  }
+  const before = await db.execute({ sql: 'SELECT pilot_price FROM product_market_prices WHERE sku = ? AND market = ?', args: [sku, market] });
+  const was = before.rows[0]?.pilot_price == null ? null : Number(before.rows[0].pilot_price);
+  await db.execute({
+    sql: `INSERT INTO product_market_prices (sku, market, price, not_sold, pilot_price, updated_by, updated_at) VALUES (?, ?, NULL, 0, ?, ?, datetime('now'))
+          ON CONFLICT(sku, market) DO UPDATE SET pilot_price = excluded.pilot_price, updated_by = excluded.updated_by, updated_at = excluded.updated_at`,
+    args: [sku, market, next, userId],
+  });
+  if (next !== was) await logChange(db, sku, `pilot:${market}`, was == null ? null : String(was), next == null ? null : String(next), userId);
   const row = (await listPriceBookRows(db)).find((r) => r.sku === sku);
   if (!row) throw new Error('Product not found');
   return row;

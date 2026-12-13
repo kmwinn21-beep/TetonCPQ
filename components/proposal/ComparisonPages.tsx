@@ -7,7 +7,8 @@
  * one page) What's included are added from the Add menu. Every product name comes from the price book.
  */
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
-import { count, usd } from '@/lib/format';
+import { count } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { COMPARE_MONTHS, COMPARE_YEARS } from '@/lib/quote/scenarios';
@@ -23,8 +24,6 @@ import type { OnePagerPilot } from './OnePager';
 type BlocksT = (p: { page: string; children: React.ReactNode; edge?: { up?: (id: string) => void; down?: (id: string) => void } }) => React.ReactNode;
 type BT = (p: { id: string; label: string; onRemove?: () => void; view?: React.ReactNode; children: React.ReactNode }) => null;
 
-const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
-const per = (r: OpRow) => (r.min === r.max ? money(r.min) : `${money(r.min)}–${money(r.max)}`);
 const BUY = { subscription: 'Subscription', capex: 'Purchase' } as const;
 
 /** A column's tint and pill: Resident Monitoring alone (mint), with Bluetooth or Inovonics E-Call. */
@@ -60,6 +59,9 @@ export function ComparisonPage({
   Blocks: BlocksT;
   B: BT;
 }) {
+  const money = useMoney();
+  const exact = (n: number) => money(n, { cents: 'auto' });
+  const per = (r: OpRow) => (r.min === r.max ? exact(r.min) : `${exact(r.min)}–${exact(r.max)}`);
   const { layout, setLayout, editable } = useProposalText();
   const scenarios = scenariosOf(draft, layout);
   const all = useMemo(() => comparisonOptions(draft, scenarios, book), [draft, scenarios, book]);
@@ -204,17 +206,17 @@ export function ComparisonPage({
       <div className="bc-card bc-op-pcost">
         <div>
           <span><T k="bc.op.p.install" d="Installation" /></span>
-          <b><CallOut k={`${id}.pilot.install`}>{usd(pilot.install)}</CallOut></b>
+          <b><CallOut k={`${id}.pilot.install`}>{money(pilot.install)}</CallOut></b>
           <small><T k="bc.op.p.install.sub" d={pilot.installNote} /></small>
         </div>
         <div>
           <span><T k="bc.op.p.fees" d="Monthly fees" /></span>
-          <b><CallOut k={`${id}.pilot.fees`}>{pilot.monthly > 0 ? `${money(pilot.monthly)} / mo` : usd(0)}</CallOut></b>
+          <b><CallOut k={`${id}.pilot.fees`}>{pilot.monthly > 0 ? `${exact(pilot.monthly)} / mo` : money(0)}</CallOut></b>
           <small><T k="bc.op.p.fees.sub" d="during the pilot" /></small>
         </div>
         <div className="bc-op-pcost-tot">
           <span><T k="bc.op.p.total" d="Total pilot cost" /></span>
-          <b><CallOut k={`${id}.pilot.total`}>{usd(pilot.total)}</CallOut></b>
+          <b><CallOut k={`${id}.pilot.total`}>{money(pilot.total)}</CallOut></b>
           <small><T k="bc.op.p.total.sub" d={pilot.total > 0 ? 'everything paid during the pilot' : 'no one-time or monthly fees'} /></small>
         </div>
       </div>
@@ -299,7 +301,7 @@ export function ComparisonPage({
           <Fragment key={o.id}>
             <td key={`${o.id}u`} className={`bc-r ${col(o)}`}>{per(x)}</td>
             <td key={`${o.id}t`} className={`bc-r bc-op-strong ${col(o)}`}>
-              {money(x.total)}
+              {exact(x.total)}
               {x.kind === 'monthly' && <small> / mo</small>}
             </td>
           </Fragment>
@@ -323,7 +325,7 @@ export function ComparisonPage({
           <Fragment key={o.id}>
             <td key={`${o.id}u`} className={col(o)} />
             <td key={`${o.id}t`} className={`bc-r bc-op-big ${col(o)}`}>
-              {usd(v(o))}
+              {money(v(o))}
               {mo && <small> / mo</small>}
             </td>
           </Fragment>
@@ -384,7 +386,7 @@ export function ComparisonPage({
     <tr key={key} className={tot ? 'bc-op-tot' : ''}>
       <td className="bc-m">{label}</td>
       {opts.map((o) => (
-        <td key={o.id} className={`bc-r ${tot ? 'bc-op-big' : ''} ${col(o)}`}>{usd(v(o))}</td>
+        <td key={o.id} className={`bc-r ${tot ? 'bc-op-big' : ''} ${col(o)}`}>{money(v(o))}</td>
       ))}
     </tr>
   );
@@ -457,9 +459,9 @@ export function ComparisonPage({
               <span className="bc-op-cb" aria-hidden="true" />
               <span className="min-w-0"><T k={`bc.cmp.pill.${o.ecall}`} d={o.product} /><span className="bc-opt-buy"> · {BUY[o.buy]}</span></span>
             </p>
-            <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.up`}>{usd(o.fig.upfront)}</CallOut></b><small><T k="bc.op.upfront" d="upfront" /></small></div>
-            <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.mo`}>{money(o.fig.monthly)}</CallOut></b><small><T k="bc.op.permonth" d="per month" /></small></div>
-            <div className="bc-opt-cf"><span>{totalLabel('sel.total')}</span><b>{usd(o.fig.total)}</b></div>
+            <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.up`}>{money(o.fig.upfront)}</CallOut></b><small><T k="bc.op.upfront" d="upfront" /></small></div>
+            <div className="bc-opt-cr"><b><CallOut k={`${id}.sel.${o.id}.mo`}>{exact(o.fig.monthly)}</CallOut></b><small><T k="bc.op.permonth" d="per month" /></small></div>
+            <div className="bc-opt-cf"><span>{totalLabel('sel.total')}</span><b>{money(o.fig.total)}</b></div>
           </div>
         ))}
       </div>

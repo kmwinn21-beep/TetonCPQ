@@ -7,7 +7,8 @@
  */
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
-import { count, usd } from '@/lib/format';
+import { count } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { SKU } from '@/lib/pricing/catalog';
 import type { CapexResult } from '@/lib/pricing/capex';
@@ -16,7 +17,6 @@ import { normalizeAllowance } from '@/lib/quote/roomTypes';
 import { scopeByCommunity } from '@/lib/proposal/scopeByCommunity';
 
 const sum = (xs: number[]) => xs.reduce((s, x) => s + x, 0);
-const money = (n: number) => usd(n, { cents: !Number.isInteger(Math.round(n * 100) / 100) });
 
 /** A titled card that folds open (animated); closed by default. */
 export function Fold({ title, sub, children, defaultOpen = false, id }: { title: React.ReactNode; sub?: React.ReactNode; children: React.ReactNode; defaultOpen?: boolean; id: string }) {
@@ -83,6 +83,8 @@ export interface Headline {
   value: string;
   say: string;
   negative?: boolean;
+  /** Leaders only: the figure in USD at the market's rate. */
+  usd?: string;
 }
 
 interface Props {
@@ -91,6 +93,8 @@ interface Props {
   inPilot: boolean[];
   pilotMonths: number;
   capex: Omit<CapexResult, 'trace'>;
+  /** The deal's market sells equipment purchase (else no "Or buy it"). */
+  purchase?: boolean;
   /** Subscription totals over the purchase's ownership period (to compare). */
   opexTotal: number;
   headlines: Headline[];
@@ -101,7 +105,9 @@ interface Props {
   folds: React.ReactNode;
 }
 
-export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opexTotal, headlines, secondary, communities, caseName, show, folds }: Props) {
+export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opexTotal, headlines, secondary, communities, caseName, show, folds, purchase = true }: Props) {
+  const money = useMoney();
+  const exact = (n: number) => money(n, { cents: 'auto' });
   const scope = scopeByCommunity(draft);
   const t = scope.total;
   const ecallOn = draft.commercial.ecall !== 'none';
@@ -122,7 +128,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
   const qty = (ls: PriceLine[]) => sum(ls.map((l) => l.qty));
   const per = (ls: PriceLine[]) => {
     const u = Array.from(new Set(ls.map((l) => l.unitNet)));
-    return u.length === 1 ? money(u[0]) : `${money(Math.min(...u))}–${money(Math.max(...u))}`;
+    return u.length === 1 ? exact(u[0]) : `${exact(Math.min(...u))}–${exact(Math.max(...u))}`;
   };
   const pct = (cr: number, g: number) => (g > 0 && cr > 0 ? `, less ${Math.round((cr / g) * 100)}% pilot credit` : '');
   const pInsG = gross(atPilot, isInstall);
@@ -175,41 +181,43 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
       </section>
 
       {/* What they pay */}
-      <div className="grid gap-4 lg:grid-cols-[1.15fr_1fr_1fr]">
+      <div className={`grid gap-4 ${purchase ? 'lg:grid-cols-[1.15fr_1fr_1fr]' : 'lg:grid-cols-2'}`}>
         {anyPilot ? (
           <Block title="The pilot" sub={`${pilotMonths} months · ${pilotPos.size} ${pilotPos.size === 1 ? 'community' : 'communities'}${pilotBeds ? ` · ${count(pilotBeds)} beds` : ''}`}>
-            {pInsG.length > 0 && <Row label="Installation" sub={`${count(qty(pInsG))} × ${per(pInsG)}${pct(pInsC, pInsT)}`} value={usd(pInsT - pInsC)} />}
-            {pSenG.length > 0 && <Row label="Additional sensors" sub={`${count(qty(pSenG))} × ${per(pSenG)}${pct(pSenC, pSenT)}`} value={usd(pSenT - pSenC)} />}
-            {pOthG.length > 0 && <Row label="Other one-time" sub={`Setup, E-Call devices and items${pct(pOthC, pOthT)}`} value={usd(pOthT - pOthC)} />}
-            <Row label="Pilot fees" sub={`${usd(pilotMonthly)} / mo × ${pilotMonths} months`} value={usd(pilotFees)} />
-            <Row label="Total pilot cost" value={usd(pilotTotal)} strong />
+            {pInsG.length > 0 && <Row label="Installation" sub={`${count(qty(pInsG))} × ${per(pInsG)}${pct(pInsC, pInsT)}`} value={money(pInsT - pInsC)} />}
+            {pSenG.length > 0 && <Row label="Additional sensors" sub={`${count(qty(pSenG))} × ${per(pSenG)}${pct(pSenC, pSenT)}`} value={money(pSenT - pSenC)} />}
+            {pOthG.length > 0 && <Row label="Other one-time" sub={`Setup, E-Call devices and items${pct(pOthC, pOthT)}`} value={money(pOthT - pOthC)} />}
+            <Row label="Pilot fees" sub={`${money(pilotMonthly)} / mo × ${pilotMonths} months`} value={money(pilotFees)} />
+            <Row label="Total pilot cost" value={money(pilotTotal)} strong />
           </Block>
         ) : (
           <Block title="Getting started" sub="No pilot">
-            <Row label="One-time at go-live" sub="Installation, sensors and setup" value={usd(goLiveOnce)} />
-            <Row label="Total one-time" value={usd(goLiveOnce)} strong />
+            <Row label="One-time at go-live" sub="Installation, sensors and setup" value={money(goLiveOnce)} />
+            <Row label="Total one-time" value={money(goLiveOnce)} strong />
           </Block>
         )}
         <Block title="After the pilot" sub={term ? `${term}-month term` : undefined}>
-          {subLines.length > 0 && <Row label="Subscription" sub={`${count(qty(subLines))} beds × ${per(subLines)}`} value={`${usd(sum(subLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
-          {snfLines.length > 0 && <Row label="Skilled nursing" sub={`${count(qty(snfLines))} beds × ${per(snfLines)}`} value={`${usd(sum(snfLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
-          {ecLines.length > 0 && <Row label="E-Call" sub={`${count(qty(ecLines))} × ${per(ecLines)}`} value={`${usd(sum(ecLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
-          {otherMonthly.length > 0 && <Row label="Other monthly" sub="Common areas, items" value={`${usd(sum(otherMonthly.map((l) => l.qty * l.unitNet)))} / mo`} />}
-          {intro.length > 0 && <Row label="Introductory rate first" sub={`${intro[0].termMonths ?? 0} months at ${per(intro)}`} value={`${usd(sum(intro.map((l) => l.qty * l.unitNet)))} / mo`} tone="muted" />}
-          <Row label="Monthly once in service" value={`${usd(monthlyTotal)} / mo`} strong />
-          {anyPilot && goLiveOnce > 0 && <Row label="One-time at other communities" sub="At their go-live" value={usd(goLiveOnce)} />}
-          {clawback > 0 && <Row label="Credits repaid if they don’t convert" sub="Clawback" value={usd(clawback)} tone="credit" />}
+          {subLines.length > 0 && <Row label="Subscription" sub={`${count(qty(subLines))} beds × ${per(subLines)}`} value={`${money(sum(subLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
+          {snfLines.length > 0 && <Row label="Skilled nursing" sub={`${count(qty(snfLines))} beds × ${per(snfLines)}`} value={`${money(sum(snfLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
+          {ecLines.length > 0 && <Row label="E-Call" sub={`${count(qty(ecLines))} × ${per(ecLines)}`} value={`${money(sum(ecLines.map((l) => l.qty * l.unitNet)))} / mo`} />}
+          {otherMonthly.length > 0 && <Row label="Other monthly" sub="Common areas, items" value={`${money(sum(otherMonthly.map((l) => l.qty * l.unitNet)))} / mo`} />}
+          {intro.length > 0 && <Row label="Introductory rate first" sub={`${intro[0].termMonths ?? 0} months at ${per(intro)}`} value={`${money(sum(intro.map((l) => l.qty * l.unitNet)))} / mo`} tone="muted" />}
+          <Row label="Monthly once in service" value={`${money(monthlyTotal)} / mo`} strong />
+          {anyPilot && goLiveOnce > 0 && <Row label="One-time at other communities" sub="At their go-live" value={money(goLiveOnce)} />}
+          {clawback > 0 && <Row label="Credits repaid if they don’t convert" sub="Clawback" value={money(clawback)} tone="credit" />}
         </Block>
-        <Block title="Or buy it" sub={`${years}-year cost of ownership`}>
-          <Row label="Equipment, one-time" sub={`${count(sum(capex.communities.flatMap((c) => (c.parts ?? []).filter((p) => p.monitoring).map((p) => p.beds))))} base packages + ${count(capex.sensors)} sensors`} value={usd(capex.equipment)} />
+        {purchase && (
+          <Block title="Or buy it" sub={`${years}-year cost of ownership`}>
+          <Row label="Equipment, one-time" sub={`${count(sum(capex.communities.flatMap((c) => (c.parts ?? []).filter((p) => p.monitoring).map((p) => p.beds))))} base packages + ${count(capex.sensors)} sensors`} value={money(capex.equipment)} />
           {capex.softwareBilling === 'upfront' ? (
-            <Row label="Software & services, upfront" value={usd(capex.software)} />
+            <Row label="Software & services, upfront" value={money(capex.software)} />
           ) : (
-            <Row label="Software & services" sub={`${count(sum(capex.communities.map((c) => c.beds)))} beds`} value={`${usd(swMonthly)} / mo`} />
+            <Row label="Software & services" sub={`${count(sum(capex.communities.map((c) => c.beds)))} beds`} value={`${money(swMonthly)} / mo`} />
           )}
-          <Row label={`${years}-year cost of ownership`} value={usd(capex.ownershipTotal)} strong />
-          <Row label={`vs subscription over ${years} years`} value={`${vsSub > 0 ? '+' : vsSub < 0 ? '−' : ''}${usd(Math.abs(vsSub))}`} tone={vsSub > 0 ? 'warn' : 'credit'} />
+          <Row label={`${years}-year cost of ownership`} value={money(capex.ownershipTotal)} strong />
+          <Row label={`vs subscription over ${years} years`} value={`${vsSub > 0 ? '+' : vsSub < 0 ? '−' : ''}${money(Math.abs(vsSub))}`} tone={vsSub > 0 ? 'warn' : 'credit'} />
         </Block>
+        )}
       </div>
 
       {/* Headline returns */}
@@ -220,6 +228,7 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
               <p className="text-xs font-medium text-teton-ui-gray">{h.label}<Fx onClick={() => show(h.id)} label={h.label} /></p>
               <p className={`text-[26px] font-semibold tracking-tight tabular-nums mt-0.5 ${h.negative ? 'inline-block bg-teton-red/30 rounded px-1' : ''}`}>{h.value}</p>
               <p className="text-[12.5px] text-[#3A3F47] mt-1 leading-snug">{h.say}</p>
+              {h.usd && <p className="text-[11.5px] text-[#8A919C] mt-1 tabular-nums" title="Leaders only: reps and prospects never see a conversion">{h.usd}</p>}
             </div>
           ))}
         </div>
@@ -263,11 +272,11 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
                         <td className="py-2 px-3 pl-4 font-medium whitespace-nowrap">{r.name}{r.pilot && <span className="badge-green ml-2">pilot</span>}</td>
                         <td className="py-2 px-3 text-right">{count(r.beds)}</td>
                         <td className="py-2 px-3 text-right whitespace-nowrap">{r.goLive}</td>
-                        <td className="py-2 px-3 text-right">{usd(r.ins)}</td>
-                        <td className="py-2 px-3 text-right">{usd(r.sen)}</td>
-                        <td className="py-2 px-3 text-right">{usd(r.all)}</td>
-                        <td className="py-2 px-3 text-right">{usd(r.mo)}</td>
-                        <td className="py-2 px-3 pr-4 text-right">{usd(r.annualBenefit)}</td>
+                        <td className="py-2 px-3 text-right">{money(r.ins)}</td>
+                        <td className="py-2 px-3 text-right">{money(r.sen)}</td>
+                        <td className="py-2 px-3 text-right">{money(r.all)}</td>
+                        <td className="py-2 px-3 text-right">{money(r.mo)}</td>
+                        <td className="py-2 px-3 pr-4 text-right">{money(r.annualBenefit)}</td>
                       </tr>
                     ))}
                     {rows.length > 1 && (
@@ -275,11 +284,11 @@ export function ResultsSummary({ draft, lines, inPilot, pilotMonths, capex, opex
                         <td className="py-2 px-3 pl-4">Total</td>
                         <td className="py-2 px-3 text-right">{count(tot.beds)}</td>
                         <td />
-                        <td className="py-2 px-3 text-right">{usd(tot.ins)}</td>
-                        <td className="py-2 px-3 text-right">{usd(tot.sen)}</td>
-                        <td className="py-2 px-3 text-right">{usd(tot.all)}</td>
-                        <td className="py-2 px-3 text-right">{usd(tot.mo)}</td>
-                        <td className="py-2 px-3 pr-4 text-right">{usd(tot.ab)}</td>
+                        <td className="py-2 px-3 text-right">{money(tot.ins)}</td>
+                        <td className="py-2 px-3 text-right">{money(tot.sen)}</td>
+                        <td className="py-2 px-3 text-right">{money(tot.all)}</td>
+                        <td className="py-2 px-3 text-right">{money(tot.mo)}</td>
+                        <td className="py-2 px-3 pr-4 text-right">{money(tot.ab)}</td>
                       </tr>
                     )}
                   </>

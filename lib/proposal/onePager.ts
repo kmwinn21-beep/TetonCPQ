@@ -18,7 +18,7 @@ import { caSensorScope, communityEdges, pendantScope, sharedResidents } from '@/
 import { itemsOn } from '@/lib/pricing/items';
 import { ONE_PAGERS } from './layout';
 import { netOneTime } from './costMath';
-import { usd } from '@/lib/format';
+import { USD, type Money } from '@/lib/money';
 
 export const OP_SCOPES = ['rm', 'ec', 'both'] as const;
 export const OP_MODES = ['both', 'opex', 'capex'] as const;
@@ -94,6 +94,8 @@ export interface OpRow {
 }
 /** Pricing table options: E-Call devices as one row, or a row per type (worn, wall-mounted). */
 export interface OpTableOpts {
+  /** The deal's money format (US dollars by default). */
+  money?: Money;
   splitDevices?: boolean;
 }
 const devSkus = (d: Pick<QuoteDraft, 'commercial'>) => deviceSkus(d.commercial.ecall);
@@ -200,7 +202,7 @@ export function purchaseTable(draft: QuoteDraft, sys: OpSys | null, opts: OpTabl
     const on = credits.filter((x) => x > 0);
     if (!on.length) return {};
     const each = Array.from(new Set(on));
-    return { note: `${each.length === 1 ? `After ${usd(each[0])} conversion credit` : 'After conversion credits'}${on.length < credits.length ? ' at pilot sites' : ''}` };
+    return { note: `${each.length === 1 ? `After ${(opts.money ?? USD)(each[0])} conversion credit` : 'After conversion credits'}${on.length < credits.length ? ' at pilot sites' : ''}` };
   };
   const sensorSites = c.communities.filter((x) => x.sensors > 0);
   const sensors = sensorSites.reduce((s, x) => s + x.sensors, 0);

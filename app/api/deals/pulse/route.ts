@@ -12,7 +12,7 @@ export async function GET(req: Request) {
   try {
     const user = await requireApiUser();
     const db = await getDb();
-    const deals = (await listDeals(db, user.id)).filter((d) => !d.archived);
+    const deals = (await listDeals(db, user.id, user)).filter((d) => !d.archived);
     const withStage = new URL(req.url).searchParams.get('stage') !== '0';
     return NextResponse.json(await dealsPulse(db, deals, { withStage }));
   } catch (e) {

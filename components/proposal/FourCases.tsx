@@ -7,7 +7,9 @@
  */
 import type { ModelResult } from '@/lib/model';
 import type { RoiCase } from '@/lib/model/types';
-import { multiple, usd } from '@/lib/format';
+import { multiple } from '@/lib/format';
+import { useMoney } from '@/components/money';
+import { USD, type Money } from '@/lib/money';
 import { T } from './EditableText';
 import { V } from './ProposalSections';
 
@@ -26,9 +28,9 @@ export type CaseBasis =
   | { kind: 'capex'; annualCost: number; year1: number; running: number; occupied: number; capRate: number };
 
 /** The rows, per case: annual ROI, stabilized return on cost, breakeven, net RevPOR, net NOI, asset value. */
-export function caseRows(outputs: Pick<ModelResult, 'annual'>, capRate: string, basis: CaseBasis = { kind: 'subscription', annualCost: 0 }): Row[] {
+export function caseRows(outputs: Pick<ModelResult, 'annual'>, capRate: string, basis: CaseBasis = { kind: 'subscription', annualCost: 0 }, money: Money = USD): Row[] {
   const t = (rc: RoiCase) => outputs.annual[rc].totals;
-  const money = (n: number) => usd(n, { compact: Math.abs(n) >= 10_000 });
+  const exact = (n: number) => money(n, { compact: Math.abs(n) >= 10_000 });
   // Subscription without a yearly cost given (tests, older callers): the fees at post-pilot prices.
   const cost = (rc: RoiCase) => (basis.annualCost > 0 ? basis.annualCost : t(rc).annualRecurringCost);
   const ret = (rc: RoiCase) => (cost(rc) > 0 ? t(rc).annualRoi / cost(rc) : 0);
@@ -38,12 +40,12 @@ export function caseRows(outputs: Pick<ModelResult, 'annual'>, capRate: string, 
   const revpor = (rc: RoiCase) => (cx ? (cx.occupied > 0 ? (t(rc).annualRoi - cx.running) / cx.occupied : 0) : t(rc).netRevpor);
   const value = (rc: RoiCase) => (cx ? (cx.capRate > 0 ? noi(rc) / cx.capRate : 0) : t(rc).valuationImpact);
   return [
-    { key: 'roi', label: 'Annual ROI', sub: 'Benefit per year, every community live', fmt: (rc) => money(t(rc).annualRoi), neg: (rc) => t(rc).annualRoi < 0 },
+    { key: 'roi', label: 'Annual ROI', sub: 'Benefit per year, every community live', fmt: (rc) => exact(t(rc).annualRoi), neg: (rc) => t(rc).annualRoi < 0 },
     { key: 'return', label: 'Stabilized return on cost', sub: cx ? 'Benefit ÷ the yearly cost of ownership' : 'Benefit ÷ the yearly subscription', fmt: (rc) => multiple(ret(rc), 1), neg: (rc) => ret(rc) < 0 },
     { key: 'breakeven', label: 'Breakeven', sub: cx ? 'Equipment and the first year of software' : undefined, fmt: (rc) => `${breakeven(rc).toFixed(1)} mo`, neg: () => false },
-    { key: 'revpor', label: 'Net RevPOR', sub: 'Per occupied room, per year', fmt: (rc) => usd(revpor(rc)), neg: (rc) => revpor(rc) < 0 },
-    { key: 'noi', label: 'Annual net NOI impact', sub: cx ? 'The equipment is capital, not an operating cost' : undefined, fmt: (rc) => money(noi(rc)), neg: (rc) => noi(rc) < 0 },
-    { key: 'value', label: 'Asset value added', sub: `At a ${capRate} cap rate`, fmt: (rc) => money(value(rc)), neg: (rc) => value(rc) < 0 },
+    { key: 'revpor', label: 'Net RevPOR', sub: 'Per occupied room, per year', fmt: (rc) => money(revpor(rc)), neg: (rc) => revpor(rc) < 0 },
+    { key: 'noi', label: 'Annual net NOI impact', sub: cx ? 'The equipment is capital, not an operating cost' : undefined, fmt: (rc) => exact(noi(rc)), neg: (rc) => noi(rc) < 0 },
+    { key: 'value', label: 'Asset value added', sub: `At a ${capRate} cap rate`, fmt: (rc) => exact(value(rc)), neg: (rc) => value(rc) < 0 },
   ];
 }
 
@@ -66,7 +68,7 @@ export function FourCases({
   onHide: (rc: RoiCase) => void;
 }) {
   const shown = CASES.filter((rc) => !hidden.includes(rc));
-  const rows = caseRows(outputs, capRate, basis);
+  const rows = caseRows(outputs, capRate, basis, useMoney());
   const modeled = outputs.roiCase;
   const hideBtn = (rc: RoiCase) =>
     editable && shown.length > 1 ? (

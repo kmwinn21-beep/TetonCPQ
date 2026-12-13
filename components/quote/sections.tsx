@@ -5,7 +5,7 @@ import { ROI_CASES, STANDARD_CASE_METRICS, uniformCaseMetrics, type CaseMetrics,
 import { POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
 import { extraDevicePrice, minAfterCredit, pricedBedsOf, scopeOf, sensorCreditPctOf, type QuoteDraft } from '@/lib/quote/draft';
 import { communityRates } from '@/lib/quote/toModelInputs';
-import { count, dateLabel, pct, usd } from '@/lib/format';
+import { count, dateLabel, pct } from '@/lib/format';
 import { Collapse, DerivedField, Grid, MoneyField, NumberField, PercentField, ReadOnlyContext, ResetDefaults, Section, SegmentedField, ToggleField } from '@/components/form/fields';
 import { NumInput } from '@/components/form/NumInput';
 import { SegGroup } from '@/components/form/SegGroup';
@@ -16,6 +16,7 @@ import type { RoiComponentKey } from '@/lib/quote/roiTags';
 import { useSections } from '@/components/form/SectionsContext';
 import { RoiPreviewButton } from './RoiPreviewDialog';
 import { useContext, useEffect, useState } from 'react';
+import { useMoney, type Money } from '@/components/money';
 
 export interface SectionProps {
   inputs: ModelInputs | null;
@@ -30,7 +31,8 @@ function useDraft(): QuoteDraft {
   const { control } = useFormContext<QuoteDraft>();
   return useWatch({ control }) as QuoteDraft;
 }
-const money = (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : `$${Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 })}`);
+/** An amount as typed (up to 2 decimals) in the deal's money, or a dash. */
+const exactOf = (m: Money) => (n: number | null | undefined) => (n == null || !Number.isFinite(Number(n)) ? '—' : m(Number(n), { cents: 'upto' }));
 const dot = (...parts: Array<string | false | null | undefined>) => parts.filter(Boolean).join(' · ');
 
 /** A small heading inside ROI Setup, so the case and the timeline still read as separate things. */
@@ -403,6 +405,8 @@ function scrollToSection(id: string) {
 }
 
 export function PricingSection({ book }: SectionProps) {
+  const exact = exactOf(useMoney());
+  const money = useMoney();
   const { control, setValue } = useFormContext<QuoteDraft>();
   const d = useWatch({ control }) as QuoteDraft;
   const k = d.commercial;
@@ -433,10 +437,10 @@ export function PricingSection({ book }: SectionProps) {
       title="Products & Pricing"
       description="Pick how they buy and what they’re getting; the price book items follow. The live preview updates as you type."
       summary={products.length ? dot(
-        `${money(k.platformRate)}/bed`,
-        d.schedule?.withPilot ? `pilot ${money(k.pilotRate)} for ${d.schedule.pilotLengthMonths} mo` : 'no pilot',
-        k.ecall === 'none' ? 'no E-Call' : `E-Call ${k.ecall === 'ble' ? 'Bluetooth' : 'Inovonics'} ${money(k.ecallRate)}`,
-        `install ${money(k.installRate)}${k.installCreditPct ? ` (${Math.round(k.installCreditPct * 100)}%${k.installCreditSplit ? ` → ${Math.round((k.installCreditAfterPct ?? 0) * 100)}%` : ''} credit)` : ''}`,
+        `${exact(k.platformRate)}/bed`,
+        d.schedule?.withPilot ? `pilot ${exact(k.pilotRate)} for ${d.schedule.pilotLengthMonths} mo` : 'no pilot',
+        k.ecall === 'none' ? 'no E-Call' : `E-Call ${k.ecall === 'ble' ? 'Bluetooth' : 'Inovonics'} ${exact(k.ecallRate)}`,
+        `install ${exact(k.installRate)}${k.installCreditPct ? ` (${Math.round(k.installCreditPct * 100)}%${k.installCreditSplit ? ` → ${Math.round((k.installCreditAfterPct ?? 0) * 100)}%` : ''} credit)` : ''}`,
         d.presentation === 'capex' ? 'equipment purchase' : d.presentation === 'both' ? 'subscription + equipment purchase' : false,
         k.finish?.concealed ? 'concealed finish offered' : false,
       ) : 'No products yet'}
@@ -466,10 +470,10 @@ export function PricingSection({ book }: SectionProps) {
               {[['Rooms only', rooms] as const, ...(usesFull ? [['Full facility', full] as const] : [])].map(([label, r]) => (
                 <tr key={label} className="border-t border-teton-off-white">
                   <td className="py-1.5">{label}</td>
-                  <td className="py-1.5 text-right">{d.schedule?.withPilot ? usd(r.pilotFeePerBedMonth, { cents: true }) : '—'}</td>
-                  <td className="py-1.5 text-right">{usd(r.postPilotFeePerBedMonth, { cents: true })}</td>
-                  <td className="py-1.5 text-right">{usd(r.pilotInstallPerBed, { cents: true })}</td>
-                  <td className="py-1.5 text-right">{usd(r.postPilotInstallPerBed, { cents: true })}</td>
+                  <td className="py-1.5 text-right">{d.schedule?.withPilot ? money(r.pilotFeePerBedMonth, { cents: true }) : '—'}</td>
+                  <td className="py-1.5 text-right">{money(r.postPilotFeePerBedMonth, { cents: true })}</td>
+                  <td className="py-1.5 text-right">{money(r.pilotInstallPerBed, { cents: true })}</td>
+                  <td className="py-1.5 text-right">{money(r.postPilotInstallPerBed, { cents: true })}</td>
                 </tr>
               ))}
             </tbody>
@@ -605,13 +609,14 @@ export function MetricsSection({ inputs }: SectionProps) {
 }
 
 export function ClientSection({ inputs, result }: SectionProps) {
+  const exact = exactOf(useMoney());
   const { control } = useFormContext<QuoteDraft>();
   const client = useWatch({ control, name: 'client' });
   const occTotal = result?.kpis.totalOccupiedUnits ?? 0;
   const derivedStaffing = client ? 1 - client.nightResidentToStaffRatio / client.newNightResidentToStaffRatio : null;
   return (
     <>
-      <RoiGroup id="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${money(client.avgRent)} rent`, `${money(client.careRevenuePerResident)} care`, `${money(client.locGapUpliftPerTierStep)} LOC uplift`)}>
+      <RoiGroup id="revenue" title="Client — revenue" summary={client && dot(`${pct(client.occupancy)} occupancy`, `${exact(client.avgRent)} rent`, `${exact(client.careRevenuePerResident)} care`, `${exact(client.locGapUpliftPerTierStep)} LOC uplift`)}>
         <Grid cols={4}>
           <PercentField name="client.occupancy" label="Occupancy" cell="Assumptions!C29" min={0} max={1} hint="Communities can override" />
           <MoneyField name="client.avgRent" label="Avg rent / resident / mo" cell="Assumptions!C30" min={0} />
@@ -643,7 +648,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
         id="falls"
        
         title="Client — falls"
-        summary={client && dot(`${client.fallsPerResidentYear} per resident / yr`, `${pct(client.pctFallsHospitalization)} hospitalized at ${money(client.costPerHospitalization)}`, `${pct(client.pctFallsDischarge)} discharged`)}
+        summary={client && dot(`${client.fallsPerResidentYear} per resident / yr`, `${pct(client.pctFallsHospitalization)} hospitalized at ${exact(client.costPerHospitalization)}`, `${pct(client.pctFallsDischarge)} discharged`)}
       >
         <Grid cols={4}>
           <NumberField name="client.fallsPerResidentYear" label="Falls per resident per year" cell="Assumptions!E29" min={0} />
@@ -662,7 +667,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
         id="staffing"
        
         title="Client — night staffing"
-        summary={client && dot(`1 staff : ${client.nightResidentToStaffRatio} residents → 1 : ${client.newNightResidentToStaffRatio}`, `${money(client.nightHourlyWage)}/hr`, `${client.nightShiftHours}-hr shift`)}
+        summary={client && dot(`1 staff : ${client.nightResidentToStaffRatio} residents → 1 : ${client.newNightResidentToStaffRatio}`, `${exact(client.nightHourlyWage)}/hr`, `${client.nightShiftHours}-hr shift`)}
       >
         <Grid cols={4}>
           <NumberField name="client.nightResidentToStaffRatio" label="Residents per staff (night)" cell="Assumptions!G29" min={1} />
@@ -678,6 +683,7 @@ export function ClientSection({ inputs, result }: SectionProps) {
 }
 
 export function CfoSection({ inputs }: SectionProps) {
+  const exact = exactOf(useMoney());
   const d = useDraft();
   return (
     <RoiGroup
@@ -686,7 +692,7 @@ export function CfoSection({ inputs }: SectionProps) {
       summary={dot(
         `${pct(d.cfo?.annualDiscountRate)} discount rate`,
         `${(d.cfo?.portfolioUnitsOverride ?? inputs?.cfo.portfolioUnits ?? 0).toLocaleString('en-US')} portfolio units`,
-        d.schedule?.includeReimbursement ? `reimbursement ${money(d.cfo?.reimbursementPerOccupiedUnitMonth)}/occupied unit` : 'no reimbursement',
+        d.schedule?.includeReimbursement ? `reimbursement ${exact(d.cfo?.reimbursementPerOccupiedUnitMonth)}/occupied unit` : 'no reimbursement',
       )}
     >
       <Grid cols={3}>

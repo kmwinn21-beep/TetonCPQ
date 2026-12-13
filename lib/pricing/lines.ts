@@ -12,7 +12,9 @@ import { pricingAdjustments } from '@/lib/quote/toModelInputs';
 import { deviceNames, ecallUnits, pendantScope } from '@/lib/quote/roomTypes';
 import { POLICY, SKU, type PriceBook } from './catalog';
 import { isRemoved, pricedDraft, removedRoles } from './lineup';
+import { pilotPolicy } from './pilot';
 import { itemPilotCredit, itemPilotPrice, itemPrice, itemQty, itemsOn } from './items';
+import { USD, type Money } from '@/lib/money';
 
 export interface PriceLine {
   communityPosition: number;
@@ -43,11 +45,10 @@ export const pilotPhaseLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !==
 /** Lines for after the pilot: without the pilot units' pilot charge (their charge at conversion stands instead). */
 export const postPilotLines = (ls: PriceLine[]) => ls.filter((l) => l.phase !== 'pilot');
 
-const money = (n: number) => '$' + n.toLocaleString('en-US', { maximumFractionDigits: 2 });
-
 export const lineTotal = (l: PriceLine) => l.qty * l.unitNet * (l.billing === 'monthly' ? (l.termMonths ?? 0) : 1);
 
-export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths: number = POLICY.serviceTermMonths): PriceLine[] {
+export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: PriceBook, serviceTermMonths: number = POLICY.serviceTermMonths, fmt: Money = USD): PriceLine[] {
+  const money = (n: number) => fmt(n, { cents: 'upto' });
   // Priced with the deal's line-up: items it takes away are free, and their lines are left out (not part of the offer).
   draft = pricedDraft(draft);
   const removed = removedRoles(draft.lineup);
@@ -80,6 +81,7 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
   };
   const generic = itemsOn(draft, 'subscription');
   const listPlatform = book[SKU.platform]?.list ?? 99;
+  const stdPilot = pilotPolicy(book, fmt.fmt.code).standardPilot;
   const listInstall = book[SKU.install]?.list ?? 400;
   const ecallSku = k.ecall === 'inovonics' ? SKU.ecallInovonics : SKU.ecallBle;
   const listEcall = book[ecallSku]?.list ?? 10;
@@ -125,8 +127,8 @@ export function buildPriceLines(draft: QuoteDraft, inputs: ModelInputs, book: Pr
       if (qty > 0 && termMonths > 0) lines.push({ ...base, sku: SKU.snf, description: `Skilled nursing beds${label}${cov}`, qty, unitList: Math.min(snfList, list) * mult, unitNet: pilot && snfPilot != null ? snfPilot * mult : snfAt(rate), billing: 'monthly', startMonth, termMonths, concessionCode: null, ...(pilot ? { pilot: true as const } : {}) });
     };
     if (s.inPilot) {
-      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits - snfPilotBeds, unitList: POLICY.standardPilotRate * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < POLICY.standardPilotRate ? 'PILOT_DISCOUNT' : null, pilot: true });
-      snfLine(' — pilot', snfPilotBeds, k.pilotRate, POLICY.standardPilotRate, s.goLiveMonth, L, true);
+      if (mon && !gone('platform')) lines.push({ ...base, sku: SKU.platform, description: `Teton subscription — pilot${cov}`, qty: s.pilotUnits - snfPilotBeds, unitList: stdPilot * mult, unitNet: k.pilotRate * mult, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.pilotRate < stdPilot ? 'PILOT_DISCOUNT' : null, pilot: true });
+      snfLine(' — pilot', snfPilotBeds, k.pilotRate, stdPilot, s.goLiveMonth, L, true);
       if (ecall && !gone('ecallFee', ecallSku)) lines.push({ ...base, sku: ecallSku, description: `E-Call — pilot, ${perUnit}`, qty: ecallDevices, unitList: listEcall, unitNet: k.ecallPilotRate, billing: 'monthly', startMonth: s.goLiveMonth, termMonths: L, concessionCode: k.ecallPilotRate < listEcall ? 'ECALL_PILOT' : null, pilot: true });
     }
     if (mon && special > 0 && !gone('platform')) {

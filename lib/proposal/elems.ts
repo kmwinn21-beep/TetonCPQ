@@ -5,6 +5,7 @@
  * {variables} (lib/proposal/variables) that stay live with the deal.
  */
 import type { ProposalLayout } from './layout';
+import { USD, type Money } from '@/lib/money';
 
 export const ELEM_KINDS = ['cards', 'tiles', 'counts', 'table', 'checks', 'callout', 'strip', 'text', 'eyebrow', 'note', 'options', 'hardware', 'prepared', 'or', 'quote', 'impact', 'results', 'stats'] as const;
 export type ElemKind = (typeof ELEM_KINDS)[number];
@@ -366,22 +367,27 @@ export function sanitizeElems(v: unknown, isPage: (id: string) => boolean): Reco
 
 /* ---------- Tables ---------- */
 
-/** The first number in a cell's text ("$1,250 / mo" → 1250), or null. */
-export function cellNumber(s: string): number | null {
-  const m = s.replace(/−/g, '-').match(/-?\$?\s?\d[\d,]*(\.\d+)?/);
+const reEsc = (c: string) => c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+/** The first number in a cell's text, written in the deal's money format ("$1,250 / mo" → 1250, "1 450,50 kr" → 1450.5), or null. */
+export function cellNumber(s: string, money: Money = USD): number | null {
+  const f = money.fmt;
+  // A space thousands separator also matches a plain space (typed by hand).
+  const g = /[\s ]/.test(f.group) ? '[ \\u00a0]' : reEsc(f.group);
+  const m = s.replace(/−/g, '-').match(new RegExp(`-?(?:${reEsc(money.symbol)})?\\s?\\d(?:\\d|${g}(?=\\d{3}))*(?:${reEsc(f.decimal)}\\d+)?`));
   if (!m) return null;
-  const n = Number(m[0].replace(/[$,\s]/g, ''));
+  const n = Number(m[0].replace(money.symbol, '').replace(new RegExp(g, 'g'), '').replace(/\s/g, '').replace(f.decimal, '.'));
   return Number.isFinite(n) ? n : null;
 }
 
 /** A column's sum for the total row: the numbers in its cells added up, as money when any cell is money. */
-export function columnSum(cells: string[]): string {
-  const nums = cells.map(cellNumber).filter((n): n is number => n != null);
+export function columnSum(cells: string[], money: Money = USD): string {
+  const nums = cells.map((c) => cellNumber(c, money)).filter((n): n is number => n != null);
   if (!nums.length) return '';
   const total = nums.reduce((s, n) => s + n, 0);
-  const money = cells.some((c) => c.includes('$'));
+  const isMoney = cells.some((c) => c.includes(money.symbol));
   const monthly = cells.some((c) => /\/\s?mo\b/.test(c));
-  const cents = cells.some((c) => /\d\.\d{2}\b/.test(c));
-  const s = Math.abs(total).toLocaleString('en-US', { minimumFractionDigits: cents ? 2 : 0, maximumFractionDigits: cents ? 2 : 0 });
-  return `${total < 0 ? '−' : ''}${money ? '$' : ''}${s}${monthly ? ' / mo' : ''}`;
+  const cents = cells.some((c) => new RegExp(`\\d${reEsc(money.fmt.decimal)}\\d{2}\\b`).test(c));
+  const body = money.num(total, cents ? 2 : 0);
+  return `${isMoney ? money.wrap(body, total < 0) : `${total < 0 ? '−' : ''}${body}`}${monthly ? ' / mo' : ''}`;
 }

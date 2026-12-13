@@ -10,11 +10,12 @@ import { createPortal } from 'react-dom';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { CALC_INPUTS, LINES, changedKeys, fmtValue, sanitizeOverrides, trimOverrides, type CalcKey, type CalcKind, type LineId, type Overrides } from '@/lib/roiCalc/calc';
-import { calcPage, changeWords, money, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
 import { Collapse } from '@/components/form/fields';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { RoiProductChecks, optionalNames } from '@/components/proposal/RoiProducts';
 import type { RoiProduct } from '@/lib/proposal/roiProducts';
+import { calcPage, changeWords, signedPct, times, type CalcPage } from '@/lib/roiCalc/page';
+import { useMoney } from '@/components/money';
 
 const KIND: Record<CalcKind, { name: string; chip: string; ink: string; note: string }> = {
   perf: { name: 'Teton Performance', chip: 'text-[#6C4FE0] bg-[#F0ECFF] border-[#D5CAFA]', ink: '#6C4FE0', note: 'From Teton results at other operators.' },
@@ -241,6 +242,7 @@ const prodWords = (pg: CalcPage) => pg.prodChanges.map((x) => `${pg.products.nam
 
 /** Each product put in or left out, then what Teton costs now against Teton's case. */
 function ProductItems({ c, print = false }: { c: ChangesProps; print?: boolean }) {
+  const money = useMoney();
   const { pg } = c;
   if (!pg.prodChanges.length) return null;
   const whose = c.ro ? 'their' : 'your';
@@ -296,6 +298,7 @@ function feeds(pg: CalcPage, k: CalcKey): string {
 
 /** Each number changed: Teton's struck through, theirs, the line it feeds, and Reset (not in print or read only). */
 function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean }) {
+  const money = useMoney();
   const { pg } = c;
   if (print)
     return (
@@ -308,9 +311,9 @@ function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean })
               <i className={`w-1.5 h-1.5 rounded-full flex-none ${kind === 'perf' ? 'bg-[#6C4FE0]' : 'bg-[#2563B8]'}`} aria-hidden="true" />
               <b className="flex-1 min-w-0 text-[11px] font-semibold leading-tight">{CALC_INPUTS[k].label}</b>
               <span className="flex items-center gap-1 text-[11px] tabular-nums whitespace-nowrap">
-                <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k])}</s>
+                <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k], money)}</s>
                 <span aria-hidden="true">→</span>
-                <span className={`${chipBase} ${KIND[kind].chip} !text-[10.5px] !leading-[1.55] !px-[5px]`}>{fmtValue(k, pg.mine.values[k])}</span>
+                <span className={`${chipBase} ${KIND[kind].chip} !text-[10.5px] !leading-[1.55] !px-[5px]`}>{fmtValue(k, pg.mine.values[k], money)}</span>
               </span>
             </div>
           );
@@ -339,9 +342,9 @@ function ChangeItems({ c, print = false }: { c: ChangesProps; print?: boolean })
               </button>
             )}
             <div className="flex items-center gap-1.5 text-[12px] tabular-nums">
-              <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k])}</s>
+              <s className="text-[#A3A9B2]">{fmtValue(k, pg.baseValues[k], money)}</s>
               <span aria-hidden="true">→</span>
-              <span className={`${chipBase} ${KIND[kind === 'perf' ? 'perf' : 'you'].chip} shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]`}>{fmtValue(k, pg.mine.values[k])}</span>
+              <span className={`${chipBase} ${KIND[kind === 'perf' ? 'perf' : 'you'].chip} shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]`}>{fmtValue(k, pg.mine.values[k], money)}</span>
               {!print && !c.ro && (
                 <button type="button" onClick={() => c.onReset(k)} className="ml-auto text-[11.5px] font-semibold text-[#2563B8] hover:underline" aria-label={`Reset ${CALC_INPUTS[k].label} to Teton’s number`}>
                   Reset
@@ -550,6 +553,7 @@ function StressLabel({ pg, changed, label }: { pg: CalcPage; changed: boolean; l
 
 /** Measuring success: the two value cards, the cost bar and What moved (or its placeholder). */
 function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false }: { pg: CalcPage; changed: boolean; who: string; ro?: boolean; fill?: boolean; bare?: boolean }) {
+  const money = useMoney();
   const S = pg.mine.lines.filter((l) => l.group === 's');
   const R = pg.mine.lines.filter((l) => l.group === 'r');
   const baseOf = (id: LineId) => pg.base.lines.find((l) => l.id === id)?.value ?? 0;
@@ -590,7 +594,7 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false
         </span>
       </div>
       <div className="flex justify-between gap-2 text-[11px] text-[#6B7380] mt-0.5">
-        <span>$0</span>
+        <span>{money(0)}</span>
         <span>{money(pg.mine.total)} annual return</span>
       </div>
       {changed ? (
@@ -611,6 +615,7 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false
 
 /** ROI scenarios: the stress tests and the four cases (with Yours). */
 function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: boolean; print?: boolean }) {
+  const money = useMoney();
   const rowH = print ? 'h-[42px] py-0' : 'py-1.5';
   return (
     <>
@@ -754,6 +759,7 @@ const cellCls = (c: CalcPage['cols'][number]) => (c.modeled ? 'bg-[#F3F0FF] text
 
 /** fill: the PDF, where it grows to the bottom of the page with taller rows. */
 function Moved({ pg, who, fill = false }: { pg: CalcPage; who: string; fill?: boolean }) {
+  const money = useMoney();
   const rows = pg.mine.lines
     .map((l) => {
       const a = pg.base.lines.find((b) => b.id === l.id)?.value ?? 0;
@@ -920,6 +926,7 @@ function PanelProducts({ ctx }: { ctx: PanelCtx }) {
 }
 
 function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { ctx: PanelCtx; who: string; welcome: boolean; onShowMe: () => void; onGotIt: () => void; onResetAll: () => void; roName: string | null }) {
+  const money = useMoney();
   const { pg, ro } = ctx;
   const alone = useContext(Standalone);
   const changed = pg.changed > 0 || pg.prodChanges.length > 0;
@@ -988,6 +995,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
 }
 
 function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r'; tag: string; cls: string; total: number }) {
+  const money = useMoney();
   const lines = ctx.pg.mine.lines.filter((l) => l.group === group);
   if (!lines.length) return null;
   return (
@@ -1034,6 +1042,7 @@ function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r
 
 /** How a line is worked out, with each assumption as a coloured chip (the engine's own figures for the steps). */
 function Working({ id, ctx, value }: { id: LineId; ctx: PanelCtx; value: number }) {
+  const money = useMoney();
   const { pg } = ctx;
   const v = pg.mine.values;
   const w = pg.mine.working;
@@ -1049,7 +1058,7 @@ function Working({ id, ctx, value }: { id: LineId; ctx: PanelCtx; value: number 
         onClick={(e) => ctx.onChip(k, e.currentTarget)}
         className={`${chipBase} ${KIND[kind].chip} hover:brightness-95 ${ch ? 'shadow-[0_0_0_2px_#fff,0_0_0_4px_#F2A93B]' : ''} ${ctx.pulse === k ? 'animate-[calcPulse_2s_ease-in-out_infinite] motion-reduce:animate-none' : ''} ${locked ? 'cursor-help' : ''}`}
       >
-        {fmtValue(k, v[k])}
+        {fmtValue(k, v[k], money)}
         {locked && <span className="text-[9px] opacity-80" aria-label="locked">🔒</span>}
       </button>
     );
@@ -1100,6 +1109,7 @@ function Working({ id, ctx, value }: { id: LineId; ctx: PanelCtx; value: number 
 // ---------------------------------------------------------------- the chip editor
 
 function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: CalcKey; anchor: HTMLElement; pg: CalcPage; value: number; locked: boolean; ro: boolean; onSet: (v: number | undefined) => void; onClose: () => void }) {
+  const money = useMoney();
   const alone = useContext(Standalone);
   const d = CALC_INPUTS[k];
   const kind = KIND[d.kind];
@@ -1159,9 +1169,9 @@ function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: C
       {locked || ro ? (
         <div className="flex justify-between text-[10.5px] text-[#8A919C] gap-2">
           <span>
-            {locked ? '🔒 ' : ''}Teton’s {pg.caseName} case: {fmtValue(k, baseV)}
+            {locked ? '🔒 ' : ''}Teton’s {pg.caseName} case: {fmtValue(k, baseV, money)}
           </span>
-          {ro && Math.abs(value - baseV) > 1e-9 && <span>Theirs: {fmtValue(k, value)}</span>}
+          {ro && Math.abs(value - baseV) > 1e-9 && <span>Theirs: {fmtValue(k, value, money)}</span>}
         </div>
       ) : (
         <>
@@ -1187,7 +1197,7 @@ function ChipEditor({ k, anchor, pg, value, locked, ro, onSet, onClose }: { k: C
           </div>
           <div className="flex justify-between text-[10.5px] text-[#8A919C] mt-1.5 gap-2">
             <span>
-              Teton’s {pg.caseName} case: {fmtValue(k, baseV)}
+              Teton’s {pg.caseName} case: {fmtValue(k, baseV, money)}
             </span>
             {Math.abs(value - baseV) > 1e-9 && (
               <button type="button" onClick={() => onSet(undefined)} className="font-semibold text-[#2563B8] hover:underline">

@@ -13,16 +13,18 @@ import { ResetDefaults, Section } from '@/components/form/fields';
 import { TemplateInput } from '@/components/form/TemplateInput';
 import type { SectionProps } from './sections';
 import { canAutoFocus } from '@/lib/client/focus';
+import { useMoney } from '@/components/money';
 
 const iconBtn = 'w-7 h-7 flex items-center justify-center rounded-md text-teton-ui-gray hover:bg-teton-off-white hover:text-teton-ink disabled:opacity-30 disabled:hover:bg-transparent';
 
 export function TermsSection(_props: SectionProps) {
+  const money = useMoney();
   const { control, getValues, setValue } = useFormContext<QuoteDraft>();
   // Terms read pricing, pilot and community settings; re-render when any of them change.
   useWatch({ control, name: ['terms', 'nextSteps', 'commercial', 'schedule', 'communities'] });
   const draft = getValues();
-  const terms = resolveTerms(draft);
-  const steps = resolveTerms(draft, 'nextSteps');
+  const terms = resolveTerms(draft, 'terms', money);
+  const steps = resolveTerms(draft, 'nextSteps', money);
   const standard = isStandardTerms(draft) && isStandardTerms(draft, 'nextSteps');
 
   return (
@@ -53,9 +55,10 @@ export function TermsSection(_props: SectionProps) {
 
 /** One editable list: the terms or the next steps. */
 function ItemList({ kind }: { kind: ListKind }) {
+  const money = useMoney();
   const { getValues, setValue } = useFormContext<QuoteDraft>();
   const draft = getValues();
-  const terms = resolveTerms(draft, kind);
+  const terms = resolveTerms(draft, kind, money);
   const removed = removedTerms(draft, kind);
   const noun = kind === 'terms' ? 'term' : 'step';
   const [focusId, setFocusId] = useState<string | null>(null);

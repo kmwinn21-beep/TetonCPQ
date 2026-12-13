@@ -17,12 +17,16 @@ import type { PriceBook } from '@/lib/pricing/catalog';
 import { proposalProducts, type ProductRow } from '@/lib/margin/products';
 import { NO_WHAT_IF, changeCount, cleanWhatIf, whatIfToQuery, type WhatIf } from '@/lib/margin/sensitivity';
 import { Sensitivity } from './Sensitivity';
-import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, costParts, inputLine, mo, money, pct, readingOf, usd } from './MarginParts';
+import { BarRow, C, CashChart, CostStack, ExitWaterfall, Tornado, costParts, inputLine, mo, pct, readingOf } from './MarginParts';
+import { useMarginMoney } from './MarginParts';
+import { useMoney, type Money } from '@/components/money';
 
 export interface MarginCostBook {
   versionNo: number;
   publishedAt: string;
   inputs: CostInputs;
+  /** A market outside the US: its own cost book, in its currency. */
+  market?: { name: string; currency: string } | null;
 }
 
 export const BASIS_LABEL: Record<MarginBasis, string> = { subscription: 'Subscription', purchase: 'Equipment purchase' };
@@ -250,11 +254,13 @@ function PdfButton({ href }: { href: string }) {
 }
 
 const BILLING: Record<ProductRow['billing'], [string, string]> = { monthly: ['Monthly', 'bg-[#E9F0FC] text-[#2F78C8]'], one_time: ['One-time', 'bg-[#F1EEE8] text-[#4E5562]'], renewal: ['Renewal', 'bg-[#EFEAFC] text-[#6E5BD0]'] };
-const unitPrice = (u: number[]) => (u.length ? (u.length > 1 ? `${usdc(u[0])}–${usdc(u[u.length - 1])}` : usdc(u[0])) : '—');
-const usdc = (n: number) => `$${n.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(n) ? 0 : 2, maximumFractionDigits: 2 })}`;
+/** "$12" or "$12–$15" in the deal's money. */
+const unitPriceOf = (m: Money) => (u: number[]) => (u.length ? (u.length > 1 ? `${m(u[0], { cents: 'auto' })}–${m(u[u.length - 1], { cents: 'auto' })}` : m(u[0], { cents: 'auto' })) : '—');
 
 /** Products on this proposal, with their SKUs (names are the price book's display names). */
 function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
+  const { money, whole } = useMarginMoney();
+  const unitPrice = unitPriceOf(useMoney());
   const total = rows.reduce((s, r) => s + r.total, 0);
   const th = 'border-b border-[#ECE8DF] px-2 py-1.5 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
   const td = 'whitespace-nowrap border-b border-[#F1EEE7] px-2 py-2 align-top';
@@ -268,7 +274,7 @@ function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
           </p>
         </div>
         <span className="whitespace-nowrap text-[18px] font-extrabold tabular-nums">
-          {usd(total)} <small className="text-[11.5px] font-medium text-[#6B7380]">{basis === 'purchase' ? 'over the ownership period' : 'over the pilot and term'}</small>
+          {whole(total)} <small className="text-[11.5px] font-medium text-[#6B7380]">{basis === 'purchase' ? 'over the ownership period' : 'over the pilot and term'}</small>
         </span>
       </div>
       {rows.length ? (
@@ -307,7 +313,7 @@ function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
                     {r.units.length > 1 && <div className="text-[10.5px] text-[#8A919C]">{basis === 'purchase' ? 'varies by community' : 'pilot and term rates'}</div>}
                   </td>
                   <td className={`${td} text-right`}>
-                    <b>{usd(r.total)}</b>
+                    <b>{whole(r.total)}</b>
                   </td>
                 </tr>
               ))}
@@ -315,7 +321,7 @@ function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
                 <td colSpan={7} className="border-t border-[#15181d] px-2 py-2">
                   Total
                 </td>
-                <td className="border-t border-[#15181d] px-2 py-2 text-right">{usd(total)}</td>
+                <td className="border-t border-[#15181d] px-2 py-2 text-right">{whole(total)}</td>
               </tr>
             </tbody>
           </table>
@@ -328,10 +334,12 @@ function Products({ rows, basis }: { rows: ProductRow[]; basis: MarginBasis }) {
 }
 
 function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; all: DealMargin; scope: 'all' | number; setScope: (s: 'all' | number) => void; cost: MarginCostBook; assumptions: number }) {
+  const { money, whole } = useMarginMoney();
+  const mf = useMoney().fmt;
   const t = m.total;
   const n = all.communities.length;
   const parts = costParts(t);
-  const reading = readingOf(m, cost.inputs);
+  const reading = readingOf(m, cost.inputs, { money, whole });
   const pcts = all.communities.map((c) => c.marginPct);
   const minC = all.communities[pcts.indexOf(Math.min(...pcts))];
   const maxC = all.communities[pcts.indexOf(Math.max(...pcts))];
@@ -343,7 +351,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
   return (
     <div>
       <p className="inline-flex flex-wrap items-center gap-1.5 rounded-full bg-[#F4F2EE] px-2.5 py-1 text-[11.5px] text-[#6B7380]">
-        Costs from <b className="text-teton-ink">Cost book v{cost.versionNo}</b> · effective {dateOf(cost.publishedAt)} · {assumptions} {assumptions === 1 ? 'assumption' : 'assumptions'}
+        {cost.market ? `From the ${cost.market.name} cost book, in ${cost.market.currency}. ` : ''}Costs from <b className="text-teton-ink">Cost book v{cost.versionNo}</b> · effective {dateOf(cost.publishedAt)} · {assumptions} {assumptions === 1 ? 'assumption' : 'assumptions'}
         <Link href="/catalog?area=costs" className="font-semibold text-[#2F78C8]">
           Open in price book →
         </Link>
@@ -375,7 +383,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
         <div className={card}>
           <h3 className={h3}>What it costs to deliver</h3>
           <p className={ps}>
-            Upfront cost {money(t.upfront)} · {usd(t.upfrontPerBed)} per bed
+            Upfront cost {money(t.upfront)} · {whole(t.upfrontPerBed)} per bed
           </p>
           <CostStack t={t} />
           <div className="mt-2">
@@ -438,7 +446,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
         <div className={card}>
           <h3 className={h3}>At Teton’s target install rates</h3>
           <p className={ps}>
-            {inputLine(k, 'targetInstallRoom')} and {inputLine(k, 'targetInstallSensor')}, against the partner list ({inputLine(k, 'installRoom')} and {inputLine(k, 'installSensor')})
+            {inputLine(k, 'targetInstallRoom', mf)} and {inputLine(k, 'targetInstallSensor', mf)}, against the partner list ({inputLine(k, 'installRoom', mf)} and {inputLine(k, 'installSensor', mf)})
           </p>
           <BarRow label="Partner list" value={t.labour} max={Math.max(t.labour, t.target.labour)} color={C.s1} />
           <BarRow label="Target rates" value={t.target.labour} max={Math.max(t.labour, t.target.labour)} color={C.good} />
@@ -499,16 +507,16 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
                     <td className="border-b border-[#F1EEE7] px-2 text-right">{c.apts.toLocaleString()}</td>
                     <td className="border-b border-[#F1EEE7] px-2 text-right">{c.beds.toLocaleString()}</td>
                     <td className="border-b border-[#F1EEE7] px-2 text-right">{c.sensors.toLocaleString()}</td>
-                    <td className="border-b border-[#F1EEE7] px-2 text-right">{usd(c.upfront)}</td>
-                    <td className="border-b border-[#F1EEE7] px-2 text-right">{usd(c.upfrontPerBed)}</td>
-                    <td className="border-b border-[#F1EEE7] px-2 text-right">{usd(c.netUpfront)}</td>
-                    <td className="border-b border-[#F1EEE7] px-2 text-right">{usd(c.contribution)}</td>
+                    <td className="border-b border-[#F1EEE7] px-2 text-right">{whole(c.upfront)}</td>
+                    <td className="border-b border-[#F1EEE7] px-2 text-right">{whole(c.upfrontPerBed)}</td>
+                    <td className="border-b border-[#F1EEE7] px-2 text-right">{whole(c.netUpfront)}</td>
+                    <td className="border-b border-[#F1EEE7] px-2 text-right">{whole(c.contribution)}</td>
                     <td className="border-b border-[#F1EEE7] px-2 text-left whitespace-nowrap">
                       <span className="mr-2 inline-block h-2.5 rounded-r-full align-middle" style={{ width: `${((c.recoup ?? recoupMax) / recoupMax) * 90}px`, background: i < 0 ? C.ink : C.s1 }} />
                       {mo(c.recoup)}
                     </td>
                     <td className="border-b border-[#F1EEE7] px-2 text-right">{pct(c.marginPct)}</td>
-                    {all.total.exit && <td className="border-b border-[#F1EEE7] px-2 text-right text-[#B4232C]">{c.exit ? usd(c.exit.net) : '—'}</td>}
+                    {all.total.exit && <td className="border-b border-[#F1EEE7] px-2 text-right text-[#B4232C]">{c.exit ? whole(c.exit.net) : '—'}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -523,6 +531,7 @@ function Body({ m, all, scope, setScope, cost, assumptions }: { m: DealMargin; a
 }
 
 function Inputs({ inputs }: { inputs: CostInputs }) {
+  const mf = useMoney().fmt;
   const [open, setOpen] = useState(true);
   const assumed = COST_KEYS.filter((k) => inputs[k].source === 'assumption').length;
   return (
@@ -541,7 +550,7 @@ function Inputs({ inputs }: { inputs: CostInputs }) {
               <span className="min-w-0 text-[#6B7380]">
                 {COST_DEF[k].label} <SourceChip s={inputs[k].source} />
               </span>
-              <b className="whitespace-nowrap font-semibold">{inputLine(inputs, k)}</b>
+              <b className="whitespace-nowrap font-semibold">{inputLine(inputs, k, mf)}</b>
             </div>
           ))}
         </div>

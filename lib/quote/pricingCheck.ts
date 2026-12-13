@@ -14,6 +14,7 @@ import type { ModelInputs, ModelResult } from '@/lib/model';
 import { subscriptionTotals } from '@/lib/model';
 import { basePackageRows, renewalsWithin, sensorRows, type CapexResult } from '@/lib/pricing/capex';
 import { COUNT_LABEL, POLICY, SKU, type PriceBook } from '@/lib/pricing/catalog';
+import { pilotPolicy } from '@/lib/pricing/pilot';
 import { lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { bedsByCare, installCreditPhases, sensorCreditPhases, scopeOf, subscriptionCover, type QuoteDraft } from './draft';
 import { devicePricesOf } from './devicePrices';
@@ -106,6 +107,8 @@ export interface PricingCheckArgs {
   /** The summary cards show the equipment purchase (so the subscription figures here aren't on them). */
   capexSummary?: boolean;
   money: (n: number, cents?: boolean) => string;
+  /** The deal's market (its pilot and floor rules; default US). */
+  market?: string;
   count: (n: number) => string;
 }
 
@@ -158,7 +161,7 @@ export function buildPricingCheck(a: PricingCheckArgs): PricingCheck {
   const creditText = (p: { pilot: number; after: number | null }) => (p.after == null ? `${Math.round(p.pilot * 100)}%` : `${Math.round(p.pilot * 100)}% during the pilot → ${Math.round(p.after * 100)}% at conversion`);
   if (anyMonitoring) {
     price('platform', 'Subscription per bed / month', 'subscription', k.platformRate, list(SKU.platform));
-    if (anyPilot) inRows.push({ key: 'pilotRate', label: 'Pilot rate per bed / month', product: 'subscription', deal: cents(k.pilotRate), book: `${cents(POLICY.standardPilotRate)} standard`, differs: false });
+    if (anyPilot) inRows.push({ key: 'pilotRate', label: 'Pilot rate per bed / month', product: 'subscription', deal: cents(k.pilotRate), book: `${cents(pilotPolicy(book, a.market).standardPilot)} standard`, differs: false });
     if (k.specialRate != null && k.specialTermMonths > 0) inRows.push({ key: 'intro', label: 'Introductory rate per bed / month', product: 'subscription', deal: `${cents(k.specialRate)} × ${k.specialTermMonths} mo`, book: '—', differs: false });
     price('install', 'Installation per bed', 'subscription', k.installRate, list(SKU.install));
     if (anyPilot) inRows.push({ key: 'credit', label: 'Install credit (pilot sites)', product: 'subscription', deal: creditText(installCreditPhases(k)), book: '—', differs: false });

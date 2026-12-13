@@ -6,7 +6,7 @@
  * own), its live figures, and whether it's in the proposal. Product names come from the price book.
  */
 import { useMemo, useState } from 'react';
-import { usd } from '@/lib/format';
+import { useMoney } from '@/components/money';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { EcallOption, QuoteDraft } from '@/lib/quote/draft';
 import { baseRates, buyLabel, dealOption, generateScenarios, optionFigures, optionName, productLabel, sameOption, scenarioDraft, type Scenario, type ScenarioRates } from '@/lib/quote/scenarios';
@@ -89,6 +89,7 @@ export function ScenariosEditor({
   onMakeDeal?: (id: string) => void;
   readOnly?: boolean;
 }) {
+  const money = useMoney();
   const deal = dealOption(base);
   const [open, setOpen] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
@@ -109,7 +110,7 @@ export function ScenariosEditor({
   // With a pilot, options compare over the pilot plus four full years at the monthly price.
   const pm = figs.deal?.pilotMonths ?? 0;
   const windowShort = pm > 0 ? `${pm}-mo pilot + 48 mo` : 'over 4 years';
-  const money = (n: number) => usd(n);
+  const exact = (n: number) => money(n);
   const sysWord = (e: EcallOption) => (e === 'inovonics' ? 'Inovonics' : 'Bluetooth');
   const diffChips = (s: Scenario) => {
     const out: Array<[string, string]> = [];
@@ -124,10 +125,10 @@ export function ScenariosEditor({
     const f = fig(id);
     return (
       <>
-        <span className="text-right tabular-nums">{money(f.upfront)}</span>
-        <span className="text-right tabular-nums">{money(f.monthly)}</span>
+        <span className="text-right tabular-nums">{exact(f.upfront)}</span>
+        <span className="text-right tabular-nums">{exact(f.monthly)}</span>
         <span className="text-right tabular-nums font-semibold">
-          {money(f.total)}
+          {exact(f.total)}
           {pm > 0 && <small className="block whitespace-nowrap text-[10.5px] font-normal text-teton-ui-gray">{windowShort}</small>}
         </span>
       </>
@@ -140,7 +141,7 @@ export function ScenariosEditor({
       <label key={k} className="flex items-center gap-2 py-1.5 border-b border-teton-off-white last:border-b-0">
         <span className="flex-1 min-w-0 text-[12.5px]">{label}</span>
         <span className="inline-flex items-center h-8 rounded-lg border border-teton-pale-gray bg-white px-2 focus-within:border-[#3F8CEA]">
-          <span className="text-teton-ui-gray text-[12.5px]">$</span>
+          {!money.fmt.after && <span className="text-teton-ui-gray text-[12.5px]">{money.symbol}</span>}
           <input
             type="number"
             inputMode="decimal"
@@ -153,6 +154,7 @@ export function ScenariosEditor({
             className="w-20 bg-transparent text-right text-[12.5px] outline-none placeholder:text-teton-light-gray"
             aria-label={`${label} for this scenario`}
           />
+          {money.fmt.after && <span className="text-teton-ui-gray text-[12.5px]">{money.symbol}</span>}
         </span>
         <span className="w-16 text-[11px] text-teton-ui-gray">{unit}</span>
       </label>
@@ -184,7 +186,7 @@ export function ScenariosEditor({
           <small className="block text-[11.5px] text-teton-ui-gray">The deal · results, ROI and the agreement use this</small>
         </span>
         <span className="hidden sm:contents">{figCells('deal')}</span>
-        <span className="sm:hidden text-right text-[12px] tabular-nums">{money(fig('deal').total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
+        <span className="sm:hidden text-right text-[12px] tabular-nums">{exact(fig('deal').total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
         <span className="hidden sm:block text-center text-[11px] text-teton-ui-gray">Always</span>
         <span className="hidden sm:block" />
       </div>
@@ -205,7 +207,7 @@ export function ScenariosEditor({
                 </span>
                 <span className="hidden sm:contents">{figCells(s.id)}</span>
                 <span className="sm:hidden flex items-center gap-2">
-                  <span className="text-right text-[12px] tabular-nums">{money(fig(s.id).total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
+                  <span className="text-right text-[12px] tabular-nums">{exact(fig(s.id).total)}<small className="block text-teton-ui-gray">{windowShort}</small></span>
                 </span>
                 <span className="hidden sm:flex justify-center"><SwitchButton label={`Show ${optionName(base, s)} in the proposal`} on={s.on} disabled={readOnly} onChange={(on) => set(s.id, { on })} /></span>
                 <button type="button" className="hidden sm:inline-flex justify-center h-7 px-2 rounded-lg border border-teton-pale-gray text-[12px] font-semibold hover:bg-teton-almost-white" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : s.id)}>

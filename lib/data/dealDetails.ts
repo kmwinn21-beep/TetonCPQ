@@ -3,39 +3,20 @@
  * `signatories`, the name it had before people got types) and projected close date. One set per deal (not per
  * version), kept with the deal.
  */
+import { dealMarket, marketRoi, syncMarketFromGeography } from './markets';
+import { applyRoiDefaults } from '@/lib/markets/roi';
+import { loadPriceBook } from './quotes';
+import { normalizeDraft, repriceDraft, type QuoteDraft } from '@/lib/quote/draft';
 import type { Client } from '@libsql/client';
 import { getList } from './types';
-import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type Stakeholder, type StakeholderVar } from '@/lib/stakeholders';
+import { addMissingPeople, asStakeholder, signorsOf, stakeholderVariables, type StakeholderVar } from '@/lib/stakeholders';
 
-/** A geography's key (Settings → Types → Geographies). "Other" asks for the name. */
-export type Geography = string;
-
-/** A stakeholder (see lib/stakeholders). */
-export type Signatory = Stakeholder;
-export interface DealDetails {
-  legalEntity: string;
-  geography: Geography | '';
-  /** The geography typed in when Other is chosen. */
-  geographyOther: string;
-  hubspotUrl: string;
-  /** The stakeholders (every person, whatever their types). */
-  signatories: Signatory[];
-  /** YYYY-MM-DD. */
-  closeDate: string;
-  updatedAt?: string;
-}
+import { defaultCloseDate, EMAIL, isHubspotUrl, type DealDetails, type Signatory } from '@/lib/dealDetails/shared';
+export { defaultCloseDate, EMAIL, isHubspotUrl };
+export type { DealDetails, Geography, Signatory } from '@/lib/dealDetails/shared';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const text = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
-export const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-export const isHubspotUrl = (v: string) => /^https:\/\/\S+\.\S+/i.test(v.trim());
-
-/** 45 days from `today`, as YYYY-MM-DD (the default close date). */
-export function defaultCloseDate(today = new Date()): string {
-  const d = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate() + 45));
-  return d.toISOString().slice(0, 10);
-}
-
 export const emptyDetails = (today = new Date()): DealDetails => ({ legalEntity: '', geography: '', geographyOther: '', hubspotUrl: '', signatories: [], closeDate: defaultCloseDate(today) });
 
 /** Clean details; throws a 400 with a plain message when something required is missing or wrong. */
@@ -106,6 +87,13 @@ export async function saveDealDetails(db: Client, dealId: number, v: unknown): P
   const kinds = new Set((await getList(db, 'stakeholderTypes')).map((o) => o.key));
   d.signatories = d.signatories.map((p) => ({ ...p, types: p.types.filter((t) => kinds.has(t)) }));
   await db.execute({ sql: "UPDATE deals SET details = ?, updated_at = datetime('now') WHERE id = ?", args: [JSON.stringify(d), dealId] });
+  // A new geography can move the deal to that geography's market (only a live one, and only before a saved version).
+  if (d.geography !== (before?.geography ?? '')) {
+    const geo = d.geography ? (await getList(db, 'geographies')).find((o) => o.key === d.geography) : null;
+    const was = await dealMarket(db, dealId);
+    const now = await syncMarketFromGeography(db, dealId, typeof geo?.meta.market === 'string' ? geo.meta.market : null);
+    if (now !== was) await repriceDrafts(db, dealId, now);
+  }
   return d;
 }
 
@@ -117,4 +105,15 @@ export async function stakeholderVarsFor(db: Client, dealId: number, usedIn?: st
   const people = (await getDealDetails(db, dealId))?.signatories ?? [];
   const all = stakeholderVariables(people, await getList(db, 'stakeholderTypes'));
   return usedIn == null ? all : all.filter((v) => usedIn.includes(`{${v.key}}`));
+}
+
+/** The deal moved market: its drafts take every price again from the new market's price book, and its ROI figures. */
+async function repriceDrafts(db: Client, dealId: number, market: string): Promise<void> {
+  const { book } = await loadPriceBook(db, market);
+  const roi = await marketRoi(db, market);
+  const rs = await db.execute({ sql: "SELECT v.id, v.inputs_json FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE q.deal_id = ? AND v.status = 'draft'", args: [dealId] });
+  for (const r of rs.rows) {
+    const d = applyRoiDefaults(repriceDraft(normalizeDraft(JSON.parse(String(r.inputs_json)) as QuoteDraft), book, market), roi);
+    await db.execute({ sql: 'UPDATE quote_versions SET inputs_json = ? WHERE id = ?', args: [JSON.stringify(d), Number(r.id)] });
+  }
 }

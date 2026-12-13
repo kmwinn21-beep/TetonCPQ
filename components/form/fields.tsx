@@ -10,6 +10,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { NumInput } from './NumInput';
 import { SegGroup } from './SegGroup';
 import { useSections } from './SectionsContext';
+import { useMoney } from '@/components/money';
 
 type Name = FieldPath<QuoteDraft>;
 
@@ -70,7 +71,10 @@ function NumberLike({ name, label, hint, cell, disabled, placeholder, min, max, 
 }
 
 export const NumberField = (p: FieldProps & { suffix?: string; nullable?: boolean }) => <NumberLike {...p} />;
-export const MoneyField = (p: FieldProps & { suffix?: string; nullable?: boolean }) => <NumberLike {...p} prefix="$" />;
+export const MoneyField = (p: FieldProps & { suffix?: string; nullable?: boolean }) => {
+  const money = useMoney();
+  return <NumberLike {...p} {...money.affix(p.suffix)} />;
+};
 export const PercentField = (p: FieldProps & { nullable?: boolean }) => <NumberLike {...p} scale={100} suffix="%" />;
 
 export function ToggleField({ name, label, hint, disabled }: { name: Name; label: string; hint?: string; disabled?: boolean }) {

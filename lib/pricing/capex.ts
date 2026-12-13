@@ -29,6 +29,7 @@ import { pricedDraft } from './lineup';
 import { itemPrice, itemQty, itemsOn } from './items';
 import { communitySchedule, monthlyFee } from '@/lib/model/cashflow';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
+import { USD, type Money } from '@/lib/money';
 
 /** A deal's equipment-purchase prices (copied from the price book when the deal is created). */
 export interface CapexPricing {
@@ -497,8 +498,8 @@ export const grossSensorRow = (c: Pick<CapexResult, 'communities' | 'pricing'>):
   gross(c.communities.map((x) => ({ key: 'sensors' as const, units: x.sensors, per: x.sensorPrice ?? c.pricing.sensorPrice, total: x.sensorCost })))[0] ?? null;
 
 /** The E-Call devices bought, said by kind: "100 pendants × $150 + 200 pull-cords × $150". */
-export function ecallDeviceNote(c: Pick<CapexResult, 'ecallDevices' | 'ecallDeviceSplit' | 'pricing'>, ecall: string | undefined): string {
-  const usd = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+export function ecallDeviceNote(c: Pick<CapexResult, 'ecallDevices' | 'ecallDeviceSplit' | 'pricing'>, ecall: string | undefined, money: Money = USD): string {
+  const usd = (n: number) => money(n);
   const sp = c.ecallDeviceSplit;
   if (!sp) return `${(c.ecallDevices ?? 0).toLocaleString('en-US')} × ${usd(Math.max(0, Number(c.pricing.ecallDevice) || 0))}`;
   const ino = ecall === 'inovonics';

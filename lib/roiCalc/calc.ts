@@ -16,6 +16,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import { mixOf } from '@/lib/proposal/offer';
 import { roiMask } from '@/lib/proposal/roiScope';
 import { cleanOut, type RoiProduct } from '@/lib/proposal/roiProducts';
+import { USD, type Money } from '@/lib/money';
 
 export type CalcKind = 'perf' | 'you' | 'ind';
 export type CalcFmt = 'pct' | 'pct1' | 'usd' | 'num' | 'months' | 'hours';
@@ -275,11 +276,11 @@ export function trimOverrides(base: Record<CalcKey, number>, o: Overrides): Over
 }
 
 /** Display a value in its input's format. */
-export function fmtValue(k: CalcKey, v: number): string {
+export function fmtValue(k: CalcKey, v: number, money: Money = USD): string {
   const f = CALC_INPUTS[k].fmt;
   if (f === 'pct') return `${Math.round(v * 1000) / 10}%`;
   if (f === 'pct1') return `${Math.round(v * 1000) / 10}%`;
-  if (f === 'usd') return `$${(Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: v % 1 ? 2 : 0 })}`;
+  if (f === 'usd') return money(v, { cents: 'auto' });
   if (f === 'months') return `${Math.round(v * 10) / 10} mo`;
   if (f === 'hours') return `${Math.round(v * 10) / 10}h`;
   return `${Math.round(v * 10) / 10}`;

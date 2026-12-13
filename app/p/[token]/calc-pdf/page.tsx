@@ -6,6 +6,8 @@ import { prospectSession } from '@/lib/auth/prospect';
 import { calcForLink, numbersFor } from '@/lib/data/roiCalc';
 import { sanitizeOverrides } from '@/lib/roiCalc/calc';
 import { CalcPdf } from '@/components/roiCalc/RoiCalcPage';
+import { MoneyProvider } from '@/components/money';
+import { dealMoney } from '@/lib/data/markets';
 
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: 'ROI calculator — Teton', robots: { index: false, follow: false } };
@@ -32,5 +34,9 @@ export default async function CalcPdfPage({ params, searchParams }: { params: { 
     overrides = raw ? sanitizeOverrides(raw, { lockPerf: c.lockPerf }) : who.team ? {} : await numbersFor(db, l.dealId, who.email, c.lockPerf);
   }
   const person = c.canEdit ? l.people.find((x) => x.email === who.email.trim().toLowerCase())?.name ?? null : null;
-  return <CalcPdf draft={c.draft} outputs={c.outputs} overrides={overrides} person={person} standalone={l.calcOnly || !c.canEdit} />;
+  return (
+    <MoneyProvider format={await dealMoney(db, l.dealId)}>
+      <CalcPdf draft={c.draft} outputs={c.outputs} overrides={overrides} person={person} standalone={l.calcOnly || !c.canEdit} />
+    </MoneyProvider>
+  );
 }

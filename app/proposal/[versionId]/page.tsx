@@ -20,6 +20,9 @@ import { FloorPlanStatusProvider } from '@/components/proposal/FloorPlanStatus';
 import { listFloorPlans } from '@/lib/data/floorPlans';
 import { scopePageData } from '@/lib/data/scopePageData';
 import { ScopeDataProvider } from '@/components/proposal/ScopeData';
+import { MoneyProvider } from '@/components/money';
+import { quoteMoney } from '@/lib/data/markets';
+import { moneyOf } from '@/lib/money';
 
 export const dynamic = 'force-dynamic';
 
@@ -36,9 +39,10 @@ async function load(raw: string, catchUp: { userId: number } | null = null) {
     const live = await syncLive(db, v.quoteId, catchUp.userId);
     if (live?.kind === 'updated' && live.versionId === id) v = (await getVersion(db, id))!;
   }
+  const money = await quoteMoney(db, v.quoteId);
   let lines = await getVersionLines(db, id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
   // Versions saved before price lines were stored: rebuild them from the version's own inputs.
-  if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db)).book);
+  if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), (await loadPriceBook(db, money.code)).book, undefined, moneyOf(money));
   const history = await listExports(db, id);
   // Changes in the current draft that need a new version and aren't in this one (e.g. a pilot ticked since).
   const editor = await getQuoteEditor(db, v.quoteId);
@@ -46,7 +50,7 @@ async function load(raw: string, catchUp: { userId: number } | null = null) {
   const newer = editor ? editor.versions.filter((x) => x.versionNo > v.versionNo).length : 0;
   const custom = await getProposalCustomization(db, id);
   // For previewing input changes in the browser: the price book, and the number the next saved version gets.
-  const { products } = await loadPriceBook(db);
+  const { products } = await loadPriceBook(db, money.code);
   const nextVersionNo = editor?.draftVersionNo ?? v.versionNo + 1;
   // Floor plans are the deal's current ones, not the version's: the pill shows what's still missing now.
   const planIds = Array.from(new Set((await listFloorPlans(db, v.quoteId)).map((f) => f.communityId)));
@@ -56,7 +60,7 @@ async function load(raw: string, catchUp: { userId: number } | null = null) {
   const scopeData = await scopePageData(db, v.quoteId, custom.layout, false);
   // The deal's stakeholders, for {signor_first} and the like in the wording.
   const stakeVars = deal ? await stakeholderVarsFor(db, Number(deal.deal_id)) : [];
-  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars };
+  return { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars, money };
 }
 
 export async function generateMetadata({ params }: { params: { versionId: string } }): Promise<Metadata> {
@@ -73,8 +77,9 @@ export default async function ProposalPage({ params }: { params: { versionId: st
   if (!d) notFound();
   // Edit Deliverables: wording and layout; Edit Inputs: figures open their inputs.
   const access = await accessForVersion(await getDb(), d.id, user);
-  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars } = d;
+  const { id, v, lines, history, pending, newer, custom, products, nextVersionNo, planIds, scopeStamp, scopeData, stakeVars, money } = d;
   return (
+    <MoneyProvider format={money}>
     <div className="proposal-page min-h-screen bg-teton-almost-white print:bg-white">
       {/* Wording and layout are editable on screen; figures come from the saved version, or a preview of input changes. */}
       <ProposalTextProvider versionId={id} initial={custom.edits} initialLayout={custom.layout} editable={access.deliverables} defaults={custom.defaults}>
@@ -109,5 +114,6 @@ export default async function ProposalPage({ params }: { params: { versionId: st
         </ValueLabelsProvider>
       </ProposalTextProvider>
     </div>
+    </MoneyProvider>
   );
 }

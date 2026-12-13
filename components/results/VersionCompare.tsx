@@ -9,7 +9,8 @@ import type { StoredOutputs, VersionSummary } from '@/lib/data/quotes';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { diffDrafts } from '@/lib/quote/diff';
 import { year1Figures } from '@/lib/quote/year1';
-import { dateLabel, multiple, usd } from '@/lib/format';
+import { dateLabel, multiple } from '@/lib/format';
+import { useMoney } from '@/components/money';
 
 export interface CompareTarget {
   id: number;
@@ -28,6 +29,7 @@ interface Props {
 }
 
 export function VersionCompare({ currentLabel, current, compare, options, onPick }: Props) {
+  const money = useMoney();
   if (!options.length) {
     return (
       <section className="card">
@@ -36,23 +38,23 @@ export function VersionCompare({ currentLabel, current, compare, options, onPick
       </section>
     );
   }
-  const changes = compare ? diffDrafts(compare.inputs, current.inputs) : [];
+  const changes = compare ? diffDrafts(compare.inputs, current.inputs, money) : [];
   // Each version's Year 1 figures follow what its own proposal shows (equipment purchase or subscription).
   const a = compare ? year1Figures(compare.inputs, compare.outputs) : null;
   const b = year1Figures(current.inputs, current.outputs);
   const payback = (m: number | null | undefined, h: number) => (m ? `Month ${m}` : `> ${h} mo`);
   const rows: Array<[string, string, string, number | null]> = a
     ? [
-        ['Total Investment — Year 1', usd(a.investment), usd(b.investment), b.investment - a.investment],
-        ['Net Benefit — Year 1', usd(a.net), usd(b.net), b.net - a.net],
-        ['Gross Return per $1 Invested (Year 1)', multiple(a.gross), multiple(b.gross), null],
+        ['Total Investment — Year 1', money(a.investment), money(b.investment), b.investment - a.investment],
+        ['Net Benefit — Year 1', money(a.net), money(b.net), b.net - a.net],
+        [`Gross Return per ${money.one} Invested (Year 1)`, multiple(a.gross), multiple(b.gross), null],
         ['Discounted Payback', payback(a.payback, a.horizon), payback(b.payback, b.horizon), null],
-        ['Stabilized Annual Net Benefit', usd(a.runRate), usd(b.runRate), b.runRate - a.runRate],
+        ['Stabilized Annual Net Benefit', money(a.runRate), money(b.runRate), b.runRate - a.runRate],
         ...(compare
           ? (() => {
               const ca = capexFor(compare.outputs, compare.inputs).equipment;
               const cb = capexFor(current.outputs, current.inputs).equipment;
-              return [['Equipment purchase (one-time)', usd(ca), usd(cb), cb - ca] as [string, string, string, number]];
+              return [['Equipment purchase (one-time)', money(ca), money(cb), cb - ca] as [string, string, string, number]];
             })()
           : []),
       ]
@@ -94,7 +96,7 @@ export function VersionCompare({ currentLabel, current, compare, options, onPick
                   <td className="py-2">{label}</td>
                   <td className="py-2 text-right">{from}</td>
                   <td className="py-2 text-right font-medium">{to}</td>
-                  <td className="py-2 text-right text-teton-dark-gray">{delta == null || Math.abs(delta) < 0.5 ? (from === to ? '—' : '') : `${delta > 0 ? '+' : '−'}${usd(Math.abs(delta))}`}</td>
+                  <td className="py-2 text-right text-teton-dark-gray">{delta == null || Math.abs(delta) < 0.5 ? (from === to ? '—' : '') : `${delta > 0 ? '+' : '−'}${money(Math.abs(delta))}`}</td>
                 </tr>
               ))}
             </tbody>

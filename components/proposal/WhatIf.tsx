@@ -27,6 +27,7 @@ import { NumInput } from '@/components/form/NumInput';
 import { FormProvider, useForm } from 'react-hook-form';
 import { CommunityEditor } from '@/components/quote/CommunityEditor';
 import { bedsOf, newCommunity, type DraftCommunity } from '@/lib/quote/draft';
+import { useMoney } from '@/components/money';
 
 /* ------------------------------------------------------------------ */
 /* Context                                                             */
@@ -140,6 +141,7 @@ export function WhatIfWorkspace({
   /** Renders the toolbar and document from the (possibly previewed) data; `banner` goes under the toolbar. */
   children: (data: PreviewData, banner: React.ReactNode) => React.ReactNode;
 }) {
+  const money = useMoney();
   const [raw, setRaw] = useState<Changes>({});
   const [selected, setSelected] = useState<{ key: string; label: string } | null>(null);
   const [community, setCommunity] = useState<{ index: number; isNew: boolean; session: number } | null>(null);
@@ -169,9 +171,9 @@ export function WhatIfWorkspace({
   const preview = useMemo<PreviewData>(() => {
     if (!dirty) return { draft, outputs, lines };
     const d = applyChanges(draft, changes);
-    const c = computeOutputs(d, book);
+    const c = computeOutputs(d, book, money);
     return { draft: d, outputs: c.outputs, lines: c.lines };
-  }, [dirty, draft, outputs, lines, changes, book]);
+  }, [dirty, draft, outputs, lines, changes, book, money]);
   const traces = useMemo(() => (selected ? runModel(toModelInputs(preview.draft)).traces : null), [selected, preview.draft]);
 
   // Offer back unsaved changes from an earlier visit.
@@ -556,6 +558,7 @@ function LeaveDialog({
 }
 
 function FieldRow({ f, draft, raw, error, onChange }: { f: WhatIfField; draft: QuoteDraft; raw: Changes; error?: string; onChange: (path: string, v: ChangeValue | undefined) => void }) {
+  const money = useMoney();
   const saved = (getPath(draft, f.path) as ChangeValue | undefined) ?? null;
   const changed = f.path in raw;
   if (f.kind === 'resources') {
@@ -567,7 +570,7 @@ function FieldRow({ f, draft, raw, error, onChange }: { f: WhatIfField; draft: Q
         <ResourcesEditor compact resources={rs ?? []} plan={plan} onChange={(r) => onChange(f.path, r)} />
         {changed && (
           <p className="text-[11px] text-[#8A5A00] mt-1.5 flex items-center justify-between gap-2">
-            Saved: {formatField(f, saved)}
+            Saved: {formatField(f, saved, money)}
             <button type="button" className="text-teton-ui-gray hover:text-teton-ink text-sm" onClick={() => onChange(f.path, undefined)} title="Back to the saved roles" aria-label="Undo resource changes">
               ↺
             </button>
@@ -583,7 +586,7 @@ function FieldRow({ f, draft, raw, error, onChange }: { f: WhatIfField; draft: Q
         <StagesEditor compact plan={plan} onChange={(p) => onChange(f.path, p)} />
         {changed && (
           <p className="text-[11px] text-[#8A5A00] mt-1.5 flex items-center justify-between gap-2">
-            Saved: {formatField(f, saved)}
+            Saved: {formatField(f, saved, money)}
             <button type="button" className="text-teton-ui-gray hover:text-teton-ink text-sm" onClick={() => onChange(f.path, undefined)} title="Back to the saved stages" aria-label="Undo stage changes">
               ↺
             </button>
@@ -640,8 +643,8 @@ function FieldRow({ f, draft, raw, error, onChange }: { f: WhatIfField; draft: Q
   }
   const value = changed ? raw[f.path] : saved;
   const scale = f.kind === 'pct' ? 100 : 1;
-  const suffix = { pct: '%', months: 'mo', weeks: 'wk', mult: '×', usd: undefined, usd2: undefined, num: undefined, toggle: undefined, choice: undefined, plan: undefined, terms: undefined, resources: undefined, communities: undefined }[f.kind];
-  const prefix = f.kind === 'usd' || f.kind === 'usd2' ? '$' : undefined;
+  const unit = { pct: '%', months: 'mo', weeks: 'wk', mult: '×', usd: undefined, usd2: undefined, num: undefined, toggle: undefined, choice: undefined, plan: undefined, terms: undefined, resources: undefined, communities: undefined }[f.kind];
+  const { prefix, suffix } = f.kind === 'usd' || f.kind === 'usd2' ? money.affix() : { prefix: undefined, suffix: unit };
   const id = `wi-${f.path.replace(/\W/g, '-')}`;
   return (
     <div className="py-1.5">
@@ -671,7 +674,7 @@ function FieldRow({ f, draft, raw, error, onChange }: { f: WhatIfField; draft: Q
           <span />
         )}
       </div>
-      {changed && <p className="text-[11px] text-[#8A5A00] mt-0.5">Saved value: {formatField(f, saved)}</p>}
+      {changed && <p className="text-[11px] text-[#8A5A00] mt-0.5">Saved value: {formatField(f, saved, money)}</p>}
       {error && <p className="text-[11px] mt-0.5 rounded bg-teton-red/30 px-1.5">{error}</p>}
     </div>
   );

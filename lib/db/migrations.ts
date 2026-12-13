@@ -5,6 +5,8 @@
  * Money is stored in dollars (REAL) to match the engine; quote versions store
  * the full inputs and outputs as JSON so a sent quote never changes.
  */
+import { MARKETS } from '@/lib/pricing/markets';
+
 export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
   {
     id: 1,
@@ -1726,6 +1728,135 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
     sql: [
       // Teton no longer sees named scores: anyone who shared them now shares anonymized.
       `UPDATE decision_matrix_scores SET share = 'anon' WHERE share = 'full'`,
+    ],
+  },
+  {
+    id: 69,
+    name: 'markets',
+    sql: [
+      // The markets the price book knows (lib/pricing/markets seeds them). Live: deals can be priced in it; reference:
+      // its prices are kept for comparison only. Admins and RevOps switch a market to live by hand.
+      `CREATE TABLE markets (
+        code TEXT PRIMARY KEY,
+        name TEXT NOT NULL,
+        currency TEXT NOT NULL,
+        symbol TEXT NOT NULL,
+        symbol_after INTEGER NOT NULL DEFAULT 0,
+        status TEXT NOT NULL DEFAULT 'reference' CHECK (status IN ('live', 'reference')),
+        sort INTEGER NOT NULL DEFAULT 0,
+        live_at TEXT,
+        live_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      ...MARKETS.map(
+        (m, i) =>
+          `INSERT OR IGNORE INTO markets (code, name, currency, symbol, symbol_after, status, sort, live_at) VALUES ('${m.code}', '${m.name.replace(/'/g, "''")}', '${m.currency}', '${m.symbol.replace(/'/g, "''")}', ${m.after ? 1 : 0}, '${m.code === 'US' ? 'live' : 'reference'}', ${i}, ${m.code === 'US' ? "datetime('now')" : 'NULL'})`,
+      ),
+      // Every deal is in one market; existing deals are US deals.
+      `ALTER TABLE deals ADD COLUMN market TEXT NOT NULL DEFAULT 'US'`,
+      // A person's home market (null: US) and which markets they can see (null: their role's default, lib/markets/access).
+      `ALTER TABLE users ADD COLUMN home_market TEXT`,
+      `ALTER TABLE users ADD COLUMN market_access TEXT CHECK (market_access IS NULL OR market_access IN ('home', 'chosen', 'all'))`,
+      // For 'chosen': the other markets, comma-separated.
+      `ALTER TABLE users ADD COLUMN market_list TEXT`,
+    ],
+  },
+  {
+    id: 70,
+    name: 'market money formats',
+    sql: [
+      // How each market writes money (P2's format drawer edits these): thousands separator, decimal mark, decimal places.
+      `ALTER TABLE markets ADD COLUMN group_sep TEXT NOT NULL DEFAULT ','`,
+      `ALTER TABLE markets ADD COLUMN decimal_sep TEXT NOT NULL DEFAULT '.'`,
+      `ALTER TABLE markets ADD COLUMN minor_units INTEGER NOT NULL DEFAULT 2 CHECK (minor_units IN (0, 2))`,
+      // The seeded markets get their local format (nothing could edit formats before this).
+      ...MARKETS.map(
+        (m) =>
+          `UPDATE markets SET symbol = '${m.symbol.replace(/'/g, "''")}', symbol_after = ${m.after ? 1 : 0}, group_sep = '${(m.group ?? ',').replace(/'/g, "''")}', decimal_sep = '${m.decimal ?? '.'}', minor_units = ${m.minor ?? 2} WHERE code = '${m.code}'`,
+      ),
+    ],
+  },
+  {
+    id: 71,
+    name: 'markets go live: rates, rounding, pilot prices, cost book per market',
+    sql: [
+      // Round prices to a step when shown (Switzerland: 0.05); null: no rounding.
+      `ALTER TABLE markets ADD COLUMN round_to REAL`,
+      `UPDATE markets SET round_to = 0.05 WHERE code = 'CH'`,
+      // Hand-entered monthly rate (1 USD = rate units of the market's currency): leaders' roll-ups and a new cost book only.
+      `ALTER TABLE markets ADD COLUMN usd_rate REAL`,
+      `ALTER TABLE markets ADD COLUMN rate_set_at TEXT`,
+      `ALTER TABLE markets ADD COLUMN rate_set_by INTEGER REFERENCES users(id)`,
+      `CREATE TABLE IF NOT EXISTS market_rates (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        market TEXT NOT NULL,
+        rate REAL NOT NULL,
+        set_by INTEGER REFERENCES users(id),
+        set_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // A pilot price per market (null: the item's pilot rule).
+      `ALTER TABLE product_market_prices ADD COLUMN pilot_price REAL`,
+      // One cost book per market: versions are numbered within their market.
+      `CREATE TABLE cost_book_versions_new (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        market TEXT NOT NULL DEFAULT 'US',
+        version_no INTEGER NOT NULL,
+        inputs_json TEXT NOT NULL,
+        note TEXT,
+        published_by INTEGER REFERENCES users(id),
+        published_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (market, version_no)
+      )`,
+      `INSERT INTO cost_book_versions_new (id, market, version_no, inputs_json, note, published_by, published_at) SELECT id, 'US', version_no, inputs_json, note, published_by, published_at FROM cost_book_versions`,
+      `DROP TABLE cost_book_versions`,
+      `ALTER TABLE cost_book_versions_new RENAME TO cost_book_versions`,
+    ],
+  },
+  {
+    id: 72,
+    name: 'ROI defaults per market',
+    sql: [
+      // A market's own ROI money figures (wage, hospitalization cost, rent, …) in its currency; null: the US figures.
+      `ALTER TABLE markets ADD COLUMN roi_json TEXT`,
+      `ALTER TABLE markets ADD COLUMN roi_set_at TEXT`,
+      `ALTER TABLE markets ADD COLUMN roi_set_by INTEGER REFERENCES users(id)`,
+    ],
+  },
+  {
+    id: 73,
+    name: 'Market switcher: the last market each person looked at',
+    sql: [
+      // A market code, or 'ALL'; null: their home market. Stored on the user so it follows them across devices.
+      `ALTER TABLE users ADD COLUMN last_market TEXT`,
+    ],
+  },
+  {
+    id: 74,
+    name: 'Contracting entities',
+    sql: [
+      // The Teton company that signs a deal. A list (Settings → Contracting entities), a default per market and an
+      // override per deal. legal_name null on the seeded one: TETON_LEGAL_NAME, as before.
+      `CREATE TABLE contracting_entities (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        legal_name TEXT,
+        address TEXT,
+        registration_no TEXT,
+        tax_no TEXT,
+        bank_details TEXT,
+        is_default INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+      `INSERT INTO contracting_entities (name, is_default) VALUES ('Teton', 1)`,
+      // null: the default entity.
+      `ALTER TABLE markets ADD COLUMN entity_id INTEGER REFERENCES contracting_entities(id)`,
+      // null: the market's entity.
+      `ALTER TABLE deals ADD COLUMN entity_id INTEGER REFERENCES contracting_entities(id)`,
+      // What was copied in when it went out, so editing an entity later never changes what was sent or signed.
+      `ALTER TABLE quote_versions ADD COLUMN entity_json TEXT`,
+      `ALTER TABLE signature_requests ADD COLUMN entity_json TEXT`,
     ],
   },
 ];

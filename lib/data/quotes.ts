@@ -9,6 +9,10 @@
  *     copied from it;
  *   - frozen versions can't be edited or deleted (database triggers enforce it).
  */
+import { DEFAULT_MARKET, seesMarket, type MarketPerson } from '@/lib/markets/access';
+import { hasMarkets, marketRoi, newDealMarket, quoteMarket, quoteMoney } from './markets';
+import { applyRoiDefaults } from '@/lib/markets/roi';
+import { dealEntitySnapshot } from './entities';
 import { getList } from './types';
 import { pinDefaults } from './proposalDefaults';
 import { addDefaultRoles } from '@/lib/quote/resources';
@@ -18,7 +22,7 @@ import { runModel, ENGINE_VERSION, type ModelResult } from '@/lib/model';
 import { priceBook, SKU, type PriceBook, type Product, type PricingModel } from '@/lib/pricing/catalog';
 import { evaluateGuardrails, type GuardrailResult } from '@/lib/pricing/guardrails';
 import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
-import { bedsOf, hasEcall, defaultDraft, normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
+import { bedsOf, hasEcall, defaultDraft, normalizeDraft, onlyWhatsSold, priceItemsInMarket, type QuoteDraft } from '@/lib/quote/draft';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { changeLines, diffDrafts } from '@/lib/quote/diff';
 import { fitCommunity } from '@/lib/quote/products';
@@ -28,6 +32,8 @@ export interface DealSummary {
   dealId: number;
   quoteId: number;
   customerName: string;
+  /** The market it's priced in (lib/markets/access.ts). */
+  market: string;
   status: string;
   updatedAt: string;
   savedVersions: number;
@@ -103,10 +109,17 @@ import { assertKnownLineup, getLineup } from './lineup';
 import { namesFromBook } from '@/lib/proposal/names';
 import type { Lineup } from '@/lib/pricing/lineup';
 import { pilotBySku } from './pilot';
+import { pilotOf } from '@/lib/pricing/pilot';
+import { moneyOf } from '@/lib/money';
 
 const json = (v: unknown) => JSON.stringify(v);
 
-export async function loadPriceBook(db: Client): Promise<{ products: Product[]; book: PriceBook }> {
+/**
+ * The active price book. With a market other than the US, each item's list price is that market's own price (its
+ * column in the price book; not sold or unpriced: 0, marked notSold) and its pilot price the market's pilot price, or
+ * the item's pilot rule at the market's price. Nothing is converted.
+ */
+export async function loadPriceBook(db: Client, market: string = DEFAULT_MARKET): Promise<{ products: Product[]; book: PriceBook }> {
   // A database not migrated yet (a cold start racing the migration) has no covers column: read without it.
   const rs = await db
     .execute(`SELECT sku, name, pricing_model, list_price, description, item_code, ${DETAIL_COLS} FROM products WHERE active = 1 ORDER BY rowid`)
@@ -123,13 +136,47 @@ export async function loadPriceBook(db: Client): Promise<{ products: Product[]; 
   // Pilot pricing set in the price book (a database not migrated that far has none).
   const pilots = await pilotBySku(db);
   for (const p of products) if (pilots[p.sku]) (p as Product).pilot = pilots[p.sku];
+  if (market !== DEFAULT_MARKET) await inMarket(db, products, market);
   return { products, book: priceBook(products) };
 }
 
-export async function listDeals(db: Client, userId: number | null = null): Promise<DealSummary[]> {
+/** Re-price products in a market's column (see loadPriceBook). */
+async function inMarket(db: Client, products: Product[], market: string): Promise<void> {
+  const rs = await db.execute({ sql: 'SELECT * FROM product_market_prices WHERE market = ?', args: [market] }).catch(() => ({ rows: [] as Array<Record<string, unknown>> }));
+  const by = new Map(rs.rows.map((r) => [String(r.sku), r as Record<string, unknown>]));
+  for (const p of products) {
+    const m = by.get(p.sku);
+    const notSold = Number(m?.not_sold ?? 0) === 1;
+    const usList = p.list;
+    const list = notSold || m?.price == null ? 0 : Number(m.price);
+    // A multiplier (full facility) is a ratio, not money: the market's own, else the US one.
+    if (p.pricingModel === 'multiplier') {
+      if (m?.price != null) p.list = Number(m.price);
+      continue;
+    }
+    p.list = list;
+    if (notSold || m?.price == null) p.notSold = true;
+    const info = pilotOf(p);
+    const own = m?.pilot_price == null ? null : Number(m.pilot_price);
+    if (own != null) p.pilot = { ...(p.pilot ?? {}), price: Math.min(own, list) };
+    else if (info.price != null) {
+      // No pilot price in this market: the item's pilot rule at the market's price (free stays free; a discount
+      // off list stays the same share of list).
+      const share = usList > 0 ? info.price / usList : 0;
+      const v = list * share;
+      p.pilot = { ...(p.pilot ?? {}), price: list >= 100 ? Math.round(v) : Math.round(v * 100) / 100 };
+    }
+  }
+}
+
+/**
+ * Every deal, newest first. With `viewer`: only deals in markets they can see, plus their own and ones they
+ * collaborate on (lib/markets/access.ts).
+ */
+export async function listDeals(db: Client, userId: number | null = null, viewer?: MarketPerson): Promise<DealSummary[]> {
   const rs = await db.execute({
     sql: `
-    SELECT d.id AS deal_id, q.id AS quote_id, d.customer_name, d.status, d.updated_at, d.owner_id,
+    SELECT d.id AS deal_id, q.id AS quote_id, d.customer_name, d.status, d.market, d.updated_at, d.owner_id,
            c.can_inputs, c.can_scope, c.can_deliverables, c.user_id AS collab,
            (SELECT COUNT(*) FROM quote_versions v WHERE v.quote_id = q.id AND v.status <> 'draft') AS saved_versions,
            (SELECT inputs_json FROM quote_versions v WHERE v.quote_id = q.id AND v.status = 'draft') AS draft_json,
@@ -145,12 +192,14 @@ export async function listDeals(db: Client, userId: number | null = null): Promi
     args: [userId ?? 0],
   });
   const fresh = userId ? await newCommentsByDeal(db, userId) : new Map<number, { count: number; authors: string[] }>();
-  return rs.rows.map((r) => {
+  const rows = viewer ? rs.rows.filter((r) => r.collab != null || (userId != null && Number(r.owner_id) === userId) || seesMarket(viewer, r.market == null ? null : String(r.market))) : rs.rows;
+  return rows.map((r) => {
     const draft = r.draft_json ? (JSON.parse(String(r.draft_json)) as QuoteDraft) : null;
     return {
       dealId: Number(r.deal_id),
       quoteId: Number(r.quote_id),
       customerName: String(r.customer_name),
+      market: r.market == null ? DEFAULT_MARKET : String(r.market),
       status: String(r.status),
       updatedAt: String(r.updated_at),
       savedVersions: Number(r.saved_versions),
@@ -179,21 +228,30 @@ export function newDealDraft(name: string, book: PriceBook, now: Date, softwareB
   return d;
 }
 
-export async function createDeal(db: Client, customerName: string, opts: { userId?: number | null; now?: Date } = {}): Promise<{ dealId: number; quoteId: number }> {
+export async function createDeal(db: Client, customerName: string, opts: { userId?: number | null; now?: Date; /** Default: the creator's home market when it's live (lib/data/markets). */ market?: string } = {}): Promise<{ dealId: number; quoteId: number }> {
   const userId = opts.userId ?? null;
   const now = opts.now ?? new Date();
   const name = customerName.trim();
   if (!name) throw new Error('Customer name is required');
-  const { book } = await loadPriceBook(db);
+  // (A database from before markets, as in migration tests, has no market column.)
+  const market = (await hasMarkets(db)) ? opts.market ?? (await newDealMarket(db, userId)) : null;
+  const { book } = await loadPriceBook(db, market ?? DEFAULT_MARKET);
   const { softwareBilling } = await getPriceBookSettings(db);
   const { lineup } = await getLineup(db);
   const draft = newDealDraft(name, book, now, softwareBilling, lineup);
+  if (market && market !== DEFAULT_MARKET) {
+    onlyWhatsSold(priceItemsInMarket(draft, book), book);
+    // The business case starts from the market's own ROI figures, in its currency (the US ones until it has them).
+    applyRoiDefaults(draft, await marketRoi(db, market));
+  }
   // Customer roles marked "Default on new deals" in Settings → Types, with their starting hours.
   const roles = (await getList(db, 'roles')).filter((o) => o.active && o.meta.defaultOn);
   draft.resources = addDefaultRoles([], roles.map((o) => ({ name: o.name, builtin: o.builtin, description: o.meta.description, hours: o.meta.hours })), draft.implementationPlan).resources;
   const tx = await db.transaction('write');
   try {
-    const deal = await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });
+    const deal = market
+      ? await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id, market) VALUES (?, ?, ?) RETURNING id', args: [name, userId, market] })
+      : await tx.execute({ sql: 'INSERT INTO deals (customer_name, owner_id) VALUES (?, ?) RETURNING id', args: [name, userId] });
     const dealId = Number(deal.rows[0].id);
     const quote = await tx.execute({ sql: "INSERT INTO quotes (deal_id, name, created_by) VALUES (?, 'Proposal', ?) RETURNING id", args: [dealId, userId] });
     const quoteId = Number(quote.rows[0].id);
@@ -268,7 +326,7 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
   });
   const draftRow = vs.rows.find((r) => r.status === 'draft');
   if (!draftRow) throw new Error(`Quote ${quoteId} has no draft`);
-  const { products } = await loadPriceBook(db);
+  const { products, book } = await loadPriceBook(db, await quoteMarket(db, quoteId));
   const activeId = await activeVersionId(db, quoteId);
   const activeRow = vs.rows.find((r) => Number(r.id) === activeId && r.status !== 'draft');
   return {
@@ -279,7 +337,8 @@ export async function getQuoteEditor(db: Client, quoteId: number): Promise<Quote
     quoteName: String(q.rows[0].name),
     draftVersionId: Number(draftRow.id),
     draftVersionNo: Number(draftRow.version_no),
-    draft: normalizeDraft(JSON.parse(String(draftRow.inputs_json))),
+    // A market that doesn't sell equipment purchase opens as a subscription.
+    draft: onlyWhatsSold(normalizeDraft(JSON.parse(String(draftRow.inputs_json))), book),
     draftUpdatedAt: String(draftRow.updated_at),
     versions: vs.rows.filter((r) => r.status !== 'draft').map(versionSummary),
     products,
@@ -328,6 +387,8 @@ export class DraftConflictError extends Error {
 export async function saveDraft(db: Client, quoteId: number, draft: QuoteDraft, baseUpdatedAt?: string | null, tab?: string | null): Promise<{ updatedAt: string }> {
   assertDraft(draft);
   await assertKnownLineup(db, draft);
+  // Equipment purchase can't be chosen in a market that doesn't sell it.
+  if (draft.presentation !== 'opex') onlyWhatsSold(draft, (await loadPriceBook(db, await quoteMarket(db, quoteId))).book);
   const t = tab ? String(tab).slice(0, 64) : null;
   // A save applies when the draft is still at the revision this tab saw, or when this same tab made the last save
   // (its own earlier save landing first, or a reply lost on the way back, is not a conflict).
@@ -376,8 +437,9 @@ export async function writeVersionRows(tx: Pick<Client, 'execute'>, versionId: n
  * server, from the stored inputs) and open the next draft as a copy.
  */
 export async function saveVersion(db: Client, quoteId: number, changeNote: string | null, userId: number | null = null): Promise<{ versionId: number; versionNo: number }> {
-  const { book } = await loadPriceBook(db);
+  const { book } = await loadPriceBook(db, await quoteMarket(db, quoteId));
   const { softwareBilling, families } = await getPriceBookSettings(db);
+  const money = moneyOf(await quoteMoney(db, quoteId));
   const tx = await db.transaction('write');
   try {
     const d = await tx.execute({ sql: "SELECT id, version_no, inputs_json FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] });
@@ -387,12 +449,12 @@ export async function saveVersion(db: Client, quoteId: number, changeNote: strin
     const inputsJson = String(d.rows[0].inputs_json);
     // The version keeps the proposal names as they are now (price book display and card names, product families):
     // a saved or sent proposal never changes when the price book does; the next version picks changes up.
-    const draft = { ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) };
-    const { outputs, guardrails, lines } = computeOutputs(draft, book);
+    const draft = onlyWhatsSold({ ...normalizeDraft(JSON.parse(inputsJson) as QuoteDraft), names: namesFromBook(book, families) }, book);
+    const { outputs, guardrails, lines } = computeOutputs(draft, book, money);
     // What changed from the version this draft was based on.
     const baseId = await activeVersionId(tx, quoteId);
     const base = baseId ? await tx.execute({ sql: 'SELECT inputs_json FROM quote_versions WHERE id = ?', args: [baseId] }) : null;
-    const changes = base?.rows.length ? changeLines(diffDrafts(normalizeDraft(JSON.parse(String(base.rows[0].inputs_json))), draft)) : [];
+    const changes = base?.rows.length ? changeLines(diffDrafts(normalizeDraft(JSON.parse(String(base.rows[0].inputs_json))), draft, money)) : [];
 
     await tx.execute({
       sql: `UPDATE quote_versions SET status = 'saved', inputs_json = ?, engine_version = ?, outputs_json = ?, guardrail_json = ?, inputs_hash = ?,
@@ -539,12 +601,16 @@ export interface ProposalExport {
 export async function markSent(db: Client, versionId: number, sentTo: string, html: string, userId: number | null = null): Promise<{ exportId: number }> {
   if (!sentTo.trim()) throw new Error('Say who it was sent to');
   if (!html || html.length < 100) throw new Error('Missing proposal snapshot');
+  // The contracting entity as it stands now, copied in (editing it later never changes what was sent).
+  const dealId = (await db.execute({ sql: 'SELECT q.deal_id FROM quote_versions v JOIN quotes q ON q.id = v.quote_id WHERE v.id = ?', args: [versionId] })).rows[0]?.deal_id;
+  const entity = dealId == null ? null : await dealEntitySnapshot(db, Number(dealId));
   const tx = await db.transaction('write');
   try {
     const v = await tx.execute({ sql: 'SELECT status FROM quote_versions WHERE id = ?', args: [versionId] });
     if (!v.rows.length) throw new Error('Version not found');
     if (v.rows[0].status === 'draft') throw new Error('Save the draft as a version before sending it');
     await tx.execute({ sql: "UPDATE quote_versions SET status = 'sent', sent_at = datetime('now'), sent_to = ?, sent_by = ? WHERE id = ?", args: [sentTo.trim(), userId, versionId] });
+    if (entity) await tx.execute({ sql: 'UPDATE quote_versions SET entity_json = ? WHERE id = ?', args: [JSON.stringify(entity), versionId] });
     const ex = await tx.execute({
       sql: 'INSERT INTO proposal_exports (quote_version_id, html_snapshot, template_version, created_by) VALUES (?, ?, ?, ?) RETURNING id',
       args: [versionId, html, PROPOSAL_TEMPLATE_VERSION, userId],

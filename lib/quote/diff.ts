@@ -9,6 +9,7 @@ import { resourcesChanges } from './resources';
 import { BED_KEYS, bedsOf, productsOf, type DraftCommunity, type QuoteDraft } from './draft';
 import { lineupOf, sameLineup } from '@/lib/pricing/lineup';
 import { roiTagChanges } from './roiTags';
+import { USD, type Money } from '@/lib/money';
 
 export type Fmt = 'usd' | 'pct' | 'num' | 'bool' | 'text' | 'mult' | 'products';
 
@@ -190,11 +191,11 @@ const TEXT: Record<string, string> = {
   underperforming: 'Underperforming',
 };
 
-export function fmtValue(v: unknown, fmt: Fmt): string {
+export function fmtValue(v: unknown, fmt: Fmt, money: Money = USD): string {
   if (v === null || v === undefined || v === '') return fmt === 'bool' ? 'No' : '—';
   switch (fmt) {
     case 'usd':
-      return `$${Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+      return money(Number(v), { cents: 'upto' });
     case 'pct':
       return `${Number((Number(v) * 100).toFixed(2))}%`;
     case 'bool':
@@ -241,7 +242,7 @@ const METRIC_LABEL: Record<string, string> = {
 };
 
 /** Changes from `before` to `after`. Communities are matched by their id, so a rename is a change, not a remove + add. */
-export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
+export function diffDrafts(before: QuoteDraft, after: QuoteDraft, money: Money = USD): Change[] {
   const changes: Change[] = [];
   // (Proposal names are a saved version's snapshot of the price book, not an input: never a change.)
   const { communities: ca, implementationPlan: pa, terms: _ta, nextSteps: _na, resources: xa, lineup: lla, names: _nma, roiTags: rta, roiCustom: _rca, ...ra } = before;
@@ -272,14 +273,14 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
       const credit = path.startsWith('commercial.pilotCredits.');
       const sku = path.split('.').slice(2).join('.');
       const spec = [lb0, la0].flatMap((l) => l.cores.flatMap((c) => [...c.sides.subscription.items, ...c.sides.capex.items])).find((e) => e.sku === sku && e.item)?.item;
-      const v = (x: unknown) => (x == null ? 'price book' : fmtValue(x, credit ? 'pct' : 'usd'));
+      const v = (x: unknown) => (x == null ? 'price book' : fmtValue(x, credit ? 'pct' : 'usd', money));
       changes.push({ group: 'Pricing', label: `${spec?.name ?? sku} ${credit ? 'pilot credit' : 'pilot price'}`, from: v(la[path]), to: v(lb[path]) });
       continue;
     } else if (path.startsWith('commercial.items.')) {
       // A generic item's deal price: named from the line-up (blank = its list price).
       const sku = path.slice('commercial.items.'.length);
       const spec = [lb0, la0].flatMap((l) => l.cores.flatMap((c) => [...c.sides.subscription.items, ...c.sides.capex.items])).find((e) => e.sku === sku && e.item)?.item;
-      const v = (x: unknown) => (x == null ? `list (${fmtValue(spec?.list ?? null, 'usd')})` : fmtValue(x, 'usd'));
+      const v = (x: unknown) => (x == null ? `list (${fmtValue(spec?.list ?? null, 'usd', money)})` : fmtValue(x, 'usd', money));
       changes.push({ group: 'Pricing', label: `${spec?.name ?? sku} price`, from: v(la[path]), to: v(lb[path]) });
       continue;
     } else {
@@ -287,7 +288,7 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
       label = f.label;
       fmt = f.fmt;
     }
-    changes.push({ group: GROUP[top] ?? 'Other', label, from: fmtValue(la[path], fmt), to: fmtValue(lb[path], fmt) });
+    changes.push({ group: GROUP[top] ?? 'Other', label, from: fmtValue(la[path], fmt, money), to: fmtValue(lb[path], fmt, money) });
   }
 
   const byId = (cs: DraftCommunity[]) => new Map(cs.map((c) => [c.id, c]));
@@ -304,13 +305,13 @@ export function diffDrafts(before: QuoteDraft, after: QuoteDraft): Change[] {
       continue;
     }
     for (const [k, f] of Object.entries(COMMUNITY_FIELDS) as Array<[keyof typeof COMMUNITY_FIELDS, Field]>) {
-      if (!same(prev[k], c[k])) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${f.label}`, from: fmtValue(prev[k], f.fmt), to: fmtValue(c[k], f.fmt) });
+      if (!same(prev[k], c[k])) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${f.label}`, from: fmtValue(prev[k], f.fmt, money), to: fmtValue(c[k], f.fmt, money) });
     }
     const pp = productsOf(prev);
     const cp = productsOf(c);
     for (const k of BED_KEYS) {
-      if (pp[k].monitoring !== cp[k].monitoring) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${k.toUpperCase()} Resident Monitoring`, from: fmtValue(pp[k].monitoring, 'bool'), to: fmtValue(cp[k].monitoring, 'bool') });
-      if (pp[k].ecall !== cp[k].ecall) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${k.toUpperCase()} E-Call`, from: fmtValue(pp[k].ecall, 'bool'), to: fmtValue(cp[k].ecall, 'bool') });
+      if (pp[k].monitoring !== cp[k].monitoring) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${k.toUpperCase()} Resident Monitoring`, from: fmtValue(pp[k].monitoring, 'bool', money), to: fmtValue(cp[k].monitoring, 'bool', money) });
+      if (pp[k].ecall !== cp[k].ecall) changes.push({ group: 'Communities', label: `${c.name || prev.name}: ${k.toUpperCase()} E-Call`, from: fmtValue(pp[k].ecall, 'bool', money), to: fmtValue(cp[k].ecall, 'bool', money) });
     }
     if (JSON.stringify(prev.roomTypes ?? []) !== JSON.stringify(c.roomTypes ?? [])) {
       const n = (x: typeof c) => (x.roomTypes ?? []).length;

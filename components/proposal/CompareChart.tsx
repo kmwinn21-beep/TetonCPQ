@@ -1,3 +1,4 @@
+import { useMoney, type Money } from '@/components/money';
 /**
  * Subscription (OpEx) and equipment purchase (CapEx) cash flows on one chart,
  * for a proposal that shows both: where each option stands at the end of every
@@ -23,18 +24,10 @@ const quarters = (monthly: number[]) => {
   return out;
 };
 
-function money(v: number): string {
-  const a = Math.abs(v);
-  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(a >= 1e7 ? 1 : 2)}M` : a >= 1e3 ? `$${Math.round(a / 1e3)}K` : `$${Math.round(a)}`;
-  return `${v < 0 ? '−' : ''}${s}`;
-}
+const moneyOfChart = (m: Money) => (v: number): string => m.short(v, Math.abs(v) >= 1e7 ? 1 : 2, 0);
 
 /** Axis labels: one decimal for millions ($2.5M), whole thousands below. */
-const tick = (v: number) => {
-  const a = Math.abs(v);
-  const s = a >= 1e6 ? `$${(a / 1e6).toFixed(1)}M` : `$${Math.round(a / 1e3)}K`;
-  return `${v < 0 ? '−' : ''}${s}`;
-};
+const tickOf = (m: Money) => (v: number) => (Math.abs(v) >= 1e6 ? m.short(v, 1) : m.wrap(`${m.num(Math.round(Math.abs(v) / 1e3))}K`, v < 0));
 
 function niceStep(range: number): number {
   const raw = range / 5;
@@ -60,6 +53,9 @@ export function CompareChart({
   startLabel: string;
   labels: { opex: React.ReactNode; capex: React.ReactNode; note: React.ReactNode };
 }) {
+  const m = useMoney();
+  const money = moneyOfChart(m);
+  const tick = tickOf(m);
   const op = quarters(opex);
   const cx = quarters(capex);
   const n = Math.max(op.length, cx.length, 1);
@@ -101,7 +97,7 @@ export function CompareChart({
         {ticks.map((t) => (
           <g key={t}>
             <line x1={left} x2={W - right} y1={y(t)} y2={y(t)} stroke={t === 0 ? AXIS : GRID} />
-            <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize={10.5} fill={AXIS}>{t === 0 ? '$0' : tick(t)}</text>
+            <text x={left - 8} y={y(t) + 4} textAnchor="end" fontSize={10.5} fill={AXIS}>{t === 0 ? m.wrap('0') : tick(t)}</text>
           </g>
         ))}
         {Array.from({ length: n }, (_, i) => (

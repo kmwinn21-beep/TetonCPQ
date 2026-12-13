@@ -22,7 +22,7 @@ export default async function TemplatePage({ params, searchParams }: { params: {
   if (!template) notFound();
   const { book } = await loadPriceBook(db);
   // Deals with a saved version, for the Preview data picker.
-  const deals = (await listDeals(db, user.id)).filter((d) => d.savedVersions > 0).map((d) => ({ quoteId: d.quoteId, name: d.customerName }));
+  const deals = (await listDeals(db, user.id, user)).filter((d) => d.savedVersions > 0).map((d) => ({ quoteId: d.quoteId, name: d.customerName }));
 
   // Preview figures: the chosen deal's active version, or the sample deal.
   let preview = null as null | { source: number | null; draft: Awaited<ReturnType<typeof sampleDraft>>; outputs: ReturnType<typeof computeOutputs>['outputs']; lines: ReturnType<typeof computeOutputs>['lines'] };

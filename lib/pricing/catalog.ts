@@ -33,6 +33,8 @@ export interface Product {
   icon?: string | null;
   iconTint?: string | null;
   generic?: boolean;
+  /** Not sold (or not priced yet) in the price book's market: its list price there is 0. */
+  notSold?: boolean;
   /** E-Call items: the devices the price includes, per unit (a wearable and a wall-mounted device per bed). */
   covers?: { wear: number; wall: number } | null;
   /** The name customers see in proposals (tables, line items, quotes); unset: the item name. */
@@ -155,6 +157,15 @@ export const productGroup = (sku: string): 'subscription' | 'capex' | 'finish' =
 
 /** List prices keyed by SKU, as the app reads them. */
 export type PriceBook = Record<string, Product>;
+
+/** An equipment purchase item (capital purchase). */
+export const isPurchaseItem = (p: Pick<Product, 'sku'> & { category?: string | null }) => p.sku.startsWith('CAPEX-') || p.category === 'Capital purchase';
+
+/** Whether the deal's market sells equipment purchase: not when every purchase item is marked not sold there. */
+export function purchaseSold(book: PriceBook): boolean {
+  const items = Object.values(book).filter(isPurchaseItem);
+  return !items.length || items.some((p) => !p.notSold);
+}
 
 export function priceBook(products?: Product[]): PriceBook {
   // The built-in items alone: with their standard proposal names.

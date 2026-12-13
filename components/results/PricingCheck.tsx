@@ -10,7 +10,8 @@ import { Collapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { CheckGroup, CheckRow, PricingCheck as Check, Piece } from '@/lib/quote/pricingCheck';
 import { pricingCheckXlsx } from '@/lib/quote/pricingCheckXlsx';
-import { count, usd } from '@/lib/format';
+import { count } from '@/lib/format';
+import { useMoney, type Money } from '@/components/money';
 import type { OneTimeRow, OneTimeTable } from '@/lib/quote/oneTimeTable';
 
 type ProductView = 'all' | 'subscription' | 'ecall' | 'capex';
@@ -23,7 +24,7 @@ const GROUP_PILL: Record<CheckGroup['key'], string> = {
 };
 const GROUP_TAG: Record<CheckGroup['key'], string> = { subscription: 'Subscription', ecall: 'E-Call', capex: 'Equipment purchase', results: 'Results' };
 
-const resultText = (r: CheckRow) => (r.unit === 'count' ? count(r.result) : r.unit === 'usd_mo' ? `${usd(r.result)} / mo` : usd(r.result));
+const resultText = (r: CheckRow, money: Money) => (r.unit === 'count' ? count(r.result) : r.unit === 'usd_mo' ? `${money(r.result)} / mo` : money(r.result));
 const pieceText = (ps: Piece[]) => ps.map((p) => (typeof p === 'string' ? p : p.v)).join('');
 
 function Formula({ pieces }: { pieces: Piece[] }) {
@@ -61,19 +62,20 @@ function Seg<T extends string>({ label, value, options, onChange }: { label: str
 
 /** Installation and extra sensors by community: list amount, the pilot credit, and what's due (from the price lines). */
 function OneTimeCharges({ t }: { t: OneTimeTable }) {
-  const neg = (n: number) => (n ? `(${usd(Math.abs(n))})` : '–');
-  const each = (label: string, p: number | null) => (p != null ? `${label} ${usd(Math.abs(p))}` : label);
+  const money = useMoney();
+  const neg = (n: number) => (n ? `(${money(Math.abs(n))})` : '–');
+  const each = (label: string, p: number | null) => (p != null ? `${label} ${money(Math.abs(p))}` : label);
   const cols: Array<{ h: string; v: (r: OneTimeRow) => string; muted?: boolean; bold?: boolean }> = [
     { h: 'Beds', v: (r) => count(r.beds) },
     ...(t.showInstalls ? [{ h: 'Rooms installed', v: (r: OneTimeRow) => count(r.installs) }] : []),
-    { h: each('Installation at', t.installPrice), v: (r) => usd(r.install), muted: true },
-    { h: t.installCreditEach != null ? `Credit, (${usd(Math.abs(t.installCreditEach))}) per ${t.showInstalls ? 'room' : 'bed'}` : 'Credit', v: (r) => neg(r.installCredit) },
-    { h: 'Installation due', v: (r) => usd(r.installDue), bold: true },
+    { h: each('Installation at', t.installPrice), v: (r) => money(r.install), muted: true },
+    { h: t.installCreditEach != null ? `Credit, (${money(Math.abs(t.installCreditEach))}) per ${t.showInstalls ? 'room' : 'bed'}` : 'Credit', v: (r) => neg(r.installCredit) },
+    { h: 'Installation due', v: (r) => money(r.installDue), bold: true },
     { h: 'Extra sensors', v: (r) => count(r.sensors) },
-    { h: each('Extra sensors at', t.sensorPrice), v: (r) => usd(r.sensorAmount), muted: true },
-    { h: t.sensorCreditEach != null ? `Credit, (${usd(Math.abs(t.sensorCreditEach))}) each` : 'Credit', v: (r) => neg(r.sensorCredit) },
-    { h: 'Extra sensors due', v: (r) => usd(r.sensorDue), bold: true },
-    { h: 'Total due', v: (r) => usd(r.total), bold: true },
+    { h: each('Extra sensors at', t.sensorPrice), v: (r) => money(r.sensorAmount), muted: true },
+    { h: t.sensorCreditEach != null ? `Credit, (${money(Math.abs(t.sensorCreditEach))}) each` : 'Credit', v: (r) => neg(r.sensorCredit) },
+    { h: 'Extra sensors due', v: (r) => money(r.sensorDue), bold: true },
+    { h: 'Total due', v: (r) => money(r.total), bold: true },
   ];
   return (
     <div className="mt-4">
@@ -121,7 +123,8 @@ export function downloadPricingCheck(check: Check, dealName: string, showing: st
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
-export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = false }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string; defaultOpen?: boolean }) {
+export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = false, market = null }: { check: Check; oneTime?: OneTimeTable | null; dealName: string; showing: string; defaultOpen?: boolean; /** A deal outside the US: which price book it's priced from. */ market?: { code: string; name: string; currency: string } | null }) {
+  const money = useMoney();
   const [open, setOpen] = useState(defaultOpen);
   const [product, setProduct] = useState<ProductView>('all');
   const [community, setCommunity] = useState('');
@@ -166,6 +169,11 @@ export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = 
           <h2 id="pcheck-h" className="text-base font-semibold flex flex-wrap items-center gap-x-2 gap-y-1">
             <svg aria-hidden="true" viewBox="0 0 20 20" className={`h-4 w-4 shrink-0 transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`}><path d="M7 5l6 5-6 5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" /></svg>
             Pricing check
+            {market && (
+              <span className="text-xs font-semibold rounded-full px-2 py-0.5 bg-[#F1EEE8] text-[#4E5562]">
+                {market.code} · {market.currency} <span className="font-normal text-teton-ui-gray">Price book: {market.name}</span>
+              </span>
+            )}
             <span className={`text-xs font-semibold rounded-full px-2 py-0.5 ${failed ? 'bg-teton-red/30 text-[#9B1C1C]' : warned ? 'bg-teton-pale-yellow text-[#8A5A00]' : 'bg-[#E8F4EC] text-[#2E7D52]'}`}>
               {failed ? `${failed} ${failed === 1 ? 'check fails' : 'checks fail'}` : warned ? `Checks pass · ${check.checks.find((c) => c.warn)?.label.toLowerCase()}` : 'All checks pass'}
             </span>
@@ -308,7 +316,7 @@ export function PricingCheck({ check, oneTime, dealName, showing, defaultOpen = 
                         <tr key={r.key} className={r.total ? 'border-t-[1.5px] border-teton-ink font-semibold' : 'border-t border-teton-off-white'}>
                           <td className="px-3 py-1.5 align-top">{r.label}</td>
                           <td className="px-3 py-1.5 align-top"><Formula pieces={r.formula} /></td>
-                          <td className="px-3 py-1.5 align-top text-right tabular-nums font-semibold whitespace-nowrap">{resultText(r)}</td>
+                          <td className="px-3 py-1.5 align-top text-right tabular-nums font-semibold whitespace-nowrap">{resultText(r, money)}</td>
                           <td className={`px-3 py-1.5 align-top text-xs ${r.total ? 'text-teton-ink' : 'text-teton-ui-gray'}`}>{r.alsoOn ?? ''}</td>
                         </tr>
                       ))}

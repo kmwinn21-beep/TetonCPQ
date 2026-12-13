@@ -5,6 +5,7 @@
  * workbook's "Cost analysis" sheet.
  */
 import { unzipSync, strFromU8 } from 'fflate';
+import { formatMoney, US_MONEY, type MoneyFormat } from '@/lib/money';
 
 export const COST_KEYS = [
   'computeUnit',
@@ -109,12 +110,13 @@ export const sourceCounts = (c: CostInputs) => {
   return n;
 };
 
-export function formatCost(k: CostKey, v: number | null): string {
+/** A cost input as text; amounts in the cost book's market format (the US by default). */
+export function formatCost(k: CostKey, v: number | null, f: MoneyFormat = US_MONEY): string {
   if (v == null) return '—';
   const d = COST_DEF[k];
   if (d.kind === 'pct') return `${Math.round(v * 1000) / 10}%`;
   if (d.kind === 'months') return `${v} ${v === 1 ? 'month' : 'months'}`;
-  return `$${v.toLocaleString('en-US', { minimumFractionDigits: Number.isInteger(v) ? 0 : 2, maximumFractionDigits: 2 })}`;
+  return formatMoney(f, v, { cents: 'auto' });
 }
 
 // ---------- Import from the pricing workbook ("Cost analysis" sheet: label, value, unit … source in column J) ----------
