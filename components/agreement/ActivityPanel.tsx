@@ -82,7 +82,7 @@ function AuditRecord({ o, quoteId, canLog, onCorrect }: { o: OutsideView; quoteI
       {row(o.kind === 'sent_outside' ? 'Sent' : 'Received', dayYear(o.on))}
       {o.proof && row('Proof', <a className="font-semibold text-[#1F5FB5] underline-offset-2 hover:underline" href={`/api/quotes/${quoteId}/agreement-doc/outside/proof?step=${o.id}`}>{o.proof.name} ↓</a>)}
       {o.confirmation && row('Confirmed', <>“{o.confirmation}”</>)}
-      {o.note && row('Note', o.note)}
+      {o.note && row('Note', <span className="whitespace-pre-wrap">{o.note}</span>)}
       {row('Logged', `${o.loggedBy} · ${stamp(o.loggedAt)}`)}
       {o.corrects && row('Corrects', `the entry logged ${stamp(o.corrects.loggedAt)}`)}
       {o.correctedBy && row('Corrected', `by ${o.correctedBy.by} · ${stamp(o.correctedBy.loggedAt)} (see the correction)`)}
