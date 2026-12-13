@@ -46,3 +46,45 @@ export function wordDiff(a: string, b: string): Array<{ deleted: string; inserte
   return out;
 }
 
+
+/**
+ * Where an edit made without Track Changes sits in its paragraph's text (the paragraph as the round shows it, before
+ * its own tracked insertions): the inserted words' range, or for a deletion the point the removed words were taken
+ * from. Found from the words around it. `end` marks a whole removed paragraph (shown after this one); null when the
+ * words around it can't be found.
+ */
+export function locateEdit(text: string, c: { deleted: string; inserted: string; before: string; after: string }): { start: number; end: number } | { end: true } | null {
+  // Whitespace collapsed, with a map back to the original positions.
+  let flat = '';
+  const at: number[] = [];
+  for (let i = 0; i < text.length; i++) {
+    const ws = /\s/.test(text[i]);
+    if (ws && flat.endsWith(' ')) continue;
+    flat += ws ? ' ' : text[i];
+    at.push(i);
+  }
+  at.push(text.length);
+  const squash = (s: string) => s.replace(/\s+/g, ' ');
+  const ins = norm(c.inserted);
+  const before = squash(c.before).trimEnd().slice(-40);
+  const after = squash(c.after).trimStart().slice(0, 40);
+  if (!ins && !norm(c.before) && !norm(c.after)) return norm(c.deleted) ? { end: true } : null;
+  const fits = (s: number, e: number) => flat.slice(0, s).trimEnd().endsWith(before) && flat.slice(e).trimStart().startsWith(after);
+  const back = (s: number, e: number) => ({ start: at[s], end: at[e] });
+  if (ins) {
+    let first = -1;
+    for (let i = flat.indexOf(ins); i >= 0; i = flat.indexOf(ins, i + 1)) {
+      if (fits(i, i + ins.length)) return back(i, i + ins.length);
+      if (first < 0) first = i;
+    }
+    return first >= 0 && flat.indexOf(ins, first + 1) < 0 ? back(first, first + ins.length) : null;
+  }
+  // A deletion: the point after the words before it (and the space after them).
+  const point = (i: number) => (flat[i] === ' ' ? i + 1 : i);
+  if (!before) return fits(0, 0) ? back(0, 0) : null;
+  for (let i = flat.indexOf(before); i >= 0; i = flat.indexOf(before, i + 1)) {
+    const p = point(i + before.length);
+    if (fits(p, p)) return back(p, p);
+  }
+  return null;
+}

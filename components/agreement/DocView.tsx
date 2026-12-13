@@ -10,6 +10,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Paragraph } from '@/lib/agreement/docx';
+import { locateEdit } from '@/lib/agreement/diff';
 
 export interface DocChange {
   id: number;
@@ -17,6 +18,11 @@ export interface DocChange {
   kind: string;
   paragraph: number | null;
   decision: 'accepted' | 'rejected' | null;
+  /** The words, for edits made without Track Changes: shown where they were made. */
+  deleted?: string;
+  inserted?: string;
+  before?: string;
+  after?: string;
 }
 
 const changeNo = (changes: DocChange[]) => new Map(changes.map((c, i) => [c.cid, i + 1]));
@@ -116,12 +122,22 @@ const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefe
  * `renderCard`: clicking a change's number (or its marked words) opens that change's card right under it (a sheet
  * from the bottom on phones), with ‹ › to step through the changes. Without it, a click only selects the change.
  */
-export function DocView({ paragraphs, partOf, changes, selected, onSelect, compact = false, renderCard }: { paragraphs: Paragraph[]; /** Word's change marks → change ids (c1…). */ partOf?: Record<string, string>; changes: DocChange[]; selected?: number | null; onSelect?: (changeId: number) => void; compact?: boolean; renderCard?: (changeId: number) => React.ReactNode }) {
+export function DocView({ paragraphs, partOf, changes, selected, onSelect, compact = false, renderCard, goTo }: { paragraphs: Paragraph[]; /** Word's change marks → change ids (c1…). */ partOf?: Record<string, string>; changes: DocChange[]; selected?: number | null; onSelect?: (changeId: number) => void; compact?: boolean; renderCard?: (changeId: number) => React.ReactNode; /** Scrolls to this change and flashes its paragraph (`at` makes a repeat click count). */ goTo?: { id: number; at: number } | null }) {
   const root = useRef<HTMLDivElement>(null);
   const popRef = useRef<HTMLDivElement>(null);
   const [pop, setPop] = useState<{ id: number; leaving?: boolean } | null>(null);
   const [pos, setPos] = useState<{ top: number; left: number; arrow: number } | null>(null);
   const phone = usePhone();
+  const [flash, setFlash] = useState<number | null>(null);
+  useEffect(() => {
+    if (!goTo) return;
+    const a = root.current?.querySelector<HTMLElement>(`[data-chg="${goTo.id}"]`);
+    if (!a) return;
+    a.scrollIntoView({ block: 'center', behavior: reduced() ? 'auto' : 'smooth' });
+    setFlash(goTo.id);
+    const t = setTimeout(() => setFlash((f) => (f === goTo.id ? null : f)), 1600);
+    return () => clearTimeout(t);
+  }, [goTo]);
   const open = useCallback(
     (id: number) => {
       onSelect?.(id);
@@ -184,55 +200,123 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
   for (const c of changes) if (c.kind === 'untracked' && c.paragraph != null) untrackedAt.set(c.paragraph, [...(untrackedAt.get(c.paragraph) ?? []), c]);
   const marks: number[] = [];
 
-  /** A paragraph's words with its tracked changes marked and numbered. */
-  const inline = (p: Paragraph) => (
-    <>
-      {p.segments.map((s, i) => {
-        if (!s.change) return <span key={i}>{s.text}</span>;
-        const cid = keyToCid.get(s.change);
-        const c = cid ? byCid.get(cid) : undefined;
-        const no = cid ? nos.get(cid) : undefined;
-        const sel = c && selected === c.id;
-        const decided = c?.decision;
-        // Show the outcome once decided: a rejected insertion and an accepted deletion fade out.
-        const gone = (s.kind === 'ins' && decided === 'rejected') || (s.kind === 'del' && decided === 'accepted');
-        const showNo = no != null && !marks.includes(no) && !(c?.kind === 'replace' && s.kind === 'del');
-        if (showNo) marks.push(no);
-        return (
-          <span key={i}>
-            <span
-              role={onSelect && c ? 'button' : undefined}
-              tabIndex={onSelect && c ? 0 : undefined}
-              data-chg={c?.id}
-              onClick={() => c && open(c.id)}
-              onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && c && (e.preventDefault(), open(c.id))}
-              className={`${s.kind === 'ins' ? 'bg-[#E3F4E8] text-[#1F6B3A] underline decoration-[1.5px] underline-offset-2' : 'bg-[#FBE6E1] text-[#B4442C] line-through'} ${gone ? 'opacity-35' : ''} ${sel ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1 rounded-sm' : ''} ${onSelect && c ? 'cursor-pointer' : ''} transition-opacity duration-200`}
-            >
-              {s.text}
-            </span>
-            {showNo && (
-              <sup data-chg={c?.id} onClick={() => c && open(c.id)} className={`${c && (onSelect || renderCard) ? 'cursor-pointer' : ''} ${c && pop?.id === c.id ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1' : ''} ml-0.5 inline-grid place-items-center w-4 h-4 rounded-full text-[9px] font-extrabold text-white align-[3px] ${decided === 'accepted' ? 'bg-[#1F6B3A]' : decided === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
-                {no}
-              </sup>
-            )}
-          </span>
-        );
-      })}
-      {(untrackedAt.get(p.idx) ?? []).map((c) => (
-        <button
-          key={c.cid}
-          type="button"
-          data-chg={c.id}
-          onClick={() => open(c.id)}
-          title="Changed here without Track Changes"
-          className={`ml-1 inline-grid place-items-center min-w-4 h-4 px-1 rounded-full text-[9px] font-extrabold align-[3px] border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6] ${selected === c.id ? 'outline outline-2 outline-[#3F8CEA]' : ''}`}
-          style={{ fontFamily: 'Inter, sans-serif' }}
-        >
-          {nos.get(c.cid)}
-        </button>
-      ))}
-    </>
+  /** Edits made without Track Changes, placed in the paragraph's text (before its own tracked insertions). */
+  type Spot = { c: DocChange; start: number; end: number; ghost: string };
+  const spotsOf = (p: Paragraph) => {
+    const list = untrackedAt.get(p.idx) ?? [];
+    const base = p.segments.filter((s) => s.kind !== 'ins').map((s) => s.text).join('');
+    const spots: Spot[] = [];
+    const tail: DocChange[] = [];
+    const loose: DocChange[] = [];
+    for (const c of list) {
+      const r = c.deleted != null || c.inserted != null ? locateEdit(base, { deleted: c.deleted ?? '', inserted: c.inserted ?? '', before: c.before ?? '', after: c.after ?? '' }) : null;
+      if (!r) loose.push(c);
+      else if (r.end === true) tail.push(c);
+      else spots.push({ c, start: r.start, end: r.end, ghost: (c.deleted ?? '').trim() });
+    }
+    return { spots: spots.sort((a, b) => a.start - b.start), tail, loose };
+  };
+  const badge = (c: DocChange) => (
+    <button
+      key={`b${c.cid}`}
+      type="button"
+      data-chg={c.id}
+      onClick={(e) => (e.stopPropagation(), open(c.id))}
+      title="Changed here without Track Changes"
+      className={`ml-1 inline-grid place-items-center min-w-4 h-4 px-1 rounded-full text-[9px] font-extrabold align-[3px] border border-dashed border-[#B5762A] text-[#8A5A00] bg-[#FFF3D6] ${selected === c.id ? 'outline outline-2 outline-[#3F8CEA]' : ''}`}
+      style={{ fontFamily: 'Inter, sans-serif' }}
+    >
+      {nos.get(c.cid)}
+    </button>
   );
+  const amber = (c: DocChange, gone: boolean) =>
+    `${gone ? 'line-through decoration-[#B5762A] text-[#8A5A00]' : 'text-[#5E3E00]'} bg-[#FFF3D6] border-b-[1.5px] border-dashed border-[#B5762A] ${c.decision === 'rejected' && !gone ? 'opacity-45' : c.decision === 'accepted' && gone ? 'opacity-45' : ''} ${selected === c.id ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1 rounded-sm' : ''} cursor-pointer transition-opacity duration-200`;
+  const ghost = (sp: Spot) => (
+    <span key={`g${sp.c.cid}`}>
+      {sp.ghost && (
+        <span data-chg={sp.c.id} role="button" tabIndex={0} title="Removed without Track Changes" onClick={() => open(sp.c.id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(sp.c.id))} className={amber(sp.c, true)}>
+          {sp.ghost}
+        </span>
+      )}
+      {sp.start === sp.end && badge(sp.c)}
+      {sp.ghost ? ' ' : ''}
+    </span>
+  );
+
+  /** A paragraph's words with its tracked changes marked and numbered, and edits made without Track Changes in amber. */
+  const inline = (p: Paragraph) => {
+    const { spots, tail, loose } = spotsOf(p);
+    const shown = new Set<string>();
+    let off = 0;
+    // A run of the paragraph's own text, split where edits made without Track Changes start and end.
+    const body = (text: string, from: number) => {
+      if (!spots.length) return text;
+      const cuts = new Set([0, text.length]);
+      for (const sp of spots) for (const x of [sp.start - from, sp.end - from]) if (x > 0 && x < text.length) cuts.add(x);
+      const pts = [...cuts].sort((a, b) => a - b);
+      const out: React.ReactNode[] = [];
+      for (let k = 0; k < pts.length - 1; k++) {
+        const a = from + pts[k];
+        const b = from + pts[k + 1];
+        for (const sp of spots) if (sp.start === a && !shown.has(sp.c.cid)) (shown.add(sp.c.cid), out.push(ghost(sp)));
+        const inside = spots.find((sp) => sp.start <= a && b <= sp.end && sp.start < sp.end);
+        const piece = text.slice(pts[k], pts[k + 1]);
+        out.push(inside ? <span key={`t${a}`} data-chg={inside.c.id} title="Added without Track Changes" onClick={(e) => (e.stopPropagation(), open(inside.c.id))} className={amber(inside.c, false)}>{piece}</span> : <span key={`t${a}`}>{piece}</span>);
+        for (const sp of spots) if (sp.start < sp.end && sp.end === b) out.push(badge(sp.c));
+      }
+      return out;
+    };
+    const parts = p.segments.map((s, i) => {
+      const from = off;
+      if (s.kind !== 'ins') off += s.text.length;
+      const inner = s.kind === 'ins' ? s.text : body(s.text, from);
+      if (!s.change) return <span key={i}>{inner}</span>;
+      const cid = keyToCid.get(s.change);
+      const c = cid ? byCid.get(cid) : undefined;
+      const no = cid ? nos.get(cid) : undefined;
+      const sel = c && selected === c.id;
+      const decided = c?.decision;
+      // Show the outcome once decided: a rejected insertion and an accepted deletion fade out.
+      const gone = (s.kind === 'ins' && decided === 'rejected') || (s.kind === 'del' && decided === 'accepted');
+      const showNo = no != null && !marks.includes(no) && !(c?.kind === 'replace' && s.kind === 'del');
+      if (showNo) marks.push(no);
+      return (
+        <span key={i}>
+          <span
+            role={onSelect && c ? 'button' : undefined}
+            tabIndex={onSelect && c ? 0 : undefined}
+            data-chg={c?.id}
+            onClick={() => c && open(c.id)}
+            onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && c && (e.preventDefault(), open(c.id))}
+            className={`${s.kind === 'ins' ? 'bg-[#E3F4E8] text-[#1F6B3A] underline decoration-[1.5px] underline-offset-2' : 'bg-[#FBE6E1] text-[#B4442C] line-through'} ${gone ? 'opacity-35' : ''} ${sel ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1 rounded-sm' : ''} ${onSelect && c ? 'cursor-pointer' : ''} transition-opacity duration-200`}
+          >
+            {inner}
+          </span>
+          {showNo && (
+            <sup data-chg={c?.id} onClick={() => c && open(c.id)} className={`${c && (onSelect || renderCard) ? 'cursor-pointer' : ''} ${c && pop?.id === c.id ? 'outline outline-2 outline-[#3F8CEA] outline-offset-1' : ''} ml-0.5 inline-grid place-items-center w-4 h-4 rounded-full text-[9px] font-extrabold text-white align-[3px] ${decided === 'accepted' ? 'bg-[#1F6B3A]' : decided === 'rejected' ? 'bg-[#B4442C]' : 'bg-[#E8664A]'}`} style={{ fontFamily: 'Inter, sans-serif' }}>
+              {no}
+            </sup>
+          )}
+        </span>
+      );
+    });
+    return (
+      <>
+        {parts}
+        {spots.filter((sp) => !shown.has(sp.c.cid)).map(ghost)}
+        {loose.map(badge)}
+        {tail.map((c) => (
+          <span key={`d${c.cid}`} className="block mt-2">
+            <span data-chg={c.id} role="button" tabIndex={0} title="Paragraph removed without Track Changes" onClick={() => open(c.id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), open(c.id))} className={amber(c, true)}>{(c.deleted ?? '').trim()}</span>
+            {badge(c)}
+          </span>
+        ))}
+      </>
+    );
+  };
+  /** Paragraphs with edits made without Track Changes get an amber bar; the one Go to lands on flashes. */
+  const edited = (p: Paragraph) => untrackedAt.has(p.idx);
+  const holds = (p: Paragraph, id: number | null) => id != null && ((untrackedAt.get(p.idx) ?? []).some((c) => c.id === id) || p.segments.some((s) => s.change && byCid.get(keyToCid.get(s.change) ?? '')?.id === id));
 
   const line = '1px solid #D9D4CB';
   const table = (b: Extract<Block, { kind: 'table' }>) => {
@@ -259,7 +343,7 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
                         style={{ borderTop: x.edges.includes('t') ? line : undefined, borderRight: x.edges.includes('r') ? line : undefined, borderBottom: x.edges.includes('b') ? line : undefined, borderLeft: x.edges.includes('l') ? line : undefined }}
                       >
                         {x.ps.filter((p) => p.segments.some((s) => s.text.trim()) || untrackedAt.has(p.idx)).map((p) => (
-                          <div key={p.idx} className={`whitespace-pre-wrap ${num ? 'whitespace-nowrap' : ''}`}>{inline(p)}</div>
+                          <div key={p.idx} className={`whitespace-pre-wrap rounded-sm transition-colors duration-700 motion-reduce:transition-none ${num ? 'whitespace-nowrap' : ''} ${flash != null && holds(p, flash) ? 'bg-[#FFE9B0]' : ''}`}>{inline(p)}</div>
                         ))}
                         {!words && !x.ps.some((p) => untrackedAt.has(p.idx)) && <span aria-hidden="true">&nbsp;</span>}
                       </td>
@@ -317,7 +401,8 @@ export function DocView({ paragraphs, partOf, changes, selected, onSelect, compa
         const text = p.segments.map((s) => s.text).join('');
         if (!text.trim()) return <div key={p.idx} className="h-3" aria-hidden="true" />;
         return (
-          <p key={p.idx} className={`whitespace-pre-wrap mb-3 ${p.heading ? 'font-semibold text-center uppercase tracking-[1.2px] text-[13px] mb-5' : ''} ${p.table ? 'pl-3 border-l-2 border-[#EFEAE2]' : ''}`} style={p.heading ? { fontFamily: 'Inter, sans-serif' } : undefined}>
+          <p key={p.idx} className={`whitespace-pre-wrap mb-3 ${p.heading ? 'font-semibold text-center uppercase tracking-[1.2px] text-[13px] mb-5' : ''} ${edited(p) ? `relative pl-2.5 pr-1 py-0.5 border-l-[3px] border-[#E0A030] rounded-r-md transition-colors duration-700 motion-reduce:transition-none ${flash != null && holds(p, flash) ? 'bg-[#FFE9B0]' : 'bg-[#FFFBF0]'}` : p.table ? 'pl-3 border-l-2 border-[#EFEAE2]' : ''} ${!edited(p) && flash != null && holds(p, flash) ? 'bg-[#E8F1FD] rounded-md transition-colors duration-700' : !edited(p) ? 'transition-colors duration-700' : ''}`} style={p.heading ? { fontFamily: 'Inter, sans-serif' } : undefined}>
+            {edited(p) && !compact && <span aria-hidden="true" className="hidden sm:block absolute -left-10 top-1 w-8 text-right text-[10px] font-semibold normal-case tracking-normal text-[#8A5A00]" style={{ fontFamily: 'Inter, sans-serif' }}>Edited</span>}
             {inline(p)}
           </p>
         );
