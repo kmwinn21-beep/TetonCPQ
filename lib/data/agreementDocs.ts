@@ -978,7 +978,7 @@ async function checkAudit(db: Client, dealId: number, actor: Extract<Actor, { ki
     proof = { name: line(input.proof.name, 200), mime: PROOF_MIME[ext] ?? 'application/octet-stream', data: input.proof.data };
   }
   if (opts.proof && !proof) throw httpError('Attach their email (PDF or .eml) as proof.');
-  return { on, person, proof, note: para(input.note, 1000) || null, save };
+  return { on, person, proof, note: para(input.note, 10000) || null, save };
 }
 
 /** Save the audit record (write-once) and return its id. */
