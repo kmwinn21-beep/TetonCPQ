@@ -1885,4 +1885,21 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 76,
+    name: 'Usage dashboard: a log of what people open',
+    sql: [
+      // One row per use of a page or feature (the same person, feature and deal within 10 minutes counts once).
+      // area: a key from lib/usage/areas.ts. deal_id: the deal it was on, when it was on one.
+      `CREATE TABLE usage_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        area TEXT NOT NULL,
+        deal_id INTEGER REFERENCES deals(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_usage_events_at ON usage_events(created_at)`,
+      `CREATE INDEX idx_usage_events_user ON usage_events(user_id, area, created_at)`,
+    ],
+  },
 ];

@@ -14,6 +14,7 @@ import { Collapse } from '@/components/form/fields';
 import { RoiCalcPage } from './RoiCalcPage';
 import { CalcCommsPicker, type CalcComm, type CalcProducts } from './CalcComms';
 import { useMoney } from '@/components/money';
+import { useTrack } from '@/lib/usage/track';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
@@ -232,6 +233,7 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
 
 /** The Page tab: the page as a person sees it (or Teton's case), read only. */
 export function RepCalcPage({ r, info, person, setPerson }: { r: Resource; info: CalcInfo | null; person: string | null; setPerson: (email: string | null) => void }) {
+  useTrack('roi');
   const u = info?.usage;
   if (!u) return <p className="mt-6 text-[13px] text-[#6B7380]">Loading…</p>;
   if (!u.draft || !u.outputs) return <p className="mt-6 rounded-xl border border-[#F2D29B] bg-[#FFF8EC] px-4 py-3 text-[13px] text-[#7A4A00]">{u.unavailable}</p>;

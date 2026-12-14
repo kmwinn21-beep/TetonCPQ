@@ -17,6 +17,7 @@ import { count } from '@/lib/format';
 import { useFloorPlans, type FloorPlanItem } from './FloorPlans';
 import { useAccess } from './AccessContext';
 import { panelElId, usePanelOpener } from './panelNav';
+import { useTrack } from '@/lib/usage/track';
 
 const kb = (n: number) => (n >= 1024 * 1024 ? `${(n / 1024 / 1024).toFixed(1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 const kind = (p: FloorPlanItem) => (p.mime === 'application/pdf' ? 'PDF' : (p.mime.split('/')[1] ?? 'IMG').toUpperCase().replace('JPEG', 'JPG').slice(0, 4));
@@ -30,6 +31,7 @@ export function FloorPlansPanel() {
   const { getValues } = useFormContext<QuoteDraft>();
   const approval = useScopeApproval()?.approval ?? null;
   usePanelOpener('floor-plans', setOpen);
+  useTrack('plans', fp?.quoteId, open);
   if (!fp || !communities.length) return null;
   const canUpload = acc.inputs || acc.scope;
   const withPlan = communities.filter((c) => fp.plans.some((p) => p.communityId === c.id)).length;

@@ -16,6 +16,7 @@ import { BubbleIcon, CommentHoverCard } from '@/components/proposal/Comments';
 import { SHOW_TASK, useInputComments } from './InputComments';
 import { canAutoFocus } from '@/lib/client/focus';
 import { panelElId, usePanelOpener } from './panelNav';
+import { useTrack } from '@/lib/usage/track';
 
 /** Local today, yyyy-mm-dd. */
 export const localToday = () => {
@@ -116,6 +117,7 @@ export function TaskCheck({ done, disabled, onToggle, title }: { done: boolean; 
 export function TasksPanel({ quoteId }: { quoteId: number }) {
   const [open, setOpen] = useState(false);
   usePanelOpener('tasks', setOpen);
+  useTrack('tasks', quoteId, open);
   const [tab, setTab] = useState<'open' | 'done'>('open');
   const [tasks, setTasks] = useState<Task[] | null>(null);
   const [people, setPeople] = useState<Person[]>([]);
