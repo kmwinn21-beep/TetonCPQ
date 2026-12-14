@@ -8,6 +8,7 @@ import { useEffect, useLayoutEffect, useRef, useState, useTransition } from 'rea
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SegGroup } from '@/components/form/SegGroup';
+import { useInsightsNav } from './InsightsShell';
 import { PERIODS, type Finding, type InsightsFilters } from '@/lib/insights/pricing';
 import { formatMoney, formatMoneyShort, type MoneyFormat } from '@/lib/money';
 
@@ -34,6 +35,7 @@ export function Filters({ filters: f, markets, market, owners, otherCurrency, mo
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const nav = useInsightsNav();
   const [, start] = useTransition();
   const [period, setPeriod] = useState<string>(f.period);
   useEffect(() => setPeriod(f.period), [f.period]);
@@ -41,7 +43,9 @@ export function Filters({ filters: f, markets, market, owners, otherCurrency, mo
     const q = new URLSearchParams(params.toString());
     if (value) q.set(key, value);
     else q.delete(key);
-    start(() => router.push(`${pathname}?${q.toString()}`, { scroll: false }));
+    const href = `${pathname}?${q.toString()}`;
+    if (nav) nav(href);
+    else start(() => router.push(href, { scroll: false }));
   };
   return (
     <div className="mb-4">

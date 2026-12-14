@@ -8,6 +8,7 @@ import { useEffect, useMemo, useState, useTransition } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SegGroup } from '@/components/form/SegGroup';
+import { useInsightsNav } from '@/components/insights/InsightsShell';
 import { Collapse } from '@/components/form/fields';
 import { RANGES, RARELY_USED, SMALL_SAMPLE, STALLED_DAYS, daysLabel, ms, type CycleMeasure, type DealRef, type Insight, type Kpi, type Stat, type UsageReport } from '@/lib/usage/report';
 
@@ -22,6 +23,7 @@ export function UsageDashboard({ view, report: r, insights: all, markets, roles,
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
+  const nav = useInsightsNav();
   const [pending, start] = useTransition();
   const [avg, setAvg] = useState(false);
   const [list, setList] = useState<ListId | null>(null);
@@ -34,7 +36,9 @@ export function UsageDashboard({ view, report: r, insights: all, markets, roles,
     const q = new URLSearchParams(params.toString());
     if (value) q.set(key, value);
     else q.delete(key);
-    start(() => router.push(`${pathname}?${q.toString()}`, { scroll: false }));
+    const href = `${pathname}?${q.toString()}`;
+    if (nav) nav(href);
+    else start(() => router.push(href, { scroll: false }));
   };
   const show = (target: NonNullable<Insight['link']>['target']) => {
     if (target === 'cycle-deals' || target === 'stalled' || target === 'no-room') setList(target);

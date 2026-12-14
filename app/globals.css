@@ -2104,3 +2104,9 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   0%, 100% { box-shadow: 0 0 0 0 rgba(108, 79, 224, 0); }
   50% { box-shadow: 0 0 0 4px rgba(108, 79, 224, 0.3); }
 }
+
+/* Insights: the loading bar sweeping across while the next view loads. */
+@keyframes insights-load {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(300%); }
+}
