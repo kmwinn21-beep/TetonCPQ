@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { DecisionMatrix } from './DecisionMatrix';
 import type { MxScores, MxSetup, MxShare, MxState } from '@/lib/matrix/model';
+import { useTrack } from '@/lib/usage/track';
 
 async function send(url: string, body: unknown) {
   const res = await fetch(url, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
@@ -49,6 +50,7 @@ export function ProspectMatrix({ token }: { token: string }) {
 
 /** The deal room editor's Page tab: the prospect's matrix as Teton may see it (read only). */
 export function RepMatrix({ quoteId }: { quoteId: number }) {
+  useTrack('matrix', quoteId);
   const m = useMatrix(`/api/quotes/${quoteId}/resources/matrix`);
   if (m === undefined) return <p className="mt-4 text-[13px] text-teton-ui-gray">Loading…</p>;
   if (!m) return <p className="mt-4 text-[13px] text-teton-ui-gray">No decision matrix in this deal room.</p>;

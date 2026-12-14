@@ -12,7 +12,15 @@ export interface ShellUser {
   role: string;
   /** Can open Settings (admins, and anyone who can manage types). */
   settings?: boolean;
+  /** Can open the commission calculator (reps and admins by default). */
+  commission?: boolean;
+  /** Can open the Usage dashboard (admins, RevOps and the VP of Sales by default). */
+  usage?: boolean;
 }
+
+/** Only for people who can use the calculator. */
+export const COMMISSION_NAV = { href: '/commission', label: 'Commission', icon: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3.1 4.5 1.4 4.5 3.2-2 3.2-4.5 3.2-4.5-1.4-4.5-3.2' };
+export const USAGE_NAV = { href: '/insights', label: 'Insights', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' };
 
 export const NAV = [
   { href: '/deals', label: 'Deals', icon: 'M3 7h18M3 12h18M3 17h12' },
@@ -132,6 +140,8 @@ export function Sidebar({ user }: { user: ShellUser }) {
       <nav className="flex-1 p-3 space-y-1">
         {heading('Sales')}
         {NAV.map(item)}
+        {user.commission && item(COMMISSION_NAV)}
+        {user.usage && item(USAGE_NAV)}
         {heading('You')}
         {inboxItem('notifications', 'Notifications', BELL, inbox?.counts.notifications ?? 0)}
         {inboxItem('tasks', 'Open Tasks', TASKS_ICON, inbox?.counts.tasks ?? 0, (inbox?.counts.overdue ?? 0) > 0)}

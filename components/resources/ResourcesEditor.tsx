@@ -34,6 +34,7 @@ import { RepDocPreview } from './RepDocPreview';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
+import { useTrack } from '@/lib/usage/track';
 
 interface Data {
   settings: RoomSettings;
@@ -124,6 +125,7 @@ export function ResourcesEditor({
   focusId?: number;
 }) {
   // The shared link (made team-only on demand: Preview and Copy link work before anyone is invited), and who's on it.
+  useTrack('room', quoteId);
   const [linkUrl, setLinkUrl] = useState<string | null>(linkUrlIn);
   const [people, setPeople] = useState<number | null>(null);
   useEffect(() => {

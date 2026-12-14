@@ -16,7 +16,7 @@ export type Reach = 'all' | 'collab' | 'own' | 'off';
 export type Flag = 'on' | 'off';
 export type Value = Reach | Flag;
 
-export type GroupId = 'deals' | 'prospects' | 'library' | 'templates' | 'pricebook' | 'approvals' | 'agreements' | 'users';
+export type GroupId = 'deals' | 'prospects' | 'library' | 'templates' | 'pricebook' | 'approvals' | 'agreements' | 'commission' | 'reports' | 'users';
 export const GROUPS: Array<{ id: GroupId; title: string; soon?: string }> = [
   { id: 'deals', title: 'Deals' },
   { id: 'prospects', title: 'Prospects & deal room' },
@@ -25,6 +25,8 @@ export const GROUPS: Array<{ id: GroupId; title: string; soon?: string }> = [
   { id: 'pricebook', title: 'Price book' },
   { id: 'approvals', title: 'Approvals', soon: 'Arrives with the approval workflow' },
   { id: 'agreements', title: 'Agreements' },
+  { id: 'commission', title: 'Commission' },
+  { id: 'reports', title: 'Reports' },
   { id: 'users', title: 'Users & settings' },
 ];
 
@@ -110,6 +112,10 @@ export const CAPABILITIES: Capability[] = [
   { key: 'agreement.sign', group: 'agreements', label: 'Send for signature', sub: 'Send the final documents to the prospect to sign (SignuDoc)', kind: 'reach', defaults: { rep: 'own', deal_desk: 'all', vp_sales: 'off', ceo: 'off' }, shipped: true },
   { key: 'agreement.countersign', group: 'agreements', label: 'Countersign for Teton', sub: 'Can be picked as Teton’s signer', kind: 'flag', defaults: { rep: 'on', deal_desk: 'off', vp_sales: 'on', ceo: 'on' }, shipped: true },
   // Users & settings (Admin only, by design)
+  { key: 'commission.calculator', group: 'commission', label: 'Use the commission calculator', sub: 'Commission page: what a deal could earn, from their own deals or any numbers', kind: 'flag', defaults: { rep: 'on', deal_desk: 'off', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'commission.manage', group: 'commission', label: 'Set commission rates and reps’ numbers', sub: 'Settings → Commission: the plan’s rates, Logo Points by account size, each rep’s rate and year so far', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },
+  { key: 'usage.view', group: 'reports', label: 'View Insights', sub: 'Insights page: pricing, pilots, the sales cycle, where deals wait, and each person’s activity', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'on', ceo: 'off' }, shipped: true },
+
   { key: 'users.manage', group: 'users', label: 'Add users, change roles, deactivate', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'permissions.manage', group: 'users', label: 'Edit roles & permissions', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'types.manage', group: 'users', label: 'Manage types', sub: 'Settings → Types: the lists reps pick from (departments, care settings, roles…)', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },

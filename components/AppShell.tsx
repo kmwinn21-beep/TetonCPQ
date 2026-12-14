@@ -4,7 +4,9 @@
  * Layout frame, same shape as Parlay's AppShell: a full-height flex row with
  * the sidebar on desktop and a main column that scrolls on its own.
  */
+import { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
+import { trackPath } from '@/lib/usage/track';
 import { Sidebar, type ShellUser } from './Sidebar';
 import { MobileMenu } from './MobileMenu';
 import { InboxProvider } from './Inbox';
@@ -14,6 +16,11 @@ const BARE = ['/login', '/setup'];
 export function AppShell({ children, user }: { children: React.ReactNode; user: ShellUser | null }) {
   // Sign-in pages stand alone: no app chrome.
   const pathname = usePathname();
+  // Count the page for the Usage dashboard (not a prospect's view of a shared link).
+  const signedIn = !!user;
+  useEffect(() => {
+    if (signedIn && !pathname.startsWith('/p/') && !BARE.some((p) => pathname.startsWith(p))) trackPath(pathname);
+  }, [signedIn, pathname]);
   // A proposal link shared with a prospect stands alone too (even for a signed-in rep opening it).
   if (!user || BARE.some((p) => pathname.startsWith(p)) || pathname.startsWith('/p/') || pathname.endsWith('/margin-report')) return <>{children}</>;
   // The proposal is a client-facing document: on desktop it keeps the sidebar beside it (the document scrolls in its

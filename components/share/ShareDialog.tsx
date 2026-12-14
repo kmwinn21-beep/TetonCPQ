@@ -28,6 +28,7 @@ import { CalcCommsPicker, type CalcComm, type CalcCommsValue, type CalcProducts 
 import { DEAL_DETAILS_SAVED } from '@/components/quote/DealHeaderCards';
 import { STAKEHOLDER_EDIT } from '@/components/quote/Stakeholders';
 import { openPanel } from '@/components/quote/panelNav';
+import { useTrack } from '@/lib/usage/track';
 
 const DEFAULT_INTRO = 'Hey {first name} - here is your proposal from Teton!';
 /** Deal room only: the link's own opening line starts blank (the "Your deal room is ready" template's is used). */
@@ -267,6 +268,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  * the deal room can be shared, and the proposal can be added once a version is saved).
  */
 export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; pickFirst?: boolean }) {
+  useTrack('share', quoteId);
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
   const [canEdit, setCanEdit] = useState(true);

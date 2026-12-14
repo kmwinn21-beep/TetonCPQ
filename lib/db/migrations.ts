@@ -1859,4 +1859,47 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE signature_requests ADD COLUMN entity_json TEXT`,
     ],
   },
+  {
+    id: 75,
+    name: 'Commission calculator: plan rates and each rep’s numbers',
+    sql: [
+      // One row: the defaults RevOps sets (Settings → Commission). Null: not set yet.
+      `CREATE TABLE commission_plan (
+        id INTEGER PRIMARY KEY CHECK (id = 1),
+        arr_rate REAL,
+        point_value REAL,
+        tiers_json TEXT NOT NULL DEFAULT '[]',
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+      `INSERT INTO commission_plan (id) VALUES (1)`,
+      // Per rep: their own rate and point value (null: the plan's), and this year's totals so far.
+      `CREATE TABLE commission_reps (
+        user_id INTEGER PRIMARY KEY REFERENCES users(id),
+        arr_rate REAL,
+        point_value REAL,
+        ytd_arr REAL,
+        ytd_points REAL,
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_by INTEGER REFERENCES users(id)
+      )`,
+    ],
+  },
+  {
+    id: 76,
+    name: 'Usage dashboard: a log of what people open',
+    sql: [
+      // One row per use of a page or feature (the same person, feature and deal within 10 minutes counts once).
+      // area: a key from lib/usage/areas.ts. deal_id: the deal it was on, when it was on one.
+      `CREATE TABLE usage_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        user_id INTEGER NOT NULL REFERENCES users(id),
+        area TEXT NOT NULL,
+        deal_id INTEGER REFERENCES deals(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_usage_events_at ON usage_events(created_at)`,
+      `CREATE INDEX idx_usage_events_user ON usage_events(user_id, area, created_at)`,
+    ],
+  },
 ];

@@ -22,6 +22,7 @@ import { FinalPdfsBanner } from './FinalPdfs';
 import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
+import { useTrack } from '@/lib/usage/track';
 
 interface State {
   view: AgreementView;
@@ -43,6 +44,7 @@ const emailDay = (s: string) => new Date(`${s}T12:00:00Z`).toLocaleDateString('e
 const LEVEL_LABEL: Record<Level, string> = { none: 'No agreement access', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 
 export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: number; dealName: string; onClose: () => void }) {
+  useTrack('agreement', quoteId);
   const [st, setSt] = useState<State | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [roundId, setRoundId] = useState<number | null>(null);
