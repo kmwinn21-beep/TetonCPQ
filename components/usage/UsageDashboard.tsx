@@ -18,7 +18,7 @@ const NONE = '#C9C2B6';
 
 type ListId = 'cycle-deals' | 'stalled' | 'no-room';
 
-export function UsageDashboard({ report: r, insights, markets, roles, market, role }: { report: UsageReport; insights: Insight[]; markets: Array<{ code: string; name: string }>; roles: Array<{ key: string; name: string }>; market: string | null; role: string | null }) {
+export function UsageDashboard({ view, report: r, insights: all, markets, roles, market, role }: { view: 'cycle' | 'team'; report: UsageReport; insights: Insight[]; markets: Array<{ code: string; name: string }>; roles: Array<{ key: string; name: string }>; market: string | null; role: string | null }) {
   const router = useRouter();
   const pathname = usePathname();
   const params = useSearchParams();
@@ -40,14 +40,13 @@ export function UsageDashboard({ report: r, insights, markets, roles, market, ro
     if (target === 'cycle-deals' || target === 'stalled' || target === 'no-room') setList(target);
     setTimeout(() => document.getElementById(`u-${target}`)?.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' }), 80);
   };
+  // Feature findings belong with feature use (Team activity); the rest with the sales cycle.
+  const insights = all.filter((x) => (x.link?.target === 'features') === (view === 'team'));
+  const cycle = view === 'cycle';
   const toggle = (id: ListId) => setList((x) => (x === id ? null : id));
 
   return (
-    <div className={`max-w-[1320px] mx-auto pb-24 transition-opacity duration-200 ${pending ? 'opacity-60' : ''}`}>
-      <div className="mb-5">
-        <h1 className="text-2xl font-semibold">Usage</h1>
-        <p className="text-sm text-teton-ui-gray mt-1">What the team uses, how long deals take to sign, and where they wait.</p>
-      </div>
+    <div className={`transition-opacity duration-200 ${pending ? 'opacity-60' : ''}`}>
 
       <div className="mb-4 flex flex-wrap items-center justify-between gap-2.5">
         <Seg label="Period" value={r.range} onChange={(v) => go('range', v === '30d' ? null : v)} options={RANGES.map((x) => [x.key, x.label])} />
@@ -66,8 +65,19 @@ export function UsageDashboard({ report: r, insights, markets, roles, market, ro
       </div>
 
       {/* Headline numbers */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
-        <Tile title="Active people" value={<>{r.active.now} <span className="text-[15px] font-medium text-teton-ui-gray">of {r.activeOf}</span></>} k={r.active} period={period} note={r.logSince ? null : 'Counting from today'} />
+      {!cycle && (
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+          <Tile title="Active people" value={<>{r.active.now} <span className="text-[15px] font-medium text-teton-ui-gray">of {r.activeOf}</span></>} k={r.active} period={period} note={r.logSince ? null : 'Counting from today'} />
+          <div className={`${CARD} p-4 sm:p-5`}>
+            <p className={EYEBROW}>Share links opened</p>
+            <p className="mt-1.5 text-[28px] font-bold tabular-nums leading-tight">{r.links.opened} <span className="text-[15px] font-medium text-teton-ui-gray">of {r.links.emailed}</span></p>
+            <p className="text-[12px] font-semibold mt-0.5 text-teton-ui-gray">Emailed in {last}</p>
+          </div>
+        </div>
+      )}
+
+      {cycle && (<>
+      <div className="grid grid-cols-2 lg:grid-cols-3 gap-3 sm:gap-4">
         <Tile title="Proposals sent" value={r.proposals.now} k={r.proposals} period={period} />
         <Tile title="Deals signed" value={r.signed.now} k={r.signed} period={period} />
         <div className={`${CARD} p-4 sm:p-5`}>
@@ -157,10 +167,29 @@ export function UsageDashboard({ report: r, insights, markets, roles, market, ro
       </section>
 
       <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4">
-        {/* What gets used */}
-        <section id="u-features" className={`${CARD} p-4 sm:p-5 scroll-mt-4`} aria-label="What gets used">
-          <h2 className="text-[15px] font-semibold">What gets used <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">people · uses</span></h2>
-          <Features r={r} />
+        {/* Handoffs */}
+        <section id="u-handoffs" className={`${CARD} p-4 sm:p-5 scroll-mt-4`} aria-label="Handoffs">
+          <h2 className="text-[15px] font-semibold">Handoffs <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">time for the team to act</span></h2>
+          <table className="mt-2.5 w-full text-[13px]">
+            <thead>
+              <tr><Th>Step</Th><Th className="max-sm:hidden">Who</Th><Th right className="max-sm:hidden">Done</Th><Th right>{avg ? 'Average' : 'Median'}</Th><Th right>Waiting</Th></tr>
+            </thead>
+            <tbody>
+              {r.handoffs.map((h) => {
+                const d = avg ? h.avg : h.median;
+                return (
+                  <tr key={h.key} className="border-b border-[#F3F0EA] last:border-0">
+                    <Td>{h.label}<span className="sm:hidden block text-[11.5px] text-teton-ui-gray">{h.who}</span></Td>
+                    <Td className="max-sm:hidden text-teton-ui-gray">{h.who}</Td>
+                    <Td right className="max-sm:hidden tabular-nums">{h.done}</Td>
+                    <Td right>{d == null ? <span className="text-teton-ui-gray">—</span> : <Tag tone={d >= 3 ? 'red' : d >= 1 ? 'amber' : 'green'}>{daysLabel(d)}</Tag>}</Td>
+                    <Td right className="tabular-nums">{h.waiting}{h.over3 > 0 && <span className="block text-[11px] text-[#B4372C]">{h.over3} over 3 days</span>}</Td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+          <p className="mt-2.5 text-[12px] text-teton-ui-gray">Pricing approvals aren’t here yet: the app records when one is needed, but not when it’s decided.</p>
         </section>
 
         {/* Worth a look */}
@@ -188,38 +217,49 @@ export function UsageDashboard({ report: r, insights, markets, roles, market, ro
           )}
         </section>
       </div>
+      </>)}
 
+      {!cycle && (<>
       <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1.25fr)_minmax(0,1fr)] gap-4">
-        {/* Handoffs */}
-        <section id="u-handoffs" className={`${CARD} p-4 sm:p-5 scroll-mt-4`} aria-label="Handoffs">
-          <h2 className="text-[15px] font-semibold">Handoffs <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">time for the team to act</span></h2>
-          <table className="mt-2.5 w-full text-[13px]">
-            <thead>
-              <tr><Th>Step</Th><Th className="max-sm:hidden">Who</Th><Th right className="max-sm:hidden">Done</Th><Th right>{avg ? 'Average' : 'Median'}</Th><Th right>Waiting</Th></tr>
-            </thead>
-            <tbody>
-              {r.handoffs.map((h) => {
-                const d = avg ? h.avg : h.median;
-                return (
-                  <tr key={h.key} className="border-b border-[#F3F0EA] last:border-0">
-                    <Td>{h.label}<span className="sm:hidden block text-[11.5px] text-teton-ui-gray">{h.who}</span></Td>
-                    <Td className="max-sm:hidden text-teton-ui-gray">{h.who}</Td>
-                    <Td right className="max-sm:hidden tabular-nums">{h.done}</Td>
-                    <Td right>{d == null ? <span className="text-teton-ui-gray">—</span> : <Tag tone={d >= 3 ? 'red' : d >= 1 ? 'amber' : 'green'}>{daysLabel(d)}</Tag>}</Td>
-                    <Td right className="tabular-nums">{h.waiting}{h.over3 > 0 && <span className="block text-[11px] text-[#B4372C]">{h.over3} over 3 days</span>}</Td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-          <p className="mt-2.5 text-[12px] text-teton-ui-gray">Pricing approvals aren’t here yet: the app records when one is needed, but not when it’s decided.</p>
+        {/* What gets used */}
+        <section id="u-features" className={`${CARD} p-4 sm:p-5 scroll-mt-4`} aria-label="What gets used">
+          <h2 className="text-[15px] font-semibold">What gets used <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">people · uses</span></h2>
+          <Features r={r} />
         </section>
 
+        <div className="flex flex-col gap-4 min-w-0">
         {/* When people work */}
         <section className={`${CARD} p-4 sm:p-5`} aria-label="When people work">
           <h2 className="text-[15px] font-semibold">When people work <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">uses by hour, weekdays, your time</span></h2>
           <Heat heat={r.heat} />
         </section>
+          {insights.length > 0 && (<>
+        {/* Worth a look */}
+        <section className={`${CARD} p-4 sm:p-5`} aria-label="Worth a look">
+          <h2 className="text-[15px] font-semibold">Worth a look</h2>
+          {insights.length ? (
+            <ul className="mt-1.5">
+              {insights.map((x, i) => (
+                <li key={i} className="flex gap-2.5 py-2.5 border-t border-dashed border-[#EEE9E0] first:border-0 text-[13px] leading-[1.5]">
+                  <span className="mt-[7px] h-2 w-2 flex-none rounded-full" style={{ background: { amber: '#E0A030', red: '#B4372C', purple: ROOM, grey: '#8A919C' }[x.tone] }} aria-hidden="true" />
+                  <span>
+                    <b>{x.strong}</b>
+                    {x.text}{' '}
+                    {x.link && (
+                      <button type="button" onClick={() => show(x.link!.target)} className="font-semibold text-[#2F6FCB] hover:underline whitespace-nowrap">
+                        {x.link.label}
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-3 text-[13px] text-teton-ui-gray">Nothing stands out in this period.</p>
+          )}
+        </section>
+          </>)}
+        </div>
       </div>
 
       {/* People */}
@@ -227,6 +267,7 @@ export function UsageDashboard({ report: r, insights, markets, roles, market, ro
         <h2 className="text-[15px] font-semibold">People <span className="ml-1 text-[12.5px] font-normal text-teton-ui-gray">{last}</span></h2>
         <People r={r} />
       </section>
+      </>)}
 
       <p className="mt-4 text-[12px] leading-relaxed text-teton-ui-gray">
         The sales cycle, stages, handoffs and share links come from history the app already keeps. What gets used, when people work, deals worked and last active come from a log of what people open{r.logSince ? `, kept since ${shortDate(r.logSince)}` : ', which starts today'}.

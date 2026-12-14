@@ -114,7 +114,7 @@ export const CAPABILITIES: Capability[] = [
   // Users & settings (Admin only, by design)
   { key: 'commission.calculator', group: 'commission', label: 'Use the commission calculator', sub: 'Commission page: what a deal could earn, from their own deals or any numbers', kind: 'flag', defaults: { rep: 'on', deal_desk: 'off', vp_sales: 'off', ceo: 'off' }, shipped: true },
   { key: 'commission.manage', group: 'commission', label: 'Set commission rates and reps’ numbers', sub: 'Settings → Commission: the plan’s rates, Logo Points by account size, each rep’s rate and year so far', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'off', ceo: 'off' }, shipped: true },
-  { key: 'usage.view', group: 'reports', label: 'View the Usage dashboard', sub: 'Usage page: what gets used, the sales cycle, where deals wait, and each person’s activity', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'on', ceo: 'off' }, shipped: true },
+  { key: 'usage.view', group: 'reports', label: 'View Insights', sub: 'Insights page: pricing, pilots, the sales cycle, where deals wait, and each person’s activity', kind: 'flag', defaults: { rep: 'off', deal_desk: 'on', vp_sales: 'on', ceo: 'off' }, shipped: true },
 
   { key: 'users.manage', group: 'users', label: 'Add users, change roles, deactivate', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },
   { key: 'permissions.manage', group: 'users', label: 'Edit roles & permissions', sub: 'Admin only', kind: 'flag', defaults: every('off'), shipped: true, fixed: true },

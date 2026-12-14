@@ -20,7 +20,7 @@ export interface ShellUser {
 
 /** Only for people who can use the calculator. */
 export const COMMISSION_NAV = { href: '/commission', label: 'Commission', icon: 'M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3 2 2.6 4.5 3.1 4.5 1.4 4.5 3.2-2 3.2-4.5 3.2-4.5-1.4-4.5-3.2' };
-export const USAGE_NAV = { href: '/usage', label: 'Usage', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' };
+export const USAGE_NAV = { href: '/insights', label: 'Insights', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' };
 
 export const NAV = [
   { href: '/deals', label: 'Deals', icon: 'M3 7h18M3 12h18M3 17h12' },
