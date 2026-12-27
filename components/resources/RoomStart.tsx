@@ -299,8 +299,8 @@ export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDon
   return (
     <Modal label="Copy a deal room" wide onClose={close}>
       <ModalHead eyebrow="Copy a deal room" title="Start from another deal’s room" onClose={close} />
-      <div className="grid min-h-0 flex-1 overflow-y-auto md:overflow-hidden md:grid-cols-[300px_1fr_300px]">
-        <div className="border-b md:border-b-0 md:border-r border-[#EEEAE3] p-3.5 md:overflow-y-auto">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] overflow-y-auto overflow-x-hidden md:overflow-hidden md:grid-cols-[300px_1fr_300px]">
+        <div className="min-w-0 border-b md:border-b-0 md:border-r border-[#EEEAE3] p-3.5 md:overflow-y-auto">
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search deals" aria-label="Search deals" className="h-10 w-full rounded-[10px] border border-[#D5D9DE] px-3 text-[13px] outline-none focus:border-[#3F8CEA]" />
           <SegGroup className="relative mt-2.5 mb-1.5 inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Whose deals">
             {(['mine', 'all'] as const).map((k) => (
@@ -309,9 +309,9 @@ export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDon
               </button>
             ))}
           </SegGroup>
-          <div className="flex md:block gap-2 overflow-x-auto md:overflow-visible pb-1">
+          <div className="-mx-3.5 flex snap-x snap-mandatory scroll-px-3.5 gap-2 overflow-x-auto overscroll-x-contain px-3.5 pb-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:mx-0 md:block md:snap-none md:overflow-visible md:px-0">
             {list.map((s) => (
-              <button key={s.quoteId} type="button" onClick={() => setFrom(s.quoteId)} aria-pressed={from === s.quoteId} className={`flex min-w-[220px] md:min-w-0 w-full items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left ${from === s.quoteId ? 'bg-[#EAF2FD] shadow-[inset_3px_0_0_#3F8CEA]' : 'hover:bg-[#F6F3EE]'}`}>
+              <button key={s.quoteId} type="button" onClick={() => setFrom(s.quoteId)} aria-pressed={from === s.quoteId} className={`flex w-[78%] max-w-[300px] flex-none snap-start md:w-full md:max-w-none items-center gap-2.5 rounded-[10px] px-3 py-2.5 text-left border md:border-0 ${from === s.quoteId ? 'border-transparent bg-[#EAF2FD] shadow-[inset_3px_0_0_#3F8CEA]' : 'border-[#E8E4DC] bg-white md:bg-transparent hover:bg-[#F6F3EE]'}`}>
                 <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-lg bg-[#E8E4DC] text-[11px] font-bold text-[#5A616C]">{s.customer.split(/\s+/).map((w) => w[0]).join('').slice(0, 2).toUpperCase()}</span>
                 <span className="min-w-0 flex-1">
                   <b className="block truncate text-[13px]">{s.customer}</b>
@@ -324,7 +324,7 @@ export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDon
           </div>
           <p className="mt-2 hidden md:block px-1 text-[11.5px] leading-snug text-[#8A919C]">Only deals whose room has cards. “Opened” is how often their prospects opened it: a hint for which rooms worked.</p>
         </div>
-        <div className="bg-[#FAF8F4] p-4 md:overflow-y-auto">
+        <div className="min-w-0 bg-[#FAF8F4] p-4 md:overflow-y-auto">
           {!p ? (
             <p className="py-10 text-center text-[13px] text-[#6B7380]">{from == null ? 'Pick a deal.' : 'Loading its room…'}</p>
           ) : (
@@ -355,7 +355,7 @@ export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDon
             </>
           )}
         </div>
-        <div className="border-t md:border-t-0 md:border-l border-[#EEEAE3] p-4 md:overflow-y-auto">
+        <div className="min-w-0 border-t md:border-t-0 md:border-l border-[#EEEAE3] p-4 md:overflow-y-auto">
           <p className="text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Bring along</p>
           <Box on={o.sections} onChange={(v) => setO({ ...o, sections: v })} label="Sections and their order" sub={p ? plural(p.settings.sections.length, 'section') : undefined} />
           <Box on={o.team} onChange={(v) => setO({ ...o, team: v })} label="Your Team page" sub="Heading, note and people. You stay the main contact." />
