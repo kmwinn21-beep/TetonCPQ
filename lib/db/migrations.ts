@@ -1952,4 +1952,33 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 79,
+    name: 'Deal rooms: plan check-offs and who saw each section',
+    sql: [
+      // A mutual action plan's steps checked off (by either side: a prospect on the link, or someone at Teton). Kept
+      // apart from the section's content so the rep editing the plan never undoes a prospect's check.
+      `CREATE TABLE room_plan_checks (
+        section_id INTEGER NOT NULL REFERENCES room_sections(id),
+        step_id TEXT NOT NULL,
+        deal_id INTEGER NOT NULL,
+        done_by TEXT NOT NULL,
+        done_email TEXT,
+        user_id INTEGER REFERENCES users(id),
+        done_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (section_id, step_id)
+      )`,
+      `CREATE INDEX idx_room_plan_checks_deal ON room_plan_checks(deal_id)`,
+      // A prospect who had a website section in view (first and last time), for the editor's "Seen by".
+      `CREATE TABLE room_section_views (
+        section_id INTEGER NOT NULL REFERENCES room_sections(id),
+        deal_id INTEGER NOT NULL,
+        email TEXT NOT NULL,
+        first_at TEXT NOT NULL DEFAULT (datetime('now')),
+        last_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (section_id, email)
+      )`,
+      `CREATE INDEX idx_room_section_views_deal ON room_section_views(deal_id)`,
+    ],
+  },
 ];

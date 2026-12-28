@@ -8,7 +8,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Modal, useLibrary } from '@/components/library/LibraryParts';
-import { SECTION_TYPES, sectionTypeName, type OtherRoom, type RoomSection, type SavedSection, type SectionType } from '@/lib/resources/site';
+import { LIVE_TYPES, SECTION_TYPES, sectionTypeName, type OtherRoom, type RoomSection, type SavedSection, type SectionType } from '@/lib/resources/site';
 
 async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -24,6 +24,12 @@ export const SECTION_ICON: Record<SectionType, [string, string]> = {
   welcome: ['👋', '#FDF0EE'],
   team: ['👥', '#EEF8F1'],
   cta: ['→', '#FFF4D6'],
+  plan: ['☑', '#EEF8F1'],
+  proposal: ['$', '#E5EEFC'],
+  agreement: ['✍', '#F0EBFB'],
+  people: ['◎', '#FDF0EE'],
+  qa: ['?', '#FFF4D6'],
+  booking: ['📅', '#E5EEFC'],
 };
 
 type Tab = 'new' | 'library' | 'saved' | 'rooms';
@@ -74,20 +80,31 @@ export function AddSection({ quoteId, post, onNew, toLibrary }: { quoteId: numbe
         {tab === 'new' && (
           <>
             <p className="mb-3 text-[13px] text-[#5A6270]">Sections stack down the page. You can move, hide or delete any of them later.</p>
-            <div className="grid gap-2">
-              {SECTION_TYPES.map((t) => (
-                <button key={t.type} type="button" onClick={() => onNew(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors">
-                  <span className="w-10 h-10 rounded-[11px] grid place-items-center text-[16px] flex-none" style={{ background: SECTION_ICON[t.type][1] }} aria-hidden="true">
-                    {SECTION_ICON[t.type][0]}
-                  </span>
-                  <span className="min-w-0">
-                    <b className="block text-[14px]">{t.name}</b>
-                    <span className="block text-[12.5px] leading-snug text-[#5A6270]">{t.hint}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-            <p className="mt-4 text-[12px] leading-snug text-[#8A919C]">More on the way: the mutual action plan, your proposal’s summary, the agreement and questions.</p>
+            {([
+              ['Content', SECTION_TYPES.filter((t) => !LIVE_TYPES.has(t.type) && t.type !== 'plan')],
+              ['From this deal', SECTION_TYPES.filter((t) => LIVE_TYPES.has(t.type) || t.type === 'plan')],
+            ] as const).map(([head, list], gi) => (
+              <div key={head} className={gi ? 'mt-5' : ''}>
+                <h3 className="mb-2 flex items-center gap-2 text-[11px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">
+                  {head}
+                  {gi === 1 && <span className="rounded-full bg-[#E6F4EC] px-2 py-0.5 text-[10.5px] normal-case tracking-normal font-bold text-[#2F7A52]">Live</span>}
+                </h3>
+                {gi === 1 && <p className="mb-2.5 text-[12.5px] leading-snug text-[#5A6270]">These fill in from the deal: they stay current as the quote, the agreement and the people change.</p>}
+                <div className="grid gap-2">
+                  {list.map((t) => (
+                    <button key={t.type} type="button" onClick={() => onNew(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors">
+                      <span className="w-10 h-10 rounded-[11px] grid place-items-center text-[16px] font-bold flex-none" style={{ background: SECTION_ICON[t.type][1] }} aria-hidden="true">
+                        {SECTION_ICON[t.type][0]}
+                      </span>
+                      <span className="min-w-0">
+                        <b className="block text-[14px]">{t.name}</b>
+                        <span className="block text-[12.5px] leading-snug text-[#5A6270]">{t.hint}</span>
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
           </>
         )}
         {tab === 'library' && <LibraryTab m={m} busy={busy} add={(id) => void run(`l${id}`, { libraryItemId: id })} />}

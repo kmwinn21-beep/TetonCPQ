@@ -1,0 +1,163 @@
+/**
+ * What a website room's deal-aware sections show, from the deal itself: the shared proposal's totals and products,
+ * where the agreement stands, the customer's people, the plan's check-offs, and (for the rep) who saw each section.
+ * Only what a section on the room needs is read, and the proposal only for people who may see it.
+ */
+import type { Client } from '@libsql/client';
+import { getVersion, getVersionLines, loadPriceBook } from './quotes';
+import { dealMoney } from './markets';
+import { agreementPeople, agreementSummary, prospectAccess } from './agreementDocs';
+import { headerFigures } from '@/lib/quote/headerFigures';
+import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
+import { toModelInputs } from '@/lib/quote/toModelInputs';
+import { displayName } from '@/lib/proposal/names';
+import { formatMoney, moneyOf, type MoneyFormat } from '@/lib/money';
+import type { PriceBook } from '@/lib/pricing/catalog';
+import type { QuoteDraft } from '@/lib/quote/draft';
+import type { ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
+
+const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
+const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** The proposal at a glance: headline tiles and its products (after the pilot), in the deal's money. */
+export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLine[], money: MoneyFormat, versionNo: number): ProposalFacts {
+  const f = headerFigures(draft, book);
+  const $ = (n: number) => formatMoney(money, n);
+  const tiles: ProposalFacts['tiles'] = [];
+  if (f.type === 'opex') {
+    tiles.push({ label: 'Total contract value', value: $(f.total), sub: f.pilot ? `Pilot and ${plural(f.termMonths, 'month')}` : `Over ${plural(f.termMonths, 'month')}`, main: true });
+    if (f.recurringMonthly > 0) tiles.push({ label: 'Annual recurring', value: $(f.recurringMonthly * 12), sub: 'Once every community is live' });
+  } else {
+    tiles.push({ label: 'Total', value: $(f.total), sub: 'Equipment and services', main: true });
+    if (f.recurringMonthly > 0) tiles.push({ label: 'Monthly service', value: $(f.recurringMonthly), sub: 'Once every community is live' });
+  }
+  if (f.pilot) tiles.push({ label: 'Pilot', value: f.pilot.total > 0 ? $(f.pilot.total) : 'No charge', sub: plural(f.pilot.months, 'month') });
+  else if (f.oneTime > 0) tiles.push({ label: 'One-time', value: $(f.oneTime), sub: 'Installation and equipment' });
+
+  return { tiles, lines: productRows(draft, book, lines, money), versionNo };
+}
+
+/** The proposal's products after the pilot: each community's latest rate of each recurring product, and one-time charges, by product. */
+export function productRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, lines: PriceLine[], money: MoneyFormat): ProposalFacts['lines'] {
+  const $ = (n: number) => formatMoney(money, n);
+  const kept = lines.filter((l) => !l.pilot && l.phase !== 'pilot' && !l.concessionCode && l.unitNet >= 0 && l.qty > 0);
+  const latest = new Map<string, PriceLine>();
+  for (const l of kept.filter((x) => x.billing === 'monthly')) {
+    const k = `${l.communityPosition}|${l.sku}`;
+    const cur = latest.get(k);
+    if (!cur || l.startMonth > cur.startMonth) latest.set(k, l);
+  }
+  const by = new Map<string, { name: string; qty: number; monthly: number; oneTime: number }>();
+  const row = (l: PriceLine) => {
+    const name = displayName(draft, l.sku, book[l.sku]?.displayName || book[l.sku]?.name || l.description);
+    const r = by.get(l.sku) ?? { name, qty: 0, monthly: 0, oneTime: 0 };
+    by.set(l.sku, r);
+    return r;
+  };
+  for (const l of latest.values()) {
+    const r = row(l);
+    r.qty += l.qty;
+    r.monthly += l.qty * l.unitNet;
+  }
+  for (const l of kept.filter((x) => x.billing === 'one_time')) {
+    const r = row(l);
+    if (!r.monthly) r.qty += l.qty;
+    r.oneTime += l.qty * l.unitNet;
+  }
+  return [...by.values()].map((r) => ({ name: r.name, qty: r.qty, monthly: r.monthly ? $(r.monthly) : null, oneTime: r.oneTime ? $(r.oneTime) : null }));
+}
+
+/** A version's proposal facts (null: no figures saved). */
+export async function versionProposal(db: Client, dealId: number, versionId: number): Promise<ProposalFacts | null> {
+  const v = await getVersion(db, versionId);
+  if (!v || !v.outputs) return null;
+  const money = await dealMoney(db, dealId);
+  const book = (await loadPriceBook(db, money.code)).book;
+  let lines = await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
+  if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), book, undefined, moneyOf(money));
+  return proposalFacts(v.inputs, book, lines, money, v.versionNo);
+}
+
+export interface FactsFor {
+  dealId: number;
+  /** The version whose proposal is shown (the link's), or null. */
+  versionId: number | null;
+  /** The proposal may be shown (the viewer may see it, and the link isn't room-only). */
+  proposal: boolean;
+  /** Teton's people, left out of the customer's. */
+  teamEmails: ReadonlySet<string>;
+  /** The rep's view: who saw each section. */
+  seen?: boolean;
+}
+
+/** The facts the room's sections need. */
+export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor): Promise<RoomFacts> {
+  const has = (t: RoomSection['type']) => sections.some((s) => s.type === t);
+  const out: RoomFacts = { proposal: null, agreement: null, people: [], checks: {} };
+  if (has('proposal') && o.proposal && o.versionId) out.proposal = await versionProposal(db, o.dealId, o.versionId).catch(() => null);
+  if (has('agreement')) out.agreement = await agreementSummary(db, o.dealId);
+  if (has('people'))
+    out.people = (await agreementPeople(db, o.dealId))
+      .filter((p) => p.name && !o.teamEmails.has(p.email))
+      .map((p) => ({ name: p.name!, title: p.title, organization: p.organization, signs: p.signatory }));
+  const plans = sections.filter((s) => s.type === 'plan').map((s) => s.id);
+  if (plans.length) {
+    const r = await db.execute({ sql: `SELECT section_id, step_id, done_by, done_at FROM room_plan_checks WHERE deal_id = ? AND section_id IN (${plans.map(() => '?').join(',')})`, args: [o.dealId, ...plans] });
+    for (const x of r.rows) out.checks[`${x.section_id}:${x.step_id}`] = { by: String(x.done_by), at: String(x.done_at) };
+  }
+  if (o.seen) out.seen = await sectionSeen(db, o.dealId);
+  return out;
+}
+
+/** Whether a prospect on a link may see its proposal's figures. */
+export async function linkShowsProposal(db: Client, l: { dealId: number; content: string }, who: { email: string; team: boolean }): Promise<boolean> {
+  if (l.content === 'room') return false;
+  return who.team || (await prospectAccess(db, l.dealId, who.email)).showProposal;
+}
+
+/** Who has seen each section: their names (else emails), most recent first. */
+export async function sectionSeen(db: Client, dealId: number): Promise<Record<number, string[]>> {
+  const r = await db.execute({
+    sql: `SELECT v.section_id, v.email, (SELECT e.name FROM share_link_emails e JOIN share_links l ON l.id = e.link_id WHERE l.deal_id = v.deal_id AND lower(e.email) = v.email AND e.name IS NOT NULL LIMIT 1) AS name
+          FROM room_section_views v WHERE v.deal_id = ? ORDER BY v.last_at DESC`,
+    args: [dealId],
+  });
+  const out: Record<number, string[]> = {};
+  for (const x of r.rows) (out[Number(x.section_id)] ??= []).push(x.name ? String(x.name) : String(x.email));
+  return out;
+}
+
+/** A prospect had these sections in view. */
+export async function markSectionsSeen(db: Client, dealId: number, email: string, ids: unknown): Promise<void> {
+  const want = [...new Set((Array.isArray(ids) ? ids : []).map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, 60);
+  if (!want.length) return;
+  const ok = await db.execute({ sql: `SELECT id FROM room_sections WHERE deal_id = ? AND deleted_at IS NULL AND id IN (${want.map(() => '?').join(',')})`, args: [dealId, ...want] });
+  const who = email.trim().toLowerCase();
+  if (!ok.rows.length) return;
+  await db.batch(
+    ok.rows.map((x) => ({
+      sql: `INSERT INTO room_section_views (section_id, deal_id, email) VALUES (?, ?, ?) ON CONFLICT (section_id, email) DO UPDATE SET last_at = datetime('now')`,
+      args: [Number(x.id), dealId, who],
+    })),
+    'write',
+  );
+}
+
+/** Checks a plan step off (or back on). by: the name shown beside it. */
+export async function setPlanCheck(db: Client, dealId: number, sectionId: number, stepId: unknown, done: boolean, by: { name: string; email?: string | null; userId?: number | null }): Promise<RoomFacts['checks']> {
+  const s = await db.execute({ sql: "SELECT body FROM room_sections WHERE id = ? AND deal_id = ? AND type = 'plan' AND deleted_at IS NULL", args: [sectionId, dealId] });
+  if (!s.rows.length) throw httpError('Plan not found', 404);
+  const step = String(stepId ?? '');
+  const phases = (JSON.parse(String(s.rows[0].body || '{}')) as { phases?: Array<{ steps?: Array<{ id?: string }> }> }).phases ?? [];
+  if (!phases.some((p) => (p.steps ?? []).some((x) => x.id === step))) throw httpError('Step not found', 404);
+  if (done)
+    await db.execute({
+      sql: `INSERT INTO room_plan_checks (section_id, step_id, deal_id, done_by, done_email, user_id) VALUES (?, ?, ?, ?, ?, ?)
+            ON CONFLICT (section_id, step_id) DO NOTHING`,
+      args: [sectionId, step, dealId, by.name.slice(0, 80), by.email?.toLowerCase() ?? null, by.userId ?? null],
+    });
+  else await db.execute({ sql: 'DELETE FROM room_plan_checks WHERE section_id = ? AND step_id = ?', args: [sectionId, step] });
+  const r = await db.execute({ sql: 'SELECT step_id, done_by, done_at FROM room_plan_checks WHERE section_id = ?', args: [sectionId] });
+  return Object.fromEntries(r.rows.map((x) => [`${sectionId}:${x.step_id}`, { by: String(x.done_by), at: String(x.done_at) }]));
+}
+

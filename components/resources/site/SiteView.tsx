@@ -13,6 +13,8 @@ import { sectionTypeName, type RoomPage, type RoomSection, type SiteHeader } fro
 import { PersonPhoto } from '../Person';
 import { cardLook } from '../CardIcon';
 import { ResourceView, fileKind, metaOf, type ViewCtx } from '../Viewers';
+import { LiveBody, type SiteLive } from './LiveSections';
+import { EMPTY_FACTS } from '@/lib/resources/site';
 
 export interface SiteEdit {
   setSite: (p: Partial<SiteHeader>) => void;
@@ -50,7 +52,7 @@ const badge = (customer: string) => {
 };
 const paras = (t: string) => t.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
-export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: the cards' "seen" line. */ seen?: ((s: RoomSection) => string | null) | null }) {
+export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void }) {
   const { site, pages } = data;
   const cur = pages.find((p) => p.id === page) ?? pages[0];
   const secs = data.sections.filter((s) => s.pageId === cur?.id && (edit || !s.hidden));
@@ -66,6 +68,28 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
     els.forEach((e) => io.observe(e));
     return () => io.disconnect();
   }, [secs.map((s) => s.id).join(',')]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A section counts as seen once a good part of it has been on screen for a moment.
+  useEffect(() => {
+    if (!onSeen || typeof IntersectionObserver === 'undefined') return;
+    const timers = new Map<number, ReturnType<typeof setTimeout>>();
+    const io = new IntersectionObserver(
+      (es) =>
+        es.forEach((e) => {
+          const id = Number(e.target.id.replace('site-sec-', ''));
+          if (e.isIntersecting && !timers.has(id)) timers.set(id, setTimeout(() => onSeen(id), 1500));
+          else if (!e.isIntersecting) {
+            clearTimeout(timers.get(id));
+            timers.delete(id);
+          }
+        }),
+      { threshold: [0.35] },
+    );
+    secs.forEach((s) => {
+      const el = document.getElementById(`site-sec-${s.id}`);
+      if (el) io.observe(el);
+    });
+    return () => (io.disconnect(), timers.forEach((t) => clearTimeout(t)));
+  }, [secs.map((s) => s.id).join(','), !!onSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const go = (id: number) => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
   const st = site.status;
@@ -179,7 +203,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C]">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                 </div>
-                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} />
+                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, onProposal }} />
               </section>
               {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, s.id)} />}
             </div>
@@ -314,7 +338,7 @@ function Person({ p, big = false, main = false }: { p: RoomPerson; big?: boolean
 const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-black transition-colors';
 const btnSec = 'min-h-[42px] px-4 rounded-[11px] border border-[#D5D9DE] bg-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-[#F7F5F1] transition-colors';
 
-function SectionBody({ s, data, ctx, onOpen, onProposal, edit }: { s: RoomSection; data: SiteData; ctx: ViewCtx; onOpen: (id: number) => void; onProposal?: () => void; edit: SiteEdit | null }) {
+function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live }: { s: RoomSection; data: SiteData; ctx: ViewCtx; onOpen: (id: number) => void; onProposal?: () => void; edit: SiteEdit | null; live: SiteLive }) {
   const c = data.contact;
   const first = c?.name.split(/\s+/)[0];
   switch (s.type) {
@@ -460,6 +484,8 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit }: { s: RoomSectio
         </div>
       );
     }
+    default:
+      return <LiveBody s={s} live={live} edit={edit} />;
   }
 }
 

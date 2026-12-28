@@ -16,8 +16,9 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { DEFAULT_PAGES, DEFAULT_SITE, fillCustomer, isStyle, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
 import { listSections, seedSite } from './roomSite';
+import { linkShowsProposal, roomFacts } from './roomFacts';
 import { EMBED_CODE_MAX, embedFromInput, embedInput, isDeckEmbed, isEmbedCode, webEmbed } from '@/lib/resources/embed';
 import {
   DEFAULT_HEADING,
@@ -466,13 +467,15 @@ export interface ProspectRoom {
   pages: RoomPage[];
   site: SiteHeader;
   roomSections: RoomSection[];
+  /** What the deal-aware sections show. */
+  facts: RoomFacts;
 }
 /**
  * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
  * link's version that this person may see); without it, none do. The ROI calculator shows only with `opts.calc` (the
  * person may see the link's proposal figures, and they have a return to work with).
  */
-export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null, opts: { calc?: boolean } = {}): Promise<ProspectRoom | null> {
+export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null, opts: { calc?: boolean; /** Who's looking (for the proposal summary). */ who?: { email: string; team: boolean } } = {}): Promise<ProspectRoom | null> {
   const room = await getRoom(db, l.dealId, l.ownerId);
   if (!room.enabled) return null;
   const profiles = await listProfiles(db, [...new Set([room.contactUserId, ...room.team.map((t) => t.userId)].filter((n): n is number => n != null))]);
@@ -490,24 +493,43 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
     sections: room.sections.filter((s) => resources.some((x) => x.sectionId === s.id)),
     resources,
     novelty: room.novelty,
-    ...(await siteForLink(db, l, room, resources)),
+    ...(await siteForLink(db, l, room, resources, { booking: room.showBooking && !!contact?.schedulingUrl, who: opts.who ?? null })),
   };
 }
 
 /** A website room as the prospect sees it: no hidden sections, no cards they can't open, no empty pages. */
-async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[]): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections'>> {
-  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [] };
+async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[], o: { booking: boolean; who: { email: string; team: boolean } | null }): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections' | 'facts'>> {
+  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS };
   const shown = new Set(resources.map((x) => x.id));
-  const roomSections = (await listSections(db, l.dealId))
-    .filter((s) => !s.hidden)
+  const all = (await listSections(db, l.dealId)).filter((s) => !s.hidden);
+  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
+  const roomSections = all
     .map((s) => (s.type === 'cards' ? { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } : s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId) ? { ...s, body: { resourceId: null } } : s))
-    .filter((s) => (s.type === 'cards' ? s.body.resourceIds.length > 0 : s.type === 'embed' ? s.body.resourceId != null : true))
-    .map((s) => ({ ...s, title: fillCustomer(s.title, l.dealName), ...(s.type === 'welcome' ? { body: { message: fillCustomer(s.body.message, l.dealName) } } : {}) }) as RoomSection);
+    // Sections with nothing for this person: no cards, no proposal they may see, no agreement yet, no one to show…
+    .filter((s) => {
+      switch (s.type) {
+        case 'cards':
+          return s.body.resourceIds.length > 0;
+        case 'embed':
+          return s.body.resourceId != null;
+        case 'proposal':
+          return !!facts.proposal;
+        case 'agreement':
+          return !!facts.agreement;
+        case 'people':
+          return facts.people.length > 0;
+        case 'qa':
+          return l.allowComments;
+        case 'booking':
+          return o.booking;
+        default:
+          return true;
+      }
+    })
+    .map((s) => ({ ...fillBody(s as RoomSection, l.dealName), title: fillCustomer(s.title, l.dealName) }) as RoomSection);
   const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
-  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)) };
+  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)), facts };
 }
-
-// ---------------------------------------------------------------- engagement
 
 export type EventKind = 'open' | 'time' | 'video' | 'download' | 'click' | 'page';
 export interface EventInput {

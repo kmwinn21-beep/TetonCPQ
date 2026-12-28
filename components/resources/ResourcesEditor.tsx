@@ -36,7 +36,7 @@ import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComm
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 import { EmbedForm } from './EmbedForm';
 import { SiteEditor } from './site/SiteEditor';
-import { sectionCards, type RoomSection, type RoomStyle } from '@/lib/resources/site';
+import { EMPTY_FACTS, sectionCards, type RoomFacts, type RoomSection, type RoomStyle } from '@/lib/resources/site';
 import { useTrack } from '@/lib/usage/track';
 
 interface Data {
@@ -59,6 +59,8 @@ interface Data {
   builtFrom: BuiltFrom | null;
   /** Website rooms: the sections on its pages. */
   roomSections: RoomSection[];
+  /** What the deal-aware sections show. */
+  facts?: RoomFacts;
 }
 export type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
 export { docState } from '@/lib/resources/roomDocs';
@@ -492,6 +494,9 @@ export function ResourcesEditor({
               setError={setError}
               reload={reload}
               notify={setNotice}
+              facts={d.facts ?? EMPTY_FACTS}
+              setFacts={(facts) => setD((x) => (x ? { ...x, facts } : x))}
+              hasLink={d.hasLink}
             />
           </main>
         </>

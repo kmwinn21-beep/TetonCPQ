@@ -26,7 +26,21 @@ export interface SiteHeader {
   status: SiteStatus;
 }
 
-export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta';
+export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking';
+/** A mutual action plan's step: done or not is kept apart (room_plan_checks), so either side can check it off. */
+export interface PlanStep {
+  id: string;
+  text: string;
+  /** Who does it, in words (a name or a team). */
+  owner: string;
+  /** When, in words ("Jan 16", "Week 2"). */
+  due: string;
+}
+export interface PlanPhase {
+  id: string;
+  name: string;
+  steps: PlanStep[];
+}
 export interface SectionBodies {
   /** A note from the room's main contact, beside their photo. */
   welcome: { message: string };
@@ -38,7 +52,21 @@ export interface SectionBodies {
   team: Record<string, never>;
   /** One next step with a button. */
   cta: { text: string; label: string; action: 'book' | 'proposal' | 'link'; url: string | null };
+  /** Mutual action plan: phases of steps either side checks off. */
+  plan: { phases: PlanPhase[] };
+  /** The shared proposal's totals (and, with lines, what's in it), live from the deal. */
+  proposal: { lines: boolean };
+  /** Where the agreement stands, live from the deal. */
+  agreement: { text: string };
+  /** The people on the deal: the customer's (from the agreement's people) and Teton's. */
+  people: Record<string, never>;
+  /** The prospect asks; the room's owner is told and answers from the deal's comments. */
+  qa: { text: string };
+  /** The main contact's booking page, in place. */
+  booking: { text: string };
 }
+/** Sections whose content comes from the deal. */
+export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'agreement', 'people', 'qa', 'booking']);
 export type RoomSection = {
   [T in SectionType]: { id: number; pageId: string; position: number; type: T; title: string; hidden: boolean; body: SectionBodies[T]; updatedAt: string };
 }[SectionType];
@@ -51,6 +79,12 @@ export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: strin
   { type: 'welcome', name: 'Welcome', hint: 'A personal note from the room’s main contact', title: 'Welcome, {customer}' },
   { type: 'team', name: 'Team', hint: 'The people working on this deal, and how to reach them', title: 'Your Teton team' },
   { type: 'cta', name: 'Call to action', hint: 'One clear next step with a button', title: 'Ready for next steps?' },
+  { type: 'plan', name: 'Mutual action plan', hint: 'Phases, steps, owners and dates both sides can check off', title: 'Our plan together' },
+  { type: 'proposal', name: 'Proposal summary', hint: 'Live totals and products from the shared proposal', title: 'Your proposal at a glance' },
+  { type: 'agreement', name: 'Agreement status', hint: 'Where each agreement document stands, live', title: 'Agreement' },
+  { type: 'people', name: 'Stakeholders', hint: 'Who’s involved on both sides, with titles', title: 'Who’s involved' },
+  { type: 'qa', name: 'Questions', hint: 'The prospect asks here; you’re told and answer from Teton', title: 'Questions and answers' },
+  { type: 'booking', name: 'Book a meeting', hint: 'Your booking page, right in the room', title: 'Book time with us' },
 ];
 export const sectionTypeName = (t: SectionType) => SECTION_TYPES.find((x) => x.type === t)?.name ?? t;
 
@@ -114,6 +148,16 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
         return { resourceIds: ids(o.resourceIds), layout: o.layout === 'list' ? 'list' : 'grid' };
       case 'team':
         return {};
+      case 'plan':
+        return { phases: phasesOf(o.phases) };
+      case 'proposal':
+        return { lines: o.lines !== false };
+      case 'agreement':
+      case 'qa':
+      case 'booking':
+        return { text: str(o.text, 1200) };
+      case 'people':
+        return {};
       case 'cta': {
         const action = o.action === 'proposal' || o.action === 'link' ? o.action : 'book';
         return { text: str(o.text, 600), label: line(o.label, 40) || 'Book a meeting', action, url: action === 'link' ? safeUrl(o.url) : null };
@@ -124,10 +168,96 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
   return out as SectionBodies[T];
 }
 
+const sid = (v: unknown) => line(v, 24).replace(/[^\w-]/g, '');
+let seq = 0;
+/** A fresh id for a phase or step. */
+export const planId = (p: string) => `${p}${Date.now().toString(36)}${(seq++ % 1296).toString(36)}`;
+
+function phasesOf(v: unknown): PlanPhase[] {
+  const out: PlanPhase[] = [];
+  const seen = new Set<string>();
+  const fresh = (raw: unknown, p: string) => {
+    let id = sid(raw);
+    if (!id || seen.has(id)) id = `${p}${out.length}x${seen.size}`;
+    seen.add(id);
+    return id;
+  };
+  for (const ph of (Array.isArray(v) ? v : []).slice(0, 12)) {
+    const o = (ph ?? {}) as Record<string, unknown>;
+    const steps: PlanStep[] = [];
+    for (const st of (Array.isArray(o.steps) ? o.steps : []).slice(0, 40)) {
+      const x = (st ?? {}) as Record<string, unknown>;
+      steps.push({ id: fresh(x.id, 's'), text: line(x.text, 200), owner: line(x.owner, 60), due: line(x.due, 40) });
+    }
+    out.push({ id: fresh(o.id, 'p'), name: line(o.name, 60), steps });
+  }
+  return out;
+}
+
+const STARTER_PLAN = (): PlanPhase[] => [
+  { id: 'p1', name: 'Evaluate', steps: [{ id: 's1', text: 'Intro call and demo', owner: 'Teton', due: '' }, { id: 's2', text: 'Internal review', owner: '{customer}', due: '' }] },
+  { id: 'p2', name: 'Pilot', steps: [{ id: 's3', text: 'Pick the pilot communities', owner: '{customer}', due: '' }, { id: 's4', text: 'Site survey and Wi-Fi check', owner: 'Teton', due: '' }, { id: 's5', text: 'Pilot agreement signed', owner: '{customer}', due: '' }] },
+  { id: 'p3', name: 'Decide', steps: [{ id: 's6', text: 'Pilot results review', owner: 'Teton', due: '' }, { id: 's7', text: 'Decision', owner: '{customer}', due: '' }] },
+];
+
 /** A new section's content. */
 export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
-  return normalizeBody(type, type === 'welcome' ? { message: 'Hi {customer} team,\n\nThis room keeps everything we’ve shared in one place, and it stays up to date as things change. Reach out any time.' } : type === 'cta' ? { text: 'Pick a time that works and we’ll walk through the next steps together.' } : {});
+  const start: Partial<Record<SectionType, unknown>> = {
+    welcome: { message: 'Hi {customer} team,\n\nThis room keeps everything we’ve shared in one place, and it stays up to date as things change. Reach out any time.' },
+    cta: { text: 'Pick a time that works and we’ll walk through the next steps together.' },
+    plan: { phases: STARTER_PLAN() },
+    agreement: { text: 'Each document’s status updates here as it moves between us.' },
+    qa: { text: 'Ask anything about the proposal, the product or the rollout. We’ll answer right here.' },
+    booking: { text: 'Pick a time that works for you.' },
+  };
+  return normalizeBody(type, start[type] ?? {});
 }
+
+/** The {customer} placeholders in a section's text, filled. */
+export function fillBody(s: RoomSection, customer: string): RoomSection {
+  switch (s.type) {
+    case 'welcome':
+      return { ...s, body: { message: fillCustomer(s.body.message, customer) } };
+    case 'text':
+      return { ...s, body: { body: fillCustomer(s.body.body, customer) } };
+    case 'cta':
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer) } };
+    case 'agreement':
+    case 'qa':
+    case 'booking':
+      return { ...s, body: { text: fillCustomer(s.body.text, customer) } } as RoomSection;
+    case 'plan':
+      return { ...s, body: { phases: s.body.phases.map((p) => ({ ...p, name: fillCustomer(p.name, customer), steps: p.steps.map((x) => ({ ...x, text: fillCustomer(x.text, customer), owner: fillCustomer(x.owner, customer) })) })) } };
+    default:
+      return s;
+  }
+}
+
+// ------------------------------------------------------------------ what the deal fills in
+
+/** The deal's own figures and people for the sections that show them (null: not for this viewer, or nothing yet). */
+export interface RoomFacts {
+  proposal: ProposalFacts | null;
+  agreement: AgreementFacts | null;
+  /** The customer's people on the deal. */
+  people: Array<{ name: string; title: string | null; organization: string | null; signs: boolean }>;
+  /** Plan steps checked off, by `${sectionId}:${stepId}`. */
+  checks: Record<string, { by: string; at: string }>;
+  /** The rep's view: who has looked at each section (names), by section id. */
+  seen?: Record<number, string[]>;
+}
+export interface ProposalFacts {
+  /** Headline tiles, formatted ("$486,240"). */
+  tiles: Array<{ label: string; value: string; sub: string; main?: boolean }>;
+  lines: Array<{ name: string; qty: number; monthly: string | null; oneTime: string | null }>;
+  /** The figures are for version N. */
+  versionNo: number;
+}
+export interface AgreementFacts {
+  signedAt: string | null;
+  docs: Array<{ name: string; status: 'draft' | 'with_prospect' | 'with_teton' | 'final' | 'signed'; label: string }>;
+}
+export const EMPTY_FACTS: RoomFacts = { proposal: null, agreement: null, people: [], checks: {} };
 
 /** The cards a section shows (in its order). */
 export const sectionCards = (s: RoomSection): number[] => (s.type === 'cards' ? s.body.resourceIds : s.type === 'embed' && s.body.resourceId ? [s.body.resourceId] : []);

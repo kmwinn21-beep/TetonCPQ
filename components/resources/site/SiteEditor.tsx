@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource, RoomSettings } from '@/lib/resources/model';
-import { SECTION_TYPES, sectionCards, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
+import { LIVE_TYPES, SECTION_TYPES, sectionCards, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { cardLook } from '../CardIcon';
 import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
@@ -75,6 +75,9 @@ export function SiteEditor({
   setError,
   reload,
   notify,
+  facts,
+  setFacts,
+  hasLink,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -96,6 +99,11 @@ export function SiteEditor({
   /** Reloads the room (after sections that brought cards with them). */
   reload: () => Promise<void>;
   notify: (m: string) => void;
+  /** What the deal-aware sections show. */
+  facts: RoomFacts;
+  setFacts: (f: RoomFacts) => void;
+  /** The deal has a shared link (its version's proposal is what the room shows). */
+  hasLink: boolean;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -176,6 +184,8 @@ export function SiteEditor({
       const made = j.roomSections.find((s) => s.id === j.ids[0]);
       // A section of cards or an embed starts by picking what it shows.
       if (made && (made.type === 'cards' || made.type === 'embed')) setTimeout(() => setPicking(made.id), 220);
+      // A section that shows the deal's figures or people: fetch them.
+      if (made && (LIVE_TYPES.has(made.type) || made.type === 'plan')) await reload();
       reveal(made?.id);
     } catch (e) {
       fail(e as Error);
@@ -206,6 +216,26 @@ export function SiteEditor({
         ctx={ctx}
         edit={edit}
         stickyTop={0}
+        seen={(sec) => {
+          const who = facts.seen?.[sec.id] ?? [];
+          if (!who.length) return null;
+          const first = who.map((w) => w.split(/[\s@]/)[0]);
+          return `Seen by ${first.slice(0, 2).join(', ')}${who.length > 2 ? ` +${who.length - 2}` : ''}`;
+        }}
+        live={{
+          facts,
+          booking: settings.showBooking ? contact?.schedulingUrl ?? null : null,
+          check: async (sid, stepId, done) => {
+            try {
+              const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });
+              const rest = Object.fromEntries(Object.entries(facts.checks).filter(([k]) => !k.startsWith(`${sid}:`)));
+              setFacts({ ...facts, checks: { ...rest, ...j.checks } });
+            } catch (e) {
+              fail(e as Error);
+            }
+          },
+          notes: hasLink ? {} : { proposal: 'Share the deal first: this shows the totals of the version the link shares. Until then, it stays hidden from the prospect.' },
+        }}
       />
       <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>
         <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />

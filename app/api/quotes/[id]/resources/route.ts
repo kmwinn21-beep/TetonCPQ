@@ -11,6 +11,7 @@ import { docPrint, docsOf } from '@/lib/proposal/docs';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { getBuiltFrom } from '@/lib/data/roomTemplates';
 import { listSections } from '@/lib/data/roomSite';
+import { roomFacts } from '@/lib/data/roomFacts';
 
 /** The Resources tab for the editor: settings, cards, people to pick from, and the deal's floor plans with their scope. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -26,11 +27,16 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const work = workId ? await getVersion(db, workId) : null;
     const docs = work && work.quoteId === quoteId && work.status !== 'draft' ? docsOf((await getProposalCustomization(db, work.id)).layout).map((d) => ({ id: d.id, name: d.name, type: d.type, pages: bcPagesOf(d.layout).length, print: docPrint(d) })) : [];
     const shared = link && v && v.quoteId === quoteId ? { versionId: v.id, versionNo: v.versionNo, figures: !!v.outputs, prints: Object.fromEntries(docsOf((await getProposalCustomization(db, v.id)).layout).map((d) => [d.id, docPrint(d)])) } : null;
+    const roomSections = await listSections(db, dealId);
+    const settings = await getRoom(db, dealId, ownerId);
+    const team = await db.execute({ sql: 'SELECT email FROM users WHERE id = ? OR id IN (SELECT user_id FROM deal_collaborators WHERE deal_id = ?)', args: [ownerId ?? 0, dealId] });
     return NextResponse.json(
       {
-        settings: await getRoom(db, dealId, ownerId),
+        settings,
         resources: await listResources(db, dealId),
-        roomSections: await listSections(db, dealId),
+        roomSections,
+        // The figures as the link shares them (else the version being worked on).
+        facts: await roomFacts(db, roomSections, { dealId, versionId: v && v.quoteId === quoteId ? v.id : null, proposal: true, teamEmails: new Set(team.rows.map((x) => String(x.email).toLowerCase())), seen: true }),
         profiles: await listProfiles(db),
         plans: v && v.quoteId === quoteId ? await floorPlanInfo(db, quoteId, v.inputs) : [],
         customer,

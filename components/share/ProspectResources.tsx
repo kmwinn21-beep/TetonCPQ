@@ -16,6 +16,8 @@ import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
 import type { BcDoc } from '@/lib/proposal/layout';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { SiteView } from '@/components/resources/site/SiteView';
+import type { SiteLive } from '@/components/resources/site/LiveSections';
+import { EMPTY_FACTS } from '@/lib/resources/site';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
 import type { FloorPlanInfo, ProspectRoom, RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource } from '@/lib/resources/model';
@@ -373,6 +375,47 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     siteY.current = window.scrollY;
     rt.select(id);
   };
+  // The deal-aware sections: plan check-offs, questions, and which sections they've seen.
+  const [checks, setChecks] = useState(room.facts?.checks ?? {});
+  const seenQ = useRef<{ ids: Set<number>; sent: Set<number>; t: ReturnType<typeof setTimeout> | null }>({ ids: new Set(), sent: new Set(), t: null });
+  const onSeen = useCallback(
+    (id: number) => {
+      const q = seenQ.current;
+      if (q.sent.has(id)) return;
+      q.sent.add(id);
+      q.ids.add(id);
+      if (q.t) return;
+      q.t = setTimeout(() => {
+        const ids = [...q.ids];
+        q.ids.clear();
+        q.t = null;
+        void fetch(`/api/share/${token}/sections/seen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }), keepalive: true }).catch(() => {});
+      }, 2500);
+    },
+    [token],
+  );
+  const live: SiteLive = {
+    facts: { ...(room.facts ?? EMPTY_FACTS), checks },
+    booking,
+    onProposal: proposal ? () => rt.setTab('proposal') : undefined,
+    check: async (sid, stepId, done) => {
+      const r = await fetch(`/api/share/${token}/sections/${sid}/check`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stepId, done }) });
+      const j = (await r.json().catch(() => ({}))) as { checks?: Record<string, { by: string; at: string }>; error?: string };
+      if (!r.ok || !j.checks) return;
+      setChecks((c) => ({ ...Object.fromEntries(Object.entries(c).filter(([k]) => !k.startsWith(`${sid}:`))), ...j.checks }));
+    },
+    qa: {
+      threads: comments.threads,
+      canAsk: allowComments,
+      ask: async (sec, body) => {
+        const r = await fetch(`/api/share/${token}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ block: `qa:${sec.id}`, label: sec.title, body }) });
+        const j = (await r.json().catch(() => ({}))) as { threads?: typeof comments.threads; error?: string };
+        if (!r.ok) return j.error ?? 'Couldn’t send your question';
+        if (j.threads) comments.setThreads?.(j.threads);
+        return null;
+      },
+    },
+  };
   const backToSite = () => {
     rt.select('team');
     requestAnimationFrame(() => window.scrollTo({ top: siteY.current }));
@@ -533,6 +576,8 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             onOpen={openFromSite}
             onProposal={proposal ? () => rt.setTab('proposal') : undefined}
             ctx={ctx}
+            live={live}
+            onSeen={onSeen}
           />
         )}
       </div>
