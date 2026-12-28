@@ -11,6 +11,7 @@ import { isOnePager } from '@/lib/proposal/onePager';
 import { DOC_TYPE_INFO } from '@/lib/proposal/docs';
 import { isSlot, type BuiltFrom, type Resource, type RoomSettings } from '@/lib/resources/model';
 import type { RoomTemplate } from '@/lib/data/roomTemplates';
+import type { RoomStyle } from '@/lib/resources/site';
 import type { RoomSource } from '@/lib/data/roomTemplates';
 import type { RoomDocOption } from '@/lib/resources/roomDocs';
 import type { FloorPlanInfo } from '@/lib/data/dealRooms';
@@ -111,7 +112,8 @@ function TemplateCard({ t, on, onPick, customer }: { t: RoomTemplate; on: boolea
         </b>
         {t.description && <span className="mt-1 block text-[12.5px] leading-snug text-[#6B7380]">{t.description}</span>}
         <span className="mt-2 flex flex-wrap gap-1.5 text-[11px] font-semibold">
-          <span className="rounded-full bg-[#F6F3EE] px-2 py-0.5 text-[#4A515C]">{plural(t.room.sections.length, 'section')}</span>
+          <span className={`rounded-full px-2 py-0.5 ${t.room.style === 'website' ? 'bg-[#E6F4EC] text-[#2F7A52]' : 'bg-[#F6F3EE] text-[#4A515C]'}`}>{t.room.style === 'website' ? 'Website' : 'Classic'}</span>
+          <span className="rounded-full bg-[#F6F3EE] px-2 py-0.5 text-[#4A515C]">{t.room.style === 'website' ? plural(t.room.siteSections.length, 'section') : plural(t.room.sections.length, 'section')}</span>
           <span className="rounded-full bg-[#F6F3EE] px-2 py-0.5 text-[#4A515C]">{plural(t.cards.length, 'card')}</span>
           {slots > 0 && <span className="rounded-full bg-[#EAF2FD] px-2 py-0.5 text-[#2563B8]">{plural(slots, 'slot')} to fill</span>}
           {t.used > 0 && <span className="rounded-full bg-[#F6F3EE] px-2 py-0.5 text-[#4A515C]">Used {t.used}×</span>}
@@ -121,12 +123,74 @@ function TemplateCard({ t, on, onPick, customer }: { t: RoomTemplate; on: boolea
   );
 }
 
+const ART: Record<RoomStyle, React.ReactNode> = {
+  website: (
+    <svg viewBox="0 0 160 80" className="w-full h-auto" aria-hidden="true">
+      <rect x="6" y="6" width="148" height="22" rx="5" fill="#1E1E1E" />
+      <circle cx="18" cy="17" r="5" fill="#66C995" />
+      <rect x="30" y="14" width="44" height="6" rx="3" fill="#4A4E56" />
+      <rect x="6" y="32" width="148" height="6" rx="3" fill="#E5E0D6" />
+      <rect x="6" y="42" width="30" height="32" rx="4" fill="#E5E0D6" opacity=".6" />
+      <rect x="40" y="42" width="114" height="14" rx="4" fill="#fff" stroke="#E5E0D6" />
+      <rect x="40" y="60" width="114" height="14" rx="4" fill="#fff" stroke="#E5E0D6" />
+    </svg>
+  ),
+  classic: (
+    <svg viewBox="0 0 160 80" className="w-full h-auto" aria-hidden="true">
+      <rect x="6" y="6" width="44" height="68" rx="5" fill="#E5E0D6" />
+      <g fill="#fff">
+        <rect x="10" y="12" width="36" height="10" rx="3" />
+        <rect x="10" y="26" width="36" height="10" rx="3" />
+        <rect x="10" y="40" width="36" height="10" rx="3" />
+      </g>
+      <rect x="56" y="6" width="98" height="68" rx="5" fill="#fff" stroke="#E5E0D6" />
+      <path d="M98 32v16l14-8z" fill="#A9AEB5" />
+    </svg>
+  ),
+};
+
+/** Website or classic, for the room being started. */
+function StylePick({ style, onPick }: { style: RoomStyle; onPick: (s: RoomStyle) => void }) {
+  const opts: Array<[RoomStyle, string, string]> = [
+    ['website', 'Website room', 'Pages and sections like a site: a header, page tabs, embeds and your cards.'],
+    ['classic', 'Classic room', 'Resource cards in a sidebar, on one page: the room reps use today.'],
+  ];
+  return (
+    <>
+      <p className="mt-7 text-[10.5px] font-extrabold uppercase tracking-[1.8px] text-[#8A919C]">Room style</p>
+      <div className="mt-2.5 grid gap-2.5 sm:gap-4 grid-cols-2" role="radiogroup" aria-label="Room style">
+        {opts.map(([k, title, sub]) => (
+          <button key={k} type="button" role="radio" aria-checked={style === k} onClick={() => onPick(k)} className={`flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-4 text-left rounded-2xl border bg-white p-3 sm:p-3.5 transition-shadow duration-150 motion-reduce:transition-none ${style === k ? 'border-transparent shadow-[0_0_0_2px_#3F8CEA]' : 'border-[#E3DED4] hover:shadow-[0_0_0_1.5px_#C9CDD3]'}`}>
+            <span className="block w-full sm:w-[132px] flex-none rounded-[10px] bg-[#F6F3EE] p-2">{ART[k]}</span>
+            <span className="min-w-0">
+              <b className="flex flex-wrap items-center gap-1.5 text-[14px] sm:text-[14.5px]">
+                {title}
+                {k === 'website' && <span className="rounded-full bg-[#E6F4EC] px-2 py-0.5 text-[10.5px] font-bold text-[#2F7A52]">Default</span>}
+              </b>
+              <span className="mt-1 block text-[12px] sm:text-[12.5px] leading-snug text-[#6B7380]">{sub}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <p className="mt-2 text-[12px] text-[#8A919C]">You can switch styles later from the room’s ⋯ menu. Your content comes with you.</p>
+    </>
+  );
+}
+
 /**
  * How do you want to start? A template, another deal's room, or blank. `replacing`: the room already has cards (Start
  * over), so starting replaces them.
  */
-export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, initial = 'template' }: { quoteId: number; customer: string; replacing: number; onStarted: () => void; onCancel?: () => void; initial?: 'template' | 'copy' }) {
+export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, initial = 'template', currentStyle = null }: { quoteId: number; customer: string; replacing: number; onStarted: () => void; onCancel?: () => void; initial?: 'template' | 'copy'; /** Starting over: the room's style now (a new room starts as a website). */ currentStyle?: RoomStyle | null }) {
   const [data, setData] = useState<StartData | null>(null);
+  // The room's style: a template's own until the rep picks one.
+  const [style, setStyleState] = useState<RoomStyle>(currentStyle ?? 'website');
+  const [styleSet, setStyleSet] = useState(!!currentStyle);
+  const chooseStyle = (v: RoomStyle) => (setStyleState(v), setStyleSet(true));
+  const pickTemplate = (t: RoomTemplate | undefined) => {
+    setPick(t?.id ?? null);
+    if (t && !styleSet) setStyleState(t.room.style);
+  };
   const [error, setError] = useState<string | null>(null);
   const [choice, setChoice] = useState<'template' | 'copy' | 'blank'>(initial);
   const [pick, setPick] = useState<number | null>(null);
@@ -136,9 +200,10 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
   const [preview, setPreview] = useState(false);
   useEffect(() => {
     call<StartData>(`/api/quotes/${quoteId}/resources/start`).then(
-      (j) => (setData(j), setPick(j.templates[0]?.id ?? null), j.templates.length || initial === 'copy' || setChoice(j.sources.length ? 'copy' : 'blank')),
+      (j) => (setData(j), pickTemplate(j.templates[0]), j.templates.length || initial === 'copy' || setChoice(j.sources.length ? 'copy' : 'blank')),
       (e: Error) => setError(e.message),
     );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [quoteId, initial]);
   const shown = useMemo(() => (data?.templates ?? []).filter((t) => !q.trim() || `${t.name} ${t.description ?? ''}`.toLowerCase().includes(q.trim().toLowerCase())), [data, q]);
   const picked = data?.templates.find((t) => t.id === pick) ?? null;
@@ -149,7 +214,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
     setBusy(true);
     setError(null);
     try {
-      await call(`/api/quotes/${quoteId}/resources/start`, 'POST', choice === 'template' ? { from: 'template', templateId: pick } : { from: 'blank' });
+      await call(`/api/quotes/${quoteId}/resources/start`, 'POST', choice === 'template' ? { from: 'template', templateId: pick, style } : { from: 'blank', style });
       onStarted();
     } catch (e) {
       setError((e as Error).message);
@@ -159,7 +224,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
   const opts: Array<['template' | 'copy' | 'blank', string, string, string, string | null]> = [
     ['template', '🧩', 'Use a template', 'Your team’s ready-made rooms: sections, cards, pages and the Your Team page.', data && data.templates.length ? (data.templates.length > 1 ? `${data.templates.length} templates` : '1 template') : 'None saved yet'],
     ['copy', '⧉', 'Copy another deal’s room', 'Start from a room you’ve already built. Its prospect activity and comments stay behind.', data ? (data.sources.length ? `${plural(data.sources.length, 'deal')} to copy from` : 'No other rooms yet') : null],
-    ['blank', '＋', 'Start blank', 'The four standard sections and the Your Team page, nothing else.', null],
+    ['blank', '＋', 'Start blank', style === 'website' ? 'A welcome, your team and a next step on the standard pages, ready to fill.' : 'The four standard sections and the Your Team page, nothing else.', null],
   ];
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pt-8 sm:pt-11 pb-16">
@@ -170,7 +235,9 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
           <p className="mt-1 text-[13px] text-[#6B7380]">You can change everything afterwards. Nothing is shared until you send the link.</p>
         </div>
         {error && <p role="alert" className="mt-4 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[12.5px] text-[#B4442C]">{error}</p>}
-        <div className="mt-6 grid gap-2.5 sm:gap-4 sm:grid-cols-3" role="radiogroup" aria-label="How to start">
+        <StylePick style={style} onPick={chooseStyle} />
+        <p className="mt-7 text-[10.5px] font-extrabold uppercase tracking-[1.8px] text-[#8A919C]">Start from</p>
+        <div className="mt-2.5 grid gap-2.5 sm:gap-4 sm:grid-cols-3" role="radiogroup" aria-label="How to start">
           {opts.map(([k, icon, title, sub, note]) => (
             <button key={k} type="button" role="radio" aria-checked={choice === k} disabled={(k === 'template' && !!data && !data.templates.length) || (k === 'copy' && !!data && !data.sources.length)} onClick={() => setChoice(k)} className={`relative flex sm:block gap-3 text-left rounded-2xl border bg-white p-4 sm:p-[18px] transition-shadow duration-150 motion-reduce:transition-none disabled:opacity-50 ${choice === k ? 'border-transparent shadow-[0_0_0_2px_#3F8CEA]' : 'border-[#E3DED4] hover:shadow-[0_0_0_1.5px_#C9CDD3]'}`}>
               <span className="grid h-[38px] w-[38px] flex-none place-items-center rounded-[10px] bg-[#F6F3EE] text-[18px] sm:mb-3" aria-hidden="true">{icon}</span>
@@ -193,7 +260,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
             </div>
             <div className="mt-3 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {shown.map((t) => (
-                <TemplateCard key={t.id} t={t} on={pick === t.id} onPick={() => setPick(t.id)} customer={customer} />
+                <TemplateCard key={t.id} t={t} on={pick === t.id} onPick={() => pickTemplate(t)} customer={customer} />
               ))}
               {!shown.length && <p className="text-[13px] text-[#6B7380]">No template matches “{q}”.</p>}
             </div>
@@ -243,6 +310,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
           me={data.me}
           sources={data.sources}
           replacing={replacing}
+          style={style}
           onClose={() => setCopying(false)}
           onDone={() => (setCopying(false), onStarted())}
         />
@@ -255,7 +323,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
 
 type Preview = { customer: string; target: string; settings: RoomSettings; resources: Array<Resource & { fromLibrary: boolean }>; mentions: number };
 
-export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDone }: { quoteId: number; me: number; sources: RoomSource[]; replacing: number; onClose: () => void; onDone: () => void }) {
+export function CopyRoomDialog({ quoteId, me, sources, replacing, style, onClose, onDone }: { quoteId: number; me: number; sources: RoomSource[]; replacing: number; /** The room's style (else the copied room's). */ style?: RoomStyle; onClose: () => void; onDone: () => void }) {
   const [scope, setScope] = useState<'mine' | 'all'>(sources.some((s) => s.ownerId === me) ? 'mine' : 'all');
   const [q, setQ] = useState('');
   const [from, setFrom] = useState<number | null>(null);
@@ -286,7 +354,7 @@ export function CopyRoomDialog({ quoteId, me, sources, replacing, onClose, onDon
     setBusy(true);
     setError(null);
     try {
-      await call(`/api/quotes/${quoteId}/resources/start`, 'POST', { from: 'deal', fromQuoteId: from, cardIds: [...cards], ...o });
+      await call(`/api/quotes/${quoteId}/resources/start`, 'POST', { from: 'deal', fromQuoteId: from, cardIds: [...cards], ...o, style });
       onDone();
     } catch (e) {
       setError((e as Error).message);

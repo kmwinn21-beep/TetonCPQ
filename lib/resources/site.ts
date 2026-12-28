@@ -162,3 +162,11 @@ export interface OtherRoom {
   /** Sections to copy (a classic room's: its sections with cards). key: 's<id>' a website section, 'c<id>' a classic one. */
   sections: Array<{ key: string; title: string; type: SectionType; cards: number }>;
 }
+
+/** A section's body with its cards pointed at their copies (old id → new; cards not copied drop out). */
+export function remapBody<T extends SectionType>(type: T, body: unknown, map: ReadonlyMap<number, number>): SectionBodies[T] {
+  const b = normalizeBody(type, body) as Record<string, unknown>;
+  if (Array.isArray(b.resourceIds)) b.resourceIds = b.resourceIds.map((x) => map.get(Number(x))).filter((x) => x != null);
+  if ('resourceId' in b && b.resourceId != null) b.resourceId = map.get(Number(b.resourceId)) ?? null;
+  return b as SectionBodies[T];
+}

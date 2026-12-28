@@ -25,18 +25,19 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-/** Start the room: { from: 'template', templateId } | { from: 'deal', fromQuoteId, cardIds, sections, team, cardSettings, novelty } | { from: 'blank' }. Replaces its cards. */
+/** Start the room (each with style?): { from: 'template', templateId } | { from: 'deal', fromQuoteId, cardIds, sections, team, cardSettings, novelty } | { from: 'blank' }. Replaces its cards. */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
     const { u, db, quoteId } = await repFor(params.id, true);
     const body = (await req.json()) as CopyInput & { from?: unknown; templateId?: unknown };
-    if (body.from === 'template') return NextResponse.json(await applyTemplate(db, quoteId, Number(body.templateId), u));
+    // style: 'website' | 'classic' (a template's or the other room's own when left out; blank: website).
+    if (body.from === 'template') return NextResponse.json(await applyTemplate(db, quoteId, Number(body.templateId), u, body.style));
     if (body.from === 'deal') {
       await accessForQuote(db, Number(body.fromQuoteId), u);
       return NextResponse.json(await copyRoom(db, quoteId, body, u));
     }
     if (body.from === 'blank') {
-      await startBlank(db, quoteId);
+      await startBlank(db, quoteId, body.style);
       return NextResponse.json({ cards: 0 });
     }
     throw Object.assign(new Error('Pick how to start'), { status: 400 });

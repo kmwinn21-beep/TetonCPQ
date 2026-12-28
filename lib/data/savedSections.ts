@@ -11,7 +11,7 @@
  * The source customer's name becomes {customer} in a section's text, which each room fills with its own.
  */
 import type { Client } from '@libsql/client';
-import { SECTION_TYPES, normalizeBody, sectionCards, type OtherRoom, type RoomSection, type SavedSection, type SectionType } from '@/lib/resources/site';
+import { SECTION_TYPES, normalizeBody, remapBody, sectionCards, type OtherRoom, type RoomSection, type SavedSection, type SectionType } from '@/lib/resources/site';
 import type { Resource } from '@/lib/resources/model';
 import { dealOfQuote, getRoom, listResources } from './dealRooms';
 import { addItemsToDeal } from './library';
@@ -134,17 +134,9 @@ export async function addSaved(db: Client, quoteId: number, savedId: number, pla
   const type = String(row.type) as SectionType;
   const specs = swapDeep(json<TemplateCard[]>(row.cards, []), '{customer}', d.customer || 'your team');
   const refMap = await placeCards(db, d.dealId, specs, { from: 'template' }, u.id);
-  const out = await insertSection(db, quoteId, { ...place, type, title: String(row.title) || String(row.name), body: remap(type, json(row.body, {}), refMap) }, u.id);
+  const out = await insertSection(db, quoteId, { ...place, type, title: String(row.title) || String(row.name), body: remapBody(type, json(row.body, {}), refMap) }, u.id);
   await db.execute({ sql: 'UPDATE saved_sections SET used = used + 1 WHERE id = ?', args: [savedId] });
   return out;
-}
-
-/** Points a section's cards at the copies (cards that didn't come along drop out). */
-function remap(type: SectionType, body: unknown, refMap: Map<number, number>) {
-  const b = normalizeBody(type, body) as Record<string, unknown>;
-  if (Array.isArray(b.resourceIds)) b.resourceIds = b.resourceIds.map((x) => refMap.get(Number(x))).filter((x) => x != null);
-  if ('resourceId' in b && b.resourceId != null) b.resourceId = refMap.get(Number(b.resourceId)) ?? null;
-  return b;
 }
 
 /**
@@ -262,7 +254,7 @@ export async function copySectionsFrom(db: Client, quoteId: number, input: CopyF
   let after = input.after;
   let sections: RoomSection[] = [];
   for (const w of wanted) {
-    const made = await insertSection(db, quoteId, { pageId: input.pageId, after, type: w.type, title: swapDeep(w.title, from.customer, '{customer}'), body: remap(w.type, swapDeep(w.body, from.customer, '{customer}'), refMap) }, u.id);
+    const made = await insertSection(db, quoteId, { pageId: input.pageId, after, type: w.type, title: swapDeep(w.title, from.customer, '{customer}'), body: remapBody(w.type, swapDeep(w.body, from.customer, '{customer}'), refMap) }, u.id);
     ids.push(made.id);
     sections = made.sections;
     after = made.id;

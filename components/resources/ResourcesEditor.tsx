@@ -241,6 +241,8 @@ export function ResourcesEditor({
     // Open the first slot (it needs this deal's own document, one pager or floor plan), else Your Team.
     const slot = j.resources.find((x) => isSlot(x));
     setSel(slot ? slot.id : 'team');
+    // A website room opens on its page (unless a slot needs filling in the Cards view).
+    setView(j.settings.style === 'website' && !slot ? 'site' : 'cards');
     setMode(slot ? 'settings' : 'page');
   }, [base, versionId]);
   reloadRef.current = reload;
@@ -467,7 +469,7 @@ export function ResourcesEditor({
       {!d ? (
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
       ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom && !(site && d.roomSections.length)) ? (
-        <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
+        <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} currentStyle={starting ? d.settings.style : null} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
       ) : site && view === 'site' ? (
         <>
           <ViewSwitch view={view} setView={setView} />

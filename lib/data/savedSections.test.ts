@@ -9,6 +9,8 @@ import { addResource, listResources, saveRoom } from './dealRooms';
 import { insertSection, listSections } from './roomSite';
 import { addFromLibrary, addSaved, copySectionsFrom, listSaved, otherRooms, saveSection, updateSaved } from './savedSections';
 import { createItem } from './library';
+import { applyTemplate, copyRoom, getTemplate, saveAsTemplate, startBlank } from './roomTemplates';
+import { getRoom } from './dealRooms';
 
 let db: Client;
 let dir: string;
@@ -122,5 +124,57 @@ describe('the library', () => {
     expect(sec2.type === 'cards' && sec.type === 'cards' && sec2.body.resourceIds).toEqual(sec.type === 'cards' && sec.body.resourceIds);
     expect((await listResources(db, b.dealId)).filter((x) => x.title === 'Security overview').length).toBe(1);
     expect((await listSections(db, b.dealId)).filter((x) => x.title === 'Security overview').length).toBe(2);
+  });
+});
+
+describe('the room’s style when starting', () => {
+  it('a template remembers a website room’s pages, header and sections, pointing at the new room’s cards', async () => {
+    await saveRoom(db, a.quoteId, { site: { title: 'Maple Grove & Teton', subtitle: 'Your pilot', status: { show: true, stage: 'Pilot', next: '', decision: '' } } });
+    const t = await saveAsTemplate(db, a.quoteId, { name: 'Pilot website' }, dana);
+    expect(t.room.style).toBe('website');
+    expect(t.room.site.title).toBe('{customer} & Teton');
+    expect(t.room.siteSections.length).toBe((await listSections(db, a.dealId)).length);
+    const d = await createDeal(db, 'Jamie Kim Communities', { userId: dana.id });
+    await applyTemplate(db, d.quoteId, t.id, dana);
+    const room = await getRoom(db, d.dealId, dana.id);
+    expect(room.style).toBe('website');
+    expect(room.site.title).toBe('{customer} & Teton');
+    const secs = await listSections(db, d.dealId);
+    expect(secs.map((x) => [x.pageId, x.type, x.title])).toEqual(t.room.siteSections.map((x) => [x.pageId, x.type, x.title]));
+    const own = new Set((await listResources(db, d.dealId)).map((r) => r.id));
+    const shown = secs.flatMap((x) => (x.type === 'cards' ? x.body.resourceIds : x.type === 'embed' && x.body.resourceId ? [x.body.resourceId] : []));
+    expect(shown.length).toBeGreaterThan(0);
+    expect(shown.every((id) => own.has(id))).toBe(true);
+    // Started again as classic: the cards list, with the sections kept for a later switch.
+    await applyTemplate(db, d.quoteId, t.id, dana, 'classic');
+    expect((await getRoom(db, d.dealId, dana.id)).style).toBe('classic');
+    expect((await listSections(db, d.dealId)).length).toBe(secs.length);
+    expect((await getTemplate(db, t.id, dana)).used).toBe(2);
+  });
+
+  it('a classic template started as a website lays its cards out; blank starts as a website', async () => {
+    const t = await saveAsTemplate(db, c.quoteId, { name: 'Classic set' }, jordan);
+    expect(t.room.style).toBe('classic');
+    const d = await createDeal(db, 'Riley Chen Homes', { userId: jordan.id });
+    await applyTemplate(db, d.quoteId, t.id, jordan, 'website');
+    expect((await getRoom(db, d.dealId, jordan.id)).style).toBe('website');
+    expect((await listSections(db, d.dealId)).some((x) => x.type === 'cards')).toBe(true);
+    const e = await createDeal(db, 'Dana Lee Living', { userId: jordan.id });
+    await startBlank(db, e.quoteId);
+    expect((await getRoom(db, e.dealId, jordan.id)).style).toBe('website');
+    expect((await listSections(db, e.dealId)).map((x) => x.type)).toEqual(['welcome', 'team', 'cta']);
+    const f = await createDeal(db, 'Maria Santos Care', { userId: jordan.id });
+    await startBlank(db, f.quoteId, 'classic');
+    expect((await getRoom(db, f.dealId, jordan.id)).style).toBe('classic');
+  });
+
+  it('copying a website room brings its pages and sections, with this customer’s name', async () => {
+    const d = await createDeal(db, 'Jordan Park Senior', { userId: dana.id });
+    await copyRoom(db, d.quoteId, { fromQuoteId: a.quoteId }, dana);
+    const room = await getRoom(db, d.dealId, dana.id);
+    expect(room.style).toBe('website');
+    const secs = await listSections(db, d.dealId);
+    expect(secs.length).toBe((await listSections(db, a.dealId)).length);
+    expect(secs.find((x) => x.type === 'text' && x.title === 'Notes')?.body).toEqual({ body: 'Notes for {customer}' });
   });
 });
