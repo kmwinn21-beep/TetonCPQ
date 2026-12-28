@@ -81,7 +81,7 @@ export function swapName(text: string, from: string, to: string): string {
   if (f.length < 3 || !text) return text;
   return text.replace(new RegExp(`(?<![\\w])${esc(f)}(?![\\w])`, 'gi'), to);
 }
-function swapDeep<T>(v: T, from: string, to: string): T {
+export function swapDeep<T>(v: T, from: string, to: string): T {
   if (typeof v === 'string') return swapName(v, from, to) as T;
   if (Array.isArray(v)) return v.map((x) => swapDeep(x, from, to)) as T;
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' || k === 'type' ? x : swapDeep(x, from, to)])) as T;
@@ -157,14 +157,33 @@ async function contentOf(db: Client, quoteId: number, input: SaveInput, userId: 
   const room = await getRoom(db, d.dealId, d.ownerId);
   const all = await listResources(db, d.dealId);
   const keep = Array.isArray(input.cardIds) ? new Set(input.cardIds.map(Number)) : null;
+  const cards = await snapshotCards(db, d.dealId, all.filter((r) => !keep || keep.has(r.id)), d.customer, userId);
+  const keepTeam = input.keepTeam === true;
+  const tRoom: TemplateRoom = {
+    tabName: room.tabName,
+    heading: swapName(room.heading, d.customer, '{customer}'),
+    note: room.note ? swapName(room.note, d.customer, '{customer}') : null,
+    showBooking: room.showBooking,
+    contactUserId: keepTeam ? room.contactUserId : null,
+    team: keepTeam ? room.team : [],
+    sections: room.sections,
+    novelty: input.novelty === undefined ? room.novelty : input.novelty === true,
+  };
+  return { room: tRoom, cards };
+}
+
+/**
+ * Cards as template content: files copied into the library's store (so they outlive the deal), the customer's name
+ * swapped for {customer}. Library cards stay linked to their item.
+ */
+export async function snapshotCards(db: Client, dealId: number, cardsIn: Resource[], customer: string, userId: number): Promise<TemplateCard[]> {
   const cards: TemplateCard[] = [];
   const fileMap = new Map<number, number>();
   const copyFile = async (id: number) => {
-    if (!fileMap.has(id)) fileMap.set(id, await copyDealFileToLibrary(db, d.dealId, id, userId));
+    if (!fileMap.has(id)) fileMap.set(id, await copyDealFileToLibrary(db, dealId, id, userId));
     return fileMap.get(id)!;
   };
-  for (const r of all) {
-    if (keep && !keep.has(r.id)) continue;
+  for (const r of cardsIn) {
     const slot = SLOT_KINDS.includes(r.kind);
     const blocks = await withFiles(r.blocks, copyFile);
     cards.push(
@@ -186,23 +205,12 @@ async function contentOf(db: Client, quoteId: number, input: SaveInput, userId: 
           meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: r.recommended, comments: r.comments, icon: r.icon, ...r.calc },
           blocks: slot && r.kind === 'floorplan' ? [] : blocks,
         },
-        d.customer,
+        customer,
         '{customer}',
       ),
     );
   }
-  const keepTeam = input.keepTeam === true;
-  const tRoom: TemplateRoom = {
-    tabName: room.tabName,
-    heading: swapName(room.heading, d.customer, '{customer}'),
-    note: room.note ? swapName(room.note, d.customer, '{customer}') : null,
-    showBooking: room.showBooking,
-    contactUserId: keepTeam ? room.contactUserId : null,
-    team: keepTeam ? room.team : [],
-    sections: room.sections,
-    novelty: input.novelty === undefined ? room.novelty : input.novelty === true,
-  };
-  return { room: tRoom, cards };
+  return cards;
 }
 
 /** Replaces the file ids in image and file blocks with copies (copy: old id → new id). */
@@ -321,10 +329,13 @@ export async function updateTemplate(db: Client, id: number, patch: TemplatePatc
 
 // ---------------------------------------------------------------- building a room
 
-type Source = { from: 'template' } | { from: 'deal'; dealId: number };
+export type CardSource = { from: 'template' } | { from: 'deal'; dealId: number };
 
-/** Replaces a deal room's cards with these, copying files and linking library items. */
-async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src: Source, userId: number, sections: Section[]) {
+/**
+ * Adds these cards to a deal's room, copying files and linking library items. Returns how many were made and each
+ * spec's new card id (by its ref); cards whose file is gone, or a second calculator or matrix, are skipped.
+ */
+export async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src: CardSource, userId: number, sections: Section[]): Promise<{ count: number; refMap: Map<number, number> }> {
   const copyFile = async (id: number) => (src.from === 'template' ? copyLibraryFileToDeal(db, id, dealId, userId) : copyDealFileToDeal(db, src.dealId, id, dealId, userId));
   const refMap = new Map<number, number>();
   const made: Array<{ id: number; blocks: Block[]; kind?: string }> = [];
@@ -377,7 +388,7 @@ async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src
     const blocks = m.blocks.map((b) => (b.type === 'related' ? { ...b, ids: b.ids.map((x) => refMap.get(x)).filter((x): x is number => !!x) } : b));
     await db.execute({ sql: 'UPDATE deal_resources SET blocks = ? WHERE id = ?', args: [JSON.stringify(blocks), m.id] });
   }
-  return made.length;
+  return { count: made.length, refMap };
 }
 
 async function clearCards(db: Client, quoteId: number, dealId: number) {
@@ -420,7 +431,7 @@ export async function applyTemplate(db: Client, quoteId: number, templateId: num
     novelty: t.room.novelty,
   };
   await saveRoom(db, quoteId, settings);
-  const n = await buildCards(db, d.dealId, cards, { from: 'template' }, u.id, t.room.sections);
+  const n = (await buildCards(db, d.dealId, cards, { from: 'template' }, u.id, t.room.sections)).count;
   await db.execute({ sql: 'UPDATE room_templates SET used = used + 1 WHERE id = ?', args: [templateId] });
   await setBuiltFrom(db, d.dealId, { kind: 'template', name: t.name, templateId, at: new Date().toISOString(), noteChecked: !settings.note, dismissed: false });
   return { cards: n };
@@ -491,7 +502,7 @@ export async function copyRoom(db: Client, quoteId: number, input: CopyInput, u:
       : {}),
   });
   // (Library cards in a copy keep the other deal's file, the same content, and stay linked to their item.)
-  const n = await buildCards(db, d.dealId, cards, { from: 'deal', dealId: from.dealId }, u.id, sections);
+  const n = (await buildCards(db, d.dealId, cards, { from: 'deal', dealId: from.dealId }, u.id, sections)).count;
   const note = team ? fromRoom.note : here.note;
   await setBuiltFrom(db, d.dealId, { kind: 'copy', name: from.customer, templateId: null, at: new Date().toISOString(), noteChecked: !note, dismissed: false });
   return { cards: n };

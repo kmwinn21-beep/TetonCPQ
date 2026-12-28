@@ -1929,4 +1929,27 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_room_sections_deal ON room_sections(deal_id, page_id, position)`,
     ],
   },
+  {
+    id: 78,
+    name: 'Deal rooms: saved sections',
+    sql: [
+      // A website room's section saved with its content, to drop into any room. A copy: rooms that use it keep their
+      // own, and changing a room doesn't change it. cards: the cards it shows (as room templates keep them, files in
+      // the library's store); body points at them by ref. shared: 1 everyone can use it, 0 only its owner.
+      `CREATE TABLE saved_sections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '{}',
+        cards TEXT NOT NULL DEFAULT '[]',
+        shared INTEGER NOT NULL DEFAULT 1,
+        owner_id INTEGER REFERENCES users(id),
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        archived_at TEXT
+      )`,
+    ],
+  },
 ];

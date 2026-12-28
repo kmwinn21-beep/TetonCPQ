@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SegGroup } from '@/components/form/SegGroup';
+import { SavedSections } from './SavedSections';
 import { Collapse } from '@/components/form/fields';
 import { uploadTo } from '@/lib/resources/upload';
 import { tagCounts, winRate, type LibraryCategory, type LibraryItem, type LibraryItemDetail, type LibraryProduct, type Outcome } from '@/lib/data/libraryModel';
@@ -15,7 +16,41 @@ import { BasisToggle, FilterBar, ItemFields, Modal, OutcomeBar, Thumb, api, btn,
 
 type Meta = { title: string; categoryId: number | null; product: LibraryProduct | null; tags: string[] };
 
+/** The library: its content, and the deal room sections people saved. ?view=sections opens on those. */
 export function LibraryPage() {
+  const [view, setView] = useState<'content' | 'sections'>('content');
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get('view') === 'sections') setView('sections');
+  }, []);
+  const pick = (v: 'content' | 'sections') => {
+    setView(v);
+    const u = new URL(window.location.href);
+    if (v === 'sections') u.searchParams.set('view', 'sections');
+    else u.searchParams.delete('view');
+    window.history.replaceState(null, '', u);
+  };
+  return (
+    <div className="max-w-6xl mx-auto">
+      <SegGroup role="tablist" label="Library" thumbClass="bg-white" className="mb-4 inline-flex gap-0.5 rounded-[11px] bg-[#EEEAE2] p-1">
+        {(
+          [
+            ['content', 'Content'],
+            ['sections', 'Saved sections'],
+          ] as const
+        ).map(([k, l]) => (
+          <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => pick(k)} className={`min-h-[38px] rounded-md px-4 text-[13.5px] font-semibold transition-colors ${view === k ? 'text-teton-ink' : 'text-[#5A6270] hover:text-teton-ink'}`}>
+            {l}
+          </button>
+        ))}
+      </SegGroup>
+      <div key={view} className="[animation:fadeUp_.18s_ease-out] motion-reduce:[animation:none]">
+        {view === 'content' ? <ContentLibrary /> : <SavedSections />}
+      </div>
+    </div>
+  );
+}
+
+function ContentLibrary() {
   const [archived, setArchived] = useState(false);
   const { data, setData, error, load } = useLibrary(archived);
   const { f, set } = useFilters();
@@ -27,7 +62,7 @@ export function LibraryPage() {
   if (!data) return <p className="text-sm text-teton-ui-gray">Loading…</p>;
   const empty = !data.items.length && !archived;
   return (
-    <div className="max-w-6xl mx-auto">
+    <div>
       <div className="flex flex-wrap items-center gap-2 mb-1">
         <h1 className="text-2xl font-semibold flex-1 min-w-[200px]">
           {archived ? 'Archived content' : 'Content library'} <span className="text-[14px] font-medium text-teton-ui-gray">· {data.items.length} item{data.items.length === 1 ? '' : 's'}</span>

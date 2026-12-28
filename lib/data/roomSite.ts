@@ -49,6 +49,11 @@ export interface SectionInput {
 }
 
 export async function addSection(db: Client, quoteId: number, input: SectionInput, userId: number | null): Promise<RoomSection[]> {
+  return (await insertSection(db, quoteId, input, userId)).sections;
+}
+
+/** addSection, with the new section's id. */
+export async function insertSection(db: Client, quoteId: number, input: SectionInput, userId: number | null): Promise<{ id: number; sections: RoomSection[] }> {
   const d = await dealOfQuote(db, quoteId);
   const room = await getRoom(db, d.dealId, d.ownerId);
   if (!isType(input.type)) throw httpError('Pick a kind of section', 400);
@@ -64,10 +69,11 @@ export async function addSection(db: Client, quoteId: number, input: SectionInpu
     sql: 'INSERT INTO room_sections (deal_id, page_id, position, type, title, hidden, body, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
     args: [d.dealId, pageId, at, type, title, input.hidden === true ? 1 : 0, JSON.stringify(body), userId],
   });
+  const id = Number(r.rows[0].id);
   const ids = onPage.map((s) => s.id);
-  ids.splice(at, 0, Number(r.rows[0].id));
+  ids.splice(at, 0, id);
   await order(db, d.dealId, pageId, ids);
-  return listSections(db, d.dealId);
+  return { id, sections: await listSections(db, d.dealId) };
 }
 
 export async function updateSection(db: Client, quoteId: number, id: number, input: SectionInput): Promise<RoomSection[]> {

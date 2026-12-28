@@ -131,3 +131,34 @@ export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
 
 /** The cards a section shows (in its order). */
 export const sectionCards = (s: RoomSection): number[] => (s.type === 'cards' ? s.body.resourceIds : s.type === 'embed' && s.body.resourceId ? [s.body.resourceId] : []);
+
+/** A section saved to the library (Library › Saved sections), as the people who can use it see it. */
+export interface SavedSection {
+  id: number;
+  name: string;
+  type: SectionType;
+  /** The title it drops in with ({customer} becomes the room's customer). */
+  title: string;
+  /** How many cards come with it. */
+  cards: number;
+  /** Everyone can use it (else only its owner). */
+  shared: boolean;
+  ownerId: number | null;
+  ownerName: string | null;
+  used: number;
+  updatedAt: string;
+  archived: boolean;
+  /** The person asking can rename, share or retire it (its owner, or an admin for a shared one). */
+  canEdit: boolean;
+}
+
+/** Another deal's room, to copy sections from. */
+export interface OtherRoom {
+  quoteId: number;
+  customer: string;
+  style: RoomStyle;
+  ownerName: string | null;
+  updatedAt: string;
+  /** Sections to copy (a classic room's: its sections with cards). key: 's<id>' a website section, 'c<id>' a classic one. */
+  sections: Array<{ key: string; title: string; type: SectionType; cards: number }>;
+}

@@ -488,6 +488,8 @@ export function ResourcesEditor({
               openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
               ctx={repCtx(d)}
               setError={setError}
+              reload={reload}
+              notify={setNotice}
             />
           </main>
         </>

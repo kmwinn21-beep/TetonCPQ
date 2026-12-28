@@ -13,6 +13,7 @@ import { cardLook } from '../CardIcon';
 import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
 import { SiteView, type SiteEdit } from './SiteView';
+import { AddSection, SaveSectionDialog } from './AddSection';
 
 async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -56,15 +57,6 @@ export function SideDrawer({ open, onClose, label, children, wide = false }: { o
   );
 }
 
-const ICON: Record<SectionType, [string, string]> = {
-  embed: ['▣', '#E5EEFC'],
-  cards: ['▤', '#F0EBFB'],
-  text: ['¶', '#F1EEE8'],
-  welcome: ['👋', '#FDF0EE'],
-  team: ['👥', '#EEF8F1'],
-  cta: ['→', '#FFF4D6'],
-};
-
 export function SiteEditor({
   quoteId,
   settings,
@@ -81,6 +73,8 @@ export function SiteEditor({
   openCard,
   ctx,
   setError,
+  reload,
+  notify,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -99,11 +93,15 @@ export function SiteEditor({
   openCard: (id: number) => void;
   ctx: ViewCtx;
   setError: (m: string | null) => void;
+  /** Reloads the room (after sections that brought cards with them). */
+  reload: () => Promise<void>;
+  notify: (m: string) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
   const [adding, setAdding] = useState<{ pageId: string; after: number } | null>(null);
   const [picking, setPicking] = useState<number | null>(null);
+  const [saving, setSaving] = useState<RoomSection | null>(null);
   const secsRef = useRef(sections);
   secsRef.current = sections;
   const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
@@ -140,19 +138,45 @@ export function SiteEditor({
       void api<{ roomSections: RoomSection[] }>(`${base}/${s.id}`, 'PATCH', { pageId }).then((j) => setSections(j.roomSections), fail);
     },
     pickCards: (s) => setPicking(s.id),
+    duplicate: (s) => {
+      void api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: s.pageId, after: s.id, type: s.type, title: s.title, hidden: s.hidden, body: s.body }).then((j) => {
+        setSections(j.roomSections);
+        reveal(j.ids[0]);
+      }, fail);
+    },
+    save: (s) => setSaving(s),
+  };
+  const reveal = (id: number | undefined) => {
+    if (id) setTimeout(() => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
+  };
+
+  /** Adds at the drawer's spot; true once it's in. */
+  const post = async (body: Record<string, unknown>, cards: boolean) => {
+    if (!adding) return false;
+    try {
+      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, after: adding.after, ...body });
+      if (cards) await reload();
+      setSections(j.roomSections);
+      setAdding(null);
+      reveal(j.ids[0]);
+      if (j.ids.length > 1) notify(`Copied ${j.ids.length} sections`);
+      return true;
+    } catch (e) {
+      fail(e as Error);
+      return false;
+    }
   };
 
   const add = async (type: SectionType) => {
     if (!adding) return;
     try {
-      const j = await api<{ roomSections: RoomSection[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after });
-      const before = new Set(secsRef.current.map((s) => s.id));
+      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after });
       setSections(j.roomSections);
       setAdding(null);
-      const made = j.roomSections.find((s) => !before.has(s.id));
+      const made = j.roomSections.find((s) => s.id === j.ids[0]);
       // A section of cards or an embed starts by picking what it shows.
       if (made && (made.type === 'cards' || made.type === 'embed')) setTimeout(() => setPicking(made.id), 220);
-      if (made) setTimeout(() => document.getElementById(`site-sec-${made.id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
+      reveal(made?.id);
     } catch (e) {
       fail(e as Error);
     }
@@ -183,23 +207,10 @@ export function SiteEditor({
         edit={edit}
         stickyTop={0}
       />
-      <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section">
-        <p className="mb-3 text-[13px] text-[#5A6270]">Sections stack down the page. You can move, hide or delete any of them later.</p>
-        <div className="grid gap-2">
-          {SECTION_TYPES.map((t) => (
-            <button key={t.type} type="button" onClick={() => void add(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors">
-              <span className="w-10 h-10 rounded-[11px] grid place-items-center text-[16px] flex-none" style={{ background: ICON[t.type][1] }} aria-hidden="true">
-                {ICON[t.type][0]}
-              </span>
-              <span className="min-w-0">
-                <b className="block text-[14px]">{t.name}</b>
-                <span className="block text-[12.5px] leading-snug text-[#5A6270]">{t.hint}</span>
-              </span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-4 text-[12px] leading-snug text-[#8A919C]">More on the way: the mutual action plan, your proposal’s summary, the agreement, questions and saved sections from the library.</p>
+      <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>
+        <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
       </SideDrawer>
+      <SaveSectionDialog quoteId={quoteId} section={saving} onClose={() => setSaving(null)} onSaved={(x) => (setSaving(null), notify(`Saved “${x.name}” to Library › Saved sections`))} />
       <SideDrawer open={!!picked} onClose={() => setPicking(null)} label={picked?.type === 'embed' ? 'What this section shows' : 'Cards in this section'} wide>
         {picked && (
           <CardPicker

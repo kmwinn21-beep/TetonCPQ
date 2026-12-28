@@ -25,6 +25,10 @@ export interface SiteEdit {
   moveToPage: (s: RoomSection, pageId: string) => void;
   /** Opens the card picker for a Links and media or Large embed section. */
   pickCards: (s: RoomSection) => void;
+  /** A second copy just below (showing the same cards). */
+  duplicate: (s: RoomSection) => void;
+  /** Saves a copy to Library › Saved sections. */
+  save: (s: RoomSection) => void;
 }
 
 export interface SiteData {
@@ -268,6 +272,14 @@ function SectionTools({ s, i, n, pages, edit }: { s: RoomSection; i: number; n: 
           </select>
         </span>
       )}
+      <button type="button" className={btn} onClick={() => edit.duplicate(s)} aria-label="Duplicate the section" title="Duplicate">
+        ⧉
+      </button>
+      <button type="button" className={btn} onClick={() => edit.save(s)} aria-label="Save to the library" title="Save to the library">
+        <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 3h12v18l-6-4-6 4Z" />
+        </svg>
+      </button>
       <button type="button" className={`${btn} hover:!text-[#B4442C]`} onClick={() => edit.remove(s)} aria-label="Delete the section" title="Delete">
         ✕
       </button>
