@@ -183,7 +183,8 @@ const textBody = (body: string) => {
   return out;
 };
 
-export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; actions?: React.ReactNode }) {
+/** bare: just the thing itself (a website room's Large embed section), no title, buttons or blocks. */
+export function ResourceView({ r, ctx, actions, bare = false }: { r: Resource; ctx: ViewCtx; actions?: React.ReactNode; bare?: boolean }) {
   const video = useRef<HTMLVideoElement>(null);
   const [seek, setSeek] = useState<number | null>(null);
   const [now, setNow] = useState(0);
@@ -223,6 +224,7 @@ export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; a
   return (
     <div className="[animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none]">
       {/* Phones: the buttons go under the title and its line, so the title keeps the full width. */}
+      {!bare && (
       <div className="flex flex-col sm:flex-row sm:items-start gap-3">
         <div className="min-w-0 sm:flex-1">
           <p className="text-[11px] font-extrabold uppercase tracking-[3px] text-[#D9553F]">{meta.label}</p>
@@ -238,9 +240,10 @@ export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; a
           {actions}
         </div>
       </div>
+      )}
 
       {/* The thing itself. */}
-      <div className="mt-5">
+      <div className={bare ? '' : 'mt-5'}>
         {r.kind === 'file' && r.file?.mime === 'application/pdf' && <PdfPages url={ctx.fileUrl(r)} label={r.title} />}
         {r.kind === 'file' && r.file?.mime.startsWith('image/') && (
           // eslint-disable-next-line @next/next/no-img-element
@@ -322,7 +325,7 @@ export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; a
         {r.kind === 'floorplan' && info && !hasPlanBlock && !ctx.edit && <FloorPlanView info={info} url={ctx.planUrl(info.planId)} allowDownload={r.allowDownload} onDownload={() => ctx.track?.({ kind: 'download', detail: 'floor plan' })} />}
       </div>
 
-      <Blocks r={r} ctx={ctx} info={info} jump={jump} now={now} canSeek={!!video.current || !!r.embed} />
+      {!bare && <Blocks r={r} ctx={ctx} info={info} jump={jump} now={now} canSeek={!!video.current || !!r.embed} />}
     </div>
   );
 }

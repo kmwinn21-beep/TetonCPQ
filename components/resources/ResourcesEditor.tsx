@@ -35,6 +35,8 @@ import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, 
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 import { EmbedForm } from './EmbedForm';
+import { SiteEditor } from './site/SiteEditor';
+import { sectionCards, type RoomSection, type RoomStyle } from '@/lib/resources/site';
 import { useTrack } from '@/lib/usage/track';
 
 interface Data {
@@ -55,6 +57,8 @@ interface Data {
   sharedDocs: SharedDocs | null;
   /** How the room was started (a template, a copy, blank), with its finish-setting-up list. */
   builtFrom: BuiltFrom | null;
+  /** Website rooms: the sections on its pages. */
+  roomSections: RoomSection[];
 }
 export type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
 export { docState } from '@/lib/resources/roomDocs';
@@ -189,6 +193,11 @@ export function ResourcesEditor({
   const [askSave, setAskSave] = useState<Resource | null>(null);
   const [askFromMenu, setAskFromMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Website rooms: the room page (edited in place) or the Cards (each card's settings and page, as in a classic room).
+  const [view, setView] = useState<'site' | 'cards'>(focusId ? 'cards' : 'site');
+  // A website section waiting on cards added from the library.
+  const libDone = useRef<((ids: number[]) => void) | null>(null);
+  const [styleAsk, setStyleAsk] = useState<RoomStyle | null>(null);
   // The shared link, opening on this tab.
   const copyLink = async () => {
     const base = await ensureLink();
@@ -278,11 +287,13 @@ export function ResourcesEditor({
     setD((x) => (x ? { ...x, resources: x.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)) } : x));
     later(`r${id}:${Object.keys(patch).sort().join(',')}`, () => api<{ resource: Resource }>(`${base}/items/${id}`, 'PATCH', patch).then((j) => 'fileId' in patch && setD((x) => (x ? { ...x, resources: x.resources.map((r) => (r.id === id ? j.resource : r)) } : x))));
   };
-  const addResource = async (body: Record<string, unknown>) => {
+  const addResource = async (body: Record<string, unknown>, o: { quiet?: boolean } = {}) => {
     setError(null);
     try {
       const j = await api<{ resource: Resource }>(`${base}/items`, 'POST', body);
       setD((x) => (x ? { ...x, resources: [...x.resources, j.resource] } : x));
+      // (A website section picked it: stay on the room page.)
+      if (o.quiet) return j.resource;
       setSel(j.resource.id);
       setSheet(true);
       setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' || j.resource.kind === 'matrix' ? 'settings' : 'page');
@@ -316,8 +327,30 @@ export function ResourcesEditor({
     }
   }, [quoteId]);
 
+  const switchStyle = async (style: RoomStyle) => {
+    setStyleAsk(null);
+    try {
+      const j = await api<{ settings: RoomSettings; roomSections: RoomSection[] }>(base, 'PUT', { style });
+      setD((x) => (x ? { ...x, settings: j.settings, roomSections: j.roomSections } : x));
+      setView('site');
+      setNotice(style === 'website' ? 'Now a website room. Your cards are laid out on its pages.' : 'Now a classic room. The website pages are kept if you switch back.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   if (typeof document === 'undefined') return null;
   const r = d && sel !== 'team' ? d.resources.find((x) => x.id === sel) ?? null : null;
+  const site = d?.settings.style === 'website';
+  const repCtx = (dd: Data): ViewCtx => ({
+    mode: 'rep',
+    fileUrl: (x, o) => `${base}/files/${o?.f ?? x.file?.id}${o?.dl ? '?dl=1' : ''}`,
+    planUrl: (pid) => `/api/quotes/${quoteId}/floorplans/${pid}`,
+    goUrl: (x, b) => (b ? (x.blocks.find((y) => y.id === b && y.type === 'button') as Extract<Block, { type: 'button' }> | undefined)?.url ?? '#' : x.url ?? '#'),
+    resources: dd.resources,
+    plans: dd.plans,
+    booking: dd.settings.showBooking ? dd.profiles.find((p) => p.userId === dd.settings.contactUserId)?.schedulingUrl ?? null : null,
+    onSelect: (id) => setSel(id),
+  });
   // Novelty, copy, preview and activity: in the header row on wider screens, folded under the header's ⌄ on phones.
   const extras = (
     <>
@@ -352,6 +385,8 @@ export function ResourcesEditor({
             {roomMenu && (
               <span className="absolute right-0 top-[calc(100%+6px)] z-30 w-[270px] rounded-xl bg-white p-1.5 text-left text-teton-ink shadow-[0_16px_40px_rgba(0,0,0,.25)] [animation:fadeScale_.12s_ease-out] motion-reduce:[animation:none]">
                 {([
+                  [site ? '☰' : '◧', site ? 'Switch to the classic style…' : 'Switch to the website style…', () => setStyleAsk(site ? 'classic' : 'website')],
+                  null,
                   ['🧭', 'Start over from a template…', () => setStarting('template')],
                   ['⧉', 'Copy another deal’s room…', () => setStarting('copy')],
                   null,
@@ -431,9 +466,34 @@ export function ResourcesEditor({
       )}
       {!d ? (
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
-      ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom) ? (
+      ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom && !(site && d.roomSections.length)) ? (
         <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
+      ) : site && view === 'site' ? (
+        <>
+          <ViewSwitch view={view} setView={setView} />
+          <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <SiteEditor
+              quoteId={quoteId}
+              settings={d.settings}
+              sections={d.roomSections}
+              resources={d.resources}
+              profiles={d.profiles}
+              customer={d.customer}
+              setSettings={setSettings}
+              setSections={(roomSections) => setD((x) => (x ? { ...x, roomSections } : x))}
+              later={later}
+              addResource={(b) => addResource(b, { quiet: true })}
+              upload={upload}
+              openLibrary={(done) => ((libDone.current = done), setPicker({ sectionId: null }))}
+              openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
+              ctx={repCtx(d)}
+              setError={setError}
+            />
+          </main>
+        </>
       ) : (
+        <>
+        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} />}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <CardList
             top={
@@ -570,6 +630,30 @@ export function ResourcesEditor({
             </main>
           )}
         </div>
+        </>
+      )}
+      {styleAsk && (
+        <div data-res-modal className="fixed inset-0 z-[120] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Change the room’s style">
+          <div className="absolute inset-0 bg-black/40 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={() => setStyleAsk(null)} />
+          <div className="relative w-full max-w-[440px] rounded-[18px] bg-white p-5 shadow-[0_24px_60px_rgba(0,0,0,.3)] [animation:fadeScale_.18s_ease-out] motion-reduce:[animation:none]">
+            <h2 className="text-[17px] font-bold">{styleAsk === 'website' ? 'Switch to the website style?' : 'Switch to the classic style?'}</h2>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[#5A6270]">
+              {styleAsk === 'website'
+                ? d && d.resources.length
+                  ? 'Anyone with the link will see the room as a website: a header, page tabs and sections. All your cards are kept and laid out on its pages, ready to rearrange. You can switch back.'
+                  : 'Anyone with the link will see the room as a website: a header, page tabs and sections. You can switch back.'
+                : 'Anyone with the link will see the cards list again. The website’s pages and sections are kept, so switching back brings them back as they are.'}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setStyleAsk(null)} className="min-h-[40px] px-4 rounded-[10px] border border-[#D5D9DE] text-[13px] font-semibold">
+                Cancel
+              </button>
+              <button type="button" onClick={() => void switchStyle(styleAsk)} className="min-h-[40px] px-4 rounded-[10px] bg-teton-ink text-white text-[13px] font-semibold">
+                Switch
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {saveTpl && d && (
         <SaveTemplateDialog
@@ -607,10 +691,11 @@ export function ResourcesEditor({
             sections={d.settings.sections}
             sectionId={picker?.sectionId ?? null}
             inRoom={new Set(d.resources.flatMap((x) => (x.libraryItemId ? [x.libraryItemId] : [])))}
-            onClose={() => setPicker(null)}
+            onClose={() => ((libDone.current = null), setPicker(null))}
             onAdded={(resources, added) => {
               setD((x) => (x ? { ...x, resources } : x));
               setPicker(null);
+              if (libDone.current) return (libDone.current(added), (libDone.current = null));
               if (added[0]) (setSel(added[0]), setSheet(true));
             }}
             onUploadHere={() => (setPicker(null), fileRef.current?.click())}
@@ -631,6 +716,23 @@ export function ResourcesEditor({
       )}
     </div>,
     document.body,
+  );
+}
+
+/** Website rooms: the room page itself, or each card's settings and page. */
+function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number }) {
+  return (
+    <div className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E8E4DC] bg-white px-4 md:px-5 py-2">
+      <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Room page or cards">
+        {(['site', 'cards'] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`relative z-[1] min-h-[34px] px-4 rounded-[8px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${view === v ? 'text-teton-ink' : 'text-teton-ui-gray'}`}>
+            {v === 'site' ? 'Room page' : 'Cards'}
+          </button>
+        ))}
+      </SegGroup>
+      <span className="text-[12px] text-teton-ui-gray">{view === 'site' ? 'The room as your prospect sees it. Click any text to change it.' : 'Each card’s settings and its own page. Sections on the room page show them.'}</span>
+      {view === 'cards' && loose > 0 && <span className="rounded-full bg-[#FFF4D6] px-2.5 py-1 text-[11.5px] font-semibold text-[#7A4B00]">{loose} {loose === 1 ? 'card isn’t' : 'cards aren’t'} on the room page yet</span>}
+    </div>
   );
 }
 

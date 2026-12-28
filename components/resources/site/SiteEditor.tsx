@@ -1,0 +1,334 @@
+'use client';
+
+/**
+ * The rep's editor for a website-style deal room: the room as the prospect will see it, changed in place (see
+ * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
+ */
+import { useEffect, useRef, useState } from 'react';
+import type { Profile } from '@/lib/data/profiles';
+import type { RoomPerson } from '@/lib/data/dealRooms';
+import type { Resource, RoomSettings } from '@/lib/resources/model';
+import { SECTION_TYPES, sectionCards, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
+import { cardLook } from '../CardIcon';
+import { EmbedForm } from '../EmbedForm';
+import { metaOf, type ViewCtx } from '../Viewers';
+import { SiteView, type SiteEdit } from './SiteView';
+
+async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
+  const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
+  const j = (await r.json().catch(() => ({}))) as T & { error?: string };
+  if (!r.ok) throw new Error(j.error ?? 'Something went wrong');
+  return j;
+}
+
+export const personOf = (p: Profile, line: string | null = null): RoomPerson => ({ userId: p.userId, name: p.name, title: p.title, email: p.email, phone: p.showPhone ? p.phone : null, photoUrl: p.photoUrl, linkedin: p.linkedin, bio: p.bio, schedulingUrl: p.schedulingUrl, line });
+
+/** A drawer from the right that slides in and back out (showing what it had while it leaves). */
+export function SideDrawer({ open, onClose, label, children, wide = false }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode; wide?: boolean }) {
+  const [shown, setShown] = useState(open);
+  const last = useRef<React.ReactNode>(children);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (open) return setShown(true);
+    const t = setTimeout(() => setShown(false), 200);
+    return () => clearTimeout(t);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), onClose());
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [open, onClose]);
+  if (!shown) return null;
+  return (
+    <div data-res-modal className="fixed inset-0 z-[110]" role="dialog" aria-modal="true" aria-label={label}>
+      <div className={`absolute inset-0 bg-black/30 ${open ? '[animation:fadeIn_.2s_ease-out]' : 'opacity-0 transition-opacity duration-200'} motion-reduce:[animation:none]`} onClick={onClose} />
+      <div className={`absolute right-0 top-0 bottom-0 w-full ${wide ? 'sm:w-[560px]' : 'sm:w-[460px]'} bg-[#FBF8F3] shadow-[-16px_0_40px_rgba(0,0,0,.18)] flex flex-col ${open ? 'drawer-in' : 'drawer-out'}`}>
+        <div className="flex items-center gap-3 border-b border-[#E8E4DC] px-5 py-3.5">
+          <h2 className="flex-1 text-[16px] font-bold">{label}</h2>
+          <button type="button" onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-[10px] grid place-items-center text-[16px] hover:bg-white">
+            ✕
+          </button>
+        </div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">{open ? children : last.current}</div>
+      </div>
+    </div>
+  );
+}
+
+const ICON: Record<SectionType, [string, string]> = {
+  embed: ['▣', '#E5EEFC'],
+  cards: ['▤', '#F0EBFB'],
+  text: ['¶', '#F1EEE8'],
+  welcome: ['👋', '#FDF0EE'],
+  team: ['👥', '#EEF8F1'],
+  cta: ['→', '#FFF4D6'],
+};
+
+export function SiteEditor({
+  quoteId,
+  settings,
+  sections,
+  resources,
+  profiles,
+  customer,
+  setSettings,
+  setSections,
+  later,
+  addResource,
+  upload,
+  openLibrary,
+  openCard,
+  ctx,
+  setError,
+}: {
+  quoteId: number;
+  settings: RoomSettings;
+  sections: RoomSection[];
+  resources: Resource[];
+  profiles: Profile[];
+  customer: string;
+  setSettings: (p: Partial<RoomSettings>) => void;
+  setSections: (s: RoomSection[]) => void;
+  later: (key: string, fn: () => Promise<unknown>) => void;
+  addResource: (b: Record<string, unknown>) => Promise<Resource | null>;
+  upload: (f: File) => Promise<number | null>;
+  /** The content library picker; calls back with the new cards' ids. */
+  openLibrary: (done: (ids: number[]) => void) => void;
+  /** A card's own settings and page (the Cards view). */
+  openCard: (id: number) => void;
+  ctx: ViewCtx;
+  setError: (m: string | null) => void;
+}) {
+  const base = `/api/quotes/${quoteId}/resources/sections`;
+  const [page, setPage] = useState(settings.pages[0]?.id ?? '');
+  const [adding, setAdding] = useState<{ pageId: string; after: number } | null>(null);
+  const [picking, setPicking] = useState<number | null>(null);
+  const secsRef = useRef(sections);
+  secsRef.current = sections;
+  const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
+  const fail = (e: Error) => setError(e.message);
+  const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
+
+  const edit: SiteEdit = {
+    setSite: (p: Partial<SiteHeader>) => setSettings({ site: { ...settings.site, ...p } }),
+    setPages: (pages: RoomPage[]) => {
+      setSettings({ pages });
+      setSections(secsRef.current.filter((s) => pages.some((p) => p.id === s.pageId)));
+    },
+    addAt: (pageId, after) => setAdding({ pageId, after }),
+    patch: (id, p) => {
+      replace(id, (s) => ({ ...s, ...(p.title !== undefined ? { title: p.title } : {}), ...(p.hidden !== undefined ? { hidden: p.hidden } : {}), ...(p.body !== undefined ? { body: p.body } : {}) }) as RoomSection);
+      const key = `sec${id}:${Object.keys(p).sort().join(',')}`;
+      later(key, () => api(`${base}/${id}`, 'PATCH', p));
+    },
+    remove: (s) => {
+      if (!window.confirm(`Delete the “${s.title}” section? ${sectionCards(s).length ? 'Its cards stay in the room.' : ''}`)) return;
+      setSections(secsRef.current.filter((x) => x.id !== s.id));
+      void api(`${base}/${s.id}`, 'DELETE').catch(fail);
+    },
+    move: (s, by) => {
+      const onPage = secsRef.current.filter((x) => x.pageId === s.pageId);
+      const i = onPage.findIndex((x) => x.id === s.id);
+      const j = i + by;
+      if (j < 0 || j >= onPage.length) return;
+      [onPage[i], onPage[j]] = [onPage[j], onPage[i]];
+      setSections([...secsRef.current.filter((x) => x.pageId !== s.pageId), ...onPage.map((x, k) => ({ ...x, position: k }))]);
+      later(`order:${s.pageId}`, () => api(base, 'PUT', { pageId: s.pageId, ids: onPage.map((x) => x.id) }));
+    },
+    moveToPage: (s, pageId) => {
+      void api<{ roomSections: RoomSection[] }>(`${base}/${s.id}`, 'PATCH', { pageId }).then((j) => setSections(j.roomSections), fail);
+    },
+    pickCards: (s) => setPicking(s.id),
+  };
+
+  const add = async (type: SectionType) => {
+    if (!adding) return;
+    try {
+      const j = await api<{ roomSections: RoomSection[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after });
+      const before = new Set(secsRef.current.map((s) => s.id));
+      setSections(j.roomSections);
+      setAdding(null);
+      const made = j.roomSections.find((s) => !before.has(s.id));
+      // A section of cards or an embed starts by picking what it shows.
+      if (made && (made.type === 'cards' || made.type === 'embed')) setTimeout(() => setPicking(made.id), 220);
+      if (made) setTimeout(() => document.getElementById(`site-sec-${made.id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
+    } catch (e) {
+      fail(e as Error);
+    }
+  };
+
+  const picked = sections.find((s) => s.id === picking) ?? null;
+  return (
+    <>
+      <SiteView
+        data={{
+          site: settings.site,
+          pages: settings.pages,
+          sections,
+          resources,
+          contact: contact ? personOf(contact) : null,
+          team: settings.team.flatMap((t) => {
+            const p = profiles.find((x) => x.userId === t.userId);
+            return p ? [personOf(p, t.line)] : [];
+          }),
+          customer,
+          booking: settings.showBooking ? contact?.schedulingUrl ?? null : null,
+        }}
+        page={page}
+        setPage={setPage}
+        onOpen={openCard}
+        onProposal={() => {}}
+        ctx={ctx}
+        edit={edit}
+        stickyTop={0}
+      />
+      <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section">
+        <p className="mb-3 text-[13px] text-[#5A6270]">Sections stack down the page. You can move, hide or delete any of them later.</p>
+        <div className="grid gap-2">
+          {SECTION_TYPES.map((t) => (
+            <button key={t.type} type="button" onClick={() => void add(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors">
+              <span className="w-10 h-10 rounded-[11px] grid place-items-center text-[16px] flex-none" style={{ background: ICON[t.type][1] }} aria-hidden="true">
+                {ICON[t.type][0]}
+              </span>
+              <span className="min-w-0">
+                <b className="block text-[14px]">{t.name}</b>
+                <span className="block text-[12.5px] leading-snug text-[#5A6270]">{t.hint}</span>
+              </span>
+            </button>
+          ))}
+        </div>
+        <p className="mt-4 text-[12px] leading-snug text-[#8A919C]">More on the way: the mutual action plan, your proposal’s summary, the agreement, questions and saved sections from the library.</p>
+      </SideDrawer>
+      <SideDrawer open={!!picked} onClose={() => setPicking(null)} label={picked?.type === 'embed' ? 'What this section shows' : 'Cards in this section'} wide>
+        {picked && (
+          <CardPicker
+            key={picked.id}
+            section={picked}
+            resources={resources}
+            addResource={addResource}
+            upload={upload}
+            openLibrary={openLibrary}
+            onDone={(ids) => {
+              edit.patch(picked.id, { body: picked.type === 'embed' ? { resourceId: ids[0] ?? null } : { ...picked.body, resourceIds: ids } });
+              setPicking(null);
+            }}
+          />
+        )}
+      </SideDrawer>
+    </>
+  );
+}
+
+const showsInline = (r: Resource) => r.kind === 'embed' || r.kind === 'video' || (r.kind === 'file' && (r.file?.mime === 'application/pdf' || !!r.file?.mime.startsWith('image/')));
+
+function CardPicker({ section, resources, addResource, upload, openLibrary, onDone }: { section: RoomSection; resources: Resource[]; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; upload: (f: File) => Promise<number | null>; openLibrary: (done: (ids: number[]) => void) => void; onDone: (ids: number[]) => void }) {
+  const single = section.type === 'embed';
+  const [ids, setIds] = useState<number[]>(sectionCards(section));
+  const [form, setForm] = useState<null | 'embed' | 'link'>(null);
+  const [url, setUrl] = useState('');
+  const [title, setTitle] = useState('');
+  const [busy, setBusy] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const toggle = (id: number) => setIds((x) => (single ? [id] : x.includes(id) ? x.filter((y) => y !== id) : [...x, id]));
+  const took = (r: Resource | null) => r && (single ? onDone([r.id]) : setIds((x) => [...x, r.id]));
+  const list = single ? [...resources.filter(showsInline), ...resources.filter((r) => !showsInline(r))] : resources;
+  const btn = 'min-h-[40px] px-3 rounded-[10px] border border-[#D5D9DE] bg-white text-[13px] font-semibold hover:border-teton-ink transition-colors';
+  return (
+    <div>
+      <p className="text-[12px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">Add something new</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <button type="button" className={btn} onClick={() => setForm(form === 'embed' ? null : 'embed')} aria-expanded={form === 'embed'}>
+          ⧉ Embed
+        </button>
+        {!single && (
+          <button type="button" className={btn} onClick={() => setForm(form === 'link' ? null : 'link')} aria-expanded={form === 'link'}>
+            ↗ Link
+          </button>
+        )}
+        <button type="button" className={btn} onClick={() => fileRef.current?.click()}>
+          ⤒ Upload
+        </button>
+        <button type="button" className={btn} onClick={() => openLibrary((added) => (single ? added[0] && onDone([added[0]]) : setIds((x) => [...x, ...added.filter((a) => !x.includes(a))])))}>
+          📚 From the library
+        </button>
+      </div>
+      <input
+        ref={fileRef}
+        type="file"
+        className="hidden"
+        accept={single ? 'application/pdf,video/mp4,video/quicktime,video/webm,image/*' : 'application/pdf,video/mp4,video/quicktime,video/webm,image/*,.ppt,.pptx,.doc,.docx,.xls,.xlsx'}
+        onChange={async (e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (!f) return;
+          setBusy(`Uploading ${f.name}…`);
+          const id = await upload(f);
+          if (id) took(await addResource({ kind: 'file', fileId: id, saveToLibrary: false }));
+          setBusy(null);
+        }}
+      />
+      {busy && <p className="mt-2 text-[12.5px] text-[#5A6270]" role="status">{busy}</p>}
+      {form === 'embed' && (
+        <div className="mt-2 rounded-[13px] border border-[#ECE8DF] bg-white [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
+          <EmbedForm libraryDefault={false} onBack={() => setForm(null)} onAdd={async (b) => {
+            const r = await addResource(b);
+            if (r) (took(r), setForm(null));
+            return !!r;
+          }} />
+        </div>
+      )}
+      {form === 'link' && (
+        <form
+          className="mt-2 space-y-2 rounded-[13px] border border-[#ECE8DF] bg-white p-3 [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]"
+          onSubmit={async (e) => {
+            e.preventDefault();
+            const r = await addResource({ kind: 'link', url, title, saveToLibrary: false });
+            if (r) (took(r), setForm(null), setUrl(''), setTitle(''));
+          }}
+        >
+          <input autoFocus value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Link" className="w-full h-10 rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] outline-none focus:border-[#3F8CEA]" />
+          <input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" aria-label="Title" className="w-full h-10 rounded-[9px] border border-[#D5D9DE] px-2.5 text-[13px] outline-none focus:border-[#3F8CEA]" />
+          <div className="flex justify-end">
+            <button type="submit" disabled={!url.trim()} className="h-9 px-3.5 rounded-lg bg-teton-ink text-white text-[13px] font-semibold disabled:opacity-50">
+              Add link
+            </button>
+          </div>
+        </form>
+      )}
+
+      <p className="mt-5 text-[12px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">{single ? 'Or pick one from this room' : 'From this room'}</p>
+      <div className="mt-2 grid gap-1.5" role={single ? 'radiogroup' : 'group'} aria-label="Cards in this room">
+        {list.map((r) => {
+          const on = ids.includes(r.id);
+          const look = cardLook(r);
+          return (
+            <button key={r.id} type="button" role={single ? 'radio' : 'checkbox'} aria-checked={on} onClick={() => (single ? onDone([r.id]) : toggle(r.id))} className={`flex items-center gap-3 rounded-[12px] border px-3 py-2.5 text-left transition-colors ${on ? 'border-[#3F8CEA] bg-[#F3F7FD]' : 'border-[#E8E4DC] bg-white hover:border-[#C9CDD3]'}`}>
+              <span className="w-9 h-9 rounded-[10px] grid place-items-center flex-none overflow-hidden text-[15px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
+                {look.node}
+              </span>
+              <span className="min-w-0 flex-1">
+                <b className="block truncate text-[13.5px]">{r.title}</b>
+                <span className="block text-[12px] text-[#8A919C]">{metaOf(r).label}{r.hidden ? ' · hidden' : ''}{single && !showsInline(r) ? ' · shows as a card' : ''}</span>
+              </span>
+              {!single && (
+                <span className={`w-5 h-5 rounded-md border-2 grid place-items-center text-[11px] text-white transition-colors ${on ? 'bg-[#3F8CEA] border-[#3F8CEA]' : 'border-[#C9CDD3]'}`} aria-hidden="true">
+                  {on ? '✓' : ''}
+                </span>
+              )}
+            </button>
+          );
+        })}
+        {!list.length && <p className="text-[13px] text-[#5A6270]">No cards in this room yet. Add something new above.</p>}
+      </div>
+      {!single && (
+        <div className="sticky bottom-0 mt-4 -mx-5 px-5 py-3 border-t border-[#E8E4DC] bg-[#FBF8F3] flex items-center gap-3">
+          <span className="flex-1 text-[12.5px] text-[#5A6270]">{ids.length} {ids.length === 1 ? 'card' : 'cards'} · in the order you picked them</span>
+          <button type="button" onClick={() => onDone(ids)} className="min-h-[40px] px-4 rounded-[10px] bg-teton-ink text-white text-[13px] font-semibold">
+            Done
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}

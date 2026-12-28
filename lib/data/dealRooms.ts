@@ -460,6 +460,8 @@ export interface ProspectRoom {
   /** Teton Novelty Mode: show the cards like the Teton dashboard. */
   novelty: boolean;
   style: RoomStyle;
+  /** The customer's name (the deal's). */
+  customer: string;
   /** Website rooms: pages with something on them, the header ({customer} filled in) and the sections they see. */
   pages: RoomPage[];
   site: SiteHeader;
@@ -493,8 +495,8 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
 }
 
 /** A website room as the prospect sees it: no hidden sections, no cards they can't open, no empty pages. */
-async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[]): Promise<Pick<ProspectRoom, 'style' | 'pages' | 'site' | 'roomSections'>> {
-  if (room.style !== 'website') return { style: 'classic', pages: [], site: room.site, roomSections: [] };
+async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[]): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections'>> {
+  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [] };
   const shown = new Set(resources.map((x) => x.id));
   const roomSections = (await listSections(db, l.dealId))
     .filter((s) => !s.hidden)
@@ -502,7 +504,7 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
     .filter((s) => (s.type === 'cards' ? s.body.resourceIds.length > 0 : s.type === 'embed' ? s.body.resourceId != null : true))
     .map((s) => ({ ...s, title: fillCustomer(s.title, l.dealName), ...(s.type === 'welcome' ? { body: { message: fillCustomer(s.body.message, l.dealName) } } : {}) }) as RoomSection);
   const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
-  return { style: 'website', pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)) };
+  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)) };
 }
 
 // ---------------------------------------------------------------- engagement

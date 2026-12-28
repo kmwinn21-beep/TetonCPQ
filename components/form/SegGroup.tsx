@@ -17,7 +17,7 @@ export function SegGroup({ className = '', thumbClass = 'bg-brand-secondary', la
     const el = ref.current;
     if (!el) return;
     const place = () => {
-      const on = el.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], input:checked + *');
+      const on = el.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], [role="tab"][aria-selected="true"], input:checked + *');
       if (!on) return setBox(null);
       const a = el.getBoundingClientRect();
       const b = on.getBoundingClientRect();
@@ -32,7 +32,7 @@ export function SegGroup({ className = '', thumbClass = 'bg-brand-secondary', la
     const ro = new ResizeObserver(place);
     ro.observe(el);
     const mo = new MutationObserver(place);
-    mo.observe(el, { subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-pressed', 'class'] });
+    mo.observe(el, { subtree: true, attributes: true, attributeFilter: ['aria-checked', 'aria-pressed', 'aria-selected', 'class'] });
     el.addEventListener('change', place);
     return () => {
       cancelAnimationFrame(t);
