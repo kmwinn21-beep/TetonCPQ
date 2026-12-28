@@ -37,6 +37,8 @@ export interface SiteLive {
   loading?: number | null;
   /** The editor: the deal's figures aren't shared yet, and why. */
   notes?: Partial<Record<'proposal' | 'agreement' | 'people', string>>;
+  /** The editor: the version the share link shows the prospect (null: no link yet). */
+  sharedVersionNo?: number | null;
 }
 
 const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-black transition-colors disabled:opacity-50';
@@ -356,7 +358,13 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
             View the full proposal →
           </button>
         )}
-        <span className="text-[12.5px] text-[#8A919C]">From proposal v{f.versionNo}. It updates when the proposal does.</span>
+        {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo ? (
+          <span className="rounded-[10px] bg-[#FFF4D6] px-2.5 py-1.5 text-[12.5px] leading-snug text-[#8A5A00]">
+            Showing {f.draft ? 'your draft, ' : ''}v{f.versionNo}. The prospect sees v{live.sharedVersionNo}, the version the link shares, until you share this one.
+          </span>
+        ) : (
+          <span className="text-[12.5px] text-[#8A919C]">{f.draft ? `From your draft, v${f.versionNo}. It updates as you change the deal.` : `From proposal v${f.versionNo}. It updates when the proposal does.`}</span>
+        )}
         {edit && (
           <button type="button" role="switch" aria-checked={body.lines} onClick={() => edit.patch(s.id, { body: { lines: !body.lines } })} className="ml-auto flex items-center gap-2 min-h-[36px] text-[13px] font-semibold text-[#4A515C]">
             Show products

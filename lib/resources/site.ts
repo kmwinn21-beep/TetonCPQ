@@ -369,6 +369,8 @@ export interface ProposalFacts {
   } | null;
   /** The figures are for version N. */
   versionNo: number;
+  /** Version N is a draft (the rep's work in progress; only the editor shows one). */
+  draft?: boolean;
 }
 export interface AgreementFacts {
   signedAt: string | null;

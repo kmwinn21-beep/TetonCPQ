@@ -100,12 +100,14 @@ export function productRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, l
 /** A version's proposal facts (null: no figures saved). */
 export async function versionProposal(db: Client, dealId: number, versionId: number): Promise<ProposalFacts | null> {
   const v = await getVersion(db, versionId);
-  if (!v || !v.outputs) return null;
+  // A draft (the rep's work in progress) has no saved figures: it's priced from its inputs as they are now.
+  const draft = v?.status === 'draft';
+  if (!v || (!draft && !v.outputs)) return null;
   const money = await dealMoney(db, dealId);
   const book = (await loadPriceBook(db, money.code)).book;
-  let lines = await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
+  let lines = draft ? [] : await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
   if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), book, undefined, moneyOf(money));
-  return proposalFacts(v.inputs, book, lines, money, v.versionNo);
+  return { ...proposalFacts(v.inputs, book, lines, money, v.versionNo), ...(draft ? { draft: true } : {}) };
 }
 
 export interface FactsFor {

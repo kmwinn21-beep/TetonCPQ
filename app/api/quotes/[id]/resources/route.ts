@@ -29,6 +29,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const docs = work && work.quoteId === quoteId && work.status !== 'draft' ? docsOf((await getProposalCustomization(db, work.id)).layout).map((d) => ({ id: d.id, name: d.name, type: d.type, pages: bcPagesOf(d.layout).length, print: docPrint(d) })) : [];
     const shared = link && v && v.quoteId === quoteId ? { versionId: v.id, versionNo: v.versionNo, figures: !!v.outputs, prints: Object.fromEntries(docsOf((await getProposalCustomization(db, v.id)).layout).map((d) => [d.id, docPrint(d)])) } : null;
     const roomSections = await listSections(db, dealId);
+    // The deal's work in progress (its draft, priced as it is now), for the editor's proposal summary.
+    const dr = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? AND status = 'draft' LIMIT 1", args: [quoteId] });
+    const draftId = dr.rows.length ? Number(dr.rows[0].id) : null;
     const settings = await getRoom(db, dealId, ownerId);
     const team = await db.execute({ sql: 'SELECT email FROM users WHERE id = ? OR id IN (SELECT user_id FROM deal_collaborators WHERE deal_id = ?)', args: [ownerId ?? 0, dealId] });
     return NextResponse.json(
@@ -36,8 +39,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         settings,
         resources: await listResources(db, dealId),
         roomSections,
-        // The figures as the link shares them (else the version being worked on).
-        facts: await roomFacts(db, roomSections, { dealId, versionId: v && v.quoteId === quoteId ? v.id : null, proposal: true, teamEmails: new Set(team.rows.map((x) => String(x.email).toLowerCase())), seen: true }),
+        // The figures of the version being worked on (draft included), so the editor follows the deal's inputs.
+        // The prospect sees the version the link shares (sharedDocs.versionNo): the editor says when that's older.
+        facts: await roomFacts(db, roomSections, { dealId, versionId: draftId ?? (work && work.quoteId === quoteId ? work.id : v && v.quoteId === quoteId ? v.id : null), proposal: true, teamEmails: new Set(team.rows.map((x) => String(x.email).toLowerCase())), seen: true }),
         profiles: await listProfiles(db),
         plans: v && v.quoteId === quoteId ? await floorPlanInfo(db, quoteId, v.inputs) : [],
         customer,

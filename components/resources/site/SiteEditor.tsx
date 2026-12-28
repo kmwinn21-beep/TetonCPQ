@@ -84,6 +84,7 @@ export function SiteEditor({
   logoAt,
   setLogoAt,
   setProfiles,
+  sharedVersionNo,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -115,6 +116,8 @@ export function SiteEditor({
   logoAt: string | null;
   setLogoAt: (v: string | null) => void;
   setProfiles: (p: Profile[]) => void;
+  /** The version the share link shows the prospect (null: no link yet). */
+  sharedVersionNo: number | null;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -268,6 +271,7 @@ export function SiteEditor({
           booking: settings.showBooking ? contact?.schedulingUrl ?? null : null,
           contactName: contact?.name ?? null,
           loading: loadingFacts,
+          sharedVersionNo,
           check: async (sid, stepId, done) => {
             try {
               const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });

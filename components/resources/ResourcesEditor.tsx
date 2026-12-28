@@ -503,6 +503,7 @@ export function ResourcesEditor({
               logoAt={d.logoAt ?? null}
               setLogoAt={(logoAt) => setD((x) => (x ? { ...x, logoAt } : x))}
               setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
+              sharedVersionNo={d.sharedDocs?.versionNo ?? null}
             />
           </main>
         </>

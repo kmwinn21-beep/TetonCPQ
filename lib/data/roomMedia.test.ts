@@ -9,7 +9,9 @@ import { addResource, roomForLink, saveRoom } from './dealRooms';
 import { insertSection, listSections, updateSection } from './roomSite';
 import { linkByToken, saveShareLink } from './shareLinks';
 import { addSaved, saveSection } from './savedSections';
-import { pilotRows } from './roomFacts';
+import { pilotRows, versionProposal } from './roomFacts';
+import { getQuoteEditor, saveDraft, saveVersion } from './quotes';
+import { newCommunity } from '@/lib/quote/draft';
 import { getLogo, logoVersion, setLogo } from './roomLogo';
 import { US_MONEY } from '@/lib/money';
 import { newBody, normalizeBody, remapBody, sectionCards, type RoomSection } from '@/lib/resources/site';
@@ -115,6 +117,24 @@ describe('the pilot at a glance', () => {
       { name: 'Teton sensor', community: 'Cedar Ridge', qty: 20, monthly: 'No charge' },
       { name: 'Teton sensor', community: 'Willow Haven', qty: 8, monthly: '$240' },
     ]);
+  });
+});
+
+describe('the editor’s proposal summary', () => {
+  it('follows the draft’s inputs as they change, while a saved version keeps its figures', async () => {
+    const { quoteId, dealId } = await createDeal(db, 'Willow Haven', { userId: dana });
+    const ed = (await getQuoteEditor(db, quoteId))!;
+    const d = { ...ed.draft, communities: [{ ...newCommunity(0), id: 'c1', name: 'Site A', alBeds: 100, pilot: true }], schedule: { ...ed.draft.schedule, withPilot: true, pilotLengthMonths: 3 } };
+    await saveDraft(db, quoteId, { ...d, commercial: { ...d.commercial, pilotRate: 75 } });
+    const v1 = await saveVersion(db, quoteId, 'First');
+    const draftId = Number((await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? AND status = 'draft'", args: [quoteId] })).rows[0].id);
+    await saveDraft(db, quoteId, { ...d, commercial: { ...d.commercial, pilotRate: 0 } });
+    const saved = await versionProposal(db, dealId, v1.versionId);
+    const draft = await versionProposal(db, dealId, draftId);
+    expect(saved?.pilot?.rate).toBe('$75');
+    expect(draft?.draft).toBe(true);
+    expect(draft?.pilot?.rate).toBeNull();
+    expect(draft?.pilot?.total).toBe('No charge');
   });
 });
 
