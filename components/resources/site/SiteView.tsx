@@ -200,10 +200,10 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                     <h2 id={`site-h-${s.id}`} className="min-w-0 flex-1 text-[20px] sm:text-[22px] font-bold tracking-[-.02em] break-words">{s.title}</h2>
                   )}
                   {edit && s.hidden && <span className="rounded-full bg-[#EEF0F2] px-2.5 py-1 text-[11.5px] font-semibold text-[#5A6270]">Hidden from the prospect</span>}
-                  {seen?.(s) && <span className="text-[12px] text-[#8A919C]">{seen(s)}</span>}
+                  {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                 </div>
-                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, onProposal }} />
+                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, contactName: data.contact?.name ?? null, onProposal }} />
               </section>
               {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, s.id)} />}
             </div>

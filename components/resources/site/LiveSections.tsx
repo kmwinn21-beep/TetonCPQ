@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
-import { planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
+import { bookingEmbed, planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
 import type { SiteEdit } from './SiteView';
 
 /** A comment thread on a Questions section (the link's, with Teton's replies). */
@@ -31,6 +31,10 @@ export interface SiteLive {
   /** Opens the proposal tab. */
   onProposal?: () => void;
   booking: string | null;
+  /** The booking page's owner (the room's main contact). */
+  contactName?: string | null;
+  /** The editor: a section just added whose figures are still loading. */
+  loading?: number | null;
   /** The editor: the deal's figures aren't shared yet, and why. */
   notes?: Partial<Record<'proposal' | 'agreement' | 'people', string>>;
 }
@@ -62,6 +66,14 @@ function Intro({ s, text, edit, placeholder }: { s: RoomSection; text: string; e
 
 /** The body of a deal-aware section (null: not one of them). */
 export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; edit: SiteEdit | null }) {
+  if (live.loading === s.id && s.type !== 'plan')
+    return (
+      <div className="grid gap-3" role="status" aria-label="Loading from the deal">
+        <div className="h-20 rounded-[16px] bg-[#F4F1EB] animate-pulse motion-reduce:animate-none" />
+        <div className="h-12 rounded-[14px] bg-[#F7F5F1] animate-pulse motion-reduce:animate-none" />
+        <span className="text-[12.5px] text-[#8A919C]">Loading from the deal…</span>
+      </div>
+    );
   switch (s.type) {
     case 'plan':
       return <Plan s={s} body={s.body} live={live} edit={edit} />;
@@ -73,7 +85,7 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
         <div>
           <Intro s={s} text={s.body.text} edit={edit} placeholder="A line above the documents (optional)" />
           {a ? (
-            <div className="grid gap-2.5">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
               {a.docs.map((d, i) => (
                 <div key={i} className="flex items-center gap-3 rounded-[14px] border border-[#EFEBE4] bg-[#FDFCFA] px-4 py-3.5">
                   <span className="w-10 h-10 rounded-[11px] grid place-items-center flex-none bg-[#F0EBFB] text-[16px]" aria-hidden="true">
@@ -115,29 +127,44 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
           ))}
         </div>
       ) : (
-        <p className={empty}>{edit ? live.notes?.people ?? 'The customer’s people show here: those on the shared link and the agreement’s people, with their titles. Add them from Share or the Agreement tab.' : 'Nothing here yet.'}</p>
+        <p className={empty}>{edit ? live.notes?.people ?? 'The customer’s people show here: those on the shared link and the agreement’s people, with their titles. Add them from Share or the Agreement tab. Until then, this section stays hidden from the prospect.' : 'Nothing here yet.'}</p>
       );
     }
     case 'qa':
       return <Questions s={s} live={live} edit={edit} />;
-    case 'booking':
+    case 'booking': {
+      const frame = bookingEmbed(live.booking);
       return (
         <div>
           <Intro s={s} text={s.body.text} edit={edit} placeholder="A line above the booking page (optional)" />
-          {live.booking ? (
+          {live.booking && frame ? (
             <>
               <div className="overflow-hidden rounded-[16px] border border-[#EFEBE4] bg-white">
-                <iframe src={live.booking} title={s.title} loading="lazy" className="block w-full h-[640px] max-sm:h-[560px]" />
+                <iframe src={frame} title={s.title} loading="lazy" className="block w-full h-[640px] max-sm:h-[560px]" />
               </div>
               <a href={live.booking} target="_blank" rel="noopener noreferrer" className="mt-3 inline-block text-[13.5px] font-semibold text-[#1F5FB5] hover:underline">
                 Open the booking page in a new tab →
               </a>
             </>
+          ) : live.booking ? (
+            <div className="flex flex-col sm:flex-row sm:items-center gap-4 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 sm:p-5">
+              <span className="w-12 h-12 rounded-[13px] grid place-items-center flex-none bg-[#E5EEFC] text-[20px]" aria-hidden="true">
+                📅
+              </span>
+              <span className="min-w-0 flex-1 text-[14.5px] leading-snug text-[#2E3440]">
+                {live.contactName ? `Pick a time on ${live.contactName.split(/\s+/)[0]}’s calendar.` : 'Pick a time on our calendar.'}
+                {edit && <span className="mt-1 block text-[12px] text-[#8A919C]">This booking site doesn’t allow showing its page inside the room, so the prospect gets a button. Calendly, HubSpot, Cal.com, SavvyCal and Google appointment pages show in place.</span>}
+              </span>
+              <a href={live.booking} target="_blank" rel="noopener noreferrer" className={btnPri}>
+                Book a time
+              </a>
+            </div>
           ) : (
             <p className={empty}>{edit ? 'The main contact has no booking link, or booking is off in Your Team. Until then, this section stays hidden from the prospect.' : 'Nothing here yet.'}</p>
           )}
         </div>
       );
+    }
     default:
       return null;
   }
@@ -176,7 +203,7 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
           </span>
         </div>
       )}
-      <div className="grid gap-2.5">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2.5">
         {body.phases.map((p, pi) => {
           const d = p.steps.filter((x) => done(x.id)).length;
           const finished = p.steps.length > 0 && d === p.steps.length;
@@ -185,7 +212,7 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
           return (
             <div key={p.id} className="rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA]">
               <div className="flex items-center gap-2 px-3 sm:px-4 py-2.5">
-                <button type="button" onClick={() => setShut({ ...shut, [p.id]: !isShut })} aria-expanded={!isShut} aria-label={`${isShut ? 'Open' : 'Close'} ${p.name || 'this phase'}`} className="w-9 h-9 -ml-1 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F1EEE8]">
+                <button type="button" onClick={() => setShut({ ...shut, [p.id]: !isShut })} aria-expanded={!isShut} aria-controls={`plan-${s.id}-${p.id}`} aria-label={`${isShut ? 'Open' : 'Close'} ${p.name || 'this phase'}`} className="w-9 h-9 -ml-1 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F1EEE8]">
                   <span className={`inline-block transition-transform duration-300 motion-reduce:transition-none ${isShut ? '-rotate-90' : ''}`} aria-hidden="true">
                     ▾
                   </span>
@@ -205,7 +232,7 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
                   </button>
                 )}
               </div>
-              <Collapse open={!isShut}>
+              <Collapse open={!isShut} id={`plan-${s.id}-${p.id}`}>
                 <div className="border-t border-[#EFEBE4] px-2 sm:px-3 py-1.5">
                   {p.steps.map((x, si) => {
                     const c = done(x.id);
@@ -228,9 +255,9 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
                         {edit ? (
                           <>
                             <input aria-label="Step" value={x.text} maxLength={200} placeholder="What happens" onChange={(e) => upStep({ text: e.target.value })} className={`${field} flex-1 basis-[180px] text-[14.5px]`} />
-                            <input aria-label="Who" value={x.owner} maxLength={60} placeholder="Who" onChange={(e) => upStep({ owner: e.target.value })} className={`${field} w-[120px] max-sm:ml-11 text-[13px] text-[#5A6270]`} />
-                            <input aria-label="When" value={x.due} maxLength={40} placeholder="When" onChange={(e) => upStep({ due: e.target.value })} className={`${field} w-[96px] text-[13px] text-[#5A6270]`} />
-                            <button type="button" onClick={() => upPhase(pi, { steps: p.steps.filter((_, j) => j !== si) })} aria-label={`Delete the step ${x.text}`} className="w-9 h-9 flex-none grid place-items-center rounded-lg text-[#8A919C] hover:text-[#B4442C] hover:bg-[#FDF0EE]">
+                            <input aria-label="Who" value={x.owner} maxLength={60} placeholder="Who" onChange={(e) => upStep({ owner: e.target.value })} className={`${field} w-[120px] max-sm:w-[100px] max-sm:ml-11 text-[13px] text-[#5A6270]`} />
+                            <input aria-label="When" value={x.due} maxLength={40} placeholder="When" onChange={(e) => upStep({ due: e.target.value })} className={`${field} w-[96px] max-sm:w-[80px] text-[13px] text-[#5A6270]`} />
+                            <button type="button" onClick={() => upPhase(pi, { steps: p.steps.filter((_, j) => j !== si) })} aria-label={`Delete the step ${x.text}`} className="max-sm:ml-auto w-9 h-9 flex-none grid place-items-center rounded-lg text-[#8A919C] hover:text-[#B4442C] hover:bg-[#FDF0EE]">
                               ✕
                             </button>
                           </>
@@ -369,7 +396,7 @@ function Questions({ s, live, edit }: { s: RoomSection; live: SiteLive; edit: Si
             </form>
           )}
           {err && <p role="alert" className="mt-2 text-[13px] text-[#B4442C]">{err}</p>}
-          <div className="mt-4 grid gap-3">
+          <div className="mt-4 grid gap-3" aria-live="polite">
             {threads.map((t) => {
               const answers = t.replies.filter((r) => !r.prospect);
               return (

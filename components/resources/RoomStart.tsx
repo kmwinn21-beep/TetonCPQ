@@ -224,7 +224,7 @@ export function RoomStart({ quoteId, customer, replacing, onStarted, onCancel, i
   const opts: Array<['template' | 'copy' | 'blank', string, string, string, string | null]> = [
     ['template', '🧩', 'Use a template', 'Your team’s ready-made rooms: sections, cards, pages and the Your Team page.', data && data.templates.length ? (data.templates.length > 1 ? `${data.templates.length} templates` : '1 template') : 'None saved yet'],
     ['copy', '⧉', 'Copy another deal’s room', 'Start from a room you’ve already built. Its prospect activity and comments stay behind.', data ? (data.sources.length ? `${plural(data.sources.length, 'deal')} to copy from` : 'No other rooms yet') : null],
-    ['blank', '＋', 'Start blank', style === 'website' ? 'A welcome, your team and a next step on the standard pages, ready to fill.' : 'The four standard sections and the Your Team page, nothing else.', null],
+    ['blank', '＋', 'Start blank', style === 'website' ? 'A welcome, a mutual action plan, your team and a next step, ready to fill.' : 'The four standard sections and the Your Team page, nothing else.', null],
   ];
   return (
     <div className="flex-1 min-h-0 overflow-y-auto px-4 sm:px-8 pt-8 sm:pt-11 pb-16">

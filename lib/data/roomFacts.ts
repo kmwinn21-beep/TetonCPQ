@@ -93,19 +93,23 @@ export interface FactsFor {
 /** The facts the room's sections need. */
 export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor): Promise<RoomFacts> {
   const has = (t: RoomSection['type']) => sections.some((s) => s.type === t);
-  const out: RoomFacts = { proposal: null, agreement: null, people: [], checks: {} };
-  if (has('proposal') && o.proposal && o.versionId) out.proposal = await versionProposal(db, o.dealId, o.versionId).catch(() => null);
-  if (has('agreement')) out.agreement = await agreementSummary(db, o.dealId);
-  if (has('people'))
-    out.people = (await agreementPeople(db, o.dealId))
-      .filter((p) => p.name && !o.teamEmails.has(p.email))
-      .map((p) => ({ name: p.name!, title: p.title, organization: p.organization, signs: p.signatory }));
   const plans = sections.filter((s) => s.type === 'plan').map((s) => s.id);
-  if (plans.length) {
-    const r = await db.execute({ sql: `SELECT section_id, step_id, done_by, done_at FROM room_plan_checks WHERE deal_id = ? AND section_id IN (${plans.map(() => '?').join(',')})`, args: [o.dealId, ...plans] });
-    for (const x of r.rows) out.checks[`${x.section_id}:${x.step_id}`] = { by: String(x.done_by), at: String(x.done_at) };
-  }
-  if (o.seen) out.seen = await sectionSeen(db, o.dealId);
+  // Each part only when a section needs it, all at once.
+  const [proposal, agreement, people, checks, seen] = await Promise.all([
+    has('proposal') && o.proposal && o.versionId ? versionProposal(db, o.dealId, o.versionId).catch(() => null) : null,
+    has('agreement') ? agreementSummary(db, o.dealId) : null,
+    has('people') ? agreementPeople(db, o.dealId) : [],
+    plans.length ? db.execute({ sql: `SELECT section_id, step_id, done_by, done_at FROM room_plan_checks WHERE deal_id = ? AND section_id IN (${plans.map(() => '?').join(',')})`, args: [o.dealId, ...plans] }) : null,
+    o.seen ? sectionSeen(db, o.dealId) : undefined,
+  ]);
+  const out: RoomFacts = {
+    proposal,
+    agreement,
+    people: people.filter((p) => p.name && !o.teamEmails.has(p.email)).map((p) => ({ name: p.name!, title: p.title, organization: p.organization, signs: p.signatory })),
+    checks: {},
+  };
+  for (const x of checks?.rows ?? []) out.checks[`${x.section_id}:${x.step_id}`] = { by: String(x.done_by), at: String(x.done_at) };
+  if (seen) out.seen = seen;
   return out;
 }
 
@@ -144,19 +148,21 @@ export async function markSectionsSeen(db: Client, dealId: number, email: string
 }
 
 /** Checks a plan step off (or back on). by: the name shown beside it. */
-export async function setPlanCheck(db: Client, dealId: number, sectionId: number, stepId: unknown, done: boolean, by: { name: string; email?: string | null; userId?: number | null }): Promise<RoomFacts['checks']> {
+export async function setPlanCheck(db: Client, dealId: number, sectionId: number, stepId: unknown, done: boolean, by: { name: string; email?: string | null; userId?: number | null }, opts: { /** A prospect checked it: tell the deal's owner. */ notify?: number | null } = {}): Promise<RoomFacts['checks']> {
   const s = await db.execute({ sql: "SELECT body FROM room_sections WHERE id = ? AND deal_id = ? AND type = 'plan' AND deleted_at IS NULL", args: [sectionId, dealId] });
   if (!s.rows.length) throw httpError('Plan not found', 404);
   const step = String(stepId ?? '');
   const phases = (JSON.parse(String(s.rows[0].body || '{}')) as { phases?: Array<{ steps?: Array<{ id?: string }> }> }).phases ?? [];
   if (!phases.some((p) => (p.steps ?? []).some((x) => x.id === step))) throw httpError('Step not found', 404);
-  if (done)
-    await db.execute({
+  if (done) {
+    const r = await db.execute({
       sql: `INSERT INTO room_plan_checks (section_id, step_id, deal_id, done_by, done_email, user_id) VALUES (?, ?, ?, ?, ?, ?)
-            ON CONFLICT (section_id, step_id) DO NOTHING`,
+            ON CONFLICT (section_id, step_id) DO NOTHING RETURNING rowid`,
       args: [sectionId, step, dealId, by.name.slice(0, 80), by.email?.toLowerCase() ?? null, by.userId ?? null],
     });
-  else await db.execute({ sql: 'DELETE FROM room_plan_checks WHERE section_id = ? AND step_id = ?', args: [sectionId, step] });
+    if (opts.notify != null && r.rows.length)
+      await db.execute({ sql: "INSERT OR IGNORE INTO user_notifications (user_id, deal_id, kind, task_id) VALUES (?, ?, 'prospect_plan', ?)", args: [opts.notify, dealId, Number(r.rows[0].rowid)] });
+  } else await db.execute({ sql: 'DELETE FROM room_plan_checks WHERE section_id = ? AND step_id = ?', args: [sectionId, step] });
   const r = await db.execute({ sql: 'SELECT step_id, done_by, done_at FROM room_plan_checks WHERE section_id = ?', args: [sectionId] });
   return Object.fromEntries(r.rows.map((x) => [`${sectionId}:${x.step_id}`, { by: String(x.done_by), at: String(x.done_at) }]));
 }

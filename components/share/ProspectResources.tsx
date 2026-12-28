@@ -397,6 +397,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   const live: SiteLive = {
     facts: { ...(room.facts ?? EMPTY_FACTS), checks },
     booking,
+    contactName: room.contact?.name ?? null,
     onProposal: proposal ? () => rt.setTab('proposal') : undefined,
     check: async (sid, stepId, done) => {
       const r = await fetch(`/api/share/${token}/sections/${sid}/check`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stepId, done }) });

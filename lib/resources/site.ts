@@ -213,6 +213,37 @@ export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
   return normalizeBody(type, start[type] ?? {});
 }
 
+/**
+ * A booking page that can show inside the room (the scheduling sites that allow it), as the address to frame. Null:
+ * not one we know frames (Microsoft Bookings, say, refuses): the section shows a button to open it instead.
+ */
+export function bookingEmbed(url: string | null | undefined): string | null {
+  if (!url) return null;
+  let u: URL;
+  try {
+    u = new URL(url);
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:') return null;
+  const h = u.hostname.toLowerCase().replace(/^www\./, '');
+  if (h === 'calendly.com') {
+    u.searchParams.set('hide_gdpr_banner', '1');
+    return u.toString();
+  }
+  if (h === 'meetings.hubspot.com' || /^meetings(-[a-z0-9]+)?\.hubspot\.com$/.test(h)) {
+    u.searchParams.set('embed', 'true');
+    return u.toString();
+  }
+  if (h === 'cal.com' || h.endsWith('.cal.com') || h === 'savvycal.com' || h === 'tidycal.com' || h === 'zcal.co') return u.toString();
+  if (h === 'calendar.google.com' && u.pathname.includes('/appointments/')) {
+    u.searchParams.set('gv', 'true');
+    return u.toString();
+  }
+  if (h === 'calendar.app.google') return u.toString();
+  return null;
+}
+
 /** The {customer} placeholders in a section's text, filled. */
 export function fillBody(s: RoomSection, customer: string): RoomSection {
   switch (s.type) {

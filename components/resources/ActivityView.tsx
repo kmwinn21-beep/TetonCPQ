@@ -201,19 +201,50 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                     <p className="py-6 text-center text-[13px] text-teton-ui-gray">No one is on the link yet.</p>
                   )}
                   <p className="mt-2.5 text-[11.5px] text-teton-ui-gray">“p.6 ×3”: the proposal page they came back to most. Uploaded videos show how much was watched; embedded ones, time on the card.</p>
+                  {a.site && a.site.sections.length > 0 && people.length > 0 && (
+                    <>
+                      <p className="mt-5 mb-2.5 flex text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">
+                        Room sections<span className="ml-auto normal-case tracking-normal font-medium text-[11.5px] text-[#6B7380]">seen: on their screen for a moment</span>
+                      </p>
+                      <table className="w-full min-w-[520px] border-collapse text-[12.5px]">
+                        <tbody>
+                          {a.site.sections.map((sec) => (
+                            <tr key={sec.key} className={`border-t border-[#F1EEE7] ${sec.hidden ? 'opacity-50' : ''}`}>
+                              <td className="py-1.5 pr-2">
+                                <b className="block text-[12.5px]">{sec.title}</b>
+                                <small className="text-[11px] text-[#8A919C]">{sec.page}{sec.hidden ? ' · hidden' : ''}</small>
+                              </td>
+                              {people.map((p) => {
+                                const at = a.site!.seen[`${sec.key}|${p.email}`];
+                                return (
+                                  <td key={p.email} className="px-1 py-1.5 text-center">
+                                    <span className={`inline-grid place-items-center min-w-[64px] h-[30px] px-2.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap ${at ? LEVEL[1] : LEVEL[0]}`} title={at ? `Last seen ${when(at)}` : undefined}>{at ? 'Seen' : '—'}</span>
+                                  </td>
+                                );
+                              })}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </>
+                  )}
                 </div>
                 <div className="space-y-4">
                   <div className="rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5">
                     <p className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Recent</p>
-                    {!a.recent.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
-                    {a.recent
+                    {!a.recent.length && !a.site?.checks.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
+                    {[
+                      ...a.recent.map((e) => ({ at: e.at, email: e.email, name: nameOf(a, e.email), text: <>{e.kind === 'download' ? 'downloaded' : e.kind === 'click' ? 'clicked' : 'opened'} <b>{e.title}</b></> })),
+                      ...(a.site?.checks ?? []).map((c) => ({ at: c.at, email: c.email ?? '', name: c.by, text: <>checked off <b>{c.step}</b> in {c.plan}</> })),
+                    ]
                       .filter((e) => who === 'all' || e.email === who)
+                      .sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0))
                       .slice(0, 12)
                       .map((e, i) => (
                         <div key={i} className="grid grid-cols-[30px_1fr] gap-2.5 py-2 border-t border-[#F1EEE7] first-of-type:border-0 text-[12.5px] leading-snug">
-                          <PersonPhoto name={nameOf(a, e.email)} photoUrl={null} size={30} />
+                          <PersonPhoto name={e.name} photoUrl={null} size={30} />
                           <div>
-                            <b>{nameOf(a, e.email)}</b> {e.kind === 'download' ? 'downloaded' : e.kind === 'click' ? 'clicked' : 'opened'} <b>{e.title}</b>
+                            <b>{e.name}</b> {e.text}
                             <small className="block mt-0.5 text-[11px] text-[#8A919C]">{when(e.at)}</small>
                           </div>
                         </div>

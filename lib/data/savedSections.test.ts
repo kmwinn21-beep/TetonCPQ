@@ -162,7 +162,7 @@ describe('the room’s style when starting', () => {
     const e = await createDeal(db, 'Dana Lee Living', { userId: jordan.id });
     await startBlank(db, e.quoteId);
     expect((await getRoom(db, e.dealId, jordan.id)).style).toBe('website');
-    expect((await listSections(db, e.dealId)).map((x) => x.type)).toEqual(['welcome', 'team', 'cta']);
+    expect((await listSections(db, e.dealId)).map((x) => x.type)).toEqual(['welcome', 'plan', 'team', 'cta']);
     const f = await createDeal(db, 'Maria Santos Care', { userId: jordan.id });
     await startBlank(db, f.quoteId, 'classic');
     expect((await getRoom(db, f.dealId, jordan.id)).style).toBe('classic');

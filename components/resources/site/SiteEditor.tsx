@@ -114,6 +114,7 @@ export function SiteEditor({
   secsRef.current = sections;
   const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
   const fail = (e: Error) => setError(e.message);
+  const [loadingFacts, setLoadingFacts] = useState<number | null>(null);
   const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
 
   const edit: SiteEdit = {
@@ -185,7 +186,10 @@ export function SiteEditor({
       // A section of cards or an embed starts by picking what it shows.
       if (made && (made.type === 'cards' || made.type === 'embed')) setTimeout(() => setPicking(made.id), 220);
       // A section that shows the deal's figures or people: fetch them.
-      if (made && (LIVE_TYPES.has(made.type) || made.type === 'plan')) await reload();
+      if (made && (LIVE_TYPES.has(made.type) || made.type === 'plan')) {
+        setLoadingFacts(made.id);
+        await reload().finally(() => setLoadingFacts(null));
+      }
       reveal(made?.id);
     } catch (e) {
       fail(e as Error);
@@ -225,6 +229,8 @@ export function SiteEditor({
         live={{
           facts,
           booking: settings.showBooking ? contact?.schedulingUrl ?? null : null,
+          contactName: contact?.name ?? null,
+          loading: loadingFacts,
           check: async (sid, stepId, done) => {
             try {
               const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });

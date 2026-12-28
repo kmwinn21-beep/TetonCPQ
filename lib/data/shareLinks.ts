@@ -452,7 +452,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done' | 'prospect_plan';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -474,6 +474,8 @@ export interface ProspectNotification {
   matrixDone?: number;
   /** Proposal requests: what they asked for. */
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
+  /** A plan step checked off in the deal room: the step and its plan's title. */
+  plan?: { step: string; title: string } | null;
 }
 
 /** Unread prospect notifications for a user on one deal (newest first). */
@@ -481,7 +483,7 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
   const r = await db.execute({
     sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
                  a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
-                 ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, md.email AS md_email, md.share AS md_share, md.deal_id AS md_deal, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
+                 ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, md.email AS md_email, md.share AS md_share, md.deal_id AS md_deal, pc.step_id AS pc_step, pc.done_by AS pc_by, pc.done_email AS pc_email, ps.title AS ps_title, ps.body AS ps_body, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
                  (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
           FROM user_notifications n
           LEFT JOIN proposal_comments c ON n.kind = 'prospect_comment' AND c.id = n.task_id
@@ -491,7 +493,9 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
           LEFT JOIN roi_calc_visits rc ON n.kind = 'prospect_calc' AND rc.id = n.task_id
           LEFT JOIN share_link_emails ca ON n.kind IN ('prospect_calc_add', 'prospect_matrix_add') AND ca.id = n.task_id
           LEFT JOIN decision_matrix_scores md ON n.kind = 'prospect_matrix_done' AND md.id = n.task_id
-          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc', 'prospect_calc_add', 'prospect_matrix_add', 'prospect_matrix_done') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
+          LEFT JOIN room_plan_checks pc ON n.kind = 'prospect_plan' AND pc.rowid = n.task_id
+          LEFT JOIN room_sections ps ON ps.id = pc.section_id AND ps.deleted_at IS NULL
+          WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind IN ('prospect_comment', 'prospect_open', 'prospect_agreement', 'prospect_proposal', 'prospect_calc', 'prospect_calc_add', 'prospect_matrix_add', 'prospect_matrix_done', 'prospect_plan') AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
@@ -502,8 +506,18 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
     doneWho.set(String(x.id), await matrixDoneLabel(db, Number(x.md_deal), String(x.md_email)));
   }
   return r.rows
-    .filter((x) => (x.kind === 'prospect_matrix_done' ? doneWho.get(String(x.id)) != null : x.kind === 'prospect_matrix_add' || x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
+    // A step checked back off (or its plan deleted): nothing to say.
+    .filter((x) => x.kind !== 'prospect_plan' || (x.pc_step != null && x.ps_title != null))
+    .filter((x) => (x.kind === 'prospect_plan' ? true : x.kind === 'prospect_matrix_done' ? doneWho.get(String(x.id)) != null : x.kind === 'prospect_matrix_add' || x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
+      if (x.kind === 'prospect_plan') {
+        let step = '';
+        try {
+          const b = JSON.parse(String(x.ps_body)) as { phases?: Array<{ steps?: Array<{ id?: string; text?: string }> }> };
+          step = (b.phases ?? []).flatMap((p) => p.steps ?? []).find((y) => y.id === String(x.pc_step))?.text ?? '';
+        } catch {}
+        return { id: Number(x.id), kind: 'prospect_plan', who: String(x.pc_by), email: String(x.pc_email ?? ''), createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, plan: { step: step || 'A step', title: String(x.ps_title) } };
+      }
       if (x.kind === 'prospect_matrix_done') {
         const d = doneWho.get(String(x.id))!;
         return { id: Number(x.id), kind: 'prospect_matrix_done', who: d.who, email: d.email, createdAt: String(x.created_at), commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, matrixDone: d.done };

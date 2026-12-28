@@ -36,7 +36,7 @@ import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComm
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
 import { EmbedForm } from './EmbedForm';
 import { SiteEditor } from './site/SiteEditor';
-import { EMPTY_FACTS, sectionCards, type RoomFacts, type RoomSection, type RoomStyle } from '@/lib/resources/site';
+import { EMPTY_FACTS, LIVE_TYPES, sectionCards, type RoomFacts, type RoomSection, type RoomStyle } from '@/lib/resources/site';
 import { useTrack } from '@/lib/usage/track';
 
 interface Data {
@@ -648,10 +648,14 @@ export function ResourcesEditor({
             <h2 className="text-[17px] font-bold">{styleAsk === 'website' ? 'Switch to the website style?' : 'Switch to the classic style?'}</h2>
             <p className="mt-2 text-[13.5px] leading-relaxed text-[#5A6270]">
               {styleAsk === 'website'
-                ? d && d.resources.length
-                  ? 'Anyone with the link will see the room as a website: a header, page tabs and sections. All your cards are kept and laid out on its pages, ready to rearrange. You can switch back.'
-                  : 'Anyone with the link will see the room as a website: a header, page tabs and sections. You can switch back.'
-                : 'Anyone with the link will see the cards list again. The website’s pages and sections are kept, so switching back brings them back as they are.'}
+                ? d && d.roomSections.length
+                  ? 'Anyone with the link will see the room as a website again: its pages and sections come back as you left them, plan check-offs included. Cards added since are in the Cards view, ready to place.'
+                  : d && d.resources.length
+                    ? 'Anyone with the link will see the room as a website: a header, page tabs and sections. All your cards are kept and laid out on its pages, ready to rearrange. You can switch back.'
+                    : 'Anyone with the link will see the room as a website: a header, page tabs and sections. You can switch back.'
+                : d && d.roomSections.some((x) => x.type === 'plan' || LIVE_TYPES.has(x.type))
+                  ? 'Anyone with the link will see the cards list again. The mutual action plan, the proposal summary and the other sections from the deal only show in the website style, so they’re hidden until you switch back. Everything is kept, check-offs and questions too.'
+                  : 'Anyone with the link will see the cards list again. The website’s pages and sections are kept, so switching back brings them back as they are.'}
             </p>
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setStyleAsk(null)} className="min-h-[40px] px-4 rounded-[10px] border border-[#D5D9DE] text-[13px] font-semibold">

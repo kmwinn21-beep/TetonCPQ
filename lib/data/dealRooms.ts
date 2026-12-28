@@ -502,7 +502,7 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
   if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS };
   const shown = new Set(resources.map((x) => x.id));
   const all = (await listSections(db, l.dealId)).filter((s) => !s.hidden);
-  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
+  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
   const roomSections = all
     .map((s) => (s.type === 'cards' ? { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } : s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId) ? { ...s, body: { resourceId: null } } : s))
     // Sections with nothing for this person: no cards, no proposal they may see, no agreement yet, no one to show…
@@ -597,6 +597,12 @@ export interface Activity {
   totalTime: number;
   weekTime: number;
   lastVisit: { email: string; at: string } | null;
+  /** A website room: its sections (who has seen each, by `${key}|${email}`: when last), and plan steps checked off. */
+  site: {
+    sections: Array<{ key: string; title: string; page: string; hidden: boolean }>;
+    seen: Record<string, string>;
+    checks: Array<{ email: string | null; by: string; step: string; plan: string; at: string }>;
+  } | null;
 }
 export async function activityFor(db: Client, quoteId: number, days = 90): Promise<Activity> {
   const d = await dealOfQuote(db, quoteId);
@@ -656,7 +662,31 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
     .reverse()
     .map((x) => ({ email: String(x.email), kind: String(x.kind) as EventKind, target: String(x.target), key: keyOf(x), title: titles.get(keyOf(x)) ?? 'A resource', detail: x.detail == null ? null : String(x.detail), value: Number(x.value), at: String(x.created_at) }));
   const last = ev.rows[ev.rows.length - 1];
+  const room = await getRoom(db, d.dealId, d.ownerId);
+  let site: Activity['site'] = null;
+  if (room.style === 'website') {
+    const secs = await listSections(db, d.dealId);
+    const pageName = new Map(room.pages.map((p) => [p.id, p.name]));
+    const seen: Record<string, string> = {};
+    const views = await db.execute({ sql: `SELECT section_id, email, last_at FROM room_section_views WHERE deal_id = ? AND last_at >= datetime('now', ?)`, args: [d.dealId, `-${days} days`] });
+    for (const x of views.rows) seen[`s${x.section_id}|${x.email}`] = String(x.last_at);
+    const ck = await db.execute({ sql: `SELECT section_id, step_id, done_by, done_email, done_at FROM room_plan_checks WHERE deal_id = ? AND done_at >= datetime('now', ?) ORDER BY done_at DESC, rowid DESC LIMIT 40`, args: [d.dealId, `-${days} days`] });
+    const stepText = (sid: number, step: string) => {
+      const s = secs.find((x) => x.id === sid);
+      return s?.type === 'plan' ? { step: s.body.phases.flatMap((p) => p.steps).find((x) => x.id === step)?.text || 'A step', plan: s.title } : null;
+    };
+    site = {
+      sections: secs.filter((x) => pageName.has(x.pageId)).map((x) => ({ key: `s${x.id}`, title: fillCustomer(x.title, d.customer), page: pageName.get(x.pageId)!, hidden: x.hidden })),
+      seen,
+      checks: ck.rows.flatMap((x) => {
+        const t = stepText(Number(x.section_id), String(x.step_id));
+        return t ? [{ email: x.done_email == null ? null : String(x.done_email), by: String(x.done_by), ...t, at: String(x.done_at) }] : [];
+      }),
+    };
+    for (const x of views.rows) if (!people.some((p) => p.email === String(x.email))) people.push({ email: String(x.email), name: null, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
+  }
   return {
+    site,
     people,
     rows: [
       { key: 'proposal', title: 'Proposal', kind: 'proposal', duration: null, hidden: false },

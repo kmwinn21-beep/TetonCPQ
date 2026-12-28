@@ -13,7 +13,7 @@ import { dealOfQuote, deleteResource, getRoom, listResources, saveRoom } from '.
 import { getItem } from './library';
 import { copyDealFileToLibrary, copyLibraryFileToDeal } from './libraryFiles';
 import { copyDealFileToDeal } from './storedFiles';
-import { listSections, seedSite } from './roomSite';
+import { insertSection, listSections, seedSite } from './roomSite';
 import { SECTION_TYPES, isStyle, normalizeBody, normalizePages, normalizeSite, remapBody, type RoomPage, type RoomStyle, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { normalizeBlocks, normalizeSections, normalizeTeam, sectionFor, SLOT_KINDS, type Block, type BuiltFrom, type Resource, type RoomSettings, type Section, type TeamMember } from '@/lib/resources/model';
 
@@ -574,7 +574,14 @@ export async function copyRoom(db: Client, quoteId: number, input: CopyInput, u:
 export async function startBlank(db: Client, quoteId: number, styleIn?: unknown): Promise<void> {
   const d = await dealOfQuote(db, quoteId);
   await saveRoom(db, quoteId, {});
-  await setUpStyle(db, quoteId, d.dealId, d.customer, isStyle(styleIn) ? styleIn : 'website', null, new Map());
+  const style = isStyle(styleIn) ? styleIn : 'website';
+  await setUpStyle(db, quoteId, d.dealId, d.customer, style, null, new Map());
+  // A new website room starts with a mutual action plan to fill in, after the welcome.
+  if (style === 'website') {
+    const secs = await listSections(db, d.dealId);
+    const welcome = secs.find((x) => x.type === 'welcome');
+    if (welcome && !secs.some((x) => x.type === 'plan')) await insertSection(db, quoteId, { pageId: welcome.pageId, type: 'plan', after: welcome.id }, null);
+  }
   await setBuiltFrom(db, d.dealId, { kind: 'blank', name: null, templateId: null, at: new Date().toISOString(), noteChecked: true, dismissed: true });
 }
 

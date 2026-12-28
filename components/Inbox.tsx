@@ -380,6 +380,17 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                     () => go(`/quotes/${d.quoteId}?share=1`, { prospect: [n.id] }),
                     () => void read({ prospect: [n.id] }),
                   )
+                ) : n.kind === 'prospect_plan' ? (
+                  row(
+                    `pr${n.id}`,
+                    <span className="w-full h-full rounded-full flex items-center justify-center bg-[#E4F4EA] text-[#2C7A4B]" aria-hidden="true">☑</span>,
+                    <>
+                      <b>{n.who}</b> checked off <b>{n.plan?.step}</b>
+                    </>,
+                    `${n.plan?.title ?? 'Mutual action plan'} · Deal room · ${ago(n.createdAt)}`,
+                    () => go(`/quotes/${d.quoteId}?resources=1`, { prospect: [n.id] }),
+                    () => void read({ prospect: [n.id] }),
+                  )
                 ) : n.kind === 'prospect_matrix_done' ? (
                   row(
                     `pr${n.id}`,
