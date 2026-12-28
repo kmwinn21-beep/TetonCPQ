@@ -10,6 +10,7 @@ import { insertSection, listSections, updateSection } from './roomSite';
 import { addProspectComment, linkByToken, prospectNotifications, saveShareLink } from './shareLinks';
 import { addComment, listSharedThreads } from './proposalComments';
 import { addSaved, saveSection } from './savedSections';
+import { setPerson } from './agreementDocs';
 import { dealsPulse } from './dealPulse';
 import { markSectionsSeen, productRows, roomFacts, sectionSeen, setPlanCheck } from './roomFacts';
 import { US_MONEY } from '@/lib/money';
@@ -90,16 +91,22 @@ describe('the plan, the room’s people and who saw what', () => {
       const room = (await roomForLink(db, l, null, { who: { email: 'maria@abc.example', team: false } }))!;
       return { types: room.roomSections.map((x) => x.type), room };
     };
-    // A room-only link: no proposal; no agreement started; no booking page; Maria is on the link.
+    // A room-only link: its proposal summary still shows (the rep put it there); no agreement started; no booking
+    // page; Maria is on the link.
     const on = await kinds(true);
     expect(on.types).toContain('plan');
     expect(on.types).toContain('qa');
     expect(on.types).toContain('people');
-    expect(on.types).not.toContain('proposal');
+    expect(on.types).toContain('proposal');
     expect(on.types).not.toContain('agreement');
     expect(on.types).not.toContain('booking');
     expect(on.room.facts.people).toEqual([{ name: 'Maria Santos', title: null, organization: null, signs: false }]);
     expect((await kinds(false)).types).not.toContain('qa');
+    // Someone whose proposal access is off doesn't see the figures.
+    await setPerson(db, deal.dealId, { kind: 'team', id: dana, name: 'Dana Lee', caps: { view: true, upload: true, review: true, people: true, finish: true, sign: true, log: true } }, { email: 'maria@abc.example', showProposal: false });
+    const off = await kinds(true);
+    expect(off.types).not.toContain('proposal');
+    expect(off.room.facts.proposal).toBeNull();
   });
 });
 

@@ -147,7 +147,8 @@ export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor
 
 /** Whether a prospect on a link may see its proposal's figures. */
 export async function linkShowsProposal(db: Client, l: { dealId: number; content: string }, who: { email: string; team: boolean }): Promise<boolean> {
-  if (l.content === 'room') return false;
+  // A Proposal summary in the room is the rep's choice to show its totals, even on a link that shares only the room
+  // (no proposal tab). People whose proposal access is off still don't see it.
   return who.team || (await prospectAccess(db, l.dealId, who.email)).showProposal;
 }
 
