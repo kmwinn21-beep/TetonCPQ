@@ -16,6 +16,8 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
+import { DEFAULT_PAGES, DEFAULT_SITE, fillCustomer, isStyle, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { listSections, seedSite } from './roomSite';
 import { EMBED_CODE_MAX, embedFromInput, embedInput, isDeckEmbed, isEmbedCode, webEmbed } from '@/lib/resources/embed';
 import {
   DEFAULT_HEADING,
@@ -60,7 +62,7 @@ export async function getRoom(db: Client, dealId: number, ownerId: number | null
   const r = await db.execute({ sql: 'SELECT * FROM deal_rooms WHERE deal_id = ?', args: [dealId] });
   const x = r.rows[0];
   const ownerBook = ownerId ? (await getProfile(db, ownerId))?.bookDefault !== false : true;
-  if (!x) return { enabled: true, tabName: DEFAULT_TAB, heading: DEFAULT_HEADING, note: null, contactUserId: ownerId, showBooking: ownerBook, team: [], sections: normalizeSections([]), novelty: false };
+  if (!x) return { enabled: true, tabName: DEFAULT_TAB, heading: DEFAULT_HEADING, note: null, contactUserId: ownerId, showBooking: ownerBook, team: [], sections: normalizeSections([]), novelty: false, style: 'classic', pages: [], site: DEFAULT_SITE };
   return {
     enabled: Number(x.enabled) === 1,
     tabName: String(x.tab_name ?? '') || DEFAULT_TAB,
@@ -71,6 +73,9 @@ export async function getRoom(db: Client, dealId: number, ownerId: number | null
     team: normalizeTeam(json(x.team, [])),
     sections: normalizeSections(json(x.sections, [])),
     novelty: Number(x.novelty ?? 0) === 1,
+    style: isStyle(x.style) ? x.style : 'classic',
+    pages: normalizePages(json(x.pages, [])),
+    site: normalizeSite(json(x.site, {})),
   };
 }
 
@@ -87,19 +92,31 @@ export async function saveRoom(db: Client, quoteId: number, patch: Partial<Recor
     team: patch.team === undefined ? cur.team : normalizeTeam(patch.team),
     sections: patch.sections === undefined ? cur.sections : normalizeSections(patch.sections),
     novelty: patch.novelty === undefined ? cur.novelty : patch.novelty === true,
+    style: isStyle(patch.style) ? patch.style : cur.style,
+    pages: patch.pages === undefined ? cur.pages : normalizePages(patch.pages),
+    site: patch.site === undefined ? cur.site : normalizeSite(patch.site, cur.site),
   };
+  // A website room always has a page.
+  if (next.style === 'website' && !next.pages.length) next.pages = DEFAULT_PAGES;
   // Only real, active users.
   const ids = [...new Set([next.contactUserId, ...next.team.map((t) => t.userId)].filter((n): n is number => n != null))];
   const known = new Set((await listProfiles(db, ids)).map((p) => p.userId));
   if (next.contactUserId && !known.has(next.contactUserId)) next.contactUserId = d.ownerId;
   next.team = next.team.filter((t) => known.has(t.userId) && t.userId !== next.contactUserId);
   await db.execute({
-    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty, style, pages, site, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
           ON CONFLICT(deal_id) DO UPDATE SET enabled = excluded.enabled, tab_name = excluded.tab_name, heading = excluded.heading, note = excluded.note,
-            contact_user_id = excluded.contact_user_id, show_booking = excluded.show_booking, team = excluded.team, sections = excluded.sections, novelty = excluded.novelty, updated_at = excluded.updated_at`,
-    args: [d.dealId, next.enabled ? 1 : 0, next.tabName, next.heading, next.note, next.contactUserId, next.showBooking ? 1 : 0, JSON.stringify(next.team), JSON.stringify(next.sections), next.novelty ? 1 : 0],
+            contact_user_id = excluded.contact_user_id, show_booking = excluded.show_booking, team = excluded.team, sections = excluded.sections, novelty = excluded.novelty,
+            style = excluded.style, pages = excluded.pages, site = excluded.site, updated_at = excluded.updated_at`,
+    args: [d.dealId, next.enabled ? 1 : 0, next.tabName, next.heading, next.note, next.contactUserId, next.showBooking ? 1 : 0, JSON.stringify(next.team), JSON.stringify(next.sections), next.novelty ? 1 : 0, next.style, JSON.stringify(next.pages), JSON.stringify(next.site)],
   });
+  // A page taken away takes its sections with it.
+  if (patch.pages !== undefined) {
+    await db.execute({ sql: `UPDATE room_sections SET deleted_at = datetime('now') WHERE deal_id = ? AND deleted_at IS NULL AND page_id NOT IN (SELECT value FROM json_each(?))`, args: [d.dealId, JSON.stringify(next.pages.map((p) => p.id))] });
+  }
+  // First time as a website: lay out the room's cards on pages, so nothing the rep built is lost.
+  if (next.style === 'website' && cur.style !== 'website') await seedSite(db, d.dealId, next, d.customer);
   return next;
 }
 
@@ -442,6 +459,11 @@ export interface ProspectRoom {
   resources: Resource[];
   /** Teton Novelty Mode: show the cards like the Teton dashboard. */
   novelty: boolean;
+  style: RoomStyle;
+  /** Website rooms: pages with something on them, the header ({customer} filled in) and the sections they see. */
+  pages: RoomPage[];
+  site: SiteHeader;
+  roomSections: RoomSection[];
 }
 /**
  * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
@@ -466,7 +488,21 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
     sections: room.sections.filter((s) => resources.some((x) => x.sectionId === s.id)),
     resources,
     novelty: room.novelty,
+    ...(await siteForLink(db, l, room, resources)),
   };
+}
+
+/** A website room as the prospect sees it: no hidden sections, no cards they can't open, no empty pages. */
+async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[]): Promise<Pick<ProspectRoom, 'style' | 'pages' | 'site' | 'roomSections'>> {
+  if (room.style !== 'website') return { style: 'classic', pages: [], site: room.site, roomSections: [] };
+  const shown = new Set(resources.map((x) => x.id));
+  const roomSections = (await listSections(db, l.dealId))
+    .filter((s) => !s.hidden)
+    .map((s) => (s.type === 'cards' ? { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } : s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId) ? { ...s, body: { resourceId: null } } : s))
+    .filter((s) => (s.type === 'cards' ? s.body.resourceIds.length > 0 : s.type === 'embed' ? s.body.resourceId != null : true))
+    .map((s) => ({ ...s, title: fillCustomer(s.title, l.dealName), ...(s.type === 'welcome' ? { body: { message: fillCustomer(s.body.message, l.dealName) } } : {}) }) as RoomSection);
+  const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
+  return { style: 'website', pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)) };
 }
 
 // ---------------------------------------------------------------- engagement

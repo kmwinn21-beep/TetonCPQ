@@ -198,8 +198,8 @@ export async function duplicateDeal(db: Client, quoteId: number, userId: number,
 /** The deal room's settings and content (not floor plan cards, not what prospects viewed). Files get new records. */
 async function copyDealRoom(db: Client, fromDeal: number, toDeal: number, userId: number) {
   await db.execute({
-    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty)
-          SELECT ?, enabled, tab_name, heading, note, NULL, show_booking, team, sections, novelty FROM deal_rooms WHERE deal_id = ?`,
+    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty, style, pages, site)
+          SELECT ?, enabled, tab_name, heading, note, NULL, show_booking, team, sections, novelty, style, pages, site FROM deal_rooms WHERE deal_id = ?`,
     args: [toDeal, fromDeal],
   });
   const rs = await db.execute({
@@ -207,6 +207,8 @@ async function copyDealRoom(db: Client, fromDeal: number, toDeal: number, userId
     args: [fromDeal],
   });
   const fileMap = new Map<number, number>();
+  // Old card id → new, for the website sections that show them.
+  const cardMap = new Map<number, number>();
   for (const r of rs.rows) {
     let fileId: number | null = r.file_id == null ? null : Number(r.file_id);
     if (fileId != null) {
@@ -223,10 +225,36 @@ async function copyDealRoom(db: Client, fromDeal: number, toDeal: number, userId
       }
       fileId = fileMap.get(fileId)!;
     }
-    await db.execute({
+    const n = await db.execute({
       sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, hidden, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?)`,
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, NULL, ?, ?, ?, ?) RETURNING id`,
       args: [toDeal, r.section_id, r.position, r.kind, r.title, r.description, r.hidden, r.allow_download, r.url, fileId, r.page_id, r.meta, r.blocks, userId],
     });
+    cardMap.set(Number(r.id), Number(n.rows[0].id));
   }
+  await copySections(db, fromDeal, toDeal, cardMap, userId);
+}
+
+/** A website room's sections, pointing at the copied cards (cards that weren't copied drop out). */
+export async function copySections(db: Client, fromDeal: number, toDeal: number, cardMap: Map<number, number>, userId: number | null) {
+  const ss = await db.execute({ sql: 'SELECT * FROM room_sections WHERE deal_id = ? AND deleted_at IS NULL ORDER BY page_id, position, id', args: [fromDeal] });
+  if (!ss.rows.length) return;
+  const remap = (raw: unknown) => {
+    let b: Record<string, unknown> = {};
+    try {
+      b = JSON.parse(String(raw ?? '{}')) as Record<string, unknown>;
+    } catch {
+      /* empty */
+    }
+    if (Array.isArray(b.resourceIds)) b.resourceIds = b.resourceIds.map((x) => cardMap.get(Number(x))).filter((x) => x != null);
+    if (b.resourceId != null) b.resourceId = cardMap.get(Number(b.resourceId)) ?? null;
+    return JSON.stringify(b);
+  };
+  await db.batch(
+    ss.rows.map((x) => ({
+      sql: 'INSERT INTO room_sections (deal_id, page_id, position, type, title, hidden, body, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      args: [toDeal, x.page_id, x.position, x.type, x.title, x.hidden, remap(x.body), userId],
+    })),
+    'write',
+  );
 }

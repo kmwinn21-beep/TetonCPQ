@@ -1902,4 +1902,31 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_usage_events_user ON usage_events(user_id, area, created_at)`,
     ],
   },
+  {
+    id: 77,
+    name: 'Deal rooms: the Website style (pages and sections)',
+    sql: [
+      // 'classic': the cards list, as before (every room so far). 'website': a page with a header, page tabs and sections.
+      `ALTER TABLE deal_rooms ADD COLUMN style TEXT NOT NULL DEFAULT 'classic'`,
+      // Website rooms: the page tabs ([{ id, name }]) and the header ({ title, subtitle, status: { show, stage, next, decision } }).
+      `ALTER TABLE deal_rooms ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'`,
+      `ALTER TABLE deal_rooms ADD COLUMN site TEXT NOT NULL DEFAULT '{}'`,
+      // A website room's sections, in order on their page. body: the type's own content (JSON), e.g. the cards it shows.
+      `CREATE TABLE room_sections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        page_id TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
+        body TEXT NOT NULL DEFAULT '{}',
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        deleted_at TEXT
+      )`,
+      `CREATE INDEX idx_room_sections_deal ON room_sections(deal_id, page_id, position)`,
+    ],
+  },
 ];

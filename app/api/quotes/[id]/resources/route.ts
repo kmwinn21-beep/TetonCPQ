@@ -10,6 +10,7 @@ import { getProposalCustomization } from '@/lib/data/proposalText';
 import { docPrint, docsOf } from '@/lib/proposal/docs';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { getBuiltFrom } from '@/lib/data/roomTemplates';
+import { listSections } from '@/lib/data/roomSite';
 
 /** The Resources tab for the editor: settings, cards, people to pick from, and the deal's floor plans with their scope. */
 export async function GET(req: Request, { params }: { params: { id: string } }) {
@@ -29,6 +30,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
       {
         settings: await getRoom(db, dealId, ownerId),
         resources: await listResources(db, dealId),
+        roomSections: await listSections(db, dealId),
         profiles: await listProfiles(db),
         plans: v && v.quoteId === quoteId ? await floorPlanInfo(db, quoteId, v.inputs) : [],
         customer,
@@ -52,8 +54,10 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
 /** Change the settings (tab name, Your Team page, sections). */
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   try {
-    const { db, quoteId } = await repFor(params.id, true);
-    return NextResponse.json({ settings: await saveRoom(db, quoteId, await req.json()) });
+    const { db, quoteId, dealId } = await repFor(params.id, true);
+    const settings = await saveRoom(db, quoteId, await req.json());
+    // (Switching to the website style can lay out its first sections; pages taken away take theirs.)
+    return NextResponse.json({ settings, roomSections: await listSections(db, dealId) });
   } catch (e) {
     return jsonError(e);
   }

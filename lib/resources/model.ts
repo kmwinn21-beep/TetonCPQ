@@ -3,6 +3,7 @@
  * sections), its cards (resources) and the blocks shown under each one, and how each is checked.
  */
 import { isFramedEmbed, resolveEmbed, type Embed } from './embed';
+import type { RoomPage, RoomStyle, SiteHeader } from './site';
 
 export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document' | 'calculator' | 'matrix';
 export interface Section {
@@ -29,6 +30,11 @@ export interface RoomSettings {
   sections: Section[];
   /** Teton Novelty Mode: cards like the Teton dashboard for the prospect. */
   novelty: boolean;
+  /** 'classic': the cards list. 'website': a header, page tabs and sections (lib/resources/site.ts). */
+  style: RoomStyle;
+  /** Website rooms: the page tabs and the header. */
+  pages: RoomPage[];
+  site: SiteHeader;
 }
 
 export type Block =
