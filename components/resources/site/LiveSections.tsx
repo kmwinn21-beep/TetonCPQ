@@ -319,10 +319,25 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
     <div>
       <div className={`grid gap-3 ${f.tiles.length >= 3 ? 'sm:grid-cols-3' : f.tiles.length === 2 ? 'sm:grid-cols-2' : ''}`}>
         {f.tiles.map((t) => (
-          <div key={t.label} className={`rounded-[16px] p-4 sm:p-5 ${t.main ? 'bg-[#151517] text-white' : 'border border-[#EFEBE4] bg-[#FDFCFA]'}`}>
+          <div key={t.label} className={`flex flex-col rounded-[16px] p-4 sm:p-5 ${t.main ? 'bg-[#151517] text-white' : 'border border-[#EFEBE4] bg-[#FDFCFA]'}`}>
             <span className={`block text-[12.5px] font-semibold ${t.main ? 'text-[#B4B8BD]' : 'text-[#5A6270]'}`}>{t.label}</span>
             <b className="mt-1 block text-[24px] sm:text-[26px] font-bold tracking-[-.02em] tabular-nums">{t.value}</b>
-            <span className={`block text-[12.5px] ${t.main ? 'text-[#8A8F96]' : 'text-[#8A919C]'}`}>{t.sub}</span>
+            {t.sub && <span className={`block text-[12.5px] ${t.main ? 'text-[#8A8F96]' : 'text-[#8A919C]'}`}>{t.sub}</span>}
+            {/* Every card's divider sits at its bottom, so the rows under them line up across the cards. */}
+            {t.foot && t.foot.length > 0 && (
+              <span className="mt-auto block pt-2">
+                <span className={`flex flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-[12.5px] tabular-nums ${t.main ? 'border-white/10 text-[#B4B8BD]' : 'border-[#EFEBE4] text-[#5A6270]'}`}>
+                  {t.foot.map((x) => {
+                    const v = <b className={`font-semibold ${t.main ? 'text-white' : 'text-teton-ink'}`}>{x.value}</b>;
+                    return (
+                      <span key={x.label}>
+                        {x.after ? v : x.label} {x.after ? x.label : v}
+                      </span>
+                    );
+                  })}
+                </span>
+              </span>
+            )}
           </div>
         ))}
       </div>
@@ -380,18 +395,15 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
 
 /** The pilot: its length and size, what it costs, and (with the products shown) what's in it at each community. */
 function PilotPanel({ p, lines }: { p: NonNullable<NonNullable<SiteLive['facts']['proposal']>['pilot']>; lines: boolean }) {
-  const size = [`${p.months} month${p.months === 1 ? '' : 's'}`, p.communities ? `${p.communities} communit${p.communities === 1 ? 'y' : 'ies'}` : null, p.beds ? `${p.beds.toLocaleString()} beds` : null].filter(Boolean).join(' · ');
-  const over = `${p.months === 1 ? 'For the' : `All ${p.months}`} month${p.months === 1 ? '' : 's'}`;
-  const stats: Array<[string, string, string]> = [
-    ...(p.monthly
-      ? ([
-          ['Monthly pilot fee', p.monthly, 'During the pilot'],
-          ['Pilot total', p.total, over],
-        ] as Array<[string, string, string]>)
-      : ([['Pilot fee', 'No charge', over]] as Array<[string, string, string]>)),
-    ...(p.rate ? [['Rate', p.rate, 'Per bed, per month'] as [string, string, string]] : []),
-    ...(p.then ? [['Then', `${p.then}/mo`, `From month ${p.thenFrom}`] as [string, string, string]] : []),
-  ];
+  // Its fee, total and what follows are in the cards above; the panel keeps its size, rate and what's in it.
+  const size = [
+    `${p.months} month${p.months === 1 ? '' : 's'}`,
+    p.communities ? `${p.communities} communit${p.communities === 1 ? 'y' : 'ies'}` : null,
+    p.beds ? `${p.beds.toLocaleString()} beds` : null,
+    p.rate ? `${p.rate} per bed, per month` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <div className="mt-4 rounded-[18px] border border-[#CFE8D8] bg-[#F4FAF6] p-4 sm:p-5">
       <div className="flex flex-wrap items-center gap-2">
@@ -400,15 +412,6 @@ function PilotPanel({ p, lines }: { p: NonNullable<NonNullable<SiteLive['facts']
         </span>
         <b className="text-[15.5px]">The pilot</b>
         <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2F7A52]">{size}</span>
-      </div>
-      <div className={`mt-3 grid grid-cols-2 gap-2.5 ${stats.length >= 4 ? 'lg:grid-cols-4' : stats.length === 3 ? 'lg:grid-cols-3' : ''}`}>
-        {stats.map(([label, value, sub]) => (
-          <div key={label} className="min-w-0 rounded-[14px] border border-[#DDEEE3] bg-white p-3 sm:p-3.5">
-            <span className="block text-[12px] font-semibold text-[#5A6270]">{label}</span>
-            <b className="mt-0.5 block text-[18px] sm:text-[20px] font-bold tracking-[-.02em] tabular-nums break-words">{value}</b>
-            <span className="block text-[11.5px] text-[#8A919C]">{sub}</span>
-          </div>
-        ))}
       </div>
       {lines && p.lines.length > 0 && (
         <>

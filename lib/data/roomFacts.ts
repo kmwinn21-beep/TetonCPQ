@@ -8,11 +8,11 @@ import { getVersion, getVersionLines, loadPriceBook } from './quotes';
 import { dealMoney } from './markets';
 import { agreementPeople, agreementSummary, prospectAccess } from './agreementDocs';
 import { headerFigures } from '@/lib/quote/headerFigures';
-import { buildPriceLines, type PriceLine } from '@/lib/pricing/lines';
+import { buildPriceLines, lineTotal, type PriceLine } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { displayName } from '@/lib/proposal/names';
 import { formatMoney, moneyOf, type MoneyFormat } from '@/lib/money';
-import type { PriceBook } from '@/lib/pricing/catalog';
+import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
 
@@ -24,14 +24,39 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
   const f = headerFigures(draft, book);
   const $ = (n: number) => formatMoney(money, n);
   const tiles: ProposalFacts['tiles'] = [];
-  if (f.type === 'opex') {
-    tiles.push({ label: 'Total contract value', value: $(f.total), sub: f.pilot ? `Pilot and ${plural(f.termMonths, 'month')}` : `Over ${plural(f.termMonths, 'month')}`, main: true });
-    if (f.recurringMonthly > 0) tiles.push({ label: 'Annual recurring', value: $(f.recurringMonthly * 12), sub: f.pilot ? 'After the pilot' : 'Once every community is live' });
-  } else {
-    tiles.push({ label: 'Total', value: $(f.total), sub: 'Equipment and services', main: true });
-    if (f.recurringMonthly > 0) tiles.push({ label: 'Monthly service', value: $(f.recurringMonthly), sub: 'Once every community is live' });
+  const split = oneTimeSplit(lines, f.pilot?.months ?? 0);
+  if (f.pilot) {
+    // With a pilot, what it costs leads: its monthly fee over its length, and anything billed once during it.
+    const total = f.pilot.total + split.pilot;
+    tiles.push({
+      label: 'Total pilot costs',
+      value: total > 0 ? $(total) : 'No charge',
+      sub: `${f.pilot.months}-month pilot`,
+      foot: [
+        { label: 'Monthly', value: $(f.pilot.months > 0 ? f.pilot.total / f.pilot.months : 0) },
+        { label: 'One-Time', value: $(split.pilot) },
+      ],
+      main: true,
+    });
+  } else if (f.type === 'opex') tiles.push({ label: 'Total contract value', value: $(f.total), sub: `Over ${plural(f.termMonths, 'month')}`, main: true });
+  else tiles.push({ label: 'Total', value: $(f.total), sub: 'Equipment and services', main: true });
+  if (f.recurringMonthly > 0)
+    tiles.push({
+      label: f.type === 'capex' ? (f.pilot ? 'Monthly service (post-pilot)' : 'Monthly service') : f.pilot ? 'Monthly recurring (post-pilot)' : 'Monthly recurring',
+      value: $(f.recurringMonthly),
+      foot: [{ label: 'annual recurring', value: $(f.recurringMonthly * 12), after: true }],
+    });
+  if (f.oneTime > 0) {
+    // Install and hardware add up to the card's total (hardware: everything billed once that isn't installation).
+    const install = Math.min(f.oneTime, split.install);
+    const equip = f.oneTime - install;
+    tiles.push({
+      label: 'One-time',
+      value: $(f.oneTime),
+      sub: equip > 0.005 && install > 0.005 ? 'Installation and hardware' : equip > 0.005 ? 'Hardware' : 'Installation',
+      foot: [...(install > 0.005 ? [{ label: 'Install:', value: $(install) }] : []), ...(equip > 0.005 ? [{ label: 'Equip:', value: $(equip) }] : [])],
+    });
   }
-  if (f.oneTime > 0) tiles.push({ label: 'One-time', value: $(f.oneTime), sub: 'Installation and equipment' });
 
   let pilot: ProposalFacts['pilot'] = null;
   if (f.pilot) {
@@ -50,6 +75,16 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
   }
 
   return { tiles, lines: productRows(draft, book, lines, money), pilot, versionNo };
+}
+
+const INSTALL_SKUS = new Set<string>([SKU.install, SKU.commonAreaSetup]);
+/** Billed once: the installation part (installation and setup, less their credits), and what's billed during the pilot. */
+export function oneTimeSplit(lines: PriceLine[], pilotMonths: number): { install: number; pilot: number } {
+  const once = lines.filter((l) => l.billing === 'one_time');
+  return {
+    install: Math.max(0, once.filter((l) => INSTALL_SKUS.has(l.sku)).reduce((s, l) => s + lineTotal(l), 0)),
+    pilot: Math.max(0, once.filter((l) => pilotMonths > 0 && l.startMonth <= pilotMonths).reduce((s, l) => s + lineTotal(l), 0)),
+  };
 }
 
 /** What's in the pilot, community by community: each product's pilot units and monthly fee (less pilot credits). */

@@ -351,7 +351,14 @@ export interface RoomFacts {
 }
 export interface ProposalFacts {
   /** Headline tiles, formatted ("$486,240"). */
-  tiles: Array<{ label: string; value: string; sub: string; main?: boolean }>;
+  tiles: Array<{
+    label: string;
+    value: string;
+    sub?: string;
+    /** Under a divider, in one row: "Monthly $7,500", or with `after`, "$118,800 annual recurring". */
+    foot?: Array<{ label: string; value: string; after?: boolean }>;
+    main?: boolean;
+  }>;
   lines: Array<{ name: string; qty: number; monthly: string | null; oneTime: string | null }>;
   /** The pilot, when the deal has one: what it costs and what's in it, community by community. */
   pilot: {

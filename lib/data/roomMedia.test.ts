@@ -9,7 +9,7 @@ import { addResource, roomForLink, saveRoom } from './dealRooms';
 import { insertSection, listSections, updateSection } from './roomSite';
 import { linkByToken, saveShareLink } from './shareLinks';
 import { addSaved, saveSection } from './savedSections';
-import { pilotRows, versionProposal } from './roomFacts';
+import { oneTimeSplit, pilotRows, versionProposal } from './roomFacts';
 import { getQuoteEditor, saveDraft, saveVersion } from './quotes';
 import { newCommunity } from '@/lib/quote/draft';
 import { getLogo, logoVersion, setLogo } from './roomLogo';
@@ -120,6 +120,16 @@ describe('the pilot at a glance', () => {
   });
 });
 
+describe('one-time costs, split', () => {
+  const once = (sku: string, qty: number, unitNet: number, startMonth = 1): PriceLine => ({ communityPosition: 0, communityName: 'Maple Grove', sku, description: sku, qty, unitList: unitNet, unitNet, billing: 'one_time', startMonth, termMonths: null, concessionCode: null });
+  it('counts installation (less its credits) and what falls in the pilot', () => {
+    const lines = [once('TETON-INSTALL', 10, 200), once('TETON-INSTALL', 1, -500), once('COMMON-AREA-SETUP', 2, 100), once('CAPEX-SENSOR', 10, 50, 5)];
+    expect(oneTimeSplit(lines, 3)).toEqual({ install: 1700, pilot: 1700 });
+    expect(oneTimeSplit(lines, 0)).toEqual({ install: 1700, pilot: 0 });
+    expect(oneTimeSplit(lines, 6).pilot).toBe(2200);
+  });
+});
+
 describe('the editor’s proposal summary', () => {
   it('follows the draft’s inputs as they change, while a saved version keeps its figures', async () => {
     const { quoteId, dealId } = await createDeal(db, 'Willow Haven', { userId: dana });
@@ -135,6 +145,20 @@ describe('the editor’s proposal summary', () => {
     expect(draft?.draft).toBe(true);
     expect(draft?.pilot?.rate).toBeNull();
     expect(draft?.pilot?.total).toBe('No charge');
+    // The headline cards: the pilot's costs, then the run rate after it, then what's billed once, split.
+    const [pilot, monthly, once] = saved!.tiles;
+    expect(pilot).toMatchObject({ label: 'Total pilot costs', value: '$22,500', sub: '3-month pilot', main: true });
+    expect(pilot.foot?.map((x) => `${x.label} ${x.value}`)).toEqual(['Monthly $7,500', 'One-Time $0']);
+    expect(monthly.label).toBe('Monthly recurring (post-pilot)');
+    expect(monthly.foot?.[0]).toMatchObject({ label: 'annual recurring', after: true });
+    expect(Number(monthly.foot![0].value.replace(/\D/g, ''))).toBe(Number(monthly.value.replace(/\D/g, '')) * 12);
+    if (once) {
+      expect(once.label).toBe('One-time');
+      const sum = (once.foot ?? []).reduce((n, x) => n + Number(x.value.replace(/\D/g, '')), 0);
+      expect(sum).toBe(Number(once.value.replace(/\D/g, '')));
+      expect(once.foot?.[0].label).toMatch(/^(Install|Equip):$/);
+    }
+    expect(draft!.tiles[0].value).toBe('No charge');
   });
 });
 
