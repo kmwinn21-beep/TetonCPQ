@@ -232,7 +232,7 @@ export function SaveToLibraryDialog({ open, quoteId, customer, resource, section
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     if (!open || !resource || !data) return;
-    const isVideo = resource.kind === 'video' || (resource.kind === 'embed' && !['canva', 'gslides', 'pitch'].includes(resource.embed?.provider ?? ''));
+    const isVideo = resource.kind === 'video' || (resource.kind === 'embed' && !['canva', 'gslides', 'pitch', 'web'].includes(resource.embed?.provider ?? ''));
     const byKind = data.categories.find((c) => c.name === (resource.kind === 'link' ? 'Links' : isVideo ? 'Videos' : ''))?.id;
     setV({ title: resource.title, categoryId: categoryForSection(data.categories, sections.find((s) => s.id === resource.sectionId)) ?? byKind ?? data.categories[0]?.id ?? null, product: null, tags: [] });
     setNever(false);

@@ -9,7 +9,7 @@ import { addResource, dealOfQuote, listResources } from './dealRooms';
 import { deleteFile } from './storedFiles';
 import { copyDealFileToLibrary, copyLibraryFileToDeal, libraryFileInfo } from './libraryFiles';
 import { embedOf, safeUrl } from '@/lib/resources/model';
-import { embedInput } from '@/lib/resources/embed';
+import { embedFromInput, embedInput, isEmbedCode, isFramedEmbed, webEmbed } from '@/lib/resources/embed';
 import {
   cleanTags,
   emptyTally,
@@ -248,18 +248,21 @@ export async function createItem(db: Client, input: ItemInput, userId: number): 
     title ||= f.name.replace(/\.[a-z0-9]{1,6}$/i, '').replace(/[_-]+/g, ' ').trim();
   } else {
     const raw = String(input.url ?? '');
-    const asEmbed = safeUrl(embedInput(raw));
-    const e = asEmbed ? embedOf(asEmbed) : null;
+    // A deal room card saved as an embed keeps being one (its address already passed the embed check).
+    const e = embedFromInput(raw) ?? (input.kind === 'embed' ? webEmbed(raw) : null);
+    const asEmbed = e ? safeUrl(embedInput(raw)) : null;
+    if (!e && isEmbedCode(raw)) throw httpError('That embed code’s address can’t be shown inside a deal room (it needs a public https address)');
     if (e && input.kind !== 'link') {
       kind = 'embed';
       url = asEmbed;
-      isDeck = e.provider === 'canva' || e.provider === 'gslides' || e.provider === 'pitch';
+      // Decks and other sites' pages go under Decks & documents, as they do in a deal room.
+      isDeck = isFramedEmbed(e);
     } else {
       url = safeUrl(raw);
       if (!url) throw httpError('Enter a web address');
       kind = 'link';
     }
-    title ||= kind === 'embed' ? (isDeck ? 'Deck' : 'Video') : new URL(url!).hostname.replace(/^www\./, '');
+    title ||= kind === 'embed' ? (e?.provider === 'web' ? e.host ?? 'Embed' : isDeck ? 'Deck' : 'Video') : new URL(url!).hostname.replace(/^www\./, '');
   }
   const r = await db.execute({
     sql: 'INSERT INTO library_items (kind, title, category_id, product, tags, url, file_id, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?) RETURNING id',
@@ -336,7 +339,7 @@ export async function addItemsToDeal(db: Client, quoteId: number, ids: unknown, 
     const base = { kind: it.kind, title: it.title, sectionId: sectionId ?? undefined };
     const r = it.file
       ? await addResource(db, quoteId, { ...base, fileId: await copyLibraryFileToDeal(db, it.file.id, d.dealId, userId) }, userId)
-      : await addResource(db, quoteId, { ...base, url: it.url }, userId);
+      : await addResource(db, quoteId, { ...base, url: it.url }, userId, { webEmbed: it.kind === 'embed' });
     await db.execute({ sql: 'UPDATE deal_resources SET library_item_id = ? WHERE id = ?', args: [id, r.id] });
     have.add(id);
     added.push(r.id);

@@ -486,12 +486,12 @@ function LinkDialog({ open, data, onClose, onDone }: { open: boolean; data: Libr
     <Modal open={open} onClose={onClose} label="Add a link or video">
       <div className="px-5 pt-5 pb-3 border-b border-[#F0EDE7]">
         <h2 className="text-[17px] font-bold">Add a link or video</h2>
-        <p className="text-[12.5px] text-teton-ui-gray">YouTube, Vimeo, Loom and Wistia videos and Canva, Google Slides and Pitch decks show inside the deal room; anything else is a link.</p>
+        <p className="text-[12.5px] text-teton-ui-gray">YouTube, Vimeo, Loom and Wistia videos, Canva, Google Slides and Pitch decks, and any site’s embed code (&lt;iframe …&gt;) show inside the deal room; anything else is a link.</p>
       </div>
       <div className="flex-1 overflow-y-auto px-5 py-3">
         <label className="block">
           <span className={eyebrow}>Address</span>
-          <input className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" type="url" autoFocus />
+          <input className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://… or <iframe src=…>" maxLength={5000} autoFocus />
         </label>
         <ItemFields v={v} set={(p) => setV({ ...v, ...p })} categories={[BY_TYPE, ...data.categories]} tagsKnown={tagCounts(data.items).map((x) => x.tag)} />
         {err && <p role="alert" className="mt-2 text-[12.5px] text-[#B4442C]">{err}</p>}

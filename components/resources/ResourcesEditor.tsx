@@ -34,6 +34,7 @@ import { RepDocPreview } from './RepDocPreview';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
+import { EmbedForm } from './EmbedForm';
 import { useTrack } from '@/lib/usage/track';
 
 interface Data {
@@ -286,7 +287,8 @@ export function ResourcesEditor({
       setSheet(true);
       setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' || j.resource.kind === 'matrix' ? 'settings' : 'page');
       // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
-      if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
+      // (Not when the add form had its own Save to library switch.)
+      if (!('saveToLibrary' in body) && lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
       return j.resource;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t add it');
@@ -795,7 +797,7 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', calcCommsLabel(calcInfo?.communities ?? [], x.calc?.comms), calcProductsLabel(calcInfo?.products, x.calc?.prodOut), ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].filter(Boolean).join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? x.embed?.host ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', calcCommsLabel(calcInfo?.communities ?? [], x.calc?.comms), calcProductsLabel(calcInfo?.products, x.calc?.prodOut), ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].filter(Boolean).join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
@@ -847,16 +849,16 @@ function CardList({
           </div>
         );
       })}
-      {edit && <AddMenu calcBlocker={calcInfo?.addBlocker ?? null} d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
+      {edit && <AddMenu calcBlocker={calcInfo?.addBlocker ?? null} canLibrary={!!saveToLibrary} d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
     </aside>
   );
 }
 
 // ---------------------------------------------------------------- + Add to Resources
 
-function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null>; calcBlocker: string | null }) {
+function AddMenu({ calcBlocker, canLibrary, d, addResource, setSettings, upload, openLibrary, fileRef }: { canLibrary: boolean; d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null>; calcBlocker: string | null }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'document' | 'section'>(null);
+  const [form, setForm] = useState<null | 'embed' | 'link' | 'onepager' | 'document' | 'section'>(null);
   const [plans, setPlans] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -874,8 +876,7 @@ function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary
   const items: Array<[string, string, string, string, () => void, string?]> = [
     ['📚', '#F0EBFB', 'From the library', 'Decks, case studies, videos and links the team has saved, with how the deals that used them went.', () => (reset(), openLibrary(null))],
     ['⤒', '#E7E2FB', 'Upload a file', `PDF, deck, document, image, or a video (MP4, MOV) up to ${d.r2 ? '500' : '60'} MB.`, () => fileRef.current?.click()],
-    ['▤', '#E7E2FB', 'Embed a deck', 'A Canva, Google Slides or Pitch link (or Canva’s embed code); it shows right on the page.', () => setForm('deck')],
-    ['▶', '#1C2430', 'Embed a video', 'A YouTube, Vimeo, Loom or Wistia link; it plays right on the page.', () => setForm('embed')],
+    ['⧉', '#E5EEFC', 'Embed a deck, video or page', 'A Canva, Slides, Pitch, YouTube, Vimeo, Loom or Wistia link, or any site’s embed code. It shows right on the page.', () => setForm('embed')],
     ['↗', '#FFF4D6', 'Add a link', 'Any web page (a case study, an article). Opens in a new tab.', () => setForm('link')],
     ['R', '#EEF8F1', 'Add a document from this deal', d.docs.length ? 'One of the documents made beside this proposal (ROI, pricing…), as the link shares it.' : 'Create one from the proposal’s + New document first.', () => setForm('document')],
     ['✓', '#EEF8F1', 'Add a one pager', 'One of this proposal’s one pagers, always current.', () => setForm('onepager')],
@@ -921,18 +922,18 @@ function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary
                 </span>
               </button>
             ))}
-          {(form === 'embed' || form === 'deck' || form === 'link') && (
+          {form === 'embed' && <EmbedForm libraryDefault={canLibrary ? false : null} onBack={() => setForm(null)} onAdd={async (b) => !!(await addResource(b)) && (reset(), true)} />}
+          {form === 'link' && (
             <form
               className="p-2 space-y-2"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const ok = await addResource({ kind: form === 'deck' ? 'embed' : form, url, title });
+                const ok = await addResource({ kind: 'link', url, title });
                 if (ok) reset();
               }}
             >
-              <b className="block text-[12.5px]">{form === 'embed' ? 'Embed a video' : form === 'deck' ? 'Embed a deck' : 'Add a link'}</b>
-              <input autoFocus className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={form === 'embed' ? 'https://www.loom.com/share/… or a YouTube / Vimeo link' : form === 'deck' ? 'https://www.canva.com/design/…/view?embed' : 'https://…'} aria-label="Link" />
-              {form === 'deck' && <p className="text-[11px] leading-snug text-teton-ui-gray">In Canva: Share → More → Embed, and copy the smart embed link (or the HTML). The design has to be shared with “Anyone with the link”.</p>}
+              <b className="block text-[12.5px]">Add a link</b>
+              <input autoFocus className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Link" />
               <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" aria-label="Title" />
               <div className="flex justify-end gap-2">
                 <button type="button" className="h-8 px-3 rounded-lg border border-[#D5D9DE] text-[12.5px] font-semibold" onClick={() => setForm(null)}>
@@ -1412,7 +1413,7 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
             );
           })
         )}
-        <p className="mt-2 text-[11.5px] text-teton-ui-gray">From who’s signed in to the link. {r.kind === 'embed' ? (metaOf(r).label === 'Deck' ? 'Embedded decks show time on the card.' : 'Embedded videos show time on the card, not how much was played.') : ''}</p>
+        <p className="mt-2 text-[11.5px] text-teton-ui-gray">From who’s signed in to the link. {r.kind === 'embed' ? (metaOf(r).label === 'Deck' ? 'Embedded decks show time on the card.' : metaOf(r).label === 'Embed' ? 'Embedded pages show time on the card.' : 'Embedded videos show time on the card, not how much was played.') : ''}</p>
       </div>
       )}
       {edit && (

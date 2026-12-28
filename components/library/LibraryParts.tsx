@@ -148,7 +148,7 @@ const KIND_LOOK: Record<string, [string, string]> = {
   doc: ['📝', 'bg-gradient-to-br from-[#EEF0F2] to-[#D9DDE2]'],
 };
 export function lookOf(it: Pick<LibraryItem, 'kind' | 'file' | 'provider'>): [string, string] {
-  if (it.kind === 'video' || (it.kind === 'embed' && !['canva', 'gslides', 'pitch'].includes(it.provider ?? ''))) return KIND_LOOK.video;
+  if (it.kind === 'video' || (it.kind === 'embed' && !['canva', 'gslides', 'pitch', 'web'].includes(it.provider ?? ''))) return KIND_LOOK.video;
   if (it.kind === 'embed') return KIND_LOOK.deck;
   if (it.kind === 'link') return KIND_LOOK.link;
   const m = it.file?.mime ?? '';

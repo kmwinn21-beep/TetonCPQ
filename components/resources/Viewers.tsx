@@ -9,7 +9,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { badgeOf, sensorsPerRoom } from '@/lib/quote/roomTypes';
 import { BLOCK_TYPES, newBlock, type Block, type BlockType, type Resource } from '@/lib/resources/model';
-import { fmtTime, isDeckEmbed, parseTime, type Embed } from '@/lib/resources/embed';
+import { fmtTime, isDeckEmbed, isFramedEmbed, parseTime, type Embed } from '@/lib/resources/embed';
 import type { FloorPlanInfo } from '@/lib/data/dealRooms';
 import { PdfPages } from './PdfPages';
 
@@ -25,7 +25,8 @@ export const KIND_META: Record<Resource['kind'], { icon: string; bg: string; fg?
   matrix: { icon: '▥', bg: '#E5EEFC', fg: '#1F5FB5', label: 'Decision matrix' },
 };
 /** A card's icon and label (an embedded Canva / Slides / Pitch deck reads as a deck, not a video). */
-export const metaOf = (r: Pick<Resource, 'kind' | 'embed'>) => (r.kind === 'embed' && isDeckEmbed(r.embed) ? { icon: '▤', bg: '#E7E2FB', label: 'Deck' } : KIND_META[r.kind]);
+export const metaOf = (r: Pick<Resource, 'kind' | 'embed'>) =>
+  r.kind === 'embed' && isDeckEmbed(r.embed) ? { icon: '▤', bg: '#E7E2FB', label: 'Deck' } : r.kind === 'embed' && r.embed?.provider === 'web' ? { icon: '⧉', bg: '#E5EEFC', fg: '#1F5FB5', label: 'Embed' } : KIND_META[r.kind];
 export const fileKind = (r: Resource) => (r.file?.mime === 'application/pdf' ? 'PDF' : r.file?.mime.startsWith('image/') ? 'Image' : r.file?.mime.startsWith('video/') ? 'Video' : r.file ? (r.file.name.split('.').pop() ?? 'File').toUpperCase() : null);
 export const sizeOf = (n: number) => (n > 1048576 ? `${(n / 1048576).toFixed(n > 10485760 ? 0 : 1)} MB` : `${Math.max(1, Math.round(n / 1024))} KB`);
 
@@ -187,7 +188,11 @@ export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; a
   const [seek, setSeek] = useState<number | null>(null);
   const [now, setNow] = useState(0);
   const meta = metaOf(r);
-  const deck = r.kind === 'embed' && isDeckEmbed(r.embed);
+  // Decks and other sites' embeds sit in a page frame: no video seeking.
+  const deck = r.kind === 'embed' && isFramedEmbed(r.embed);
+  const web = r.kind === 'embed' && r.embed?.provider === 'web';
+  // Never frame this app inside itself (a same-site frame would get past the sandbox).
+  const selfFrame = web && typeof window !== 'undefined' && (() => { try { return new URL(r.embed!.src).host === window.location.host; } catch { return true; } })();
   const info = r.kind === 'floorplan' ? ctx.plans.find((p) => p.planId === r.planId) ?? null : null;
   const jump = (t: number) => {
     if (video.current) {
@@ -272,12 +277,17 @@ export function ResourceView({ r, ctx, actions }: { r: Resource; ctx: ViewCtx; a
         )}
         {r.kind === 'embed' && r.embed && (
           <div className={`relative w-full aspect-video rounded-2xl overflow-hidden ${deck ? 'bg-[#EDEAE4] border border-[#E8E4DC]' : 'bg-black'}`}>
-            <iframe title={r.title} src={seek == null || deck ? r.embed.src : seekSrc(r.embed, seek)} key={seek ?? 'start'} className="absolute inset-0 w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen />
+            {web ? (
+              // Any site's embed: only its address is kept; the frame is sandboxed (no top-page navigation) and sends no full referrer.
+              selfFrame ? null : <iframe title={r.title} src={r.embed.src} className="absolute inset-0 w-full h-full" sandbox="allow-scripts allow-same-origin allow-forms allow-popups allow-popups-to-escape-sandbox allow-presentation" referrerPolicy="strict-origin-when-cross-origin" allow="fullscreen; clipboard-write" allowFullScreen loading="lazy" />
+            ) : (
+              <iframe title={r.title} src={seek == null || deck ? r.embed.src : seekSrc(r.embed, seek)} key={seek ?? 'start'} className="absolute inset-0 w-full h-full" allow="autoplay; fullscreen; picture-in-picture; encrypted-media" allowFullScreen />
+            )}
           </div>
         )}
         {deck && r.url && (
           <p className="mt-2 text-[12px] text-teton-ui-gray">
-            Use the full-screen button on the deck to present it, or{' '}
+            {web ? `Shown from ${r.embed?.host ?? 'another site'}. If it doesn’t load, ` : 'Use the full-screen button on the deck to present it, or '}
             <a href={ctx.goUrl(r)} target="_blank" rel="noopener noreferrer" className="font-semibold text-[#1F5FB5] hover:underline">
               open it in a new tab
             </a>
@@ -337,7 +347,7 @@ function Blocks({ r, ctx, info, jump, now, canSeek }: { r: Resource; ctx: ViewCt
     edit?.onBlocks(next);
     setMenu(null);
   };
-  const types = BLOCK_TYPES.filter((t) => (!t.kinds || t.kinds.includes(r.kind)) && !(t.type === 'moments' && r.kind === 'embed' && isDeckEmbed(r.embed)));
+  const types = BLOCK_TYPES.filter((t) => (!t.kinds || t.kinds.includes(r.kind)) && !(t.type === 'moments' && r.kind === 'embed' && isFramedEmbed(r.embed)));
   // Side by side on wide screens: key moments next to a text block, as in the mock.
   const addMenu = (at: number) => (
     <div className="my-4">

@@ -58,6 +58,11 @@ describe('items', () => {
     expect(v).toMatchObject({ kind: 'embed', provider: 'youtube', categoryName: 'Videos' });
     const l = await createItem(db, { url: 'https://www.mcknights.com/ai', tags: ['memory care'] }, kw);
     expect(l).toMatchObject({ kind: 'link', title: 'mcknights.com', categoryName: 'Links' });
+    // Any site's embed code: an embed of its address, under Decks & documents.
+    const w = await createItem(db, { url: '<iframe src="https://forms.example.com/embed/abc"></iframe>' }, kw);
+    expect(w).toMatchObject({ kind: 'embed', provider: 'web', url: 'https://forms.example.com/embed/abc', title: 'forms.example.com', categoryName: 'Decks & documents' });
+    await expect(createItem(db, { url: '<iframe src="http://forms.example.com/embed"></iframe>' }, kw)).rejects.toThrow(/public https/);
+    await archiveItem(db, w.id, true); // (out of the way of the tests below)
     await updateItem(db, l.id, { title: 'McKnight’s: AI in memory care', product: 'both' });
     expect((await getItem(db, l.id)).title).toBe('McKnight’s: AI in memory care');
   });
@@ -146,6 +151,9 @@ describe('items', () => {
     const fid3 = await saveBytes(db, abc.dealId, { name: 'Other.pdf', mime: 'application/pdf', data: bytes('o') }, kw);
     await updateResource(db, abc.quoteId, card.id, { fileId: fid3 });
     expect((await listResources(db, abc.dealId)).find((c) => c.id === card.id)!.libraryItemId).toBeNull();
+    // An embedded page saved from its card stays an embed.
+    const web = await addResource(db, abc.quoteId, { kind: 'embed', url: '<iframe src="https://forms.example.com/embed/save"></iframe>' }, kw);
+    expect(await saveResourceToLibrary(db, abc.quoteId, web.id, {}, kw)).toMatchObject({ kind: 'embed', provider: 'web', url: 'https://forms.example.com/embed/save' });
     // Floor plans and one pagers aren't saved.
     const op = await addResource(db, abc.quoteId, { kind: 'onepager', pageId: 'op1' }, kw);
     await expect(saveResourceToLibrary(db, abc.quoteId, op.id, {}, kw)).rejects.toThrow(/belong to their deal/);

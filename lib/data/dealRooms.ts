@@ -16,7 +16,7 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { embedInput, isDeckEmbed } from '@/lib/resources/embed';
+import { EMBED_CODE_MAX, embedFromInput, embedInput, isDeckEmbed, isEmbedCode, webEmbed } from '@/lib/resources/embed';
 import {
   DEFAULT_HEADING,
   DEFAULT_TAB,
@@ -197,7 +197,8 @@ export interface ResourceInput {
   blocks?: unknown;
 }
 
-export async function addResource(db: Client, quoteId: number, input: ResourceInput, userId: number): Promise<Resource> {
+/** opts.webEmbed: the address is an embed that already passed the check (a library item's), not something just pasted. */
+export async function addResource(db: Client, quoteId: number, input: ResourceInput, userId: number, opts: { webEmbed?: boolean } = {}): Promise<Resource> {
   const d = await dealOfQuote(db, quoteId);
   let kind = KINDS.includes(input.kind as ResourceKind) ? (input.kind as ResourceKind) : null;
   if (!kind) throw httpError('Unknown kind of resource', 400);
@@ -214,9 +215,11 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
     kind = String(f.rows[0].mime).startsWith('video/') ? 'video' : 'file';
     title ||= String(f.rows[0].name).replace(/\.[a-z0-9]{1,6}$/i, '');
   } else if (kind === 'embed') {
-    url = safeUrl(embedInput(String(input.url ?? '')));
-    if (!url || !embedOf(url)) throw httpError('That link can’t be shown inside the page. Use a Canva, Google Slides or Pitch link for a deck, or a YouTube, Vimeo, Loom or Wistia link for a video; or add it as a link instead.', 400);
-    title ||= isDeckEmbed(embedOf(url)) ? 'Deck' : 'Video';
+    const raw = String(input.url ?? '');
+    const e = embedFromInput(raw) ?? (opts.webEmbed ? webEmbed(raw) : null);
+    url = e ? safeUrl(embedInput(raw)) : null;
+    if (!url || !e) throw httpError(raw.length > EMBED_CODE_MAX ? `That embed code is too long (${EMBED_CODE_MAX.toLocaleString('en-US')} characters at most)` : isEmbedCode(raw) ? 'That embed code’s address can’t be shown inside the page (it needs a public https address).' : 'That link can’t be shown inside the page. Use a Canva, Google Slides or Pitch link for a deck, a YouTube, Vimeo, Loom or Wistia link for a video, or paste the site’s embed code; or add it as a link instead.', 400);
+    title ||= isDeckEmbed(e) ? 'Deck' : e.provider === 'web' ? e.host ?? 'Embed' : 'Video';
   } else if (kind === 'link') {
     url = safeUrl(input.url);
     if (!url) throw httpError('Enter a web address', 400);
@@ -251,7 +254,7 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
   }
   const room = await getRoom(db, d.dealId, d.ownerId);
   const want = line(input.sectionId, 40);
-  const sectionId = room.sections.some((s) => s.id === want) ? want : kind === 'embed' && isDeckEmbed(embedOf(url)) ? 'docs' : sectionFor(kind);
+  const sectionId = room.sections.some((s) => s.id === want) ? want : sectionFor(kind, kind === 'embed' ? embedOf(url) : null);
   const meta = { roomNumbers: input.roomNumbers !== false, ...(kind === 'document' ? { comments: input.comments !== false } : {}), ...(kind === 'calculator' ? calcSettings(input.calc, DEFAULT_CALC) : {}) };
   const r = await db.execute({
     sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by)
@@ -268,9 +271,11 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
   const room = await getRoom(db, d.dealId, d.ownerId);
   let url = cur.url;
   if (input.url !== undefined && (cur.kind === 'link' || cur.kind === 'embed')) {
-    url = safeUrl(embedInput(String(input.url ?? '')));
+    const raw = String(input.url ?? '');
+    url = safeUrl(embedInput(raw));
     if (!url) throw httpError('Enter a web address', 400);
-    if (cur.kind === 'embed' && !embedOf(url)) throw httpError('That link can’t be shown inside the page', 400);
+    // An embed keeps being one: a site we know, any site's embed code, or a new address for an embedded site.
+    if (cur.kind === 'embed' && !(embedFromInput(raw) || (cur.embed?.provider === 'web' && webEmbed(raw)))) throw httpError('That link can’t be shown inside the page', 400);
   }
   // A replaced file (same kind: a document stays a document, a video a video).
   let fileId = cur.file?.id ?? null;
