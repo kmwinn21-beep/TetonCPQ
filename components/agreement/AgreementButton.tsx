@@ -11,7 +11,7 @@ import type { DocMeta } from '@/lib/data/agreementDocs';
 import { AgreementWorkspace } from './AgreementWorkspace';
 import { docState, shortName } from './DocSwitcher';
 import { signingPill, type Signing } from './Signing';
-import { DealTile, type TileTone } from '@/components/quote/DealLinkButtons';
+import { DealTile, StatusBadge, TILE_TONES, type TileTone } from '@/components/quote/DealLinkButtons';
 
 interface Glance {
   view: { status: string; turn: string; title: string | null; documents: DocMeta[]; rounds: Array<{ no: number; side: string; sent: boolean; changes: Array<{ decision: string | null }> }> };
@@ -69,6 +69,7 @@ export function AgreementButton({ quoteId, dealName, signing, onClosed, refresh 
         pill={sp?.text ?? status}
         tone={spTone ?? tone}
         dot={started}
+        headerPill={!sp && (mine.length || theirs.length) ? <StatusBadge short={mine.length ? 'TR' : 'PR'} full={status.split(' · ')[0]} cls={TILE_TONES[tone].pill} /> : undefined}
         detail={detail}
         onOpen={() => setOpen(true)}
         title={`Agreement: ${sp?.text ?? status}${started ? ` · ${states.map((x) => `${x.d.name}: ${x.s.label}`).join(' · ')}` : ''}`}

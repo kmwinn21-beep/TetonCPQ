@@ -17,7 +17,6 @@ import { TURN_LABEL, daysSince, shortDate } from '@/lib/quote/stages';
 import { useAccess } from './AccessContext';
 import { useFloorPlans } from './FloorPlans';
 import { openPanel } from './panelNav';
-import { openShare } from './DealLinkButtons';
 import type { StageData } from './DealStages';
 import { DEAL_TAB_PICKED } from './DealNavigator';
 import { CopyEmailButton, MailButton, STAKEHOLDER_EDIT, TypePills, useStakeholderTypes } from './Stakeholders';
@@ -296,7 +295,7 @@ function Tile({ label, value, unit, sub, tone }: { label: string; value: React.R
   );
 }
 
-function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: PriceBook; onPricing: () => void }) {
+function ProductsCard({ draft, book, onPricing, onResults }: { draft: QuoteDraft; book: PriceBook; onPricing: () => void; /** Deal Economics (the results page); unset: no communities yet. */ onResults?: () => void }) {
   const { usd0, usdc, short, unitPrice } = cardMoney(useMoney());
   const f = useMemo(() => {
     try {
@@ -308,6 +307,15 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
   const rows = useMemo(() => (f ? proposalProducts(draft, book, f.basis) : []), [draft, book, f]);
   const th = 'border-b border-[#ECE8DF] px-2 py-1.5 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]';
   const td = 'whitespace-nowrap border-b border-[#F1EEE7] px-2 py-2 align-top';
+  // The deal's results page (was the header's View results).
+  const econBtn = (
+    <button type="button" className="btn-secondary inline-flex items-center gap-1.5 whitespace-nowrap px-3 py-1.5 text-[12.5px] max-sm:min-h-[40px]" onClick={onResults} disabled={!onResults} title={onResults ? 'The deal’s economics: ROI, payback and the figures behind them' : 'Add a community first'}>
+      <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
+      </svg>
+      Deal Economics
+    </button>
+  );
   return (
     <section className={card} aria-label="Products / Proposal">
       <div className={eyebrow}>
@@ -374,13 +382,17 @@ function ProductsCard({ draft, book, onPricing }: { draft: QuoteDraft; book: Pri
             </table>
           </div>
           <div className="mt-auto flex flex-wrap items-center gap-2 pt-2.5">
+            {econBtn}
             <span className="ml-auto text-[13px] font-extrabold">
               {usd0(f.total)} <small className="text-[11.5px] font-medium text-[#6B7380]">over the {f.pilot ? 'pilot and ' : ''}{f.type === 'capex' ? 'ownership period' : 'term'}</small>
             </span>
           </div>
         </>
       ) : (
-        <p className="mt-3 text-[12.5px] text-[#8A919C]">The figures will show once the deal’s inputs are complete.</p>
+        <>
+          <p className="mt-3 text-[12.5px] text-[#8A919C]">The figures will show once the deal’s inputs are complete.</p>
+          <div className="mt-auto pt-2.5">{econBtn}</div>
+        </>
       )}
       </CardBody>
     </section>
@@ -470,31 +482,13 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
   );
 }
 
-/** The thin stage row: the five steps, the current one's status, and the next step. */
-/** What to do next at this stage, with the button that does it (shared by the stage pill). */
-function stageNext(st: StageData, onApprove: () => void, openAgreement: () => void): { text: string; button?: { label: string; on: () => void } } | null {
-  const v = st.view;
-  const cur = v.stages[v.current];
-  const sc = st.detail.scoping;
-  const ag = st.detail.agreement;
-  if (v.won) return { text: 'Deal won' };
-  if (cur?.id === 'quote') return { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
-  if (cur?.id === 'scoping') {
-    const verb = sc.approval?.stale ? 're-approve the scope' : 'approve the scope';
-    if (sc.plans === 0 && !sc.approval) return { text: 'scope the floor plans', button: { label: 'Floor plans', on: () => openPanel('floor-plans') } };
-    return st.caps.approveScope ? { text: verb, button: { label: sc.approval?.stale ? 'Re-approve scope' : 'Approve scope', on: onApprove } } : { text: `${verb} (Deal Desk)` };
-  }
-  if (cur?.id === 'proposal') return st.detail.proposal.sentAt ? { text: 'wait for the agreement request', button: { label: 'Agreement', on: openAgreement } } : { text: 'share the proposal', button: { label: 'Share…', on: openShare } };
-  if (cur?.id === 'agreement') return ag.turn === 'prospect' ? { text: 'with the prospect', button: { label: 'Agreement', on: openAgreement } } : { text: 'review the agreement', button: { label: 'Open agreement', on: openAgreement } };
-  return null;
-}
-
 /**
- * The deal's stage as a compact pill (dots, stage, how long) with the next step beside it.
- * The pill opens the stage details, which the page shows under the header (open / onToggle).
+ * The deal's stage as a compact pill (dots, stage, how long). It opens the stage details, which the page shows under
+ * the header (open / onToggle); the next step is in there. width: the page lines its right edge up with the Agreement
+ * button's (unset on phones: as wide as it needs).
  */
-export function StagePill({ st, open, onToggle, onApprove, openAgreement }: { st: StageData | null; open: boolean; onToggle: () => void; onApprove: () => void; openAgreement: () => void }) {
-  if (!st) return <div className="h-[30px] w-[260px] max-w-full animate-pulse rounded-full border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
+export function StagePill({ st, open, onToggle, width }: { st: StageData | null; open: boolean; onToggle: () => void; width?: number | null }) {
+  if (!st) return <div style={width ? { width } : undefined} className="h-[30px] w-[260px] max-w-full animate-pulse rounded-full border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
   const v = st.view;
   const cur = v.stages[v.current];
   const sc = st.detail.scoping;
@@ -504,15 +498,15 @@ export function StagePill({ st, open, onToggle, onApprove, openAgreement }: { st
     cur?.id === 'scoping'
       ? sc.approval ? (sc.approval.stale ? 'Re-approve scope' : 'Scope approved') : sc.plans > 0 ? 'Scoping' : null
       : cur?.id === 'agreement' && ag.turn ? TURN_LABEL[ag.turn] : null;
-  const next = stageNext(st, onApprove, openAgreement);
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 text-[13px]">
+    <div className="flex min-w-0 items-center text-[13px]">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls="deal-stage-details"
         title={open ? 'Hide the stage details' : 'Stage details'}
+        style={width ? { width } : undefined}
         className="flex max-w-full min-w-0 items-center gap-2 rounded-full border border-[#ECE8DF] bg-white py-1 pl-2.5 pr-2.5 hover:border-[#D5D1C7] max-sm:min-h-[36px]"
       >
         <ol className="flex flex-none items-center gap-[3px]" aria-label={`Stage ${v.current + 1} of ${v.stages.length}`}>
@@ -532,25 +526,13 @@ export function StagePill({ st, open, onToggle, onApprove, openAgreement }: { st
         <span className="truncate font-semibold text-teton-ink">{v.won ? 'Won' : cur?.label}</span>
         {!v.won && sub && <span className={`${pill} bg-[#E9F0FC] text-[#2F78C8]`}>{sub}</span>}
         {!v.won && days != null && <span className="whitespace-nowrap text-[#8A919C]">{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
-        <span className={`text-[10px] text-[#8A919C] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+        <span className={`ml-auto text-[10px] text-[#8A919C] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
       </button>
-      {next && (
-        <span className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-          <span className="text-[#7A4B00]">
-            {v.won ? <b className="text-[#23774A]">🎉 Deal won</b> : <>{next.button ? '⚠ ' : ''}<b>Next:</b> {next.text}</>}
-          </span>
-          {next.button && (
-            <button type="button" onClick={next.button.on} className="whitespace-nowrap font-semibold text-[#2F78C8] hover:underline max-sm:py-1.5">
-              {next.button.label} →
-            </button>
-          )}
-        </span>
-      )}
     </div>
   );
 }
 
-export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void }) {
+export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove, onApprove, onPricing, onResults }: { quoteId: number; name: string; draft: QuoteDraft; book: PriceBook; stage: StageData | null; canApprove: boolean; onApprove: () => void; onPricing: () => void; onResults?: () => void }) {
   // Not remembered: every visit starts with the cards open on a desktop, and all closed on a phone.
   const [open, setOpen] = useState(true);
   const [phone, setPhone] = useState(false);
@@ -582,7 +564,7 @@ export function DealHeaderCards({ quoteId, name, draft, book, stage, canApprove,
     <CardsOpen.Provider value={ctx}>
     <div data-ready={ready ? '' : undefined} style={{ '--hc-body': `${CARD_BODY_PX}px` } as React.CSSProperties} className="group/hc grid gap-3 md:grid-cols-2 xl:grid-cols-[minmax(0,3fr)_minmax(0,6fr)_minmax(0,3.1fr)] md:[&>section:nth-child(2)]:order-3 md:[&>section:nth-child(2)]:col-span-2 xl:[&>section:nth-child(2)]:order-none xl:[&>section:nth-child(2)]:col-span-1">
       <DealDetailsCard quoteId={quoteId} name={name} />
-      <ProductsCard draft={draft} book={book} onPricing={onPricing} />
+      <ProductsCard draft={draft} book={book} onPricing={onPricing} onResults={onResults} />
       <ScopeCard draft={draft} stage={stage} canApprove={canApprove} onApprove={onApprove} />
     </div>
     </CardsOpen.Provider>
