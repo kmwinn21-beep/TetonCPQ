@@ -26,7 +26,7 @@ export interface SiteHeader {
   status: SiteStatus;
 }
 
-export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking';
+export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout';
 /** A mutual action plan's step: done or not is kept apart (room_plan_checks), so either side can check it off. */
 export interface PlanStep {
   id: string;
@@ -40,6 +40,26 @@ export interface PlanPhase {
   id: string;
   name: string;
   steps: PlanStep[];
+}
+/** A block in a layout row: text, one of the deal's cards, or a button (or nothing yet). */
+export interface LayoutBlock {
+  id: string;
+  kind: 'empty' | 'text' | 'card' | 'button';
+  /** text: a heading; button: a line above the button. */
+  title: string;
+  /** text: the paragraph(s). */
+  text: string;
+  resourceId: number | null;
+  label: string;
+  /** What the button does: the booking page, the proposal, a link, or another page of the room. */
+  action: 'book' | 'proposal' | 'link' | 'page';
+  url: string | null;
+  pageId: string | null;
+}
+export interface LayoutRow {
+  id: string;
+  /** 1 to 3 side by side (one column on phones). */
+  blocks: LayoutBlock[];
 }
 export interface SectionBodies {
   /** A note from the room's main contact, beside their photo. */
@@ -64,6 +84,10 @@ export interface SectionBodies {
   qa: { text: string };
   /** The main contact's booking page, in place. */
   booking: { text: string };
+  /** Cards one at a time in a large viewer, with a list to jump between them. */
+  carousel: { resourceIds: number[]; titles: Record<string, string> };
+  /** Rows of one to three blocks side by side. */
+  layout: { rows: LayoutRow[] };
 }
 /** Sections whose content comes from the deal. */
 export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'agreement', 'people', 'qa', 'booking']);
@@ -75,6 +99,8 @@ export type RoomSection = {
 export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: string; title: string }> = [
   { type: 'embed', name: 'Large embed', hint: 'A deck, video, PDF or any site’s embed, full width', title: 'Overview' },
   { type: 'cards', name: 'Links and media', hint: 'Files, recordings, case studies and links, as cards', title: 'Resources' },
+  { type: 'carousel', name: 'Carousel', hint: 'Screenshots, decks or videos one at a time, with a list to jump between', title: 'A closer look' },
+  { type: 'layout', name: 'Layout', hint: 'Rows of one to three columns: text, cards and buttons side by side', title: 'Highlights' },
   { type: 'text', name: 'Text', hint: 'An agenda, a recap of the last call, context', title: 'Notes' },
   { type: 'welcome', name: 'Welcome', hint: 'A personal note from the room’s main contact', title: 'Welcome, {customer}' },
   { type: 'team', name: 'Team', hint: 'The people working on this deal, and how to reach them', title: 'Your Teton team' },
@@ -158,6 +184,13 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
         return { text: str(o.text, 1200) };
       case 'people':
         return {};
+      case 'carousel': {
+        const list = ids(o.resourceIds).slice(0, 30);
+        const t = o.titles && typeof o.titles === 'object' ? (o.titles as Record<string, unknown>) : {};
+        return { resourceIds: list, titles: titlesOf(t, list) };
+      }
+      case 'layout':
+        return { rows: rowsOf(o.rows) };
       case 'cta': {
         const action = o.action === 'proposal' || o.action === 'link' ? o.action : 'book';
         return { text: str(o.text, 600), label: line(o.label, 40) || 'Book a meeting', action, url: action === 'link' ? safeUrl(o.url) : null };
@@ -167,6 +200,9 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
   })();
   return out as SectionBodies[T];
 }
+
+/** A carousel's own names for its items (the card keeps its title elsewhere), for the items it has. */
+const titlesOf = (t: Record<string, unknown>, list: number[]) => Object.fromEntries(list.flatMap((id) => (line(t[id], 80) ? [[String(id), line(t[id], 80)]] : [])));
 
 const sid = (v: unknown) => line(v, 24).replace(/[^\w-]/g, '');
 let seq = 0;
@@ -194,6 +230,39 @@ function phasesOf(v: unknown): PlanPhase[] {
   return out;
 }
 
+export const emptyBlock = (id = planId('b')): LayoutBlock => ({ id, kind: 'empty', title: '', text: '', resourceId: null, label: '', action: 'link', url: null, pageId: null });
+
+function rowsOf(v: unknown): LayoutRow[] {
+  const seen = new Set<string>();
+  const fresh = (raw: unknown, p: string) => {
+    let id = sid(raw);
+    if (!id || seen.has(id)) id = `${p}${seen.size}x`;
+    seen.add(id);
+    return id;
+  };
+  return (Array.isArray(v) ? v : []).slice(0, 12).map((r) => {
+    const o = (r ?? {}) as Record<string, unknown>;
+    const blocks = (Array.isArray(o.blocks) ? o.blocks : []).slice(0, 3).map((b): LayoutBlock => {
+      const x = (b ?? {}) as Record<string, unknown>;
+      const kind = x.kind === 'text' || x.kind === 'card' || x.kind === 'button' ? x.kind : 'empty';
+      const n = Number(x.resourceId);
+      const action = x.action === 'book' || x.action === 'proposal' || x.action === 'page' ? x.action : 'link';
+      return {
+        id: fresh(x.id, 'b'),
+        kind,
+        title: line(x.title, 120),
+        text: str(x.text, 2000),
+        resourceId: kind === 'card' && Number.isInteger(n) && n > 0 ? n : null,
+        label: line(x.label, 40),
+        action,
+        url: action === 'link' ? safeUrl(x.url) : null,
+        pageId: action === 'page' ? sid(x.pageId) || null : null,
+      };
+    });
+    return { id: fresh(o.id, 'r'), blocks: blocks.length ? blocks : [emptyBlock(fresh(null, 'b'))] };
+  });
+}
+
 const STARTER_PLAN = (): PlanPhase[] => [
   { id: 'p1', name: 'Evaluate', steps: [{ id: 's1', text: 'Intro call and demo', owner: 'Teton', due: '' }, { id: 's2', text: 'Internal review', owner: '{customer}', due: '' }] },
   { id: 'p2', name: 'Pilot', steps: [{ id: 's3', text: 'Pick the pilot communities', owner: '{customer}', due: '' }, { id: 's4', text: 'Site survey and Wi-Fi check', owner: 'Teton', due: '' }, { id: 's5', text: 'Pilot agreement signed', owner: '{customer}', due: '' }] },
@@ -209,6 +278,7 @@ export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
     agreement: { text: 'Each document’s status updates here as it moves between us.' },
     qa: { text: 'Ask anything about the proposal, the product or the rollout. We’ll answer right here.' },
     booking: { text: 'Pick a time that works for you.' },
+    layout: { rows: [{ id: 'r1', blocks: [emptyBlock('b1'), emptyBlock('b2'), emptyBlock('b3')] }] },
   };
   return normalizeBody(type, start[type] ?? {});
 }
@@ -257,6 +327,8 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
     case 'qa':
     case 'booking':
       return { ...s, body: { text: fillCustomer(s.body.text, customer) } } as RoomSection;
+    case 'layout':
+      return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
     case 'plan':
       return { ...s, body: { phases: s.body.phases.map((p) => ({ ...p, name: fillCustomer(p.name, customer), steps: p.steps.map((x) => ({ ...x, text: fillCustomer(x.text, customer), owner: fillCustomer(x.owner, customer) })) })) } };
     default:
@@ -281,6 +353,20 @@ export interface ProposalFacts {
   /** Headline tiles, formatted ("$486,240"). */
   tiles: Array<{ label: string; value: string; sub: string; main?: boolean }>;
   lines: Array<{ name: string; qty: number; monthly: string | null; oneTime: string | null }>;
+  /** The pilot, when the deal has one: what it costs and what's in it, community by community. */
+  pilot: {
+    months: number;
+    communities: number;
+    beds: number;
+    /** Per bed, per month. */
+    rate: string | null;
+    monthly: string | null;
+    total: string;
+    /** Per month once every community is live, from month `thenFrom`. */
+    then: string | null;
+    thenFrom: number;
+    lines: Array<{ name: string; community: string; qty: number; monthly: string }>;
+  } | null;
   /** The figures are for version N. */
   versionNo: number;
 }
@@ -291,7 +377,14 @@ export interface AgreementFacts {
 export const EMPTY_FACTS: RoomFacts = { proposal: null, agreement: null, people: [], checks: {} };
 
 /** The cards a section shows (in its order). */
-export const sectionCards = (s: RoomSection): number[] => (s.type === 'cards' ? s.body.resourceIds : s.type === 'embed' && s.body.resourceId ? [s.body.resourceId] : []);
+export const sectionCards = (s: RoomSection): number[] =>
+  s.type === 'cards' || s.type === 'carousel'
+    ? s.body.resourceIds
+    : s.type === 'embed' && s.body.resourceId
+      ? [s.body.resourceId]
+      : s.type === 'layout'
+        ? [...new Set(s.body.rows.flatMap((r) => r.blocks.flatMap((b) => (b.kind === 'card' && b.resourceId ? [b.resourceId] : []))))]
+        : [];
 
 /** A section saved to the library (Library › Saved sections), as the people who can use it see it. */
 export interface SavedSection {
@@ -329,5 +422,24 @@ export function remapBody<T extends SectionType>(type: T, body: unknown, map: Re
   const b = normalizeBody(type, body) as Record<string, unknown>;
   if (Array.isArray(b.resourceIds)) b.resourceIds = b.resourceIds.map((x) => map.get(Number(x))).filter((x) => x != null);
   if ('resourceId' in b && b.resourceId != null) b.resourceId = map.get(Number(b.resourceId)) ?? null;
+  if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], map);
+  if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, map);
   return b as SectionBodies[T];
+}
+
+/** A carousel's item names, keyed by the cards' copies. */
+export function remapTitles(t: Record<string, string>, map: ReadonlyMap<number, number>): Record<string, string> {
+  return Object.fromEntries(Object.entries(t).flatMap(([k, v]) => (map.has(Number(k)) ? [[String(map.get(Number(k))), v]] : [])));
+}
+
+/** A layout's blocks with their cards pointed at copies (a card not copied leaves its block empty). */
+export function remapRows(rows: LayoutRow[], map: ReadonlyMap<number, number>): LayoutRow[] {
+  return rows.map((r) => ({
+    ...r,
+    blocks: r.blocks.map((x) => {
+      if (x.kind !== 'card' || x.resourceId == null) return x;
+      const to = map.get(Number(x.resourceId));
+      return to ? { ...x, resourceId: to } : { ...x, kind: 'empty' as const, resourceId: null };
+    }),
+  }));
 }

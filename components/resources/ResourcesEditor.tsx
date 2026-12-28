@@ -57,6 +57,8 @@ interface Data {
   sharedDocs: SharedDocs | null;
   /** How the room was started (a template, a copy, blank), with its finish-setting-up list. */
   builtFrom: BuiltFrom | null;
+  /** Website rooms: the customer's logo's version (null: none). */
+  logoAt: string | null;
   /** Website rooms: the sections on its pages. */
   roomSections: RoomSection[];
   /** What the deal-aware sections show. */
@@ -497,6 +499,10 @@ export function ResourcesEditor({
               facts={d.facts ?? EMPTY_FACTS}
               setFacts={(facts) => setD((x) => (x ? { ...x, facts } : x))}
               hasLink={d.hasLink}
+              me={d.me}
+              logoAt={d.logoAt ?? null}
+              setLogoAt={(logoAt) => setD((x) => (x ? { ...x, logoAt } : x))}
+              setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
             />
           </main>
         </>

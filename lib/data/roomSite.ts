@@ -4,7 +4,7 @@
  */
 import type { Client, Row } from '@libsql/client';
 import type { RoomSettings } from '@/lib/resources/model';
-import { SECTION_TYPES, newBody, normalizeBody, type RoomSection, type SectionType } from '@/lib/resources/site';
+import { SECTION_TYPES, newBody, normalizeBody, remapRows, type RoomSection, type SectionType } from '@/lib/resources/site';
 import { dealOfQuote, getRoom, listResources } from './dealRooms';
 
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -31,9 +31,10 @@ export async function listSections(db: Client, dealId: number): Promise<RoomSect
 /** Only the deal's own cards. */
 async function cleanBody(db: Client, dealId: number, type: SectionType, v: unknown) {
   const body = normalizeBody(type, v);
-  if (type !== 'cards' && type !== 'embed') return body;
+  if (type !== 'cards' && type !== 'embed' && type !== 'carousel' && type !== 'layout') return body;
   const own = new Set((await listResources(db, dealId)).map((x) => x.id));
   if ('resourceIds' in body) body.resourceIds = body.resourceIds.filter((n) => own.has(n));
+  if ('rows' in body) body.rows = remapRows(body.rows, new Map([...own].map((n) => [n, n])));
   if ('resourceId' in body && body.resourceId && !own.has(body.resourceId)) body.resourceId = null;
   return body;
 }

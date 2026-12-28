@@ -571,7 +571,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
           </div>
         ) : (
           <SiteView
-            data={{ site: room.site, pages: room.pages, sections: room.roomSections, resources: room.resources, contact: room.contact, team: room.team, customer: room.customer, booking }}
+            data={{ site: room.site, pages: room.pages, sections: room.roomSections, resources: room.resources, contact: room.contact, team: room.team, customer: room.customer, booking, logoUrl: room.logoAt ? `/api/share/${token}/logo?v=${room.logoAt}` : null }}
             page={sitePage}
             setPage={(id) => (setSitePage(id), window.scrollTo({ top: 0 }))}
             onOpen={openFromSite}

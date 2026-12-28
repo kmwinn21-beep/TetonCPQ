@@ -10,6 +10,7 @@ import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { normalizeCommonAreas, normalizeRoomTypes } from '@/lib/quote/roomTypes';
 import { createDeal, saveDraft, saveVersion } from './quotes';
 import { emptyDetails, getDealDetails } from './dealDetails';
+import { remapRows, remapTitles, type LayoutRow } from '@/lib/resources/site';
 import { dealMarket } from './markets';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -248,6 +249,8 @@ export async function copySections(db: Client, fromDeal: number, toDeal: number,
     }
     if (Array.isArray(b.resourceIds)) b.resourceIds = b.resourceIds.map((x) => cardMap.get(Number(x))).filter((x) => x != null);
     if (b.resourceId != null) b.resourceId = cardMap.get(Number(b.resourceId)) ?? null;
+    if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], cardMap);
+    if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, cardMap);
     return JSON.stringify(b);
   };
   await db.batch(

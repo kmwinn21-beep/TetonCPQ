@@ -1981,4 +1981,18 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_room_section_views_deal ON room_section_views(deal_id)`,
     ],
   },
+  {
+    id: 80,
+    name: 'Deal rooms: the customer’s logo',
+    sql: [
+      // The customer's logo in a website room's header (beside Teton's). Already resized to a PNG by the browser.
+      `CREATE TABLE room_logos (
+        deal_id INTEGER PRIMARY KEY REFERENCES deals(id),
+        data BLOB NOT NULL,
+        mime TEXT NOT NULL,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];

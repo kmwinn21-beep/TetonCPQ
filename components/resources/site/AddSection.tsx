@@ -19,6 +19,8 @@ async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
 
 export const SECTION_ICON: Record<SectionType, [string, string]> = {
   embed: ['▣', '#E5EEFC'],
+  carousel: ['◫', '#E5EEFC'],
+  layout: ['▥', '#F0EBFB'],
   cards: ['▤', '#F0EBFB'],
   text: ['¶', '#F1EEE8'],
   welcome: ['👋', '#FDF0EE'],

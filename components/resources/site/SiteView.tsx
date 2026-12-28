@@ -11,10 +11,11 @@ import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource } from '@/lib/resources/model';
 import { sectionTypeName, type RoomPage, type RoomSection, type SiteHeader } from '@/lib/resources/site';
 import { PersonPhoto } from '../Person';
-import { cardLook } from '../CardIcon';
-import { ResourceView, fileKind, metaOf, type ViewCtx } from '../Viewers';
+import { ResourceView, type ViewCtx } from '../Viewers';
 import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
+import { CardTile, Grow, Pop, btnPri, btnSec, paras } from './parts';
+import { Carousel, Layout } from './SiteMedia';
 
 export interface SiteEdit {
   setSite: (p: Partial<SiteHeader>) => void;
@@ -25,12 +26,18 @@ export interface SiteEdit {
   remove: (s: RoomSection) => void;
   move: (s: RoomSection, by: -1 | 1) => void;
   moveToPage: (s: RoomSection, pageId: string) => void;
-  /** Opens the card picker for a Links and media or Large embed section. */
-  pickCards: (s: RoomSection) => void;
+  /** Opens the card picker for a section's cards (or, with `one`, for one card: a layout block's). */
+  pickCards: (s: RoomSection, one?: (id: number) => void) => void;
   /** A second copy just below (showing the same cards). */
   duplicate: (s: RoomSection) => void;
   /** Saves a copy to Library › Saved sections. */
   save: (s: RoomSection) => void;
+  /** Who's editing: their own photo can change from the Welcome and Team sections. */
+  me: number;
+  /** The customer's logo (null: take it away). */
+  setLogo: (f: File | null) => Promise<void>;
+  /** Your profile photo (everywhere you show). */
+  setPhoto: (f: File) => Promise<void>;
 }
 
 export interface SiteData {
@@ -43,6 +50,8 @@ export interface SiteData {
   customer: string;
   /** The contact's booking page, when the room offers it. */
   booking: string | null;
+  /** The customer's logo (null: their initials show). */
+  logoUrl?: string | null;
 }
 
 const badge = (customer: string) => {
@@ -50,7 +59,6 @@ const badge = (customer: string) => {
   if (!w.length) return '·';
   return w[0].length <= 4 && w[0] === w[0].toUpperCase() ? w[0] : w.slice(0, 3).map((x) => x[0]!.toUpperCase()).join('');
 };
-const paras = (t: string) => t.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
 
 export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void }) {
   const { site, pages } = data;
@@ -102,15 +110,15 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
       <header className="relative overflow-hidden bg-[#151517] text-white px-5 sm:px-[max(20px,5vw)] pt-9 sm:pt-14 pb-8 sm:pb-10">
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgba(255,255,255,.07)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:linear-gradient(180deg,#000_30%,transparent)]" />
         <div aria-hidden="true" className="pointer-events-none absolute -right-40 -top-44 w-[720px] h-[520px] bg-[radial-gradient(closest-side,rgba(102,201,149,.28),transparent)]" />
-        <div className={`relative mx-auto max-w-[1180px] grid gap-6 ${showStatus ? 'lg:grid-cols-[minmax(0,1fr)_360px] lg:items-end' : ''}`}>
+        <div className={`relative mx-auto max-w-[1180px] grid gap-6 ${showStatus ? 'lg:grid-cols-[minmax(0,1fr)_380px] lg:items-end' : ''}`}>
           <div className="min-w-0">
-            <div className="flex items-center gap-2.5 mb-5 sm:mb-6" aria-hidden="true">
-              <span className="w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-[14px] grid place-items-center bg-[#26272B] border border-[#3A3C41]">
+            <div className="flex items-center gap-2.5 mb-5 sm:mb-6">
+              <span className="w-11 h-11 sm:w-[52px] sm:h-[52px] rounded-[14px] grid place-items-center bg-[#26272B] border border-[#3A3C41]" aria-hidden="true">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src="/TetonWhiteSymbol.png" alt="" className="w-6 sm:w-7" />
               </span>
-              <span className="text-[#8A8F96] text-[15px]">+</span>
-              <span className="min-w-11 h-11 sm:min-w-[52px] sm:h-[52px] px-2 rounded-[14px] grid place-items-center bg-white text-[#1E1E1E] font-extrabold text-[14px] tracking-[-.02em]">{badge(data.customer)}</span>
+              <span className="text-[#8A8F96] text-[15px]" aria-hidden="true">+</span>
+              <CustomerLogo customer={data.customer} url={data.logoUrl ?? null} edit={edit} />
             </div>
             {edit ? (
               <>
@@ -157,8 +165,8 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
 
       {/* The page tabs. */}
       {(pages.length > 1 || edit) && (
-        <nav aria-label="Room pages" className="sticky z-20 border-b border-[#E8E4DC] bg-[#FBF8F3]/90 backdrop-blur" style={{ top: stickyTop }}>
-          <div className="mx-auto max-w-[1180px] px-3 sm:px-[max(20px,5vw)] flex items-center gap-2">
+        <nav aria-label="Room pages" className="sticky z-20 border-b border-[#E8E4DC] bg-[#FBF8F3]/90 backdrop-blur px-5 sm:px-[max(20px,5vw)]" style={{ top: stickyTop }}>
+          <div className="mx-auto max-w-[1180px] flex items-center gap-2">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] py-2">
               <SegGroup role="tablist" label="Room pages" className="relative inline-flex gap-0.5" thumbClass="bg-[#151517] rounded-[10px]">
                 {pages.map((p) => (
@@ -179,11 +187,13 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
       {edit && cur && <PageTools key={cur.id} page={cur} pages={pages} edit={edit} setPage={setPage} count={secs.length} />}
 
       {/* The sections. */}
-      <div className="mx-auto max-w-[1180px] px-4 sm:px-[max(20px,5vw)] pt-6 sm:pt-9 pb-24 lg:grid lg:grid-cols-[200px_minmax(0,1fr)] lg:gap-10">
+      {/* Hero, tabs and sections share one frame: the same side padding, then the same width inside it. */}
+      <div className="px-5 sm:px-[max(20px,5vw)]">
+      <div className="mx-auto max-w-[1180px] pt-6 sm:pt-9 pb-24 lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
         <aside className="max-lg:hidden sticky self-start flex flex-col gap-0.5" style={{ top: stickyTop + 80 }} aria-label="On this page">
-          <h2 className="mb-2 ml-3 text-[12px] font-semibold text-[#8A919C]">On this page</h2>
+          <h2 className="mb-2 text-[12px] font-semibold text-[#8A919C]">On this page</h2>
           {secs.map((s) => (
-            <button key={s.id} type="button" onClick={() => go(s.id)} className={`relative text-left rounded-lg pl-5 pr-3 py-1.5 text-[14px] leading-snug transition-colors duration-200 before:absolute before:left-2 before:top-1/2 before:-translate-y-1/2 before:w-1.5 before:h-1.5 before:rounded-full before:transition-colors ${onSec === s.id ? 'font-semibold text-teton-ink before:bg-[#66C995]' : 'text-[#5A6270] before:bg-transparent hover:bg-white'} ${s.hidden ? 'opacity-50' : ''}`}>
+            <button key={s.id} type="button" onClick={() => go(s.id)} className={`relative text-left rounded-lg pl-4 pr-3 py-1.5 text-[14px] leading-snug transition-colors duration-200 before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1.5 before:h-1.5 before:rounded-full before:transition-colors ${onSec === s.id ? 'font-semibold text-teton-ink before:bg-[#66C995]' : 'text-[#5A6270] before:bg-transparent hover:bg-white'} ${s.hidden ? 'opacity-50' : ''}`}>
               {s.title}
             </button>
           ))}
@@ -203,13 +213,14 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                 </div>
-                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, contactName: data.contact?.name ?? null, onProposal }} />
+                <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} setPage={setPage} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, contactName: data.contact?.name ?? null, onProposal }} />
               </section>
               {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, s.id)} />}
             </div>
           ))}
           {!secs.length && !edit && <p className="text-[14px] text-[#5A6270]">Nothing here yet.</p>}
         </main>
+      </div>
       </div>
     </div>
   );
@@ -249,7 +260,8 @@ function PageTools({ page, pages, edit, setPage, count }: { page: RoomPage; page
   };
   const btn = 'min-h-[34px] min-w-[34px] px-2.5 rounded-lg border border-[#D5D9DE] bg-white text-[12.5px] font-semibold disabled:opacity-40';
   return (
-    <div className="mx-auto max-w-[1180px] px-4 sm:px-[max(20px,5vw)] pt-4 flex flex-wrap items-center gap-2 text-[12.5px]">
+    <div className="px-5 sm:px-[max(20px,5vw)]">
+    <div className="mx-auto max-w-[1180px] pt-4 flex flex-wrap items-center gap-2 text-[12.5px]">
       <label className="flex items-center gap-2 min-w-0">
         <span className="text-[#8A919C] flex-none">Page name</span>
         <input value={page.name} maxLength={40} onChange={(e) => edit.setPages(pages.map((p) => (p.id === page.id ? { ...p, name: e.target.value } : p)))} onBlur={(e) => !e.target.value.trim() && edit.setPages(pages.map((p) => (p.id === page.id ? { ...p, name: 'Page' } : p)))} className="h-[34px] w-[180px] max-w-full rounded-lg border border-[#D5D9DE] bg-white px-2.5 font-semibold outline-none focus:border-[#3F8CEA]" />
@@ -269,6 +281,7 @@ function PageTools({ page, pages, edit, setPage, count }: { page: RoomPage; page
       >
         Delete page
       </button>
+    </div>
     </div>
   );
 }
@@ -311,34 +324,111 @@ function SectionTools({ s, i, n, pages, edit }: { s: RoomSection; i: number; n: 
   );
 }
 
-function Grow({ value, onChange, label, className = '', placeholder }: { value: string; onChange: (v: string) => void; label: string; className?: string; placeholder?: string }) {
-  const ref = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => {
-    const el = ref.current;
-    if (el) (el.style.height = 'auto'), (el.style.height = `${el.scrollHeight + 2}px`);
-  }, [value]);
-  return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
-}
 
-function Person({ p, big = false, main = false }: { p: RoomPerson; big?: boolean; main?: boolean }) {
+function Person({ p, big = false, main = false, edit = null }: { p: RoomPerson; big?: boolean; main?: boolean; edit?: SiteEdit | null }) {
   return (
     <div className="flex gap-3.5 min-w-0">
-      <PersonPhoto name={p.name} photoUrl={p.photoUrl} size={big ? 64 : 52} />
+      <EditablePhoto p={p} size={big ? 64 : 52} edit={edit} />
       <div className="min-w-0">
         <b className="block text-[15px]">{p.name}</b>
         <span className="block text-[13px] text-[#5A6270]">{[p.title, 'Teton'].filter(Boolean).join(' · ')}</span>
         {main && <span className="mt-1 inline-block rounded-full bg-[#E6F6EC] px-2 py-0.5 text-[11px] font-semibold text-[#1E7A46]">Main point of contact</span>}
         {p.line && <p className="mt-1 text-[13px] leading-snug text-[#5A6270]">{p.line}</p>}
         <a href={`mailto:${p.email}`} className="mt-1 block truncate text-[13px] font-medium text-[#1F5FB5] hover:underline">{p.email}</a>
+        {edit && !p.photoUrl && p.userId !== edit.me && <p className="mt-1.5 text-[11.5px] leading-snug text-[#8A919C]">No photo yet: initials show. {p.name.split(/\s+/)[0]} adds one in their profile.</p>}
       </div>
     </div>
   );
 }
 
-const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-black transition-colors';
-const btnSec = 'min-h-[42px] px-4 rounded-[11px] border border-[#D5D9DE] bg-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-[#F7F5F1] transition-colors';
+/** A person's photo (or initials). In the editor, your own can change right here: it's your profile photo. */
+function EditablePhoto({ p, size, edit, big = false }: { p: RoomPerson; size: number; edit: SiteEdit | null; big?: boolean }) {
+  const ref = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
+  const mine = !!edit && p.userId === edit.me;
+  if (!mine) return <PersonPhoto name={p.name} photoUrl={p.photoUrl} size={size} />;
+  const pick = async (f: File | undefined) => {
+    if (!f) return;
+    setBusy(true);
+    await edit.setPhoto(f).finally(() => setBusy(false));
+  };
+  return (
+    <div className={big ? 'max-w-[220px]' : 'flex-none'}>
+      <button type="button" onClick={() => ref.current?.click()} disabled={busy} aria-label="Change your photo" title="Change your photo" className="group relative block rounded-full focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#3F8CEA] focus-visible:outline-offset-2" style={{ width: size, height: size }}>
+        <PersonPhoto name={p.name} photoUrl={p.photoUrl} size={size} className={busy ? 'opacity-50' : ''} />
+        {big ? (
+          <span className="absolute inset-0 rounded-full grid place-items-center bg-black/45 text-white text-[12px] font-semibold opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-200 motion-reduce:transition-none [@media(hover:none)]:opacity-100 [@media(hover:none)]:bg-black/30">
+            {busy ? 'Uploading…' : 'Change photo'}
+          </span>
+        ) : (
+          <span className="absolute -right-1 -bottom-1 w-6 h-6 rounded-full grid place-items-center bg-white border border-[#D5D9DE] text-[11px] shadow-sm" aria-hidden="true">
+            ✎
+          </span>
+        )}
+      </button>
+      <input ref={ref} type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={(e) => (void pick(e.target.files?.[0]), (e.target.value = ''))} />
+      {big && <p className="mt-2 text-[11.5px] leading-snug text-[#8A919C]">Your profile photo: changing it here updates it everywhere you’re the contact.</p>}
+    </div>
+  );
+}
 
-function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live }: { s: RoomSection; data: SiteData; ctx: ViewCtx; onOpen: (id: number) => void; onProposal?: () => void; edit: SiteEdit | null; live: SiteLive }) {
+/** The customer's logo beside Teton's (or their initials). In the editor, click it to upload or take it away. */
+function CustomerLogo({ customer, url, edit }: { customer: string; url: string | null; edit: SiteEdit | null }) {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const ref = useRef<HTMLInputElement>(null);
+  const box = 'min-w-11 h-11 sm:min-w-[52px] sm:h-[52px] rounded-[14px] grid place-items-center bg-white text-[#1E1E1E] font-extrabold text-[14px] tracking-[-.02em]';
+  const face = (
+    <span className="grid place-items-center overflow-hidden rounded-[14px]">
+      {url ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img src={url} alt={edit ? '' : `${customer} logo`} className="block h-11 sm:h-[52px] w-auto max-w-[120px] sm:max-w-[150px] object-contain p-1" />
+      ) : (
+        <span className="px-2" aria-hidden={!!edit}>
+          {badge(customer)}
+        </span>
+      )}
+    </span>
+  );
+  if (!edit) return <span className={box}>{face}</span>;
+  const run = async (f: File | null) => {
+    setBusy(true);
+    await edit.setLogo(f).finally(() => setBusy(false));
+    setOpen(false);
+  };
+  return (
+    <span className="relative">
+      <button type="button" onClick={() => setOpen(!open)} aria-expanded={open} aria-label="Change the customer’s logo" title="Change the customer’s logo" className={`${box} relative ring-2 ring-[#3F8CEA] ring-offset-2 ring-offset-[#151517] ${busy ? 'opacity-60' : ''}`}>
+        {face}
+        <span className="absolute -right-2 -top-2 w-6 h-6 rounded-full grid place-items-center bg-[#3F8CEA] text-white text-[11px] shadow" aria-hidden="true">
+          ✎
+        </span>
+      </button>
+      <input ref={ref} type="file" accept="image/png,image/jpeg,image/svg+xml,image/webp" className="hidden" onChange={(e) => {
+          const f = e.target.files?.[0];
+          e.target.value = '';
+          if (f) void run(f);
+        }} />
+      <Pop open={open} onClose={() => setOpen(false)} label="Customer logo" className="left-0 top-[calc(100%+12px)] w-[min(300px,calc(100vw-40px))]">
+        <b className="block text-[14px]">Customer logo</b>
+        <p className="mt-1 text-[12.5px] leading-snug text-[#5A6270]">Shown beside Teton’s at the top of the room. PNG, SVG or JPG, square works best.</p>
+        <div className="mt-3 flex flex-col gap-2">
+          <button type="button" disabled={busy} onClick={() => ref.current?.click()} className={btnPri + ' justify-center'}>
+            {busy ? 'Saving…' : 'Upload a logo…'}
+          </button>
+          {url && (
+            <button type="button" disabled={busy} onClick={() => void run(null)} className={btnSec + ' justify-center'}>
+              Remove: show initials ({badge(customer)})
+            </button>
+          )}
+        </div>
+      </Pop>
+    </span>
+  );
+}
+
+
+function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: { s: RoomSection; data: SiteData; ctx: ViewCtx; onOpen: (id: number) => void; onProposal?: () => void; edit: SiteEdit | null; live: SiteLive; setPage: (id: string) => void }) {
   const c = data.contact;
   const first = c?.name.split(/\s+/)[0];
   switch (s.type) {
@@ -347,10 +437,11 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live }: { s: Room
         <div className="grid gap-5 sm:grid-cols-[220px_minmax(0,1fr)] sm:gap-7">
           {c ? (
             <div>
-              <PersonPhoto name={c.name} photoUrl={c.photoUrl} size={96} />
+              <EditablePhoto p={c} size={96} edit={edit} big />
               <b className="mt-3 block text-[15px]">{c.name}</b>
               <span className="block text-[13px] text-[#5A6270]">{c.title ?? 'Teton'}</span>
               <a href={`mailto:${c.email}`} className="block truncate text-[13px] text-[#1F5FB5] hover:underline">{c.email}</a>
+              {edit && !c.photoUrl && c.userId !== edit.me && <p className="mt-2 text-[11.5px] leading-snug text-[#8A919C]">No photo yet: initials show. {first} adds one in their profile.</p>}
             </div>
           ) : (
             <span />
@@ -439,7 +530,7 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live }: { s: Room
         <div className="grid gap-4 sm:grid-cols-2">
           {people.map((p, i) => (
             <div key={p.userId} className="rounded-[16px] border border-[#EFEBE4] p-4">
-              <Person p={p} main={i === 0 && !!c} />
+              <Person p={p} main={i === 0 && !!c} edit={edit} />
             </div>
           ))}
         </div>
@@ -484,25 +575,12 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live }: { s: Room
         </div>
       );
     }
+    case 'carousel':
+      return <Carousel s={s} body={s.body} data={data} ctx={ctx} onOpen={onOpen} edit={edit} />;
+    case 'layout':
+      return <Layout s={s} body={s.body} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} setPage={setPage} edit={edit} />;
     default:
       return <LiveBody s={s} live={live} edit={edit} />;
   }
 }
 
-function CardTile({ r, onOpen, wide = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean }) {
-  const look = cardLook(r);
-  const sub = [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
-  return (
-    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''}`}>
-      <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
-        {look.node}
-      </span>
-      <span className="min-w-0 flex-1 pr-6">
-        <b className="block text-[14.5px] leading-snug break-words">{r.title}</b>
-        {r.description && <span className="mt-0.5 block text-[13px] leading-snug text-[#5A6270] line-clamp-2">{r.description}</span>}
-        <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C]">{sub}</span>
-      </span>
-      <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
-    </button>
-  );
-}

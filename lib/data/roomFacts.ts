@@ -26,15 +26,45 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
   const tiles: ProposalFacts['tiles'] = [];
   if (f.type === 'opex') {
     tiles.push({ label: 'Total contract value', value: $(f.total), sub: f.pilot ? `Pilot and ${plural(f.termMonths, 'month')}` : `Over ${plural(f.termMonths, 'month')}`, main: true });
-    if (f.recurringMonthly > 0) tiles.push({ label: 'Annual recurring', value: $(f.recurringMonthly * 12), sub: 'Once every community is live' });
+    if (f.recurringMonthly > 0) tiles.push({ label: 'Annual recurring', value: $(f.recurringMonthly * 12), sub: f.pilot ? 'After the pilot' : 'Once every community is live' });
   } else {
     tiles.push({ label: 'Total', value: $(f.total), sub: 'Equipment and services', main: true });
     if (f.recurringMonthly > 0) tiles.push({ label: 'Monthly service', value: $(f.recurringMonthly), sub: 'Once every community is live' });
   }
-  if (f.pilot) tiles.push({ label: 'Pilot', value: f.pilot.total > 0 ? $(f.pilot.total) : 'No charge', sub: plural(f.pilot.months, 'month') });
-  else if (f.oneTime > 0) tiles.push({ label: 'One-time', value: $(f.oneTime), sub: 'Installation and equipment' });
+  if (f.oneTime > 0) tiles.push({ label: 'One-time', value: $(f.oneTime), sub: 'Installation and equipment' });
 
-  return { tiles, lines: productRows(draft, book, lines, money), versionNo };
+  let pilot: ProposalFacts['pilot'] = null;
+  if (f.pilot) {
+    const m = f.pilot.months;
+    pilot = {
+      months: m,
+      communities: draft.communities.filter((c) => c.pilot).length,
+      beds: f.pilot.beds,
+      rate: f.pilot.rate > 0 ? $(f.pilot.rate) : null,
+      monthly: f.pilot.total > 0 && m > 0 ? $(f.pilot.total / m) : null,
+      total: f.pilot.total > 0 ? $(f.pilot.total) : 'No charge',
+      then: f.recurringMonthly > 0 ? $(f.recurringMonthly) : null,
+      thenFrom: m + 1,
+      lines: pilotRows(draft, book, lines, money),
+    };
+  }
+
+  return { tiles, lines: productRows(draft, book, lines, money), pilot, versionNo };
+}
+
+/** What's in the pilot, community by community: each product's pilot units and monthly fee (less pilot credits). */
+export function pilotRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, lines: PriceLine[], money: MoneyFormat): NonNullable<ProposalFacts['pilot']>['lines'] {
+  const by = new Map<string, { name: string; community: string; qty: number; monthly: number }>();
+  // Saved lines don't keep the pilot flag: their description says it (as on the deal's header cards).
+  const isPilot = (x: PriceLine) => x.pilot || x.phase === 'pilot' || (/\bpilot\b/i.test(x.description) && !/credit/i.test(x.description));
+  for (const l of lines.filter((x) => isPilot(x) && x.billing === 'monthly' && x.phase !== 'conversion')) {
+    const k = `${l.communityPosition}|${l.sku}`;
+    const r = by.get(k) ?? { name: displayName(draft, l.sku, book[l.sku]?.displayName || book[l.sku]?.name || l.description), community: l.communityName, qty: 0, monthly: 0 };
+    if (l.unitNet >= 0) r.qty += l.qty;
+    r.monthly += l.qty * l.unitNet;
+    by.set(k, r);
+  }
+  return [...by.values()].filter((r) => r.qty > 0).map((r) => ({ name: r.name, community: r.community, qty: r.qty, monthly: r.monthly > 0 ? formatMoney(money, r.monthly) : 'No charge' }));
 }
 
 /** The proposal's products after the pilot: each community's latest rate of each recurring product, and one-time charges, by product. */

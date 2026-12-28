@@ -14,6 +14,8 @@ import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
 import { SiteView, type SiteEdit } from './SiteView';
 import { AddSection, SaveSectionDialog } from './AddSection';
+import { showsInline } from './parts';
+import { fitPng, squareJpeg } from '@/lib/resources/images';
 
 async function api<T>(url: string, method = 'GET', body?: unknown): Promise<T> {
   const r = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -78,6 +80,10 @@ export function SiteEditor({
   facts,
   setFacts,
   hasLink,
+  me,
+  logoAt,
+  setLogoAt,
+  setProfiles,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -104,11 +110,18 @@ export function SiteEditor({
   setFacts: (f: RoomFacts) => void;
   /** The deal has a shared link (its version's proposal is what the room shows). */
   hasLink: boolean;
+  /** Who's editing (only their own photo can change here). */
+  me: number;
+  logoAt: string | null;
+  setLogoAt: (v: string | null) => void;
+  setProfiles: (p: Profile[]) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
   const [adding, setAdding] = useState<{ pageId: string; after: number } | null>(null);
   const [picking, setPicking] = useState<number | null>(null);
+  // A single card for part of a section (a layout's block): where it goes.
+  const pickOne = useRef<((id: number) => void) | null>(null);
   const [saving, setSaving] = useState<RoomSection | null>(null);
   const secsRef = useRef(sections);
   secsRef.current = sections;
@@ -146,7 +159,7 @@ export function SiteEditor({
     moveToPage: (s, pageId) => {
       void api<{ roomSections: RoomSection[] }>(`${base}/${s.id}`, 'PATCH', { pageId }).then((j) => setSections(j.roomSections), fail);
     },
-    pickCards: (s) => setPicking(s.id),
+    pickCards: (s, one) => ((pickOne.current = one ?? null), setPicking(s.id)),
     duplicate: (s) => {
       void api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: s.pageId, after: s.id, type: s.type, title: s.title, hidden: s.hidden, body: s.body }).then((j) => {
         setSections(j.roomSections);
@@ -154,6 +167,29 @@ export function SiteEditor({
       }, fail);
     },
     save: (s) => setSaving(s),
+    me,
+    setLogo: async (f) => {
+      try {
+        const body = f ? await fitPng(f) : undefined;
+        const r = await fetch(`/api/quotes/${quoteId}/resources/logo`, { method: f ? 'PUT' : 'DELETE', headers: f ? { 'content-type': 'image/png' } : undefined, body });
+        const j = (await r.json().catch(() => ({}))) as { logoAt?: string | null; error?: string };
+        if (!r.ok) throw new Error(j.error ?? 'Couldn’t save the logo');
+        setLogoAt(j.logoAt ?? null);
+      } catch (e) {
+        fail(e as Error);
+      }
+    },
+    setPhoto: async (f) => {
+      try {
+        const r = await fetch('/api/profile/photo', { method: 'PUT', headers: { 'content-type': 'image/jpeg' }, body: await squareJpeg(f) });
+        const j = (await r.json().catch(() => ({}))) as { profile?: Profile; error?: string };
+        if (!r.ok || !j.profile) throw new Error(j.error ?? 'Couldn’t upload the photo');
+        setProfiles(profiles.map((p) => (p.userId === me ? { ...p, photoUrl: j.profile!.photoUrl } : p)));
+        notify('Profile photo updated');
+      } catch (e) {
+        fail(e as Error);
+      }
+    },
   };
   const reveal = (id: number | undefined) => {
     if (id) setTimeout(() => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
@@ -184,7 +220,7 @@ export function SiteEditor({
       setAdding(null);
       const made = j.roomSections.find((s) => s.id === j.ids[0]);
       // A section of cards or an embed starts by picking what it shows.
-      if (made && (made.type === 'cards' || made.type === 'embed')) setTimeout(() => setPicking(made.id), 220);
+      if (made && (made.type === 'cards' || made.type === 'embed' || made.type === 'carousel')) setTimeout(() => ((pickOne.current = null), setPicking(made.id)), 220);
       // A section that shows the deal's figures or people: fetch them.
       if (made && (LIVE_TYPES.has(made.type) || made.type === 'plan')) {
         setLoadingFacts(made.id);
@@ -212,6 +248,7 @@ export function SiteEditor({
           }),
           customer,
           booking: settings.showBooking ? contact?.schedulingUrl ?? null : null,
+          logoUrl: logoAt ? `/api/quotes/${quoteId}/resources/logo?v=${logoAt}` : null,
         }}
         page={page}
         setPage={setPage}
@@ -247,17 +284,22 @@ export function SiteEditor({
         <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
       </SideDrawer>
       <SaveSectionDialog quoteId={quoteId} section={saving} onClose={() => setSaving(null)} onSaved={(x) => (setSaving(null), notify(`Saved “${x.name}” to Library › Saved sections`))} />
-      <SideDrawer open={!!picked} onClose={() => setPicking(null)} label={picked?.type === 'embed' ? 'What this section shows' : 'Cards in this section'} wide>
+      <SideDrawer open={!!picked} onClose={() => setPicking(null)} label={picked?.type === 'embed' || pickOne.current ? 'What this shows' : 'Cards in this section'} wide>
         {picked && (
           <CardPicker
             key={picked.id}
             section={picked}
+            single={picked.type === 'embed' || !!pickOne.current}
             resources={resources}
             addResource={addResource}
             upload={upload}
             openLibrary={openLibrary}
             onDone={(ids) => {
-              edit.patch(picked.id, { body: picked.type === 'embed' ? { resourceId: ids[0] ?? null } : { ...picked.body, resourceIds: ids } });
+              const one = pickOne.current;
+              if (one) ids[0] && one(ids[0]);
+              else if (picked.type === 'embed') edit.patch(picked.id, { body: { resourceId: ids[0] ?? null } });
+              else if ('resourceIds' in picked.body) edit.patch(picked.id, { body: { ...picked.body, resourceIds: ids } });
+              pickOne.current = null;
               setPicking(null);
             }}
           />
@@ -267,11 +309,9 @@ export function SiteEditor({
   );
 }
 
-const showsInline = (r: Resource) => r.kind === 'embed' || r.kind === 'video' || (r.kind === 'file' && (r.file?.mime === 'application/pdf' || !!r.file?.mime.startsWith('image/')));
 
-function CardPicker({ section, resources, addResource, upload, openLibrary, onDone }: { section: RoomSection; resources: Resource[]; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; upload: (f: File) => Promise<number | null>; openLibrary: (done: (ids: number[]) => void) => void; onDone: (ids: number[]) => void }) {
-  const single = section.type === 'embed';
-  const [ids, setIds] = useState<number[]>(sectionCards(section));
+function CardPicker({ section, single, resources, addResource, upload, openLibrary, onDone }: { section: RoomSection; single: boolean; resources: Resource[]; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; upload: (f: File) => Promise<number | null>; openLibrary: (done: (ids: number[]) => void) => void; onDone: (ids: number[]) => void }) {
+  const [ids, setIds] = useState<number[]>(single && section.type !== 'embed' ? [] : sectionCards(section));
   const [form, setForm] = useState<null | 'embed' | 'link'>(null);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');

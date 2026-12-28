@@ -207,7 +207,8 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
         {body.phases.map((p, pi) => {
           const d = p.steps.filter((x) => done(x.id)).length;
           const finished = p.steps.length > 0 && d === p.steps.length;
-          const isShut = shut[p.id] ?? (!edit && finished);
+          const isShut = shut[p.id] ?? true;
+          const next = p.steps.find((x) => !done(x.id));
           const pill = finished ? ['Done', 'bg-[#E6F4EC] text-[#2F7A52]'] : d ? ['In progress', 'bg-[#FFF4D6] text-[#8A5A00]'] : ['Not started', 'bg-[#EEF0F2] text-[#4A515C]'];
           return (
             <div key={p.id} className="rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA]">
@@ -217,11 +218,19 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
                     ▾
                   </span>
                 </button>
-                {edit ? (
-                  <input aria-label="Phase name" value={p.name} maxLength={60} placeholder="Phase name" onChange={(e) => upPhase(pi, { name: e.target.value })} className={`${field} flex-1 text-[15px] font-bold`} />
-                ) : (
-                  <b className="min-w-0 flex-1 text-[15px] break-words">{p.name}</b>
-                )}
+                <div className="min-w-0 flex-1">
+                  {edit ? (
+                    <input aria-label="Phase name" value={p.name} maxLength={60} placeholder="Phase name" onChange={(e) => upPhase(pi, { name: e.target.value })} className={`${field} w-full text-[15px] font-bold`} />
+                  ) : (
+                    <b className="block text-[15px] break-words">{p.name}</b>
+                  )}
+                  {/* Closed: the next step still to do, so the plan reads at a glance. */}
+                  <Collapse open={isShut && !!next?.text}>
+                    <span className={`block truncate text-[12.5px] text-[#5A6270] ${edit ? 'px-2' : ''}`}>
+                      Next: {[next?.text, next?.owner, next?.due].filter(Boolean).join(' · ')}
+                    </span>
+                  </Collapse>
+                </div>
                 <span className="flex-none text-[12.5px] text-[#8A919C] max-sm:hidden">
                   {d} of {p.steps.length}
                 </span>
@@ -315,8 +324,10 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
           </div>
         ))}
       </div>
+      {f.pilot && <PilotPanel p={f.pilot} lines={body.lines} />}
+      {body.lines && f.lines.length > 0 && f.pilot && <p className="mt-5 text-[11.5px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">After the pilot</p>}
       {body.lines && f.lines.length > 0 && (
-        <div className="mt-4 overflow-x-auto rounded-[14px] border border-[#EFEBE4]">
+        <div className={`${f.pilot ? 'mt-2' : 'mt-4'} overflow-x-auto rounded-[14px] border border-[#EFEBE4]`}>
           <table className="w-full min-w-[420px] text-[14px]">
             <thead>
               <tr className="bg-[#FAF8F4] text-left text-[12px] font-semibold text-[#5A6270]">
@@ -342,7 +353,7 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {!edit && live.onProposal && (
           <button type="button" onClick={live.onProposal} className={btnPri}>
-            View the full proposal
+            View the full proposal →
           </button>
         )}
         <span className="text-[12.5px] text-[#8A919C]">From proposal v{f.versionNo}. It updates when the proposal does.</span>
@@ -355,6 +366,69 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
           </button>
         )}
       </div>
+    </div>
+  );
+}
+
+/** The pilot: its length and size, what it costs, and (with the products shown) what's in it at each community. */
+function PilotPanel({ p, lines }: { p: NonNullable<NonNullable<SiteLive['facts']['proposal']>['pilot']>; lines: boolean }) {
+  const size = [`${p.months} month${p.months === 1 ? '' : 's'}`, p.communities ? `${p.communities} communit${p.communities === 1 ? 'y' : 'ies'}` : null, p.beds ? `${p.beds.toLocaleString()} beds` : null].filter(Boolean).join(' · ');
+  const over = `${p.months === 1 ? 'For the' : `All ${p.months}`} month${p.months === 1 ? '' : 's'}`;
+  const stats: Array<[string, string, string]> = [
+    ...(p.monthly
+      ? ([
+          ['Monthly pilot fee', p.monthly, 'During the pilot'],
+          ['Pilot total', p.total, over],
+        ] as Array<[string, string, string]>)
+      : ([['Pilot fee', 'No charge', over]] as Array<[string, string, string]>)),
+    ...(p.rate ? [['Rate', p.rate, 'Per bed, per month'] as [string, string, string]] : []),
+    ...(p.then ? [['Then', `${p.then}/mo`, `From month ${p.thenFrom}`] as [string, string, string]] : []),
+  ];
+  return (
+    <div className="mt-4 rounded-[18px] border border-[#CFE8D8] bg-[#F4FAF6] p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="w-8 h-8 rounded-[10px] grid place-items-center bg-white text-[#2F7A52] text-[15px]" aria-hidden="true">
+          ⚑
+        </span>
+        <b className="text-[15.5px]">The pilot</b>
+        <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2F7A52]">{size}</span>
+      </div>
+      <div className={`mt-3 grid grid-cols-2 gap-2.5 ${stats.length >= 4 ? 'lg:grid-cols-4' : stats.length === 3 ? 'lg:grid-cols-3' : ''}`}>
+        {stats.map(([label, value, sub]) => (
+          <div key={label} className="min-w-0 rounded-[14px] border border-[#DDEEE3] bg-white p-3 sm:p-3.5">
+            <span className="block text-[12px] font-semibold text-[#5A6270]">{label}</span>
+            <b className="mt-0.5 block text-[18px] sm:text-[20px] font-bold tracking-[-.02em] tabular-nums break-words">{value}</b>
+            <span className="block text-[11.5px] text-[#8A919C]">{sub}</span>
+          </div>
+        ))}
+      </div>
+      {lines && p.lines.length > 0 && (
+        <>
+          <p className="mt-4 text-[11.5px] font-extrabold uppercase tracking-[1.4px] text-[#4F7A60]">In the pilot</p>
+          <div className="mt-2 overflow-x-auto rounded-[14px] border border-[#DDEEE3] bg-white">
+            <table className="w-full min-w-[420px] text-[14px]">
+              <thead>
+                <tr className="bg-[#F7FBF8] text-left text-[12px] font-semibold text-[#5A6270]">
+                  <th className="px-4 py-2.5">Community</th>
+                  <th className="px-3 py-2.5">Product</th>
+                  <th className="px-3 py-2.5 text-right">Qty</th>
+                  <th className="px-4 py-2.5 text-right">Monthly</th>
+                </tr>
+              </thead>
+              <tbody>
+                {p.lines.map((l, i) => (
+                  <tr key={i} className="border-t border-[#EEF6F0]">
+                    <td className="px-4 py-2.5 font-semibold">{l.community}</td>
+                    <td className="px-3 py-2.5">{l.name}</td>
+                    <td className="px-3 py-2.5 text-right tabular-nums">{l.qty.toLocaleString()}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums">{l.monthly}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
     </div>
   );
 }
