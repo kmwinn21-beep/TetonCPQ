@@ -114,7 +114,7 @@ describe('the pilot at a glance', () => {
     ], US_MONEY);
     expect(rows).toEqual([
       { name: 'Teton sensor', community: 'Maple Grove North', qty: 40, monthly: '$800' },
-      { name: 'Teton sensor', community: 'Cedar Ridge', qty: 20, monthly: 'No charge' },
+      { name: 'Teton sensor', community: 'Cedar Ridge', qty: 20, monthly: '$0' },
       { name: 'Teton sensor', community: 'Willow Haven', qty: 8, monthly: '$240' },
     ]);
   });
@@ -144,7 +144,7 @@ describe('the editor’s proposal summary', () => {
     expect(saved?.pilot?.rate).toBe('$75');
     expect(draft?.draft).toBe(true);
     expect(draft?.pilot?.rate).toBeNull();
-    expect(draft?.pilot?.total).toBe('No charge');
+    expect(draft?.pilot?.total).toBe('$0');
     // The headline cards: the pilot's costs, then the run rate after it, then what's billed once, split.
     const [pilot, monthly, once] = saved!.tiles;
     expect(pilot).toMatchObject({ label: 'Total pilot costs', value: '$22,500', sub: '3-month pilot', main: true });
@@ -158,7 +158,7 @@ describe('the editor’s proposal summary', () => {
       expect(sum).toBe(Number(once.value.replace(/\D/g, '')));
       expect(once.foot?.[0].label).toMatch(/^(Install|Equip):$/);
     }
-    expect(draft!.tiles[0].value).toBe('No charge');
+    expect(draft!.tiles[0].value).toBe('$0');
   });
 });
 

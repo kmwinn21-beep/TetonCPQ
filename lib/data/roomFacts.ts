@@ -30,7 +30,7 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
     const total = f.pilot.total + split.pilot;
     tiles.push({
       label: 'Total pilot costs',
-      value: total > 0 ? $(total) : 'No charge',
+      value: $(Math.max(0, total)),
       sub: `${f.pilot.months}-month pilot`,
       foot: [
         { label: 'Monthly', value: $(f.pilot.months > 0 ? f.pilot.total / f.pilot.months : 0) },
@@ -67,7 +67,7 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
       beds: f.pilot.beds,
       rate: f.pilot.rate > 0 ? $(f.pilot.rate) : null,
       monthly: f.pilot.total > 0 && m > 0 ? $(f.pilot.total / m) : null,
-      total: f.pilot.total > 0 ? $(f.pilot.total) : 'No charge',
+      total: $(Math.max(0, f.pilot.total)),
       then: f.recurringMonthly > 0 ? $(f.recurringMonthly) : null,
       thenFrom: m + 1,
       lines: pilotRows(draft, book, lines, money),
@@ -99,7 +99,7 @@ export function pilotRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, lin
     r.monthly += l.qty * l.unitNet;
     by.set(k, r);
   }
-  return [...by.values()].filter((r) => r.qty > 0).map((r) => ({ name: r.name, community: r.community, qty: r.qty, monthly: r.monthly > 0 ? formatMoney(money, r.monthly) : 'No charge' }));
+  return [...by.values()].filter((r) => r.qty > 0).map((r) => ({ name: r.name, community: r.community, qty: r.qty, monthly: formatMoney(money, Math.max(0, r.monthly)) }));
 }
 
 /** The proposal's products after the pilot: each community's latest rate of each recurring product, and one-time charges, by product. */
