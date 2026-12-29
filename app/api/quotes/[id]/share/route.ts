@@ -8,7 +8,8 @@ import { dealOfQuote, getRoom, listResources } from '@/lib/data/dealRooms';
 import { isSlot } from '@/lib/resources/model';
 import { emailConfig } from '@/lib/email/registry';
 import { getDealShareLink, revokeShareLink, saveShareLink, type ShareLinkInput } from '@/lib/data/shareLinks';
-import { addStakeholdersFromShare } from '@/lib/data/dealDetails';
+import { addStakeholdersFromShare, getDealDetails } from '@/lib/data/dealDetails';
+import { fullName } from '@/lib/stakeholders';
 import { matrixStartState } from '@/lib/data/decisionMatrix';
 
 /** The deal's shared link (null: none), for anyone who can open the deal. */
@@ -42,7 +43,14 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     const lastOpened = seen?.rows[0]?.at == null ? null : String(seen.rows[0].at);
     // Decision matrix only: whether the prospect's team has set it up yet (then where it starts is theirs).
     const matrixStart = await matrixStartState(db, q);
-    return NextResponse.json({ lastOpened, matrixStart, link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
+    // For the Deal Room button's tooltip: who it's shared with, when, and what each is to the deal (Deal details).
+    const people = link ? (await getDealDetails(db, d0.dealId))?.signatories ?? [] : [];
+    const sharedWith = (link?.people ?? []).map((p) => {
+      const s = people.find((x) => x.email && x.email.toLowerCase() === p.email.toLowerCase());
+      const name = (s ? fullName(s) : '') || p.name || p.email;
+      return { email: p.email, name, title: s?.title || null, types: s?.types ?? [], at: (p.emailedAt ?? link!.createdAt).slice(0, 10) };
+    });
+    return NextResponse.json({ sharedWith, lastOpened, matrixStart, link, roomEnabled, roomVersionId, canRoom: a.room, emails: { share: shareCfg, room: roomCfg }, room: { resources, people: teton }, hasSaved: Number(saved.rows[0].n) > 0, canEdit: a.share, dealName: String(d.rows[0]?.customer_name ?? ''), me: { name: u.name, email: u.email }, from: EMAIL_FROM, preparedOn }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

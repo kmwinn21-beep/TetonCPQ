@@ -15,6 +15,9 @@ import { PersonPhoto } from '@/components/resources/Person';
 import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
 import type { BcDoc } from '@/lib/proposal/layout';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
+import { SiteView } from '@/components/resources/site/SiteView';
+import type { SiteLive } from '@/components/resources/site/LiveSections';
+import { EMPTY_FACTS } from '@/lib/resources/site';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
 import type { FloorPlanInfo, ProspectRoom, RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource } from '@/lib/resources/model';
@@ -196,6 +199,8 @@ export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
 /** Phones: opens the sections sheet. Looks like the proposal's Contents button beside the same switch. */
 export function SectionsButton({ rt, label }: { rt: ResourcesTab; /** Shown beside the icon (else icon only). */ label?: string }) {
+  // A website room has its own page tabs and "On this page".
+  if (rt.room?.style === 'website') return null;
   return (
     <button
       type="button"
@@ -323,7 +328,7 @@ function Card({ on, icon, bg, fg, title, sub, chips, fresh, onClick, rec = false
   );
 }
 
-export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null }: { rt: ResourcesTab; token: string; allowComments: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
+export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null, proposal = true }: { rt: ResourcesTab; token: string; allowComments: boolean; /** The link has a proposal tab (for a website room's "open the proposal" buttons). */ proposal?: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
   const comments = useComments();
   const room = rt.room!;
   const replies = useItemReplies(token, comments.threads, rt.sel);
@@ -363,6 +368,59 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     if (selSection) setPhoneShut((o) => { if (!o.has(selSection)) return o; const n = new Set(o); n.delete(selSection); return n; });
   }, [selSection]);
   const r = rt.sel === 'team' ? null : room.resources.find((x) => x.id === rt.sel) ?? null;
+  // Website rooms: the page they're on, and where they were when they opened a card (to go back to).
+  const [sitePage, setSitePage] = useState(() => room.pages[0]?.id ?? '');
+  const siteY = useRef(0);
+  const openFromSite = (id: number) => {
+    siteY.current = window.scrollY;
+    rt.select(id);
+  };
+  // The deal-aware sections: plan check-offs, questions, and which sections they've seen.
+  const [checks, setChecks] = useState(room.facts?.checks ?? {});
+  const seenQ = useRef<{ ids: Set<number>; sent: Set<number>; t: ReturnType<typeof setTimeout> | null }>({ ids: new Set(), sent: new Set(), t: null });
+  const onSeen = useCallback(
+    (id: number) => {
+      const q = seenQ.current;
+      if (q.sent.has(id)) return;
+      q.sent.add(id);
+      q.ids.add(id);
+      if (q.t) return;
+      q.t = setTimeout(() => {
+        const ids = [...q.ids];
+        q.ids.clear();
+        q.t = null;
+        void fetch(`/api/share/${token}/sections/seen`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }), keepalive: true }).catch(() => {});
+      }, 2500);
+    },
+    [token],
+  );
+  const live: SiteLive = {
+    facts: { ...(room.facts ?? EMPTY_FACTS), checks },
+    booking,
+    contactName: room.contact?.name ?? null,
+    onProposal: proposal ? () => rt.setTab('proposal') : undefined,
+    check: async (sid, stepId, done) => {
+      const r = await fetch(`/api/share/${token}/sections/${sid}/check`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stepId, done }) });
+      const j = (await r.json().catch(() => ({}))) as { checks?: Record<string, { by: string; at: string }>; error?: string };
+      if (!r.ok || !j.checks) return;
+      setChecks((c) => ({ ...Object.fromEntries(Object.entries(c).filter(([k]) => !k.startsWith(`${sid}:`))), ...j.checks }));
+    },
+    qa: {
+      threads: comments.threads,
+      canAsk: allowComments,
+      ask: async (sec, body) => {
+        const r = await fetch(`/api/share/${token}/comments`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ block: `qa:${sec.id}`, label: sec.title, body }) });
+        const j = (await r.json().catch(() => ({}))) as { threads?: typeof comments.threads; error?: string };
+        if (!r.ok) return j.error ?? 'Couldn’t send your question';
+        if (j.threads) comments.setThreads?.(j.threads);
+        return null;
+      },
+    },
+  };
+  const backToSite = () => {
+    rt.select('team');
+    requestAnimationFrame(() => window.scrollTo({ top: siteY.current }));
+  };
   // The ROI calculator: this person's numbers (saved for them), and its card's chips ("5.6× Teton's case").
   const hasCalc = !!calcData && room.resources.some((x) => x.kind === 'calculator');
   const cn = useCalcNumbers(token, hasCalc);
@@ -454,28 +512,9 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     if (agreement?.open) rt.setMenu(false);
   }, [agreement?.open]); // eslint-disable-line react-hooks/exhaustive-deps
   const newN = room.resources.filter((x) => rt.isNew(x)).length;
-  return (
-    <div className="sm:flex min-h-[calc(100dvh-61px)] bg-[#FBF8F3] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <aside className={`no-print max-sm:hidden flex-shrink-0 border-r border-[#ECE8DF] bg-[#F6F3EE] sticky top-[61px] h-[calc(100dvh-61px)] overflow-hidden overscroll-contain ${room.novelty ? 'sm:w-[348px]' : 'sm:w-[332px]'}`}>
-        {room.novelty ? (
-          <nav aria-label={room.tabName} className="h-full">
-            <NoveltyPanel rt={rt} room={room} replies={replies} agreement={agreement} />
-          </nav>
-        ) : (
-        <ScrollPanel names={['Start here', ...room.sections.map((s) => s.name)]}>
-          <nav aria-label={room.tabName} className="pl-[18px] pr-7 py-[18px]">
-            {standardList(openSecs, toggle, true)}
-          </nav>
-        </ScrollPanel>
-        )}
-      </aside>
-      {phone && (
-        <SwipeSheet open={rt.menu} onClose={() => rt.setMenu(false)} title={room.tabName} eyebrow={`${room.resources.length} item${room.resources.length === 1 ? '' : 's'}${newN ? ` · ${newN} new` : ''}`}>
-          <nav aria-label={`${room.tabName} sections`} className={room.novelty ? '' : 'pt-1'}>
-            {room.novelty ? <NoveltyGroups rt={rt} room={room} replies={replies} agreement={agreement} /> : standardList((id) => !phoneShut.has(id), togglePhone, false)}
-          </nav>
-        </SwipeSheet>
-      )}
+  // The card that's open (or Your Team): the same in both styles.
+  const mainEl = (
+    <>
       {r && r.kind === 'calculator' ? (
         <main data-res-main className="flex-1 min-w-0">
           {calcData && cn.ready ? (
@@ -516,6 +555,57 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
         </div>
       </main>
       )}
+    </>
+  );
+  if (room.style === 'website')
+    return (
+      <div className="min-h-[calc(100dvh-61px)] bg-[#FBF8F3] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+        {r ? (
+          <div key={r.id}>
+            <div className="sticky top-[61px] z-20 border-b border-[#E8E4DC] bg-[#FBF8F3]/90 backdrop-blur px-3 sm:px-8 py-2 max-sm:static">
+              <button type="button" onClick={backToSite} className="min-h-[40px] px-3 rounded-[10px] text-[14px] font-semibold text-teton-ink hover:bg-white inline-flex items-center gap-2 transition-colors">
+                ← Back to {room.site.title}
+              </button>
+            </div>
+            {mainEl}
+          </div>
+        ) : (
+          <SiteView
+            data={{ site: room.site, pages: room.pages, sections: room.roomSections, resources: room.resources, contact: room.contact, team: room.team, customer: room.customer, booking, logoUrl: room.logoAt ? `/api/share/${token}/logo?v=${room.logoAt}` : null }}
+            page={sitePage}
+            setPage={(id) => (setSitePage(id), window.scrollTo({ top: 0 }))}
+            onOpen={openFromSite}
+            onProposal={proposal ? () => rt.setTab('proposal') : undefined}
+            ctx={ctx}
+            live={live}
+            onSeen={onSeen}
+          />
+        )}
+      </div>
+    );
+  return (
+    <div className="sm:flex min-h-[calc(100dvh-61px)] bg-[#FBF8F3] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <aside className={`no-print max-sm:hidden flex-shrink-0 border-r border-[#ECE8DF] bg-[#F6F3EE] sticky top-[61px] h-[calc(100dvh-61px)] overflow-hidden overscroll-contain ${room.novelty ? 'sm:w-[348px]' : 'sm:w-[332px]'}`}>
+        {room.novelty ? (
+          <nav aria-label={room.tabName} className="h-full">
+            <NoveltyPanel rt={rt} room={room} replies={replies} agreement={agreement} />
+          </nav>
+        ) : (
+        <ScrollPanel names={['Start here', ...room.sections.map((s) => s.name)]}>
+          <nav aria-label={room.tabName} className="pl-[18px] pr-7 py-[18px]">
+            {standardList(openSecs, toggle, true)}
+          </nav>
+        </ScrollPanel>
+        )}
+      </aside>
+      {phone && (
+        <SwipeSheet open={rt.menu} onClose={() => rt.setMenu(false)} title={room.tabName} eyebrow={`${room.resources.length} item${room.resources.length === 1 ? '' : 's'}${newN ? ` · ${newN} new` : ''}`}>
+          <nav aria-label={`${room.tabName} sections`} className={room.novelty ? '' : 'pt-1'}>
+            {room.novelty ? <NoveltyGroups rt={rt} room={room} replies={replies} agreement={agreement} /> : standardList((id) => !phoneShut.has(id), togglePhone, false)}
+          </nav>
+        </SwipeSheet>
+      )}
+      {mainEl}
     </div>
   );
 }

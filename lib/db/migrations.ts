@@ -1902,4 +1902,97 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_usage_events_user ON usage_events(user_id, area, created_at)`,
     ],
   },
+  {
+    id: 77,
+    name: 'Deal rooms: the Website style (pages and sections)',
+    sql: [
+      // 'classic': the cards list, as before (every room so far). 'website': a page with a header, page tabs and sections.
+      `ALTER TABLE deal_rooms ADD COLUMN style TEXT NOT NULL DEFAULT 'classic'`,
+      // Website rooms: the page tabs ([{ id, name }]) and the header ({ title, subtitle, status: { show, stage, next, decision } }).
+      `ALTER TABLE deal_rooms ADD COLUMN pages TEXT NOT NULL DEFAULT '[]'`,
+      `ALTER TABLE deal_rooms ADD COLUMN site TEXT NOT NULL DEFAULT '{}'`,
+      // A website room's sections, in order on their page. body: the type's own content (JSON), e.g. the cards it shows.
+      `CREATE TABLE room_sections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        page_id TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        hidden INTEGER NOT NULL DEFAULT 0,
+        body TEXT NOT NULL DEFAULT '{}',
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        deleted_at TEXT
+      )`,
+      `CREATE INDEX idx_room_sections_deal ON room_sections(deal_id, page_id, position)`,
+    ],
+  },
+  {
+    id: 78,
+    name: 'Deal rooms: saved sections',
+    sql: [
+      // A website room's section saved with its content, to drop into any room. A copy: rooms that use it keep their
+      // own, and changing a room doesn't change it. cards: the cards it shows (as room templates keep them, files in
+      // the library's store); body points at them by ref. shared: 1 everyone can use it, 0 only its owner.
+      `CREATE TABLE saved_sections (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        type TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        body TEXT NOT NULL DEFAULT '{}',
+        cards TEXT NOT NULL DEFAULT '[]',
+        shared INTEGER NOT NULL DEFAULT 1,
+        owner_id INTEGER REFERENCES users(id),
+        used INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        archived_at TEXT
+      )`,
+    ],
+  },
+  {
+    id: 79,
+    name: 'Deal rooms: plan check-offs and who saw each section',
+    sql: [
+      // A mutual action plan's steps checked off (by either side: a prospect on the link, or someone at Teton). Kept
+      // apart from the section's content so the rep editing the plan never undoes a prospect's check.
+      `CREATE TABLE room_plan_checks (
+        section_id INTEGER NOT NULL REFERENCES room_sections(id),
+        step_id TEXT NOT NULL,
+        deal_id INTEGER NOT NULL,
+        done_by TEXT NOT NULL,
+        done_email TEXT,
+        user_id INTEGER REFERENCES users(id),
+        done_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (section_id, step_id)
+      )`,
+      `CREATE INDEX idx_room_plan_checks_deal ON room_plan_checks(deal_id)`,
+      // A prospect who had a website section in view (first and last time), for the editor's "Seen by".
+      `CREATE TABLE room_section_views (
+        section_id INTEGER NOT NULL REFERENCES room_sections(id),
+        deal_id INTEGER NOT NULL,
+        email TEXT NOT NULL,
+        first_at TEXT NOT NULL DEFAULT (datetime('now')),
+        last_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (section_id, email)
+      )`,
+      `CREATE INDEX idx_room_section_views_deal ON room_section_views(deal_id)`,
+    ],
+  },
+  {
+    id: 80,
+    name: 'Deal rooms: the customer’s logo',
+    sql: [
+      // The customer's logo in a website room's header (beside Teton's). Already resized to a PNG by the browser.
+      `CREATE TABLE room_logos (
+        deal_id INTEGER PRIMARY KEY REFERENCES deals(id),
+        data BLOB NOT NULL,
+        mime TEXT NOT NULL,
+        updated_by INTEGER REFERENCES users(id),
+        updated_at TEXT NOT NULL
+      )`,
+    ],
+  },
 ];

@@ -12,7 +12,8 @@ import { PersonPhoto } from './Person';
 import { ResourcesEditor } from './ResourcesEditor';
 import { fmtDur } from './ActivityView';
 
-export function ResourcesSection({ quoteId, versionId, linkUrl, canEdit }: { quoteId: number; versionId: number; linkUrl: string | null; canEdit: boolean }) {
+/** `onEdit`: opened from the room editor itself, so Edit goes back to it (no second editor on top). */
+export function ResourcesSection({ quoteId, versionId, linkUrl, canEdit, onEdit }: { quoteId: number; versionId: number; linkUrl: string | null; canEdit: boolean; onEdit?: () => void }) {
   const [d, setD] = useState<{ settings: RoomSettings; resources: Resource[]; profiles: Profile[] } | null>(null);
   const [a, setA] = useState<Activity | null>(null);
   const [open, setOpen] = useState<false | 'edit' | 'activity'>(false);
@@ -59,7 +60,7 @@ export function ResourcesSection({ quoteId, versionId, linkUrl, canEdit }: { quo
             {visited ? `${visited} of ${a.people.length} visited · ${fmtDur(a.totalTime)} spent` : 'No visits yet'}
           </button>
         )}
-        <button type="button" className="ml-auto inline-flex items-center h-8 px-3 rounded-[9px] bg-teton-ink text-white text-[12.5px] font-semibold hover:bg-black" onClick={() => setOpen('edit')}>
+        <button type="button" className="ml-auto inline-flex items-center h-8 px-3 rounded-[9px] bg-teton-ink text-white text-[12.5px] font-semibold hover:bg-black" onClick={() => (onEdit ? onEdit() : setOpen('edit'))}>
           {canEdit ? `Edit ${s.tabName}` : `View ${s.tabName}`} →
         </button>
       </div>

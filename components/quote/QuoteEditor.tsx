@@ -495,6 +495,27 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
     o.observe(el);
     return () => o.disconnect();
   }, []);
+  // The stage pill runs from under Deal Room to the Agreement button's right edge (desktop; the tiles load late).
+  const stageBoxRef = useRef<HTMLDivElement>(null);
+  const [stageW, setStageW] = useState<number | null>(null);
+  useEffect(() => {
+    const box = stageBoxRef.current;
+    const row = headerRef.current;
+    if (!box || !row) return;
+    const measure = () => {
+      const end = row.querySelector('[data-tile="Agreement"]') ?? row.querySelector('[data-tile="Deal Room"]');
+      if (!end || !window.matchMedia('(min-width: 640px)').matches) return setStageW(null);
+      const w = Math.round(end.getBoundingClientRect().right - box.getBoundingClientRect().left);
+      setStageW(w > 160 ? w : null);
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(row);
+    const mo = new MutationObserver(measure);
+    mo.observe(row, { childList: true, subtree: true });
+    return () => (ro.disconnect(), mo.disconnect());
+  }, []);
+
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
     if (snapshot !== lastSaved.current && !conflicted.current) {
@@ -532,15 +553,16 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
                 <AgreementButton quoteId={initial.quoteId} dealName={values.customerName ?? ''} signing={signing.data} onClosed={() => void signing.load()} refresh={agreementRefresh} />
               </TileHeaderContext.Provider>
               <InputCommentsButton />
-              <button type="button" className="btn-secondary" onClick={viewResults} disabled={!values.communities?.length} aria-label="View results"><span className="sm:hidden">Results</span><span className="hidden sm:inline">View results</span></button>
               {/* Proposals are made from saved versions: the latest one. */}
               {activeVersion ? (
-                <Link href={`/proposal/${activeVersion.id}`} className="btn-secondary whitespace-nowrap text-center" title={`The proposal for v${activeVersion.versionNo}, the active version`}>
-                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
+                <Link href={`/proposal/${activeVersion.id}`} className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap text-center" title={`The proposal and deliverables for v${activeVersion.versionNo}, the active version`}>
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4" /></svg>
+                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">Proposal / Deliverables</span>
                 </Link>
               ) : (
-                <button type="button" className="btn-secondary whitespace-nowrap" disabled title="Save a version first: proposals are made from saved versions">
-                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">View proposal</span>
+                <button type="button" className="btn-secondary inline-flex items-center gap-2 whitespace-nowrap" disabled title="Save a version first: proposals are made from saved versions">
+                  <svg aria-hidden="true" viewBox="0 0 24 24" className="h-4 w-4 shrink-0" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5" /><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4" /></svg>
+                  <span className="sm:hidden">Proposal</span><span className="hidden sm:inline">Proposal / Deliverables</span>
                 </button>
               )}
               {!noteOpen && pending.length > 0 && (
@@ -595,8 +617,8 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               Draft v{draftNo} · <span className={saveState === 'error' || saveState === 'conflict' ? 'bg-teton-red/30 rounded px-1 text-teton-ink' : ''}>{statusText[saveState]}</span>
             </p>
             {/* The deal's stage, starting under Deal Room (w-0 min-w-full: it never widens the buttons' column). */}
-            <div className="mt-2 sm:mt-1 sm:col-start-2 sm:row-start-3 sm:w-0 sm:min-w-full">
-              <StagePill st={stage.data} open={stageOpen} onToggle={() => setStageOpen((o) => !o)} onApprove={() => setApproveOpen(true)} openAgreement={openAgreement} />
+            <div ref={stageBoxRef} className="mt-2 sm:mt-1 sm:col-start-2 sm:row-start-3 sm:w-0 sm:min-w-full">
+              <StagePill st={stage.data} open={stageOpen} onToggle={() => setStageOpen((o) => !o)} width={stageW} />
             </div>
             {saveState === 'conflict' && (
               <div role="alert" className="sm:col-span-2 mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-teton-red/30 px-3 py-2 text-sm">
@@ -650,6 +672,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               setTab('pricing');
               scrollToInputs();
             }}
+            onResults={values.communities?.length ? () => void viewResults() : undefined}
           />
           {/* Unsaved changes since the active version, like the proposal's change bar. */}
           {pending.length > 0 && (

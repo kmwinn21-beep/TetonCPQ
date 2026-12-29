@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ShareDialog, SharePicker, type ShareContent } from '@/components/share/ShareDialog';
 import { RepMatrix } from '@/components/matrix/MatrixPages';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
@@ -34,6 +35,9 @@ import { RepDocPreview } from './RepDocPreview';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
+import { EmbedForm } from './EmbedForm';
+import { SiteEditor } from './site/SiteEditor';
+import { EMPTY_FACTS, LIVE_TYPES, sectionCards, type RoomFacts, type RoomSection, type RoomStyle } from '@/lib/resources/site';
 import { useTrack } from '@/lib/usage/track';
 
 interface Data {
@@ -54,6 +58,14 @@ interface Data {
   sharedDocs: SharedDocs | null;
   /** How the room was started (a template, a copy, blank), with its finish-setting-up list. */
   builtFrom: BuiltFrom | null;
+  /** Website rooms: the customer's logo's version (null: none). */
+  logoAt: string | null;
+  /** The deal's latest saved version (null: nothing saved yet, so only the room can be shared). */
+  latestSaved: { id: number; versionNo: number } | null;
+  /** Website rooms: the sections on its pages. */
+  roomSections: RoomSection[];
+  /** What the deal-aware sections show. */
+  facts?: RoomFacts;
 }
 export type { RoomDocOption, SharedDocs } from '@/lib/resources/roomDocs';
 export { docState } from '@/lib/resources/roomDocs';
@@ -110,7 +122,6 @@ export function ResourcesEditor({
   versionId,
   linkUrl: linkUrlIn,
   onClose,
-  onAddPeople,
   startWithActivity = false,
   focusId,
 }: {
@@ -119,7 +130,6 @@ export function ResourcesEditor({
   linkUrl: string | null;
   onClose: () => void;
   /** "Add people…" (open the Share dialog); without it the strip's button just closes the editor (back to the Share dialog). */
-  onAddPeople?: () => void;
   startWithActivity?: boolean;
   /** Open with this card's settings showing (e.g. "Deal room settings" on a document). */
   focusId?: number;
@@ -138,6 +148,24 @@ export function ResourcesEditor({
       });
   }, [quoteId]);
   const reloadRef = useRef<(() => Promise<void>) | null>(null);
+  // Share: the same picker and dialog as the proposal page's Share button, raised above this editor.
+  const [shareMenu, setShareMenu] = useState<DOMRect | null | false>(false);
+  const [sharing, setSharing] = useState<ShareContent | 'current' | null>(null);
+  // While Share is up, Esc is its to handle (the editor's own Esc listener steps aside).
+  const shareUp = useRef(false);
+  shareUp.current = !!sharing || shareMenu !== false;
+  const shareClosed = () => {
+    setSharing(null);
+    // The dialog may have made the link or changed who's on it, and what it shares.
+    void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { link?: { token: string; people: unknown[] } | null } | null) => {
+        if (!j) return;
+        setPeople(j.link ? j.link.people.length : 0);
+        setLinkUrl(j.link ? `${window.location.origin}/p/${j.link.token}` : null);
+      });
+    void reloadRef.current?.();
+  };
   const ensureLink = async (): Promise<string | null> => {
     if (linkUrl) return linkUrl;
     try {
@@ -188,6 +216,11 @@ export function ResourcesEditor({
   const [askSave, setAskSave] = useState<Resource | null>(null);
   const [askFromMenu, setAskFromMenu] = useState(false);
   const fileRef = useRef<HTMLInputElement | null>(null);
+  // Website rooms: the room page (edited in place) or the Cards (each card's settings and page, as in a classic room).
+  const [view, setView] = useState<'site' | 'cards'>(focusId ? 'cards' : 'site');
+  // A website section waiting on cards added from the library.
+  const libDone = useRef<((ids: number[]) => void) | null>(null);
+  const [styleAsk, setStyleAsk] = useState<RoomStyle | null>(null);
   // The shared link, opening on this tab.
   const copyLink = async () => {
     const base = await ensureLink();
@@ -231,6 +264,8 @@ export function ResourcesEditor({
     // Open the first slot (it needs this deal's own document, one pager or floor plan), else Your Team.
     const slot = j.resources.find((x) => isSlot(x));
     setSel(slot ? slot.id : 'team');
+    // A website room opens on its page (unless a slot needs filling in the Cards view).
+    setView(j.settings.style === 'website' && !slot ? 'site' : 'cards');
     setMode(slot ? 'settings' : 'page');
   }, [base, versionId]);
   reloadRef.current = reload;
@@ -241,7 +276,7 @@ export function ResourcesEditor({
   useEffect(() => {
     // Esc closes the editor (or the picker over it), never the Share dialog behind it. The Activity view handles its own.
     const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
+      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
       e.stopImmediatePropagation();
       if (!document.querySelector('[data-res-modal]')) close();
     };
@@ -277,16 +312,19 @@ export function ResourcesEditor({
     setD((x) => (x ? { ...x, resources: x.resources.map((r) => (r.id === id ? { ...r, ...patch } : r)) } : x));
     later(`r${id}:${Object.keys(patch).sort().join(',')}`, () => api<{ resource: Resource }>(`${base}/items/${id}`, 'PATCH', patch).then((j) => 'fileId' in patch && setD((x) => (x ? { ...x, resources: x.resources.map((r) => (r.id === id ? j.resource : r)) } : x))));
   };
-  const addResource = async (body: Record<string, unknown>) => {
+  const addResource = async (body: Record<string, unknown>, o: { quiet?: boolean } = {}) => {
     setError(null);
     try {
       const j = await api<{ resource: Resource }>(`${base}/items`, 'POST', body);
       setD((x) => (x ? { ...x, resources: [...x.resources, j.resource] } : x));
+      // (A website section picked it: stay on the room page.)
+      if (o.quiet) return j.resource;
       setSel(j.resource.id);
       setSheet(true);
       setMode(j.resource.kind === 'file' || j.resource.kind === 'link' || j.resource.kind === 'calculator' || j.resource.kind === 'matrix' ? 'settings' : 'page');
       // Files, videos and links (not floor plans or one pagers): offer to save it to the library, unless they said not to.
-      if (lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
+      // (Not when the add form had its own Save to library switch.)
+      if (!('saveToLibrary' in body) && lib?.promptOn && lib.can.add && libraryKind(j.resource.kind)) (setAskFromMenu(false), setAskSave(j.resource));
       return j.resource;
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Couldn’t add it');
@@ -314,12 +352,40 @@ export function ResourcesEditor({
     }
   }, [quoteId]);
 
+  const switchStyle = async (style: RoomStyle) => {
+    setStyleAsk(null);
+    try {
+      const j = await api<{ settings: RoomSettings; roomSections: RoomSection[] }>(base, 'PUT', { style });
+      setD((x) => (x ? { ...x, settings: j.settings, roomSections: j.roomSections } : x));
+      setView('site');
+      setNotice(style === 'website' ? 'Now a website room. Your cards are laid out on its pages.' : 'Now a classic room. The website pages are kept if you switch back.');
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
   if (typeof document === 'undefined') return null;
   const r = d && sel !== 'team' ? d.resources.find((x) => x.id === sel) ?? null : null;
+  const site = d?.settings.style === 'website';
+  const repCtx = (dd: Data): ViewCtx => ({
+    mode: 'rep',
+    fileUrl: (x, o) => `${base}/files/${o?.f ?? x.file?.id}${o?.dl ? '?dl=1' : ''}`,
+    planUrl: (pid) => `/api/quotes/${quoteId}/floorplans/${pid}`,
+    goUrl: (x, b) => (b ? (x.blocks.find((y) => y.id === b && y.type === 'button') as Extract<Block, { type: 'button' }> | undefined)?.url ?? '#' : x.url ?? '#'),
+    resources: dd.resources,
+    plans: dd.plans,
+    booking: dd.settings.showBooking ? dd.profiles.find((p) => p.userId === dd.settings.contactUserId)?.schedulingUrl ?? null : null,
+    onSelect: (id) => setSel(id),
+  });
   // Novelty, copy, preview and activity: in the header row on wider screens, folded under the header's ⌄ on phones.
   const extras = (
     <>
         {d && <NoveltyToggle on={d.settings.novelty} disabled={!d.canEdit} onChange={(v) => setSettings({ novelty: v })} />}
+        <button type="button" onClick={(e) => setShareMenu(e.currentTarget.getBoundingClientRect())} aria-haspopup="menu" title="Share the deal room (and proposal) with your prospect" className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-white/10">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M9 7h8v8" />
+          </svg>
+          Share
+        </button>
         {(
           <button type="button" onClick={() => void copyLink()} title={linkUrl ? 'Copy the shared link (it opens on this tab)' : 'Makes a team-only link (nobody else can open it) and copies it'} className={`h-9 px-3.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 motion-reduce:transition-none ${copied ? 'border-[#2E9E5B] bg-[#2E9E5B] text-white' : 'border-[#4A4E56] hover:bg-white/10'}`}>
             {copied ? '✓ Copied' : (
@@ -350,6 +416,8 @@ export function ResourcesEditor({
             {roomMenu && (
               <span className="absolute right-0 top-[calc(100%+6px)] z-30 w-[270px] rounded-xl bg-white p-1.5 text-left text-teton-ink shadow-[0_16px_40px_rgba(0,0,0,.25)] [animation:fadeScale_.12s_ease-out] motion-reduce:[animation:none]">
                 {([
+                  [site ? '☰' : '◧', site ? 'Switch to the classic style…' : 'Switch to the website style…', () => setStyleAsk(site ? 'classic' : 'website')],
+                  null,
                   ['🧭', 'Start over from a template…', () => setStarting('template')],
                   ['⧉', 'Copy another deal’s room…', () => setStarting('copy')],
                   null,
@@ -373,6 +441,19 @@ export function ResourcesEditor({
   );
   return createPortal(
     <div className={`no-print fixed inset-0 z-[95] flex flex-col bg-[#FBF8F3] text-teton-ink ${closing ? 'opacity-0 transition-opacity duration-200' : '[animation:fadeIn_.2s_ease-out]'} motion-reduce:[animation:none] motion-reduce:transition-none`} role="dialog" aria-modal="true" aria-label="Resources editor" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Share, inside this layer so it sits above the editor (the picker and dialog are fixed, full-screen). */}
+      {shareMenu !== false && (
+        <SharePicker
+          quoteId={quoteId}
+          anchor={shareMenu}
+          onClose={() => setShareMenu(false)}
+          onPick={(c) => {
+            setShareMenu(false);
+            setSharing(c);
+          }}
+        />
+      )}
+      {sharing && <ShareDialog key={sharing} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
       <div className="flex-shrink-0 bg-[#16181D] text-white px-4 md:px-5 py-2">
         <div className="flex items-center gap-3 min-h-[48px] md:min-h-[48px]">
           <div className="min-w-0 flex-1 md:flex-none">
@@ -400,7 +481,7 @@ export function ResourcesEditor({
           </button>
         </div>
         <Collapse open={headOpen} className="xl:hidden">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
           {d && (
             <label className="md:hidden flex items-center gap-2 pb-1.5 text-[12px] text-[#A9ADB4]">
               Tab name
@@ -414,7 +495,7 @@ export function ResourcesEditor({
           <span className="flex-1 min-w-[200px]">
             🔒 <b>Only your team can see this so far.</b> Nobody on the prospect’s side is on the link{linkUrl ? '' : ' yet'}. Preview opens it as they’ll see it.
           </span>
-          <button type="button" className="min-h-[32px] px-3 rounded-[9px] border border-[#E8C98A] bg-white text-[12.5px] font-semibold text-teton-ink hover:bg-[#FFFBF2]" onClick={() => (onAddPeople ? (close(), setTimeout(onAddPeople, 210)) : close())}>
+          <button type="button" className="min-h-[32px] px-3 rounded-[9px] border border-[#E8C98A] bg-white text-[12.5px] font-semibold text-teton-ink hover:bg-[#FFFBF2]" onClick={() => setSharing('current')}>
             Add people…
           </button>
         </p>
@@ -429,9 +510,44 @@ export function ResourcesEditor({
       )}
       {!d ? (
         <p className="p-10 text-center text-sm text-teton-ui-gray">{error ? '' : 'Loading…'}</p>
-      ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom) ? (
-        <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
+      ) : starting || (d.canEdit && !d.resources.length && !d.builtFrom && !(site && d.roomSections.length)) ? (
+        <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} currentStyle={starting ? d.settings.style : null} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
+      ) : site && view === 'site' ? (
+        <>
+          <ViewSwitch view={view} setView={setView} />
+          <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
+            <SiteEditor
+              quoteId={quoteId}
+              settings={d.settings}
+              sections={d.roomSections}
+              resources={d.resources}
+              profiles={d.profiles}
+              customer={d.customer}
+              setSettings={setSettings}
+              setSections={(roomSections) => setD((x) => (x ? { ...x, roomSections } : x))}
+              later={later}
+              addResource={(b) => addResource(b, { quiet: true })}
+              upload={upload}
+              openLibrary={(done) => ((libDone.current = done), setPicker({ sectionId: null }))}
+              openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
+              ctx={repCtx(d)}
+              setError={setError}
+              reload={reload}
+              notify={setNotice}
+              facts={d.facts ?? EMPTY_FACTS}
+              setFacts={(facts) => setD((x) => (x ? { ...x, facts } : x))}
+              hasLink={d.hasLink}
+              me={d.me}
+              logoAt={d.logoAt ?? null}
+              setLogoAt={(logoAt) => setD((x) => (x ? { ...x, logoAt } : x))}
+              setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
+              sharedVersionNo={d.sharedDocs?.versionNo ?? null}
+            />
+          </main>
+        </>
       ) : (
+        <>
+        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} />}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <CardList
             top={
@@ -568,6 +684,34 @@ export function ResourcesEditor({
             </main>
           )}
         </div>
+        </>
+      )}
+      {styleAsk && (
+        <div data-res-modal className="fixed inset-0 z-[120] grid place-items-center p-4" role="dialog" aria-modal="true" aria-label="Change the room’s style">
+          <div className="absolute inset-0 bg-black/40 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" onClick={() => setStyleAsk(null)} />
+          <div className="relative w-full max-w-[440px] rounded-[18px] bg-white p-5 shadow-[0_24px_60px_rgba(0,0,0,.3)] [animation:fadeScale_.18s_ease-out] motion-reduce:[animation:none]">
+            <h2 className="text-[17px] font-bold">{styleAsk === 'website' ? 'Switch to the website style?' : 'Switch to the classic style?'}</h2>
+            <p className="mt-2 text-[13.5px] leading-relaxed text-[#5A6270]">
+              {styleAsk === 'website'
+                ? d && d.roomSections.length
+                  ? 'Anyone with the link will see the room as a website again: its pages and sections come back as you left them, plan check-offs included. Cards added since are in the Cards view, ready to place.'
+                  : d && d.resources.length
+                    ? 'Anyone with the link will see the room as a website: a header, page tabs and sections. All your cards are kept and laid out on its pages, ready to rearrange. You can switch back.'
+                    : 'Anyone with the link will see the room as a website: a header, page tabs and sections. You can switch back.'
+                : d && d.roomSections.some((x) => x.type === 'plan' || LIVE_TYPES.has(x.type))
+                  ? 'Anyone with the link will see the cards list again. The mutual action plan, the proposal summary and the other sections from the deal only show in the website style, so they’re hidden until you switch back. Everything is kept, check-offs and questions too.'
+                  : 'Anyone with the link will see the cards list again. The website’s pages and sections are kept, so switching back brings them back as they are.'}
+            </p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setStyleAsk(null)} className="min-h-[40px] px-4 rounded-[10px] border border-[#D5D9DE] text-[13px] font-semibold">
+                Cancel
+              </button>
+              <button type="button" onClick={() => void switchStyle(styleAsk)} className="min-h-[40px] px-4 rounded-[10px] bg-teton-ink text-white text-[13px] font-semibold">
+                Switch
+              </button>
+            </div>
+          </div>
+        </div>
       )}
       {saveTpl && d && (
         <SaveTemplateDialog
@@ -605,10 +749,11 @@ export function ResourcesEditor({
             sections={d.settings.sections}
             sectionId={picker?.sectionId ?? null}
             inRoom={new Set(d.resources.flatMap((x) => (x.libraryItemId ? [x.libraryItemId] : [])))}
-            onClose={() => setPicker(null)}
+            onClose={() => ((libDone.current = null), setPicker(null))}
             onAdded={(resources, added) => {
               setD((x) => (x ? { ...x, resources } : x));
               setPicker(null);
+              if (libDone.current) return (libDone.current(added), (libDone.current = null));
               if (added[0]) (setSel(added[0]), setSheet(true));
             }}
             onUploadHere={() => (setPicker(null), fileRef.current?.click())}
@@ -629,6 +774,23 @@ export function ResourcesEditor({
       )}
     </div>,
     document.body,
+  );
+}
+
+/** Website rooms: the room page itself, or each card's settings and page. */
+function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number }) {
+  return (
+    <div className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E8E4DC] bg-white px-4 md:px-5 py-2">
+      <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Room page or cards">
+        {(['site', 'cards'] as const).map((v) => (
+          <button key={v} type="button" role="radio" aria-checked={view === v} onClick={() => setView(v)} className={`relative z-[1] min-h-[34px] px-4 rounded-[8px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${view === v ? 'text-teton-ink' : 'text-teton-ui-gray'}`}>
+            {v === 'site' ? 'Room page' : 'Cards'}
+          </button>
+        ))}
+      </SegGroup>
+      <span className="text-[12px] text-teton-ui-gray">{view === 'site' ? 'The room as your prospect sees it. Click any text to change it.' : 'Each card’s settings and its own page. Sections on the room page show them.'}</span>
+      {view === 'cards' && loose > 0 && <span className="rounded-full bg-[#FFF4D6] px-2.5 py-1 text-[11.5px] font-semibold text-[#7A4B00]">{loose} {loose === 1 ? 'card isn’t' : 'cards aren’t'} on the room page yet</span>}
+    </div>
   );
 }
 
@@ -795,7 +957,7 @@ function CardList({
                         {x.title}
                         {x.libraryItemId ? <span className="ml-1.5 inline-flex items-center rounded-[5px] bg-[#F0EBFB] px-1.5 py-px align-middle text-[9.5px] font-bold text-[#5B3FA8]" title="From the content library (only Teton sees this)">📚 Library</span> : null}
                       </b>
-                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', calcCommsLabel(calcInfo?.communities ?? [], x.calc?.comms), calcProductsLabel(calcInfo?.products, x.calc?.prodOut), ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].filter(Boolean).join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
+                      <small className="block text-[11px] text-[#6B7380]">{isSlot(x) ? <span className="text-[#2563B8]">Pick this deal’s {x.kind === 'document' ? 'document' : x.kind === 'onepager' ? 'one pager' : 'floor plan'}</span> : x.hidden ? 'Hidden from the prospect' : [x.kind === 'embed' ? `Embedded · ${({ canva: 'Canva', gslides: 'Google Slides', pitch: 'Pitch', youtube: 'YouTube', vimeo: 'Vimeo', loom: 'Loom', wistia: 'Wistia' } as Record<string, string>)[x.embed?.provider ?? ''] ?? x.embed?.host ?? 'video'}` : x.kind === 'link' ? 'Link' : x.kind === 'floorplan' ? 'Scoped floor plan' : x.kind === 'onepager' ? 'From the proposal' : x.kind === 'document' ? docSub(x, d) : x.kind === 'calculator' ? ['ROI calculator', calcCommsLabel(calcInfo?.communities ?? [], x.calc?.comms), calcProductsLabel(calcInfo?.products, x.calc?.prodOut), ...calcCardPills(calcInfo).filter((q) => q.tone === 'orange').map((q) => q.text)].filter(Boolean).join(' · ') : `Uploaded ${fileKind(x) ?? ''}`, x.file && sizeOf(x.file.size)].filter(Boolean).join(' · ')}</small>
                       {x.kind === 'document' && !x.hidden && !isSlot(x) && (() => {
                         const ds = docState(x, d.docs, d.sharedDocs);
                         return <small className={`block text-[11px] ${ds.warn ? 'font-semibold text-[#A3650B]' : 'text-[#6B7380]'}`}>{ds.line}</small>;
@@ -847,16 +1009,16 @@ function CardList({
           </div>
         );
       })}
-      {edit && <AddMenu calcBlocker={calcInfo?.addBlocker ?? null} d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
+      {edit && <AddMenu calcBlocker={calcInfo?.addBlocker ?? null} canLibrary={!!saveToLibrary} d={d} addResource={addResource} setSettings={setSettings} upload={upload} openLibrary={openLibrary} fileRef={fileRef} />}
     </aside>
   );
 }
 
 // ---------------------------------------------------------------- + Add to Resources
 
-function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary, fileRef }: { d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null>; calcBlocker: string | null }) {
+function AddMenu({ calcBlocker, canLibrary, d, addResource, setSettings, upload, openLibrary, fileRef }: { canLibrary: boolean; d: Data; addResource: (b: Record<string, unknown>) => Promise<Resource | null>; setSettings: (p: Partial<RoomSettings>) => void; upload: (f: File) => Promise<number | null>; openLibrary: (sectionId: string | null) => void; fileRef: React.MutableRefObject<HTMLInputElement | null>; calcBlocker: string | null }) {
   const [open, setOpen] = useState(false);
-  const [form, setForm] = useState<null | 'embed' | 'deck' | 'link' | 'onepager' | 'document' | 'section'>(null);
+  const [form, setForm] = useState<null | 'embed' | 'link' | 'onepager' | 'document' | 'section'>(null);
   const [plans, setPlans] = useState(false);
   const [url, setUrl] = useState('');
   const [title, setTitle] = useState('');
@@ -874,8 +1036,7 @@ function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary
   const items: Array<[string, string, string, string, () => void, string?]> = [
     ['📚', '#F0EBFB', 'From the library', 'Decks, case studies, videos and links the team has saved, with how the deals that used them went.', () => (reset(), openLibrary(null))],
     ['⤒', '#E7E2FB', 'Upload a file', `PDF, deck, document, image, or a video (MP4, MOV) up to ${d.r2 ? '500' : '60'} MB.`, () => fileRef.current?.click()],
-    ['▤', '#E7E2FB', 'Embed a deck', 'A Canva, Google Slides or Pitch link (or Canva’s embed code); it shows right on the page.', () => setForm('deck')],
-    ['▶', '#1C2430', 'Embed a video', 'A YouTube, Vimeo, Loom or Wistia link; it plays right on the page.', () => setForm('embed')],
+    ['⧉', '#E5EEFC', 'Embed a deck, video or page', 'A Canva, Slides, Pitch, YouTube, Vimeo, Loom or Wistia link, or any site’s embed code. It shows right on the page.', () => setForm('embed')],
     ['↗', '#FFF4D6', 'Add a link', 'Any web page (a case study, an article). Opens in a new tab.', () => setForm('link')],
     ['R', '#EEF8F1', 'Add a document from this deal', d.docs.length ? 'One of the documents made beside this proposal (ROI, pricing…), as the link shares it.' : 'Create one from the proposal’s + New document first.', () => setForm('document')],
     ['✓', '#EEF8F1', 'Add a one pager', 'One of this proposal’s one pagers, always current.', () => setForm('onepager')],
@@ -921,18 +1082,18 @@ function AddMenu({ calcBlocker, d, addResource, setSettings, upload, openLibrary
                 </span>
               </button>
             ))}
-          {(form === 'embed' || form === 'deck' || form === 'link') && (
+          {form === 'embed' && <EmbedForm libraryDefault={canLibrary ? false : null} onBack={() => setForm(null)} onAdd={async (b) => !!(await addResource(b)) && (reset(), true)} />}
+          {form === 'link' && (
             <form
               className="p-2 space-y-2"
               onSubmit={async (e) => {
                 e.preventDefault();
-                const ok = await addResource({ kind: form === 'deck' ? 'embed' : form, url, title });
+                const ok = await addResource({ kind: 'link', url, title });
                 if (ok) reset();
               }}
             >
-              <b className="block text-[12.5px]">{form === 'embed' ? 'Embed a video' : form === 'deck' ? 'Embed a deck' : 'Add a link'}</b>
-              <input autoFocus className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder={form === 'embed' ? 'https://www.loom.com/share/… or a YouTube / Vimeo link' : form === 'deck' ? 'https://www.canva.com/design/…/view?embed' : 'https://…'} aria-label="Link" />
-              {form === 'deck' && <p className="text-[11px] leading-snug text-teton-ui-gray">In Canva: Share → More → Embed, and copy the smart embed link (or the HTML). The design has to be shared with “Anyone with the link”.</p>}
+              <b className="block text-[12.5px]">Add a link</b>
+              <input autoFocus className={field} value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://…" aria-label="Link" />
               <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title (optional)" aria-label="Title" />
               <div className="flex justify-end gap-2">
                 <button type="button" className="h-8 px-3 rounded-lg border border-[#D5D9DE] text-[12.5px] font-semibold" onClick={() => setForm(null)}>
@@ -1412,7 +1573,7 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
             );
           })
         )}
-        <p className="mt-2 text-[11.5px] text-teton-ui-gray">From who’s signed in to the link. {r.kind === 'embed' ? (metaOf(r).label === 'Deck' ? 'Embedded decks show time on the card.' : 'Embedded videos show time on the card, not how much was played.') : ''}</p>
+        <p className="mt-2 text-[11.5px] text-teton-ui-gray">From who’s signed in to the link. {r.kind === 'embed' ? (metaOf(r).label === 'Deck' ? 'Embedded decks show time on the card.' : metaOf(r).label === 'Embed' ? 'Embedded pages show time on the card.' : 'Embedded videos show time on the card, not how much was played.') : ''}</p>
       </div>
       )}
       {edit && (

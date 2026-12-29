@@ -2,7 +2,8 @@
  * The Resources tab's shapes, shared by the server and the browser: the tab's settings (name, the Your Team page,
  * sections), its cards (resources) and the blocks shown under each one, and how each is checked.
  */
-import { resolveEmbed, type Embed } from './embed';
+import { isFramedEmbed, resolveEmbed, type Embed } from './embed';
+import type { RoomPage, RoomStyle, SiteHeader } from './site';
 
 export type ResourceKind = 'file' | 'video' | 'embed' | 'link' | 'onepager' | 'floorplan' | 'document' | 'calculator' | 'matrix';
 export interface Section {
@@ -29,6 +30,11 @@ export interface RoomSettings {
   sections: Section[];
   /** Teton Novelty Mode: cards like the Teton dashboard for the prospect. */
   novelty: boolean;
+  /** 'classic': the cards list. 'website': a header, page tabs and sections (lib/resources/site.ts). */
+  style: RoomStyle;
+  /** Website rooms: the page tabs and the header. */
+  pages: RoomPage[];
+  site: SiteHeader;
 }
 
 export type Block =
@@ -111,7 +117,8 @@ export const DEFAULT_SECTIONS: Section[] = [
   { id: 'recordings', name: 'Recordings' },
 ];
 /** Where a new card goes by default. */
-export const sectionFor = (kind: ResourceKind): string => (kind === 'video' || kind === 'embed' ? 'recordings' : kind === 'floorplan' ? 'plans' : kind === 'link' ? 'cases' : 'docs');
+export const sectionFor = (kind: ResourceKind, embed?: Embed | null): string =>
+  kind === 'embed' && isFramedEmbed(embed) ? 'docs' : (kind === 'video' || kind === 'embed' ? 'recordings' : kind === 'floorplan' ? 'plans' : kind === 'link' ? 'cases' : 'docs');
 
 const str = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
 const line = (v: unknown, max: number) => str(v, max).replace(/\s+/g, ' ');
@@ -255,7 +262,8 @@ export const BLOCK_TYPES: Array<{ type: BlockType; name: string; hint: string; k
   { type: 'summary', name: 'Room summary', hint: 'Room types, rooms and sensors', kinds: ['floorplan'] },
 ];
 
-export const embedOf = (url: string | null) => (url ? resolveEmbed(url) : null);
+/** A saved embed card's or library item's address → its player (any site's embed code was checked when it was added). */
+export const embedOf = (url: string | null) => (url ? resolveEmbed(url, { web: true }) : null);
 export const fillHeading = (heading: string, customer: string) => (heading || DEFAULT_HEADING).replace(/\{customer\}/gi, customer);
 
 /**

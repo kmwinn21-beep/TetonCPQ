@@ -13,6 +13,8 @@ import { dealOfQuote, deleteResource, getRoom, listResources, saveRoom } from '.
 import { getItem } from './library';
 import { copyDealFileToLibrary, copyLibraryFileToDeal } from './libraryFiles';
 import { copyDealFileToDeal } from './storedFiles';
+import { insertSection, listSections, seedSite } from './roomSite';
+import { SECTION_TYPES, isStyle, normalizeBody, normalizePages, normalizeSite, remapBody, type RoomPage, type RoomStyle, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { normalizeBlocks, normalizeSections, normalizeTeam, sectionFor, SLOT_KINDS, type Block, type BuiltFrom, type Resource, type RoomSettings, type Section, type TeamMember } from '@/lib/resources/model';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -35,6 +37,19 @@ export interface TemplateRoom {
   team: TeamMember[];
   sections: Section[];
   novelty: boolean;
+  /** The room's style, and a website room's pages, header and sections (their cards by ref). Kept for a classic
+   * room too, when it has them, so switching later brings them back. */
+  style: RoomStyle;
+  pages: RoomPage[];
+  site: SiteHeader;
+  siteSections: TemplateSection[];
+}
+export interface TemplateSection {
+  pageId: string;
+  type: SectionType;
+  title: string;
+  hidden: boolean;
+  body: unknown;
 }
 export interface TemplateCard {
   /** Its id in the room it came from (pages' "Related" blocks point at these). */
@@ -81,7 +96,7 @@ export function swapName(text: string, from: string, to: string): string {
   if (f.length < 3 || !text) return text;
   return text.replace(new RegExp(`(?<![\\w])${esc(f)}(?![\\w])`, 'gi'), to);
 }
-function swapDeep<T>(v: T, from: string, to: string): T {
+export function swapDeep<T>(v: T, from: string, to: string): T {
   if (typeof v === 'string') return swapName(v, from, to) as T;
   if (Array.isArray(v)) return v.map((x) => swapDeep(x, from, to)) as T;
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, k === 'id' || k === 'type' ? x : swapDeep(x, from, to)])) as T;
@@ -112,6 +127,12 @@ const toTemplate = (r: Record<string, unknown>, u: Actor): RoomTemplate => {
       team: normalizeTeam(room.team ?? []),
       sections: normalizeSections(room.sections ?? []),
       novelty: room.novelty === true,
+      style: isStyle(room.style) ? room.style : 'classic',
+      pages: normalizePages(room.pages ?? []),
+      site: normalizeSite(room.site ?? {}),
+      siteSections: (Array.isArray(room.siteSections) ? room.siteSections : []).flatMap((x) =>
+        x && SECTION_TYPES.some((t) => t.type === x.type) ? [{ pageId: String(x.pageId), type: x.type, title: String(x.title ?? ''), hidden: x.hidden === true, body: normalizeBody(x.type, x.body) }] : [],
+      ),
     },
     cards: json<TemplateCard[]>(r.cards, []).map((c) => ({ ...c, blocks: normalizeBlocks(c.blocks) })),
     used: Number(r.used ?? 0),
@@ -157,14 +178,37 @@ async function contentOf(db: Client, quoteId: number, input: SaveInput, userId: 
   const room = await getRoom(db, d.dealId, d.ownerId);
   const all = await listResources(db, d.dealId);
   const keep = Array.isArray(input.cardIds) ? new Set(input.cardIds.map(Number)) : null;
+  const cards = await snapshotCards(db, d.dealId, all.filter((r) => !keep || keep.has(r.id)), d.customer, userId);
+  const keepTeam = input.keepTeam === true;
+  const tRoom: TemplateRoom = {
+    tabName: room.tabName,
+    heading: swapName(room.heading, d.customer, '{customer}'),
+    note: room.note ? swapName(room.note, d.customer, '{customer}') : null,
+    showBooking: room.showBooking,
+    contactUserId: keepTeam ? room.contactUserId : null,
+    team: keepTeam ? room.team : [],
+    sections: room.sections,
+    novelty: input.novelty === undefined ? room.novelty : input.novelty === true,
+    style: room.style,
+    pages: room.pages,
+    site: swapDeep(room.site, d.customer, '{customer}'),
+    siteSections: (await listSections(db, d.dealId)).map((x) => swapDeep({ pageId: x.pageId, type: x.type, title: x.title, hidden: x.hidden, body: x.body }, d.customer, '{customer}')),
+  };
+  return { room: tRoom, cards };
+}
+
+/**
+ * Cards as template content: files copied into the library's store (so they outlive the deal), the customer's name
+ * swapped for {customer}. Library cards stay linked to their item.
+ */
+export async function snapshotCards(db: Client, dealId: number, cardsIn: Resource[], customer: string, userId: number): Promise<TemplateCard[]> {
   const cards: TemplateCard[] = [];
   const fileMap = new Map<number, number>();
   const copyFile = async (id: number) => {
-    if (!fileMap.has(id)) fileMap.set(id, await copyDealFileToLibrary(db, d.dealId, id, userId));
+    if (!fileMap.has(id)) fileMap.set(id, await copyDealFileToLibrary(db, dealId, id, userId));
     return fileMap.get(id)!;
   };
-  for (const r of all) {
-    if (keep && !keep.has(r.id)) continue;
+  for (const r of cardsIn) {
     const slot = SLOT_KINDS.includes(r.kind);
     const blocks = await withFiles(r.blocks, copyFile);
     cards.push(
@@ -186,23 +230,12 @@ async function contentOf(db: Client, quoteId: number, input: SaveInput, userId: 
           meta: { roomNumbers: r.roomNumbers, duration: r.duration, recommended: r.recommended, comments: r.comments, icon: r.icon, ...r.calc },
           blocks: slot && r.kind === 'floorplan' ? [] : blocks,
         },
-        d.customer,
+        customer,
         '{customer}',
       ),
     );
   }
-  const keepTeam = input.keepTeam === true;
-  const tRoom: TemplateRoom = {
-    tabName: room.tabName,
-    heading: swapName(room.heading, d.customer, '{customer}'),
-    note: room.note ? swapName(room.note, d.customer, '{customer}') : null,
-    showBooking: room.showBooking,
-    contactUserId: keepTeam ? room.contactUserId : null,
-    team: keepTeam ? room.team : [],
-    sections: room.sections,
-    novelty: input.novelty === undefined ? room.novelty : input.novelty === true,
-  };
-  return { room: tRoom, cards };
+  return cards;
 }
 
 /** Replaces the file ids in image and file blocks with copies (copy: old id → new id). */
@@ -321,10 +354,13 @@ export async function updateTemplate(db: Client, id: number, patch: TemplatePatc
 
 // ---------------------------------------------------------------- building a room
 
-type Source = { from: 'template' } | { from: 'deal'; dealId: number };
+export type CardSource = { from: 'template' } | { from: 'deal'; dealId: number };
 
-/** Replaces a deal room's cards with these, copying files and linking library items. */
-async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src: Source, userId: number, sections: Section[]) {
+/**
+ * Adds these cards to a deal's room, copying files and linking library items. Returns how many were made and each
+ * spec's new card id (by its ref); cards whose file is gone, or a second calculator or matrix, are skipped.
+ */
+export async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src: CardSource, userId: number, sections: Section[]): Promise<{ count: number; refMap: Map<number, number> }> {
   const copyFile = async (id: number) => (src.from === 'template' ? copyLibraryFileToDeal(db, id, dealId, userId) : copyDealFileToDeal(db, src.dealId, id, dealId, userId));
   const refMap = new Map<number, number>();
   const made: Array<{ id: number; blocks: Block[]; kind?: string }> = [];
@@ -377,7 +413,7 @@ async function buildCards(db: Client, dealId: number, specs: TemplateCard[], src
     const blocks = m.blocks.map((b) => (b.type === 'related' ? { ...b, ids: b.ids.map((x) => refMap.get(x)).filter((x): x is number => !!x) } : b));
     await db.execute({ sql: 'UPDATE deal_resources SET blocks = ? WHERE id = ?', args: [JSON.stringify(blocks), m.id] });
   }
-  return made.length;
+  return { count: made.length, refMap };
 }
 
 async function clearCards(db: Client, quoteId: number, dealId: number) {
@@ -402,8 +438,30 @@ export async function patchBuiltFrom(db: Client, quoteId: number, patch: { noteC
   return next;
 }
 
+/**
+ * A started room's style: a website room gets the pages, header and sections given (pointing at the new cards), or,
+ * with none, its cards laid out on the standard pages. Sections from before are cleared either way.
+ */
+async function setUpStyle(db: Client, quoteId: number, dealId: number, customer: string, style: RoomStyle, from: { pages: RoomPage[]; site: SiteHeader | null; sections: TemplateSection[] } | null, refMap: Map<number, number>) {
+  await db.execute({ sql: "UPDATE room_sections SET deleted_at = datetime('now') WHERE deal_id = ? AND deleted_at IS NULL", args: [dealId] });
+  const pages = from && from.pages.length ? from.pages : null;
+  const secs = pages ? from!.sections.filter((x) => pages.some((p) => p.id === x.pageId)) : [];
+  if (secs.length) {
+    const pos: Record<string, number> = {};
+    await db.batch(
+      secs.map((x) => ({
+        sql: 'INSERT INTO room_sections (deal_id, page_id, position, type, title, hidden, body) VALUES (?, ?, ?, ?, ?, ?, ?)',
+        args: [dealId, x.pageId, (pos[x.pageId] = (pos[x.pageId] ?? -1) + 1), x.type, x.title, x.hidden ? 1 : 0, JSON.stringify(remapBody(x.type, x.body, refMap))],
+      })),
+      'write',
+    );
+  }
+  const room = await saveRoom(db, quoteId, { style, ...(pages ? { pages } : {}), ...(from?.site ? { site: from.site } : {}) });
+  if (style === 'website' && !secs.length) await seedSite(db, dealId, room, customer);
+}
+
 /** Starts a deal room from a template (replacing whatever cards it has). */
-export async function applyTemplate(db: Client, quoteId: number, templateId: number, u: Actor): Promise<{ cards: number }> {
+export async function applyTemplate(db: Client, quoteId: number, templateId: number, u: Actor, styleIn?: unknown): Promise<{ cards: number }> {
   const t = await getTemplate(db, templateId, u);
   if (t.archived) throw httpError('That template was retired');
   const d = await dealOfQuote(db, quoteId);
@@ -420,7 +478,9 @@ export async function applyTemplate(db: Client, quoteId: number, templateId: num
     novelty: t.room.novelty,
   };
   await saveRoom(db, quoteId, settings);
-  const n = await buildCards(db, d.dealId, cards, { from: 'template' }, u.id, t.room.sections);
+  const built = await buildCards(db, d.dealId, cards, { from: 'template' }, u.id, t.room.sections);
+  const n = built.count;
+  await setUpStyle(db, quoteId, d.dealId, d.customer, isStyle(styleIn) ? styleIn : t.room.style, t.room.siteSections.length ? { pages: t.room.pages, site: t.room.site, sections: t.room.siteSections } : null, built.refMap);
   await db.execute({ sql: 'UPDATE room_templates SET used = used + 1 WHERE id = ?', args: [templateId] });
   await setBuiltFrom(db, d.dealId, { kind: 'template', name: t.name, templateId, at: new Date().toISOString(), noteChecked: !settings.note, dismissed: false });
   return { cards: n };
@@ -435,6 +495,8 @@ export interface CopyInput {
   team?: unknown;
   cardSettings?: unknown;
   novelty?: unknown;
+  /** 'website' | 'classic' (else the other room's). */
+  style?: unknown;
 }
 
 /** Starts a deal room from another deal's room (replacing whatever cards it has). */
@@ -491,16 +553,35 @@ export async function copyRoom(db: Client, quoteId: number, input: CopyInput, u:
       : {}),
   });
   // (Library cards in a copy keep the other deal's file, the same content, and stay linked to their item.)
-  const n = await buildCards(db, d.dealId, cards, { from: 'deal', dealId: from.dealId }, u.id, sections);
+  const built = await buildCards(db, d.dealId, cards, { from: 'deal', dealId: from.dealId }, u.id, sections);
+  const n = built.count;
+  const theirs = await listSections(db, from.dealId);
+  await setUpStyle(
+    db,
+    quoteId,
+    d.dealId,
+    d.customer,
+    isStyle(input.style) ? input.style : fromRoom.style,
+    theirs.length ? { pages: fromRoom.pages, site: swapDeep(fromRoom.site, from.customer, '{customer}'), sections: theirs.map((x) => swapDeep({ pageId: x.pageId, type: x.type, title: x.title, hidden: x.hidden, body: x.body }, from.customer, '{customer}')) } : null,
+    built.refMap,
+  );
   const note = team ? fromRoom.note : here.note;
   await setBuiltFrom(db, d.dealId, { kind: 'copy', name: from.customer, templateId: null, at: new Date().toISOString(), noteChecked: !note, dismissed: false });
   return { cards: n };
 }
 
 /** "Start blank": the standard sections, and the starting choice doesn't show again. */
-export async function startBlank(db: Client, quoteId: number): Promise<void> {
+export async function startBlank(db: Client, quoteId: number, styleIn?: unknown): Promise<void> {
   const d = await dealOfQuote(db, quoteId);
   await saveRoom(db, quoteId, {});
+  const style = isStyle(styleIn) ? styleIn : 'website';
+  await setUpStyle(db, quoteId, d.dealId, d.customer, style, null, new Map());
+  // A new website room starts with a mutual action plan to fill in, after the welcome.
+  if (style === 'website') {
+    const secs = await listSections(db, d.dealId);
+    const welcome = secs.find((x) => x.type === 'welcome');
+    if (welcome && !secs.some((x) => x.type === 'plan')) await insertSection(db, quoteId, { pageId: welcome.pageId, type: 'plan', after: welcome.id }, null);
+  }
   await setBuiltFrom(db, d.dealId, { kind: 'blank', name: null, templateId: null, at: new Date().toISOString(), noteChecked: true, dismissed: true });
 }
 

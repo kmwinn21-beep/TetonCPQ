@@ -1,0 +1,115 @@
+'use client';
+
+/** Small pieces the website room's sections share (SiteView, SiteMedia). */
+import { useEffect, useRef, useState } from 'react';
+import type { Resource } from '@/lib/resources/model';
+import { cardLook } from '../CardIcon';
+import { fileKind, metaOf } from '../Viewers';
+
+export const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-black transition-colors';
+export const btnSec = 'min-h-[42px] px-4 rounded-[11px] border border-[#D5D9DE] bg-white text-[14px] font-semibold inline-flex items-center gap-2 hover:bg-[#F7F5F1] transition-colors';
+/** A card that shows in place (a deck, video, PDF or image), not as a card to open. */
+export const showsInline = (r: Resource) => r.kind === 'embed' || r.kind === 'video' || (r.kind === 'file' && (r.file?.mime === 'application/pdf' || !!r.file?.mime.startsWith('image/')));
+export const paras = (t: string) => t.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
+
+export function Grow({ value, onChange, label, className = '', placeholder }: { value: string; onChange: (v: string) => void; label: string; className?: string; placeholder?: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    const el = ref.current;
+    if (el) (el.style.height = 'auto'), (el.style.height = `${el.scrollHeight + 2}px`);
+  }, [value]);
+  return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
+}
+
+export function CardTile({ r, onOpen, wide = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean }) {
+  const look = cardLook(r);
+  const sub = [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+  return (
+    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''}`}>
+      <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
+        {look.node}
+      </span>
+      <span className="min-w-0 flex-1 pr-6">
+        <b className="block text-[14.5px] leading-snug break-words">{r.title}</b>
+        {r.description && <span className="mt-0.5 block text-[13px] leading-snug text-[#5A6270] line-clamp-2">{r.description}</span>}
+        <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C]">{sub}</span>
+      </span>
+      <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
+    </button>
+  );
+}
+
+/** A small panel under its button that fades in and back out (showing what it had while it leaves). */
+export function Pop({ open, onClose, children, className = '', label }: { open: boolean; onClose: () => void; children: React.ReactNode; className?: string; label: string }) {
+  const [shown, setShown] = useState(open);
+  const last = useRef<React.ReactNode>(children);
+  const ref = useRef<HTMLDivElement>(null);
+  if (open) last.current = children;
+  useEffect(() => {
+    if (open) return setShown(true);
+    const t = setTimeout(() => setShown(false), 150);
+    return () => clearTimeout(t);
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    const d = (e: PointerEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
+    window.addEventListener('keydown', k);
+    window.addEventListener('pointerdown', d);
+    return () => (window.removeEventListener('keydown', k), window.removeEventListener('pointerdown', d));
+  }, [open, onClose]);
+  if (!shown) return null;
+  return (
+    <div ref={ref} role="dialog" aria-label={label} className={`absolute z-30 rounded-[14px] bg-white text-teton-ink shadow-[0_14px_36px_rgba(0,0,0,.22)] border border-[#E8E4DC] p-3.5 ${open ? '[animation:bcImpIn_.16s_ease-out]' : '[animation:bcImpOut_.14s_ease-in_forwards]'} motion-reduce:[animation:none] ${className}`}>
+      {open ? children : last.current}
+    </div>
+  );
+}
+
+/**
+ * Reordering by a handle: press the handle and move over another item (marked `data-sort={group}` and
+ * `data-key={key}`) to move there; works with a mouse, a finger or a pen. Arrow keys on the handle move by one.
+ */
+export function useSort(group: string, keys: string[], move: (from: string, to: string) => void) {
+  const [dragging, setDragging] = useState<string | null>(null);
+  const keysRef = useRef(keys);
+  keysRef.current = keys;
+  const handle = (key: string) => ({
+    'data-handle': group,
+    style: { touchAction: 'none' as const },
+    onPointerDown: (e: React.PointerEvent<HTMLElement>) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.currentTarget.setPointerCapture(e.pointerId);
+      setDragging(key);
+    },
+    onPointerMove: (e: React.PointerEvent<HTMLElement>) => {
+      if (!dragging) return;
+      const over = (document.elementFromPoint(e.clientX, e.clientY) as HTMLElement | null)?.closest<HTMLElement>(`[data-sort="${group}"]`);
+      const to = over?.dataset.key;
+      if (to && to !== dragging) move(dragging, to);
+    },
+    onPointerUp: () => setDragging(null),
+    onPointerCancel: () => setDragging(null),
+    onKeyDown: (e: React.KeyboardEvent<HTMLElement>) => {
+      const ks = keysRef.current;
+      const i = ks.indexOf(key);
+      const by = e.key === 'ArrowUp' || e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : 0;
+      if (!by || !ks[i + by]) return;
+      e.preventDefault();
+      move(key, ks[i + by]);
+      const el = e.currentTarget;
+      requestAnimationFrame(() => el.focus());
+    },
+  });
+  return { dragging, handle };
+}
+
+/** `list` with the item at `from` moved to where `to` is. */
+export function moveTo<T>(list: T[], from: number, to: number): T[] {
+  if (from < 0 || to < 0 || from === to) return list;
+  const next = [...list];
+  const [x] = next.splice(from, 1);
+  next.splice(to, 0, x);
+  return next;
+}

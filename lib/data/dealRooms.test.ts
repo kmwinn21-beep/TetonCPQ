@@ -9,7 +9,8 @@ import { checkAccess, isTeamEmail, linkByToken, saveShareLink, type PublicLink }
 import { getProfile, saveProfile, setProfilePhoto } from './profiles';
 import { completeUpload, putChunk, readFile, startUpload } from './storedFiles';
 import { activityFor, addResource, dealOfQuote, deleteResource, getRoom, listResources, logEvent, reorderResources, roomForLink, saveRoom, updateResource } from './dealRooms';
-import { resolveEmbed, parseTime } from '@/lib/resources/embed';
+import { EMBED_CODE_MAX, embedFromInput, isFramedEmbed, resolveEmbed, parseTime } from '@/lib/resources/embed';
+import { embedOf } from '@/lib/resources/model';
 import { presign } from '@/lib/storage/r2';
 import { deleteCardImage, listCardImages, readCardImage, saveCardImage } from './cardImages';
 import { PACK, PACK_IDS } from '@/lib/resources/iconPack';
@@ -80,6 +81,16 @@ describe('the tab', () => {
   it('puts an embedded Canva deck under Decks & documents', async () => {
     const r = await addResource(db, quoteId, { kind: 'embed', url: '<iframe src="https://www.canva.com/design/DAGabc123XY/view?embed"></iframe>' }, kw);
     expect(r).toMatchObject({ sectionId: 'docs', title: 'Deck', embed: { provider: 'canva' } });
+    await deleteResource(db, quoteId, r.id);
+  });
+
+  it('takes any site’s embed code: keeps only its address, under Decks & documents', async () => {
+    const r = await addResource(db, quoteId, { kind: 'embed', url: '<div><iframe src="https://forms.example.com/embed/abc" style="border:0" onload="x()"></iframe></div>' }, kw);
+    expect(r).toMatchObject({ sectionId: 'docs', title: 'forms.example.com', url: 'https://forms.example.com/embed/abc', embed: { provider: 'web', host: 'forms.example.com' } });
+    // A new address for it can be a plain link to the same kind of page.
+    const u = await updateResource(db, quoteId, r.id, { url: 'https://forms.example.com/embed/xyz' });
+    expect(u.embed?.src).toBe('https://forms.example.com/embed/xyz');
+    await expect(addResource(db, quoteId, { kind: 'embed', url: '<iframe src="http://forms.example.com/embed"></iframe>' }, kw)).rejects.toThrow('public https address');
     await deleteResource(db, quoteId, r.id);
   });
 
@@ -199,6 +210,17 @@ describe('helpers', () => {
     expect(resolveEmbed('<div><iframe loading="lazy" src="https://www.canva.com/design/DAGabc123XY/view?embed" allowfullscreen></iframe></div>')?.provider).toBe('canva');
     expect(resolveEmbed('https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOp/edit#slide=id.p')?.src).toBe('https://docs.google.com/presentation/d/1AbCdEfGhIjKlMnOp/embed?start=false&loop=false');
     expect(resolveEmbed('https://pitch.com/v/teton-overview-abc123')?.provider).toBe('pitch');
+    // Any site's embed code: only its https address, never a bare link, IP address or local host.
+    expect(embedFromInput('<iframe src="https://forms.example.com/embed/abc?x=1&amp;y=2" width="600"></iframe>')).toEqual({ provider: 'web', src: 'https://forms.example.com/embed/abc?x=1&y=2', host: 'forms.example.com' });
+    expect(embedFromInput('https://zoom.us/rec/share/abc')).toBeNull();
+    expect(embedFromInput('<iframe src="http://forms.example.com/embed"></iframe>')).toBeNull();
+    expect(embedFromInput('<iframe src="javascript:alert(1)"></iframe>')).toBeNull();
+    expect(embedFromInput('<iframe src="https://127.0.0.1/x"></iframe>')).toBeNull();
+    expect(embedFromInput('<iframe src="https://localhost/x"></iframe>')).toBeNull();
+    expect(embedFromInput(`<iframe src="https://forms.example.com/e"></iframe>${' '.repeat(EMBED_CODE_MAX)}`)).toBeNull();
+    expect(embedFromInput('<iframe src="https://www.youtube.com/embed/dQw4w9WgXcQ"></iframe>')?.provider).toBe('youtube');
+    expect(embedOf('https://forms.example.com/embed/abc')?.provider).toBe('web');
+    expect(isFramedEmbed(embedOf('https://forms.example.com/embed/abc'))).toBe(true);
     expect(parseTime('13:02')).toBe(782);
     expect(parseTime('1:02:05')).toBe(3725);
     process.env.R2_ACCOUNT_ID = 'acct';

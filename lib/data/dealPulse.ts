@@ -192,6 +192,19 @@ export async function dealsPulse(db: Client, deals: Array<{ dealId: number; quot
 
   feed.sort((a, b) => b.at.localeCompare(a.at));
 
+  // The deal room's mutual action plan: steps the prospect checked off.
+  for (const r of await q(
+    "SELECT c.rowid AS id, c.deal_id, c.step_id, c.done_by, c.done_email, c.done_at, s.title, s.body FROM room_plan_checks c JOIN room_sections s ON s.id = c.section_id AND s.deleted_at IS NULL WHERE c.deal_id IN (:ids) AND c.done_email IS NOT NULL AND c.user_id IS NULL AND c.done_at >= datetime('now', ?)",
+    [since],
+  )) {
+    let step = 'a step';
+    try {
+      const b = JSON.parse(String(r.body)) as { phases?: Array<{ steps?: Array<{ id?: string; text?: string }> }> };
+      step = (b.phases ?? []).flatMap((p) => p.steps ?? []).find((x) => x.id === String(r.step_id))?.text || step;
+    } catch {}
+    push(Number(r.deal_id), { id: `pc-${r.id}`, at: String(r.done_at), who: who(r.deal_id, r.done_email, r.done_by), text: `checked off “${excerpt(step, 60)}”`, detail: 'mutual action plan', kind: 'clicks', icon: 'click', action: null });
+  }
+
   // Live: a heartbeat (or any event) in the last 75 seconds, and where.
   const liveRows = await q(
     "SELECT e.deal_id, e.email, e.target, e.detail, e.created_at, r.title FROM resource_events e LEFT JOIN deal_resources r ON r.id = e.resource_id WHERE e.deal_id IN (:ids) AND e.created_at >= datetime('now', ?) ORDER BY e.id DESC",

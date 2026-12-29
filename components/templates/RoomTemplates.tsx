@@ -91,6 +91,7 @@ export function RoomTemplates() {
                     {t.description && <small className="block text-[12px] leading-snug text-[#6B7380] line-clamp-2">{t.description}</small>}
                   </span>
                   <span className="col-start-1 md:col-start-auto flex flex-wrap gap-1.5 text-[11px] font-semibold">
+                    <span className={`rounded-full px-2 py-0.5 ${t.room.style === 'website' ? 'bg-[#E6F4EC] text-[#2F7A52]' : 'bg-[#F6F3EE] text-[#4A515C]'}`}>{t.room.style === 'website' ? 'Website' : 'Classic'}</span>
                     <span className="rounded-full bg-[#F6F3EE] px-2 py-0.5 text-[#4A515C]">{plural(t.cards.length, 'card')}</span>
                     {slots > 0 && <span className="rounded-full bg-[#EAF2FD] px-2 py-0.5 text-[#2563B8]">{plural(slots, 'slot')}</span>}
                   </span>

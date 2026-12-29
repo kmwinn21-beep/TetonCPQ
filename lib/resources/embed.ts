@@ -3,11 +3,21 @@
  * null when the site can't be embedded (then it opens in a new tab). Adapted from Parlay's lib/videoEmbed.ts.
  */
 export interface Embed {
-  provider: 'youtube' | 'vimeo' | 'loom' | 'wistia' | 'canva' | 'gslides' | 'pitch';
+  /** 'web': any other site, added from its embed code (its address only; the pasted HTML is never kept). */
+  provider: 'youtube' | 'vimeo' | 'loom' | 'wistia' | 'canva' | 'gslides' | 'pitch' | 'web';
   src: string;
+  /** A 'web' embed's site ("forms.example.com"). */
+  host?: string;
 }
 /** Decks and slides (shown in a slide frame, under Decks & documents), not videos. */
 export const isDeckEmbed = (e: Embed | null | undefined) => !!e && (e.provider === 'canva' || e.provider === 'gslides' || e.provider === 'pitch');
+/** Shown in a page frame (a deck, or any site's embed), with no video controls or key moments. */
+export const isFramedEmbed = (e: Embed | null | undefined) => isDeckEmbed(e) || e?.provider === 'web';
+/** The longest embed code we take (the box says so too). */
+export const EMBED_CODE_MAX = 5000;
+
+/** Pasted HTML with an <iframe src="…"> in it (a site's "Embed" or "Share to website" code). */
+export const isEmbedCode = (v: string) => /<iframe[^>]*\ssrc=["'][^"']+["']/i.test(v);
 
 /** A pasted link, or the embed code a site gives (<iframe src="…">): the address in it. */
 export function embedInput(v: string): string {
@@ -15,7 +25,36 @@ export function embedInput(v: string): string {
   return (m ? m[1] : v).replace(/&amp;/g, '&').trim();
 }
 
-export function resolveEmbed(raw: string): Embed | null {
+/**
+ * Any site's embed: the iframe's address, https only, a public host name (no IP address, localhost or sign-in in the
+ * address). The page draws its own sandboxed frame for it; the pasted code itself is never kept or shown.
+ */
+export function webEmbed(raw: string): Embed | null {
+  let u: URL;
+  try {
+    u = new URL(embedInput(raw));
+  } catch {
+    return null;
+  }
+  if (u.protocol !== 'https:' || u.username || u.password) return null;
+  const host = u.hostname.toLowerCase();
+  if (!host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.endsWith('.internal') || /^[\d.]+$/.test(host) || host.includes(':') || host.includes('[')) return null;
+  return { provider: 'web', src: u.toString(), host: host.replace(/^www\./, '') };
+}
+
+/** What a rep pasted, as an embed: a site we know (link or code), or any site's embed code. */
+export function embedFromInput(raw: string): Embed | null {
+  if (raw.length > EMBED_CODE_MAX) return null;
+  return resolveEmbed(raw) ?? (isEmbedCode(raw) ? webEmbed(raw) : null);
+}
+
+/** A saved embed's address → how it plays: a site we know, else (opts.web) a frame of any site. */
+export function resolveEmbed(raw: string, opts: { web?: boolean } = {}): Embed | null {
+  const known = resolveKnown(raw);
+  return known ?? (opts.web ? webEmbed(raw) : null);
+}
+
+function resolveKnown(raw: string): Embed | null {
   let u: URL;
   try {
     u = new URL(embedInput(raw));

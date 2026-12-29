@@ -57,7 +57,7 @@ export function autoIcon(r: Pick<Resource, 'kind' | 'embed' | 'file'>): { id: st
     case 'video':
       return { id: 'recording', tint: 'ink' };
     case 'embed':
-      return isDeckEmbed(r.embed) ? { id: 'slides', tint: 'lilac' } : { id: 'play', tint: 'ink' };
+      return isDeckEmbed(r.embed) ? { id: 'slides', tint: 'lilac' } : r.embed?.provider === 'web' ? { id: 'website', tint: 'sky' } : { id: 'play', tint: 'ink' };
     case 'onepager':
       return { id: 'one-pager', tint: 'mint' };
     case 'floorplan':

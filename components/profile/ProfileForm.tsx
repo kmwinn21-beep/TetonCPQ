@@ -6,6 +6,7 @@
  */
 import { useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
+import { squareJpeg } from '@/lib/resources/images';
 import { PersonPhoto } from '@/components/resources/Person';
 
 function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) => void; label: string }) {
@@ -14,16 +15,6 @@ function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
       <span className={`absolute top-[3px] left-[3px] w-4 h-4 rounded-full bg-white shadow transition-transform duration-200 motion-reduce:transition-none ${on ? 'translate-x-4' : ''}`} />
     </button>
   );
-}
-
-/** Center-crop and shrink a picked image to a 480 px square JPEG. */
-async function squareJpeg(file: File): Promise<Blob> {
-  const img = await createImageBitmap(file);
-  const s = Math.min(img.width, img.height);
-  const c = document.createElement('canvas');
-  c.width = c.height = 480;
-  c.getContext('2d')!.drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 480, 480);
-  return new Promise((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('Could not read that image'))), 'image/jpeg', 0.86));
 }
 
 export function ProfileForm({ initial }: { initial: Profile }) {

@@ -312,6 +312,20 @@ async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: s
   });
 }
 
+/**
+ * Where the agreement stands, for a deal room's Agreement section: its documents the prospect can see (not those
+ * skipped), each with its state in the prospect's words. Null: Teton hasn't started it.
+ */
+export async function agreementSummary(db: Client, dealId: number): Promise<{ signedAt: string | null; docs: Array<{ name: string; status: Status; label: string }> } | null> {
+  const a = (await db.execute({ sql: 'SELECT id, status, signed_at FROM agreement_docs WHERE deal_id = ?', args: [dealId] })).rows[0];
+  if (!a) return null;
+  const signed = String(a.status) === 'signed';
+  const docs = (await docMetas(db, Number(a.id), signed)).filter((d) => !d.skipped);
+  if (!docs.length) return null;
+  const words: Record<Status, string> = { draft: 'Being prepared', with_prospect: 'Waiting on your review', with_teton: 'With Teton', final: 'Final, ready to sign', signed: 'Signed' };
+  return { signedAt: signed && a.signed_at != null ? String(a.signed_at) : null, docs: docs.map((d) => ({ name: d.name, status: d.status, label: words[d.status] ?? d.label })) };
+}
+
 /** What stands in the way of "signed": every needed document final. */
 function signBlockersOf(docs: DocMeta[], dealSigned: boolean): string[] {
   if (dealSigned) return ['The agreement is already signed.'];

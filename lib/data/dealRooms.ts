@@ -16,7 +16,11 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { embedInput, isDeckEmbed } from '@/lib/resources/embed';
+import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { logoVersion } from './roomLogo';
+import { listSections, seedSite } from './roomSite';
+import { linkShowsProposal, roomFacts } from './roomFacts';
+import { EMBED_CODE_MAX, embedFromInput, embedInput, isDeckEmbed, isEmbedCode, webEmbed } from '@/lib/resources/embed';
 import {
   DEFAULT_HEADING,
   DEFAULT_TAB,
@@ -60,7 +64,7 @@ export async function getRoom(db: Client, dealId: number, ownerId: number | null
   const r = await db.execute({ sql: 'SELECT * FROM deal_rooms WHERE deal_id = ?', args: [dealId] });
   const x = r.rows[0];
   const ownerBook = ownerId ? (await getProfile(db, ownerId))?.bookDefault !== false : true;
-  if (!x) return { enabled: true, tabName: DEFAULT_TAB, heading: DEFAULT_HEADING, note: null, contactUserId: ownerId, showBooking: ownerBook, team: [], sections: normalizeSections([]), novelty: false };
+  if (!x) return { enabled: true, tabName: DEFAULT_TAB, heading: DEFAULT_HEADING, note: null, contactUserId: ownerId, showBooking: ownerBook, team: [], sections: normalizeSections([]), novelty: false, style: 'classic', pages: [], site: DEFAULT_SITE };
   return {
     enabled: Number(x.enabled) === 1,
     tabName: String(x.tab_name ?? '') || DEFAULT_TAB,
@@ -71,6 +75,9 @@ export async function getRoom(db: Client, dealId: number, ownerId: number | null
     team: normalizeTeam(json(x.team, [])),
     sections: normalizeSections(json(x.sections, [])),
     novelty: Number(x.novelty ?? 0) === 1,
+    style: isStyle(x.style) ? x.style : 'classic',
+    pages: normalizePages(json(x.pages, [])),
+    site: normalizeSite(json(x.site, {})),
   };
 }
 
@@ -87,19 +94,31 @@ export async function saveRoom(db: Client, quoteId: number, patch: Partial<Recor
     team: patch.team === undefined ? cur.team : normalizeTeam(patch.team),
     sections: patch.sections === undefined ? cur.sections : normalizeSections(patch.sections),
     novelty: patch.novelty === undefined ? cur.novelty : patch.novelty === true,
+    style: isStyle(patch.style) ? patch.style : cur.style,
+    pages: patch.pages === undefined ? cur.pages : normalizePages(patch.pages),
+    site: patch.site === undefined ? cur.site : normalizeSite(patch.site, cur.site),
   };
+  // A website room always has a page.
+  if (next.style === 'website' && !next.pages.length) next.pages = DEFAULT_PAGES;
   // Only real, active users.
   const ids = [...new Set([next.contactUserId, ...next.team.map((t) => t.userId)].filter((n): n is number => n != null))];
   const known = new Set((await listProfiles(db, ids)).map((p) => p.userId));
   if (next.contactUserId && !known.has(next.contactUserId)) next.contactUserId = d.ownerId;
   next.team = next.team.filter((t) => known.has(t.userId) && t.userId !== next.contactUserId);
   await db.execute({
-    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty, updated_at)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
+    sql: `INSERT INTO deal_rooms (deal_id, enabled, tab_name, heading, note, contact_user_id, show_booking, team, sections, novelty, style, pages, site, updated_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, datetime('now'))
           ON CONFLICT(deal_id) DO UPDATE SET enabled = excluded.enabled, tab_name = excluded.tab_name, heading = excluded.heading, note = excluded.note,
-            contact_user_id = excluded.contact_user_id, show_booking = excluded.show_booking, team = excluded.team, sections = excluded.sections, novelty = excluded.novelty, updated_at = excluded.updated_at`,
-    args: [d.dealId, next.enabled ? 1 : 0, next.tabName, next.heading, next.note, next.contactUserId, next.showBooking ? 1 : 0, JSON.stringify(next.team), JSON.stringify(next.sections), next.novelty ? 1 : 0],
+            contact_user_id = excluded.contact_user_id, show_booking = excluded.show_booking, team = excluded.team, sections = excluded.sections, novelty = excluded.novelty,
+            style = excluded.style, pages = excluded.pages, site = excluded.site, updated_at = excluded.updated_at`,
+    args: [d.dealId, next.enabled ? 1 : 0, next.tabName, next.heading, next.note, next.contactUserId, next.showBooking ? 1 : 0, JSON.stringify(next.team), JSON.stringify(next.sections), next.novelty ? 1 : 0, next.style, JSON.stringify(next.pages), JSON.stringify(next.site)],
   });
+  // A page taken away takes its sections with it.
+  if (patch.pages !== undefined) {
+    await db.execute({ sql: `UPDATE room_sections SET deleted_at = datetime('now') WHERE deal_id = ? AND deleted_at IS NULL AND page_id NOT IN (SELECT value FROM json_each(?))`, args: [d.dealId, JSON.stringify(next.pages.map((p) => p.id))] });
+  }
+  // First time as a website: lay out the room's cards on pages, so nothing the rep built is lost.
+  if (next.style === 'website' && cur.style !== 'website') await seedSite(db, d.dealId, next, d.customer);
   return next;
 }
 
@@ -197,7 +216,8 @@ export interface ResourceInput {
   blocks?: unknown;
 }
 
-export async function addResource(db: Client, quoteId: number, input: ResourceInput, userId: number): Promise<Resource> {
+/** opts.webEmbed: the address is an embed that already passed the check (a library item's), not something just pasted. */
+export async function addResource(db: Client, quoteId: number, input: ResourceInput, userId: number, opts: { webEmbed?: boolean } = {}): Promise<Resource> {
   const d = await dealOfQuote(db, quoteId);
   let kind = KINDS.includes(input.kind as ResourceKind) ? (input.kind as ResourceKind) : null;
   if (!kind) throw httpError('Unknown kind of resource', 400);
@@ -214,9 +234,11 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
     kind = String(f.rows[0].mime).startsWith('video/') ? 'video' : 'file';
     title ||= String(f.rows[0].name).replace(/\.[a-z0-9]{1,6}$/i, '');
   } else if (kind === 'embed') {
-    url = safeUrl(embedInput(String(input.url ?? '')));
-    if (!url || !embedOf(url)) throw httpError('That link can’t be shown inside the page. Use a Canva, Google Slides or Pitch link for a deck, or a YouTube, Vimeo, Loom or Wistia link for a video; or add it as a link instead.', 400);
-    title ||= isDeckEmbed(embedOf(url)) ? 'Deck' : 'Video';
+    const raw = String(input.url ?? '');
+    const e = embedFromInput(raw) ?? (opts.webEmbed ? webEmbed(raw) : null);
+    url = e ? safeUrl(embedInput(raw)) : null;
+    if (!url || !e) throw httpError(raw.length > EMBED_CODE_MAX ? `That embed code is too long (${EMBED_CODE_MAX.toLocaleString('en-US')} characters at most)` : isEmbedCode(raw) ? 'That embed code’s address can’t be shown inside the page (it needs a public https address).' : 'That link can’t be shown inside the page. Use a Canva, Google Slides or Pitch link for a deck, a YouTube, Vimeo, Loom or Wistia link for a video, or paste the site’s embed code; or add it as a link instead.', 400);
+    title ||= isDeckEmbed(e) ? 'Deck' : e.provider === 'web' ? e.host ?? 'Embed' : 'Video';
   } else if (kind === 'link') {
     url = safeUrl(input.url);
     if (!url) throw httpError('Enter a web address', 400);
@@ -251,7 +273,7 @@ export async function addResource(db: Client, quoteId: number, input: ResourceIn
   }
   const room = await getRoom(db, d.dealId, d.ownerId);
   const want = line(input.sectionId, 40);
-  const sectionId = room.sections.some((s) => s.id === want) ? want : kind === 'embed' && isDeckEmbed(embedOf(url)) ? 'docs' : sectionFor(kind);
+  const sectionId = room.sections.some((s) => s.id === want) ? want : sectionFor(kind, kind === 'embed' ? embedOf(url) : null);
   const meta = { roomNumbers: input.roomNumbers !== false, ...(kind === 'document' ? { comments: input.comments !== false } : {}), ...(kind === 'calculator' ? calcSettings(input.calc, DEFAULT_CALC) : {}) };
   const r = await db.execute({
     sql: `INSERT INTO deal_resources (deal_id, section_id, position, kind, title, description, allow_download, url, file_id, plan_id, page_id, meta, blocks, created_by)
@@ -268,9 +290,11 @@ export async function updateResource(db: Client, quoteId: number, id: number, in
   const room = await getRoom(db, d.dealId, d.ownerId);
   let url = cur.url;
   if (input.url !== undefined && (cur.kind === 'link' || cur.kind === 'embed')) {
-    url = safeUrl(embedInput(String(input.url ?? '')));
+    const raw = String(input.url ?? '');
+    url = safeUrl(embedInput(raw));
     if (!url) throw httpError('Enter a web address', 400);
-    if (cur.kind === 'embed' && !embedOf(url)) throw httpError('That link can’t be shown inside the page', 400);
+    // An embed keeps being one: a site we know, any site's embed code, or a new address for an embedded site.
+    if (cur.kind === 'embed' && !(embedFromInput(raw) || (cur.embed?.provider === 'web' && webEmbed(raw)))) throw httpError('That link can’t be shown inside the page', 400);
   }
   // A replaced file (same kind: a document stays a document, a video a video).
   let fileId = cur.file?.id ?? null;
@@ -437,13 +461,24 @@ export interface ProspectRoom {
   resources: Resource[];
   /** Teton Novelty Mode: show the cards like the Teton dashboard. */
   novelty: boolean;
+  style: RoomStyle;
+  /** The customer's name (the deal's). */
+  customer: string;
+  /** Website rooms: pages with something on them, the header ({customer} filled in) and the sections they see. */
+  pages: RoomPage[];
+  site: SiteHeader;
+  roomSections: RoomSection[];
+  /** What the deal-aware sections show. */
+  facts: RoomFacts;
+  /** Website rooms: the customer's logo's version (null: none, the header shows their initials). */
+  logoAt: string | null;
 }
 /**
  * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
  * link's version that this person may see); without it, none do. The ROI calculator shows only with `opts.calc` (the
  * person may see the link's proposal figures, and they have a return to work with).
  */
-export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null, opts: { calc?: boolean } = {}): Promise<ProspectRoom | null> {
+export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySet<string> | null, opts: { calc?: boolean; /** Who's looking (for the proposal summary). */ who?: { email: string; team: boolean } } = {}): Promise<ProspectRoom | null> {
   const room = await getRoom(db, l.dealId, l.ownerId);
   if (!room.enabled) return null;
   const profiles = await listProfiles(db, [...new Set([room.contactUserId, ...room.team.map((t) => t.userId)].filter((n): n is number => n != null))]);
@@ -461,10 +496,57 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
     sections: room.sections.filter((s) => resources.some((x) => x.sectionId === s.id)),
     resources,
     novelty: room.novelty,
+    ...(await siteForLink(db, l, room, resources, { booking: room.showBooking && !!contact?.schedulingUrl, who: opts.who ?? null })),
   };
 }
 
-// ---------------------------------------------------------------- engagement
+/** A website room as the prospect sees it: no hidden sections, no cards they can't open, no empty pages. */
+async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[], o: { booking: boolean; who: { email: string; team: boolean } | null }): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections' | 'facts' | 'logoAt'>> {
+  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS, logoAt: null };
+  const shown = new Set(resources.map((x) => x.id));
+  const all = (await listSections(db, l.dealId)).filter((s) => !s.hidden);
+  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
+  const roomSections = all
+    .map((s): RoomSection => {
+      if (s.type === 'cards' || s.type === 'carousel') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
+      if (s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId)) return { ...s, body: { resourceId: null } };
+      // A layout: blocks with nothing (or a card they can't open) drop out, and so do rows left empty.
+      if (s.type === 'layout') {
+        const rows = s.body.rows
+          .map((r) => ({ ...r, blocks: r.blocks.filter((b) => (b.kind === 'card' ? b.resourceId != null && shown.has(b.resourceId) : b.kind === 'text' ? !!(b.title || b.text) : b.kind === 'button' ? !!b.label && (b.action !== 'book' || o.booking) && (b.action !== 'link' || !!b.url) : false)) }))
+          .filter((r) => r.blocks.length);
+        return { ...s, body: { rows } };
+      }
+      return s;
+    })
+    // Sections with nothing for this person: no cards, no proposal they may see, no agreement yet, no one to show…
+    .filter((s) => {
+      switch (s.type) {
+        case 'cards':
+        case 'carousel':
+          return s.body.resourceIds.length > 0;
+        case 'layout':
+          return s.body.rows.length > 0;
+        case 'embed':
+          return s.body.resourceId != null;
+        case 'proposal':
+          return !!facts.proposal;
+        case 'agreement':
+          return !!facts.agreement;
+        case 'people':
+          return facts.people.length > 0;
+        case 'qa':
+          return l.allowComments;
+        case 'booking':
+          return o.booking;
+        default:
+          return true;
+      }
+    })
+    .map((s) => ({ ...fillBody(s as RoomSection, l.dealName), title: fillCustomer(s.title, l.dealName) }) as RoomSection);
+  const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
+  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)), facts, logoAt: await logoVersion(db, l.dealId) };
+}
 
 export type EventKind = 'open' | 'time' | 'video' | 'download' | 'click' | 'page';
 export interface EventInput {
@@ -532,6 +614,12 @@ export interface Activity {
   totalTime: number;
   weekTime: number;
   lastVisit: { email: string; at: string } | null;
+  /** A website room: its sections (who has seen each, by `${key}|${email}`: when last), and plan steps checked off. */
+  site: {
+    sections: Array<{ key: string; title: string; page: string; hidden: boolean }>;
+    seen: Record<string, string>;
+    checks: Array<{ email: string | null; by: string; step: string; plan: string; at: string }>;
+  } | null;
 }
 export async function activityFor(db: Client, quoteId: number, days = 90): Promise<Activity> {
   const d = await dealOfQuote(db, quoteId);
@@ -591,7 +679,31 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
     .reverse()
     .map((x) => ({ email: String(x.email), kind: String(x.kind) as EventKind, target: String(x.target), key: keyOf(x), title: titles.get(keyOf(x)) ?? 'A resource', detail: x.detail == null ? null : String(x.detail), value: Number(x.value), at: String(x.created_at) }));
   const last = ev.rows[ev.rows.length - 1];
+  const room = await getRoom(db, d.dealId, d.ownerId);
+  let site: Activity['site'] = null;
+  if (room.style === 'website') {
+    const secs = await listSections(db, d.dealId);
+    const pageName = new Map(room.pages.map((p) => [p.id, p.name]));
+    const seen: Record<string, string> = {};
+    const views = await db.execute({ sql: `SELECT section_id, email, last_at FROM room_section_views WHERE deal_id = ? AND last_at >= datetime('now', ?)`, args: [d.dealId, `-${days} days`] });
+    for (const x of views.rows) seen[`s${x.section_id}|${x.email}`] = String(x.last_at);
+    const ck = await db.execute({ sql: `SELECT section_id, step_id, done_by, done_email, done_at FROM room_plan_checks WHERE deal_id = ? AND done_at >= datetime('now', ?) ORDER BY done_at DESC, rowid DESC LIMIT 40`, args: [d.dealId, `-${days} days`] });
+    const stepText = (sid: number, step: string) => {
+      const s = secs.find((x) => x.id === sid);
+      return s?.type === 'plan' ? { step: s.body.phases.flatMap((p) => p.steps).find((x) => x.id === step)?.text || 'A step', plan: s.title } : null;
+    };
+    site = {
+      sections: secs.filter((x) => pageName.has(x.pageId)).map((x) => ({ key: `s${x.id}`, title: fillCustomer(x.title, d.customer), page: pageName.get(x.pageId)!, hidden: x.hidden })),
+      seen,
+      checks: ck.rows.flatMap((x) => {
+        const t = stepText(Number(x.section_id), String(x.step_id));
+        return t ? [{ email: x.done_email == null ? null : String(x.done_email), by: String(x.done_by), ...t, at: String(x.done_at) }] : [];
+      }),
+    };
+    for (const x of views.rows) if (!people.some((p) => p.email === String(x.email))) people.push({ email: String(x.email), name: null, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
+  }
   return {
+    site,
     people,
     rows: [
       { key: 'proposal', title: 'Proposal', kind: 'proposal', duration: null, hidden: false },
