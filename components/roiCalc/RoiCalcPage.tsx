@@ -219,19 +219,27 @@ export function CalcPdf({ draft, outputs, overrides, person, standalone }: { dra
   );
 }
 
-/** The prospect's two sections as Teton's figures stand (nobody's changes): the deal page's ROI preview. */
-export function CalcSections({ pg }: { pg: CalcPage }) {
+/**
+ * The prospect's two sections, view only: the deal page's ROI preview (Teton's figures as they stand), and the deal
+ * room's ROI snapshot (either part, the scenario table or not, and the prospect's own numbers once they've changed
+ * some: `changed` marks what moved, and `label` names whose they are).
+ */
+export function CalcSections({ pg, measuring = true, scenarios = true, table = true, changed = false, label = '', tag = true, gap = 'mt-3.5' }: { pg: CalcPage; measuring?: boolean; scenarios?: boolean; table?: boolean | 'wide'; changed?: boolean; label?: string; /** Mark them for the calculator's notes (not in a copy of them elsewhere on the page). */ tag?: boolean; gap?: string }) {
   return (
     <>
-      <section data-calc-note="measuring" className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] transition-shadow duration-300">
-        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
-        <MeasuringBody pg={pg} changed={false} who="" bare />
-      </section>
-      <section data-calc-note="scenarios" className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5 transition-shadow duration-300">
-        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} note="scenarios" />
-        <StressLabel pg={pg} changed={false} label="" />
-        <ScenariosBody pg={pg} changed={false} />
-      </section>
+      {measuring && (
+        <section data-calc-note={tag ? 'measuring' : undefined} className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] transition-shadow duration-300">
+          <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
+          <MeasuringBody pg={pg} changed={changed} who="" bare />
+        </section>
+      )}
+      {scenarios && (
+        <section data-calc-note={tag ? 'scenarios' : undefined} className={`bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] transition-shadow duration-300 ${measuring ? gap : ''}`}>
+          <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} note={tag ? 'scenarios' : undefined} />
+          <StressLabel pg={pg} changed={changed} label={label} />
+          <ScenariosBody pg={pg} changed={changed} table={table} />
+        </section>
+      )}
     </>
   );
 }
@@ -617,9 +625,9 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false
         <span>{money(0)}</span>
         <span>{money(pg.mine.total)} annual return</span>
       </div>
-      {changed ? (
+      {bare ? null : changed ? (
         <Moved pg={pg} who={who} fill={fill} />
-      ) : bare ? null : (
+      ) : (
         <div className="border-[1.5px] border-dashed border-[#DAD4C8] rounded-xl p-4 mt-3.5 flex gap-3 items-center text-[12.5px] text-[#6B7380] leading-normal">
           <span className="w-9 h-9 rounded-[9px] bg-[#F0ECFF] text-[#5B3FD0] grid place-items-center font-extrabold flex-none" aria-hidden="true">⇅</span>
           <span>
@@ -634,13 +642,14 @@ function MeasuringBody({ pg, changed, who, ro = true, fill = false, bare = false
 }
 
 /** ROI scenarios: the stress tests and the four cases (with Yours). */
-function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: boolean; print?: boolean }) {
+function ScenariosBody({ pg, changed, print = false, table = true }: { pg: CalcPage; changed: boolean; print?: boolean; /** The four cases' table ('wide': not on phones). */ table?: boolean | 'wide' }) {
   const money = useMoney();
   const rowH = print ? 'h-[42px] py-0' : 'py-1.5';
   return (
     <>
       <Stress pg={pg} changed={changed} print={print} />
-      <div className="overflow-x-auto mt-3 -mx-1 px-1">
+      {table && (
+      <div className={`overflow-x-auto mt-3 -mx-1 px-1 ${table === 'wide' ? 'max-sm:hidden' : ''}`}>
         <table className="w-full min-w-[560px] border-separate border-spacing-0 border border-[#ECE8DF] rounded-xl overflow-hidden text-[11.5px]">
           <thead>
             <tr>
@@ -704,6 +713,7 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
           </tbody>
         </table>
       </div>
+      )}
     </>
   );
 }
@@ -739,7 +749,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
         </div>
       </div>
 
-      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
+      <section data-calc-part="measuring" className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
         <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} note="measuring" />
         <Collapse open={changed}>
           <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">

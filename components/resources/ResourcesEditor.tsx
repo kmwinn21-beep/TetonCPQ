@@ -41,6 +41,8 @@ import { EmbedForm } from './EmbedForm';
 import { SiteEditor } from './site/SiteEditor';
 import { EMPTY_FACTS, LIVE_TYPES, sectionCards, type RoomFacts, type RoomSection, type RoomStyle } from '@/lib/resources/site';
 import { useTrack } from '@/lib/usage/track';
+import { calcPage } from '@/lib/roiCalc/page';
+import type { RoiLive } from './site/RoiSection';
 
 interface Data {
   settings: RoomSettings;
@@ -220,6 +222,16 @@ export function ResourcesEditor({
   const fileRef = useRef<HTMLInputElement | null>(null);
   // Website rooms: the room page (edited in place) or the Cards (each card's settings and page, as in a classic room).
   const [view, setView] = useState<'site' | 'cards'>(focusId ? 'cards' : 'site');
+  // The ROI snapshot section: Teton's case from the calculator (its button opens the calculator's page here).
+  const calcUsage = calc.info?.usage;
+  const roiLive = useMemo((): RoiLive => {
+    if (!calcCard) return { base: null, note: 'Add the ROI calculator card to this deal first: this shows its numbers. Until then, it stays hidden from the prospect.' };
+    if (!calcUsage) return { base: null, note: calc.info ? 'The calculator isn’t set up yet.' : 'Loading the calculator…' };
+    if (!calcUsage.draft || !calcUsage.outputs) return { base: null, note: calcUsage.unavailable ?? 'The calculator can’t work out a return yet.' };
+    const id = calcCard.id;
+    return { base: calcPage(calcUsage.draft, calcUsage.outputs, {}), open: () => (setSel(id), setMode('page'), setCalcPerson(null), setView('cards'), setSheet(true)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [calcCard?.id, calcUsage, calc.info]);
   // The calculator's notes, from the room editor: how many (re-read when they come back to the room page), and a bump
   // that takes them to its Page tab with the walkthrough's button lit up.
   const calcVideos = useCalcVideos(quoteId, !!calcCard && !!d?.canEdit, `${view}|${calcCard?.id ?? ''}`);
@@ -555,6 +567,7 @@ export function ResourcesEditor({
               openLibrary={(done) => ((libDone.current = done), setPicker({ sectionId: null }))}
               openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
               calcVideo={calcVideos && !calcVideos.whole ? goCalcVideo : null}
+              roi={roiLive}
               ctx={repCtx(d)}
               setError={setError}
               reload={reload}

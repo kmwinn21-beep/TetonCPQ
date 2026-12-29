@@ -542,6 +542,9 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
           return s.body.resourceId != null;
         case 'proposal':
           return !!facts.proposal;
+        // The ROI snapshot: only with the calculator card in their room (its numbers come from it).
+        case 'roi':
+          return resources.some((x) => x.kind === 'calculator');
         case 'implementation':
           return s.body.blocks.length > 0;
         case 'agreement':

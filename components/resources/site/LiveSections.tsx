@@ -6,6 +6,7 @@
  * in `facts`; the rep's editor shows the same sections with what's editable (the plan's steps, the intro lines).
  */
 import { ImplementationBody } from './ImplSection';
+import { RoiSnapshot, type RoiLive } from './RoiSection';
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { bookingEmbed, planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
@@ -44,6 +45,8 @@ export interface SiteLive {
   sharedVersionNo?: number | null;
   /** The editor: the deal's Implementation inputs (for the Implementation plan section). */
   inputsHref?: string | null;
+  /** The ROI calculator's numbers, for the ROI snapshot. */
+  roi?: RoiLive | null;
 }
 
 const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-black transition-colors disabled:opacity-50';
@@ -88,6 +91,13 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
       return <Proposal s={s} body={s.body} live={live} edit={edit} />;
     case 'implementation':
       return <ImplementationBody s={s} body={s.body} live={live} edit={edit} />;
+    case 'roi':
+      return (
+        <div>
+          <Intro s={s} text={s.body.text} edit={edit} placeholder="A line above the numbers (optional)" />
+          <RoiSnapshot s={s} body={s.body} roi={live.roi} edit={edit} />
+        </div>
+      );
     case 'agreement': {
       const a = live.facts.agreement;
       return (

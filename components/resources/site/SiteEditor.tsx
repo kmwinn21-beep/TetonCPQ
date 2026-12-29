@@ -4,6 +4,7 @@
  * The rep's editor for a website-style deal room: the room as the prospect will see it, changed in place (see
  * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
  */
+import type { RoiLive } from './RoiSection';
 import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
@@ -81,6 +82,7 @@ export function SiteEditor({
   openLibrary,
   openCard,
   calcVideo = null,
+  roi = null,
   ctx,
   setError,
   reload,
@@ -112,6 +114,8 @@ export function SiteEditor({
   openLibrary: (done: (ids: number[]) => void) => void;
   /** A card's own settings and page (the Cards view). */
   openCard: (id: number) => void;
+  /** The ROI calculator's numbers, for the ROI snapshot section. */
+  roi?: RoiLive | null;
   /** The calculator has no walkthrough yet: its tile offers one (to its Page tab). */
   calcVideo?: (() => void) | null;
   ctx: ViewCtx;
@@ -364,6 +368,7 @@ export function SiteEditor({
           loading: loadingFacts,
           sharedVersionNo,
           inputsHref: `/quotes/${quoteId}?tab=implementation`,
+          roi,
           check: async (sid, stepId, done) => {
             try {
               const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });
@@ -383,7 +388,7 @@ export function SiteEditor({
         {recording && <NoteRecorder key={`${recording.sectionId}-${recording.mode}`} mode={recording.mode} api={vapi} sectionId={recording.sectionId} onDone={() => setRecording(null)} />}
       </SideDrawer>
       <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>
-        <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
+        <AddSection quoteId={quoteId} post={post} unavailable={resources.some((r) => r.kind === 'calculator') ? {} : { roi: 'Add the ROI calculator to this deal first.' }} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
       </SideDrawer>
       <SaveSectionDialog quoteId={quoteId} section={saving} onClose={() => setSaving(null)} onSaved={(x) => (setSaving(null), notify(`Saved “${x.name}” to Library › Saved sections`))} />
       <SideDrawer open={!!picked} onClose={() => setPicking(null)} label={picked?.type === 'embed' || pickOne.current ? 'What this shows' : 'Cards in this section'} wide>

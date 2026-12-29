@@ -30,6 +30,7 @@ export const SECTION_ICON: Record<SectionType, [string, string]> = {
   cta: ['→', '#FFF4D6'],
   plan: ['☑', '#EEF8F1'],
   proposal: ['$', '#E5EEFC'],
+  roi: ['▦', '#E8F5EC'],
   agreement: ['✍', '#F0EBFB'],
   people: ['◎', '#FDF0EE'],
   qa: ['?', '#FFF4D6'],
@@ -58,7 +59,7 @@ const initials = (s: string) =>
     .toUpperCase();
 
 /** The drawer's body. `post` adds at the drawer's spot ({ type } | { savedId } | …) and closes it. */
-export function AddSection({ quoteId, post, onNew, toLibrary }: { quoteId: number; post: (body: Record<string, unknown>, cards: boolean) => Promise<boolean>; onNew: (t: SectionType) => void; toLibrary: () => void }) {
+export function AddSection({ quoteId, post, onNew, toLibrary, unavailable = {} }: { quoteId: number; post: (body: Record<string, unknown>, cards: boolean) => Promise<boolean>; onNew: (t: SectionType) => void; toLibrary: () => void; /** Section types this deal can't have yet, and why (shown greyed out). */ unavailable?: Partial<Record<SectionType, string>> }) {
   const [tab, setTab] = useState<Tab>('new');
   const [q, setQ] = useState('');
   const [busy, setBusy] = useState<string | null>(null);
@@ -96,13 +97,14 @@ export function AddSection({ quoteId, post, onNew, toLibrary }: { quoteId: numbe
                 {gi === 1 && <p className="mb-2.5 text-[12.5px] leading-snug text-[#5A6270]">These fill in from the deal: they stay current as the quote, the agreement and the people change.</p>}
                 <div className="grid gap-2">
                   {list.map((t) => (
-                    <button key={t.type} type="button" onClick={() => onNew(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors">
+                    <button key={t.type} type="button" disabled={!!unavailable[t.type]} onClick={() => onNew(t.type)} className="flex items-start gap-3 rounded-[14px] border border-[#E8E4DC] bg-white p-3.5 text-left hover:border-teton-ink transition-colors disabled:opacity-55 disabled:hover:border-[#E8E4DC] disabled:cursor-not-allowed">
                       <span className="w-10 h-10 rounded-[11px] grid place-items-center text-[16px] font-bold flex-none" style={{ background: SECTION_ICON[t.type][1] }} aria-hidden="true">
                         {SECTION_ICON[t.type][0]}
                       </span>
                       <span className="min-w-0">
                         <b className="block text-[14px]">{t.name}</b>
                         <span className="block text-[12.5px] leading-snug text-[#5A6270]">{t.hint}</span>
+                        {unavailable[t.type] && <span className="mt-1 block text-[12px] font-semibold leading-snug text-[#8A5A00]">{unavailable[t.type]}</span>}
                       </span>
                     </button>
                   ))}

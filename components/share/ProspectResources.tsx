@@ -31,6 +31,7 @@ import { useProspectCalcNotes } from '@/components/roiCalc/CalcNotes';
 import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
 import { calcPage, times } from '@/lib/roiCalc/page';
+import { glowMeasuring } from '@/components/resources/site/RoiSection';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import { withCalcChoice } from '@/lib/proposal/roiProducts';
 import type { StoredOutputs } from '@/lib/quote/outputs';
@@ -482,6 +483,16 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     const n = pg.changed + pg.prodChanges.length;
     return n ? [`${n} changed`, `${x} yours`] : [`${x} Teton’s case`];
   }, [hasCalc, cDraft, cOut, cn.ready, cn.overrides]);
+  // The ROI snapshot sections: Teton's case and this person's numbers; the button opens the calculator (its own tab
+  // when the link has one), where Measuring success glows for a moment.
+  const roiBase = useMemo(() => (hasCalc && cDraft && cOut ? calcPage(cDraft, cOut, {}) : null), [hasCalc, cDraft, cOut]);
+  const roiMine = useMemo(() => (hasCalc && cDraft && cOut && cn.ready && cn.canEdit ? calcPage(cDraft, cOut, cn.overrides) : null), [hasCalc, cDraft, cOut, cn.ready, cn.canEdit, cn.overrides]);
+  live.roi = {
+    base: roiBase,
+    mine: roiMine,
+    open: calcCard && hasCalc ? () => (openFromSite(calcCard.id), glowMeasuring()) : undefined,
+    note: calcData ? null : 'The calculator isn’t available right now.',
+  };
   const look = (x: Resource) => cardLook(x);
   const chipsOf = (x: Resource) => {
     const info = x.kind === 'floorplan' ? rt.plans.find((p) => p.planId === x.planId) : null;
