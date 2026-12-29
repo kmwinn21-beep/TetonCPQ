@@ -2129,3 +2129,8 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 /* A calculator note playing: what it's on (a section, a line) is outlined. */
 .calc-note-on { box-shadow: 0 0 0 3px #3F8CEA, 0 14px 30px -18px rgba(31,95,181,.45); border-radius: 12px; background-color: #F4F8FE; }
 @media print { .calc-note-on { box-shadow: none; background: none; } }
+
+/* The calculator walkthrough's button, when the room editor sends the rep to it. */
+@keyframes calcAddGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(47, 123, 234, 0); } 30%, 70% { box-shadow: 0 0 0 6px rgba(47, 123, 234, .32); } }
+.calc-add-glow { animation: calcAddGlow 1.5s ease-in-out 2; }
+@media (prefers-reduced-motion: reduce) { .calc-add-glow { animation: none; box-shadow: 0 0 0 4px rgba(47, 123, 234, .32); } }

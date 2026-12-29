@@ -80,6 +80,7 @@ export function SiteEditor({
   upload,
   openLibrary,
   openCard,
+  calcVideo = null,
   ctx,
   setError,
   reload,
@@ -111,6 +112,8 @@ export function SiteEditor({
   openLibrary: (done: (ids: number[]) => void) => void;
   /** A card's own settings and page (the Cards view). */
   openCard: (id: number) => void;
+  /** The calculator has no walkthrough yet: its tile offers one (to its Page tab). */
+  calcVideo?: (() => void) | null;
   ctx: ViewCtx;
   setError: (m: string | null) => void;
   /** Reloads the room (after sections that brought cards with them). */
@@ -156,6 +159,7 @@ export function SiteEditor({
   const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
 
   const edit: SiteEdit = {
+    calcVideo,
     noteTool: (sec) => <NoteTool s={sec} has={!!noteOf(sec.id)} onPick={(mode) => setRecording({ sectionId: sec.id, mode })} />,
     noteBar: (sec, play) => {
       const v = noteOf(sec.id);

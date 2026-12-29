@@ -22,11 +22,11 @@ export function Grow({ value, onChange, label, className = '', placeholder }: { 
   return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
 }
 
-export function CardTile({ r, onOpen, wide = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean }) {
+export function CardTile({ r, onOpen, wide = false, foot = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean }) {
   const look = cardLook(r);
   const sub = [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
   return (
-    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''}`}>
+    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''}`}>
       <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
         {look.node}
       </span>
@@ -178,6 +178,19 @@ export function SectionComments({ id, title }: { id: number; title: string }) {
     <button type="button" onClick={() => open({ target: { page, block: null, label: title }, scope: true })} aria-haspopup="dialog" aria-label={`Comments on ${title}${n ? ` (${n} open)` : ''}`} title="Comment on this section" className="relative w-9 h-9 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink transition-colors">
       <BubbleIcon className="w-[17px] h-[17px]" />
       {n > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E5533D] text-white text-[10px] font-bold grid place-items-center">{n}</span>}
+    </button>
+  );
+}
+
+/** The calculator's tile on the room page (editing) while it has no walkthrough: straight to recording one. */
+export function CalcTileVideo({ onGo }: { onGo: () => void }) {
+  return (
+    <button type="button" onClick={onGo} className="absolute bottom-3 left-[74px] inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-dashed border-[#2F7BEA] bg-[#EEF5FE] px-3 text-[12.5px] font-bold text-[#1F5FB5] transition-colors hover:bg-[#E2EEFD]">
+      <svg viewBox="0 0 20 20" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2.5" y="5" width="10.5" height="10" rx="2" />
+        <path d="M13 8.5l4.5-2.5v8L13 11.5z" />
+      </svg>
+      Add a walkthrough
     </button>
   );
 }

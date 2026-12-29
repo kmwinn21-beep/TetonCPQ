@@ -17,10 +17,12 @@ import { PersonPhoto } from '../Person';
 import { ResourceView, type ViewCtx } from '../Viewers';
 import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
-import { BookmarkIcon, CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
+import { BookmarkIcon, CalcTileVideo, CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
 import { Carousel, Layout } from './SiteMedia';
 
 export interface SiteEdit {
+  /** The calculator has no walkthrough yet: its tile offers one. */
+  calcVideo?: (() => void) | null;
   setSite: (p: Partial<SiteHeader>) => void;
   setPages: (p: RoomPage[]) => void;
   /** Opens the add-a-section drawer for this spot (after: a section's id, 0 for the top). */
@@ -557,7 +559,8 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((r) => (
               <div key={r.id} className="relative">
-                <CardTile r={r} onOpen={onOpen} />
+                <CardTile r={r} onOpen={onOpen} foot={!!edit?.calcVideo && r.kind === 'calculator'} />
+                {edit?.calcVideo && r.kind === 'calculator' && <CalcTileVideo onGo={edit.calcVideo} />}
                 {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-2 right-2 w-9 h-9 grid place-items-center rounded-lg bg-white/90 text-[#A9ADB4] hover:text-[#1F5FB5] shadow-sm" />}
                 {edit && <StarBtn on={edit.starOf('c', r.id) != null} n={edit.starOf('c', r.id)} onClick={() => edit.star('c', r.id)} what={r.title} className="absolute top-2 right-11 h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-lg bg-white/90 text-[#8A919C] hover:text-[#8B5CF6] shadow-sm" />}
                 {edit && (

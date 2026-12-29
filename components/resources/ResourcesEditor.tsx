@@ -33,7 +33,7 @@ import { CommentsProvider } from '@/components/proposal/Comments';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
-import { CalcNotesBox } from '@/components/roiCalc/CalcNotes';
+import { CalcNotesBox, CalcVideoChip, useCalcVideos } from '@/components/roiCalc/CalcNotes';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
@@ -220,6 +220,10 @@ export function ResourcesEditor({
   const fileRef = useRef<HTMLInputElement | null>(null);
   // Website rooms: the room page (edited in place) or the Cards (each card's settings and page, as in a classic room).
   const [view, setView] = useState<'site' | 'cards'>(focusId ? 'cards' : 'site');
+  // The calculator's notes, from the room editor: how many (re-read when they come back to the room page), and a bump
+  // that takes them to its Page tab with the walkthrough's button lit up.
+  const calcVideos = useCalcVideos(quoteId, !!calcCard && !!d?.canEdit, `${view}|${calcCard?.id ?? ''}`);
+  const [calcGo, setCalcGo] = useState(0);
   // A website section waiting on cards added from the library.
   const libDone = useRef<((ids: number[]) => void) | null>(null);
   const [styleAsk, setStyleAsk] = useState<RoomStyle | null>(null);
@@ -371,6 +375,16 @@ export function ResourcesEditor({
   if (typeof document === 'undefined') return null;
   const r = d && sel !== 'team' ? d.resources.find((x) => x.id === sel) ?? null : null;
   const site = d?.settings.style === 'website';
+  /** To the calculator's Page tab, with the walkthrough's button lit up (from the room editor). */
+  const goCalcVideo = () => {
+    if (!calcCard) return;
+    setSel(calcCard.id);
+    setMode('page');
+    setCalcPerson(null);
+    setView('cards');
+    setSheet(true);
+    setCalcGo((n) => n + 1);
+  };
   const repCtx = (dd: Data): ViewCtx => ({
     mode: 'rep',
     fileUrl: (x, o) => `${base}/files/${o?.f ?? x.file?.id}${o?.dl ? '?dl=1' : ''}`,
@@ -524,7 +538,7 @@ export function ResourcesEditor({
         <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} currentStyle={starting ? d.settings.style : null} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
       ) : site && view === 'site' ? (
         <>
-          <ViewSwitch view={view} setView={setView} />
+          <ViewSwitch view={view} setView={setView} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />
           <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <SiteEditor
               quoteId={quoteId}
@@ -540,6 +554,7 @@ export function ResourcesEditor({
               upload={upload}
               openLibrary={(done) => ((libDone.current = done), setPicker({ sectionId: null }))}
               openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
+              calcVideo={calcVideos && !calcVideos.whole ? goCalcVideo : null}
               ctx={repCtx(d)}
               setError={setError}
               reload={reload}
@@ -560,7 +575,7 @@ export function ResourcesEditor({
         </>
       ) : (
         <>
-        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} />}
+        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <CardList
             top={
@@ -605,7 +620,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} go={calcGo} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -668,7 +683,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} go={calcGo} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -798,7 +813,7 @@ export function ResourcesEditor({
 }
 
 /** Website rooms: the room page itself, or each card's settings and page. */
-function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number }) {
+function ViewSwitch({ view, setView, loose = 0, extra = null }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number; /** On the right (the calculator's videos). */ extra?: React.ReactNode }) {
   return (
     <div className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E8E4DC] bg-white px-4 md:px-5 py-2">
       <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Room page or cards">
@@ -810,6 +825,7 @@ function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setV
       </SegGroup>
       <span className="text-[12px] text-teton-ui-gray">{view === 'site' ? 'The room as your prospect sees it. Click any text to change it.' : 'Each card’s settings and its own page. Sections on the room page show them.'}</span>
       {view === 'cards' && loose > 0 && <span className="rounded-full bg-[#FFF4D6] px-2.5 py-1 text-[11.5px] font-semibold text-[#7A4B00]">{loose} {loose === 1 ? 'card isn’t' : 'cards aren’t'} on the room page yet</span>}
+      {extra}
     </div>
   );
 }

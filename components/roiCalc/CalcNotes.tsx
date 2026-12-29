@@ -99,10 +99,14 @@ export function repSlots(r: RepNotes, editable: boolean): CalcNoteSlots {
   const whole = at('*');
   return {
     top: whole ? (
-      <RepHas r={r} v={whole} label="the whole calculator" />
+      <span data-calc-whole className="inline-flex rounded-full">
+        <RepHas r={r} v={whole} label="the whole calculator" />
+      </span>
     ) : editable ? (
       <>
-        {add('*', 'the whole calculator', <>🎥 Walk them through the whole calculator</>, `${addCls} min-h-[36px]`, 'left-0')}
+        <span data-calc-whole className="inline-flex rounded-full">
+          {add('*', 'the whole calculator', <>🎥 Walk them through the whole calculator</>, `${addCls} min-h-[36px]`, 'left-0')}
+        </span>
         <span className="text-[12px] text-[#6B7380]">or add a note on a section or a line</span>
       </>
     ) : null,
@@ -266,4 +270,59 @@ export function useProspectCalcNotes(token: string, active = true, enabled = tru
   }, [notes, playing]);
   const ui = active ? <NoteDock v={playing} src={(v) => `/api/share/${token}/videos/${v.id}?v=${encodeURIComponent(v.updatedAt)}`} track={track} where={whereOf} onClose={() => setPlaying(null)} left /> : null;
   return { slots, ui };
+}
+
+// ---------------------------------------------------------------- the room editor's way in
+
+/** How many notes the calculator has, and whether one is on the whole calculator (refreshed when `stamp` changes). */
+export function useCalcVideos(quoteId: number, on: boolean, stamp: unknown): { count: number; whole: boolean } | null {
+  const [got, setGot] = useState<{ count: number; whole: boolean } | null>(null);
+  useEffect(() => {
+    if (!on) return setGot(null);
+    let live = true;
+    void fetch(`/api/quotes/${quoteId}/resources/videos`, { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((j: { videos?: RoomVideo[] }) => {
+        const calc = (j.videos ?? []).filter((v) => isCalcTarget(v.target));
+        if (live) setGot({ count: calc.length, whole: calc.some((v) => v.target === CALC_WHOLE) });
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [quoteId, on, stamp]);
+  return got;
+}
+
+const Cam = () => (
+  <svg viewBox="0 0 20 20" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+    <rect x="2.5" y="5" width="10.5" height="10" rx="2" />
+    <path d="M13 8.5l4.5-2.5v8L13 11.5z" />
+  </svg>
+);
+
+/** The editor strip's way to the calculator's notes: a prompt until there's a walkthrough, then a quiet count. */
+export function CalcVideoChip({ videos, onGo }: { videos: { count: number; whole: boolean } | null; onGo: () => void }) {
+  if (!videos) return null;
+  const quiet = videos.whole;
+  return (
+    <button
+      type="button"
+      onClick={onGo}
+      className={`ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition-colors duration-200 motion-reduce:transition-none ${quiet ? 'border border-[#D5D9DE] bg-white text-[#2E3440] hover:border-[#8A919C]' : 'border border-dashed border-[#2F7BEA] bg-[#EEF5FE] text-[#1F5FB5] hover:bg-[#E2EEFD]'}`}
+    >
+      <Cam />
+      {quiet ? (
+        <>
+          <span className="max-sm:hidden">Videos on your ROI calculator</span>
+          <span className="sm:hidden">Calculator videos</span> · {videos.count}
+        </>
+      ) : (
+        <>
+          <span className="max-sm:hidden">Add a video to your ROI calculator</span>
+          <span className="sm:hidden">Add a calculator video</span>
+        </>
+      )}
+    </button>
+  );
 }

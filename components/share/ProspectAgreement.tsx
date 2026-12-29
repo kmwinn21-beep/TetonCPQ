@@ -75,7 +75,7 @@ export function AgreementFab({ a }: { a: AgreementState }) {
   if (!a.info) return null;
   const dot = !a.info.latest;
   return (
-    <div className="no-print hidden sm:block fixed right-6 bottom-6 z-40 group" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div data-corner-fab className="no-print hidden sm:block fixed right-6 bottom-6 z-40 group" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <button
         type="button"
         onClick={() => a.setOpen(true)}
@@ -108,7 +108,7 @@ export function AgreementPhoneFab({ a }: { a: AgreementState }) {
   if (!a.info) return null;
   const dot = !a.info.latest;
   return (
-    <div className="no-print sm:hidden fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-40" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div data-corner-fab className="no-print sm:hidden fixed right-4 bottom-[calc(16px+env(safe-area-inset-bottom))] z-40" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`relative ml-auto transition-[width] duration-300 ease-[cubic-bezier(.2,.8,.2,1)] motion-reduce:transition-none ${wide ? 'w-[calc(100vw-32px)] max-w-[330px]' : 'w-14'}`}>
         <button
           type="button"

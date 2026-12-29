@@ -20,9 +20,23 @@ export interface SiteMedia {
   track?: (v: RoomVideo, e: { start?: boolean; watched?: number; click?: string; label?: string; rate?: number }) => void;
   /** The editor: the bubble's ✎ opens the room video's settings. */
   editRoom?: () => void;
-  /** Hides the room video for this visit once closed (per link). */
+  /** Remembers, per link, that the room video was tucked away and how far they got. */
   dismissKey?: string;
 }
+
+/** A round button already showing in the bottom-right corner (asking for the agreement or a proposal; phones and
+ * desktops each have their own), so the room video sits just above it. */
+function useCornerTaken(): boolean {
+  const [taken, setTaken] = useState(false);
+  useEffect(() => {
+    const check = () => setTaken([...document.querySelectorAll('[data-corner-fab]')].some((e) => e.getBoundingClientRect().width > 0));
+    check();
+    const t = setInterval(check, 1500);
+    return () => clearInterval(t);
+  }, []);
+  return taken;
+}
+const LIFT = 'bottom-[calc(84px+env(safe-area-inset-bottom))] sm:bottom-[92px]';
 
 const reduced = () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const first = (name: string) => name.split(/\s+/)[0] ?? name;
@@ -139,6 +153,7 @@ const SOUND = 'M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13
 const MUTE = 'M11 5L6 9H3v6h3l5 4V5zM22 9l-6 6M16 9l6 6';
 const PEN = 'M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4';
 const GROW = 'M4 14v6h6M20 10V4h-6M4 20l7-7M20 4l-7 7';
+const DOWN = 'M6 9l6 6 6-6';
 
 export interface DockCtx {
   contact: RoomPerson | null;
@@ -149,9 +164,32 @@ export interface DockCtx {
   goSection: (id: number) => void;
 }
 
-/** The room video: small in the corner, or opened. */
-function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; media: SiteMedia; ctx: DockCtx; open: boolean; setOpen: (o: boolean) => void; close: () => void }) {
+/** How far the prospect got with the room video, kept in their browser. */
+interface Seen {
+  /** Where they stopped. */
+  at: number;
+  /** The furthest they got. */
+  best: number;
+  /** Played to the end. */
+  done: boolean;
+}
+
+/** The room video: small in the corner, or opened. Opened, it plays from where they stopped. */
+function RoomVideoBox({ v, media, ctx, open, setOpen, close, seen, onSeen }: { v: RoomVideo; media: SiteMedia; ctx: DockCtx; open: boolean; setOpen: (o: boolean) => void; close: () => void; seen: Seen; onSeen: (s: Seen) => void }) {
   const p = usePlayer(v, media.track, open);
+  const lift = useCornerTaken();
+  const [tucking, setTucking] = useState(false);
+  const tuck = () => {
+    if (reduced()) return close();
+    setTucking(true);
+    setTimeout(close, 220);
+  };
+  // Remembers where they are while it plays with sound.
+  useEffect(() => {
+    if (!open || p.t <= 0) return;
+    const done = seen.done || p.t >= p.dur - 0.5;
+    if (Math.abs(p.t - seen.at) >= 1 || done !== seen.done) onSeen({ at: p.t, best: Math.max(seen.best, p.t), done });
+  }, [p.t, open]); // eslint-disable-line react-hooks/exhaustive-deps
   const [muted, setMuted] = useState(false);
   const comments = useComments();
   const name = ctx.contact?.name ?? 'Your Teton team';
@@ -164,7 +202,7 @@ function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; m
       setMuted(false);
       el.loop = false;
       el.pause();
-      el.currentTime = 0;
+      el.currentTime = seen.at > 0 && seen.at < (p.dur || v.seconds) - 1 ? seen.at : 0;
       void el.play().catch(() => undefined);
     } else {
       el.muted = true;
@@ -190,7 +228,7 @@ function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; m
   const vid = <video {...p.bind} src={media.src(v)} muted className="absolute inset-0 h-full w-full object-cover" aria-label={v.title || `A video from ${name}`} />;
   if (!open)
     return (
-      <div className="fixed bottom-4 right-4 z-[70] w-[104px] sm:bottom-6 sm:right-6 sm:w-[168px] [animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]">
+      <div className={`fixed bottom-4 right-4 z-[70] w-[104px] origin-bottom-right transition-[transform,opacity] duration-200 ease-in sm:bottom-6 sm:right-6 sm:w-[168px] [animation:fadeScale_.2s_ease-out] motion-reduce:transition-none motion-reduce:[animation:none] ${lift ? LIFT : ''} ${tucking ? 'scale-[.4] opacity-0' : ''}`}>
         <span className="absolute -top-2.5 left-2.5 z-10 inline-flex max-w-[calc(100%-36px)] items-center gap-1.5 truncate rounded-full bg-[#151517] px-2.5 py-1 text-[11.5px] font-bold text-white shadow max-sm:hidden">
           <i className="h-1.5 w-1.5 flex-none rounded-full bg-[#3FA672]" />
           {first(name)}
@@ -205,8 +243,10 @@ function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; m
             <span className="block truncate font-normal text-[#B4B8BD]">{name}</span>
           </span>
         </div>
-        <button type="button" onClick={close} aria-label="Close the video" className="absolute -right-1.5 -top-1.5 z-10 grid h-7 w-7 place-items-center rounded-full bg-[#151517] text-white shadow ring-2 ring-white">
-          <Icon d={X} className="h-3.5 w-3.5" />
+        <button type="button" onClick={tuck} aria-label="Tuck the video away" className="group/tuck absolute -right-1.5 -top-1.5 z-10 grid h-7 w-7 place-items-center rounded-full bg-[#151517] text-white shadow ring-2 ring-white transition-colors hover:bg-[#2F7BEA] focus-visible:bg-[#2F7BEA]">
+          <Icon d={X} className="h-3.5 w-3.5 group-hover/tuck:hidden group-focus-visible/tuck:hidden" />
+          <Icon d={DOWN} className="hidden h-3.5 w-3.5 group-hover/tuck:block group-focus-visible/tuck:block" />
+          <span className="pointer-events-none absolute bottom-full right-0 mb-2 hidden whitespace-nowrap rounded-[8px] bg-[#151517] px-2.5 py-1.5 text-[11.5px] font-semibold shadow-lg sm:group-hover/tuck:block sm:group-focus-visible/tuck:block">Tuck it away</span>
         </button>
         {media.editRoom && (
           <button type="button" onClick={media.editRoom} aria-label="Edit the room video" className="absolute -left-1.5 -top-1.5 z-10 grid h-7 w-7 place-items-center rounded-full bg-white text-teton-ink shadow ring-1 ring-black/10">
@@ -444,15 +484,77 @@ export function NoteButton({ v, contact, playing, onPlay }: { v: RoomVideo; cont
   );
 }
 
-/** The corner: the room video (unless closed this visit, or another page), or the note that's playing. */
+/** The room video tucked away: the rep's face, how far they got, and one click to bring it back. */
+function TuckedVideo({ v, ctx, seen, fresh, onOpen }: { v: RoomVideo; ctx: DockCtx; seen: Seen; fresh: boolean; onOpen: () => void }) {
+  const name = ctx.contact?.name ?? 'Your Teton team';
+  const who = ctx.contact ? first(name) : 'your team';
+  const dur = v.seconds || 0;
+  const watched = seen.done && !fresh;
+  const part = fresh ? 0 : dur ? Math.min(1, seen.best / dur) : 0;
+  const left = Math.max(0, Math.round(dur - seen.at));
+  const tip = fresh ? `New from ${who}` : watched ? `Watch ${who}’s hello again` : seen.at > 0 ? `Finish ${who}’s hello · ${clock(left)} left` : `Watch ${who}’s hello · ${clock(dur)}`;
+  const C = 2 * Math.PI * 20.5;
+  const lift = useCornerTaken();
+  return (
+    <div className={`group/tucked fixed bottom-4 right-4 z-[70] flex items-center gap-2 sm:bottom-6 sm:right-6 ${lift ? LIFT : ''} [animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]`}>
+      <span aria-hidden="true" className="pointer-events-none hidden whitespace-nowrap rounded-[8px] bg-[#151517] px-2.5 py-1.5 text-[11.5px] font-semibold text-white shadow-lg sm:group-hover/tucked:block sm:group-focus-within/tucked:block">
+        {tip}
+      </span>
+      <button type="button" onClick={onOpen} aria-label={tip} className="inline-flex h-[52px] items-center gap-2.5 rounded-full bg-[#151517] pl-1.5 pr-1.5 text-left text-white shadow-[0_14px_30px_-10px_rgba(21,21,23,.6)] ring-white transition-shadow duration-200 hover:ring-4 hover:ring-[#2F7BEA]/30 sm:pr-4">
+        <span className="relative flex-none">
+          {ctx.contact ? <PersonPhoto name={name} photoUrl={ctx.contact.photoUrl} size={40} /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-[#2E3440] text-[15px]">▶</span>}
+          {!watched && !fresh && (
+            <svg viewBox="0 0 44 44" className="absolute -inset-[2px] h-[44px] w-[44px] -rotate-90" aria-hidden="true">
+              <circle cx="22" cy="22" r="20.5" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="2.5" />
+              {part > 0 && <circle cx="22" cy="22" r="20.5" fill="none" stroke="#3FA672" strokeWidth="2.5" strokeDasharray={C} strokeDashoffset={C * (1 - part)} strokeLinecap="round" />}
+            </svg>
+          )}
+          <span className={`absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full ring-2 ring-[#151517] ${watched ? 'bg-[#3FA672] text-white' : 'bg-white text-[#151517]'}`} aria-hidden="true">
+            {watched ? <Icon d="M5 12.5l4.5 4.5L19 7" className="h-2.5 w-2.5" /> : <svg viewBox="0 0 16 16" className="h-2 w-2" fill="currentColor"><path d="M4 2.5v11l9-5.5z" /></svg>}
+          </span>
+          {fresh && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-[#E8664A] ring-2 ring-[#151517]" aria-hidden="true" />}
+        </span>
+        <span className="leading-tight max-sm:hidden">
+          <span className="block max-w-[150px] truncate text-[12.5px] font-bold">{fresh ? `New from ${who}` : watched ? 'Watch again' : ctx.contact ? `${who}’s hello` : 'A quick hello'}</span>
+          <span className="block text-[11px] tabular-nums text-white/60">{fresh || seen.at <= 0 ? clock(dur) : watched ? `Watched · ${clock(dur)}` : `${clock(seen.at)} of ${clock(dur)}`}</span>
+        </span>
+      </button>
+    </div>
+  );
+}
+
+const NO_SEEN: Seen = { at: 0, best: 0, done: false };
+
+/** The corner: the room video (small, opened or tucked away; nothing on another page), or the note that's playing. */
 export function VideoDock({ media, ctx, page, note, setNote }: { media: SiteMedia; ctx: DockCtx; page: string; note: RoomVideo | null; setNote: (v: RoomVideo | null) => void }) {
   const room = media.videos.find((v) => isRoomVideo(v) && v.kind === 'video') ?? null;
   const [open, setOpen] = useState(false);
-  const [gone, setGone] = useState(false);
+  // Tucked away: the id of the room video they tucked away (a newer video gets a dot until they play it).
+  const [tucked, setTucked] = useState<number | null>(null);
+  const [seen, setSeenState] = useState<Seen>(NO_SEEN);
+  const tuckKey = media.dismissKey ? `teton-video-tuck-${media.dismissKey}` : null;
+  const seenKey = media.dismissKey && room ? `teton-video-seen-${media.dismissKey}-${room.id}` : null;
+  const setSeen = (s: Seen) => {
+    setSeenState(s);
+    if (seenKey) localStorage.setItem(seenKey, JSON.stringify(s));
+  };
+  const setTuck = (id: number | null) => {
+    setTucked(id);
+    if (!tuckKey) return;
+    if (id == null) localStorage.removeItem(tuckKey);
+    else localStorage.setItem(tuckKey, String(id));
+  };
   useEffect(() => {
     if (!room) return;
-    const key = media.dismissKey ? `teton-video-${media.dismissKey}-${room.id}` : null;
-    setGone(!!key && sessionStorage.getItem(key) === '1');
+    const t = tuckKey ? Number(localStorage.getItem(tuckKey)) || null : null;
+    setTucked(t);
+    try {
+      const raw = seenKey ? localStorage.getItem(seenKey) : null;
+      setSeenState(raw ? { ...NO_SEEN, ...(JSON.parse(raw) as Partial<Seen>) } : NO_SEEN);
+    } catch {
+      setSeenState(NO_SEEN);
+    }
+    if (t != null) return;
     if (room.settings.opens === 'open' && !media.editRoom) {
       const seenKey = media.dismissKey ? `teton-video-open-${media.dismissKey}-${room.id}` : null;
       if (!seenKey || !localStorage.getItem(seenKey)) {
@@ -463,7 +565,21 @@ export function VideoDock({ media, ctx, page, note, setNote }: { media: SiteMedi
   }, [room?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const n = useLeaving(note);
   if (n.shown) return <NoteBox key={n.shown.id} v={n.shown} media={media} ctx={ctx} leaving={n.leaving} onClose={() => setNote(null)} />;
-  if (!room || gone || (room.settings.pageId && room.settings.pageId !== page)) return null;
+  if (!room || (room.settings.pageId && room.settings.pageId !== page)) return null;
+  if (tucked != null)
+    return (
+      <TuckedVideo
+        v={room}
+        ctx={ctx}
+        seen={seen}
+        fresh={tucked !== room.id}
+        onOpen={() => {
+          // Back in the corner, opened, from where they stopped; a new video counts as tucked once they've seen it.
+          setTuck(null);
+          setOpen(true);
+        }}
+      />
+    );
   return (
     <RoomVideoBox
       key={room.id + room.updatedAt}
@@ -472,10 +588,9 @@ export function VideoDock({ media, ctx, page, note, setNote }: { media: SiteMedi
       ctx={ctx}
       open={open}
       setOpen={setOpen}
-      close={() => {
-        setGone(true);
-        if (media.dismissKey) sessionStorage.setItem(`teton-video-${media.dismissKey}-${room.id}`, '1');
-      }}
+      seen={seen}
+      onSeen={setSeen}
+      close={() => setTuck(room.id)}
     />
   );
 }
