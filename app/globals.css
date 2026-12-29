@@ -2134,3 +2134,16 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
 @keyframes calcAddGlow { 0%, 100% { box-shadow: 0 0 0 0 rgba(47, 123, 234, 0); } 30%, 70% { box-shadow: 0 0 0 6px rgba(47, 123, 234, .32); } }
 .calc-add-glow { animation: calcAddGlow 1.5s ease-in-out 2; }
 @media (prefers-reduced-motion: reduce) { .calc-add-glow { animation: none; box-shadow: 0 0 0 4px rgba(47, 123, 234, .32); } }
+
+/* A section's note button and its markers: a few soft green rings for the first 8 s on a room page. */
+@keyframes notePulse {
+  0% { box-shadow: 0 0 0 3px rgba(102, 201, 149, .18), 0 0 0 0 rgba(102, 201, 149, .6); }
+  70%, 100% { box-shadow: 0 0 0 3px rgba(102, 201, 149, .18), 0 0 0 10px rgba(102, 201, 149, 0); }
+}
+@keyframes notePulseMark {
+  0% { box-shadow: 0 0 0 0 rgba(102, 201, 149, .6); }
+  70%, 100% { box-shadow: 0 0 0 6px rgba(102, 201, 149, 0); }
+}
+.note-pulse { animation: notePulse 1.6s ease-out 5; }
+.note-pulse-mark { animation: notePulseMark 1.6s ease-out 5; }
+@media (prefers-reduced-motion: reduce) { .note-pulse, .note-pulse-mark { animation: none; } }

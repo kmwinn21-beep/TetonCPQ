@@ -469,11 +469,12 @@ function NoteBox({ v, media, ctx, leaving, onClose }: { v: RoomVideo; media: Sit
   );
 }
 
-/** Beside a section's Save: its note, with the rep's photo, ▶ and its length. */
-export function NoteButton({ v, contact, playing, onPlay }: { v: RoomVideo; contact: RoomPerson | null; playing: boolean; onPlay: () => void }) {
+/** Beside a section's Save: its note, with the rep's photo, ▶ and its length. A Teton-green border makes it stand
+ *  out, and it pulses for the first 8 seconds on a page (`pulse`). */
+export function NoteButton({ v, contact, playing, onPlay, pulse = false }: { v: RoomVideo; contact: RoomPerson | null; playing: boolean; onPlay: () => void; pulse?: boolean }) {
   const audio = v.kind === 'audio';
   return (
-    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'bg-[#151517] text-white' : 'border border-[#D5D9DE] bg-white text-[#2E3440] hover:border-[#8A919C]'}`}>
+    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
       <span className="relative flex-none">
         {contact ? <PersonPhoto name={contact.name} photoUrl={contact.photoUrl} size={28} /> : <span className="grid h-7 w-7 place-items-center rounded-full bg-[#EEF0F2] text-[12px]">{audio ? '🎙' : '🎥'}</span>}
         <span className={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full text-[7px] text-white ${playing ? 'bg-[#3FA672]' : 'bg-[#151517]'}`}>{playing ? '❚❚' : '▶'}</span>
@@ -481,6 +482,23 @@ export function NoteButton({ v, contact, playing, onPlay }: { v: RoomVideo; cont
       <span className="max-sm:sr-only">{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
       <span className="tabular-nums max-sm:hidden">{clock(v.seconds)}</span>
     </button>
+  );
+}
+
+/** On a page tab or in "On this page": there's a note here (▶ a video, a mic for audio). Green until it's played,
+ *  then grey; green ones pulse with the note buttons. */
+export function NoteMark({ audio, played, pulse, dark = false, who }: { audio: boolean; played: boolean; pulse: boolean; dark?: boolean; who: string }) {
+  const c = played ? (dark ? '#C9CDD3' : '#8A919C') : '#fff';
+  const tip = `${audio ? 'Audio' : 'Video'} note from ${who}${played ? ' · played' : ''}`;
+  return (
+    <span title={tip} className={`grid h-[15px] w-[15px] flex-none place-items-center rounded-full transition-colors duration-300 motion-reduce:transition-none ${played ? (dark ? 'bg-[#4A4F57]' : 'bg-[#E6E8EB]') : `bg-[#66C995] ${pulse ? 'note-pulse-mark' : ''}`}`}>
+      <span className="sr-only">{tip}</span>
+      {audio ? (
+        <svg viewBox="0 0 10 10" className="h-[8px] w-[8px]" aria-hidden="true"><rect x="3.5" y="1" width="3" height="5" rx="1.5" fill={c} /><path d="M2.3 4.8a2.7 2.7 0 0 0 5.4 0M5 7.6V9" stroke={c} strokeWidth="1" fill="none" /></svg>
+      ) : (
+        <svg viewBox="0 0 10 10" className="ml-px h-[7px] w-[7px]" aria-hidden="true"><path d="M2.5 1.5v7l6-3.5z" fill={c} /></svg>
+      )}
+    </span>
   );
 }
 
