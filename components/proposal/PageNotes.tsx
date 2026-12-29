@@ -15,6 +15,7 @@ import { SideDrawer } from '@/components/resources/site/SiteEditor';
 import { PersonPhoto } from '@/components/resources/Person';
 import { useComments } from '@/components/proposal/Comments';
 import { goToPage } from '@/components/share/ProspectContents';
+import { Collapse } from '@/components/form/fields';
 
 export const WHOLE = 'page:*';
 type Mode = 'video' | 'audio' | 'upload';
@@ -222,5 +223,79 @@ export function PageNoteTool({ id, title, dark = true }: { id: string; title: st
         </div>
       )}
     />
+  );
+}
+
+/** The page panel's "Video or audio note": its choices open in the panel itself (a popover would be cut off there). */
+export function PageNoteInline({ id }: { id: string }) {
+  const pn = usePageNotes();
+  const [open, setOpen] = useState(false);
+  if (!pn?.rep) return null;
+  const rep = pn.rep;
+  const has = !!noteOnPage(pn, id);
+  const whole = pn.notes.find((v) => v.target === WHOLE) ?? null;
+  const pick = (target: string, m: Mode) => (setOpen(false), rep.record(target, m));
+  const chip = 'inline-flex min-h-[32px] items-center rounded-full border border-[#D5D9DE] bg-white px-2.5 text-[12px] font-semibold hover:border-[#8A919C]';
+  return (
+    <div className="text-[13px]">
+      <div className="flex min-h-[34px] items-center justify-between gap-3">
+        <span className="min-w-0">
+          Video or audio note
+          <small className="block text-[11px] text-teton-ui-gray">{has ? 'This page has a note (see the bar above the page)' : 'The prospect plays it from this page or Contents'}</small>
+        </span>
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className={`inline-flex h-8 flex-shrink-0 items-center gap-1 rounded-lg border px-2.5 text-[12px] font-semibold transition-colors duration-200 ${open ? 'border-teton-ink bg-teton-ink text-white' : 'border-[#D5D9DE] bg-white hover:border-[#8A919C]'}`}>
+          🎥 {has ? 'Replace' : 'Add'}
+        </button>
+      </div>
+      <Collapse open={open}>
+        <div className="mt-1.5 rounded-[12px] border border-[#EFEBE4] bg-[#FDFCFA] p-2.5">
+          <div className="grid grid-cols-3 gap-1.5 text-center text-[12px] font-semibold">
+            {(
+              [
+                ['video', '🎥', 'Record video'],
+                ['audio', '🎙', 'Record audio'],
+                ['upload', '⬆', 'Upload'],
+              ] as const
+            ).map(([m, i, t]) => (
+              <button key={m} type="button" onClick={() => pick(pageTarget(id), m)} className="rounded-[10px] border border-[#EFEBE4] bg-white px-1 py-2.5 transition-colors hover:border-[#C9CDD3]">
+                <span className="block text-[16px]" aria-hidden="true">
+                  {i}
+                </span>
+                {t}
+              </button>
+            ))}
+          </div>
+          <p className="mt-2 rounded-[8px] bg-[#F4F8FE] px-2 py-1.5 text-[11.5px] leading-snug text-[#2F4A6E]">Tip: share your screen while you record, and they see you walk through it. It stays on this page in later versions.</p>
+          <div className="mt-2 border-t border-[#EFEBE4] pt-2">
+            <b className="block text-[12.5px]">A note on the whole proposal</b>
+            <span className="block text-[11.5px] text-[#8A919C]">Plays small in the corner the first time they open the proposal.</span>
+            <span className="mt-1.5 flex flex-wrap gap-1.5">
+              {whole ? (
+                <>
+                  <button type="button" onClick={() => (setOpen(false), pn.play(whole))} className={chip}>
+                    ▶ Play ({clock(whole.seconds)})
+                  </button>
+                  <button type="button" onClick={() => pick(WHOLE, whole.kind)} className={chip}>
+                    Re-record
+                  </button>
+                  <button type="button" onClick={() => (setOpen(false), rep.remove(WHOLE))} className={`${chip} border-transparent text-[#B4463B] hover:bg-[#FDF0EE]`}>
+                    Remove
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => pick(WHOLE, 'video')} className={chip}>
+                    🎥 Record video
+                  </button>
+                  <button type="button" onClick={() => pick(WHOLE, 'audio')} className={chip}>
+                    🎙 Record audio
+                  </button>
+                </>
+              )}
+            </span>
+          </div>
+        </div>
+      </Collapse>
+    </div>
   );
 }

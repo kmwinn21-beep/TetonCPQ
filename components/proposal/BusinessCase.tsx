@@ -1,5 +1,5 @@
 'use client';
-import { PageNoteSlot, PageNoteTool } from './PageNotes';
+import { PageNoteInline, PageNoteSlot, PageNoteTool } from './PageNotes';
 import { useTypes } from '@/lib/types/client';
 
 /**
@@ -1081,11 +1081,7 @@ function PageSlot({ id, index, order, last, children }: { id: string; index: num
               <button type="button" className={inspBtn} disabled={index === order.length - 1} onClick={() => move(1)} aria-label={`Move ${title} later`}>↓ Later</button>
             </InspRow>
             {editable && (
-              <InspRow label="Video or audio note" sub="The prospect plays it from this page or Contents">
-                <span className="rounded-lg border border-[#D5D9DE] bg-white text-teton-ink">
-                  <PageNoteTool id={id} title={title} dark={false} />
-                </span>
-              </InspRow>
+              <PageNoteInline id={id} />
             )}
             <InspRow label="Add a page after this one">
               <button type="button" className={inspBtn} onClick={addAfter}>+ Add page</button>
