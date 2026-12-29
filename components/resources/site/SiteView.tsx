@@ -224,6 +224,8 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
             <div key={s.id} className="flex flex-col gap-5 sm:gap-6">
               <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${s.hidden ? 'opacity-70' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
+                  {/* Recommendations: the rep's photo, left of the title. */}
+                  {s.type === 'picks' && data.contact && <PersonPhoto name={data.contact.name} photoUrl={data.contact.photoUrl} size={40} className="flex-none" />}
                   {edit ? (
                     <input id={`site-h-${s.id}`} aria-label="Section title" value={s.title} onChange={(e) => edit.patch(s.id, { title: e.target.value })} maxLength={120} className="min-w-0 flex-1 basis-[220px] text-[20px] sm:text-[22px] font-bold tracking-[-.02em] rounded-md px-1 -mx-1 outline-none hover:bg-[#F4F1EB] focus:bg-[#F4F1EB] transition-colors" />
                   ) : (
@@ -239,7 +241,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                   <span className={`flex items-center gap-1 ${edit ? '' : 'ml-auto'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
-                    {!edit && s.type !== 'picks' && <SaveSection id={s.id} title={s.title} />}
+                    {!edit && <SaveSection id={s.id} title={s.title} />}
                     <SectionComments id={s.id} title={s.title} />
                   </span>
                 </div>

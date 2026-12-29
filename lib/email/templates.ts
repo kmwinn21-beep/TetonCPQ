@@ -708,3 +708,40 @@ export function bookmarksEmail(i: BookmarksEmailInput) {
   const text = [lede, '', ...i.items.map((x) => `${x.kind === 's' ? 'Section' : 'Item'}: ${x.title}${x.where ? ` (in ${x.where})` : ''}`), '', `${fill(t.button, v)}: ${i.url}`].join('\n');
   return { subject: fill(t.subject, v), html, text };
 }
+
+export interface UpdatedEmailInput {
+  baseUrl: string;
+  url: string;
+  email: string;
+  first: string | null;
+  repName: string;
+  dealName: string;
+  proposalName: string;
+  /** The headline figures that changed. */
+  figures: { label: string; was: string; now: string }[];
+  t?: EmailText;
+}
+
+/** "Proposal updated": the shared link now shows a newer version (Save version → Email them). */
+export function updatedEmail(i: UpdatedEmailInput) {
+  const d = emailDef('updated')!.defaults;
+  const t = { ...d, ...Object.fromEntries(Object.entries(i.t ?? {}).filter(([, v]) => typeof v === 'string' && v.trim())) } as EmailText;
+  const v = { 'first name': i.first, 'rep name': i.repName, 'rep first name': firstWord(i.repName), deal: i.dealName, proposal: i.proposalName };
+  const lede = fill(t.intro, v);
+  const row = (f: UpdatedEmailInput['figures'][number]) =>
+    `<tr><td style="padding:11px 14px;font:600 13px ${FONT};color:${C.ink}">${esc(f.label)}</td><td style="padding:11px 14px;font:400 13px ${FONT};color:${C.muted};text-align:right;white-space:nowrap"><s>${esc(f.was)}</s></td><td style="padding:11px 14px 11px 0;font:700 14px ${FONT};color:${C.ink};text-align:right;white-space:nowrap">${esc(f.now)}</td></tr>`;
+  const table = i.figures.length ? box(`<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px;border-collapse:separate">${i.figures.map(row).join('')}</table>`, 18) : '';
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: lede,
+    eyebrow: fill(t.eyebrow, v),
+    heading: fill(t.heading, v),
+    lede,
+    body: table,
+    cta: { label: fill(t.button, v) || 'Open the proposal', url: i.url },
+    sentBy: i.repName,
+    footer: fillHtml(t.footer, v),
+  });
+  const text = [lede, '', ...i.figures.map((f) => `${f.label}: ${f.now} (was ${f.was})`), '', `${fill(t.button, v)}: ${i.url}`].join('\n');
+  return { subject: fill(t.subject, v), html, text };
+}

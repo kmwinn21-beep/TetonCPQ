@@ -2,7 +2,7 @@
  * Any email to prospects rendered with sample data (ABC Senior Living; the viewer as the rep), for the Templates →
  * Emails preview and test sends. Uses the wording being edited.
  */
-import { agreementDocsEmail, bookmarksEmail, codeEmail, commentEmail, roomEmail, shareEmail, teamEmail } from './templates';
+import { agreementDocsEmail, bookmarksEmail, updatedEmail, codeEmail, commentEmail, roomEmail, shareEmail, teamEmail } from './templates';
 import { noticeEmail, type NoticeKind } from './agreementNotices';
 import type { EmailText } from './registry';
 
@@ -14,6 +14,8 @@ export function renderSample(key: string, t: EmailText, baseUrl: string, repName
   switch (key) {
     case 'share':
       return shareEmail({ baseUrl, url, email, first, repName, proposalName: `${deal} proposal`, note: null, preparedOn: '2026-12-01', allowComments: true, allowPdf: true, verify: true, expiresOn: '2027-01-31', t });
+    case 'updated':
+      return updatedEmail({ baseUrl, url, email, first, repName, dealName: deal, proposalName: `${deal} proposal`, figures: [{ label: 'Total pilot costs', was: '$25,000', now: '$22,500' }, { label: 'Monthly recurring (post-pilot)', was: '$9,400', now: '$9,900' }], t });
     case 'room':
       return roomEmail({ baseUrl, url, email, first, repName, dealName: deal, note: null, resources: 6, people: 3, allowComments: true, verify: true, expiresOn: '2027-01-31', t });
     case 'replies':

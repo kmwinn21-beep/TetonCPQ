@@ -148,9 +148,10 @@ export function SaveSection({ id, title }: { id: number; title: string }) {
   if (!m) return null;
   const on = m.has('s', id);
   return (
-    <button type="button" aria-pressed={on} onClick={() => m.toggle('s', id, id)} aria-label={on ? `Remove ${title} from your bookmarks` : `Bookmark ${title}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this section: it shows on your Bookmarks tab'} className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-[10px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#EEF4FD] text-[#1F5FB5]' : 'border border-[#E1DDD5] text-[#5A6270] hover:text-teton-ink hover:border-[#C9CDD3]'}`}>
+    <button type="button" aria-pressed={on} onClick={() => m.toggle('s', id, id)} aria-label={on ? `Remove ${title} from your bookmarks` : `Bookmark ${title}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this section: it shows on your Bookmarks tab'} className={`flex-none h-9 min-w-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#EEF4FD] text-[#1F5FB5]' : 'border border-[#E1DDD5] text-[#5A6270] hover:text-teton-ink hover:border-[#C9CDD3]'}`}>
       <BookmarkIcon on={on} className="w-[15px] h-[15px]" />
-      {on ? 'Saved' : 'Save'}
+      {/* Phones: the icon only, so the title keeps the room. */}
+      <span className="max-sm:sr-only">{on ? 'Saved' : 'Save'}</span>
     </button>
   );
 }
