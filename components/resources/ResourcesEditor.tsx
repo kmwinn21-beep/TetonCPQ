@@ -542,6 +542,7 @@ export function ResourcesEditor({
               setLogoAt={(logoAt) => setD((x) => (x ? { ...x, logoAt } : x))}
               setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
               sharedVersionNo={d.sharedDocs?.versionNo ?? null}
+              setRecommended={(id, on) => setResource(id, { recommended: on })}
             />
           </main>
         </>

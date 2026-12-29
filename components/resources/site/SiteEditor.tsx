@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource, RoomSettings } from '@/lib/resources/model';
-import { LIVE_TYPES, SECTION_TYPES, sectionCards, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
+import { LIVE_TYPES, SECTION_TYPES, newBody, sectionCards, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { cardLook } from '../CardIcon';
 import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
@@ -85,6 +85,7 @@ export function SiteEditor({
   setLogoAt,
   setProfiles,
   sharedVersionNo,
+  setRecommended,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -118,6 +119,8 @@ export function SiteEditor({
   setProfiles: (p: Profile[]) => void;
   /** The version the share link shows the prospect (null: no link yet). */
   sharedVersionNo: number | null;
+  /** Stars a card (recommended) or takes its star off, as the card's own "Recommend this" switch does. */
+  setRecommended: (id: number, on: boolean) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -141,6 +144,14 @@ export function SiteEditor({
     },
     addAt: (pageId, after) => setAdding({ pageId, after }),
     patch: (id, p) => {
+      // Recommendations: a card that joins one is starred; one that leaves every one loses its star.
+      const was = secsRef.current.find((x) => x.id === id);
+      if (was?.type === 'picks' && p.body && typeof p.body === 'object' && Array.isArray((p.body as { resourceIds?: unknown }).resourceIds)) {
+        const now = new Set((p.body as { resourceIds: number[] }).resourceIds);
+        const elsewhere = new Set(secsRef.current.flatMap((x) => (x.type === 'picks' && x.id !== id ? x.body.resourceIds : [])));
+        for (const r of now) if (!was.body.resourceIds.includes(r) && !resources.find((x) => x.id === r)?.recommended) setRecommended(r, true);
+        for (const r of was.body.resourceIds) if (!now.has(r) && !elsewhere.has(r)) setRecommended(r, false);
+      }
       replace(id, (s) => ({ ...s, ...(p.title !== undefined ? { title: p.title } : {}), ...(p.hidden !== undefined ? { hidden: p.hidden } : {}), ...(p.body !== undefined ? { body: p.body } : {}) }) as RoomSection);
       const key = `sec${id}:${Object.keys(p).sort().join(',')}`;
       later(key, () => api(`${base}/${id}`, 'PATCH', p));
@@ -218,10 +229,15 @@ export function SiteEditor({
   const add = async (type: SectionType) => {
     if (!adding) return;
     try {
-      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after });
+      // Recommendations start with the cards already starred, under the main contact's name.
+      const picks = type === 'picks' ? resources.filter((x) => x.recommended && !x.hidden).map((x) => x.id) : [];
+      const first = contact?.name.trim().split(/\s+/)[0];
+      const extra = type === 'picks' ? { ...(first ? { title: `${first}’s picks for you` } : {}), body: { ...newBody('picks'), resourceIds: picks } } : {};
+      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after, ...extra });
       setSections(j.roomSections);
       setAdding(null);
       const made = j.roomSections.find((s) => s.id === j.ids[0]);
+      if (made?.type === 'picks' && !picks.length) setTimeout(() => ((pickOne.current = null), setPicking(made.id)), 220);
       // A section of cards or an embed starts by picking what it shows.
       if (made && (made.type === 'cards' || made.type === 'embed' || made.type === 'carousel')) setTimeout(() => ((pickOne.current = null), setPicking(made.id)), 220);
       // A section that shows the deal's figures or people: fetch them.

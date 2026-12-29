@@ -98,6 +98,27 @@ describe('carousel and layout sections', () => {
   });
 });
 
+describe('recommendations', () => {
+  it('keeps the picks in order, with a note each for the cards it has', () => {
+    const b = normalizeBody('picks', { resourceIds: [4, 4, 9, 'x'], notes: { 4: 'Start here', 9: '  ', 12: 'gone' }, text: 'For {customer}' });
+    expect(b).toEqual({ resourceIds: [4, 9], notes: { 4: 'Start here' }, text: 'For {customer}' });
+    expect(newBody('picks')).toMatchObject({ resourceIds: [], notes: {} });
+    expect(remapBody('picks', b, new Map([[4, 40]]))).toEqual({ resourceIds: [40], notes: { 40: 'Start here' }, text: 'For {customer}' });
+  });
+
+  it('shows the prospect only the picks they can open, and none when there are none', async () => {
+    const a = await addResource(db, deal.quoteId, { kind: 'link', url: 'https://example.com/r1', title: 'Overview video' }, dana);
+    const sec = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'picks', title: 'Dana’s picks for you', body: { resourceIds: [99999, a.id], notes: { [a.id]: 'Worth it for {customer}' } } }, dana);
+    const empty = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'picks', title: 'More picks' }, dana);
+    expect(sectionCards((await listSections(db, deal.dealId)).find((x) => x.id === sec.id)!)).toEqual([a.id]);
+    const made = await saveShareLink(db, deal.quoteId, { content: 'room', emails: ['Maria Santos <maria@abc.example>'] }, dana);
+    const room = (await roomForLink(db, (await linkByToken(db, made.token))!, null, { who: { email: 'maria@abc.example', team: false } }))!;
+    const seen = room.roomSections.find((x) => x.id === sec.id)!;
+    expect(seen.type === 'picks' && seen.body.notes[a.id]).toBe('Worth it for Maple Grove');
+    expect(room.roomSections.some((x) => x.id === empty.id)).toBe(false);
+  });
+});
+
 describe('the pilot at a glance', () => {
   const line = (p: Partial<PriceLine>): PriceLine => ({ communityPosition: 0, communityName: 'Maple Grove North', sku: 'SENSOR', description: 'Sensor (pilot)', qty: 1, unitList: 10, unitNet: 10, billing: 'monthly', startMonth: 1, termMonths: 3, concessionCode: null, pilot: true, ...p });
   it('groups the pilot’s lines by community and product, less pilot credits, with display names', () => {

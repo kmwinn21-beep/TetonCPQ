@@ -508,7 +508,7 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
   const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
   const roomSections = all
     .map((s): RoomSection => {
-      if (s.type === 'cards' || s.type === 'carousel') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
+      if (s.type === 'cards' || s.type === 'carousel' || s.type === 'picks') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
       if (s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId)) return { ...s, body: { resourceId: null } };
       // A layout: blocks with nothing (or a card they can't open) drop out, and so do rows left empty.
       if (s.type === 'layout') {
@@ -524,6 +524,7 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
       switch (s.type) {
         case 'cards':
         case 'carousel':
+        case 'picks':
           return s.body.resourceIds.length > 0;
         case 'layout':
           return s.body.rows.length > 0;

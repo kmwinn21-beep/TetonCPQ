@@ -8,6 +8,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { RoomPerson } from '@/lib/data/dealRooms';
+import { Picks } from './SitePicks';
 import type { Resource } from '@/lib/resources/model';
 import { sectionTypeName, type RoomPage, type RoomSection, type SiteHeader } from '@/lib/resources/site';
 import { PersonPhoto } from '../Person';
@@ -575,6 +576,8 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
         </div>
       );
     }
+    case 'picks':
+      return <Picks s={s} body={s.body} data={data} onOpen={onOpen} edit={edit} />;
     case 'carousel':
       return <Carousel s={s} body={s.body} data={data} ctx={ctx} onOpen={onOpen} edit={edit} />;
     case 'layout':

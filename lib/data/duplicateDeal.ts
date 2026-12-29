@@ -251,6 +251,7 @@ export async function copySections(db: Client, fromDeal: number, toDeal: number,
     if (b.resourceId != null) b.resourceId = cardMap.get(Number(b.resourceId)) ?? null;
     if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], cardMap);
     if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, cardMap);
+    if (b.notes && typeof b.notes === 'object') b.notes = remapTitles(b.notes as Record<string, string>, cardMap);
     return JSON.stringify(b);
   };
   await db.batch(

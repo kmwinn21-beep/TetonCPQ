@@ -26,7 +26,7 @@ export interface SiteHeader {
   status: SiteStatus;
 }
 
-export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout';
+export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout' | 'picks';
 /** A mutual action plan's step: done or not is kept apart (room_plan_checks), so either side can check it off. */
 export interface PlanStep {
   id: string;
@@ -88,6 +88,8 @@ export interface SectionBodies {
   carousel: { resourceIds: number[]; titles: Record<string, string> };
   /** Rows of one to three blocks side by side. */
   layout: { rows: LayoutRow[] };
+  /** The rep's recommendations, in order, each with a line on why (by card id). The cards are starred (recommended). */
+  picks: { resourceIds: number[]; notes: Record<string, string>; text: string };
 }
 /** Sections whose content comes from the deal. */
 export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'agreement', 'people', 'qa', 'booking']);
@@ -100,6 +102,7 @@ export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: strin
   { type: 'embed', name: 'Large embed', hint: 'A deck, video, PDF or any site’s embed, full width', title: 'Overview' },
   { type: 'cards', name: 'Links and media', hint: 'Files, recordings, case studies and links, as cards', title: 'Resources' },
   { type: 'carousel', name: 'Carousel', hint: 'Screenshots, decks or videos one at a time, with a list to jump between', title: 'A closer look' },
+  { type: 'picks', name: 'Recommendations', hint: 'Your picks of the deal’s cards, in order, with a line on why each', title: 'Recommended for you' },
   { type: 'layout', name: 'Layout', hint: 'Rows of one to three columns: text, cards and buttons side by side', title: 'Highlights' },
   { type: 'text', name: 'Text', hint: 'An agenda, a recap of the last call, context', title: 'Notes' },
   { type: 'welcome', name: 'Welcome', hint: 'A personal note from the room’s main contact', title: 'Welcome, {customer}' },
@@ -191,6 +194,11 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
       }
       case 'layout':
         return { rows: rowsOf(o.rows) };
+      case 'picks': {
+        const list = ids(o.resourceIds).slice(0, 12);
+        const t = o.notes && typeof o.notes === 'object' ? (o.notes as Record<string, unknown>) : {};
+        return { resourceIds: list, notes: notesOf(t, list), text: line(o.text, 160) };
+      }
       case 'cta': {
         const action = o.action === 'proposal' || o.action === 'link' ? o.action : 'book';
         return { text: str(o.text, 600), label: line(o.label, 40) || 'Book a meeting', action, url: action === 'link' ? safeUrl(o.url) : null };
@@ -202,6 +210,7 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
 }
 
 /** A carousel's own names for its items (the card keeps its title elsewhere), for the items it has. */
+const notesOf = (t: Record<string, unknown>, list: number[]) => Object.fromEntries(list.flatMap((id) => (str(t[id], 280).trim() ? [[String(id), str(t[id], 280)]] : [])));
 const titlesOf = (t: Record<string, unknown>, list: number[]) => Object.fromEntries(list.flatMap((id) => (line(t[id], 80) ? [[String(id), line(t[id], 80)]] : [])));
 
 const sid = (v: unknown) => line(v, 24).replace(/[^\w-]/g, '');
@@ -278,6 +287,7 @@ export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
     agreement: { text: 'Each document’s status updates here as it moves between us.' },
     qa: { text: 'Ask anything about the proposal, the product or the rollout. We’ll answer right here.' },
     booking: { text: 'Pick a time that works for you.' },
+    picks: { text: 'The things worth your time first.' },
     layout: { rows: [{ id: 'r1', blocks: [emptyBlock('b1'), emptyBlock('b2'), emptyBlock('b3')] }] },
   };
   return normalizeBody(type, start[type] ?? {});
@@ -327,6 +337,8 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
     case 'qa':
     case 'booking':
       return { ...s, body: { text: fillCustomer(s.body.text, customer) } } as RoomSection;
+    case 'picks':
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), notes: Object.fromEntries(Object.entries(s.body.notes).map(([k, v]) => [k, fillCustomer(v, customer)])) } };
     case 'layout':
       return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
     case 'plan':
@@ -387,7 +399,7 @@ export const EMPTY_FACTS: RoomFacts = { proposal: null, agreement: null, people:
 
 /** The cards a section shows (in its order). */
 export const sectionCards = (s: RoomSection): number[] =>
-  s.type === 'cards' || s.type === 'carousel'
+  s.type === 'cards' || s.type === 'carousel' || s.type === 'picks'
     ? s.body.resourceIds
     : s.type === 'embed' && s.body.resourceId
       ? [s.body.resourceId]
@@ -433,6 +445,7 @@ export function remapBody<T extends SectionType>(type: T, body: unknown, map: Re
   if ('resourceId' in b && b.resourceId != null) b.resourceId = map.get(Number(b.resourceId)) ?? null;
   if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], map);
   if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, map);
+  if (b.notes && typeof b.notes === 'object') b.notes = remapTitles(b.notes as Record<string, string>, map);
   return b as SectionBodies[T];
 }
 
