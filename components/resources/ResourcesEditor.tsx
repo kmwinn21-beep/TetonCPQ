@@ -10,6 +10,7 @@
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ShareDialog, SharePicker, type ShareContent } from '@/components/share/ShareDialog';
 import { RepMatrix } from '@/components/matrix/MatrixPages';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
@@ -59,6 +60,8 @@ interface Data {
   builtFrom: BuiltFrom | null;
   /** Website rooms: the customer's logo's version (null: none). */
   logoAt: string | null;
+  /** The deal's latest saved version (null: nothing saved yet, so only the room can be shared). */
+  latestSaved: { id: number; versionNo: number } | null;
   /** Website rooms: the sections on its pages. */
   roomSections: RoomSection[];
   /** What the deal-aware sections show. */
@@ -119,7 +122,6 @@ export function ResourcesEditor({
   versionId,
   linkUrl: linkUrlIn,
   onClose,
-  onAddPeople,
   startWithActivity = false,
   focusId,
 }: {
@@ -128,7 +130,6 @@ export function ResourcesEditor({
   linkUrl: string | null;
   onClose: () => void;
   /** "Add people…" (open the Share dialog); without it the strip's button just closes the editor (back to the Share dialog). */
-  onAddPeople?: () => void;
   startWithActivity?: boolean;
   /** Open with this card's settings showing (e.g. "Deal room settings" on a document). */
   focusId?: number;
@@ -147,6 +148,24 @@ export function ResourcesEditor({
       });
   }, [quoteId]);
   const reloadRef = useRef<(() => Promise<void>) | null>(null);
+  // Share: the same picker and dialog as the proposal page's Share button, raised above this editor.
+  const [shareMenu, setShareMenu] = useState<DOMRect | null | false>(false);
+  const [sharing, setSharing] = useState<ShareContent | 'current' | null>(null);
+  // While Share is up, Esc is its to handle (the editor's own Esc listener steps aside).
+  const shareUp = useRef(false);
+  shareUp.current = !!sharing || shareMenu !== false;
+  const shareClosed = () => {
+    setSharing(null);
+    // The dialog may have made the link or changed who's on it, and what it shares.
+    void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((j: { link?: { token: string; people: unknown[] } | null } | null) => {
+        if (!j) return;
+        setPeople(j.link ? j.link.people.length : 0);
+        setLinkUrl(j.link ? `${window.location.origin}/p/${j.link.token}` : null);
+      });
+    void reloadRef.current?.();
+  };
   const ensureLink = async (): Promise<string | null> => {
     if (linkUrl) return linkUrl;
     try {
@@ -257,7 +276,7 @@ export function ResourcesEditor({
   useEffect(() => {
     // Esc closes the editor (or the picker over it), never the Share dialog behind it. The Activity view handles its own.
     const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
+      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
       e.stopImmediatePropagation();
       if (!document.querySelector('[data-res-modal]')) close();
     };
@@ -361,6 +380,12 @@ export function ResourcesEditor({
   const extras = (
     <>
         {d && <NoveltyToggle on={d.settings.novelty} disabled={!d.canEdit} onChange={(v) => setSettings({ novelty: v })} />}
+        <button type="button" onClick={(e) => setShareMenu(e.currentTarget.getBoundingClientRect())} aria-haspopup="menu" title="Share the deal room (and proposal) with your prospect" className="h-9 px-3.5 rounded-[10px] border border-[#4A4E56] text-[13px] font-semibold inline-flex items-center gap-1.5 hover:bg-white/10">
+          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" strokeWidth={2.2} viewBox="0 0 24 24" aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d="M7 17L17 7M9 7h8v8" />
+          </svg>
+          Share
+        </button>
         {(
           <button type="button" onClick={() => void copyLink()} title={linkUrl ? 'Copy the shared link (it opens on this tab)' : 'Makes a team-only link (nobody else can open it) and copies it'} className={`h-9 px-3.5 rounded-[10px] border text-[13px] font-semibold inline-flex items-center gap-1.5 transition-colors duration-200 motion-reduce:transition-none ${copied ? 'border-[#2E9E5B] bg-[#2E9E5B] text-white' : 'border-[#4A4E56] hover:bg-white/10'}`}>
             {copied ? '✓ Copied' : (
@@ -416,6 +441,19 @@ export function ResourcesEditor({
   );
   return createPortal(
     <div className={`no-print fixed inset-0 z-[95] flex flex-col bg-[#FBF8F3] text-teton-ink ${closing ? 'opacity-0 transition-opacity duration-200' : '[animation:fadeIn_.2s_ease-out]'} motion-reduce:[animation:none] motion-reduce:transition-none`} role="dialog" aria-modal="true" aria-label="Resources editor" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Share, inside this layer so it sits above the editor (the picker and dialog are fixed, full-screen). */}
+      {shareMenu !== false && (
+        <SharePicker
+          quoteId={quoteId}
+          anchor={shareMenu}
+          onClose={() => setShareMenu(false)}
+          onPick={(c) => {
+            setShareMenu(false);
+            setSharing(c);
+          }}
+        />
+      )}
+      {sharing && <ShareDialog key={sharing} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
       <div className="flex-shrink-0 bg-[#16181D] text-white px-4 md:px-5 py-2">
         <div className="flex items-center gap-3 min-h-[48px] md:min-h-[48px]">
           <div className="min-w-0 flex-1 md:flex-none">
@@ -443,7 +481,7 @@ export function ResourcesEditor({
           </button>
         </div>
         <Collapse open={headOpen} className="xl:hidden">
-          <div className="grid grid-cols-2 md:grid-cols-5 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
+          <div className="grid grid-cols-2 md:grid-cols-3 gap-2 pt-2 pb-1.5 [&>*]:w-full [&>*]:justify-center [&>button]:h-10 [&>a]:h-10">{extras}</div>
           {d && (
             <label className="md:hidden flex items-center gap-2 pb-1.5 text-[12px] text-[#A9ADB4]">
               Tab name
@@ -457,7 +495,7 @@ export function ResourcesEditor({
           <span className="flex-1 min-w-[200px]">
             🔒 <b>Only your team can see this so far.</b> Nobody on the prospect’s side is on the link{linkUrl ? '' : ' yet'}. Preview opens it as they’ll see it.
           </span>
-          <button type="button" className="min-h-[32px] px-3 rounded-[9px] border border-[#E8C98A] bg-white text-[12.5px] font-semibold text-teton-ink hover:bg-[#FFFBF2]" onClick={() => (onAddPeople ? (close(), setTimeout(onAddPeople, 210)) : close())}>
+          <button type="button" className="min-h-[32px] px-3 rounded-[9px] border border-[#E8C98A] bg-white text-[12.5px] font-semibold text-teton-ink hover:bg-[#FFFBF2]" onClick={() => setSharing('current')}>
             Add people…
           </button>
         </p>

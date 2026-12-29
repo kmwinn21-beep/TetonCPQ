@@ -320,7 +320,6 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
           versionId={link?.versionId ?? roomVersion ?? 0}
           linkUrl={link ? `${window.location.origin}/p/${link.token}` : null}
           onClose={() => (setEditing(false), load())}
-          onAddPeople={canShare ? () => (setEditing(false), load(), setSharing(true)) : undefined}
         />,
         document.body,
       )}

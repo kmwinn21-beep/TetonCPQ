@@ -38,6 +38,7 @@ const ROOM_INTRO = '';
  * two are deal-room links that open just that card).
  */
 type Content = 'both' | 'room' | 'calc' | 'matrix';
+export type ShareContent = Content;
 const choiceOf = (l: Pick<ShareLink, 'content' | 'calcOnly' | 'matrixOnly'>): Content => (l.calcOnly ? 'calc' : l.matrixOnly ? 'matrix' : l.content);
 const MATRIX_ICON = '▥';
 type EmailCfg = { enabled: boolean; text: EmailText };
@@ -129,7 +130,7 @@ const OPT: Record<Content, { icon: string; title: string }> = {
 };
 
 /** Step one of sharing: what goes on the link. A menu under the button (a sheet on phones), not a dialog. */
-function SharePicker({ quoteId, anchor, onPick, onClose, center = false, selected }: { quoteId: number; anchor: DOMRect | null; onPick: (c: Content) => void; onClose: () => void; center?: boolean; selected?: Content }) {
+export function SharePicker({ quoteId, anchor, onPick, onClose, center = false, selected }: { quoteId: number; anchor: DOMRect | null; onPick: (c: Content) => void; onClose: () => void; center?: boolean; selected?: Content }) {
   const [now, setNow] = useState<{ c: Content; people: number } | null | undefined>(undefined);
   const [closing, setClosing] = useState(false);
   useEffect(() => {
@@ -267,7 +268,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  * The Share dialog. `versionId` is the saved version being viewed (null on a deal with nothing saved yet: then only
  * the deal room can be shared, and the proposal can be added once a version is saved).
  */
-export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; pickFirst?: boolean }) {
+export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false, fromRoomEditor = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; pickFirst?: boolean; fromRoomEditor?: boolean }) {
   useTrack('share', quoteId);
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -830,7 +831,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               <>
                 <p className={label}>Deal room</p>
                 <div className="-mt-1 mb-3">
-                  <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} />
+                  <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} onEdit={fromRoomEditor ? close : undefined} />
                 </div>
               </>
             )}

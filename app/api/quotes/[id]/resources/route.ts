@@ -32,6 +32,9 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
     // The deal's work in progress (its draft, priced as it is now), for the editor's proposal summary.
     const dr = await db.execute({ sql: "SELECT id FROM quote_versions WHERE quote_id = ? AND status = 'draft' LIMIT 1", args: [quoteId] });
     const draftId = dr.rows.length ? Number(dr.rows[0].id) : null;
+    // The latest saved version: what the editor's Share button offers to share (as the proposal page's does).
+    const ls = await db.execute({ sql: "SELECT id, version_no FROM quote_versions WHERE quote_id = ? AND status <> 'draft' ORDER BY version_no DESC LIMIT 1", args: [quoteId] });
+    const latestSaved = ls.rows.length ? { id: Number(ls.rows[0].id), versionNo: Number(ls.rows[0].version_no) } : null;
     const settings = await getRoom(db, dealId, ownerId);
     const team = await db.execute({ sql: 'SELECT email FROM users WHERE id = ? OR id IN (SELECT user_id FROM deal_collaborators WHERE deal_id = ?)', args: [ownerId ?? 0, dealId] });
     return NextResponse.json(
@@ -55,6 +58,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
         docsVersionId: work && work.quoteId === quoteId ? work.id : null,
         builtFrom: await getBuiltFrom(db, dealId),
         logoAt: await logoVersion(db, dealId),
+        latestSaved,
       },
       { headers: { 'cache-control': 'no-store' } },
     );
