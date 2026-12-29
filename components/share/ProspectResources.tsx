@@ -16,8 +16,8 @@ import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
 import type { BcDoc } from '@/lib/proposal/layout';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { SiteView } from '@/components/resources/site/SiteView';
-import { BookmarkIcon, MarksContext } from '@/components/resources/site/parts';
-import { useBookmarks } from './ProspectBookmarks';
+import { MarksContext } from '@/components/resources/site/parts';
+import { BookmarksView, useBookmarks } from './ProspectBookmarks';
 import type { SiteLive } from '@/components/resources/site/LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
@@ -87,7 +87,7 @@ function useHeartbeat(push: (e: Record<string, unknown>) => void, target: Target
   }, [key, push]);
 }
 
-export type ProspectTabId = 'proposal' | 'resources' | 'bookmarks' | 'agreement';
+export type ProspectTabId = 'proposal' | 'resources' | 'agreement';
 
 export function useResourcesTab(token: string, proposalPage: string | null, team = false) {
   const [room, setRoom] = useState<ProspectRoom | null>(null);
@@ -198,15 +198,21 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
   // Website rooms: the prospect's bookmarks, and a section to show once the room tab opens (from the Bookmarks tab).
   const bm = useBookmarks(token, room);
   const [jump, setJump] = useState<number | null>(null);
-  const goSection = useCallback(
-    (id: number) => {
-      setSel('team');
-      setJump(id);
-      setTabState('resources');
-    },
-    [],
-  );
-  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection };
+  // The room's first page tab: their bookmarks in place of the page.
+  const [bmOpen, setBmOpen] = useState(false);
+  const goSection = useCallback((id: number) => {
+    setSel('team');
+    setBmOpen(false);
+    setJump(id);
+    setTabState('resources');
+  }, []);
+  const openBookmarks = useCallback(() => {
+    setSel('team');
+    setBmOpen(true);
+    setTabState('resources');
+    window.scrollTo({ top: 0 });
+  }, []);
+  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection, bmOpen, setBmOpen, openBookmarks };
 }
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
@@ -234,12 +240,10 @@ export function SectionsButton({ rt, label }: { rt: ResourcesTab; /** Shown besi
 export function TabSwitch({ rt, tabs, className = '', agreementCount = 0 }: { rt: ResourcesTab; /** The tabs this person sees. */ tabs: ProspectTabId[]; className?: string; /** Agreement documents waiting for this person's review. */ agreementCount?: number }) {
   if (tabs.length < 2) return null;
   return (
-    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="Proposal, resources, bookmarks or agreement">
+    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="Proposal, resources or agreement">
       {tabs.map((t) => (
         <button key={t} type="button" role="radio" aria-checked={rt.tab === t} onClick={() => rt.setTab(t)} className={`relative z-[1] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-[30px] px-3 rounded-[8px] text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 ${rt.tab === t ? 'text-teton-ink' : 'text-[#6B7380]'}`}>
-          {t === 'bookmarks' && <BookmarkIcon on={rt.tab === t} className={`w-[14px] h-[14px] ${tabs.length > 3 ? '' : 'sm:hidden'}`} />}
-          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : t === 'bookmarks' ? <span className={tabs.length > 3 ? 'max-sm:sr-only' : ''}>Bookmarks</span> : rt.room?.tabName ?? 'Resources'}
-          {t === 'bookmarks' && rt.bm.shown.length > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#3F8CEA] text-white text-[10px] font-bold grid place-items-center" aria-label={`${rt.bm.shown.length} saved`}>{rt.bm.shown.length}</span>}
+          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : rt.room?.tabName ?? 'Resources'}
           {t === 'agreement' && agreementCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#E8664A] text-white text-[10px] font-bold grid place-items-center" aria-label={`${agreementCount} waiting for your review`}>{agreementCount}</span>}
           {t === 'resources' && rt.newCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#3F8CEA] text-white text-[10px] font-bold grid place-items-center">{rt.newCount}</span>}
         </button>
@@ -606,6 +610,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             ctx={ctx}
             live={live}
             onSeen={onSeen}
+            bookmarks={rt.bm.on ? { saved: rt.bm.shown.length > 0, open: rt.bmOpen, setOpen: rt.setBmOpen, view: <BookmarksView b={rt.bm} room={room} goSection={rt.goSection} openCard={openFromSite} /> } : null}
           />
           </MarksContext.Provider>
         )}

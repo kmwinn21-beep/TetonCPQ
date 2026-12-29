@@ -14,7 +14,7 @@ import { ProposalTextProvider } from '@/components/proposal/EditableText';
 import type { ProposalDefaults } from '@/lib/proposal/defaults';
 import { ValueLabelsProvider } from '@/components/proposal/ProposalSections';
 import { CommentsProvider, useComments, BubbleIcon } from '@/components/proposal/Comments';
-import { BookmarkToast, BookmarksView } from './ProspectBookmarks';
+import { BookmarkToast } from './ProspectBookmarks';
 import { DocumentInFormat } from '@/components/proposal/ProposalView';
 import { ContentsButton, ContentsPanel, useContents } from './ProspectContents';
 import { ResourcesView, SectionsButton, TabSwitch, useResourcesTab } from './ProspectResources';
@@ -85,7 +85,7 @@ function Body(p: Props) {
   const ag = useAgreementTab(p.token);
   // The tabs this person sees: the proposal and deal room (unless their access hides them) and the agreement once sent.
   const allowed = ag.data?.tabs ?? { proposal: true, resources: true };
-  const tabs: ProspectTabId[] = [...(p.draft && allowed.proposal ? (['proposal'] as const) : []), ...(rt.room && allowed.resources ? (['resources'] as const) : []), ...(rt.room?.style === 'website' && allowed.resources ? (['bookmarks'] as const) : []), ...(ag.ready ? (['agreement'] as const) : [])];
+  const tabs: ProspectTabId[] = [...(p.draft && allowed.proposal ? (['proposal'] as const) : []), ...(rt.room && allowed.resources ? (['resources'] as const) : []), ...(ag.ready ? (['agreement'] as const) : [])];
   const tabsKey = tabs.join();
   const { tab, setTab } = rt;
   useEffect(() => {
@@ -228,8 +228,7 @@ function Body(p: Props) {
         </>
       )}
       {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} proposal={tabs.includes('proposal')} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} docRead={p.docFigures ? { figures: p.docFigures, defaults: p.defaults ?? null, versionId: p.versionId, versionNo: p.versionNo, savedAt: p.savedAt, dealName: p.dealName } : null} calcData={p.draft && p.outputs ? { draft: p.draft, outputs: p.outputs } : (p.calcFigures ?? null)} />}
-      {rt.tab === 'bookmarks' && rt.room && <BookmarksView b={rt.bm} room={rt.room} goSection={rt.goSection} openCard={(id) => (rt.select(id), rt.setTab('resources'))} />}
-      <BookmarkToast b={rt.bm} onView={() => rt.setTab('bookmarks')} />
+      <BookmarkToast b={rt.bm} onView={rt.openBookmarks} />
       {rt.tab === 'agreement' && ag.ready && <ProspectAgreementTab token={p.token} a={ag} />}
       <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${onProposal ? '' : 'hidden print:block'} ${contents.open && contents.mode === 'push' ? 'pl-[264px] print:pl-0' : ''}`}>
       <div className={`proposal-doc relative max-w-[8.5in] mx-auto pt-4 ${commenting ? 'prospect-commenting' : ''}`}>

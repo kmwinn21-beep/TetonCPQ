@@ -2,7 +2,7 @@
 
 /**
  * The prospect's bookmarks in a website deal room: Save on a section, the bookmark on one item, the toast after
- * (View / Undo), and the Bookmarks tab that lists them. Private to that person (by their email, on any device).
+ * (View / Undo), and the list the room's first page tab (a bookmark icon) shows. Private to that person (by their email, on any device).
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { Bookmark, BookmarkKind } from '@/lib/data/roomBookmarks';
@@ -101,14 +101,13 @@ export function BookmarkToast({ b, onView }: { b: Bookmarks; onView: () => void 
   );
 }
 
-/** The Bookmarks tab. */
+/** Their bookmarks: what the room's bookmark tab shows in place of a page. */
 export function BookmarksView({ b, room, goSection, openCard }: { b: Bookmarks; room: ProspectRoom; goSection: (id: number) => void; openCard: (id: number) => void }) {
   const pageName = (s: RoomSection | null) => (s ? room.pages.find((p) => p.id === s.pageId)?.name ?? null : null);
   return (
-    <div className="min-h-[calc(100dvh-61px)] bg-[#FBF8F3] px-4 sm:px-[max(20px,5vw)] py-6 sm:py-10 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
-      <section className="mx-auto max-w-[900px] rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7">
+      <section aria-label="Your bookmarks" className="rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-          <h1 className="text-[22px] font-bold tracking-[-.02em]">Your bookmarks</h1>
+          <h2 className="text-[22px] font-bold tracking-[-.02em]">Your bookmarks</h2>
           <span className="text-[12.5px] text-[#8A919C]">Only you see these. They’re saved for your email, on any device.</span>
         </div>
         <p className="mt-1 mb-4 text-[13.5px] text-[#6B7380]">Sections and items you saved, newest first.</p>
@@ -150,6 +149,5 @@ export function BookmarksView({ b, room, goSection, openCard }: { b: Bookmarks; 
           </ul>
         )}
       </section>
-    </div>
   );
 }

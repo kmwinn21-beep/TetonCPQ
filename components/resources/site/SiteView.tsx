@@ -15,7 +15,7 @@ import { PersonPhoto } from '../Person';
 import { ResourceView, type ViewCtx } from '../Viewers';
 import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
-import { CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
+import { BookmarkIcon, CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
 import { Carousel, Layout } from './SiteMedia';
 
 export interface SiteEdit {
@@ -67,7 +67,7 @@ const badge = (customer: string) => {
   return w[0].length <= 4 && w[0] === w[0].toUpperCase() ? w[0] : w.slice(0, 3).map((x) => x[0]!.toUpperCase()).join('');
 };
 
-export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void }) {
+export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen, bookmarks = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void; /** The prospect's bookmarks: the first page tab (an icon: filled once something's saved), and what shows when it's picked. */ bookmarks?: { saved: boolean; open: boolean; setOpen: (open: boolean) => void; view: React.ReactNode } | null }) {
   const { site, pages } = data;
   const cur = pages.find((p) => p.id === page) ?? pages[0];
   const secs = data.sections.filter((s) => s.pageId === cur?.id && (edit || !s.hidden));
@@ -171,13 +171,21 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
       </header>
 
       {/* The page tabs. */}
-      {(pages.length > 1 || edit) && (
+      {(pages.length > 1 || edit || bookmarks) && (
         <nav aria-label="Room pages" className="sticky z-20 border-b border-[#E8E4DC] bg-[#FBF8F3]/90 backdrop-blur px-5 sm:px-[max(20px,5vw)]" style={{ top: stickyTop }}>
           <div className="mx-auto max-w-[1180px] flex items-center gap-2">
             <div className="min-w-0 flex-1 overflow-x-auto [scrollbar-width:none] py-2">
               <SegGroup role="tablist" label="Room pages" className="relative inline-flex gap-0.5" thumbClass="bg-[#151517] rounded-[10px]">
+                {bookmarks && (
+                  <>
+                    <button type="button" role="tab" aria-selected={bookmarks.open} onClick={() => bookmarks.setOpen(true)} aria-label={bookmarks.saved ? 'Your bookmarks' : 'Your bookmarks (nothing saved yet)'} title={bookmarks.saved ? 'Your bookmarks' : 'Your bookmarks: nothing saved yet'} className={`relative z-[1] flex-none w-10 h-10 grid place-items-center rounded-[10px] border transition-colors duration-200 motion-reduce:transition-none ${bookmarks.open ? 'border-transparent text-white' : bookmarks.saved ? 'border-[#BFD5F2] bg-[#EEF4FD] text-[#1F5FB5]' : 'border-[#D5D9DE] bg-white text-[#5A6270] hover:text-teton-ink'}`}>
+                      <BookmarkIcon on={bookmarks.saved} className="w-[18px] h-[18px]" />
+                    </button>
+                    <span className="flex-none self-center mx-1.5 h-6 w-px bg-[#E1DDD5]" aria-hidden="true" />
+                  </>
+                )}
                 {pages.map((p) => (
-                  <button key={p.id} type="button" role="tab" aria-selected={p.id === cur?.id} onClick={() => setPage(p.id)} className={`relative z-[1] min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none ${p.id === cur?.id ? 'text-white' : 'text-[#5A6270] hover:text-teton-ink'}`}>
+                  <button key={p.id} type="button" role="tab" aria-selected={!bookmarks?.open && p.id === cur?.id} onClick={() => (bookmarks?.setOpen(false), setPage(p.id))} className={`relative z-[1] min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none ${!bookmarks?.open && p.id === cur?.id ? 'text-white' : 'text-[#5A6270] hover:text-teton-ink'}`}>
                     {p.name}
                   </button>
                 ))}
@@ -195,6 +203,11 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
 
       {/* The sections. */}
       {/* Hero, tabs and sections share one frame: the same side padding, then the same width inside it. */}
+      {bookmarks?.open ? (
+        <div className="px-5 sm:px-[max(20px,5vw)]">
+          <div key="bookmarks" className="mx-auto max-w-[1180px] pt-6 sm:pt-9 pb-24 [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none]">{bookmarks.view}</div>
+        </div>
+      ) : (
       <div className="px-5 sm:px-[max(20px,5vw)]">
       <div className="mx-auto max-w-[1180px] pt-6 sm:pt-9 pb-24 lg:grid lg:grid-cols-[190px_minmax(0,1fr)] lg:gap-10">
         <aside className="max-lg:hidden sticky self-start flex flex-col gap-0.5" style={{ top: stickyTop + 80 }} aria-label="On this page">
@@ -239,6 +252,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
         </main>
       </div>
       </div>
+      )}
     </div>
   );
 }
