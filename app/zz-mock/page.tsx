@@ -1,4 +1,4 @@
-/* Mock: the room video tucks away into a button instead of closing for good. Temporary. */
+/* Mock: add a video to the ROI calculator straight from the room editor. Temporary. */
 import type { ReactNode } from 'react';
 
 function Label({ n, t, d }: { n: number; t: string; d: string }) {
@@ -12,108 +12,168 @@ function Label({ n, t, d }: { n: number; t: string; d: string }) {
 }
 
 function Callout({ children, className }: { children: ReactNode; className: string }) {
-  return <div className={`absolute z-20 max-w-[250px] rounded-[10px] bg-[#2F7BEA] px-3 py-2 text-[12.5px] font-semibold leading-snug text-white shadow-lg ${className}`}>{children}</div>;
+  return <div className={`absolute z-30 max-w-[260px] rounded-[10px] bg-[#2F7BEA] px-3 py-2 text-[12.5px] font-semibold leading-snug text-white shadow-lg ${className}`}>{children}</div>;
 }
 
-const Tri = ({ c = 'h-2.5 w-2.5' }: { c?: string }) => (
-  <svg viewBox="0 0 16 16" className={c} fill="currentColor"><path d="M4 2.5v11l9-5.5z" /></svg>
+const Cam = ({ c = 'h-4 w-4' }: { c?: string }) => (
+  <svg viewBox="0 0 20 20" className={c} fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round"><rect x="2.5" y="5" width="10.5" height="10" rx="2" /><path d="M13 8.5l4.5-2.5v8L13 11.5z" /></svg>
 );
 
-const Face = ({ s = 44, ring = true }: { s?: number; ring?: boolean }) => (
-  <span className={`grid flex-none place-items-center rounded-full bg-gradient-to-br from-[#5B6472] to-[#2E3440] font-bold text-white ${ring ? 'ring-2 ring-white' : ''}`} style={{ width: s, height: s, fontSize: s * 0.36 }}>
-    DL
-  </span>
-);
-
-/** A slim prospect room page behind the video. */
-function Room({ phone = false, children }: { phone?: boolean; children?: ReactNode }) {
+/** The editor's dark top bar and its Room page / Cards strip. */
+function Shell({ mode, strip, children }: { mode: 'room' | 'cards'; strip?: ReactNode; children: ReactNode }) {
   return (
-    <div className={`relative overflow-hidden rounded-[18px] border border-[#E2DED6] bg-[#F7F5F1] shadow-sm ${phone ? 'h-[700px] w-[380px]' : 'h-[560px] w-full max-w-[1180px]'}`}>
-      <div className="flex items-center gap-3 border-b border-[#E9E5DE] bg-white px-5 py-3">
-        <span className="text-[18px] font-bold text-teton-ink">Teton</span>
-        {!phone && (
-          <span className="flex gap-1 rounded-[10px] bg-[#F1EEE8] p-1 text-[12.5px] font-semibold text-[#6B7380]">
-            <span className="rounded-[8px] px-3 py-1">Proposal</span>
-            <span className="rounded-[8px] bg-white px-3 py-1 text-teton-ink shadow-sm">Resources</span>
-            <span className="rounded-[8px] px-3 py-1">ROI calculator</span>
-          </span>
-        )}
-      </div>
-      <div className={`bg-[#15181D] text-white ${phone ? 'px-5 py-7' : 'px-12 py-10'}`}>
-        <p className={`font-bold tracking-tight ${phone ? 'text-[28px]' : 'text-[40px]'}`}>Cedar Point &amp; Teton</p>
-        <p className="mt-2 max-w-[520px] text-[14px] text-white/70">Everything from your evaluation in one place: decks, recordings and your proposal, always current.</p>
-      </div>
-      <div className={`grid gap-4 ${phone ? 'p-4' : 'grid-cols-[180px_1fr] p-8'}`}>
-        {!phone && (
-          <div className="space-y-2 text-[13px] text-[#6B7380]">
-            <p className="text-[11px] font-semibold">On this page</p>
-            <p>Welcome, Cedar Point</p>
-            <p>Dana’s picks for you</p>
-            <p>Your proposal at a glance</p>
-          </div>
-        )}
-        <div className="rounded-[16px] border border-[#E9E5DE] bg-white p-5">
-          <p className="text-[19px] font-bold text-teton-ink">Welcome, Cedar Point</p>
-          <div className="mt-3 flex gap-4">
-            <Face s={phone ? 52 : 64} ring={false} />
-            <p className="text-[13.5px] leading-relaxed text-[#3A414C]">Hi Cedar Point team, this room keeps everything we’ve shared in one place, and it stays up to date as things change.</p>
-          </div>
+    <div className="relative overflow-hidden rounded-[18px] border border-[#E2DED6] bg-[#F7F5F1] shadow-sm">
+      <div className="flex items-center gap-3 bg-[#15181D] px-5 py-3 text-white">
+        <div className="leading-tight">
+          <p className="text-[14px] font-bold">Resources</p>
+          <p className="text-[11.5px] text-white/60">Cedar Point · on the shared link</p>
         </div>
+        <span className="ml-auto text-[11.5px] text-white/60">All changes saved</span>
+        {['Share', 'Copy link', 'Preview', 'Activity'].map((b) => <span key={b} className="rounded-[8px] border border-white/20 px-2.5 py-1 text-[12px] font-semibold">{b}</span>)}
+        <span className="rounded-[8px] bg-white px-3 py-1 text-[12px] font-bold text-teton-ink">Done</span>
+      </div>
+      <div className="flex items-center gap-3 border-b border-[#E9E5DE] bg-white px-5 py-2.5">
+        <span className="relative flex rounded-[10px] bg-[#F1EEE8] p-1 text-[12.5px] font-semibold">
+          <span className={`absolute top-1 bottom-1 w-[86px] rounded-[8px] bg-white shadow-sm transition-transform ${mode === 'cards' ? 'translate-x-[86px]' : ''}`} />
+          <span className={`relative z-[1] w-[86px] py-1 text-center ${mode === 'room' ? 'text-teton-ink' : 'text-[#6B7380]'}`}>Room page</span>
+          <span className={`relative z-[1] w-[86px] py-1 text-center ${mode === 'cards' ? 'text-teton-ink' : 'text-[#6B7380]'}`}>Cards</span>
+        </span>
+        {strip}
       </div>
       {children}
     </div>
   );
 }
 
-/** Today's card, bottom-right. */
-function Card({ hoverX = false, shrinking = false, resumed = false }: { hoverX?: boolean; shrinking?: boolean; resumed?: boolean }) {
+/** The "Walkthroughs" chip in the strip. */
+function Chip({ has = false, open = false }: { has?: boolean; open?: boolean }) {
   return (
-    <div className={`absolute bottom-6 right-6 w-[190px] origin-bottom-right transition-all ${shrinking ? 'scale-[.45] opacity-40' : ''}`}>
-      <span className="absolute -top-3 left-2 z-10 inline-flex items-center gap-1 rounded-full bg-[#151517] px-2 py-0.5 text-[11px] font-bold text-white"><span className="h-1.5 w-1.5 rounded-full bg-[#3FA672]" />Dana</span>
-      <span className={`absolute -right-2 -top-2 z-10 grid h-7 w-7 place-items-center rounded-full text-[12px] text-white shadow ring-2 ring-white ${hoverX ? 'bg-[#2F7BEA]' : 'bg-[#151517]'}`}>
-        {hoverX ? <svg viewBox="0 0 16 16" className="h-3.5 w-3.5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round"><path d="M4 6l4 4 4-4" /></svg> : '✕'}
+    <span className={`ml-auto inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold ${has ? 'border border-[#D5D9DE] bg-white text-[#2E3440]' : 'border border-dashed border-[#2F7BEA] bg-[#EEF5FE] text-[#1F5FB5]'} ${open ? 'ring-4 ring-[#2F7BEA]/25' : ''}`}>
+      <Cam c="h-4 w-4" />
+      {has ? 'Videos on your cards · 1' : 'Add a video to your ROI calculator'}
+      <span aria-hidden="true">▾</span>
+    </span>
+  );
+}
+
+/** Its menu: one row per card that can hold a video. */
+function Menu() {
+  const row = (icon: string, t: string, d: string, cta: string, on = false) => (
+    <div className={`flex items-center gap-3 rounded-[12px] px-3 py-2.5 ${on ? 'bg-[#EEF5FE]' : ''}`}>
+      <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-[#EEF2F8] text-[16px]">{icon}</span>
+      <span className="min-w-0 flex-1 leading-tight">
+        <span className="block text-[13px] font-bold text-teton-ink">{t}</span>
+        <span className="block text-[11.5px] text-[#6B7380]">{d}</span>
       </span>
-      {hoverX && <span className="absolute -top-11 right-0 z-10 whitespace-nowrap rounded-[8px] bg-[#151517] px-2.5 py-1.5 text-[11.5px] font-semibold text-white shadow-lg">Tuck it away</span>}
-      <div className="overflow-hidden rounded-[18px] bg-[#151517] shadow-[0_20px_40px_-14px_rgba(21,21,23,.55)]">
-        <div className="relative aspect-[4/5] bg-gradient-to-br from-[#3B6E5A] via-[#2F5C82] to-[#20304A]">
-          <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/60 px-2 py-0.5 text-[11px] font-bold text-white"><Tri c="h-2 w-2" />{resumed ? '0:12 / 0:29' : '0:29'}</span>
-          {resumed && <span className="absolute inset-x-0 bottom-0 h-1 bg-white/20"><span className="block h-full w-[41%] bg-white" /></span>}
+      <span className={`whitespace-nowrap rounded-full px-3 py-1.5 text-[12px] font-bold ${on ? 'bg-[#2F7BEA] text-white' : 'border border-[#D5D9DE] text-[#2E3440]'}`}>{cta}</span>
+    </div>
+  );
+  return (
+    <div className="absolute right-5 top-[118px] z-20 w-[430px] rounded-[16px] border border-[#E2DED6] bg-white p-2 shadow-[0_24px_48px_-16px_rgba(21,21,23,.35)]">
+      <p className="px-3 pb-1 pt-2 text-[10.5px] font-extrabold uppercase tracking-[1.2px] text-[#8A919C]">Walk them through a card</p>
+      {row('🧮', 'Your numbers · ROI calculator', 'No walkthrough yet. Add one on the whole calculator, a section or a line.', '🎥 Add a video', true)}
+      {row('📊', 'Vendor decision matrix', 'No walkthrough yet', 'Add a video')}
+      <p className="mt-1 border-t border-[#EFEBE4] px-3 pt-2 pb-1 text-[11.5px] text-[#8A919C]">Takes you to the card’s page, ready to record. Your room page stays as it is.</p>
+    </div>
+  );
+}
+
+/** A slim room page in the editor. */
+function RoomPage({ tile = false, hover = false }: { tile?: boolean; hover?: boolean }) {
+  return (
+    <div className="grid min-h-[380px] grid-cols-[170px_1fr] gap-6 px-8 py-6">
+      <div className="space-y-2 text-[13px] text-[#6B7380]">
+        <p className="text-[11px] font-semibold">On this page</p>
+        <p>Welcome, Cedar Point</p>
+        <p>Decks &amp; documents</p>
+        <p>Your Teton team</p>
+      </div>
+      <div className="rounded-[16px] border border-[#E9E5DE] bg-white p-5">
+        <div className="flex items-center">
+          <p className="text-[19px] font-bold text-teton-ink">Decks &amp; documents</p>
+          <span className="ml-auto flex gap-3 text-[#8A919C]">{['☆', '↑', '↓', '⧉', '✕'].map((x) => <span key={x}>{x}</span>)}</span>
         </div>
-        <div className="px-3 py-2.5 text-center">
-          <p className="text-[13px] font-bold text-white">A quick hello from Dana</p>
-          <p className="text-[11.5px] text-white/60">Dana Lee</p>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          {[['↗', 'Teton overview deck', 'Link'], ['🧮', 'Your numbers', 'ROI calculator'], ['📊', 'Vendor decision matrix', 'Uploaded']].map(([i, t, d], k) => {
+            const calc = k === 1 && tile;
+            return (
+              <div key={t} className={`relative rounded-[14px] border bg-white p-3.5 ${calc && hover ? 'border-[#2F7BEA] shadow-[0_0_0_3px_rgba(47,123,234,.15)]' : 'border-[#E9E5DE]'}`}>
+                <div className="flex items-center gap-2.5">
+                  <span className="grid h-9 w-9 place-items-center rounded-[10px] bg-[#EEF2F8]">{i}</span>
+                  <span className="leading-tight"><span className="block text-[13.5px] font-bold text-teton-ink">{t}</span><span className="block text-[11.5px] text-[#6B7380]">{d}</span></span>
+                </div>
+                {calc && (
+                  <span className={`mt-3 inline-flex h-7 items-center gap-1.5 rounded-full border border-dashed border-[#2F7BEA] px-2.5 text-[11.5px] font-bold text-[#1F5FB5] ${hover ? 'bg-[#2F7BEA] text-white border-solid' : 'bg-[#EEF5FE]'}`}><Cam c="h-3.5 w-3.5" />Add a walkthrough</span>
+                )}
+              </div>
+            );
+          })}
         </div>
       </div>
     </div>
   );
 }
 
-/** The tucked-away button. */
-function Tucked({ hover = false, watched = false, phone = false, fresh = false, className = 'bottom-6 right-6' }: { hover?: boolean; watched?: boolean; phone?: boolean; fresh?: boolean; className?: string }) {
+/** Cards mode with the calculator card open on its Page tab. */
+function CalcCard({ pulse = false, done = false }: { pulse?: boolean; done?: boolean }) {
   return (
-    <div className={`absolute ${phone ? 'bottom-5 right-4' : className} flex items-center gap-2`}>
-      {hover && <span className="whitespace-nowrap rounded-[8px] bg-[#151517] px-2.5 py-1.5 text-[11.5px] font-semibold text-white shadow-lg">{watched ? 'Watch Dana’s hello again' : 'Finish Dana’s hello · 0:17 left'}</span>}
-      <span className={`relative inline-flex h-[52px] items-center gap-2.5 rounded-full bg-[#151517] pl-1.5 text-white shadow-[0_14px_30px_-10px_rgba(21,21,23,.6)] ${phone ? 'pr-1.5' : 'pr-4'} ${hover ? 'ring-4 ring-[#2F7BEA]/30' : ''}`}>
-        <span className="relative">
-          <Face s={40} ring={false} />
-          {!watched && !fresh && (
-            <svg viewBox="0 0 44 44" className="absolute -inset-[2px] h-[44px] w-[44px] -rotate-90">
-              <circle cx="22" cy="22" r="20.5" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="2.5" />
-              <circle cx="22" cy="22" r="20.5" fill="none" stroke="#3FA672" strokeWidth="2.5" strokeDasharray="128.8" strokeDashoffset={128.8 * 0.59} strokeLinecap="round" />
-            </svg>
-          )}
-          <span className={`absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full ring-2 ring-[#151517] ${watched ? 'bg-[#3FA672]' : 'bg-white text-[#151517]'}`}>
-            {watched ? <svg viewBox="0 0 16 16" className="h-2.5 w-2.5" fill="none" stroke="white" strokeWidth="2.6" strokeLinecap="round"><path d="M3.5 8.5l3 3 6-7" /></svg> : <Tri c="h-2 w-2" />}
-          </span>
-          {fresh && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-[#E8664A] ring-2 ring-[#151517]" />}
-        </span>
-        {!phone && (
-          <span className="leading-tight">
-            <span className="block text-[12.5px] font-bold">{fresh ? 'New from Dana' : watched ? 'Watch again' : 'Dana’s hello'}</span>
-            <span className="block text-[11px] tabular-nums text-white/60">{fresh ? '0:41' : watched ? 'Watched · 0:29' : '0:12 of 0:29'}</span>
-          </span>
-        )}
-      </span>
+    <div className="grid grid-cols-[260px_1fr]">
+      <div className="space-y-2 border-r border-[#E9E5DE] bg-[#F4F2EE] p-4">
+        <p className="text-[10.5px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">Decks &amp; documents</p>
+        {[['↗', 'Teton overview deck', 'Link'], ['🧮', 'Your numbers', 'ROI calculator'], ['📊', 'Vendor decision matrix', 'Uploaded']].map(([i, t, d], k) => (
+          <div key={t} className={`flex items-center gap-2.5 rounded-[12px] border bg-white p-2.5 ${k === 1 ? 'border-[#2F7BEA] shadow-[0_0_0_3px_rgba(47,123,234,.15)]' : 'border-[#E9E5DE]'}`}>
+            <span className="grid h-8 w-8 place-items-center rounded-[9px] bg-[#EEF2F8] text-[14px]">{i}</span>
+            <span className="leading-tight"><span className="block text-[12.5px] font-bold text-teton-ink">{t}</span><span className="block text-[11px] text-[#6B7380]">{d}</span></span>
+          </div>
+        ))}
+      </div>
+      <div className="relative p-6">
+        <div className="flex items-start">
+          <div>
+            <p className="text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Decks &amp; documents</p>
+            <p className="text-[22px] font-bold text-teton-ink">Your numbers</p>
+          </div>
+          <span className="ml-auto flex rounded-[10px] bg-[#F1EEE8] p-1 text-[12.5px] font-semibold"><span className="px-3 py-1 text-[#6B7380]">Settings</span><span className="rounded-[8px] bg-white px-3 py-1 text-teton-ink shadow-sm">Page</span></span>
+        </div>
+        <div className="mt-4 rounded-[16px] border border-[#E9E5DE] bg-white p-5">
+          <p className="text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#D9483B]">ROI calculator</p>
+          <p className="text-[26px] font-bold text-teton-ink">Your numbers</p>
+          <div className="mt-3 flex items-center gap-3">
+            {done ? (
+              <span className="inline-flex h-10 items-center gap-2 rounded-full border border-[#E2DED6] bg-white pl-1.5 pr-4 text-[13.5px] font-semibold text-teton-ink shadow-sm"><span className="grid h-7 w-7 place-items-center rounded-full bg-teton-ink text-[10px] text-white">▶</span>Watch · Dana’s walkthrough<span className="font-medium text-[#8A919C]">0:42</span></span>
+            ) : (
+              <span className={`relative inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-dashed border-[#2F7BEA] bg-[#EEF5FE] px-3.5 text-[13px] font-bold text-[#1F5FB5] ${pulse ? 'ring-[6px] ring-[#2F7BEA]/30' : ''}`}>🎥 Walk them through the whole calculator</span>
+            )}
+            {!done && <span className="text-[12px] text-[#6B7380]">or add a note on a section or a line</span>}
+          </div>
+          <div className="mt-4 grid grid-cols-[1fr_220px] gap-4">
+            <div className="rounded-[12px] border border-[#EFEBE4] p-4">
+              <div className="flex items-center"><p className="text-[15px] font-bold text-teton-ink">Annual Return on Teton Analysis</p><span className="ml-auto rounded-full border border-dashed border-[#2F7BEA] bg-[#EEF5FE] px-2.5 py-1 text-[11px] font-bold text-[#1F5FB5]">🎥 Add a note</span></div>
+              <div className="mt-3 h-16 rounded-[10px] bg-[#F4F2EE]" />
+            </div>
+            <div className="space-y-2 rounded-[12px] border border-[#EFEBE4] p-3 text-[12px] text-[#3A414C]">
+              {['Staffing Alignment', 'Fall cost avoidance', 'Tech replacement'].map((l) => <div key={l} className="flex items-center justify-between"><span>{l}</span><span className="rounded-full border border-dashed border-[#2F7BEA] px-1.5 text-[10px] text-[#1F5FB5]">🎙＋</span></div>)}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** The existing recorder drawer, on the right. */
+function Drawer() {
+  return (
+    <div className="absolute inset-y-0 right-0 z-20 w-[360px] border-l border-[#E2DED6] bg-white p-5 shadow-[-20px_0_40px_-20px_rgba(21,21,23,.3)]">
+      <p className="text-[16px] font-bold text-teton-ink">Video note on the whole calculator</p>
+      <p className="mt-1 text-[12.5px] text-[#6B7380]">They’ll see it as “Watch · Dana’s walkthrough” at the top of the calculator.</p>
+      <div className="mt-4 grid grid-cols-3 gap-2 text-center text-[12px] font-bold">
+        <span className="rounded-[10px] bg-teton-ink py-2 text-white">🎥 Video</span>
+        <span className="rounded-[10px] border border-[#D5D9DE] py-2 text-[#2E3440]">🎙 Audio</span>
+        <span className="rounded-[10px] border border-[#D5D9DE] py-2 text-[#2E3440]">⤒ Upload</span>
+      </div>
+      <div className="mt-4 aspect-video rounded-[14px] bg-gradient-to-br from-[#2E3440] to-[#15181D]" />
+      <span className="mt-4 block rounded-full bg-[#D9483B] py-2.5 text-center text-[13px] font-bold text-white">● Start recording</span>
     </div>
   );
 }
@@ -122,74 +182,51 @@ export default function Page() {
   return (
     <main className="min-h-screen space-y-14 bg-[#FBFAF8] px-10 py-10">
       <div className="max-w-[1100px]">
-        <h1 className="text-[30px] font-bold text-teton-ink">Room video: tuck it away, bring it back</h1>
-        <p className="mt-1 text-[15px] text-[#5A6270]">Today the ✕ hides the rep’s video until the prospect enters the room again. Instead, ✕ tucks it into a small button in the same corner. One click brings the video back, from where they stopped.</p>
+        <h1 className="text-[30px] font-bold text-teton-ink">Add a video to the ROI calculator from the room editor</h1>
+        <p className="mt-1 text-[15px] text-[#5A6270]">Today the only way in is Cards → the calculator card → Page. Instead, the room editor offers it where the rep already is, and one click lands them on the calculator’s page with the record button lit up.</p>
       </div>
 
       <section>
-        <Label n={1} t="The ✕ says what it now does" d="Hovering the ✕ turns it into a “tuck away” arrow with a tooltip, so nobody thinks they’re losing the video. Nothing else on the card changes." />
-        <Room>
-          <Card hoverX />
-          <Callout className="bottom-[40px] right-[240px]">Same corner, same ✕. Hover says “Tuck it away”.</Callout>
-        </Room>
+        <Label n={1} t="A prompt in the editor strip" d="While the calculator has no walkthrough, the Room page / Cards strip shows a dashed “Add a video to your ROI calculator” chip on the right. It’s there whichever page of the room they’re editing, and whether or not the calculator’s card is on the room page." />
+        <Shell mode="room" strip={<><span className="text-[12.5px] text-[#6B7380]">The room as your prospect sees it. Click any text to change it.</span><Chip /></>}>
+          <RoomPage />
+          <Callout className="right-6 top-[120px]">Dashed and blue like the other “add” prompts. It disappears once a walkthrough exists (see frame 5).</Callout>
+        </Shell>
       </section>
 
       <section>
-        <Label n={2} t="It shrinks into a button" d="The card scales down into the corner (about 250 ms; with reduced motion it just swaps) and leaves a small dark button: the rep’s face, a ring showing how much they’ve watched, and the time." />
-        <div className="grid grid-cols-2 gap-6">
-          <Room>
-            <Card shrinking />
-            <Callout className="bottom-[30px] right-[200px]">Shrinks toward the corner as it fades.</Callout>
-          </Room>
-          <Room>
-            <Tucked />
-            <Callout className="bottom-[30px] right-[300px]">The green ring is how far they got. ▶ on the face means “play”.</Callout>
-          </Room>
-        </div>
+        <Label n={2} t="Clicking it opens a short menu" d="One row per card that can hold a video: the ROI calculator and the decision matrix, when they’re in the room. Rows the deal doesn’t have aren’t shown; with only the calculator, the chip goes straight there (frame 3)." />
+        <Shell mode="room" strip={<><span className="text-[12.5px] text-[#6B7380]">The room as your prospect sees it. Click any text to change it.</span><Chip open /></>}>
+          <RoomPage />
+          <Menu />
+        </Shell>
       </section>
 
       <section>
-        <Label n={3} t="Hover, then click to bring it back" d="Hover shows how much is left. A click grows the card back out of the button and plays from where they stopped. If it had played to the end, it starts again from the beginning." />
-        <div className="grid grid-cols-2 gap-6">
-          <Room>
-            <Tucked hover />
-          </Room>
-          <Room>
-            <Card resumed />
-            <Callout className="bottom-[30px] right-[236px]">Picks up at 0:12. Its ✕ tucks it away again.</Callout>
-          </Room>
-        </div>
+        <Label n={3} t="…and lands on the calculator’s page, ready to record" d="The strip’s pill slides to Cards, the calculator card is selected on the left, its Page tab is open, and “Walk them through the whole calculator” glows for a few seconds. The section and line prompts are right there too." />
+        <Shell mode="cards" strip={<span className="text-[12.5px] text-[#6B7380]">Each card’s settings and its own page.</span>}>
+          <CalcCard pulse />
+          <Callout className="left-[640px] top-[150px]">Glows for about 3 seconds so their eye goes straight to it.</Callout>
+        </Shell>
       </section>
 
       <section>
-        <Label n={4} t="After they’ve watched it all" d="The ring becomes a green check and the label reads “Watch again”. The button stays, so the video is always one click away." />
-        <div className="grid grid-cols-2 gap-6">
-          <Room>
-            <Tucked watched />
-          </Room>
-          <Room>
-            <Tucked watched hover />
-          </Room>
-        </div>
+        <Label n={4} t="From the menu’s “Add a video”, the recorder is already open" d="Picking a row in the menu goes one step further: the recorder drawer opens on the whole calculator, so the rep can hit record straight away. Closing it leaves them on the calculator’s page." />
+        <Shell mode="cards" strip={<span className="text-[12.5px] text-[#6B7380]">Each card’s settings and its own page.</span>}>
+          <CalcCard />
+          <Drawer />
+        </Shell>
       </section>
 
       <section>
-        <Label n={5} t="It remembers, and nudges when the video changes" d="Tucked away stays tucked away on their next visit (remembered per room in their browser), so the video doesn’t pop out at them every time. If the rep records a new room video, the button shows a coral dot and “New from Dana” until they play it." />
-        <Room>
-          <Tucked fresh />
-          <Callout className="bottom-[30px] right-[260px]">A new video: a dot until they play it.</Callout>
-        </Room>
-      </section>
-
-      <section>
-        <Label n={6} t="On a phone" d="Just the round face button, bottom-right, clear of the tabs and the browser bar. Tapping it opens the video as the bottom sheet it uses today." />
-        <div className="flex gap-8">
-          <Room phone>
-            <Tucked phone />
-          </Room>
-          <Room phone>
-            <Tucked phone watched />
-          </Room>
+        <Label n={5} t="On the room page itself, and after it’s added" d="When the calculator’s card is on a room page, its tile gets the same dashed “Add a walkthrough” (left, on hover). Once there’s a walkthrough, the strip chip turns quiet: “Videos on your cards · 1”, which opens the same menu to re-record or add more (right)." />
+        <div className="space-y-6">
+          <Shell mode="room" strip={<Chip />}>
+            <RoomPage tile hover />
+          </Shell>
+          <Shell mode="room" strip={<Chip has />}>
+            <RoomPage />
+          </Shell>
         </div>
       </section>
     </main>
