@@ -453,6 +453,8 @@ export function ResourcesEditor({
         <SharePicker
           quoteId={quoteId}
           anchor={shareMenu}
+          canProposal={!!d?.latestSaved}
+          versionNo={d?.latestSaved?.versionNo ?? null}
           onClose={() => setShareMenu(false)}
           onPick={(c) => {
             setShareMenu(false);
@@ -460,7 +462,7 @@ export function ResourcesEditor({
           }}
         />
       )}
-      {sharing && <ShareDialog key={sharing} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
+      {sharing && <ShareDialog key={sharing === 'current' ? 'current' : Object.entries(sharing).filter(([, v]) => v).map(([k]) => k).join()} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
       <div className="flex-shrink-0 bg-[#16181D] text-white px-4 md:px-5 py-2">
         <div className="flex items-center gap-3 min-h-[48px] md:min-h-[48px]">
           <div className="min-w-0 flex-1 md:flex-none">

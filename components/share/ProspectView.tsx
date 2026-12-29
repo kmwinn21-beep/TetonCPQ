@@ -5,7 +5,7 @@
  * page or a section to comment on it), Comments (theirs and the team's replies, and a general comment), and PDF when
  * the rep allows it. A warning when the link expires within a week.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { PriceLine } from '@/lib/pricing/lines';
 import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/data/quotes';
@@ -24,6 +24,8 @@ import { PageQuestionBadges, QuestionsButton, QuestionsPanel, useQuestions } fro
 import { ProspectAgreementTab, useAgreementTab } from './ProspectAgreementTab';
 import { ProposalFab, ProposalPhoneFab, ProposalRequestDialog, useProposalRequest } from './ProspectProposalRequest';
 import type { ProspectTabId } from './ProspectResources';
+import { ProspectCalcTab, type CalcTabData } from './ProspectCalcTab';
+import { ProspectMatrix } from '@/components/matrix/MatrixPages';
 
 const longDay = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', day: 'numeric' });
 
@@ -59,6 +61,10 @@ interface Props {
   docFigures?: { draft: QuoteDraft; outputs: StoredOutputs; lines: PriceLine[] } | null;
   /** The ROI calculator's figures when the proposal isn't shown (a deal room the calculator was shared on). */
   calcFigures?: { draft: QuoteDraft; outputs: StoredOutputs } | null;
+  /** The ROI calculator as its own tab (ticked in Share), null: none. */
+  calcTab?: CalcTabData | null;
+  /** The decision matrix as its own tab (ticked in Share): its card. */
+  matrixTab?: number | null;
 }
 
 export function ProspectView(p: Props) {
@@ -82,13 +88,14 @@ function Body(p: Props) {
   const [commenting, setCommenting] = useState(false);
   const contents = useContents();
   const questions = useQuestions(p.token);
-  const rt = useResourcesTab(p.token, contents.current, !!p.team);
+  const tabItems = useMemo(() => ({ ...(p.calcTab ? { calc: p.calcTab.resourceId } : {}), ...(p.matrixTab ? { matrix: p.matrixTab } : {}) }), [p.calcTab, p.matrixTab]);
+  const rt = useResourcesTab(p.token, contents.current, !!p.team, tabItems);
   const agreement = useAgreement(p.token, !!p.team || !!p.roomOnly);
   const proposalAsk = useProposalRequest(p.token, !p.team && !!p.roomOnly);
   const ag = useAgreementTab(p.token);
   // The tabs this person sees: the proposal and deal room (unless their access hides them) and the agreement once sent.
   const allowed = ag.data?.tabs ?? { proposal: true, resources: true };
-  const tabs: ProspectTabId[] = [...(p.draft && allowed.proposal ? (['proposal'] as const) : []), ...(rt.room && allowed.resources ? (['resources'] as const) : []), ...(ag.ready ? (['agreement'] as const) : [])];
+  const tabs: ProspectTabId[] = [...(p.draft && allowed.proposal ? (['proposal'] as const) : []), ...(rt.room && allowed.resources ? (['resources'] as const) : []), ...(p.calcTab ? (['calc'] as const) : []), ...(p.matrixTab ? (['matrix'] as const) : []), ...(ag.ready ? (['agreement'] as const) : [])];
   const tabsKey = tabs.join();
   const { tab, setTab } = rt;
   useEffect(() => {
@@ -99,6 +106,15 @@ function Body(p: Props) {
   useEffect(() => {
     if (ag.ready && new URLSearchParams(window.location.search).get('tab') === 'agreement') setTab('agreement');
   }, [ag.ready, setTab]);
+  // The calculator or matrix opened from the deal room (a card, a website section): it's a tab of its own here.
+  useEffect(() => {
+    if (rt.tab !== 'resources' || rt.sel === 'team') return;
+    const k = rt.sel === tabItems.calc ? 'calc' : rt.sel === tabItems.matrix ? 'matrix' : null;
+    if (!k) return;
+    rt.select('team');
+    setTab(k);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rt.sel, rt.tab, tabItems]);
   // Agreement documents waiting for this person's review (a badge on the Agreement tab).
   const reviewCount = ag.data?.view?.documents.filter((d) => d.pending === 'mine').length ?? 0;
   const onProposal = rt.tab === 'proposal';
@@ -233,6 +249,12 @@ function Body(p: Props) {
       )}
       {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} proposal={tabs.includes('proposal')} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} docRead={p.docFigures ? { figures: p.docFigures, defaults: p.defaults ?? null, versionId: p.versionId, versionNo: p.versionNo, savedAt: p.savedAt, dealName: p.dealName } : null} calcData={p.draft && p.outputs ? { draft: p.draft, outputs: p.outputs } : (p.calcFigures ?? null)} />}
       <BookmarkToast b={rt.bm} onView={rt.openBookmarks} />
+      {rt.tab === 'calc' && p.calcTab && <ProspectCalcTab key="calc" token={p.token} c={p.calcTab} onDownload={() => rt.push({ target: 'item', resourceId: p.calcTab!.resourceId, kind: 'download' })} />}
+      {rt.tab === 'matrix' && p.matrixTab && (
+        <main className="min-w-0 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+          <ProspectMatrix token={p.token} />
+        </main>
+      )}
       {rt.tab === 'agreement' && ag.ready && <ProspectAgreementTab token={p.token} a={ag} />}
       <div className={`transition-[padding] duration-200 motion-reduce:transition-none ${onProposal ? '' : 'hidden print:block'} ${contents.open && contents.mode === 'push' ? 'pl-[264px] print:pl-0' : ''}`}>
       <div className={`proposal-doc relative max-w-[8.5in] mx-auto pt-4 ${commenting ? 'prospect-commenting' : ''}`}>

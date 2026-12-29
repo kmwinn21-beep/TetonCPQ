@@ -13,6 +13,8 @@ export async function GET(_req: Request, { params }: { params: { token: string }
     const { db, l, who } = await prospectFor(params.token);
     // Their access can hide the deal room.
     if (!who.team && !(await prospectAccess(db, l.dealId, who.email)).showResources) return NextResponse.json({ room: null });
+    // The deal room wasn't ticked in Share: no Resources tab (the calculator and matrix have their own).
+    if (l.partsSet && !l.parts.room) return NextResponse.json({ room: null });
     // Documents: only those in the link's version, and only for people who may see its figures.
     const rd = await roomDocsFor(db, l, who);
     const room = await roomForLink(db, l, new Set(rd.docs.keys()), { calc: !!(await calcForLink(db, l, who)), who: { email: who.email, team: !!who.team } });

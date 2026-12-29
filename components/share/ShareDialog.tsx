@@ -20,6 +20,7 @@ import { EmailPreview, type EmailPart } from './EmailPreview';
 import { ResourcesSection } from '@/components/resources/ResourcesSection';
 import { ResourcesEditor } from '@/components/resources/ResourcesEditor';
 import type { ShareLink } from '@/lib/data/shareLinks';
+import { NO_PARTS, SHARE_PARTS, partsList, type SharePart, type ShareParts } from '@/lib/share/parts';
 import type { EmailText } from '@/lib/email/registry';
 import type { DealDetails } from '@/lib/dealDetails/shared';
 import { fullName, missingOf, type Stakeholder } from '@/lib/stakeholders';
@@ -38,8 +39,8 @@ const ROOM_INTRO = '';
  * two are deal-room links that open just that card).
  */
 type Content = 'both' | 'room' | 'calc' | 'matrix';
-export type ShareContent = Content;
-const choiceOf = (l: Pick<ShareLink, 'content' | 'calcOnly' | 'matrixOnly'>): Content => (l.calcOnly ? 'calc' : l.matrixOnly ? 'matrix' : l.content);
+/** What a Share opens with: the parts ticked in the menu. */
+export type ShareContent = ShareParts;
 const MATRIX_ICON = '▥';
 type EmailCfg = { enabled: boolean; text: EmailText };
 const DAY = 86400000;
@@ -122,21 +123,130 @@ function SharePages({ disabled }: { disabled: boolean }) {
   );
 }
 
-const OPT: Record<Content, { icon: string; title: string }> = {
-  both: { icon: '📄', title: 'Proposal + deal room' },
-  room: { icon: '🗂', title: 'Deal room only' },
-  calc: { icon: '⇅', title: 'ROI calculator only' },
-  matrix: { icon: MATRIX_ICON, title: 'Vendor decision matrix only' },
+const PART_UI: Record<SharePart, { icon: string; title: string; tab: string }> = {
+  proposal: { icon: '📄', title: 'Proposal', tab: 'Proposal' },
+  room: { icon: '🗂', title: 'Deal room', tab: 'Resources' },
+  calc: { icon: '⇅', title: 'ROI calculator', tab: 'ROI calculator' },
+  matrix: { icon: MATRIX_ICON, title: 'Vendor decision matrix', tab: 'Decision matrix' },
 };
+/** The proposal and the calculator read a saved version's figures. */
+const needsVersion = (k: SharePart) => k === 'proposal' || k === 'calc';
+const partsKey = (p: ShareParts) => partsList(p).join(',');
+/** What the dialog is about: the proposal, the deal room, or (no email from Teton) the calculator and/or matrix alone. */
+const modeOf = (p: ShareParts): Content => (p.proposal ? 'both' : p.room ? 'room' : p.calc && !p.matrix ? 'calc' : p.matrix && !p.calc ? 'matrix' : 'room');
+const DEFAULT_PARTS = (canProposal: boolean): ShareParts => ({ proposal: canProposal, room: true, calc: false, matrix: false });
 
-/** Step one of sharing: what goes on the link. A menu under the button (a sheet on phones), not a dialog. */
-export function SharePicker({ quoteId, anchor, onPick, onClose, center = false, selected }: { quoteId: number; anchor: DOMRect | null; onPick: (c: Content) => void; onClose: () => void; center?: boolean; selected?: Content }) {
-  const [now, setNow] = useState<{ c: Content; people: number } | null | undefined>(undefined);
+/** A checkbox: ✓ when ticked, a dash when some of what it stands for is (Share all). */
+function CheckBox({ on, mixed = false }: { on: boolean; mixed?: boolean }) {
+  const lit = on || mixed;
+  return (
+    <span aria-hidden="true" className={`grid h-5 w-5 flex-none place-items-center rounded-[6px] border-2 transition-colors duration-150 motion-reduce:transition-none ${lit ? 'border-teton-ink bg-teton-ink' : 'border-[#C9CDD3] bg-white'}`}>
+      <svg viewBox="0 0 16 16" className={`h-3 w-3 text-white transition-transform duration-150 motion-reduce:transition-none ${lit ? 'scale-100' : 'scale-0'}`} fill="none" stroke="currentColor" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round">
+        {mixed && !on ? <path d="M4 8h8" /> : <path d="M3.5 8.5l3 3 6-7" />}
+      </svg>
+    </span>
+  );
+}
+
+/**
+ * What goes on the link: a box for each part and "Share all" above them (a dash when only some are ticked). Below, the
+ * tabs the prospect will get. Used in the Share menu and in the Share dialog.
+ */
+export function PartChecks({ value, onChange, canProposal, versionNo, now = null, disabled = false, preview = true }: { value: ShareParts; onChange: (p: ShareParts) => void; canProposal: boolean; versionNo: number | null; /** What the live link shares now (a "Shared now" chip). */ now?: ShareParts | null; disabled?: boolean; preview?: boolean }) {
+  const can = (k: SharePart) => !disabled && (canProposal || !needsVersion(k));
+  const avail = SHARE_PARTS.filter(can);
+  const n = partsList(value).length;
+  const allOn = avail.length > 0 && avail.every((k) => value[k]);
+  const setAll = () => onChange(allOn ? { ...NO_PARTS } : { ...value, ...Object.fromEntries(avail.map((k) => [k, true])) });
+  const hint = (k: SharePart) =>
+    !canProposal && needsVersion(k)
+      ? k === 'proposal'
+        ? 'Save a version first to add the proposal'
+        : 'Save a version first: the calculator reads its ROI'
+      : k === 'proposal'
+        ? `The business case${versionNo ? ` (v${versionNo})` : ''}`
+        : k === 'room'
+          ? 'Resources, your team, floor plans'
+          : k === 'calc'
+            ? 'Their ROI, with numbers they can change'
+            : 'Their team scores vendors side by side';
+  const only = n === 1 ? partsList(value)[0] : null;
+  const lite = n > 0 && !value.proposal && !value.room;
+  return (
+    <div>
+      <button type="button" role="menuitemcheckbox" aria-checked={allOn ? true : n ? 'mixed' : false} disabled={!avail.length} onClick={setAll} className="flex w-full min-h-[46px] items-center gap-3 rounded-xl px-3 text-left transition-colors duration-150 hover:bg-teton-almost-white disabled:opacity-50">
+        <CheckBox on={allOn} mixed={n > 0} />
+        <b className="flex-1 text-[13.5px] font-semibold">Share all</b>
+        <span className="text-[11.5px] text-teton-ui-gray">
+          {n} of {avail.length || SHARE_PARTS.length}
+        </span>
+      </button>
+      <Collapse open={allOn && preview}>
+        <p className="mx-3 mb-1.5 rounded-[10px] bg-teton-almost-white px-3 py-2 text-[11.5px] leading-snug text-teton-ui-gray">Everything there is now. Something you add to the deal later waits until you tick it.</p>
+      </Collapse>
+      <div className="mx-3 border-t border-teton-off-white" />
+      {SHARE_PARTS.map((k) => {
+        const on = value[k];
+        const off = !can(k);
+        return (
+          <button key={k} type="button" role="menuitemcheckbox" aria-checked={on} disabled={off} onClick={() => onChange({ ...value, [k]: !on })} className={`mt-0.5 flex w-full min-h-[54px] items-center gap-3 rounded-xl px-3 py-1.5 text-left transition-colors duration-150 hover:bg-teton-almost-white disabled:cursor-not-allowed ${on ? 'bg-[#FAF8F5]' : ''} ${off ? 'opacity-50' : ''}`}>
+            <CheckBox on={on} />
+            <span className="grid h-9 w-9 flex-none place-items-center rounded-[10px] bg-teton-almost-white text-[16px]" aria-hidden="true">{PART_UI[k].icon}</span>
+            <span className="min-w-0 flex-1">
+              <span className="flex flex-wrap items-center gap-x-2">
+                <b className="text-[13.5px] font-semibold">{PART_UI[k].title}</b>
+                {now?.[k] && <span className="whitespace-nowrap rounded-full bg-[#E9F0FC] px-1.5 py-px text-[10.5px] font-bold text-[#2F78C8]">Shared now</span>}
+              </span>
+              <span className="block text-[11.5px] leading-snug text-teton-ui-gray">{hint(k)}</span>
+            </span>
+          </button>
+        );
+      })}
+      {preview && (
+        <>
+          <p className="mx-3 mt-1.5 border-t border-teton-off-white pt-2 text-[11.5px] leading-snug text-teton-ui-gray">The Agreement tab shows to the people you give agreement access, in the next step.</p>
+          <div className="mx-1 mt-2 rounded-[12px] bg-teton-almost-white p-2.5">
+            <p className="text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray">Their tabs</p>
+            <Collapse open={n > 0}>
+              <div className="mt-1.5 flex flex-wrap gap-1">
+                {partsList(value).map((k) => (
+                  <span key={k} className="rounded-[8px] bg-white px-2 py-1 text-[12px] font-semibold shadow-sm [animation:fadeIn_.15s_ease-out] motion-reduce:[animation:none]">
+                    {PART_UI[k].tab}
+                  </span>
+                ))}
+              </div>
+            </Collapse>
+            <p className="mt-1.5 text-[11.5px] leading-snug text-teton-ui-gray">
+              {!n
+                ? 'Tick at least one.'
+                : only === 'calc' || only === 'matrix'
+                  ? `Opens straight on the ${only === 'calc' ? 'calculator' : 'matrix'}. No email from Teton: you send the link yourself.`
+                  : lite
+                    ? 'No email from Teton: you send the link yourself.'
+                    : n === 1
+                      ? 'Just this, no other tabs.'
+                      : 'One tab each, in this order.'}
+            </p>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+/** Step one of sharing: tick what goes on the link. A menu under the button (a sheet on phones), not a dialog. */
+export function SharePicker({ quoteId, anchor, onPick, onClose, center = false, selected, canProposal = true, versionNo = null }: { quoteId: number; anchor: DOMRect | null; onPick: (p: ShareParts) => void; onClose: () => void; center?: boolean; /** What's ticked in the dialog (changing it from there). */ selected?: ShareParts; /** A saved version exists (the proposal and calculator need one). */ canProposal?: boolean; versionNo?: number | null }) {
+  const [now, setNow] = useState<{ parts: ShareParts; people: number } | null | undefined>(undefined);
+  const [ticks, setTicks] = useState<ShareParts | null>(selected ?? null);
   const [closing, setClosing] = useState(false);
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/share`, { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
-      .then((j: { link?: ShareLink | null } | null) => setNow(j?.link ? { c: choiceOf(j.link), people: j.link.people.length } : null));
+      .then((j: { link?: ShareLink | null } | null) => {
+        const l = j?.link ?? null;
+        setNow(l ? { parts: l.parts, people: l.people.length } : null);
+        setTicks((t) => t ?? (l ? l.parts : DEFAULT_PARTS(canProposal)));
+      });
     // Esc closes only this menu (over the Share dialog, the dialog stays).
     const k = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -149,34 +259,30 @@ export function SharePicker({ quoteId, anchor, onPick, onClose, center = false, 
   }, [quoteId]);
   const shut = (then?: () => void) => { setClosing(true); setTimeout(then ?? onClose, 160); };
   const right = anchor ? Math.max(12, window.innerWidth - anchor.right) : 12;
+  const n = ticks ? partsList(ticks).length : 0;
+  const same = !!ticks && !!now && partsKey(ticks) === partsKey(now.parts);
   return (
     <div className={`no-print fixed inset-0 z-[90] whitespace-normal text-left ${center ? 'flex items-end sm:items-center justify-center' : ''}`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`absolute inset-0 ${center ? 'bg-black/30 backdrop-blur-[3px]' : 'bg-black/30 sm:bg-transparent'} transition-opacity duration-150 ${closing ? 'opacity-0' : '[animation:fadeIn_.15s_ease-out]'}`} onClick={() => shut()} />
       <div
         role="menu"
         aria-label="What do you want to share?"
-        className={`${center ? 'relative max-sm:w-full sm:[animation:fadeScale_.18s_ease-out]' : 'absolute'} max-sm:inset-x-0 max-sm:bottom-0 max-sm:rounded-t-2xl sm:w-[380px] sm:rounded-2xl bg-white text-teton-ink shadow-[0_18px_50px_rgba(0,0,0,.22)] ring-1 ring-black/5 p-2 transition-[opacity,transform] duration-150 motion-reduce:transition-none motion-reduce:[animation:none] ${closing ? 'opacity-0 sm:-translate-y-1 max-sm:translate-y-4' : center ? 'max-sm:[animation:sheetUp_.22s_ease-out]' : 'max-sm:[animation:sheetUp_.22s_ease-out] sm:[animation:fadeUp_.15s_ease-out]'}`}
-        style={!center && typeof window !== 'undefined' && window.innerWidth >= 640 ? { top: (anchor?.bottom ?? 56) + 8, right } : undefined}
+        className={`${center ? 'relative max-sm:w-full sm:[animation:fadeScale_.18s_ease-out]' : 'absolute'} max-sm:inset-x-0 max-sm:bottom-0 max-sm:max-h-[92dvh] max-sm:overflow-y-auto max-sm:rounded-t-2xl sm:w-[400px] sm:rounded-2xl bg-white text-teton-ink shadow-[0_18px_50px_rgba(0,0,0,.22)] ring-1 ring-black/5 p-2 transition-[opacity,transform] duration-150 motion-reduce:transition-none motion-reduce:[animation:none] ${closing ? 'opacity-0 sm:-translate-y-1 max-sm:translate-y-4' : center ? 'max-sm:[animation:sheetUp_.22s_ease-out]' : 'max-sm:[animation:sheetUp_.22s_ease-out] sm:[animation:fadeUp_.15s_ease-out]'}`}
+        style={!center && typeof window !== 'undefined' && window.innerWidth >= 640 ? { top: (anchor?.bottom ?? 56) + 8, right, maxHeight: `calc(100dvh - ${(anchor?.bottom ?? 56) + 20}px)`, overflowY: 'auto' } : undefined}
       >
         <div className="sm:hidden mx-auto mb-1 mt-1 h-1 w-10 rounded-full bg-teton-pale-gray" />
         <p className="px-3 pt-2 pb-1.5 text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray">What do you want to share?</p>
-        {(['both', 'room', 'calc', 'matrix'] as const).map((c) => {
-          const cur = now?.c === c;
-          const sel = selected === c;
-          return (
-            <button key={c} type="button" role="menuitem" onClick={() => shut(() => onPick(c))} className={`w-full min-h-[52px] flex items-center gap-3 rounded-xl px-3 py-2 text-left transition-colors duration-150 hover:bg-teton-almost-white ${sel ? 'ring-1 ring-teton-ink' : cur ? 'bg-[#F4F8FE]' : ''}`} aria-current={sel || undefined}>
-              <span className="w-9 h-9 flex-shrink-0 rounded-[10px] bg-teton-almost-white flex items-center justify-center text-[16px]" aria-hidden="true">{OPT[c].icon}</span>
-              <span className="min-w-0 flex-1 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-                <b className="text-[13.5px] font-semibold">{OPT[c].title}</b>
-                {cur && <span className="rounded-full bg-[#E9F0FC] px-1.5 py-px text-[10.5px] font-bold text-[#2F78C8] whitespace-nowrap">Shared now{now?.people ? ` · ${now.people} ${now.people === 1 ? 'person' : 'people'}` : ''}</span>}
-              </span>
-              {sel ? (
-                <svg className="w-4 h-4 flex-shrink-0 text-teton-ink" fill="none" stroke="currentColor" strokeWidth={2.6} viewBox="0 0 24 24" aria-label="Selected"><path strokeLinecap="round" strokeLinejoin="round" d="M5 12.5l4.5 4.5L19 7.5" /></svg>
-              ) : <svg className="w-3.5 h-3.5 flex-shrink-0 text-teton-pale-gray" fill="none" stroke="currentColor" strokeWidth={2.4} viewBox="0 0 24 24" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 6l6 6-6 6" /></svg>}
-            </button>
-          );
-        })}
-        {now && <p className="mx-3 mt-1 mb-1.5 border-t border-teton-off-white pt-2 text-[11.5px] leading-snug text-teton-ui-gray">One link per deal. Picking another option changes what that link shows.</p>}
+        {ticks ? (
+          <PartChecks value={ticks} onChange={setTicks} canProposal={canProposal} versionNo={versionNo} now={now?.parts ?? null} />
+        ) : (
+          <p className="px-3 py-6 text-center text-[13px] text-teton-ui-gray">Loading…</p>
+        )}
+        <div className="flex items-center gap-2 p-2 pt-3">
+          <span className="flex-1 text-[11.5px] leading-snug text-teton-ui-gray">{now ? `One link per deal${now.people ? `, ${now.people} ${now.people === 1 ? 'person' : 'people'} on it` : ''}. This changes what it shows.` : 'One link per deal.'}</span>
+          <button type="button" disabled={!n} onClick={() => ticks && shut(() => onPick(ticks))} className="inline-flex min-h-[40px] items-center rounded-[11px] bg-teton-ink px-4 text-[13.5px] font-semibold text-white transition-colors duration-150 hover:bg-black disabled:opacity-40">
+            {selected ? 'Done' : same ? 'Next' : `Next · share ${n}`}
+          </button>
+        </div>
       </div>
     </div>
   );
@@ -185,7 +291,7 @@ export function SharePicker({ quoteId, anchor, onPick, onClose, center = false, 
 export function ShareButton({ quoteId, versionId, versionNo, className }: { quoteId: number; versionId: number; versionNo: number; className: string }) {
   const [open, setOpen] = useState<false | 'plain' | 'version'>(false);
   const [menu, setMenu] = useState<DOMRect | null | false>(false);
-  const [pick, setPick] = useState<Content>('both');
+  const [pick, setPick] = useState<ShareParts | null>(null);
   // "Update the link to vN" (a document changed since the shared version): open set to show this version.
   useEffect(() => {
     const on = () => setOpen('version');
@@ -213,8 +319,8 @@ export function ShareButton({ quoteId, versionId, versionNo, className }: { quot
         <span data-hide-at="2">Share</span>
       </button>
       {/* On the page itself, not inside the toolbar (whose no-wrap text and layout would leak in). */}
-      {menu !== false && createPortal(<SharePicker quoteId={quoteId} anchor={menu} onClose={() => setMenu(false)} onPick={(c) => { setMenu(false); setPick(c); setOpen('plain'); }} />, document.body)}
-      {open && createPortal(<ShareDialog key={pick} quoteId={quoteId} versionId={versionId} versionNo={versionNo} startThisVersion={open === 'version'} pick={open === 'plain' ? pick : undefined} pickFirst onClose={() => setOpen(false)} />, document.body)}
+      {menu !== false && createPortal(<SharePicker quoteId={quoteId} anchor={menu} versionNo={versionNo} onClose={() => setMenu(false)} onPick={(c) => { setMenu(false); setPick(c); setOpen('plain'); }} />, document.body)}
+      {open && createPortal(<ShareDialog key={pick ? partsList(pick).join() : 'live'} quoteId={quoteId} versionId={versionId} versionNo={versionNo} startThisVersion={open === 'version'} pick={open === 'plain' && pick ? pick : undefined} pickFirst onClose={() => setOpen(false)} />, document.body)}
       {room !== false && createPortal(<ResourcesEditor quoteId={quoteId} versionId={versionId} linkUrl={room} onClose={closeRoom} />, document.body)}
     </>
   );
@@ -268,7 +374,7 @@ function Toggle({ on, onChange, label }: { on: boolean; onChange: (v: boolean) =
  * The Share dialog. `versionId` is the saved version being viewed (null on a deal with nothing saved yet: then only
  * the deal room can be shared, and the proposal can be added once a version is saved).
  */
-export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false, fromRoomEditor = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: Content; pickFirst?: boolean; fromRoomEditor?: boolean }) {
+export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisVersion = false, pick, pickFirst = false, fromRoomEditor = false }: { quoteId: number; versionId: number | null; versionNo: number | null; onClose: () => void; startThisVersion?: boolean; pick?: ShareParts; pickFirst?: boolean; fromRoomEditor?: boolean }) {
   useTrack('share', quoteId);
   const [closing, setClosing] = useState(false);
   const [loaded, setLoaded] = useState(false);
@@ -341,7 +447,9 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const [focus, setFocus] = useState<EmailPart | null>(null);
   const [tab, setTab] = useState<'form' | 'preview'>('form');
   // What's on the link: the proposal and the deal room, or the deal room on its own (no proposal yet).
-  const [content, setContent] = useState<Content>(versionId ? 'both' : 'room');
+  const [parts, setParts] = useState<ShareParts>(() => DEFAULT_PARTS(!!versionId));
+  // What the dialog is about: the proposal, the deal room, or the calculator and/or matrix alone.
+  const content = modeOf(parts);
   const [emails, setEmails] = useState<{ share: EmailCfg; room: EmailCfg } | null>(null);
   const [roomFacts, setRoomFacts] = useState({ resources: 0, people: 0 });
   // Adding the proposal to a deal-room-only link: email everyone ("Your proposal is ready"), or not.
@@ -352,11 +460,11 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
     setConfirmAdd(false);
     if (!l) {
       setProposalName(`${deal} proposal`.trim());
-      setContent(versionId ? 'both' : 'room');
+      setParts(DEFAULT_PARTS(!!versionId));
       setIntro(versionId ? DEFAULT_INTRO : ROOM_INTRO);
       return;
     }
-    setContent(choiceOf(l));
+    setParts(l.parts);
     setCalcEdit(l.calcEdit);
     setCalcAdd(l.calcAddPeople);
     setMxAdd(l.matrixAddPeople);
@@ -392,8 +500,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
         setPreparedOn(j.preparedOn ?? null);
         fill(j.link, j.dealName ?? '');
         if (pick) {
-          setContent(pick);
-          if (!j.link || j.link.content !== (pick === 'room' ? 'room' : 'both')) setIntro(pick === 'room' ? ROOM_INTRO : DEFAULT_INTRO);
+          setParts(pick);
+          if (!j.link || j.link.parts.proposal !== pick.proposal) setIntro(pick.proposal ? DEFAULT_INTRO : ROOM_INTRO);
         }
         setCanEdit(j.canEdit !== false);
         setLoaded(true);
@@ -442,18 +550,19 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   };
   const stdIntro = content === 'room' ? ROOM_INTRO : DEFAULT_INTRO;
   /** Switch what's shared; an untouched opening line follows the choice. */
-  const pickContent = (c: Content) => {
-    if (c === content) return;
+  const pickParts = (p: ShareParts) => {
+    if (!partsList(p).length) return;
+    const c = modeOf(p);
     if (intro.trim() === (content === 'room' ? ROOM_INTRO : DEFAULT_INTRO)) setIntro(c === 'room' ? ROOM_INTRO : DEFAULT_INTRO);
-    setContent(c);
+    setParts(p);
     setConfirmAdd(false);
   };
   // The proposal goes on a link that had the deal room only: everyone on it will see it.
   const addingProposal = !!link && link.content === 'room' && content === 'both';
-  const calc = content === 'calc';
-  const mx = content === 'matrix';
-  // A link to one card (the calculator or the matrix): no email from Teton, no preview, no proposal settings.
-  const lite = calc || mx;
+  const calc = parts.calc;
+  const mx = parts.matrix;
+  // The calculator and/or matrix without the proposal or deal room: no email from Teton, no preview, no proposal settings.
+  const lite = !parts.proposal && !parts.room;
   const addVendor = () => {
     const n = mxDraft.replace(/\s+/g, ' ').trim();
     if (n && !mxVendors.some((v) => v.toLowerCase() === n.toLowerCase()) && n.toLowerCase() !== 'current state' && mxVendors.length < 6) {
@@ -475,8 +584,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
       method: 'PUT',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
-        content,
-        versionId: content === 'room' || mx ? (link?.versionId ?? versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : !link || useThisVersion || link.content === 'room' ? versionId : link.versionId,
+        parts: partsList(parts),
+        versionId: parts.proposal ? (!link || useThisVersion || link.content === 'room' ? versionId : link.versionId) : calc ? (!link || useThisVersion || !link.calcShared ? versionId : link.versionId) : (link?.versionId ?? versionId),
         calcEdit,
         calcAddPeople: calcAdd,
         matrixAddPeople: mxAdd,
@@ -559,7 +668,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const changed =
     !link ||
     useThisVersion ||
-    choiceOf(link) !== content ||
+    partsKey(link.parts) !== partsKey(parts) ||
     link.calcEdit !== calcEdit ||
     link.calcAddPeople !== calcAdd ||
     link.matrixAddPeople !== mxAdd ||
@@ -595,7 +704,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
   const focusOn = (part: EmailPart) => ({ onFocus: () => setFocus(part), onBlur: () => setFocus((f) => (f === part ? null : f)) });
 
   return (
-    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center whitespace-normal text-left" role="dialog" aria-modal="true" aria-label={calc ? 'Share the ROI calculator' : mx ? 'Share the decision matrix' : content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+    <div className="no-print fixed inset-0 z-[90] flex items-end sm:items-center justify-center whitespace-normal text-left" role="dialog" aria-modal="true" aria-label={lite ? (calc && mx ? 'Share the ROI calculator and decision matrix' : calc ? 'Share the ROI calculator' : 'Share the decision matrix') : content === 'room' ? 'Share the deal room' : 'Share this proposal'} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <div className={`absolute inset-0 bg-black/45 transition-opacity duration-200 motion-reduce:transition-none ${closing ? 'opacity-0' : 'opacity-100 [animation:fadeIn_.2s_ease-out]'}`} onClick={close} />
       <div
         className={`relative w-full sm:w-[600px] ${lite ? '' : 'min-[1180px]:w-[1140px] min-[1180px]:h-[88dvh]'} max-h-[92dvh] flex rounded-t-2xl sm:rounded-2xl bg-white text-teton-ink shadow-[0_24px_60px_rgba(0,0,0,.3)] transition-[opacity,transform] duration-200 motion-reduce:transition-none ${closing ? 'opacity-0 translate-y-3' : 'max-sm:[animation:sheetUp_.25s_ease-out] sm:[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}
@@ -605,7 +714,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
           <div className="min-w-0">
             <h2 className="text-[17px] font-bold">{dealName ? `Share with ${dealName}` : content === 'room' ? 'Share the deal room' : 'Share this proposal'}</h2>
             <p className="mt-0.5 text-[12.5px] text-teton-ui-gray">
-              {lite ? `One link for this deal: the ${calc ? 'calculator' : 'matrix'} now, the deal room and proposal when you’re ready` : content === 'room' ? 'One link for this deal: the deal room now, the proposal when it’s ready' : link && link.content === 'both' ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
+              {lite ? `One link for this deal: the ${calc && mx ? 'calculator and matrix' : calc ? 'calculator' : 'matrix'} now, the deal room and proposal when you’re ready` : content === 'room' ? 'One link for this deal: the deal room now, the proposal when it’s ready' : link && link.content === 'both' ? `The link shows v${link.versionNo}` : `A link to v${versionNo}`} · only the people you list can open it
             </p>
           </div>
           <button type="button" className="ml-auto w-8 h-8 flex-shrink-0 rounded-lg border border-teton-pale-gray text-teton-ui-gray hover:bg-teton-almost-white text-xs" onClick={close} aria-label="Close">
@@ -632,47 +741,25 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
           <div className={`flex-1 overflow-y-auto overscroll-contain px-5 sm:px-6 pt-4 pb-2 ${tab === 'preview' && !lite ? 'hidden min-[1180px]:block' : ''}`}>
             {pickFirst ? (
               <div className="mb-3 flex items-center gap-3 rounded-[12px] border border-teton-off-white bg-teton-almost-white px-3 py-2.5 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
-                <span className="w-8 h-8 flex-shrink-0 rounded-lg bg-white shadow-sm flex items-center justify-center text-[15px]" aria-hidden="true">{OPT[content].icon}</span>
+                <span className="flex flex-shrink-0 -space-x-1.5" aria-hidden="true">
+                  {partsList(parts).map((k) => (
+                    <span key={k} className="w-8 h-8 rounded-lg bg-white shadow-sm ring-2 ring-teton-almost-white flex items-center justify-center text-[15px]">{PART_UI[k].icon}</span>
+                  ))}
+                </span>
                 <span className="min-w-0 flex-1">
                   <span className="block text-[10.5px] font-bold uppercase tracking-[.08em] text-teton-ui-gray">Sharing</span>
-                  <b className="block text-[13px] font-semibold truncate">{OPT[content].title}</b>
+                  <b className="block text-[13px] font-semibold">{partsList(parts).map((k) => PART_UI[k].title).join(' · ')}</b>
                 </span>
                 <button type="button" className="min-h-[36px] px-3 rounded-lg text-[12.5px] font-semibold text-[#2F78C8] hover:bg-white" onClick={() => setPicking(true)}>Change</button>
               </div>
-            ) : <>
-            <p className={label}>What you’re sharing</p>
-            <SegGroup className="relative grid grid-cols-1 sm:grid-cols-2 gap-1 rounded-[12px] bg-teton-almost-white p-[3px] mb-1.5" thumbClass="bg-white shadow-sm rounded-[10px] ring-1 ring-teton-ink" label="What you’re sharing">
-              {(['both', 'room', 'calc', 'matrix'] as const).map((c) => {
-                const off = (c === 'both' || c === 'calc') && !versionId;
-                return (
-                  <button
-                    key={c}
-                    type="button"
-                    role="radio"
-                    aria-checked={content === c}
-                    disabled={!canEdit || off}
-                    onClick={() => pickContent(c)}
-                    className={`relative z-[1] min-h-[52px] rounded-[10px] px-3 py-2 text-left transition-colors duration-200 disabled:cursor-not-allowed ${off ? 'opacity-50' : ''}`}
-                  >
-                    <b className="block text-[13px] font-semibold text-teton-ink">{`${OPT[c].icon} ${OPT[c].title}`}</b>
-                    <span className="block text-[11.5px] leading-snug text-teton-ui-gray">
-                      {c === 'both'
-                        ? off
-                          ? 'Save a version first to add the proposal'
-                          : `The business case (v${link?.content === 'both' && !useThisVersion ? link.versionNo : versionNo}) and the deal room`
-                        : c === 'room'
-                          ? 'Resources, team, floor plans. No pricing yet.'
-                          : c === 'matrix'
-                            ? 'Their team scores vendors. You send the link yourself.'
-                            : off
-                            ? 'Save a version first: the calculator reads its ROI'
-                            : 'Their ROI, with numbers they can change. You send the link yourself.'}
-                    </span>
-                  </button>
-                );
-              })}
-            </SegGroup>
-            </>}
+            ) : (
+              <>
+                <p className={label}>What you’re sharing</p>
+                <div className="mb-3 rounded-[12px] border border-teton-off-white p-1">
+                  <PartChecks value={parts} onChange={pickParts} canProposal={!!versionId} versionNo={link?.content === 'both' && !useThisVersion ? link.versionNo : versionNo} now={link?.parts ?? null} disabled={!canEdit} preview={false} />
+                </div>
+              </>
+            )}
             {/* The Proposal's pages, each ticked to show it to the prospect (this version's proposal only). */}
             {versionId && (!link || useThisVersion || link.content === 'room' || link.versionId === versionId) && (
               <Collapse open={content === 'both'}>
@@ -680,30 +767,20 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
               </Collapse>
             )}
             {/* The deal's documents, each with a switch for its card in the deal room. */}
-            {!lite && <ShareRoomDocs disabled={!canEdit} sharedNo={link && link.content === 'both' && !useThisVersion && link.versionId !== versionId ? link.versionNo : null} />}
-            <Collapse open={calc}>
+            {parts.room && <ShareRoomDocs disabled={!canEdit} sharedNo={link && link.content === 'both' && !useThisVersion && link.versionId !== versionId ? link.versionNo : null} />}
+            <Collapse open={lite}>
               <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
-                <b>No email goes out from Teton.</b> Copy the link and send it however you like. When you’re ready, switch to Deal room only or Proposal + deal room: <b>same link, same people</b>, and their numbers come with them.
+                <b>No email goes out from Teton.</b> Copy the link and send it however you like. When you’re ready, tick the deal room or the proposal: <b>same link, same people</b>, and their {calc && mx ? 'numbers and scores' : calc ? 'numbers' : 'scores'} come with them.
               </p>
             </Collapse>
-            <Collapse open={mx}>
-              <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
-                <b>No email goes out from Teton.</b> Copy the link and send it however you like. When you’re ready, switch to Deal room only or Proposal + deal room: <b>same link, same people</b>, and every score comes with them.
-              </p>
-            </Collapse>
-            <Collapse open={!!link?.matrixOnly && (content === 'room' || content === 'both')}>
+            <Collapse open={!!link && (link.calcOnly || link.matrixOnly) && partsKey(link.parts) !== partsKey(parts) && !!link.people.length}>
               <p className="mb-3 rounded-[10px] bg-[#FFF6E5] px-3 py-2 text-[12px] leading-snug text-[#7A4B00]">
-                Same link. The {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on it will see the deal room next time they open it, with the matrix as a card in it. Their scores and privacy choices stay as they are.
+                Same link. The {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on it will see {partsList(parts).length > 1 ? `these tabs (${partsList(parts).map((k) => PART_UI[k].tab).join(', ')})` : PART_UI[partsList(parts)[0] ?? 'room'].tab.toLowerCase()} next time they open it. Their {link?.calcOnly ? 'numbers stay as they left them' : 'scores and privacy choices stay as they are'}.
               </p>
             </Collapse>
-            <Collapse open={!!link?.calcOnly && content === 'room'}>
-              <p className="mb-3 rounded-[10px] bg-[#FFF6E5] px-3 py-2 text-[12px] leading-snug text-[#7A4B00]">
-                Same link. The {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on it will see the deal room next time they open it, with the calculator as a card in it. Their numbers stay as they left them.
-              </p>
-            </Collapse>
-            <Collapse open={content === 'room'}>
+            <Collapse open={!parts.proposal && parts.room}>
               <p className="mb-3 rounded-[10px] bg-[#EEF5FE] px-3 py-2 text-[12px] leading-snug text-[#1F4F96]">
-                They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, switch to Proposal + deal room: same link, same people.
+                They’ll see the deal room and can <b>request a proposal</b> from it. When you’re ready, tick the proposal: same link, same people.
               </p>
             </Collapse>
             <Collapse open={addingProposal}>
@@ -711,7 +788,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                 Adding the proposal shows it to the {link?.people.length ?? 0} {link?.people.length === 1 ? 'person' : 'people'} on the link. You’ll be asked whether to email them when you save.
               </p>
             </Collapse>
-            {calc ? (
+            <Collapse open={calc}>
               <>
                 <p className={label}>Calculator</p>
                 <div className="-mt-1 mb-3">
@@ -754,7 +831,8 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                   </div>
                 </div>
               </>
-            ) : mx ? (
+            </Collapse>
+            <Collapse open={mx}>
               <>
                 <p className={label}>Matrix</p>
                 <div className="-mt-1 mb-3">
@@ -827,14 +905,15 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                   </p>
                 </div>
               </>
-            ) : (
+            </Collapse>
+            <Collapse open={parts.room}>
               <>
                 <p className={label}>Deal room</p>
                 <div className="-mt-1 mb-3">
                   <ResourcesSection quoteId={quoteId} versionId={link?.versionId ?? versionId ?? 0} linkUrl={link ? url : null} canEdit={canEdit} onEdit={fromRoomEditor ? close : undefined} />
                 </div>
               </>
-            )}
+            </Collapse>
             <p className={label}>Who can open it</p>
             <StakeholderPicker
               stakeholders={stakeholders}
@@ -1129,7 +1208,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
           </aside>
         )}
       </div>
-      {picking && <SharePicker center quoteId={quoteId} anchor={null} selected={content} onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); pickContent(c); }} />}
+      {picking && <SharePicker center quoteId={quoteId} anchor={null} selected={parts} canProposal={!!versionId} versionNo={versionNo} onClose={() => setPicking(false)} onPick={(c) => { setPicking(false); pickParts(c); }} />}
     </div>
   );
 }

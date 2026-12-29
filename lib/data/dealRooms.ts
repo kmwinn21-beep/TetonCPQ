@@ -489,7 +489,7 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
   // (Which library item a card came from is Teton's business.)
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId))) && (x.kind !== 'calculator' || !!opts.calc)).map(({ libraryItemId: _lib, ...x }) => x);
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId))) && (x.kind !== 'calculator' || !!opts.calc) && (x.kind !== 'matrix' || !l.partsSet || l.parts.matrix)).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),

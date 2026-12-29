@@ -2082,4 +2082,13 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_room_video_events ON room_video_events(video_id, email, at)`,
     ],
   },
+  {
+    id: 84,
+    name: 'Share links: the parts ticked to share',
+    sql: [
+      // What the rep ticked in Share: 'proposal', 'room', 'calc' and/or 'matrix', comma-separated. NULL: a link saved
+      // before ticks (it shows what its content / calc_only / matrix_only choice did).
+      `ALTER TABLE share_links ADD COLUMN parts TEXT`,
+    ],
+  },
 ];

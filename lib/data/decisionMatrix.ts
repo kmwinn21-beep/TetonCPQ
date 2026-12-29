@@ -104,7 +104,7 @@ export async function matrixForRep(db: Client, quoteId: number): Promise<(MxStat
 /** The matrix for someone on a link: the whole team's scores, theirs marked (Teton's people get the rep view). */
 export async function matrixForLink(db: Client, l: PublicLink, who: { email: string; team?: boolean | null }): Promise<(MxState & { resourceId: number }) | null> {
   const card = await matrixCard(db, l.dealId);
-  if (!card || card.hidden) return null;
+  if (!card || card.hidden || (l.partsSet && !l.parts.matrix)) return null;
   const setup = await setupFor(db, l.dealId);
   const people = await peopleFor(db, l.dealId, setup);
   if (who.team) return { ...repView(setup, people.map(strip)), rep: true, canEdit: false, resourceId: card.id };
@@ -116,7 +116,7 @@ export async function matrixForLink(db: Client, l: PublicLink, who: { email: str
 
 async function editable(db: Client, l: PublicLink, who: { email: string; team?: boolean | null }) {
   const card = await matrixCard(db, l.dealId);
-  if (!card || card.hidden) throw httpError('The decision matrix isn’t available on this link', 404);
+  if (!card || card.hidden || (l.partsSet && !l.parts.matrix)) throw httpError('The decision matrix isn’t available on this link', 404);
   if (who.team) throw httpError('Only the prospect’s team can change the decision matrix', 403);
 }
 
