@@ -2057,4 +2057,29 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 83,
+    name: 'Video notes on proposal pages and agreement rounds; play events',
+    sql: [
+      // target: what a note is on when it isn't a room section: 'page:<page id>' (a proposal page; 'page:*' is the
+      // whole proposal) or 'round:<agreement round id>'. internal: an agreement note for Teton only.
+      `ALTER TABLE room_videos ADD COLUMN target TEXT`,
+      `ALTER TABLE room_videos ADD COLUMN internal INTEGER NOT NULL DEFAULT 0`,
+      `DROP INDEX idx_room_videos_room`,
+      `CREATE UNIQUE INDEX idx_room_videos_room ON room_videos(deal_id) WHERE section_id IS NULL AND target IS NULL`,
+      `CREATE UNIQUE INDEX idx_room_videos_target ON room_videos(deal_id, target) WHERE target IS NOT NULL`,
+      // Each play and each button tap, for Activity's timeline: how far that play got, and its speed.
+      `CREATE TABLE room_video_events (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        video_id INTEGER NOT NULL REFERENCES room_videos(id),
+        email TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        label TEXT,
+        watched REAL NOT NULL DEFAULT 0,
+        rate REAL NOT NULL DEFAULT 1,
+        at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE INDEX idx_room_video_events ON room_video_events(video_id, email, at)`,
+    ],
+  },
 ];

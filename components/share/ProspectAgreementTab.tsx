@@ -7,6 +7,8 @@
  * Signatories are lead reviewers and can invite reviewers when Teton allows it. Several documents (MSA, Order Form):
  * a switcher on top; each moves on its own. After Teton responds, a summary lists what it did with their changes.
  */
+import { RoundNotePill, useProspectRoundNotes } from '@/components/agreement/RoundNotes';
+import type { RoomVideo } from '@/lib/resources/roomVideo';
 import { ProspectSigning } from './ProspectSigning';
 import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,6 +23,8 @@ export interface AgreementTabData {
   ready?: boolean;
   view?: AgreementView;
   notes?: NoteView[];
+  /** Teton's shared walkthroughs on sent rounds. */
+  videos?: RoomVideo[];
   me?: { email: string; name: string | null; level: Level; signatory: boolean };
   team?: boolean;
   tabs: { proposal: boolean; resources: boolean };
@@ -93,6 +97,10 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   const [backNote, setBackNote] = useState('');
   const round = v.rounds.find((r) => r.id === roundId) ?? v.rounds[v.rounds.length - 1];
   const last = v.rounds[v.rounds.length - 1];
+  const rn = useProspectRoundNotes(token, d.videos);
+  // The walkthrough on the round they're looking at, else on Teton's latest round that has one.
+  const walk = (round && rn.noteOn(round.id)) || [...v.rounds].reverse().map((r) => rn.noteOn(r.id)).find(Boolean) || null;
+  const walkRound = walk ? v.rounds.find((r) => walk.target === `round:${r.id}`) ?? null : null;
   const live = v.status !== 'final' && v.status !== 'signed' && !v.readOnly;
   const myTurn = v.status === 'with_prospect' && !v.readOnly;
   const draft = last && last.side === 'prospect' && !last.sent ? last : null;
@@ -174,6 +182,14 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
   return (
     <div className="min-h-[calc(100vh-60px)] bg-[#F7F4EE]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
     <ProspectSigning token={token} />
+    {rn.dock((x) => {
+      const r = v.rounds.find((y) => x.target === `round:${y.id}`);
+      return {
+        label: `${short === 'agreement' ? 'Agreement' : short} · round ${r?.no ?? ''}`,
+        go: r ? () => setRoundId(r.id) : undefined,
+        reply: r && canComment ? { label: 'Comment on this round', open: () => { setRoundId(r.id); setTimeout(() => { const el = document.getElementById('round-comments'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true }); }, 60); } } : null,
+      };
+    })}
     {v.documents.length > 1 && (
       <div className="flex px-4 sm:px-5 pt-3">
         <DocSwitcher docs={v.documents} current={v.doc?.id ?? null} onPick={(id) => void a.pick(id).then(() => (setRoundId(null), setSel(null), setErr(null)))} side="prospect" />
@@ -240,6 +256,11 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
           <div className="flex-1 min-w-[220px] text-[12.5px] text-teton-dark-gray">
             <b className="block text-[13.5px] text-teton-ink">{status.title}</b>
             {status.body}
+            {walk && walkRound && (
+              <span className="mt-2 flex">
+                <RoundNotePill v={walk} on={rn.playing?.id === walk.id} onPlay={() => (setRoundId(walkRound.id), rn.play(walk))} label={`round ${walkRound.no}`} />
+              </span>
+            )}
           </div>
           {draft && canUpload && <button type="button" disabled={busy} className="btn-primary text-sm max-sm:w-full" onClick={() => void act({ action: 'send' })}>{reviewingMe ? 'Send to Teton →' : draft.review ? 'Send to Teton instead →' : 'Send to Teton →'}</button>}
           {draft && reviewingMe && <button type="button" disabled={busy} className="btn-secondary text-sm max-sm:w-full" onClick={() => setReturning((x) => !x)}>Send back to {draft.uploadedBy.split(' ')[0]}</button>}
@@ -281,7 +302,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
               {changesOf(round).map((c, k) => (
                 <ChangeCard key={c.id} c={c} n={k + 1} where={cellLabel(round.doc.paragraphs, c.paragraph)} notes={notes.filter((x) => x.changeId === c.id)} selected={sel === c.id} onSelect={() => setSel(c.id)} canComment={canComment} act={act} busy={busy} />
               ))}
-              <div className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
+              <div id="round-comments" className="rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5">
                 <p className="text-[10.5px] font-extrabold uppercase tracking-[.8px] text-teton-ui-gray mb-1">Comments on round {round.no}</p>
                 {notes.filter((n) => n.roundId === round.id && n.changeId == null).map((n) => <NoteBubble key={n.id} n={n} />)}
                 {canComment ? <Composer onSend={(body) => act({ action: 'note', roundId: round.id, body })} busy={busy} /> : <p className="text-[12px] text-teton-ui-gray">No comments.</p>}

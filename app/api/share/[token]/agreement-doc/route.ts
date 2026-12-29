@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { prospectActor } from '@/lib/agreement/server';
 import { baseUrlOf } from '@/lib/email/send';
+import { roundNotes } from '@/lib/data/roomVideos';
 import { notifyAccess, notifyReturned, notifyReview, notifySentToTeton } from '@/lib/agreement/notify';
 import { acceptTetonRound, addNote, agreementNotes, askReview, deleteUnsentRound, getAgreement, invite, removePerson, returnProspectRound, sendProspectRound, trackView } from '@/lib/data/agreementDocs';
 
@@ -16,7 +17,8 @@ export async function GET(req: Request, { params }: { params: { token: string } 
     if (!view.documents.some((d) => d.started || d.version > 1)) return NextResponse.json({ access: true, ready: false, me: actor, tabs: { proposal: person.showProposal, resources: person.showResources } });
     // Opening a document on the Agreement tab is recorded for Teton's activity (not when Teton looks at the link).
     if (!who.team && view.doc && !view.readOnly) await trackView(db, l.dealId, actor, view.doc.id).catch(() => {});
-    return NextResponse.json({ access: true, ready: true, view, notes: await agreementNotes(db, l.dealId, actor, view.doc?.id ?? null, view.version), me: actor, team: !!who.team, tabs: { proposal: person.showProposal, resources: person.showResources } }, { headers: { 'cache-control': 'no-store' } });
+    const videos = await roundNotes(db, l.dealId, view.rounds.filter((r) => r.sent && r.side === 'teton').map((r) => r.id));
+    return NextResponse.json({ access: true, ready: true, view, notes: await agreementNotes(db, l.dealId, actor, view.doc?.id ?? null, view.version), videos, me: actor, team: !!who.team, tabs: { proposal: person.showProposal, resources: person.showResources } }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

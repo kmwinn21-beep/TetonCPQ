@@ -13,7 +13,7 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
   }
 }
 
-/** Add or change one: { sectionId (null: the room video), fileId?, kind?, title?, seconds?, settings? }. */
+/** Add or change one: { sectionId, target (both null: the room video), fileId?, kind?, title?, seconds?, settings?, internal? }. */
 export async function PUT(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, quoteId, dealId, u } = await repFor(params.id, true);
@@ -25,12 +25,13 @@ export async function PUT(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-/** Take one away: ?section=<id>, or none for the room video. */
+/** Take one away: ?section=<id> or ?target=page:… / round:…, or neither for the room video. */
 export async function DELETE(req: Request, { params }: { params: { id: string } }) {
   try {
     const { db, quoteId, dealId } = await repFor(params.id, true);
-    const s = new URL(req.url).searchParams.get('section');
-    await removeVideo(db, quoteId, s ? Number(s) : null);
+    const q = new URL(req.url).searchParams;
+    const s = q.get('section');
+    await removeVideo(db, quoteId, { sectionId: s ? Number(s) : null, target: q.get('target') || null });
     return NextResponse.json({ videos: await listVideos(db, dealId, { plays: true, names: await linkNames(db, dealId) }) });
   } catch (e) {
     return jsonError(e);

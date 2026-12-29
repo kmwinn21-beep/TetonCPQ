@@ -9,6 +9,7 @@ import { syncLive } from '@/lib/data/liveSync';
 import { buildPriceLines } from '@/lib/pricing/lines';
 import { toModelInputs } from '@/lib/quote/toModelInputs';
 import { ProposalView } from '@/components/proposal/ProposalView';
+import { RepPageNotes } from '@/components/proposal/PageNotes';
 import { ScopeStampProvider } from '@/components/proposal/ScopeStampContext';
 import { stampForDraft } from '@/lib/data/dealStage';
 import { getSessionUser, requirePageUser } from '@/lib/auth/server';
@@ -88,6 +89,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
           <ScopeStampProvider value={scopeStamp}>
           <ScopeDataProvider data={scopeData} quoteId={v.quoteId}>
           <StakeholderVarsProvider value={stakeVars}>
+          <RepPageNotes quoteId={v.quoteId} editable={access.deliverables}>
           <ProposalView
             versionId={id}
             quoteId={v.quoteId}
@@ -107,6 +109,7 @@ export default async function ProposalPage({ params }: { params: { versionId: st
             products={products}
             canEditInputs={access.inputs}
           />
+          </RepPageNotes>
           </StakeholderVarsProvider>
           </ScopeDataProvider>
           </ScopeStampProvider>

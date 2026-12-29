@@ -60,6 +60,8 @@ export function RoomsTab({ r, period, markets, market }: { r: RoomInsights; peri
         <Kpi title="Time in the room" value={ratio ? `${ratio.toFixed(1)}×` : r.time.withMark ? fmtDur(r.time.withMark) : '—'} unit={ratio ? 'more' : undefined} sub={r.time.withMark ? `${fmtDur(r.time.withMark)} average with a bookmark` : undefined} note={r.time.without ? `${fmtDur(r.time.without)} in visited rooms without one` : 'Rooms with a bookmark, against visited rooms without'} />
       </div>
 
+      <VideoBand v={r.videos} />
+
       {!r.bookmarks ? (
         <p className="mt-4 rounded-2xl border border-dashed border-[#D5D9DE] bg-white px-5 py-10 text-center text-[14px] text-teton-ui-gray">No bookmarks in this period. Prospects save sections and items from a website deal room’s Save and bookmark buttons.</p>
       ) : (
@@ -105,6 +107,69 @@ export function RoomsTab({ r, period, markets, market }: { r: RoomInsights; peri
                 </li>
               ))}
             </ul>
+          </Section>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Videos and voice notes across the deal rooms: plays, how many reached the end, taps, and whether those deals move on. */
+function VideoBand({ v }: { v: RoomInsights['videos'] }) {
+  if (!v.plays && !v.recorded) return null;
+  const maxPlays = Math.max(1, ...v.where.map((w) => w.plays));
+  const tapText = v.taps.by.map((t) => `${t.label} ${t.n}`).join(' · ');
+  return (
+    <div className="mt-6">
+      <p className="mb-2.5 text-[11px] font-extrabold uppercase tracking-[1.6px] text-teton-ui-gray">Videos &amp; voice notes</p>
+      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <Kpi title="Plays" value={v.plays.toLocaleString()} sub={`by ${v.people} ${v.people === 1 ? 'person' : 'people'} in ${v.rooms} room${v.rooms === 1 ? '' : 's'}`} note={`${v.recorded} recorded in this period`} />
+        <Kpi title="Watched to the end" value={v.toEnd.of ? pct(v.toEnd.n / v.toEnd.of) : '—'} unit={v.toEnd.of ? 'of plays' : undefined} sub={v.toEnd.of ? `${v.toEnd.n} of ${v.toEnd.of}` : undefined} note={`Audio ${v.toEnd.audio.of ? pct(v.toEnd.audio.n / v.toEnd.audio.of) : '—'} · video ${v.toEnd.video.of ? pct(v.toEnd.video.n / v.toEnd.video.of) : '—'}`} />
+        <Kpi title="Taps from a video" value={v.taps.n.toLocaleString()} sub={tapText || undefined} note="Buttons under the room video, and replies from a note" />
+        <Kpi title="Moved on after watching" value={v.movedOn.of ? pct(v.movedOn.n / v.movedOn.of) : '—'} unit={v.movedOn.of ? 'of deals' : undefined} sub={`${v.movedOn.n} of ${v.movedOn.of}`} note={v.movedOn.without.of ? `${pct(v.movedOn.without.n / v.movedOn.without.of)} of visited rooms with no video` : 'Reached a new stage after their first play'} />
+      </div>
+      {v.plays > 0 && (
+        <div className="mt-4 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_400px] gap-4 items-start">
+          <Section title="Where notes get played" sub="plays, and how many reached the end">
+            <ul className="mt-3 grid gap-3">
+              {v.where.map((w) => (
+                <li key={w.key}>
+                  <span className="flex items-baseline justify-between gap-2">
+                    <b className="truncate text-[13.5px] font-semibold">{w.label}</b>
+                    <span className="flex-none text-[12px] tabular-nums text-teton-ui-gray">
+                      {w.plays} play{w.plays === 1 ? '' : 's'} · {pct(w.toEnd)} to the end
+                    </span>
+                  </span>
+                  <span className="mt-1 block h-2 rounded-full bg-[#F1EEE8]">
+                    <span className="block h-2 rounded-full bg-[#257de0] transition-[width] duration-300 motion-reduce:transition-none" style={{ width: `${(w.plays / maxPlays) * 100}%` }} />
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Section>
+          <Section title="By rep">
+            <div className="mt-2 overflow-x-auto">
+              <table className="w-full min-w-[300px] border-collapse text-[13px]">
+                <thead>
+                  <tr className="text-left text-[11.5px] text-teton-ui-gray">
+                    <th className="py-1.5 pr-2 font-semibold">Rep</th>
+                    <th className="py-1.5 px-2 text-right font-semibold">Videos &amp; notes</th>
+                    <th className="py-1.5 px-2 text-right font-semibold">Plays</th>
+                    <th className="py-1.5 pl-2 text-right font-semibold">To the end</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {v.reps.map((x) => (
+                    <tr key={x.name} className="border-t border-[#F1EEE7]">
+                      <td className="py-2 pr-2 font-semibold">{x.name}</td>
+                      <td className="py-2 px-2 text-right tabular-nums">{x.notes}</td>
+                      <td className="py-2 px-2 text-right tabular-nums">{x.plays}</td>
+                      <td className="py-2 pl-2 text-right tabular-nums">{x.plays ? pct(x.toEnd) : '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </Section>
         </div>
       )}

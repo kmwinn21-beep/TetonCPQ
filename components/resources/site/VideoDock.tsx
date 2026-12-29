@@ -6,7 +6,7 @@
  * section, from a button beside the section's Save. On phones the opened room video is a sheet from the bottom.
  */
 import { useEffect, useRef, useState } from 'react';
-import { clock, type RoomVideo, type VideoButton } from '@/lib/resources/roomVideo';
+import { clock, isRoomVideo, type RoomVideo, type VideoButton } from '@/lib/resources/roomVideo';
 import { PersonPhoto } from '@/components/resources/Person';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { RoomSection } from '@/lib/resources/site';
@@ -17,7 +17,7 @@ export interface SiteMedia {
   /** Where to play one from. */
   src: (v: RoomVideo) => string;
   /** The prospect played it, got this far, or tapped a button (not sent for the team). */
-  track?: (v: RoomVideo, e: { start?: boolean; watched?: number; click?: string }) => void;
+  track?: (v: RoomVideo, e: { start?: boolean; watched?: number; click?: string; label?: string; rate?: number }) => void;
   /** The editor: the bubble's ✎ opens the room video's settings. */
   editRoom?: () => void;
   /** Hides the room video for this visit once closed (per link). */
@@ -59,7 +59,7 @@ function usePlayer(v: RoomVideo, track: SiteMedia['track'], counts = true) {
   const flush = () => {
     if (best.current > sent.current + 0.5) {
       sent.current = best.current;
-      track?.(v, { watched: best.current });
+      track?.(v, { watched: best.current, rate: ref.current?.playbackRate || 1 });
     }
   };
   useEffect(() => () => flush(), []); // eslint-disable-line react-hooks/exhaustive-deps
@@ -91,7 +91,23 @@ function usePlayer(v: RoomVideo, track: SiteMedia['track'], counts = true) {
   return { ref, bind, t, dur: dur || v.seconds, paused, toggle };
 }
 
-function Bar({ t, dur, onSeek, light = true }: { t: number; dur: number; onSeek: (s: number) => void; light?: boolean }) {
+function Bar({ t, dur, onSeek, light = true, big = false }: { t: number; dur: number; onSeek: (s: number) => void; light?: boolean; big?: boolean }) {
+  if (big) {
+    const pct = dur ? Math.min(100, (t / dur) * 100) : 0;
+    return (
+      <input
+        type="range"
+        min={0}
+        max={dur || 0}
+        step={0.1}
+        value={Math.min(t, dur || 0)}
+        onChange={(e) => onSeek(Number(e.target.value))}
+        aria-label={`Position ${clock(t)} of ${clock(dur)}`}
+        className="note-scrub block h-6 w-full cursor-pointer"
+        style={{ background: `linear-gradient(to right, #fff ${pct}%, rgba(255,255,255,.25) ${pct}%) center / 100% 6px no-repeat` }}
+      />
+    );
+  }
   return (
     <button
       type="button"
@@ -159,7 +175,7 @@ function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; m
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   const buttons = v.settings.buttons.filter((b) => (b.action === 'book' ? !!ctx.booking : b.action === 'link' ? !!b.url : b.action === 'proposal' ? !!ctx.onProposal : b.action === 'comment' ? comments.enabled && ctx.sections.some((s) => s.id === b.sectionId) : ctx.sections.some((s) => s.id === b.sectionId)));
   const tap = (b: VideoButton) => {
-    media.track?.(v, { click: b.id });
+    media.track?.(v, { click: b.id, label: b.label });
     if (b.action === 'book' && ctx.booking) window.open(ctx.booking, '_blank', 'noopener');
     else if (b.action === 'link' && b.url) window.open(b.url, '_blank', 'noopener');
     else if (b.action === 'proposal') ctx.onProposal?.();
@@ -240,14 +256,25 @@ function RoomVideoBox({ v, media, ctx, open, setOpen, close }: { v: RoomVideo; m
   );
 }
 
-/** A section's note, playing. */
-function NoteBox({ v, media, ctx, leaving, onClose }: { v: RoomVideo; media: SiteMedia; ctx: DockCtx; leaving: boolean; onClose: () => void }) {
-  const p = usePlayer(v, media.track);
+const SHRINK = 'M10 4v6H4M14 20v-6h6M10 10L3 3M14 14l7 7';
+
+/** Where a note belongs ("On: …", which can take them there), and the reply it offers. */
+export interface NoteWhere {
+  label: string;
+  go?: () => void;
+  reply?: { label: string; open: () => void } | null;
+}
+
+/**
+ * A note playing: small in the corner (a sheet's width on phones). A video note's ⤢ opens it centered over a dimmed
+ * page, the size of the Internal Cost Analysis pop-up; ⤡, Esc or a click outside takes it back to small, still playing.
+ */
+export function NotePlayer({ v, src, track, contact, where, leaving, onClose, above = false }: { v: RoomVideo; src: string; track?: SiteMedia['track']; contact: RoomPerson | null; where: NoteWhere; leaving: boolean; onClose: () => void; /** Over a full-screen workspace (the agreement). */ above?: boolean }) {
+  const p = usePlayer(v, track);
   const [big, setBig] = useState(false);
+  const [muted, setMuted] = useState(false);
   const [rate, setRate] = useState(1);
-  const comments = useComments();
-  const s = ctx.sections.find((x) => x.id === v.sectionId);
-  const name = ctx.contact?.name ?? 'Your Teton team';
+  const name = contact?.name ?? 'Your Teton team';
   useEffect(() => {
     const el = p.ref.current;
     if (!el) return;
@@ -257,74 +284,148 @@ function NoteBox({ v, media, ctx, leaving, onClose }: { v: RoomVideo; media: Sit
   useEffect(() => {
     if (p.ref.current) p.ref.current.playbackRate = rate;
   }, [rate, p.ref]);
+  useEffect(() => {
+    if (!big) return;
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), setBig(false));
+    window.addEventListener('keydown', k, true);
+    return () => window.removeEventListener('keydown', k, true);
+  }, [big]);
   const audio = v.kind === 'audio';
+  const large = big && !audio;
+  const reply = where.reply;
   return (
-    <div role="dialog" aria-label={`${name}’s note on ${s?.title ?? 'this section'}`} className={`fixed bottom-3 right-3 z-[70] max-sm:left-3 overflow-hidden rounded-[20px] bg-[#151517] text-white shadow-[0_30px_60px_-18px_rgba(21,21,23,.6)] transition-[width,opacity,transform] duration-200 motion-reduce:transition-none sm:bottom-6 sm:right-6 ${big ? 'sm:w-[460px]' : 'sm:w-[320px]'} ${leaving ? 'translate-y-2 opacity-0' : '[animation:fadeScale_.2s_ease-out] motion-reduce:[animation:none]'}`}>
-      <div className="flex items-center gap-2 px-3 pt-3 text-[12px]">
-        <button type="button" onClick={() => s && ctx.goSection(s.id)} className="min-w-0 truncate rounded-full bg-white/10 px-2.5 py-1 font-semibold text-[#C9CDD3] hover:bg-white/15">
-          On: {s?.title ?? 'this section'}
-        </button>
-        <span className="flex-1" />
-        {!audio && (
-          <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-white/10 max-sm:hidden" onClick={() => setBig((b) => !b)} aria-label={big ? 'Smaller' : 'Bigger'}>
-            <Icon d={GROW} className="h-3.5 w-3.5" />
+    <div className={large ? `fixed inset-0 ${above ? 'z-[100]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 right-3 ${above ? 'z-[96]' : 'z-[70]'} max-sm:left-3 sm:bottom-6 sm:right-6`}>
+      {large ? <button type="button" aria-label="Make it small" onClick={() => setBig(false)} className="absolute inset-0 cursor-default bg-[#15181d]/55 backdrop-blur-[2px] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" /> : null}
+      <div
+        role="dialog"
+        aria-label={`${name}’s note on ${where.label}`}
+        className={`relative flex flex-col overflow-hidden bg-[#151517] text-white shadow-[0_30px_60px_-18px_rgba(21,21,23,.6)] ${large ? 'h-full max-h-[calc(100vh-48px)] w-full max-w-[1180px] rounded-[18px] [animation:fadeScale_.22s_ease-out]' : `rounded-[20px] sm:w-[320px] ${leaving ? 'translate-y-2 opacity-0 transition-[opacity,transform] duration-200' : '[animation:fadeScale_.2s_ease-out]'}`} motion-reduce:[animation:none] motion-reduce:transition-none`}
+      >
+        <div className={`flex items-center gap-2 ${large ? 'px-5 pt-4 text-[13px]' : 'px-3 pt-3 text-[12px]'}`}>
+          {large && (
+            <span className="mr-1 flex min-w-0 items-center gap-3">
+              {contact ? <PersonPhoto name={contact.name} photoUrl={contact.photoUrl} size={38} /> : null}
+              <span className="min-w-0">
+                <b className="block truncate text-[16px]">{v.title || `${first(name)}’s note`}</b>
+                <span className="text-[12.5px] text-white/60">
+                  {name} · video note · recorded {new Date(v.updatedAt.replace(' ', 'T') + (v.updatedAt.endsWith('Z') ? '' : 'Z')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                </span>
+              </span>
+            </span>
+          )}
+          <button type="button" disabled={!where.go} onClick={() => (setBig(false), where.go?.())} className="min-w-0 truncate rounded-full bg-white/10 px-2.5 py-1 font-semibold text-[#C9CDD3] enabled:hover:bg-white/15">
+            On: {where.label}
+            {where.go ? <span aria-hidden="true"> ↗</span> : null}
           </button>
-        )}
-        <button type="button" className="grid h-8 w-8 place-items-center rounded-full bg-white/10" onClick={onClose} aria-label="Close the note">
-          <Icon d={X} className="h-3.5 w-3.5" />
-        </button>
-      </div>
-      {audio ? (
-        <div className="flex items-center gap-3 px-4 py-4">
-          <button type="button" onClick={p.toggle} aria-label={p.paused ? 'Play' : 'Pause'} className="relative flex-none">
-            {ctx.contact ? <PersonPhoto name={ctx.contact.name} photoUrl={ctx.contact.photoUrl} size={52} /> : <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-[#C9A88C]">🎙</span>}
-            <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-white text-[9px] text-[#151517]">{p.paused ? '▶' : '❚❚'}</span>
+          <span className="flex-1" />
+          {!audio && (
+            <button type="button" className={`grid place-items-center rounded-full bg-white/10 max-sm:hidden ${large ? 'h-10 w-10' : 'h-8 w-8'}`} onClick={() => setBig((b) => !b)} aria-label={large ? 'Make it small' : 'Make it big'}>
+              <Icon d={large ? SHRINK : GROW} className="h-3.5 w-3.5" />
+            </button>
+          )}
+          <button type="button" className={`grid place-items-center rounded-full bg-white/10 ${large ? 'h-10 w-10' : 'h-8 w-8'}`} onClick={onClose} aria-label="Close the note">
+            <Icon d={X} className="h-3.5 w-3.5" />
           </button>
-          <div className="flex h-11 min-w-0 flex-1 items-center gap-[3px]" aria-hidden="true">
-            {Array.from({ length: 28 }, (_, i) => (
-              <i key={i} className={`w-[3px] flex-none rounded-full transition-colors duration-200 ${p.dur && i / 28 < p.t / p.dur ? 'bg-white' : 'bg-white/30'} ${!p.paused ? 'motion-safe:animate-pulse' : ''}`} style={{ height: `${22 + Math.abs(Math.sin(i * 1.7 + 0.4)) * 78}%` }} />
-            ))}
+        </div>
+        {audio ? (
+          <div className="flex items-center gap-3 px-4 py-4">
+            <button type="button" onClick={p.toggle} aria-label={p.paused ? 'Play' : 'Pause'} className="relative flex-none">
+              {contact ? <PersonPhoto name={contact.name} photoUrl={contact.photoUrl} size={52} /> : <span className="grid h-[52px] w-[52px] place-items-center rounded-full bg-[#C9A88C]">🎙</span>}
+              <span className="absolute -bottom-0.5 -right-0.5 grid h-5 w-5 place-items-center rounded-full bg-white text-[9px] text-[#151517]">{p.paused ? '▶' : '❚❚'}</span>
+            </button>
+            <div className="flex h-11 min-w-0 flex-1 items-center gap-[3px]" aria-hidden="true">
+              {Array.from({ length: 28 }, (_, i) => (
+                <i key={i} className={`w-[3px] flex-none rounded-full transition-colors duration-200 ${p.dur && i / 28 < p.t / p.dur ? 'bg-white' : 'bg-white/30'} ${!p.paused ? 'motion-safe:animate-pulse' : ''}`} style={{ height: `${22 + Math.abs(Math.sin(i * 1.7 + 0.4)) * 78}%` }} />
+              ))}
+            </div>
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <audio {...p.bind} src={src} />
           </div>
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <audio {...p.bind} src={media.src(v)} />
-        </div>
-      ) : (
-        <div className="relative mx-3 mt-2 aspect-video overflow-hidden rounded-[14px] bg-black">
-          {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-          <video {...p.bind} src={media.src(v)} className="absolute inset-0 h-full w-full object-cover" />
-          <button type="button" onClick={p.toggle} aria-label={p.paused ? 'Play' : 'Pause'} className="absolute inset-0 grid place-items-center">
-            {p.paused && <span className="grid h-12 w-12 place-items-center rounded-full bg-black/40 text-[18px]">▶</span>}
-          </button>
-        </div>
-      )}
-      <div className="px-3">
-        <Bar t={p.t} dur={p.dur} onSeek={(x) => p.ref.current && (p.ref.current.currentTime = x)} />
-      </div>
-      <div className="px-4 pb-1">
-        <b className="block truncate text-[14px]">{v.title || `${first(name)}’s note`}</b>
-        <p className="text-[12px] tabular-nums text-[#8A8F96]">
-          {name} · {audio ? 'audio' : 'video'} · {clock(p.t)} / {clock(p.dur)}
-        </p>
-      </div>
-      <div className="flex gap-2 p-3">
-        {comments.enabled && s && (
-          <button
-            type="button"
-            onClick={() => {
-              media.track?.(v, { click: 'reply' });
-              p.ref.current?.pause();
-              comments.open({ target: { page: `sec:${s.id}`, block: null, label: s.title }, scope: true });
-            }}
-            className="min-h-[40px] flex-1 rounded-[10px] bg-white px-3 text-[13px] font-semibold text-[#151517] hover:bg-[#F1EEE8]"
-          >
-            Reply on this section
-          </button>
+        ) : (
+          <div className={`relative overflow-hidden bg-black ${large ? 'mx-5 mt-3 min-h-0 flex-1 rounded-[12px]' : 'mx-3 mt-2 aspect-video rounded-[14px]'}`}>
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
+            <video {...p.bind} src={src} className={`absolute inset-0 h-full w-full ${large ? 'object-contain' : 'object-cover'}`} />
+            <button type="button" onClick={p.toggle} aria-label={p.paused ? 'Play' : 'Pause'} className="absolute inset-0 grid place-items-center">
+              {p.paused && <span className={`grid place-items-center rounded-full bg-black/40 ${large ? 'h-16 w-16 text-[24px]' : 'h-12 w-12 text-[18px]'}`}>▶</span>}
+            </button>
+          </div>
         )}
-        <button type="button" onClick={() => setRate((r) => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} aria-label={`Speed ${rate}×`} className={`min-h-[40px] rounded-[10px] border border-white/20 px-3 text-[13px] font-semibold tabular-nums ${comments.enabled && s ? '' : 'ml-auto'}`}>
-          {rate}×
-        </button>
+        <div className={large ? 'px-5 pt-3' : 'px-3'}>
+          <Bar big={large} t={p.t} dur={p.dur} onSeek={(x) => p.ref.current && (p.ref.current.currentTime = x)} />
+        </div>
+        {!large && (
+          <div className="px-4 pb-1">
+            <b className="block truncate text-[14px]">{v.title || `${first(name)}’s note`}</b>
+            <p className="text-[12px] tabular-nums text-[#8A8F96]">
+              {name} · {audio ? 'audio' : 'video'} · {clock(p.t)} / {clock(p.dur)}
+            </p>
+          </div>
+        )}
+        <div className={`flex items-center gap-2 ${large ? 'px-5 pb-4 pt-1' : 'p-3'}`}>
+          {large && (
+            <>
+              <button type="button" onClick={p.toggle} aria-label={p.paused ? 'Play' : 'Pause'} className="grid h-11 w-11 place-items-center rounded-full bg-white text-[14px] text-[#151517]">
+                {p.paused ? '▶' : '❚❚'}
+              </button>
+              <button type="button" onClick={() => p.ref.current && ((p.ref.current.muted = !muted), setMuted(!muted))} aria-label={muted ? 'Sound on' : 'Sound off'} aria-pressed={muted} className="grid h-11 w-11 place-items-center rounded-full bg-white/10 hover:bg-white/15">
+                <Icon d={muted ? MUTE : SOUND} />
+              </button>
+              <span className="mr-auto pl-1 text-[13.5px] tabular-nums text-white/75">
+                {clock(p.t)} / {clock(p.dur)}
+              </span>
+            </>
+          )}
+          {reply && (
+            <button
+              type="button"
+              onClick={() => {
+                track?.(v, { click: 'reply', label: reply.label });
+                p.ref.current?.pause();
+                setBig(false);
+                reply.open();
+              }}
+              className={`min-h-[40px] rounded-[10px] bg-white px-4 text-[13px] font-semibold text-[#151517] hover:bg-[#F1EEE8] ${large ? 'min-h-[44px] rounded-full px-5 text-[14px]' : 'flex-1'}`}
+            >
+              {reply.label}
+            </button>
+          )}
+          <button type="button" onClick={() => setRate((r) => (r === 1 ? 1.5 : r === 1.5 ? 2 : 1))} aria-label={`Speed ${rate}×`} className={`min-h-[40px] rounded-[10px] border border-white/20 px-3 text-[13px] font-semibold tabular-nums ${reply || large ? '' : 'ml-auto'} ${large ? 'min-h-[44px] rounded-full' : ''}`}>
+            {rate}×
+          </button>
+        </div>
       </div>
     </div>
+  );
+}
+
+/** A note's recorder as the person shown in its player. */
+export const byPerson = (v: RoomVideo): RoomPerson | null => (v.by ? { userId: 0, name: v.by.name, photoUrl: v.by.photoUrl, title: null, email: '', phone: null, linkedin: null, bio: null, schedulingUrl: null, line: null } : null);
+
+/** A note playing in the corner (or null), sliding away when it stops; `where` says what it's on. */
+export function NoteDock({ v, src, track, where, onClose, above = false }: { v: RoomVideo | null; src: (v: RoomVideo) => string; track?: SiteMedia['track']; where: (v: RoomVideo) => NoteWhere; onClose: () => void; above?: boolean }) {
+  const n = useLeaving(v);
+  if (!n.shown) return null;
+  return <NotePlayer key={n.shown.id} v={n.shown} src={src(n.shown)} track={track} contact={byPerson(n.shown)} where={where(n.shown)} leaving={n.leaving} onClose={onClose} above={above} />;
+}
+
+/** A section's note, playing. */
+function NoteBox({ v, media, ctx, leaving, onClose }: { v: RoomVideo; media: SiteMedia; ctx: DockCtx; leaving: boolean; onClose: () => void }) {
+  const comments = useComments();
+  const s = ctx.sections.find((x) => x.id === v.sectionId);
+  return (
+    <NotePlayer
+      v={v}
+      src={media.src(v)}
+      track={media.track}
+      contact={ctx.contact}
+      leaving={leaving}
+      onClose={onClose}
+      where={{
+        label: s?.title ?? 'this section',
+        go: s ? () => ctx.goSection(s.id) : undefined,
+        reply: comments.enabled && s ? { label: 'Reply on this section', open: () => comments.open({ target: { page: `sec:${s.id}`, block: null, label: s.title }, scope: true }) } : null,
+      }}
+    />
   );
 }
 
@@ -345,7 +446,7 @@ export function NoteButton({ v, contact, playing, onPlay }: { v: RoomVideo; cont
 
 /** The corner: the room video (unless closed this visit, or another page), or the note that's playing. */
 export function VideoDock({ media, ctx, page, note, setNote }: { media: SiteMedia; ctx: DockCtx; page: string; note: RoomVideo | null; setNote: (v: RoomVideo | null) => void }) {
-  const room = media.videos.find((v) => v.sectionId == null && v.kind === 'video') ?? null;
+  const room = media.videos.find((v) => isRoomVideo(v) && v.kind === 'video') ?? null;
   const [open, setOpen] = useState(false);
   const [gone, setGone] = useState(false);
   useEffect(() => {

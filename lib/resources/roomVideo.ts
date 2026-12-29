@@ -32,8 +32,12 @@ export interface VideoPlay {
 }
 export interface RoomVideo {
   id: number;
-  /** null: the room video. */
+  /** A room section's note (both null: the room video). */
   sectionId: number | null;
+  /** Or a note on a proposal page ('page:<id>', 'page:*' the whole proposal) or an agreement round ('round:<id>'). */
+  target: string | null;
+  /** An agreement note for Teton only. */
+  internal: boolean;
   kind: VideoKind;
   title: string;
   /** Its length (recordings in some browsers don't say). */
@@ -41,9 +45,31 @@ export interface RoomVideo {
   fileId: number;
   settings: VideoSettings;
   updatedAt: string;
+  /** Who recorded it. */
+  by?: { name: string; photoUrl: string | null } | null;
   /** The rep's view: who played it. */
   plays?: VideoPlay[];
 }
+
+/** One play or button tap (Activity's timeline). */
+export interface VideoEvent {
+  videoId: number;
+  email: string;
+  kind: 'play' | 'tap';
+  /** A tap: the button's label. */
+  label: string | null;
+  /** A play: how far it got (seconds), and at what speed. */
+  watched: number;
+  rate: number;
+  at: string;
+}
+
+/** The room video (not a note on anything). */
+export const isRoomVideo = (v: Pick<RoomVideo, 'sectionId' | 'target'>) => v.sectionId == null && v.target == null;
+/** A note's target: a proposal page, the whole proposal, or an agreement round. */
+export const TARGET_RE = /^(page:(\*|[\w.:-]{1,80})|round:\d{1,12})$/;
+export const pageTarget = (pageId: string) => `page:${pageId}`;
+export const roundTarget = (roundId: number) => `round:${roundId}`;
 
 /** What a recording or upload can be. */
 export const MEDIA_TYPES = /^(video\/(mp4|webm|quicktime|x-m4v)|audio\/(webm|mp4|mpeg|ogg|x-m4a|aac|wav|x-wav))$/;

@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity, ActivityCell } from '@/lib/data/dealRooms';
 import { PersonPhoto } from './Person';
+import type { VideoActivity } from '@/lib/data/roomVideos';
+import { VideoGrid, videoTiles, videoTimeline } from './VideoActivity';
 
 export const fmtDur = (sec: number) => {
   const s = Math.round(sec);
@@ -48,11 +50,15 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
   const [days, setDays] = useState(30);
   const [who, setWho] = useState<string>('all');
   const [a, setA] = useState<Activity | null>(null);
+  const [va, setVa] = useState<VideoActivity | null>(null);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/resources/activity?days=${days}`, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { activity?: Activity }) => j.activity && setA(j.activity));
+      .then((j: { activity?: Activity; videos?: VideoActivity }) => {
+        if (j.activity) setA(j.activity);
+        setVa(j.videos ?? null);
+      });
   }, [quoteId, days]);
   const close = () => (setLeaving(true), setTimeout(onClose, 180));
   useEffect(() => {
@@ -74,6 +80,7 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
   // Bookmarks (for the period and person picked), and who bookmarked what (`${key}|${email}`).
   const marks = a?.site?.bookmarks.filter((m) => who === 'all' || m.email === who) ?? [];
   const marked = new Set(marks.map((m) => `${m.key}|${m.email}`));
+  const vTiles = videoTiles(va, who);
   const opened = a ? rows.filter((r) => r.key.startsWith('r') && a.people.some((p) => a.cells[`${r.key}|${p.email}`])).length : 0;
   const resourceCount = rows.filter((r) => r.key.startsWith('r')).length;
   const newest = a ? [...a.people].filter((p) => p.firstOpenedAt).sort((x, y) => (y.firstOpenedAt! > x.firstOpenedAt! ? 1 : -1))[0] : null;
@@ -161,6 +168,22 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                   </div>
                 ))}
               </div>
+              {vTiles.length > 0 && (
+                <div className="mt-3 grid gap-3 grid-cols-1 sm:grid-cols-3">
+                  {vTiles.map(([big, label, note], i) => (
+                    <div key={i} className="rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-4 py-3.5">
+                      <b className="block text-[22px] sm:text-[24px] font-bold tracking-[-.5px]">{big}</b>
+                      <span className="text-[12px] text-[#6B7380]">{label}</span>
+                      {note && <small className="block mt-1 text-[11.5px] font-semibold text-[#1F5FB5]">{note}</small>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {va && va.items.length > 0 && people.length > 0 && (
+                <div className="mt-4 rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5 overflow-x-auto">
+                  <VideoGrid va={{ ...va, events: va.events.filter((e) => who === 'all' || e.email === who) }} people={people} pages={pages} />
+                </div>
+              )}
               {marks.length > 0 && (
                 <div className="mt-4 rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5 overflow-x-auto">
                   <p className="mb-2 flex text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">
@@ -274,11 +297,12 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                 <div className="space-y-4">
                   <div className="rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5">
                     <p className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Recent</p>
-                    {!a.recent.length && !a.site?.checks.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
+                    {!a.recent.length && !a.site?.checks.length && !va?.events.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
                     {[
                       ...a.recent.map((e) => ({ at: e.at, email: e.email, name: nameOf(a, e.email), text: <>{e.kind === 'download' ? 'downloaded' : e.kind === 'click' ? 'clicked' : 'opened'} <b>{e.title}</b></> })),
                       ...(a.site?.checks ?? []).map((c) => ({ at: c.at, email: c.email ?? '', name: c.by, text: <>checked off <b>{c.step}</b> in {c.plan}</> })),
                       ...marks.map((m) => ({ at: m.at, email: m.email, name: m.name || nameOf(a, m.email), text: <>bookmarked <b>{m.title}</b>{m.where ? <> in {m.where}</> : null}</> })),
+                      ...videoTimeline(va, who, pages).map((e) => ({ ...e, name: nameOf(a, e.email) })),
                     ]
                       .filter((e) => who === 'all' || e.email === who)
                       .sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0))

@@ -16,6 +16,7 @@ import { ValueLabelsProvider } from '@/components/proposal/ProposalSections';
 import { CommentsProvider, useComments, BubbleIcon } from '@/components/proposal/Comments';
 import { BookmarkToast } from './ProspectBookmarks';
 import { DocumentInFormat } from '@/components/proposal/ProposalView';
+import { ProspectNoteDock, ProspectPageNotes } from '@/components/proposal/PageNotes';
 import { ContentsButton, ContentsPanel, useContents } from './ProspectContents';
 import { ResourcesView, SectionsButton, TabSwitch, useResourcesTab } from './ProspectResources';
 import { AgreementDialog, AgreementFab, AgreementPhoneFab, useAgreement } from './ProspectAgreement';
@@ -66,7 +67,9 @@ export function ProspectView(p: Props) {
       <ProposalTextProvider versionId={p.versionId} initial={p.edits} initialLayout={p.layout} editable={false} defaults={p.defaults ?? null}>
         <ValueLabelsProvider>
           <CommentsProvider versionId={p.versionId} versionNo={p.versionNo} quoteId={p.quoteId} prospect={{ token: p.token, allowComments: p.allowComments }}>
-            <Body {...p} />
+            <ProspectPageNotes token={p.token}>
+              <Body {...p} />
+            </ProspectPageNotes>
           </CommentsProvider>
         </ValueLabelsProvider>
       </ProposalTextProvider>
@@ -212,6 +215,7 @@ function Body(p: Props) {
         )}
       </header>
       {onProposal && <ContentsPanel c={contents} />}
+      <ProspectNoteDock token={p.token} active={onProposal && !!p.draft} />
       <QuestionsPanel q={questions} ownerName={p.ownerName} email={p.email} pageTitles={pageTitles} />
       <PageQuestionBadges q={questions} />
       {p.roomOnly ? (

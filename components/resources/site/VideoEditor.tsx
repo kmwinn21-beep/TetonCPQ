@@ -6,7 +6,7 @@
  * note's title, Play, Re-record and Remove, and who played each.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ACTION_NAMES, DEFAULT_LABELS, MAX_BUTTONS, MAX_NOTE_SECONDS, MAX_ROOM_SECONDS, clock, playedWords, type RoomVideo, type VideoAction, type VideoButton, type VideoPlay, type VideoSettings } from '@/lib/resources/roomVideo';
+import { isRoomVideo, ACTION_NAMES, DEFAULT_LABELS, MAX_BUTTONS, MAX_NOTE_SECONDS, MAX_ROOM_SECONDS, clock, playedWords, type RoomVideo, type VideoAction, type VideoButton, type VideoPlay, type VideoSettings } from '@/lib/resources/roomVideo';
 import { uploadTo } from '@/lib/resources/upload';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { Resource } from '@/lib/resources/model';
@@ -19,17 +19,27 @@ const sec = `${btn} border border-[#D5D9DE] bg-white text-teton-ink hover:bg-[#F
 const lbl = 'block text-[11px] font-extrabold uppercase tracking-[1.3px] text-[#8A919C]';
 const input = 'w-full rounded-[10px] border border-[#E3DED4] bg-white px-3 py-2 text-[14px] outline-none transition-colors focus:border-[#3F8CEA] focus:ring-2 focus:ring-[#3F8CEA]/20';
 
+/** Which video: null the room video, a number a section's note, a string a target ('page:…', 'round:…'). */
+export type VKey = number | string | null;
+const keyBody = (k: VKey) => (typeof k === 'string' ? { sectionId: null, target: k } : { sectionId: k, target: null });
+const keyQuery = (k: VKey) => (typeof k === 'string' ? `?target=${encodeURIComponent(k)}` : k == null ? '' : `?section=${k}`);
+/** Does this video belong to that key? */
+export const isKey = (v: RoomVideo, k: VKey) => (typeof k === 'string' ? v.target === k : v.target == null && v.sectionId === k);
+
 export interface VideoApi {
   videos: RoomVideo[];
   /** Uploads a recording or file, then saves it as the room video (sectionId null) or that section's note. */
-  attach: (sectionId: number | null, f: File, seconds: number, extra?: { title?: string; settings?: VideoSettings }) => Promise<boolean>;
+  attach: (key: VKey, f: File, seconds: number, extra?: { title?: string; settings?: VideoSettings; internal?: boolean }) => Promise<boolean>;
   /** A deal video (a card's file). */
-  useFile: (sectionId: number | null, fileId: number, extra?: { title?: string }) => Promise<boolean>;
-  patch: (sectionId: number | null, p: { title?: string; settings?: VideoSettings }) => void;
-  remove: (sectionId: number | null) => Promise<void>;
+  useFile: (key: VKey, fileId: number, extra?: { title?: string }) => Promise<boolean>;
+  patch: (key: VKey, p: { title?: string; settings?: VideoSettings; internal?: boolean }) => void;
+  remove: (key: VKey) => Promise<void>;
   fileUrl: (v: RoomVideo) => string;
   busy: string | null;
 }
+
+/** What's being saved (the room video's drawer and each note show it). */
+export const busyKey = (k: VKey) => (k == null ? 'room' : typeof k === 'string' ? k : `s${k}`);
 
 /** The deal's videos, saved as they change. */
 export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi {
@@ -56,11 +66,11 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
     videos,
     busy,
     fileUrl: (v) => `/api/quotes/${quoteId}/resources/files/${v.fileId}`,
-    attach: async (sectionId, f, seconds, extra = {}) => {
-      setBusy(sectionId == null ? 'room' : `s${sectionId}`);
+    attach: async (key, f, seconds, extra = {}) => {
+      setBusy(busyKey(key));
       try {
         const file = await uploadTo<{ id: number }>(`/api/quotes/${quoteId}/resources/media-upload`, f);
-        await call('PUT', { sectionId, fileId: file.id, seconds, ...extra });
+        await call('PUT', { ...keyBody(key), fileId: file.id, seconds, ...extra });
         return true;
       } catch (e) {
         fail(e as Error);
@@ -69,24 +79,24 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
         setBusy(null);
       }
     },
-    useFile: async (sectionId, fileId, extra = {}) => {
+    useFile: async (key, fileId, extra = {}) => {
       try {
-        await call('PUT', { sectionId, fileId, ...extra });
+        await call('PUT', { ...keyBody(key), fileId, ...extra });
         return true;
       } catch (e) {
         fail(e as Error);
         return false;
       }
     },
-    patch: (sectionId, p) => {
-      setVideos((vs) => vs.map((v) => (v.sectionId === sectionId ? { ...v, ...p, settings: p.settings ?? v.settings } : v)));
-      const k = String(sectionId);
+    patch: (key, p) => {
+      setVideos((vs) => vs.map((v) => (isKey(v, key) ? { ...v, ...p, settings: p.settings ?? v.settings } : v)));
+      const k = String(key);
       clearTimeout(timers.current.get(k));
-      timers.current.set(k, setTimeout(() => void call('PUT', { sectionId, ...p }).catch(fail), 600));
+      timers.current.set(k, setTimeout(() => void call('PUT', { ...keyBody(key), ...p }).catch(fail), 600));
     },
-    remove: async (sectionId) => {
+    remove: async (key) => {
       try {
-        await call('DELETE', undefined, sectionId == null ? '' : `?section=${sectionId}`);
+        await call('DELETE', undefined, keyQuery(key));
       } catch (e) {
         fail(e as Error);
       }
@@ -309,7 +319,7 @@ export function PlaysLine({ plays, seconds, buttons = [] }: { plays: VideoPlay[]
 
 /** The room video's drawer: record, upload or pick one; then its title, buttons and where it shows. */
 export function RoomVideoPanel({ api, resources, sections, pages, booking, contactName }: { api: VideoApi; resources: Resource[]; sections: RoomSection[]; pages: RoomPage[]; booking: boolean; contactName: string }) {
-  const v = api.videos.find((x) => x.sectionId == null) ?? null;
+  const v = api.videos.find((x) => isRoomVideo(x)) ?? null;
   const [replacing, setReplacing] = useState(false);
   const [src, setSrc] = useState<'record' | 'upload' | 'cards'>('record');
   const vids = resources.filter((r) => r.kind === 'video' && r.file);
@@ -457,19 +467,19 @@ const swap = <T,>(a: T[], i: number, j: number) => {
 };
 
 /** A section's 🎥 in its toolbar: record a video or audio note, or upload one. */
-export function NoteTool({ s, has, onPick }: { s: RoomSection; has: boolean; onPick: (m: 'video' | 'audio' | 'upload') => void }) {
+export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'section', hint = 'The prospect plays it from a button beside Save.', more, size = 'h-9 w-9', align = 'right-0' }: { s?: RoomSection; title?: string; has: boolean; onPick: (m: 'video' | 'audio' | 'upload') => void; what?: string; hint?: string; more?: (close: () => void) => React.ReactNode; size?: string; align?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={has ? `Change the note on ${s.title}` : `Add a video or audio note on ${s.title}`} title={has ? 'Change the note' : 'Add a video or audio note'} className={`grid h-9 w-9 place-items-center rounded-lg transition-colors ${open ? 'bg-[#151517] text-white' : has ? 'text-[#1F5FB5] hover:bg-[#EEF4FD]' : 'text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink'}`}>
+      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={has ? `Change the note on ${title}` : `Add a video or audio note on ${title}`} title={has ? 'Change the note' : 'Add a video or audio note'} className={`grid ${size} place-items-center rounded-lg transition-colors ${open ? 'bg-[#151517] text-white' : has ? 'text-[#1F5FB5] hover:bg-[#EEF4FD]' : 'text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink'}`}>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="6" width="13" height="12" rx="2" />
           <path d="M16 10l5-3v10l-5-3" />
         </svg>
       </button>
-      <Pop open={open} onClose={() => setOpen(false)} label="Add a note on this section" className="right-0 top-[calc(100%+6px)] w-[300px]">
-        <b className="block text-[13.5px]">{has ? 'Replace the note' : 'Add a note on this section'}</b>
-        <p className="text-[12px] text-[#8A919C]">The prospect plays it from a button beside Save.</p>
+      <Pop open={open} onClose={() => setOpen(false)} label={`Add a note on this ${what}`} className={`${align} top-[calc(100%+6px)] w-[300px] text-left text-teton-ink`}>
+        <b className="block text-[13.5px]">{has ? 'Replace the note' : `Add a note on this ${what}`}</b>
+        <p className="text-[12px] text-[#8A919C]">{hint}</p>
         <div className="mt-2.5 grid grid-cols-3 gap-2 text-center text-[12.5px] font-semibold">
           {(
             [
@@ -487,22 +497,23 @@ export function NoteTool({ s, has, onPick }: { s: RoomSection; has: boolean; onP
           ))}
         </div>
         <p className="mt-2.5 rounded-[10px] bg-[#F4F8FE] px-2.5 py-2 text-[12px] leading-snug text-[#2F4A6E]">Tip: share your screen while you record, and they see you walk through it.</p>
+        {more?.(() => setOpen(false))}
       </Pop>
     </span>
   );
 }
 
 /** Under a section's title once it has a note: its title, Play, Re-record, Remove, and who played it. */
-export function NoteBar({ v, play, onTitle, onRedo, onRemove }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void }) {
+export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, className = 'mb-4' }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void; children?: React.ReactNode; className?: string }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-3 py-2.5 [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
+    <div className={`${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-3 py-2.5 text-left text-teton-ink [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]`}>
       <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-white text-[16px]" aria-hidden="true">
         {v.kind === 'audio' ? '🎙' : '🎥'}
       </span>
       <span className="min-w-0 flex-1 basis-[200px]">
         <input aria-label="The note’s title" value={v.title} maxLength={80} onChange={(e) => onTitle(e.target.value)} placeholder={v.kind === 'audio' ? 'Name this audio note' : 'Name this video note'} className="w-full rounded-md bg-transparent px-1 -mx-1 text-[13.5px] font-semibold outline-none hover:bg-white focus:bg-white" />
         <span className="block text-[12px] text-[#5A6270]">
-          {v.kind === 'audio' ? 'Audio' : 'Video'} note · {clock(v.seconds)}
+          {v.kind === 'audio' ? 'Audio' : 'Video'} note · {clock(v.seconds)} · recorded {recordedOn(v.updatedAt)}
         </span>
       </span>
       <span className="flex items-center gap-1.5">
@@ -516,6 +527,7 @@ export function NoteBar({ v, play, onTitle, onRedo, onRemove }: { v: RoomVideo; 
           Remove
         </button>
       </span>
+      {children}
       <span className="w-full">
         <PlaysLine plays={v.plays} seconds={v.seconds} />
       </span>
@@ -523,10 +535,13 @@ export function NoteBar({ v, play, onTitle, onRedo, onRemove }: { v: RoomVideo; 
   );
 }
 
+/** "Dec 18" (a SQLite UTC time). */
+export const recordedOn = (at: string) => new Date(at.replace(' ', 'T') + (at.endsWith('Z') ? '' : 'Z')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+
 /** Recording (or uploading) a section's note, in a drawer. */
-export function NoteRecorder({ mode, api, sectionId, onDone }: { mode: 'video' | 'audio' | 'upload'; api: VideoApi; sectionId: number; onDone: () => void }) {
-  const busy = api.busy === `s${sectionId}`;
-  const save = (f: File, s: number) => void api.attach(sectionId, f, s).then((ok) => ok && onDone());
+export function NoteRecorder({ mode, api, sectionId, onDone, extra }: { mode: 'video' | 'audio' | 'upload'; api: VideoApi; sectionId: VKey; onDone: () => void; extra?: { internal?: boolean } }) {
+  const busy = api.busy === busyKey(sectionId);
+  const save = (f: File, s: number) => void api.attach(sectionId, f, s, extra).then((ok) => ok && onDone());
   return (
     <div className="space-y-4 p-5">
       {mode === 'upload' ? (
