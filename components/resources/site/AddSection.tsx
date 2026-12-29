@@ -21,6 +21,7 @@ export const SECTION_ICON: Record<SectionType, [string, string]> = {
   embed: ['▣', '#E5EEFC'],
   carousel: ['◫', '#E5EEFC'],
   picks: ['★', '#F1EFFF'],
+  implementation: ['📅', '#EAF2FE'],
   layout: ['▥', '#F0EBFB'],
   cards: ['▤', '#F0EBFB'],
   text: ['¶', '#F1EEE8'],

@@ -511,6 +511,12 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
       if (s.type === 'picks') return { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 'c' || shown.has(Number(k.slice(1))))) };
       if (s.type === 'cards' || s.type === 'carousel') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
       if (s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId)) return { ...s, body: { resourceId: null } };
+      // Implementation plan: only the pieces the rep shows, with something in them.
+      if (s.type === 'implementation') {
+        const f = facts.implementation;
+        const blocks = s.body.blocks.filter((b) => !b.hidden && (b.kind === 'text' ? !!b.text.trim() : !!f && (b.kind !== 'resources' || f.resources.rows.length > 0)));
+        return { ...s, body: { ...s.body, blocks } };
+      }
       // A layout: blocks with nothing (or a card they can't open) drop out, and so do rows left empty.
       if (s.type === 'layout') {
         const rows = s.body.rows
@@ -532,6 +538,8 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
           return s.body.resourceId != null;
         case 'proposal':
           return !!facts.proposal;
+        case 'implementation':
+          return s.body.blocks.length > 0;
         case 'agreement':
           return !!facts.agreement;
         case 'people':

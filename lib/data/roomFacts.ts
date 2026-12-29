@@ -14,7 +14,11 @@ import { displayName } from '@/lib/proposal/names';
 import { formatMoney, moneyOf, type MoneyFormat } from '@/lib/money';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import type { ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
+import type { ImplementationFacts, ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
+import { runModel } from '@/lib/model';
+import { pilotPlan } from '@/lib/quote/pilotGoLives';
+import { normalizePlan, scheduleFor } from '@/lib/quote/implementationPlan';
+import { allocationTable } from '@/lib/quote/resources';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
@@ -145,6 +149,43 @@ export async function versionProposal(db: Client, dealId: number, versionId: num
   return { ...proposalFacts(v.inputs, book, lines, money, v.versionNo), ...(draft ? { draft: true } : {}) };
 }
 
+/**
+ * A version's implementation plan, as the Implementation plan section shows it: the stages scheduled back from the
+ * first pilot go-live (the business case's dates), and the customer's hours by role and stage. With no go-live date
+ * yet, the stages still show, on a timeline of Month 1, 2… (goLive null). Null: no version, or no stage has a length.
+ */
+export function implementationFacts(draft: QuoteDraft, versionNo: number, isDraft = false): ImplementationFacts | null {
+  const plan = normalizePlan(draft.implementationPlan);
+  let goLive: string | null = null;
+  try {
+    const inputs = toModelInputs(draft);
+    const r = runModel(inputs);
+    goLive = pilotPlan(draft, inputs.schedule.startDate ?? null, r.cashFlow.communities.map((c) => c.goLiveMonth))[0]?.goLive ?? null;
+  } catch {
+    goLive = pilotPlan(draft, null, [])[0]?.goLive ?? null;
+  }
+  // No date yet: any date lays the stages out; the section shows them as Month 1, 2….
+  const sched = scheduleFor(goLive ?? '2030-01-07', plan);
+  const stages = sched.stages.filter((s) => s.weeks > 0).map(({ id, name, description, weeks, start, end, fromWeek, toWeek }) => ({ id, name, description, weeks, start, end, fromWeek, toWeek }));
+  if (!stages.length) return null;
+  const t = allocationTable(draft.resources ?? [], plan);
+  return {
+    versionNo,
+    ...(isDraft ? { draft: true } : {}),
+    goLive,
+    kickoff: goLive ? (stages.find((s) => s.id === 'kickoff')?.start ?? null) : null,
+    stages,
+    order: plan.order,
+    resources: { stages: t.stages, rows: t.rows.map((r) => ({ role: r.role, description: r.description, hours: r.hours, total: r.total })), stageTotals: t.stageTotals, total: t.total },
+  };
+}
+
+/** A version's implementation facts (null: none). */
+export async function versionImplementation(db: Client, versionId: number): Promise<ImplementationFacts | null> {
+  const v = await getVersion(db, versionId);
+  return v ? implementationFacts(v.inputs, v.versionNo, v.status === 'draft') : null;
+}
+
 export interface FactsFor {
   dealId: number;
   /** The version whose proposal is shown (the link's), or null. */
@@ -162,18 +203,20 @@ export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor
   const has = (t: RoomSection['type']) => sections.some((s) => s.type === t);
   const plans = sections.filter((s) => s.type === 'plan').map((s) => s.id);
   // Each part only when a section needs it, all at once.
-  const [proposal, agreement, people, checks, seen] = await Promise.all([
+  const [proposal, agreement, people, checks, seen, implementation] = await Promise.all([
     has('proposal') && o.proposal && o.versionId ? versionProposal(db, o.dealId, o.versionId).catch(() => null) : null,
     has('agreement') ? agreementSummary(db, o.dealId) : null,
     has('people') ? agreementPeople(db, o.dealId) : [],
     plans.length ? db.execute({ sql: `SELECT section_id, step_id, done_by, done_at FROM room_plan_checks WHERE deal_id = ? AND section_id IN (${plans.map(() => '?').join(',')})`, args: [o.dealId, ...plans] }) : null,
     o.seen ? sectionSeen(db, o.dealId) : undefined,
+    has('implementation') && o.versionId ? versionImplementation(db, o.versionId).catch(() => null) : null,
   ]);
   const out: RoomFacts = {
     proposal,
     agreement,
     people: people.filter((p) => p.name && !o.teamEmails.has(p.email)).map((p) => ({ name: p.name!, title: p.title, organization: p.organization, signs: p.signatory })),
     checks: {},
+    ...(has('implementation') ? { implementation } : {}),
   };
   for (const x of checks?.rows ?? []) out.checks[`${x.section_id}:${x.step_id}`] = { by: String(x.done_by), at: String(x.done_at) };
   if (seen) out.seen = seen;

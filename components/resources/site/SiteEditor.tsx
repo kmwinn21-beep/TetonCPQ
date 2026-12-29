@@ -337,6 +337,7 @@ export function SiteEditor({
           contactName: contact?.name ?? null,
           loading: loadingFacts,
           sharedVersionNo,
+          inputsHref: `/quotes/${quoteId}?tab=implementation`,
           check: async (sid, stepId, done) => {
             try {
               const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });

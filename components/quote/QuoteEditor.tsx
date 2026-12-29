@@ -124,6 +124,15 @@ const SaveIcon = () => (
 export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; access: DealAccess }) {
   // The input tab showing; opening a section anywhere (a link, a check that failed) switches to the tab that holds it.
   const [tab, setTab] = useState<DealTab>('pricing');
+  // ?tab=implementation (e.g. from the deal room's Implementation plan section) opens that tab once.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const want = u.searchParams.get('tab');
+    if (!want) return;
+    if ((['pricing', 'communities', 'implementation', 'terms', 'assumptions'] as const).includes(want as DealTab)) setTab(want as DealTab);
+    u.searchParams.delete('tab');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }, []);
   const onOpen = useCallback((id: string) => {
     const t = tabOfSection(id);
     if (t) setTab(t);
