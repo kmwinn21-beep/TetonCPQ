@@ -2125,3 +2125,7 @@ button.bc-opt-mk:hover, button.bc-opt-mk:focus-visible { background: rgba(0,0,0,
   0% { transform: translateX(-100%); }
   100% { transform: translateX(300%); }
 }
+
+/* A calculator note playing: what it's on (a section, a line) is outlined. */
+.calc-note-on { box-shadow: 0 0 0 3px #3F8CEA, 0 14px 30px -18px rgba(31,95,181,.45); border-radius: 12px; background-color: #F4F8FE; }
+@media print { .calc-note-on { box-shadow: none; background: none; } }

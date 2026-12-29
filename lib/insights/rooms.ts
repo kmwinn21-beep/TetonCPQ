@@ -41,10 +41,10 @@ export interface VideoInsights {
   taps: { n: number; by: Array<{ label: string; n: number }> };
   /** Deals with a play that reached a new stage after the first one, against visited rooms with no videos. */
   movedOn: { n: number; of: number; without: { n: number; of: number } };
-  where: Array<{ key: 'room' | 'section' | 'page' | 'round'; label: string; plays: number; toEnd: number }>;
+  where: Array<{ key: 'room' | 'section' | 'page' | 'round' | 'calc'; label: string; plays: number; toEnd: number }>;
   reps: Array<{ name: string; notes: number; plays: number; toEnd: number }>;
 }
-const WHERE_LABEL = { room: 'Room videos', section: 'Notes on room sections', page: 'Notes on proposal pages', round: 'Agreement walkthroughs' } as const;
+const WHERE_LABEL = { room: 'Room videos', section: 'Notes on room sections', page: 'Notes on proposal pages', round: 'Agreement walkthroughs', calc: 'ROI calculator walkthroughs' } as const;
 
 async function videoInsights(db: Client, since: string, market: string | null): Promise<VideoInsights> {
   const mk = market ? 'AND d.market = ?' : '';
@@ -61,7 +61,7 @@ async function videoInsights(db: Client, since: string, market: string | null): 
   });
   const groupOf = (x: Record<string, unknown>) => {
     const t = String(x.target ?? '');
-    return t.startsWith('round:') || t === 'agreement' ? 'round' : t.startsWith('page:') ? 'page' : x.section_id != null ? 'section' : 'room';
+    return t.startsWith('calc:') ? 'calc' : t.startsWith('round:') || t === 'agreement' ? 'round' : t.startsWith('page:') ? 'page' : x.section_id != null ? 'section' : 'room';
   };
   const plays = ev.rows.filter((x) => x.kind === 'play');
   const taps = ev.rows.filter((x) => x.kind === 'tap');
@@ -84,7 +84,7 @@ async function videoInsights(db: Client, since: string, market: string | null): 
   let quietMoved = 0;
   for (const x of quiet.rows) if (await stageAfter(Number(x.deal_id), String(x.at))) quietMoved++;
 
-  const where = (['room', 'section', 'page', 'round'] as const)
+  const where = (['room', 'section', 'page', 'round', 'calc'] as const)
     .map((key) => {
       const xs = plays.filter((x) => groupOf(x) === key);
       return { key, label: WHERE_LABEL[key], plays: xs.length, toEnd: xs.length ? xs.filter(ended).length / xs.length : 0 };

@@ -12,6 +12,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
+import { useProspectCalcNotes } from '@/components/roiCalc/CalcNotes';
 import { SegGroup } from '@/components/form/SegGroup';
 import { Collapse } from '@/components/form/fields';
 
@@ -55,6 +56,7 @@ const initials = (name: string | null, email: string) =>
 
 export function ProspectCalcView(p: Props) {
   const cn = useCalcNumbers(p.token, true);
+  const calcNotes = useProspectCalcNotes(p.token);
   const [share, setShare] = useState<ShareState | null>(null);
   const [open, setOpen] = useState(false);
   const owner = first(p.ownerName);
@@ -146,10 +148,12 @@ export function ProspectCalcView(p: Props) {
           byline={byline}
           actions={shareBtn}
           onDownload={() => track([{ target: 'item', resourceId: p.resourceId, kind: 'download' }])}
+          notes={calcNotes.slots}
         />
       ) : (
         <p className="px-8 pt-8 text-[14px] text-[#6B7380]">Loading your numbers…</p>
       )}
+      {calcNotes.ui}
       {open && share && createPortal(<CalcShareDialog token={p.token} owner={owner} state={share} onState={setShare} onClose={() => setOpen(false)} />, document.body)}
     </div>
   );

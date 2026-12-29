@@ -31,6 +31,8 @@ export interface SiteLive {
   qa?: { threads: QaThread[]; ask: (s: RoomSection, body: string) => Promise<string | null>; canAsk: boolean } | null;
   /** Opens the proposal tab. */
   onProposal?: () => void;
+  /** Opens the Agreement tab (only once an agreement has been shared with this person). */
+  onAgreement?: () => void;
   booking: string | null;
   /** The booking page's owner (the room's main contact). */
   contactName?: string | null;
@@ -375,7 +377,12 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {!edit && live.onProposal && (
           <button type="button" onClick={live.onProposal} className={btnPri}>
-            View the full proposal →
+            View Full Proposal →
+          </button>
+        )}
+        {!edit && live.onAgreement && (
+          <button type="button" onClick={live.onAgreement} className={btnSec}>
+            Review Agreements →
           </button>
         )}
         {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo ? (

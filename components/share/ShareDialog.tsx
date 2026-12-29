@@ -6,6 +6,7 @@
  * default). Then the email they get: the proposal's name, the opening line ("Hey {first name} - …") and a note, sent
  * from here. The link to copy, who was emailed and who opened it, and a way to turn it off.
  */
+import { CalcWalkthroughRow } from '@/components/roiCalc/CalcNotes';
 import { CALC_TITLE } from '@/lib/resources/model';
 import { PersonAccess, usePeopleAccess } from './PersonAccess';
 import { useEffect, useMemo, useState } from 'react';
@@ -797,6 +798,7 @@ export function ShareDialog({ quoteId, versionId, versionNo, onClose, startThisV
                     <input className={`${field} h-9`} value={calcTitle} maxLength={80} disabled={!canEdit} onChange={(e) => setCalcTitle(e.target.value)} placeholder={CALC_TITLE} aria-label="Calculator page title" />
                     <span className="mt-1 block text-[11.5px] text-teton-ui-gray">The heading under “ROI calculator” on their page.</span>
                   </label>
+                  {calc && <CalcWalkthroughRow quoteId={quoteId} edit={canEdit} row={row} />}
                   <div className={row}>
                     <span>
                       Numbers from

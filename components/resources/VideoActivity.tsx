@@ -12,7 +12,7 @@ import { PersonPhoto } from './Person';
 
 const share = (e: VideoEvent, it: VideoActivityItem) => (it.seconds ? Math.min(1, e.watched / it.seconds) : 0);
 const ALL = 0.9;
-const GROUP: Record<VideoActivityItem['group'], string> = { room: 'Deal room', section: 'Room section', page: 'Proposal page', round: 'Agreement round' };
+const GROUP: Record<VideoActivityItem['group'], string> = { room: 'Deal room', section: 'Room section', page: 'Proposal page', round: 'Agreement round', calc: 'ROI calculator' };
 
 /** What a video or note is called in a sentence: "the room video", "your note on The investment". */
 export const itemName = (it: VideoActivityItem, pages?: Map<string, { title: string }>) => (it.group === 'room' ? 'the room video' : `your ${it.kind === 'audio' ? 'voice note' : 'note'} on ${placeOf(it, pages)}`);

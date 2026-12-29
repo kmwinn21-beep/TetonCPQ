@@ -269,7 +269,7 @@ export interface NoteWhere {
  * A note playing: small in the corner (a sheet's width on phones). A video note's ⤢ opens it centered over a dimmed
  * page, the size of the Internal Cost Analysis pop-up; ⤡, Esc or a click outside takes it back to small, still playing.
  */
-export function NotePlayer({ v, src, track, contact, where, leaving, onClose, above = false }: { v: RoomVideo; src: string; track?: SiteMedia['track']; contact: RoomPerson | null; where: NoteWhere; leaving: boolean; onClose: () => void; /** Over a full-screen workspace (the agreement). */ above?: boolean }) {
+export function NotePlayer({ v, src, track, contact, where, leaving, onClose, above = false, left = false }: { v: RoomVideo; src: string; track?: SiteMedia['track']; contact: RoomPerson | null; where: NoteWhere; leaving: boolean; onClose: () => void; /** Over a full-screen workspace (the agreement). */ above?: boolean; /** Docked bottom-left (the calculator: its panel stays usable on the right). */ left?: boolean }) {
   const p = usePlayer(v, track);
   const [big, setBig] = useState(false);
   const [muted, setMuted] = useState(false);
@@ -294,7 +294,7 @@ export function NotePlayer({ v, src, track, contact, where, leaving, onClose, ab
   const large = big && !audio;
   const reply = where.reply;
   return (
-    <div className={large ? `fixed inset-0 ${above ? 'z-[100]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 right-3 ${above ? 'z-[96]' : 'z-[70]'} max-sm:left-3 sm:bottom-6 sm:right-6`}>
+    <div className={large ? `fixed inset-0 ${above ? 'z-[100]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 ${above ? 'z-[96]' : 'z-[70]'} ${left ? 'left-3 max-sm:right-3 sm:bottom-6 sm:left-6' : 'right-3 max-sm:left-3 sm:bottom-6 sm:right-6'}`}>
       {large ? <button type="button" aria-label="Make it small" onClick={() => setBig(false)} className="absolute inset-0 cursor-default bg-[#15181d]/55 backdrop-blur-[2px] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" /> : null}
       <div
         role="dialog"
@@ -402,10 +402,10 @@ export function NotePlayer({ v, src, track, contact, where, leaving, onClose, ab
 export const byPerson = (v: RoomVideo): RoomPerson | null => (v.by ? { userId: 0, name: v.by.name, photoUrl: v.by.photoUrl, title: null, email: '', phone: null, linkedin: null, bio: null, schedulingUrl: null, line: null } : null);
 
 /** A note playing in the corner (or null), sliding away when it stops; `where` says what it's on. */
-export function NoteDock({ v, src, track, where, onClose, above = false }: { v: RoomVideo | null; src: (v: RoomVideo) => string; track?: SiteMedia['track']; where: (v: RoomVideo) => NoteWhere; onClose: () => void; above?: boolean }) {
+export function NoteDock({ v, src, track, where, onClose, above = false, left = false }: { v: RoomVideo | null; src: (v: RoomVideo) => string; track?: SiteMedia['track']; where: (v: RoomVideo) => NoteWhere; onClose: () => void; above?: boolean; left?: boolean }) {
   const n = useLeaving(v);
   if (!n.shown) return null;
-  return <NotePlayer key={n.shown.id} v={n.shown} src={src(n.shown)} track={track} contact={byPerson(n.shown)} where={where(n.shown)} leaving={n.leaving} onClose={onClose} above={above} />;
+  return <NotePlayer key={n.shown.id} v={n.shown} src={src(n.shown)} track={track} contact={byPerson(n.shown)} where={where(n.shown)} leaving={n.leaving} onClose={onClose} above={above} left={left} />;
 }
 
 /** A section's note, playing. */

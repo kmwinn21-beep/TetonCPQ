@@ -57,7 +57,8 @@ export function useBookmarks(token: string, room: ProspectRoom | null) {
       const j = r?.ok ? ((await r.json()) as { bookmarks: Bookmark[] }) : null;
       if (!j) {
         setList(before);
-        if (!quiet) say({ text: 'Couldn’t save that. Try again.', undo: () => {}, view: false });
+        const why = r ? ((await r.json().catch(() => ({}))) as { error?: string }).error : null;
+        if (!quiet) say({ text: why && r!.status < 500 ? why : 'Couldn’t save that. Try again.', undo: () => {}, view: false });
         return;
       }
       setList(j.bookmarks);

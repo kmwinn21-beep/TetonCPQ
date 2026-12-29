@@ -247,7 +247,7 @@ function Body(p: Props) {
           <AgreementDialog a={agreement} />
         </>
       )}
-      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} proposal={tabs.includes('proposal')} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} docRead={p.docFigures ? { figures: p.docFigures, defaults: p.defaults ?? null, versionId: p.versionId, versionNo: p.versionNo, savedAt: p.savedAt, dealName: p.dealName } : null} calcData={p.draft && p.outputs ? { draft: p.draft, outputs: p.outputs } : (p.calcFigures ?? null)} />}
+      {rt.tab === 'resources' && rt.room && <ResourcesView rt={rt} token={p.token} proposal={tabs.includes('proposal')} agreementTab={tabs.includes('agreement')} allowComments={p.allowComments} agreement={p.team || p.roomOnly ? null : agreement} docRead={p.docFigures ? { figures: p.docFigures, defaults: p.defaults ?? null, versionId: p.versionId, versionNo: p.versionNo, savedAt: p.savedAt, dealName: p.dealName } : null} calcData={p.draft && p.outputs ? { draft: p.draft, outputs: p.outputs } : (p.calcFigures ?? null)} />}
       <BookmarkToast b={rt.bm} onView={rt.openBookmarks} />
       {rt.tab === 'calc' && p.calcTab && <ProspectCalcTab key="calc" token={p.token} c={p.calcTab} onDownload={() => rt.push({ target: 'item', resourceId: p.calcTab!.resourceId, kind: 'download' })} />}
       {rt.tab === 'matrix' && p.matrixTab && (

@@ -86,7 +86,7 @@ export async function setBookmark(
     if (row && row.removed_at == null) {
       await db.execute({ sql: 'UPDATE room_bookmarks SET removed_at = ? WHERE id = ?', args: [sqlTime(now), Number(row.id)] });
       // Still waiting in the owner's email: send that email again without it.
-      if (!team && row.mail_at != null && parseTime(String(row.mail_at)).getTime() > now.getTime()) await rescheduleMail(db, l, email, opts.baseUrl, now);
+      if (!team && row.mail_at != null && parseTime(String(row.mail_at)).getTime() > now.getTime()) await tellOwner(() => rescheduleMail(db, l, email, opts.baseUrl, now));
     }
     return listBookmarks(db, l.dealId, email);
   }
@@ -99,7 +99,25 @@ export async function setBookmark(
     const r = await db.execute({ sql: 'INSERT INTO room_bookmarks (deal_id, link_id, email, name, kind, target_id, section_id, team, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [l.dealId, l.id, email, name, kind, id, sectionId, team, sqlTime(now)] });
     bid = Number(r.rows[0].id);
   }
-  if (!team && l.ownerId != null) {
+  if (!team && l.ownerId != null) await tellOwner(() => notifyOwner(db, l, email, bid, opts.baseUrl, now));
+  return listBookmarks(db, l.dealId, email);
+}
+
+/**
+ * Telling the owner (the in-app notification, the email) never undoes the bookmark: the prospect's save stands even
+ * when the email service refuses (it's logged instead).
+ */
+async function tellOwner(f: () => Promise<void>) {
+  try {
+    await f();
+  } catch (e) {
+    console.error('[bookmarks] couldn’t tell the owner', e);
+  }
+}
+
+async function notifyOwner(db: Client, l: PublicLink, email: string, bid: number, baseUrl: string, now: Date) {
+  if (l.ownerId == null) return;
+  {
     // In-app: joins this person's notification from the last hour, if it's still unread; else a new one.
     const open = await db.execute({
       sql: `SELECT n.id FROM user_notifications n JOIN room_bookmarks b ON b.id = n.task_id
@@ -107,9 +125,8 @@ export async function setBookmark(
       args: [l.ownerId, l.dealId, email, sqlTime(new Date(now.getTime() - BATCH_MS))],
     });
     if (!open.rows.length) await db.execute({ sql: "INSERT OR IGNORE INTO user_notifications (user_id, deal_id, kind, task_id, created_at) VALUES (?, ?, 'prospect_bookmark', ?, ?)", args: [l.ownerId, l.dealId, bid, sqlTime(now)] });
-    await rescheduleMail(db, l, email, opts.baseUrl, now);
+    await rescheduleMail(db, l, email, baseUrl, now);
   }
-  return listBookmarks(db, l.dealId, email);
 }
 
 /** Bookmarks with what they're on (sections and cards that still exist), newest first. */

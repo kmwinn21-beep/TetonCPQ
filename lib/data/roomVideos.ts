@@ -4,7 +4,7 @@
  */
 import { bcPageTitle } from '@/lib/proposal/bcPages';
 import type { Client, Row } from '@libsql/client';
-import { MEDIA_TYPES, TARGET_RE, isRoomVideo, normalizeVideoSettings, type RoomVideo, type VideoEvent, type VideoKind, type VideoPlay } from '@/lib/resources/roomVideo';
+import { MEDIA_TYPES, TARGET_RE, calcWhere, isRoomVideo, normalizeVideoSettings, type RoomVideo, type VideoEvent, type VideoKind, type VideoPlay } from '@/lib/resources/roomVideo';
 import { dealOfQuote } from './dealRooms';
 import { deleteFile } from './storedFiles';
 import type { PublicLink } from './shareLinks';
@@ -118,7 +118,7 @@ export async function saveVideo(db: Client, quoteId: number, input: VideoInput, 
   }
   if (fileId == null) throw httpError('Record or upload a video first', 400);
   if (isRoomVideo(key) && kind === 'audio') throw httpError('The room video needs a video, not audio', 400);
-  const internal = target?.startsWith('round:') ? (input.internal === undefined ? cur?.internal ?? false : input.internal === true) : false;
+  const internal = target?.startsWith('round:') || target?.startsWith('calc:') ? (input.internal === undefined ? cur?.internal ?? false : input.internal === true) : false;
   const seconds = input.seconds === undefined ? cur?.seconds ?? 0 : Math.min(60 * 60, Math.max(0, Number(input.seconds) || 0));
   const title = input.title === undefined ? cur?.title ?? '' : line(input.title, 80);
   const settings = normalizeVideoSettings(input.settings === undefined ? cur?.settings ?? {} : input.settings);
@@ -169,6 +169,7 @@ export async function videoFileFor(db: Client, dealId: number, videoId: number, 
   // A round note: shared, and on a round the prospect has (their own, or one Teton sent). The whole agreement's: agreement access.
   if (String(x.target ?? '').startsWith('round:') && (!o.agreement || Number(x.internal) === 1 || (x.side !== 'prospect' && x.sent == null))) throw httpError('Not found', 404);
   if (x.target === 'agreement' && !o.agreement) throw httpError('Not found', 404);
+  if (String(x.target ?? '').startsWith('calc:') && Number(x.internal) === 1) throw httpError('Not found', 404);
   return Number(x.file_id);
 }
 
@@ -187,6 +188,11 @@ export async function proposalNotes(db: Client, dealId: number): Promise<RoomVid
 export async function roundNotes(db: Client, dealId: number, roundIds: number[]): Promise<RoomVideo[]> {
   const want = new Set(roundIds.map((id) => `round:${id}`));
   return (await listVideos(db, dealId)).filter((v) => v.target && (want.has(v.target) || v.target === 'agreement') && !v.internal).map((v) => ({ ...v, fileId: 0, settings: { ...v.settings, buttons: [] } }));
+}
+
+/** Shared notes on the ROI calculator, for the prospect (no file ids, no plays). */
+export async function calcNotes(db: Client, dealId: number): Promise<RoomVideo[]> {
+  return (await listVideos(db, dealId)).filter((v) => v.target?.startsWith('calc:') && !v.internal).map((v) => ({ ...v, fileId: 0, settings: { ...v.settings, buttons: [] } }));
 }
 
 /** Every play and tap on the deal's videos (Activity's timeline), newest first. */
@@ -224,13 +230,19 @@ export async function recordPlay(db: Client, l: PublicLink, email: string, video
   if (click) await db.execute({ sql: 'INSERT INTO room_video_events (video_id, email, kind, label) VALUES (?, ?, ?, ?)', args: [videoId, who, 'tap', line(e.label, 60) || click] });
 }
 
+/** A calculator note on Activity: "the ROI calculator", "Annual Return in the ROI calculator", "Staffing Alignment in the ROI calculator". */
+const calcActivityName = (t: string) => {
+  const w = calcWhere(t);
+  return w.kind === 'whole' ? 'the ROI calculator' : `${w.name} in the ROI calculator`;
+};
+
 /** A video or note on Activity's grid: what it's on ("Room video", a section, a proposal page, an agreement round). */
 export interface VideoActivityItem {
   id: number;
   kind: VideoKind;
   title: string;
   seconds: number;
-  group: 'room' | 'section' | 'page' | 'round';
+  group: 'room' | 'section' | 'page' | 'round' | 'calc';
   where: string;
   /** A proposal page's id (Activity names it from the page on screen when it can). */
   pageId: string | null;
@@ -253,8 +265,8 @@ export async function videoActivity(db: Client, dealId: number, days: number): P
     const target = x.target == null ? null : String(x.target);
     if (x.section_id != null && x.s_gone != null) continue;
     const pageId = target?.startsWith('page:') ? target.slice(5) : null;
-    const group: VideoActivityItem['group'] = target?.startsWith('round:') || target === 'agreement' ? 'round' : pageId ? 'page' : x.section_id != null ? 'section' : 'room';
-    const where = group === 'room' ? 'Room video' : group === 'section' ? String(x.s_title || 'A section') : group === 'round' ? (target === 'agreement' ? 'The whole agreement' : String(x.round_name ?? 'An agreement round')) : pageId === '*' ? 'The whole proposal' : bcPageTitle(pageId!);
+    const group: VideoActivityItem['group'] = target?.startsWith('calc:') ? 'calc' : target?.startsWith('round:') || target === 'agreement' ? 'round' : pageId ? 'page' : x.section_id != null ? 'section' : 'room';
+    const where = group === 'calc' ? calcActivityName(target!) : group === 'room' ? 'Room video' : group === 'section' ? String(x.s_title || 'A section') : group === 'round' ? (target === 'agreement' ? 'The whole agreement' : String(x.round_name ?? 'An agreement round')) : pageId === '*' ? 'The whole proposal' : bcPageTitle(pageId!);
     items.push({ id: Number(x.id), kind: x.kind === 'audio' ? 'audio' : 'video', title: String(x.title ?? ''), seconds: Number(x.seconds) || 0, group, where, pageId: pageId === '*' ? null : pageId });
   }
   return { items, events: items.length ? await videoEvents(db, dealId, days) : [] };

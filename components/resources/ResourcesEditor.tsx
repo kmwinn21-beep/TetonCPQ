@@ -33,6 +33,7 @@ import { CommentsProvider } from '@/components/proposal/Comments';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
+import { CalcNotesBox } from '@/components/roiCalc/CalcNotes';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
@@ -604,7 +605,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -667,7 +668,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -1389,7 +1390,7 @@ function TeamEditor({ d, setSettings }: { d: Data; setSettings: (p: Partial<Room
 
 // ---------------------------------------------------------------- a card's settings
 
-function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove, upload, reload, canLibrary }: { calcInfo: CalcInfo | null; onSeeCalc: (email: string) => void; d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
+function ItemSettings({ calcInfo, onSeeCalc, d, r, quoteId, activity, setResource, remove, upload, reload, canLibrary }: { calcInfo: CalcInfo | null; onSeeCalc: (email: string) => void; d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
   // A card from the library: replacing its file asks whether that's just here (it leaves the library) or in the library.
   const [pending, setPending] = useState<File | null>(null);
   const [libErr, setLibErr] = useState<string | null>(null);
@@ -1565,6 +1566,7 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
           <Switch on={r.recommended} disabled={!edit} onChange={(v) => setResource(r.id, { recommended: v })} label="Recommend this" />
         </div>
       </div>
+      {r.kind === 'calculator' && <CalcNotesBox quoteId={quoteId} edit={edit} />}
       {r.kind === 'calculator' && <CalcSettingsBox r={r} info={calcInfo} edit={edit} versionNo={null} onCalc={(c) => setResource(r.id, { calc: { ...(r.calc ?? { lockPerf: false, notify: true }), ...c } })} />}
       {r.kind === 'calculator' ? (
         <CalcWhoUsed info={calcInfo} linkPeople={activity ? activity.people.map((p) => ({ email: p.email, name: p.name ?? null, emailedAt: null })) : []} onSee={onSeeCalc} />

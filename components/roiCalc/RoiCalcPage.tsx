@@ -60,7 +60,18 @@ export interface RoiCalcProps {
    * share or print, whatever their browser does with print. Without it (or if it fails), the browser prints.
    */
   pdfFile?: (overrides: Overrides) => string;
+  /** Video and audio notes: the rep's add buttons and note bars, or the prospect's play buttons. */
+  notes?: CalcNoteSlots;
 }
+
+/** Where the calculator's notes go: under the heading, in a section's header, on a line, and on the welcome card. */
+export interface CalcNoteSlots {
+  top?: ReactNode;
+  section?: (id: 'measuring' | 'scenarios') => ReactNode;
+  line?: (id: LineId, label: string) => ReactNode;
+  welcome?: ReactNode;
+}
+const Notes = createContext<CalcNoteSlots | null>(null);
 
 export function RoiCalcPage(p: RoiCalcProps) {
   const pg = useMemo(() => calcPage(p.draft, p.outputs, p.overrides), [p.draft, p.outputs, p.overrides]);
@@ -166,6 +177,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
   );
   return (
     <Standalone.Provider value={!!p.standalone}>
+    <Notes.Provider value={p.notes ?? null}>
     <div className={`lg:grid ${p.standalone ? 'lg:grid-cols-[minmax(0,1fr)_400px] xl:grid-cols-[minmax(0,1fr)_440px] min-[1700px]:grid-cols-[minmax(0,1fr)_480px]' : 'lg:grid-cols-[minmax(0,1fr)_360px]'} lg:items-stretch bg-[#FAF8F4] min-w-0`} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
       <Doc pg={pg} title={p.title} who={who} ro={ro} changed={changed} onResetAll={resetAll} changes={changes} onDownload={download} byline={p.byline} actions={p.actions} busy={pdfBusy} />
       {wide || p.embedded ? (
@@ -188,6 +200,7 @@ export function RoiCalcPage(p: RoiCalcProps) {
       {pop && <ChipEditor k={pop.k} anchor={pop.el} pg={pg} value={pg.mine.values[pop.k]} locked={p.lockPerf && CALC_INPUTS[pop.k].kind === 'perf'} ro={ro} onSet={(v) => set(pop.k, v)} onClose={() => setPop(null)} />}
       {printing && <CalcPrint pg={pg} keys={keys} customer={p.draft.customerName} person={ro ? p.whose ?? null : p.person ?? null} onDone={() => setPrinting(false)} />}
     </div>
+    </Notes.Provider>
     </Standalone.Provider>
   );
 }
@@ -210,12 +223,12 @@ export function CalcPdf({ draft, outputs, overrides, person, standalone }: { dra
 export function CalcSections({ pg }: { pg: CalcPage }) {
   return (
     <>
-      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
+      <section data-calc-note="measuring" className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] transition-shadow duration-300">
         <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
         <MeasuringBody pg={pg} changed={false} who="" bare />
       </section>
-      <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5">
-        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} />
+      <section data-calc-note="scenarios" className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px] mt-3.5 transition-shadow duration-300">
+        <SectionHead eyebrow="ROI scenarios" title="What happens if…" sub="The best case scenario looks good on paper, but Teton specializes in reality." scope={pg.scope} note="scenarios" />
         <StressLabel pg={pg} changed={false} label="" />
         <ScenariosBody pg={pg} changed={false} />
       </section>
@@ -532,11 +545,18 @@ function CalcPrint({ pg, keys, customer, person, onDone, headless = false }: { p
 
 // ---------------------------------------------------------------- the page
 
-function SectionHead({ eyebrow, title, sub, scope }: { eyebrow: string; title: string; sub: string; /** The communities it covers, when it isn't every one. */ scope?: string | null }) {
+function SectionHead({ eyebrow, title, sub, scope, note }: { eyebrow: string; title: string; sub: string; /** The communities it covers, when it isn't every one. */ scope?: string | null; /** Its video or audio note. */ note?: 'measuring' | 'scenarios' }) {
+  const notes = useContext(Notes);
+  const slot = note ? notes?.section?.(note) : null;
   return (
     <>
-      <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">{eyebrow}</p>
-      <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">{title}</h2>
+      <div className="flex flex-col-reverse items-start gap-2 sm:flex-row sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <p className="text-[10.5px] font-extrabold tracking-[1.8px] uppercase text-[#D9483B]">{eyebrow}</p>
+          <h2 className="text-[18px] font-bold tracking-[-.3px] mt-1 mb-0.5">{title}</h2>
+        </div>
+        {slot && <div className="no-print flex-none">{slot}</div>}
+      </div>
       <p className={`text-[12.5px] text-[#6B7380] ${scope ? 'mb-1' : 'mb-3'}`}>{sub}</p>
       {scope && <p className="text-[11.5px] text-[#8A919C] mb-3">{scope}</p>}
     </>
@@ -690,6 +710,7 @@ function ScenariosBody({ pg, changed, print = false }: { pg: CalcPage; changed: 
 
 function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byline, actions, busy = false }: { pg: CalcPage; title: string; who: string; ro: boolean; changed: boolean; onResetAll: () => void; changes: ChangesProps; onDownload: () => void; byline?: ReactNode; actions?: ReactNode; busy?: boolean }) {
   const alone = useContext(Standalone);
+  const top = useContext(Notes)?.top;
   const railTitle = ro ? 'What changed' : 'What you changed';
   // "1 number you changed", "1 product you changed", "3 changes you made".
   const nk = changes.keys.length;
@@ -707,6 +728,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
               {alone ? 'Teton’s ROI for your communities, and every assumption behind it. Open a line in the panel to see how it’s worked out.' : 'What this person sees: Teton’s assumptions with their changes. Read only for you.'}
             </p>
           )}
+          {top && <div className="no-print mb-4 flex flex-wrap items-center gap-2">{top}</div>}
         </div>
         <div className="no-print flex items-center gap-2 mb-3.5 sm:mt-5 flex-shrink-0">
           <button type="button" onClick={onDownload} disabled={busy} aria-label="Download PDF" className="h-[34px] px-3.5 rounded-[9px] border border-[#D2D6DC] bg-white text-[12.5px] font-semibold inline-flex items-center gap-1.5 whitespace-nowrap hover:bg-[#FAF8F4] disabled:opacity-70 transition-colors duration-150">
@@ -718,7 +740,7 @@ function Doc({ pg, title, who, ro, changed, onResetAll, changes, onDownload, byl
       </div>
 
       <section className="bg-white border border-[#ECE8DF] rounded-[14px] p-4 sm:p-[18px]">
-        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} />
+        <SectionHead eyebrow="Measuring success" title="Annual Return on Teton Analysis" sub="The annual impact we believe Teton will have across your community." scope={pg.scope} note="measuring" />
         <Collapse open={changed}>
           <div className="flex items-center gap-2.5 flex-wrap border border-[#F2D29B] bg-[#FFF8EC] text-[#7A4A00] rounded-[10px] text-[12px] px-3 py-2 mb-3">
             <b>{who}</b>
@@ -931,6 +953,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
   const alone = useContext(Standalone);
   const changed = pg.changed > 0 || pg.prodChanges.length > 0;
   const x = pg.mine.total / (pg.cost || 1);
+  const welcomeNote = useContext(Notes)?.welcome;
   return (
     <div className="text-[13px] text-[#1B2430]">
       <h3 className="text-[16px] font-bold mb-1">{ctx.ro ? who : 'Assumption Editor'}</h3>
@@ -964,9 +987,11 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
           <b className="block text-[13px] text-[#2D2160] mb-0.5">Start with a number you know</b>
           These are Teton’s assumptions for your communities. Open a line to see how it’s worked out, then click a coloured number to change it.{alone ? ' Your numbers are saved just for you.' : ' Nothing you do here changes your proposal.'}
           <div className="flex gap-2.5 mt-2 items-center">
-            <button type="button" onClick={onShowMe} className="h-7 px-2.5 rounded-lg bg-[#1B2430] text-white text-[12px] font-semibold">
-              Show me
-            </button>
+            {welcomeNote ?? (
+              <button type="button" onClick={onShowMe} className="h-7 px-2.5 rounded-lg bg-[#1B2430] text-white text-[12px] font-semibold">
+                Show me
+              </button>
+            )}
             <button type="button" onClick={onGotIt} className="text-[12px] font-semibold text-[#2563B8] hover:underline">
               Got it
             </button>
@@ -997,6 +1022,7 @@ function Panel({ ctx, who, welcome, onShowMe, onGotIt, onResetAll, roName }: { c
 function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r'; tag: string; cls: string; total: number }) {
   const money = useMoney();
   const lines = ctx.pg.mine.lines.filter((l) => l.group === group);
+  const notes = useContext(Notes);
   if (!lines.length) return null;
   return (
     <div className="border border-[#EEECE7] rounded-xl mt-2.5">
@@ -1009,9 +1035,11 @@ function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r
         const ch = Math.round(was) !== Math.round(l.value);
         const open = ctx.open.has(l.id);
         const lineChanged = LINES.find((x) => x.id === l.id)!.keys.some((k) => Math.abs(ctx.pg.mine.values[k] - ctx.pg.baseValues[k]) > 1e-9);
+        const slot = notes?.line?.(l.id, l.label);
         return (
           <div key={l.id} className="border-t border-[#F3F0EA]">
-            <button type="button" aria-expanded={open} onClick={() => ctx.toggle(l.id)} className="w-full flex items-center gap-1.5 px-3 py-2 font-semibold text-[12.5px] text-left hover:bg-[#FAF8F4] transition-colors duration-150">
+            <div data-calc-note={l.id} className="flex items-center transition-shadow duration-300">
+            <button type="button" aria-expanded={open} onClick={() => ctx.toggle(l.id)} className="min-w-0 flex-1 flex items-center gap-1.5 px-3 py-2 font-semibold text-[12.5px] text-left hover:bg-[#FAF8F4] transition-colors duration-150">
               <span className={`text-[9px] text-[#8A919C] transition-transform duration-300 motion-reduce:transition-none ${open ? 'rotate-90' : ''}`} aria-hidden="true">
                 ▶
               </span>
@@ -1021,6 +1049,8 @@ function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r
                 {money(l.value)}
               </span>
             </button>
+            {slot && <span className="no-print flex-none pr-2">{slot}</span>}
+            </div>
             <Collapse open={open}>
               <div className="mx-2.5 mb-2.5 bg-[#FAF8F4] border border-[#EFEBE3] rounded-[10px] px-2.5 py-2 text-[12px] leading-[2.05] text-[#3F4752]">
                 <Working id={l.id} ctx={ctx} value={l.value} />

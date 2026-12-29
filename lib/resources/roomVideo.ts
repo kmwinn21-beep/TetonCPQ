@@ -68,7 +68,22 @@ export interface VideoEvent {
 export const isRoomVideo = (v: Pick<RoomVideo, 'sectionId' | 'target'>) => v.sectionId == null && v.target == null;
 /** A note's target: a proposal page, the whole proposal, or an agreement round. */
 /** A note's target: a proposal page ('page:<id>', 'page:*' the whole proposal), an agreement round, or the whole agreement. */
-export const TARGET_RE = /^(page:(\*|[\w.:-]{1,80})|round:\d{1,12}|agreement)$/;
+export const TARGET_RE = /^(page:(\*|[\w.:-]{1,80})|round:\d{1,12}|agreement|calc:(\*|measuring|scenarios|staff|fall|tech|care|move|los))$/;
+/** Notes on the ROI calculator: the whole calculator, a section of its page, or a line in its Assumption Editor. */
+export const CALC_WHOLE = 'calc:*';
+export const CALC_SECTIONS = { measuring: 'Annual Return', scenarios: 'ROI scenarios' } as const;
+export type CalcSectionId = keyof typeof CALC_SECTIONS;
+const CALC_LINE_NAMES: Record<string, string> = { staff: 'Staffing Alignment', fall: 'Fall cost avoidance', tech: 'Tech replacement', care: 'Care Revenue Capture', move: 'Move-in impact', los: 'Increased Length of Stay' };
+export const calcTarget = (k: string) => `calc:${k}`;
+export const isCalcTarget = (t: string | null | undefined) => !!t && t.startsWith('calc:');
+/** Where a calculator note plays, in words: "The whole calculator", "Section · Annual Return", "Line · Staffing Alignment". */
+export function calcWhere(target: string, lineName?: (id: string) => string | undefined): { kind: 'whole' | 'section' | 'line'; name: string; label: string } {
+  const k = target.slice(5);
+  if (k === '*') return { kind: 'whole', name: 'The whole calculator', label: 'The whole calculator' };
+  if (k in CALC_SECTIONS) return { kind: 'section', name: CALC_SECTIONS[k as CalcSectionId], label: `Section · ${CALC_SECTIONS[k as CalcSectionId]}` };
+  const name = lineName?.(k) ?? CALC_LINE_NAMES[k] ?? k;
+  return { kind: 'line', name, label: `Line · ${name}` };
+}
 export const AGREEMENT_TARGET = 'agreement';
 /** "Dana" from "Dana Lee". */
 export const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';

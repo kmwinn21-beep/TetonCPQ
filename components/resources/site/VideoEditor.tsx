@@ -722,16 +722,22 @@ const swap = <T,>(a: T[], i: number, j: number) => {
 };
 
 /** A section's 🎥 in its toolbar: record a video or audio note, or upload one. */
-export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'section', hint = 'The prospect plays it from a button beside Save.', more, size = 'h-9 w-9', align = 'right-0' }: { s?: RoomSection; title?: string; has: boolean; onPick: (m: 'video' | 'audio' | 'upload') => void; what?: string; hint?: string; more?: (close: () => void) => React.ReactNode; size?: string; align?: string }) {
+export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'section', hint = 'The prospect plays it from a button beside Save.', more, size = 'h-9 w-9', align = 'right-0', label, labelCls }: { s?: RoomSection; title?: string; has: boolean; onPick: (m: 'video' | 'audio' | 'upload') => void; what?: string; hint?: string; more?: (close: () => void) => React.ReactNode; size?: string; align?: string; /** A worded button instead of the camera icon. */ label?: React.ReactNode; labelCls?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative">
+      {label ? (
+        <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={has ? `Change the note on ${title}` : `Add a video or audio note on ${title}`} className={labelCls}>
+          {label}
+        </button>
+      ) : (
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={has ? `Change the note on ${title}` : `Add a video or audio note on ${title}`} title={has ? 'Change the note' : 'Add a video or audio note'} className={`grid ${size} place-items-center rounded-lg transition-colors ${open ? 'bg-[#151517] text-white' : has ? 'text-[#1F5FB5] hover:bg-[#EEF4FD]' : 'text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink'}`}>
         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
           <rect x="3" y="6" width="13" height="12" rx="2" />
           <path d="M16 10l5-3v10l-5-3" />
         </svg>
       </button>
+      )}
       <Pop open={open} onClose={() => setOpen(false)} label={`Add a note on this ${what}`} className={`${align} top-[calc(100%+6px)] w-[300px] text-left text-teton-ink`}>
         <b className="block text-[13.5px]">{has ? 'Replace the note' : `Add a note on this ${what}`}</b>
         <p className="text-[12px] text-[#8A919C]">{hint}</p>

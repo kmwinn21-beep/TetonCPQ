@@ -8,6 +8,7 @@ import type { QuoteDraft } from '@/lib/quote/draft';
 import type { StoredOutputs } from '@/lib/quote/outputs';
 import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
+import { useProspectCalcNotes } from '@/components/roiCalc/CalcNotes';
 
 export interface CalcTabData {
   title: string;
@@ -18,6 +19,7 @@ export interface CalcTabData {
 
 export function ProspectCalcTab({ token, c, onDownload }: { token: string; c: CalcTabData; onDownload: () => void }) {
   const cn = useCalcNumbers(token, true);
+  const notes = useProspectCalcNotes(token);
   return (
     <main className="min-w-0 [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
       {cn.ready ? (
@@ -34,10 +36,12 @@ export function ProspectCalcTab({ token, c, onDownload }: { token: string; c: Ca
           person={cn.name}
           pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`}
           onDownload={onDownload}
+          notes={notes.slots}
         />
       ) : (
         <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">Loading your numbers…</p>
       )}
+      {notes.ui}
     </main>
   );
 }

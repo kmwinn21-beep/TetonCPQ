@@ -27,6 +27,7 @@ import { NoveltyGroups, NoveltyPanel, ScrollPanel } from './ProspectNovelty';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { cardLook } from '@/components/resources/CardIcon';
 import type { AgreementState } from './ProspectAgreement';
+import { useProspectCalcNotes } from '@/components/roiCalc/CalcNotes';
 import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
 import { calcPage, times } from '@/lib/roiCalc/page';
@@ -361,7 +362,7 @@ function Card({ on, icon, bg, fg, title, sub, chips, fresh, onClick, rec = false
   );
 }
 
-export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null, proposal = true }: { rt: ResourcesTab; token: string; allowComments: boolean; /** The link has a proposal tab (for a website room's "open the proposal" buttons). */ proposal?: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
+export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null, proposal = true, agreementTab = false }: { rt: ResourcesTab; token: string; allowComments: boolean; /** The link has an Agreement tab (an agreement was shared with this person). */ agreementTab?: boolean; /** The link has a proposal tab (for a website room's "open the proposal" buttons). */ proposal?: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
   const comments = useComments();
   const room = rt.room!;
   const replies = useItemReplies(token, comments.threads, rt.sel);
@@ -443,6 +444,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     booking,
     contactName: room.contact?.name ?? null,
     onProposal: proposal ? () => rt.setTab('proposal') : undefined,
+    onAgreement: agreementTab ? () => rt.setTab('agreement') : undefined,
     check: async (sid, stepId, done) => {
       const r = await fetch(`/api/share/${token}/sections/${sid}/check`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stepId, done }) });
       const j = (await r.json().catch(() => ({}))) as { checks?: Record<string, { by: string; at: string }>; error?: string };
@@ -468,6 +470,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   // The ROI calculator: this person's numbers (saved for them), and its card's chips ("5.6× Teton's case").
   const hasCalc = !!calcData && room.resources.some((x) => x.kind === 'calculator');
   const cn = useCalcNumbers(token, hasCalc);
+  const calcNotes = useProspectCalcNotes(token, r?.kind === 'calculator', hasCalc);
   // The card's choice of communities and products on the shared figures.
   const calcCard = room.resources.find((x) => x.kind === 'calculator') ?? null;
   const cDraft = useMemo(() => (calcData ? withCalcChoice(calcData.draft, calcCard?.calc) : null), [calcData, calcCard?.calc]);
@@ -562,10 +565,12 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
       {r && r.kind === 'calculator' ? (
         <main data-res-main className="flex-1 min-w-0">
           {calcData && cn.ready ? (
-            <RoiCalcPage key={r.id} draft={cDraft ?? calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
+            <RoiCalcPage key={r.id} draft={cDraft ?? calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} notes={calcNotes.slots} />
           ) : (
+
             <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
           )}
+          {calcNotes.ui}
         </main>
       ) : r && r.kind === 'matrix' ? (
         <main data-res-main className="flex-1 min-w-0">

@@ -95,6 +95,39 @@ describe('prospect bookmarks', () => {
     expect(batch.items.map((b) => b.title)).toEqual(['A closer look']);
   });
 
+  it('saves the bookmark even when the email service refuses', async () => {
+    const jordan = { email: 'jordan@abc.example', name: 'Jordan Park', team: false };
+    setMailer({
+      async send() {
+        throw new Error('Email not sent: scheduled_at is invalid');
+      },
+      async cancel() {
+        return false;
+      },
+    });
+    const err = console.error;
+    console.error = () => undefined;
+    try {
+      const marks = await setBookmark(db, l, jordan, { kind: 's', id: car, on: true }, { ...base, now: new Date('2026-12-01T16:00:00Z') });
+      expect(marks.map((b) => `${b.kind}${b.id}`)).toEqual([`s${car}`]);
+      await expect(setBookmark(db, l, jordan, { kind: 's', id: car, on: false }, { ...base, now: new Date('2026-12-01T16:01:00Z') })).resolves.toEqual([]);
+    } finally {
+      console.error = err;
+      let n = 100;
+      setMailer({
+        async send(e) {
+          const id = `m${++n}`;
+          sent.push({ ...e, id });
+          return { id };
+        },
+        async cancel(id) {
+          canceled.push(id);
+          return true;
+        },
+      });
+    }
+  });
+
   it('keeps the team’s preview bookmarks to themselves', async () => {
     const before = sent.length;
     await setBookmark(db, l, { email: 'dana@example.com', name: 'Dana Lee', team: true }, { kind: 's', id: car, on: true }, base);
