@@ -611,6 +611,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             live={live}
             onSeen={onSeen}
             bookmarks={rt.bm.on ? { saved: rt.bm.shown.length > 0, open: rt.bmOpen, setOpen: rt.setBmOpen, view: <BookmarksView b={rt.bm} room={room} goSection={rt.goSection} openCard={openFromSite} /> } : null}
+            media={room.videos?.length ? { videos: room.videos, src: (v) => `/api/share/${token}/videos/${v.id}?v=${encodeURIComponent(v.updatedAt)}`, track: (v, e) => void fetch(`/api/share/${token}/videos/${v.id}/play`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e), keepalive: true }).catch(() => {}), dismissKey: token } : null}
           />
           </MarksContext.Provider>
         )}

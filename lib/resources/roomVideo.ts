@@ -1,0 +1,95 @@
+/**
+ * The rep's videos in a website deal room: one room video (floating in the corner, with up to three buttons under it)
+ * and a video or audio note on any section (played from a button beside the section's Save).
+ */
+
+export type VideoKind = 'video' | 'audio';
+export type VideoAction = 'book' | 'link' | 'section' | 'comment' | 'proposal';
+export interface VideoButton {
+  id: string;
+  label: string;
+  action: VideoAction;
+  /** 'link': where it goes. */
+  url: string | null;
+  /** 'section': the section it scrolls to; 'comment': the section whose comments it opens. */
+  sectionId: number | null;
+}
+export interface VideoSettings {
+  buttons: VideoButton[];
+  /** The room video on a first visit: small in the corner, or already open (it never plays with sound by itself). */
+  opens: 'small' | 'open';
+  /** Only on this page (null: every page). */
+  pageId: string | null;
+}
+export interface VideoPlay {
+  email: string;
+  name: string | null;
+  plays: number;
+  /** The furthest point reached, in seconds. */
+  watched: number;
+  clicks: Record<string, number>;
+  lastAt: string;
+}
+export interface RoomVideo {
+  id: number;
+  /** null: the room video. */
+  sectionId: number | null;
+  kind: VideoKind;
+  title: string;
+  /** Its length (recordings in some browsers don't say). */
+  seconds: number;
+  fileId: number;
+  settings: VideoSettings;
+  updatedAt: string;
+  /** The rep's view: who played it. */
+  plays?: VideoPlay[];
+}
+
+/** What a recording or upload can be. */
+export const MEDIA_TYPES = /^(video\/(mp4|webm|quicktime|x-m4v)|audio\/(webm|mp4|mpeg|ogg|x-m4a|aac|wav|x-wav))$/;
+/** The longest recording: the room video, and a note on a section. */
+export const MAX_ROOM_SECONDS = 120;
+export const MAX_NOTE_SECONDS = 180;
+export const MAX_BUTTONS = 3;
+export const ACTION_NAMES: Record<VideoAction, string> = { book: 'Book a meeting', link: 'A link', section: 'Go to a section', comment: 'Comment on a section', proposal: 'See the proposal' };
+export const DEFAULT_LABELS: Record<VideoAction, string> = { book: 'Book a meeting', link: 'Learn more', section: 'Take a look', comment: 'Ask a question', proposal: 'See your proposal' };
+
+const line = (v: unknown, max: number) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+export function safeLink(v: unknown): string | null {
+  const s = String(v ?? '').trim();
+  if (!s) return null;
+  try {
+    const u = new URL(/^[a-z][\w+.-]*:/i.test(s) ? s : `https://${s}`);
+    return u.protocol === 'https:' || u.protocol === 'http:' || u.protocol === 'mailto:' ? u.toString() : null;
+  } catch {
+    return null;
+  }
+}
+
+export function normalizeVideoSettings(v: unknown): VideoSettings {
+  const o = v && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  const buttons: VideoButton[] = [];
+  for (const x of (Array.isArray(o.buttons) ? o.buttons : []).slice(0, MAX_BUTTONS)) {
+    const b = x && typeof x === 'object' ? (x as Record<string, unknown>) : {};
+    const action = (['book', 'link', 'section', 'comment', 'proposal'] as const).find((a) => a === b.action);
+    if (!action) continue;
+    const id = line(b.id, 24).replace(/[^\w-]/g, '') || `b${buttons.length + 1}`;
+    const sectionId = Number(b.sectionId) > 0 ? Math.floor(Number(b.sectionId)) : null;
+    buttons.push({ id, label: line(b.label, 40) || DEFAULT_LABELS[action], action, url: action === 'link' ? safeLink(b.url) : null, sectionId: action === 'section' || action === 'comment' ? sectionId : null });
+  }
+  const pageId = line(o.pageId, 24).replace(/[^\w-]/g, '') || null;
+  return { buttons, opens: o.opens === 'open' ? 'open' : 'small', pageId };
+}
+
+/** m:ss */
+export const clock = (s: number) => {
+  const n = Math.max(0, Math.round(Number.isFinite(s) ? s : 0));
+  return `${Math.floor(n / 60)}:${String(n % 60).padStart(2, '0')}`;
+};
+
+/** How much of it they played, in words: "all of it", "half", "0:20 of 1:10". */
+export function playedWords(p: Pick<VideoPlay, 'watched'>, seconds: number): string {
+  if (seconds > 0 && p.watched >= seconds * 0.9) return 'all of it';
+  if (seconds > 0) return `${clock(p.watched)} of ${clock(seconds)}`;
+  return clock(p.watched);
+}

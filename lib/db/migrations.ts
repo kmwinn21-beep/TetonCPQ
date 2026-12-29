@@ -2021,4 +2021,40 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `CREATE INDEX idx_room_bookmarks_deal ON room_bookmarks(deal_id, removed_at)`,
     ],
   },
+  {
+    id: 82,
+    name: 'Deal rooms: the room video and section notes',
+    sql: [
+      // The rep's video for a website room (section_id NULL: one per deal, floating in the corner), or a video or audio
+      // note on one section (one per section). The file is a deal file (stored_files). settings: the room video's
+      // buttons, pages and how it opens (JSON).
+      `CREATE TABLE room_videos (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        section_id INTEGER REFERENCES room_sections(id),
+        file_id INTEGER NOT NULL REFERENCES stored_files(id),
+        kind TEXT NOT NULL,
+        title TEXT NOT NULL DEFAULT '',
+        seconds REAL NOT NULL DEFAULT 0,
+        settings TEXT NOT NULL DEFAULT '{}',
+        created_by INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      `CREATE UNIQUE INDEX idx_room_videos_room ON room_videos(deal_id) WHERE section_id IS NULL`,
+      `CREATE UNIQUE INDEX idx_room_videos_section ON room_videos(section_id) WHERE section_id IS NOT NULL`,
+      // Who played each one: how far they got (seconds, the furthest point), how often, and the buttons they tapped.
+      `CREATE TABLE room_video_plays (
+        video_id INTEGER NOT NULL REFERENCES room_videos(id),
+        email TEXT NOT NULL,
+        link_id INTEGER REFERENCES share_links(id),
+        plays INTEGER NOT NULL DEFAULT 0,
+        watched REAL NOT NULL DEFAULT 0,
+        clicks TEXT NOT NULL DEFAULT '{}',
+        first_at TEXT NOT NULL DEFAULT (datetime('now')),
+        last_at TEXT NOT NULL DEFAULT (datetime('now')),
+        PRIMARY KEY (video_id, email)
+      )`,
+    ],
+  },
 ];

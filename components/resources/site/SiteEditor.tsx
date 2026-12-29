@@ -4,6 +4,7 @@
  * The rep's editor for a website-style deal room: the room as the prospect will see it, changed in place (see
  * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
  */
+import { NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
 import { useEffect, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
@@ -86,6 +87,8 @@ export function SiteEditor({
   setProfiles,
   sharedVersionNo,
   setRecommended,
+  videoOpen = false,
+  setVideoOpen = () => {},
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -121,6 +124,9 @@ export function SiteEditor({
   sharedVersionNo: number | null;
   /** Stars a card (recommended) or takes its star off, as the card's own "Recommend this" switch does. */
   setRecommended: (id: number, on: boolean) => void;
+  /** The room video's drawer (opened from Room options too). */
+  videoOpen?: boolean;
+  setVideoOpen?: (o: boolean) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -136,10 +142,19 @@ export function SiteEditor({
   resRef.current = resources;
   const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
   const fail = (e: Error) => setError(e.message);
+  const vapi = useVideoApi(quoteId, fail);
+  // A section's note being recorded or uploaded.
+  const [recording, setRecording] = useState<{ sectionId: number; mode: 'video' | 'audio' | 'upload' } | null>(null);
+  const noteOf = (id: number) => vapi.videos.find((v) => v.sectionId === id) ?? null;
   const [loadingFacts, setLoadingFacts] = useState<number | null>(null);
   const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
 
   const edit: SiteEdit = {
+    noteTool: (sec) => <NoteTool s={sec} has={!!noteOf(sec.id)} onPick={(mode) => setRecording({ sectionId: sec.id, mode })} />,
+    noteBar: (sec, play) => {
+      const v = noteOf(sec.id);
+      return v ? <NoteBar v={v} play={play} onTitle={(title) => vapi.patch(sec.id, { title })} onRedo={() => setRecording({ sectionId: sec.id, mode: v.kind })} onRemove={() => void vapi.remove(sec.id)} /> : null;
+    },
     setSite: (p: Partial<SiteHeader>) => setSettings({ site: { ...settings.site, ...p } }),
     setPages: (pages: RoomPage[]) => {
       setSettings({ pages });
@@ -324,6 +339,7 @@ export function SiteEditor({
         onProposal={() => {}}
         ctx={ctx}
         edit={edit}
+        media={vapi.videos.length ? { videos: vapi.videos, src: vapi.fileUrl, editRoom: () => setVideoOpen(true) } : null}
         stickyTop={0}
         seen={(sec) => {
           const who = facts.seen?.[sec.id] ?? [];
@@ -350,6 +366,12 @@ export function SiteEditor({
           notes: hasLink ? {} : { proposal: 'Share the deal first: this shows the totals of the version the link shares. Until then, it stays hidden from the prospect.' },
         }}
       />
+      <SideDrawer open={videoOpen} onClose={() => setVideoOpen(false)} label="Room video">
+        <RoomVideoPanel api={vapi} resources={resources} sections={sections} pages={settings.pages} booking={settings.showBooking && !!contact?.schedulingUrl} contactName={contact?.name ?? ''} />
+      </SideDrawer>
+      <SideDrawer open={!!recording} onClose={() => setRecording(null)} label={recording ? `${recording.mode === 'audio' ? 'Audio' : recording.mode === 'video' ? 'Video' : 'A'} note on “${sections.find((x) => x.id === recording.sectionId)?.title ?? 'this section'}”` : 'Note'}>
+        {recording && <NoteRecorder key={`${recording.sectionId}-${recording.mode}`} mode={recording.mode} api={vapi} sectionId={recording.sectionId} onDone={() => setRecording(null)} />}
+      </SideDrawer>
       <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>
         <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
       </SideDrawer>

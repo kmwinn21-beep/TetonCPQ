@@ -346,6 +346,7 @@ export function ResourcesEditor({
     const order = (d?.settings.sections ?? []).map((s) => ({ sectionId: s.id, ids: next.filter((r) => r.sectionId === s.id).map((r) => r.id) }));
     later('order', () => api(`${base}/items`, 'PUT', { order }));
   };
+  const [videoOpen, setVideoOpen] = useState(false);
   const upload = useCallback(async (f: File) => {
     try {
       return (await uploadResourceFile(quoteId, f)).id;
@@ -421,6 +422,7 @@ export function ResourcesEditor({
                 {([
                   [site ? '☰' : '◧', site ? 'Switch to the classic style…' : 'Switch to the website style…', () => setStyleAsk(site ? 'classic' : 'website')],
                   null,
+                  ...(site ? ([['🎥', 'Room video…', () => (setView('site'), setVideoOpen(true))], null] as const) : []),
                   ['🧭', 'Start over from a template…', () => setStarting('template')],
                   ['⧉', 'Copy another deal’s room…', () => setStarting('copy')],
                   null,
@@ -548,6 +550,8 @@ export function ResourcesEditor({
               setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
               sharedVersionNo={d.sharedDocs?.versionNo ?? null}
               setRecommended={(id, on) => setResource(id, { recommended: on })}
+              videoOpen={videoOpen}
+              setVideoOpen={setVideoOpen}
             />
           </main>
         </>

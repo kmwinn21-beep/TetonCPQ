@@ -5,6 +5,8 @@
  * The same view is the prospect's page and the rep's editor: with `edit`, titles and text can be changed in place and
  * each section gets its toolbar. Cards open on their own page (onOpen); a Large embed shows its card right here.
  */
+import { NoteButton, VideoDock, type SiteMedia } from './VideoDock';
+import type { RoomVideo } from '@/lib/resources/roomVideo';
 import { useEffect, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { RoomPerson } from '@/lib/data/dealRooms';
@@ -45,6 +47,9 @@ export interface SiteEdit {
   star: (kind: 'c' | 's', id: number) => void;
   /** Shows a section (switching page first). */
   goTo: (id: number) => void;
+  /** A section's note: its button in the toolbar, and its bar under the title once there is one. */
+  noteTool?: (s: RoomSection) => React.ReactNode;
+  noteBar?: (s: RoomSection, play: () => void) => React.ReactNode;
 }
 
 export interface SiteData {
@@ -67,8 +72,10 @@ const badge = (customer: string) => {
   return w[0].length <= 4 && w[0] === w[0].toUpperCase() ? w[0] : w.slice(0, 3).map((x) => x[0]!.toUpperCase()).join('');
 };
 
-export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen, bookmarks = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void; /** The prospect's bookmarks: the first page tab (an icon: filled once something's saved), and what shows when it's picked. */ bookmarks?: { saved: boolean; open: boolean; setOpen: (open: boolean) => void; view: React.ReactNode } | null }) {
+export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen, bookmarks = null, media = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void; /** The prospect's bookmarks: the first page tab (an icon: filled once something's saved), and what shows when it's picked. */ bookmarks?: { saved: boolean; open: boolean; setOpen: (open: boolean) => void; view: React.ReactNode } | null; /** The rep's room video and section notes. */ media?: SiteMedia | null }) {
   const { site, pages } = data;
+  const [note, setNote] = useState<RoomVideo | null>(null);
+  const noteOf = (id: number) => media?.videos.find((v) => v.sectionId === id) ?? null;
   const cur = pages.find((p) => p.id === page) ?? pages[0];
   const secs = data.sections.filter((s) => s.pageId === cur?.id && (edit || !s.hidden));
   const [onSec, setOnSec] = useState<number | null>(null);
@@ -107,6 +114,12 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
   }, [secs.map((s) => s.id).join(','), !!onSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const go = (id: number) => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  const goSection = (id: number) => {
+    const s = data.sections.find((x) => x.id === id);
+    if (bookmarks?.open) bookmarks.setOpen(false);
+    if (s && s.pageId !== cur?.id) (setPage(s.pageId), setTimeout(() => go(id), 120));
+    else go(id);
+  };
   const st = site.status;
   const statusRows = [['Stage', st.stage, 'stage'], ['Next milestone', st.next, 'next'], ['Decision target', st.decision, 'decision']] as const;
   const showStatus = edit ? true : st.show && statusRows.some((r) => r[1]);
@@ -222,7 +235,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, 0)} first={!secs.length} />}
           {secs.map((s, i) => (
             <div key={s.id} className="flex flex-col gap-5 sm:gap-6">
-              <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${s.hidden ? 'opacity-70' : ''}`}>
+              <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] transition-[border-color,box-shadow] duration-300 motion-reduce:transition-none [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${note?.sectionId === s.id ? 'border-[#3F8CEA] ring-4 ring-[#3F8CEA]/10' : 'border-[#E8E4DC]'} ${s.hidden ? 'opacity-70' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
                   {/* Recommendations: the rep's photo, left of the title. */}
                   {s.type === 'picks' && data.contact && <PersonPhoto name={data.contact.name} photoUrl={data.contact.photoUrl} size={40} className="flex-none" />}
@@ -241,10 +254,13 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                   <span className={`flex items-center gap-1 ${edit ? '' : 'ml-auto'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
+                    {edit?.noteTool?.(s)}
+                    {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} onPlay={() => setNote(note?.sectionId === s.id ? null : noteOf(s.id))} />}
                     {!edit && <SaveSection id={s.id} title={s.title} />}
                     <SectionComments id={s.id} title={s.title} />
                   </span>
                 </div>
+                {edit?.noteBar?.(s, () => setNote(noteOf(s.id)))}
                 <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} setPage={setPage} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, contactName: data.contact?.name ?? null, onProposal }} />
               </section>
               {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, s.id)} />}
@@ -255,6 +271,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
       </div>
       </div>
       )}
+      {media && media.videos.length > 0 && <VideoDock media={media} ctx={{ contact: data.contact, booking: data.booking, sections: data.sections.filter((x) => edit || !x.hidden), onProposal, goSection }} page={cur?.id ?? ''} note={note} setNote={setNote} />}
     </div>
   );
 }
