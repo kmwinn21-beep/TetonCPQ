@@ -8,7 +8,7 @@
  * corner the first time they open the Proposal tab.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { clock, pageTarget, type RoomVideo } from '@/lib/resources/roomVideo';
+import { clock, noteButton, pageTarget, type RoomVideo } from '@/lib/resources/roomVideo';
 import { NoteBar, NoteRecorder, NoteTool, useVideoApi } from '@/components/resources/site/VideoEditor';
 import { NoteDock, type NoteWhere, type SiteMedia } from '@/components/resources/site/VideoDock';
 import { SideDrawer } from '@/components/resources/site/SiteEditor';
@@ -96,7 +96,7 @@ export function RepPageNotes({ quoteId, editable, children }: { quoteId: number;
       )}
       <Dock v={playing} src={api.fileUrl} onClose={() => setPlaying(null)} />
       <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec ? `${rec.mode === 'audio' ? 'Audio' : rec.mode === 'video' ? 'Video' : 'A'} note on ${what}` : 'Note'}>
-        {rec && <NoteRecorder key={`${rec.target}-${rec.mode}`} mode={rec.mode} api={api} sectionId={rec.target} onDone={() => setRec(null)} />}
+        {rec && <NoteRecorder key={`${rec.target}-${rec.mode}`} button mode={rec.mode} api={api} sectionId={rec.target} onDone={() => setRec(null)} />}
       </SideDrawer>
     </Ctx.Provider>
   );
@@ -151,7 +151,7 @@ export function PageNoteSlot({ id, title, editable }: { id: string; title: strin
   if (editable && pn.rep) {
     return (
       <div data-edit-ui className="no-print mx-auto max-w-[8.5in] px-1">
-        <NoteBar className="mb-2" v={v} play={() => pn.play(v)} onTitle={(t) => pn.rep!.patch(target, t)} onRedo={() => pn.rep!.record(target, v.kind)} onRemove={() => pn.rep!.remove(target)} />
+        <NoteBar className="mb-2" button v={v} play={() => pn.play(v)} onTitle={(t) => pn.rep!.patch(target, t)} onRedo={() => pn.rep!.record(target, v.kind)} onRemove={() => pn.rep!.remove(target)} />
       </div>
     );
   }
@@ -162,7 +162,7 @@ export function PageNoteSlot({ id, title, editable }: { id: string; title: strin
   );
 }
 
-/** "▶ Dana walks you through this page · 0:59" */
+/** "▶ Watch · How the pilot pays for itself · 0:59": the rep's button text, else "Dana’s walkthrough". */
 export function NotePill({ v, on, onPlay, label, lead }: { v: RoomVideo; on: boolean; onPlay: () => void; label: string; lead?: string }) {
   const audio = v.kind === 'audio';
   const who = v.by?.name.split(/\s+/)[0] ?? 'Your Teton team';
@@ -173,7 +173,7 @@ export function NotePill({ v, on, onPlay, label, lead }: { v: RoomVideo; on: boo
         <span className={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full text-[7px] text-white ${on ? 'bg-[#3FA672]' : 'bg-[#151517]'}`}>{on ? '❚❚' : '▶'}</span>
       </span>
       <span className="truncate">
-        {on ? 'Playing' : audio ? 'Listen' : 'Watch'} · {lead ?? `${who} walks you through this page`}
+        {on ? 'Playing' : audio ? 'Listen' : 'Watch'} · {lead ?? noteButton(v)}
       </span>
       <span className="tabular-nums opacity-70">{clock(v.seconds)}</span>
     </button>

@@ -4,8 +4,8 @@
  * The rep's editor for a website-style deal room: the room as the prospect will see it, changed in place (see
  * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
  */
-import { NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
-import { useEffect, useRef, useState } from 'react';
+import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource, RoomSettings } from '@/lib/resources/model';
@@ -30,31 +30,37 @@ export const personOf = (p: Profile, line: string | null = null): RoomPerson => 
 /** A drawer from the right that slides in and back out (showing what it had while it leaves). */
 export function SideDrawer({ open, onClose, label, children, wide = false }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode; wide?: boolean }) {
   const [shown, setShown] = useState(open);
+  const [tucked, setTucked] = useState(false);
   const last = useRef<React.ReactNode>(children);
   if (open) last.current = children;
   useEffect(() => {
     if (open) return setShown(true);
+    setTucked(false);
     const t = setTimeout(() => setShown(false), 200);
     return () => clearTimeout(t);
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), onClose());
+    // Tucked away, Esc brings it back rather than closing it.
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), tucked ? setTucked(false) : onClose());
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
-  }, [open, onClose]);
+  }, [open, onClose, tucked]);
+  const tuck = useMemo(() => ({ tucked, tuck: setTucked }), [tucked]);
   if (!shown) return null;
   return (
-    <div data-res-modal className="fixed inset-0 z-[110]" role="dialog" aria-modal="true" aria-label={label}>
-      <div className={`absolute inset-0 bg-black/30 ${open ? '[animation:fadeIn_.2s_ease-out]' : 'opacity-0 transition-opacity duration-200'} motion-reduce:[animation:none]`} onClick={onClose} />
-      <div className={`absolute right-0 top-0 bottom-0 w-full ${wide ? 'sm:w-[560px]' : 'sm:w-[460px]'} bg-[#FBF8F3] shadow-[-16px_0_40px_rgba(0,0,0,.18)] flex flex-col ${open ? 'drawer-in' : 'drawer-out'}`}>
+    <div data-res-modal className={`fixed inset-0 z-[110] ${tucked ? 'pointer-events-none' : ''}`} role="dialog" aria-modal={!tucked} aria-label={label}>
+      <div className={`absolute inset-0 bg-black/30 ${tucked ? 'opacity-0 transition-opacity duration-200' : open ? '[animation:fadeIn_.2s_ease-out]' : 'opacity-0 transition-opacity duration-200'} motion-reduce:[animation:none]`} onClick={onClose} />
+      <div aria-hidden={tucked || undefined} className={`absolute right-0 top-0 bottom-0 w-full ${wide ? 'sm:w-[560px]' : 'sm:w-[460px]'} bg-[#FBF8F3] shadow-[-16px_0_40px_rgba(0,0,0,.18)] flex flex-col ${tucked ? 'drawer-tucked' : open ? 'drawer-in' : 'drawer-out'}`}>
         <div className="flex items-center gap-3 border-b border-[#E8E4DC] px-5 py-3.5">
           <h2 className="flex-1 text-[16px] font-bold">{label}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-[10px] grid place-items-center text-[16px] hover:bg-white">
             ✕
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">{open ? children : last.current}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <DrawerTuck.Provider value={tuck}>{open ? children : last.current}</DrawerTuck.Provider>
+        </div>
       </div>
     </div>
   );

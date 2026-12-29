@@ -23,7 +23,7 @@ import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 import { useTrack } from '@/lib/usage/track';
-import { RepRoundNotes, RoundNoteControls, RoundNoteTag } from './RoundNotes';
+import { AgreementNoteControls, RepRoundNotes, RoundNoteControls, RoundNoteTag } from './RoundNotes';
 
 interface State {
   view: AgreementView;
@@ -450,7 +450,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
               ))}
             </div>
           )}
-          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" video={<RoundNoteControls roundId={round.id} label={`${v.doc ? shortName(v.doc) : 'Agreement'} · round ${round.no}`} canRecord={caps.review && !v.readOnly && round.side === 'teton'} />} />
+          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" video={<RoundNoteControls roundId={round.id} label={`${v.doc ? shortName(v.doc) : 'Agreement'} · round ${round.no}`} canRecord={caps.review && !v.readOnly} />} />
           {!done && finish}
         </ScrollPanel>
       </div>
@@ -590,7 +590,7 @@ function SignBox({ st, quoteId, act, busy, pick, onStartOver }: { st: State; quo
   const needed = v.documents.filter((d) => !d.skipped);
   const anyFinal = needed.some((d) => d.status === 'final' || d.status === 'signed');
   const signed = v.signBlockers.length === 1 && /already signed/.test(v.signBlockers[0]);
-  if (needed.length < 2 && !signed && !caps.finish) return null;
+  if (needed.length < 2 && !signed && !caps.finish && !caps.review) return null;
   return (
     <div className={`mt-4 rounded-xl border px-4 py-3.5 ${signed ? 'bg-[#F4FBF6] border-[#CFE8D7]' : 'bg-white border-[#E7E2D9]'}`}>
       <p className="text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">The whole agreement</p>
@@ -607,6 +607,7 @@ function SignBox({ st, quoteId, act, busy, pick, onStartOver }: { st: State; quo
           );
         })}
       </ul>
+      <AgreementNoteControls canRecord={caps.review} />
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {!signed && caps.finish && (
           <button type="button" disabled={busy || v.signBlockers.length > 0} className="btn-primary text-sm disabled:opacity-40" onClick={() => window.confirm('Mark the agreement signed? The deal is marked won.') && void act({ action: 'signed' })}>Mark signed (deal → Won)</button>

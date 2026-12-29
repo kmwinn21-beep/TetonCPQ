@@ -61,7 +61,7 @@ async function videoInsights(db: Client, since: string, market: string | null): 
   });
   const groupOf = (x: Record<string, unknown>) => {
     const t = String(x.target ?? '');
-    return t.startsWith('round:') ? 'round' : t.startsWith('page:') ? 'page' : x.section_id != null ? 'section' : 'room';
+    return t.startsWith('round:') || t === 'agreement' ? 'round' : t.startsWith('page:') ? 'page' : x.section_id != null ? 'section' : 'room';
   };
   const plays = ev.rows.filter((x) => x.kind === 'play');
   const taps = ev.rows.filter((x) => x.kind === 'tap');

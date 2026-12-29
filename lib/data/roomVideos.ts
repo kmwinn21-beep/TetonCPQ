@@ -94,7 +94,7 @@ export async function saveVideo(db: Client, quoteId: number, input: VideoInput, 
   const sectionId = input.sectionId == null ? null : Number(input.sectionId);
   const target = input.target == null || input.target === '' ? null : String(input.target);
   if (target != null) {
-    if (sectionId != null || !TARGET_RE.test(target)) throw httpError('Not a page or round', 400);
+    if (sectionId != null || !TARGET_RE.test(target)) throw httpError('Not a page, round or the agreement', 400);
     if (target.startsWith('round:')) {
       const r = await db.execute({ sql: 'SELECT 1 FROM agreement_rounds r JOIN agreement_docs a ON a.id = r.agreement_id WHERE r.id = ? AND a.deal_id = ?', args: [Number(target.slice(6)), d.dealId] });
       if (!r.rows.length) throw httpError('Round not found', 404);
@@ -160,19 +160,21 @@ export function publicVideos(vids: RoomVideo[], sectionIds: ReadonlySet<number>,
  */
 export async function videoFileFor(db: Client, dealId: number, videoId: number, o: { agreement?: boolean } = {}): Promise<number> {
   const r = await db.execute({
-    sql: `SELECT v.file_id, v.target, v.internal, (SELECT sent_at FROM agreement_rounds WHERE 'round:' || id = v.target) AS sent FROM room_videos v LEFT JOIN room_sections s ON s.id = v.section_id
+    sql: `SELECT v.file_id, v.target, v.internal, (SELECT sent_at FROM agreement_rounds WHERE 'round:' || id = v.target) AS sent, (SELECT side FROM agreement_rounds WHERE 'round:' || id = v.target) AS side FROM room_videos v LEFT JOIN room_sections s ON s.id = v.section_id
           WHERE v.id = ? AND v.deal_id = ? AND (v.section_id IS NULL OR (s.id IS NOT NULL AND s.hidden = 0))`,
     args: [videoId, dealId],
   });
   const x = r.rows[0];
   if (!x) throw httpError('Not found', 404);
-  if (String(x.target ?? '').startsWith('round:') && (!o.agreement || Number(x.internal) === 1 || x.sent == null)) throw httpError('Not found', 404);
+  // A round note: shared, and on a round the prospect has (their own, or one Teton sent). The whole agreement's: agreement access.
+  if (String(x.target ?? '').startsWith('round:') && (!o.agreement || Number(x.internal) === 1 || (x.side !== 'prospect' && x.sent == null))) throw httpError('Not found', 404);
+  if (x.target === 'agreement' && !o.agreement) throw httpError('Not found', 404);
   return Number(x.file_id);
 }
 
-/** Is this video a note on an agreement round (so the agreement's access applies)? */
+/** Is this video a note on an agreement round or the whole agreement (so the agreement's access applies)? */
 export async function isRoundNote(db: Client, dealId: number, videoId: number): Promise<boolean> {
-  const r = await db.execute({ sql: "SELECT 1 FROM room_videos WHERE id = ? AND deal_id = ? AND target LIKE 'round:%'", args: [videoId, dealId] });
+  const r = await db.execute({ sql: "SELECT 1 FROM room_videos WHERE id = ? AND deal_id = ? AND (target LIKE 'round:%' OR target = 'agreement')", args: [videoId, dealId] });
   return r.rows.length > 0;
 }
 
@@ -181,10 +183,10 @@ export async function proposalNotes(db: Client, dealId: number): Promise<RoomVid
   return (await listVideos(db, dealId)).filter((v) => v.target?.startsWith('page:')).map((v) => ({ ...v, fileId: 0, settings: { ...v.settings, buttons: [] } }));
 }
 
-/** Shared notes on these (sent) agreement rounds, for the prospect. */
+/** Shared notes on these agreement rounds (the ones the prospect has), and the whole agreement's, for the prospect. */
 export async function roundNotes(db: Client, dealId: number, roundIds: number[]): Promise<RoomVideo[]> {
   const want = new Set(roundIds.map((id) => `round:${id}`));
-  return (await listVideos(db, dealId)).filter((v) => v.target && want.has(v.target) && !v.internal).map((v) => ({ ...v, fileId: 0, settings: { ...v.settings, buttons: [] } }));
+  return (await listVideos(db, dealId)).filter((v) => v.target && (want.has(v.target) || v.target === 'agreement') && !v.internal).map((v) => ({ ...v, fileId: 0, settings: { ...v.settings, buttons: [] } }));
 }
 
 /** Every play and tap on the deal's videos (Activity's timeline), newest first. */
@@ -251,8 +253,8 @@ export async function videoActivity(db: Client, dealId: number, days: number): P
     const target = x.target == null ? null : String(x.target);
     if (x.section_id != null && x.s_gone != null) continue;
     const pageId = target?.startsWith('page:') ? target.slice(5) : null;
-    const group: VideoActivityItem['group'] = target?.startsWith('round:') ? 'round' : pageId ? 'page' : x.section_id != null ? 'section' : 'room';
-    const where = group === 'room' ? 'Room video' : group === 'section' ? String(x.s_title || 'A section') : group === 'round' ? String(x.round_name ?? 'An agreement round') : pageId === '*' ? 'The whole proposal' : bcPageTitle(pageId!);
+    const group: VideoActivityItem['group'] = target?.startsWith('round:') || target === 'agreement' ? 'round' : pageId ? 'page' : x.section_id != null ? 'section' : 'room';
+    const where = group === 'room' ? 'Room video' : group === 'section' ? String(x.s_title || 'A section') : group === 'round' ? (target === 'agreement' ? 'The whole agreement' : String(x.round_name ?? 'An agreement round')) : pageId === '*' ? 'The whole proposal' : bcPageTitle(pageId!);
     items.push({ id: Number(x.id), kind: x.kind === 'audio' ? 'audio' : 'video', title: String(x.title ?? ''), seconds: Number(x.seconds) || 0, group, where, pageId: pageId === '*' ? null : pageId });
   }
   return { items, events: items.length ? await videoEvents(db, dealId, days) : [] };

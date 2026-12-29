@@ -5,8 +5,9 @@
  * uploading a file or using a deal video, and the settings: the room video's title, buttons and where it shows; a
  * note's title, Play, Re-record and Remove, and who played each.
  */
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { isRoomVideo, ACTION_NAMES, DEFAULT_LABELS, MAX_BUTTONS, MAX_NOTE_SECONDS, MAX_ROOM_SECONDS, clock, playedWords, type RoomVideo, type VideoAction, type VideoButton, type VideoPlay, type VideoSettings } from '@/lib/resources/roomVideo';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
+import { isRoomVideo, walkthroughOf, ACTION_NAMES, DEFAULT_LABELS, MAX_BUTTONS, MAX_NOTE_SECONDS, MAX_ROOM_SECONDS, clock, playedWords, type RoomVideo, type VideoAction, type VideoButton, type VideoPlay, type VideoSettings } from '@/lib/resources/roomVideo';
 import { uploadTo } from '@/lib/resources/upload';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { Resource } from '@/lib/resources/model';
@@ -36,6 +37,8 @@ export interface VideoApi {
   remove: (key: VKey) => Promise<void>;
   fileUrl: (v: RoomVideo) => string;
   busy: string | null;
+  /** The signed-in rep's name. */
+  me: string | null;
 }
 
 /** What's being saved (the room video's drawer and each note show it). */
@@ -46,6 +49,7 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
   const base = `/api/quotes/${quoteId}/resources/videos`;
   const [videos, setVideos] = useState<RoomVideo[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
+  const [me, setMe] = useState<string | null>(null);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const call = useCallback(
     async (method: 'PUT' | 'DELETE', body?: unknown, q = '') => {
@@ -59,12 +63,13 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
   useEffect(() => {
     void fetch(base, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { videos?: RoomVideo[] }) => j.videos && setVideos(j.videos))
+      .then((j: { videos?: RoomVideo[]; me?: string | null }) => (j.videos && setVideos(j.videos), setMe(j.me ?? null)))
       .catch(() => undefined);
   }, [base]);
   return {
     videos,
     busy,
+    me,
     fileUrl: (v) => `/api/quotes/${quoteId}/resources/files/${v.fileId}`,
     attach: async (key, f, seconds, extra = {}) => {
       setBusy(busyKey(key));
@@ -119,94 +124,269 @@ export function mediaSeconds(f: File): Promise<number> {
 }
 
 const pickType = (audio: boolean) => {
-  const all = audio ? ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'] : ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4'];
+  const all = audio ? ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'] : ['video/webm;codecs=vp8,opus', 'video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4'];
   return typeof MediaRecorder === 'undefined' ? '' : all.find((t) => MediaRecorder.isTypeSupported(t)) ?? '';
 };
 
-/** Records from the camera (or the screen, with the microphone) or the microphone alone, then lets you keep it or try again. */
-export function Recorder({ audio, max, onDone, busy }: { audio: boolean; max: number; onDone: (f: File, seconds: number) => void; busy?: boolean }) {
-  const live = useRef<HTMLVideoElement>(null);
-  const stream = useRef<MediaStream | null>(null);
+/** What's in a SideDrawer can tuck it to the side (the recorder, so the rep can use the page while recording). */
+export const DrawerTuck = createContext<{ tucked: boolean; tuck: (t: boolean) => void } | null>(null);
+
+/** Calls `fn` ~30 times a second while `on`, also with the tab in the background (a worker's timer isn't throttled like the page's). */
+function useTicker(on: boolean, fn: () => void) {
+  const f = useRef(fn);
+  f.current = fn;
+  useEffect(() => {
+    if (!on) return;
+    let w: Worker | null = null;
+    let iv: ReturnType<typeof setInterval> | null = null;
+    let url = '';
+    try {
+      // Self-paced: the next tick is asked for only once this frame is drawn, so a slow page never builds a backlog.
+      url = URL.createObjectURL(new Blob(['onmessage=function(){setTimeout(function(){postMessage(0)},33)}'], { type: 'text/javascript' }));
+      const wk = new Worker(url);
+      w = wk;
+      wk.onmessage = () => {
+        f.current();
+        wk.postMessage(0);
+      };
+      wk.postMessage(0);
+    } catch {
+      iv = setInterval(() => f.current(), 33);
+    }
+    return () => {
+      w?.terminate();
+      if (url) URL.revokeObjectURL(url);
+      if (iv) clearInterval(iv);
+    };
+  }, [on]);
+}
+
+const W = 1280;
+const H = 720;
+const CORNERS = ['bl', 'br', 'tr', 'tl'] as const;
+/** Draws a video into a box, filling it (cover) or fitting it (contain). */
+function drawVideo(ctx: CanvasRenderingContext2D, v: HTMLVideoElement, x: number, y: number, w: number, h: number, cover: boolean) {
+  const vw = v.videoWidth;
+  const vh = v.videoHeight;
+  if (!vw || !vh) return;
+  const s = cover ? Math.max(w / vw, h / vh) : Math.min(w / vw, h / vh);
+  ctx.drawImage(v, x + (w - vw * s) / 2, y + (h - vh * s) / 2, vw * s, vh * s);
+}
+const live = (v: HTMLVideoElement | null): v is HTMLVideoElement => !!v && v.readyState >= 2 && v.videoWidth > 0;
+
+/**
+ * Records from the camera or the microphone, then lets you keep it or try again. With video, what's recorded is a
+ * canvas mixing the camera and (once you share it, at any point, recording or not) your screen with your face in a
+ * corner, so switching never stops the take. Pause and resume; tuck the drawer away to a slim bar on the right.
+ */
+export function Recorder({ audio, max, onDone, busy, review }: { audio: boolean; max: number; onDone: (f: File, seconds: number) => void; busy?: boolean; /** Shown above "Use this" once there's a take. */ review?: React.ReactNode }) {
+  const camEl = useRef<HTMLVideoElement>(null);
+  const scrEl = useRef<HTMLVideoElement>(null);
+  const railEl = useRef<HTMLVideoElement>(null);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const cam = useRef<MediaStream | null>(null);
+  const scr = useRef<MediaStream | null>(null);
   const rec = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
-  const started = useRef(0);
-  const [state, setState] = useState<'asking' | 'ready' | 'recording' | 'review' | 'error'>('asking');
+  const time = useRef({ start: 0, pausedAt: 0, paused: 0 });
+  const [state, setState] = useState<'asking' | 'ready' | 'recording' | 'paused' | 'review' | 'error'>('asking');
   const [error, setError] = useState('');
-  const [screen, setScreen] = useState(false);
+  const [noCam, setNoCam] = useState(false);
+  const [sharing, setSharing] = useState(false);
+  const [face, setFace] = useState(true);
+  const [corner, setCorner] = useState(0);
   const [secs, setSecs] = useState(0);
   const [take, setTake] = useState<{ url: string; file: File; seconds: number } | null>(null);
-  const stop = () => stream.current?.getTracks().forEach((t) => t.stop());
-  const open = useCallback(
-    async (useScreen: boolean) => {
-      stop();
-      setState('asking');
+  const tuck = useContext(DrawerTuck);
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  const compose = !audio && typeof HTMLCanvasElement !== 'undefined' && 'captureStream' in HTMLCanvasElement.prototype;
+  const canShare = compose && typeof navigator !== 'undefined' && !!navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices;
+  const going = state === 'recording' || state === 'paused';
+  const elapsed = () => {
+    const t = time.current;
+    return Math.max(0, ((t.pausedAt || Date.now()) - t.start - t.paused) / 1000);
+  };
+
+  const unshare = () => {
+    scr.current?.getTracks().forEach((t) => t.stop());
+    scr.current = null;
+    if (scrEl.current) scrEl.current.srcObject = null;
+    setSharing(false);
+  };
+  const stopAll = () => {
+    cam.current?.getTracks().forEach((t) => t.stop());
+    cam.current = null;
+    unshare();
+  };
+  const open = useCallback(async () => {
+    stopAll();
+    setState('asking');
+    setNoCam(false);
+    try {
+      if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t record here. Upload a file instead.');
+      const mic = { echoCancellation: true, noiseSuppression: true };
+      let s: MediaStream;
       try {
-        if (!navigator.mediaDevices?.getUserMedia) throw new Error('This browser can’t record here. Upload a file instead.');
-        const mic = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true }, video: audio || useScreen ? false : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } });
-        let s = mic;
-        if (useScreen) {
-          const scr = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
-          s = new MediaStream([...scr.getVideoTracks(), ...mic.getAudioTracks()]);
-          // Stopping the share from the browser's bar ends the recording.
-          scr.getVideoTracks()[0]?.addEventListener('ended', () => rec.current?.state === 'recording' && rec.current.stop());
-        }
-        stream.current = s;
-        if (live.current && !audio) {
-          live.current.srcObject = s;
-          void live.current.play().catch(() => undefined);
-        }
-        setState('ready');
+        s = await navigator.mediaDevices.getUserMedia({ audio: mic, video: audio ? false : { width: { ideal: 1280 }, height: { ideal: 720 }, facingMode: 'user' } });
       } catch (e) {
-        const m = (e as Error).name === 'NotAllowedError' ? `Allow the ${audio ? 'microphone' : useScreen ? 'screen and microphone' : 'camera and microphone'} in your browser to record, or upload a file instead.` : (e as Error).message || 'Couldn’t start recording';
-        setError(m);
-        setState('error');
+        // No camera (or it's busy): record your voice, and share your screen to show something.
+        if (audio || !compose || (e as Error).name === 'NotAllowedError') throw e;
+        s = await navigator.mediaDevices.getUserMedia({ audio: mic });
+        setNoCam(true);
       }
-    },
-    [audio],
-  );
+      cam.current = s;
+      if (camEl.current && !audio) {
+        camEl.current.srcObject = s;
+        void camEl.current.play().catch(() => undefined);
+      }
+      setState('ready');
+    } catch (e) {
+      setError((e as Error).name === 'NotAllowedError' ? `Allow the ${audio ? 'microphone' : 'camera and microphone'} in your browser to record, or upload a file instead.` : (e as Error).message || 'Couldn’t start recording');
+      setState('error');
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [audio, compose]);
   useEffect(() => {
-    void open(false);
+    void open();
     return () => {
-      stop();
-      if (rec.current?.state === 'recording') rec.current.stop();
+      if (rec.current && rec.current.state !== 'inactive') rec.current.stop();
+      stopAll();
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
+
+  // The mix: the screen (fitted) with your face in a corner bubble, or the camera filling the frame.
+  const draw = () => {
+    const c = canvas.current;
+    const ctx = c?.getContext('2d');
+    if (!c || !ctx) return;
+    ctx.fillStyle = '#151517';
+    ctx.fillRect(0, 0, W, H);
+    const cv = noCam ? null : camEl.current;
+    if (sharing && live(scrEl.current)) {
+      drawVideo(ctx, scrEl.current, 0, 0, W, H, false);
+      if (face && live(cv)) {
+        const d = 220;
+        const m = 28;
+        const k = CORNERS[corner];
+        const x = k.includes('l') ? m : W - m - d;
+        const y = k.includes('t') ? m : H - m - d;
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2);
+        ctx.clip();
+        drawVideo(ctx, cv, x, y, d, d, true);
+        ctx.restore();
+        ctx.lineWidth = 6;
+        ctx.strokeStyle = '#fff';
+        ctx.beginPath();
+        ctx.arc(x + d / 2, y + d / 2, d / 2, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    } else if (live(cv)) {
+      drawVideo(ctx, cv, 0, 0, W, H, true);
+    } else if (noCam) {
+      ctx.fillStyle = 'rgba(255,255,255,.75)';
+      ctx.font = '600 32px Inter, system-ui, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('No camera found: your voice records.', W / 2, H / 2 - 10);
+      ctx.fillText('Share your screen to show something.', W / 2, H / 2 + 34);
+    }
+  };
+  useTicker(compose && state !== 'review' && state !== 'error', draw);
+
   useEffect(() => {
     if (state !== 'recording') return;
     const t = setInterval(() => {
-      const n = (Date.now() - started.current) / 1000;
+      const n = elapsed();
       setSecs(n);
       if (n >= max) rec.current?.stop();
     }, 250);
     return () => clearInterval(t);
   }, [state, max]);
+
   const start = () => {
-    if (!stream.current) return;
+    const s = cam.current;
+    if (!s) return;
+    const rs = compose && canvas.current ? new MediaStream([...canvas.current.captureStream(30).getVideoTracks(), ...s.getAudioTracks()]) : s;
     const type = pickType(audio);
-    const r = new MediaRecorder(stream.current, type ? { mimeType: type } : undefined);
+    const r = new MediaRecorder(rs, type ? { mimeType: type } : undefined);
     chunks.current = [];
     r.ondataavailable = (e) => e.data.size && chunks.current.push(e.data);
     r.onstop = () => {
       const base = (r.mimeType || type || (audio ? 'audio/webm' : 'video/webm')).split(';')[0];
       const blob = new Blob(chunks.current, { type: base });
-      const seconds = Math.min(max, (Date.now() - started.current) / 1000);
+      const seconds = Math.min(max, elapsed());
       const ext = base.endsWith('mp4') ? (audio ? 'm4a' : 'mp4') : 'webm';
       const file = new File([blob], `${audio ? 'audio' : 'video'}-note-${new Date().toISOString().slice(0, 10)}.${ext}`, { type: base });
       setTake({ url: URL.createObjectURL(blob), file, seconds });
       setState('review');
-      stop();
+      rs.getTracks().forEach((t) => t.stop());
+      stopAll();
     };
     rec.current = r;
-    started.current = Date.now();
+    time.current = { start: Date.now(), pausedAt: 0, paused: 0 };
     setSecs(0);
     r.start(1000);
     setState('recording');
   };
+  const pause = () => {
+    if (rec.current?.state !== 'recording') return;
+    rec.current.pause();
+    time.current.pausedAt = Date.now();
+    setSecs(elapsed());
+    setState('paused');
+  };
+  const resume = () => {
+    if (rec.current?.state !== 'paused') return;
+    time.current.paused += Date.now() - time.current.pausedAt;
+    time.current.pausedAt = 0;
+    rec.current.resume();
+    setState('recording');
+  };
+  const stop = () => rec.current && rec.current.state !== 'inactive' && rec.current.stop();
+  const share = async () => {
+    try {
+      const d = await navigator.mediaDevices.getDisplayMedia({ video: true, audio: false });
+      scr.current?.getTracks().forEach((t) => t.stop());
+      scr.current = d;
+      if (scrEl.current) {
+        scrEl.current.srcObject = d;
+        void scrEl.current.play().catch(() => undefined);
+      }
+      // Stopping the share from the browser's bar goes back to the camera; the take goes on.
+      d.getVideoTracks()[0]?.addEventListener('ended', () => scr.current === d && unshare());
+      setSharing(true);
+    } catch {
+      /* they cancelled the picker */
+    }
+  };
   const again = () => {
     if (take) URL.revokeObjectURL(take.url);
     setTake(null);
-    void open(screen);
+    void open();
   };
+
+  // A take to review brings the drawer back.
+  useEffect(() => {
+    if (state === 'review' && tuck?.tucked) tuck.tuck(false);
+  }, [state, tuck]);
+  // The bar's little preview: your face, or the screen when that's all that records.
+  useEffect(() => {
+    const el = railEl.current;
+    if (!el) return;
+    el.srcObject = sharing && (!face || noCam) ? scr.current : noCam ? null : cam.current;
+    void el.play().catch(() => undefined);
+  }, [tuck?.tucked, sharing, face, noCam, state]);
+
+  const tucked = !!tuck?.tucked && state !== 'review';
+  const shareBtn = canShare && (state === 'ready' || going) && (
+    <button type="button" onClick={() => (sharing ? unshare() : void share())} className={`${sec} max-sm:hidden`} aria-pressed={sharing}>
+      {sharing ? '🎥 Back to camera' : '🖥 Share screen'}
+    </button>
+  );
+  const railBtn = 'grid h-11 w-11 place-items-center rounded-[11px] border border-[#D5D9DE] bg-white text-[14px] transition-colors hover:bg-[#F7F5F1]';
   return (
     <div>
       <div className="relative overflow-hidden rounded-[16px] bg-[#151517]">
@@ -224,29 +404,44 @@ export function Recorder({ audio, max, onDone, busy }: { audio: boolean; max: nu
           <div className="grid h-[150px] place-items-center text-white">
             <span className={`grid h-16 w-16 place-items-center rounded-full text-[26px] ${state === 'recording' ? 'bg-[#E2665A] motion-safe:animate-pulse' : 'bg-white/10'}`}>🎙</span>
           </div>
-        ) : (
-          <video ref={live} muted playsInline className={`aspect-video w-full bg-black object-cover ${screen ? 'object-contain' : '-scale-x-100'}`} />
-        )}
-        {state === 'recording' && (
-          <span className="absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full bg-[#E2665A] px-2.5 py-1 text-[12px] font-bold tabular-nums text-white">
-            <i className="h-2 w-2 rounded-full bg-white motion-safe:animate-pulse" />
-            REC {clock(secs)}
+        ) : compose ? (
+          // What records, mirrored like a mirror only while it's just your face (the recording isn't).
+          <canvas ref={canvas} width={W} height={H} className={`block aspect-video w-full bg-black ${sharing ? '' : '-scale-x-100'}`} />
+        ) : null}
+        {!audio && <video ref={camEl} muted playsInline className={compose ? 'pointer-events-none absolute left-0 top-0 h-px w-px opacity-0' : `aspect-video w-full bg-black object-cover -scale-x-100 ${state === 'review' ? 'hidden' : ''}`} />}
+        {!audio && <video ref={scrEl} muted playsInline className="pointer-events-none absolute left-0 top-0 h-px w-px opacity-0" />}
+        {going && (
+          <span className={`absolute left-3 top-3 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-bold tabular-nums text-white ${state === 'paused' ? 'bg-[#5A6270]' : 'bg-[#E2665A]'}`}>
+            <i className={`h-2 w-2 rounded-full bg-white ${state === 'recording' ? 'motion-safe:animate-pulse' : ''}`} />
+            {state === 'paused' ? 'PAUSED' : 'REC'} {clock(secs)}
           </span>
         )}
-        {state !== 'review' && <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11.5px] text-white">{clock(max)} max</span>}
+        {state !== 'review' && <span className="absolute right-3 top-3 rounded-full bg-black/45 px-2.5 py-1 text-[11.5px] text-white">{sharing ? '🖥 Sharing your screen' : `${clock(max)} max`}</span>}
         {(state === 'asking' || state === 'error') && (
-          <p className="absolute inset-0 grid place-items-center p-5 text-center text-[13.5px] leading-snug text-white/85">{state === 'asking' ? `Asking for your ${audio ? 'microphone' : screen ? 'screen' : 'camera'}…` : error}</p>
+          <p className="absolute inset-0 grid place-items-center p-5 text-center text-[13.5px] leading-snug text-white/85">{state === 'asking' ? `Asking for your ${audio ? 'microphone' : 'camera'}…` : error}</p>
         )}
       </div>
+      {state === 'review' && take && review && <div className="mt-4">{review}</div>}
       <div className="mt-3 flex flex-wrap items-center gap-2">
         {state === 'ready' && (
           <button type="button" onClick={start} className={`${btn} bg-[#E2665A] text-white hover:bg-[#D3584C]`}>
             <i className="h-2.5 w-2.5 rounded-full bg-white" /> Start recording
           </button>
         )}
-        {state === 'recording' && (
-          <button type="button" onClick={() => rec.current?.stop()} className={pri}>
-            <i className="h-2.5 w-2.5 rounded-[2px] bg-white" /> Stop · {clock(secs)}
+        {going && (
+          <>
+            <button type="button" onClick={stop} className={pri}>
+              <i className="h-2.5 w-2.5 rounded-[2px] bg-white" /> Stop · {clock(secs)}
+            </button>
+            <button type="button" onClick={state === 'paused' ? resume : pause} className={sec}>
+              {state === 'paused' ? '● Resume' : '❚❚ Pause'}
+            </button>
+          </>
+        )}
+        {shareBtn}
+        {tuck && (state === 'ready' || going) && (
+          <button type="button" onClick={() => tuck.tuck(true)} className={sec} title="Tuck the recorder to the side and keep recording" aria-label="Tuck the recorder to the side">
+            » Tuck away
           </button>
         )}
         {state === 'review' && take && (
@@ -260,17 +455,77 @@ export function Recorder({ audio, max, onDone, busy }: { audio: boolean; max: nu
           </>
         )}
         {state === 'error' && (
-          <button type="button" onClick={() => void open(screen)} className={sec}>
+          <button type="button" onClick={() => void open()} className={sec}>
             Try again
           </button>
         )}
-        {!audio && (state === 'ready' || state === 'error') && typeof navigator !== 'undefined' && !!navigator.mediaDevices && 'getDisplayMedia' in navigator.mediaDevices && (
-          <button type="button" onClick={() => (setScreen(!screen), void open(!screen))} className={`${sec} max-sm:hidden`} aria-pressed={screen}>
-            {screen ? '🎥 Use the camera' : '🖥 Share your screen'}
-          </button>
-        )}
       </div>
-      <p className="mt-2 text-[12px] leading-snug text-[#8A919C]">{audio ? 'Your microphone records until you stop.' : screen ? 'Your screen and voice: walk them through the room or the proposal.' : 'On a phone this uses the front camera.'} Nothing is kept until you choose “Use this”.</p>
+      {sharing && !noCam && (state === 'ready' || going) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-2">
+          <SegGroup label="What records while you share" className="inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px]" thumbClass="bg-white rounded-[8px] shadow-sm">
+            {([true, false] as const).map((x) => (
+              <button key={String(x)} type="button" role="radio" aria-checked={face === x} onClick={() => setFace(x)} className={`relative z-[1] h-8 rounded-[8px] px-2.5 text-[12.5px] font-semibold transition-colors duration-200 ${face === x ? 'text-teton-ink' : 'text-[#6B7380]'}`}>
+                {x ? 'Face in the corner' : 'Screen only'}
+              </button>
+            ))}
+          </SegGroup>
+          {face && (
+            <button type="button" onClick={() => setCorner((c) => (c + 1) % CORNERS.length)} className={`${sec} min-h-[34px] px-2.5 text-[12.5px]`}>
+              ↻ Move my face
+            </button>
+          )}
+        </div>
+      )}
+      <p className="mt-2 text-[12px] leading-snug text-[#8A919C]">
+        {audio
+          ? 'Your microphone records until you stop. Pause any time.'
+          : sharing
+            ? 'Your screen and voice record now. Tuck the recorder away so it isn’t in what you share.'
+            : canShare
+              ? 'Share your screen any time, before or while you record: it’s all one take.'
+              : 'On a phone this uses the front camera.'}{' '}
+        Nothing is kept until you choose “Use this”.
+      </p>
+      {mounted &&
+        tucked &&
+        createPortal(
+          <div role="region" aria-label="Recording" className="rec-rail fixed inset-y-0 right-0 z-[115] flex w-[76px] flex-col items-center gap-3 border-l border-[#E8E4DC] bg-white py-4 text-teton-ink shadow-[-8px_0_24px_rgba(0,0,0,.08)]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+            <button type="button" onClick={() => tuck?.tuck(false)} aria-label="Open the recorder" title="Open the recorder" className={railBtn}>
+              «
+            </button>
+            <span className={`grid h-[52px] w-[52px] place-items-center overflow-hidden rounded-full bg-[#151517] text-[20px] ring-2 ${state === 'recording' ? 'ring-[#E2665A]' : 'ring-[#D5D9DE]'}`}>
+              {audio || (noCam && !sharing) ? <span aria-hidden="true">{audio ? '🎙' : '🖥'}</span> : <video ref={railEl} muted playsInline className={`h-full w-full object-cover ${sharing && (!face || noCam) ? '' : '-scale-x-100'}`} />}
+            </span>
+            <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold tabular-nums text-white ${state === 'recording' ? 'bg-[#E2665A]' : 'bg-[#5A6270]'}`}>
+              {state === 'recording' && <i className="h-1.5 w-1.5 rounded-full bg-white motion-safe:animate-pulse" />}
+              {going ? clock(secs) : 'Ready'}
+            </span>
+            <div className="mt-1 flex flex-col gap-2">
+              {state === 'ready' && (
+                <button type="button" onClick={start} aria-label="Start recording" title="Start recording" className="grid h-11 w-11 place-items-center rounded-[11px] bg-[#E2665A]">
+                  <i className="h-3 w-3 rounded-full bg-white" />
+                </button>
+              )}
+              {going && (
+                <button type="button" onClick={state === 'paused' ? resume : pause} aria-label={state === 'paused' ? 'Resume' : 'Pause'} title={state === 'paused' ? 'Resume' : 'Pause'} className={railBtn}>
+                  {state === 'paused' ? '●' : '❚❚'}
+                </button>
+              )}
+              {canShare && (
+                <button type="button" onClick={() => (sharing ? unshare() : void share())} aria-label={sharing ? 'Back to the camera' : 'Share your screen'} title={sharing ? 'Back to the camera' : 'Share your screen'} aria-pressed={sharing} className={railBtn}>
+                  {sharing ? '🎥' : '🖥'}
+                </button>
+              )}
+              {going && (
+                <button type="button" onClick={stop} aria-label="Stop recording" title="Stop recording" className="grid h-11 w-11 place-items-center rounded-[11px] bg-[#151517]">
+                  <i className="h-3 w-3 rounded-[2px] bg-white" />
+                </button>
+              )}
+            </div>
+            <span className="mt-auto text-[10px] font-semibold uppercase tracking-[1px] text-[#8A919C] [writing-mode:vertical-rl]">{state === 'paused' ? 'Paused' : going ? 'Recording' : 'Recorder'}</span>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 }
@@ -504,14 +759,15 @@ export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'secti
 }
 
 /** Under a section's title once it has a note: its title, Play, Re-record, Remove, and who played it. */
-export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, className = 'mb-4' }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void; children?: React.ReactNode; className?: string }) {
+export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, className = 'mb-4', button = false }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void; children?: React.ReactNode; className?: string; /** The title is the prospect's button text (page and agreement notes). */ button?: boolean }) {
   return (
     <div className={`${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-3 py-2.5 text-left text-teton-ink [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]`}>
       <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-white text-[16px]" aria-hidden="true">
         {v.kind === 'audio' ? '🎙' : '🎥'}
       </span>
       <span className="min-w-0 flex-1 basis-[200px]">
-        <input aria-label="The note’s title" value={v.title} maxLength={80} onChange={(e) => onTitle(e.target.value)} placeholder={v.kind === 'audio' ? 'Name this audio note' : 'Name this video note'} className="w-full rounded-md bg-transparent px-1 -mx-1 text-[13.5px] font-semibold outline-none hover:bg-white focus:bg-white" />
+        {button && <span className="block text-[10.5px] font-extrabold uppercase tracking-[1.1px] text-[#5B6B82]">What the button says</span>}
+        <input aria-label={button ? 'What the prospect’s button says' : 'The note’s title'} value={v.title} maxLength={80} onChange={(e) => onTitle(e.target.value)} placeholder={button ? walkthroughOf(v.by?.name) : v.kind === 'audio' ? 'Name this audio note' : 'Name this video note'} className={`w-full rounded-md px-1 -mx-1 text-[13.5px] font-semibold outline-none focus:bg-white ${button ? 'bg-white/70 ring-1 ring-[#C9D6EA] focus:ring-[#3F8CEA]' : 'bg-transparent hover:bg-white'}`} />
         <span className="block text-[12px] text-[#5A6270]">
           {v.kind === 'audio' ? 'Audio' : 'Video'} note · {clock(v.seconds)} · recorded {recordedOn(v.updatedAt)}
         </span>
@@ -538,16 +794,46 @@ export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, classNam
 /** "Dec 18" (a SQLite UTC time). */
 export const recordedOn = (at: string) => new Date(at.replace(' ', 'T') + (at.endsWith('Z') ? '' : 'Z')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
-/** Recording (or uploading) a section's note, in a drawer. */
-export function NoteRecorder({ mode, api, sectionId, onDone, extra }: { mode: 'video' | 'audio' | 'upload'; api: VideoApi; sectionId: VKey; onDone: () => void; extra?: { internal?: boolean } }) {
+/** Recording (or uploading) a note, in a drawer. With `button`, the rep also writes the prospect's button text. */
+export function NoteRecorder({ mode, api, sectionId, onDone, extra, button = false }: { mode: 'video' | 'audio' | 'upload'; api: VideoApi; sectionId: VKey; onDone: () => void; extra?: { internal?: boolean }; button?: boolean }) {
+  const cur = api.videos.find((v) => isKey(v, sectionId)) ?? null;
+  const [title, setTitle] = useState(cur?.title ?? '');
   const busy = api.busy === busyKey(sectionId);
-  const save = (f: File, s: number) => void api.attach(sectionId, f, s, extra).then((ok) => ok && onDone());
+  const save = (f: File, s: number) => void api.attach(sectionId, f, s, { ...extra, ...(button ? { title: title.trim() } : {}) }).then((ok) => ok && onDone());
+  const fallback = walkthroughOf(api.me ?? cur?.by?.name);
+  const initials = (api.me ?? cur?.by?.name ?? 'T')
+    .split(/\s+/)
+    .map((w) => w[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const field = button && (
+    <div className="space-y-3">
+      <label className="block">
+        <span className="block text-[13px] font-semibold">What the button says</span>
+        <input value={title} maxLength={80} onChange={(e) => setTitle(e.target.value)} placeholder={fallback} className={`${input} mt-1`} />
+        <span className="mt-1 block text-[12px] text-[#8A919C]">Optional. Left empty: “{fallback}”.</span>
+      </label>
+      <div className="rounded-[12px] bg-white p-3 ring-1 ring-[#EFEBE4]">
+        <span className={lbl}>The prospect sees</span>
+        <span className="mt-1.5 inline-flex min-h-[40px] max-w-full items-center gap-2 rounded-full border border-[#D5D9DE] bg-white py-1 pl-1 pr-3.5 text-[13px] font-semibold text-[#2E3440] shadow-sm">
+          <span className="grid h-[30px] w-[30px] flex-none place-items-center rounded-full bg-[#DCE7F7] text-[11px] font-bold text-[#2F5E9E]">{initials}</span>
+          <span className="truncate">
+            {mode === 'audio' ? 'Listen' : 'Watch'} · {title.trim() || fallback}
+          </span>
+        </span>
+      </div>
+    </div>
+  );
   return (
     <div className="space-y-4 p-5">
       {mode === 'upload' ? (
-        <UploadPick audioToo busy={busy} onFile={(f) => void mediaSeconds(f).then((s) => save(f, s))} />
+        <>
+          {field}
+          <UploadPick audioToo busy={busy} onFile={(f) => void mediaSeconds(f).then((s) => save(f, s))} />
+        </>
       ) : (
-        <Recorder key={mode} audio={mode === 'audio'} max={MAX_NOTE_SECONDS} busy={busy} onDone={(f, s) => save(f, s)} />
+        <Recorder key={mode} audio={mode === 'audio'} max={MAX_NOTE_SECONDS} busy={busy} onDone={(f, s) => save(f, s)} review={field || undefined} />
       )}
     </div>
   );

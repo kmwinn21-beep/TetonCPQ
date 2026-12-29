@@ -6,8 +6,9 @@ import { repFor } from '@/lib/resources/server';
 /** The room video and section notes, with who played them. */
 export async function GET(_req: Request, { params }: { params: { id: string } }) {
   try {
-    const { db, dealId } = await repFor(params.id);
-    return NextResponse.json({ videos: await listVideos(db, dealId, { plays: true, names: await linkNames(db, dealId) }) });
+    const { db, dealId, u } = await repFor(params.id);
+    // `me`: the rep's name, for a new note's default button text ("Dana’s walkthrough").
+    return NextResponse.json({ videos: await listVideos(db, dealId, { plays: true, names: await linkNames(db, dealId) }), me: u.name || null });
   } catch (e) {
     return jsonError(e);
   }

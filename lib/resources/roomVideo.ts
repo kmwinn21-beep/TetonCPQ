@@ -67,7 +67,15 @@ export interface VideoEvent {
 /** The room video (not a note on anything). */
 export const isRoomVideo = (v: Pick<RoomVideo, 'sectionId' | 'target'>) => v.sectionId == null && v.target == null;
 /** A note's target: a proposal page, the whole proposal, or an agreement round. */
-export const TARGET_RE = /^(page:(\*|[\w.:-]{1,80})|round:\d{1,12})$/;
+/** A note's target: a proposal page ('page:<id>', 'page:*' the whole proposal), an agreement round, or the whole agreement. */
+export const TARGET_RE = /^(page:(\*|[\w.:-]{1,80})|round:\d{1,12}|agreement)$/;
+export const AGREEMENT_TARGET = 'agreement';
+/** "Dana" from "Dana Lee". */
+export const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
+/** A note's default button text: "Dana’s walkthrough". */
+export const walkthroughOf = (name: string | null | undefined) => (firstName(name) ? `${firstName(name)}’s walkthrough` : 'A walkthrough');
+/** What a page or agreement note's button says: what the rep wrote, else "Dana’s walkthrough". */
+export const noteButton = (v: Pick<RoomVideo, 'title' | 'by'>) => v.title.trim() || walkthroughOf(v.by?.name);
 export const pageTarget = (pageId: string) => `page:${pageId}`;
 export const roundTarget = (roundId: number) => `round:${roundId}`;
 

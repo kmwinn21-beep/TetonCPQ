@@ -183,6 +183,7 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
     <div className="min-h-[calc(100vh-60px)] bg-[#F7F4EE]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
     <ProspectSigning token={token} />
     {rn.dock((x) => {
+      if (x.target === 'agreement') return { label: 'The whole agreement', reply: null };
       const r = v.rounds.find((y) => x.target === `round:${y.id}`);
       return {
         label: `${short === 'agreement' ? 'Agreement' : short} · round ${r?.no ?? ''}`,
@@ -190,6 +191,12 @@ export function ProspectAgreementTab({ token, a }: { token: string; a: Agreement
         reply: r && canComment ? { label: 'Comment on this round', open: () => { setRoundId(r.id); setTimeout(() => { const el = document.getElementById('round-comments'); el?.scrollIntoView({ block: 'center', behavior: 'smooth' }); el?.querySelector<HTMLTextAreaElement>('textarea')?.focus({ preventScroll: true }); }, 60); } } : null,
       };
     })}
+    {rn.whole && (
+      <div className="flex flex-wrap items-center gap-2.5 px-4 sm:px-5 pt-3">
+        <RoundNotePill v={rn.whole} on={rn.playing?.id === rn.whole.id} onPlay={() => rn.play(rn.whole!)} label="the agreement" />
+        {v.documents.length > 1 && <span className="text-[12px] text-teton-ui-gray">About all {v.documents.length} documents</span>}
+      </div>
+    )}
     {v.documents.length > 1 && (
       <div className="flex px-4 sm:px-5 pt-3">
         <DocSwitcher docs={v.documents} current={v.doc?.id ?? null} onPick={(id) => void a.pick(id).then(() => (setRoundId(null), setSel(null), setErr(null)))} side="prospect" />

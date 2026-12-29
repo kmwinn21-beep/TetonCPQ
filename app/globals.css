@@ -825,6 +825,11 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 .drawer-in { animation: drawerIn .25s ease-out; }
 .drawer-out { animation: drawerOut .2s ease-in forwards; }
 .rail-back { animation: fadeUp .25s ease-out; }
+/* A drawer tucked to the side while recording: it slides off to the right (still mounted, still recording). */
+@keyframes drawerTuck { from { transform: none; opacity: 1; } to { transform: translateX(100%); opacity: 0; } }
+.drawer-tucked { animation: drawerTuck .25s ease-in forwards; }
+.rec-rail { animation: drawerIn .25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .drawer-tucked { animation: none; transform: translateX(100%); opacity: 0; } .rec-rail { animation: none; } }
 @media (prefers-reduced-motion: reduce) { .drawer-in, .drawer-out, .drawer-left-in, .drawer-left-out, .sheet-out, .rail-back { animation: none; } }
 
 /* Community tables: the city, and a red pill when the community has no floor plan yet. */

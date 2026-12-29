@@ -83,7 +83,7 @@ describe('room video and section notes', () => {
   });
 
   it('keeps notes on proposal pages and agreement rounds; a round note only once the round is sent, and never a Teton-only one', async () => {
-    await expect(saveVideo(db, deal.quoteId, { sectionId: null, target: 'nope:1', fileId: await file('video/webm') }, dana)).rejects.toThrow(/page or round/);
+    await expect(saveVideo(db, deal.quoteId, { sectionId: null, target: 'nope:1', fileId: await file('video/webm') }, dana)).rejects.toThrow(/page, round or the agreement/);
     const page = await saveVideo(db, deal.quoteId, { sectionId: null, target: 'page:investment', fileId: await file('video/webm'), seconds: 59, title: 'Why the fee steps down' }, dana);
     const whole = await saveVideo(db, deal.quoteId, { sectionId: null, target: 'page:*', fileId: await file('audio/webm'), seconds: 30 }, dana);
     expect([page.target, whole.kind]).toEqual(['page:investment', 'audio']);
@@ -110,6 +110,18 @@ describe('room video and section notes', () => {
     await saveVideo(db, deal.quoteId, { sectionId: null, target: `round:${round}`, internal: true }, dana);
     expect(await roundNotes(db, deal.dealId, [round])).toEqual([]);
     await expect(videoFileFor(db, deal.dealId, rn.id, { agreement: true })).rejects.toThrow(/Not found/);
+    // A note on the prospect's own round (Teton reviewing it) plays for them right away.
+    const theirs = Number((await db.execute({ sql: "INSERT INTO agreement_rounds (agreement_id, document_id, no, side, file_id, file_name, doc_json) VALUES (?, ?, 2, 'prospect', ?, 'r2.docx', '{}') RETURNING id", args: [ag, doc, f] })).rows[0].id);
+    const pn = await saveVideo(db, deal.quoteId, { sectionId: null, target: `round:${theirs}`, fileId: await file('video/webm'), seconds: 48, title: 'Why we can’t take the cure-period change' }, dana);
+    expect(await videoFileFor(db, deal.dealId, pn.id, { agreement: true })).toBe(pn.fileId);
+    // The whole agreement: one note, with the agreement's access, never Teton only.
+    const all = await saveVideo(db, deal.quoteId, { sectionId: null, target: 'agreement', fileId: await file('video/webm'), seconds: 72, internal: true }, dana);
+    expect(all.internal).toBe(false);
+    await expect(videoFileFor(db, deal.dealId, all.id)).rejects.toThrow(/Not found/);
+    expect(await videoFileFor(db, deal.dealId, all.id, { agreement: true })).toBe(all.fileId);
+    expect((await roundNotes(db, deal.dealId, [round, theirs])).map((v) => v.target).sort()).toEqual(['agreement', `round:${theirs}`]);
+    await removeVideo(db, deal.quoteId, { sectionId: null, target: `round:${theirs}` });
+    await removeVideo(db, deal.quoteId, { sectionId: null, target: 'agreement' });
 
     // Each play is a row that keeps how far it got (and its speed); taps are rows too.
     const l = (await linkByToken(db, (await saveShareLink(db, deal.quoteId, { content: 'room', emails: ['jordan@abc.example'] }, dana)).token))!;
