@@ -21,6 +21,12 @@ export const linkContent = (v: unknown): LinkContent => (v === 'room' || v === '
 export type ShareChoice = LinkContent | 'calc' | 'matrix';
 export const shareChoice = (l: Pick<ShareLink, 'content' | 'calcOnly'> & { matrixOnly?: boolean }): ShareChoice => (l.calcOnly ? 'calc' : l.matrixOnly ? 'matrix' : l.content);
 
+import { NO_PARTS, parseParts, partsList, type ShareParts } from '@/lib/share/parts';
+export { NO_PARTS, SHARE_PARTS, parseParts, partsList, type SharePart, type ShareParts } from '@/lib/share/parts';
+/** The parts a "… only" choice (Share before ticks) stands for. */
+export const choiceParts = (c: ShareChoice, live?: ShareParts | null): ShareParts =>
+  c === 'calc' ? { ...NO_PARTS, calc: true } : c === 'matrix' ? { ...NO_PARTS, matrix: true } : { proposal: c === 'both', room: true, calc: !!live?.calc, matrix: !!live?.matrix };
+
 export interface ShareLinkPerson {
   email: string;
   /** Their name, as the rep gave it (for "Hey Dana"). */
@@ -59,6 +65,14 @@ export interface ShareLink {
   matrixOnly: boolean;
   /** Decision matrix only: people on the link may bring in teammates. */
   matrixAddPeople: boolean;
+  /**
+   * What the prospect gets, one tab each: the proposal, the deal room, the ROI calculator, the decision matrix. With
+   * one of the last two alone, the link opens on it (calcOnly / matrixOnly). For a link saved before ticks, what its
+   * choice shows.
+   */
+  parts: ShareParts;
+  /** The parts were ticked (else they're worked out from an older link's choice, which keeps its old rules). */
+  partsSet: boolean;
   /** The calculator card's title: the calculator page's heading (null: no calculator card). */
   calcTitle: string | null;
   /** The deal's active version number: what the calculator reads on a calculator-only or deal-room-only link. */
@@ -117,11 +131,22 @@ const newToken = () => randomBytes(12).toString('base64url');
 export const newCode = () => String(randomInt(0, 1_000_000)).padStart(6, '0');
 
 async function linkRow(db: Client, where: string, args: Array<string | number>): Promise<ShareLink | null> {
-  const r = await db.execute({ sql: `SELECT l.*, v.version_no, (SELECT title FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL ORDER BY r.id LIMIT 1) AS calc_title, (SELECT av.version_no FROM quotes q JOIN quote_versions av ON av.id = q.active_version_id WHERE q.deal_id = l.deal_id AND av.status <> 'draft' ORDER BY q.id DESC LIMIT 1) AS active_version_no FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
+  const r = await db.execute({ sql: `SELECT l.*, v.version_no, (SELECT COUNT(*) FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL AND r.hidden = 0) AS has_calc, (SELECT COUNT(*) FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'matrix' AND r.deleted_at IS NULL AND r.hidden = 0) AS has_matrix, (SELECT title FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL ORDER BY r.id LIMIT 1) AS calc_title, (SELECT av.version_no FROM quotes q JOIN quote_versions av ON av.id = q.active_version_id WHERE q.deal_id = l.deal_id AND av.status <> 'draft' ORDER BY q.id DESC LIMIT 1) AS active_version_no FROM share_links l JOIN quote_versions v ON v.id = l.version_id WHERE ${where} ORDER BY l.id DESC LIMIT 1`, args });
   if (!r.rows.length) return null;
   const x = r.rows[0];
   const people = await db.execute({ sql: 'SELECT * FROM share_link_emails WHERE link_id = ? ORDER BY id', args: [Number(x.id)] });
   return toLink(x, people.rows);
+}
+/** A link's parts: as ticked, or (an older link) what its choice shows, from the cards in its deal room. */
+function partsOfRow(x: Row): { parts: ShareParts; partsSet: boolean } {
+  const set = x.parts == null ? null : parseParts(String(x.parts));
+  if (set) return { parts: set, partsSet: true };
+  const calcOnly = Number(x.calc_only) === 1;
+  const matrixOnly = Number(x.matrix_only) === 1 && !calcOnly;
+  const both = linkContent(x.content) === 'both';
+  if (calcOnly) return { parts: { ...NO_PARTS, calc: true }, partsSet: false };
+  if (matrixOnly) return { parts: { ...NO_PARTS, matrix: true }, partsSet: false };
+  return { parts: { proposal: both, room: true, calc: Number(x.has_calc) > 0 && (both || Number(x.calc_shared) === 1), matrix: Number(x.has_matrix) > 0 }, partsSet: false };
 }
 const toLink = (x: Row, people: Row[]): ShareLink => ({
   id: Number(x.id),
@@ -136,6 +161,7 @@ const toLink = (x: Row, people: Row[]): ShareLink => ({
   calcAddPeople: x.calc_add_people == null || Number(x.calc_add_people) === 1,
   matrixOnly: Number(x.matrix_only) === 1 && Number(x.calc_only) !== 1,
   matrixAddPeople: x.matrix_add_people == null || Number(x.matrix_add_people) === 1,
+  ...partsOfRow(x),
   calcTitle: x.calc_title == null ? null : String(x.calc_title),
   activeVersionNo: x.active_version_no == null ? null : Number(x.active_version_no),
   expiryDays: x.expiry_days == null ? null : Number(x.expiry_days),
@@ -177,6 +203,8 @@ export interface ShareLinkInput {
   versionId?: number | null;
   /** 'calc': the ROI calculator only (stored as a deal-room link with calcOnly); 'matrix': the decision matrix only (likewise). */
   content?: ShareChoice;
+  /** What's ticked: 'proposal', 'room', 'calc', 'matrix' (wins over content). */
+  parts?: unknown;
   emails: unknown;
   /** Calculator: they may change the numbers (default on), and may add people (calculator only; default on). */
   calcEdit?: boolean;
@@ -209,25 +237,34 @@ export interface ShareLinkInput {
 /** Creates the deal's link, or changes the live one (who, what it allows, when it expires, the version it shows). */
 export async function saveShareLink(db: Client, quoteId: number, input: ShareLinkInput, userId: number, today = isoDay()): Promise<ShareLink> {
   const dealId = await dealOfQuote(db, quoteId);
-  const calcOnly = input.content === 'calc';
-  const matrixOnly = input.content === 'matrix';
-  const content = linkContent(input.content);
   const live0 = await getDealShareLink(db, quoteId);
+  // Ticked parts (Share's checkboxes), or an older "… only" choice.
+  const ticked = input.parts === undefined ? null : parseParts(input.parts);
+  if (input.parts !== undefined && !ticked) throw httpError('Tick at least one thing to share', 400);
+  const n = ticked ? partsList(ticked).length : 0;
+  const calcOnly = ticked ? n === 1 && ticked.calc : input.content === 'calc';
+  const matrixOnly = ticked ? n === 1 && ticked.matrix : input.content === 'matrix';
+  const content: LinkContent = ticked ? (ticked.proposal ? 'both' : 'room') : linkContent(input.content);
+  const wantCalc = ticked ? ticked.calc : calcOnly;
+  const wantMatrix = ticked ? ticked.matrix : matrixOnly;
   // The calculator needs a saved version's figures, like the proposal.
-  const versionId = await linkVersion(db, quoteId, dealId, calcOnly ? 'both' : content, input.versionId, live0?.versionId ?? null);
-  if (calcOnly) {
+  const versionId = await linkVersion(db, quoteId, dealId, wantCalc ? 'both' : content, input.versionId, live0?.versionId ?? null);
+  if (wantCalc) {
     const why = await calcBlocker(db, versionId);
     if (why) throw httpError(why, 400);
   }
-  // Once shared, the calculator stays on the link (as a card in the deal room) when the rep moves on to the room or proposal.
-  const calcShared = calcOnly || !!live0?.calcShared;
+  // Ticked: the calculator is on the link only while it's ticked. Before ticks: once shared, it stayed on the link (as
+  // a card in the deal room) when the rep moved on to the room or proposal.
+  const calcShared = ticked ? ticked.calc : calcOnly || !!live0?.calcShared;
+  // Nothing for Teton to email: the calculator and/or the matrix without the proposal or the deal room.
+  const lite = ticked ? !ticked.proposal && !ticked.room : calcOnly || matrixOnly;
   const people = normalizePeople(input.emails);
   // Nobody yet is fine: then only the deal's team can open it (to build and preview the deal room).
   const emails = people.map((p) => p.email);
   const live = live0;
   // The countdown starts at the first email: until then the link keeps a length in days.
   // Calculator or matrix only: nothing is emailed, so it counts down from today.
-  const pending = !calcOnly && !matrixOnly && (!live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt)));
+  const pending = !lite && (!live || (live.expiryDays != null && !live.people.some((p) => p.emailedAt)));
   let expiresOn: string;
   let expiryDays: number | null = null;
   if (pending && input.expiryDays != null) {
@@ -247,13 +284,13 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   const calcEdit = input.calcEdit ?? live0?.calcEdit ?? true;
   const calcAdd = input.calcAddPeople ?? live0?.calcAddPeople ?? true;
   const matrixAdd = input.matrixAddPeople ?? live0?.matrixAddPeople ?? true;
-  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000), calcOnly ? 1 : 0, calcShared ? 1 : 0, calcEdit ? 1 : 0, calcAdd ? 1 : 0, matrixOnly ? 1 : 0, matrixAdd ? 1 : 0];
+  const args = [versionId, content, expiresOn, expiryDays, input.allowComments === false ? 0 : 1, input.allowPdf === false ? 0 : 1, input.verifyEmail ? 1 : 0, opt(input.proposalName, 120), opt(input.intro, 300), opt(input.note, 2000), calcOnly ? 1 : 0, calcShared ? 1 : 0, calcEdit ? 1 : 0, calcAdd ? 1 : 0, matrixOnly ? 1 : 0, matrixAdd ? 1 : 0, ticked ? partsList(ticked).join(',') : null];
   let id: number;
   if (live) {
     id = live.id;
-    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, calc_only = ?, calc_shared = ?, calc_edit = ?, calc_add_people = ?, matrix_only = ?, matrix_add_people = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
+    await db.execute({ sql: "UPDATE share_links SET version_id = ?, content = ?, expires_on = ?, expiry_days = ?, allow_comments = ?, allow_pdf = ?, verify_email = ?, proposal_name = ?, intro = ?, note = ?, calc_only = ?, calc_shared = ?, calc_edit = ?, calc_add_people = ?, matrix_only = ?, matrix_add_people = ?, parts = ?, access_code = NULL, updated_at = datetime('now') WHERE id = ?", args: [...args, id] });
   } else {
-    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, calc_only, calc_shared, calc_edit, calc_add_people, matrix_only, matrix_add_people, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
+    const r = await db.execute({ sql: 'INSERT INTO share_links (version_id, content, expires_on, expiry_days, allow_comments, allow_pdf, verify_email, proposal_name, intro, note, calc_only, calc_shared, calc_edit, calc_add_people, matrix_only, matrix_add_people, parts, deal_id, token, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id', args: [...args, dealId, newToken(), userId] });
     id = Number(r.rows[0].id);
   }
   // People: keep the ones still listed (and when they opened it), add the new ones, drop the rest.
@@ -265,11 +302,11 @@ export async function saveShareLink(db: Client, quoteId: number, input: ShareLin
   // The proposal is now on the link: any "Request a proposal" waiting is done.
   if (content === 'both' && live0?.content === 'room') await db.execute({ sql: "UPDATE proposal_requests SET sent_at = datetime('now'), sent_by = ? WHERE deal_id = ? AND sent_at IS NULL", args: [userId, dealId] });
   // A deal-room-only link needs the deal room on.
-  if (content === 'room' && !calcOnly && !matrixOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
-  // Calculator only: the deal room's calculator card is what it opens (added, or shown again, if need be).
-  if (calcOnly) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null, input.calcComms === undefined ? undefined : { comms: Array.isArray(input.calcComms) ? input.calcComms : [], commsLine: input.calcCommsLine !== false, ...(input.calcOut !== undefined ? { prodOut: Array.isArray(input.calcOut) ? input.calcOut : [], prodSwitch: input.calcProdSwitch !== false } : {}) });
+  if (ticked ? ticked.room : content === 'room' && !calcOnly && !matrixOnly) await db.execute({ sql: 'UPDATE deal_rooms SET enabled = 1 WHERE deal_id = ?', args: [dealId] });
+  // The calculator: the deal room's calculator card is what it opens (added, or shown again, if need be).
+  if (wantCalc) await ensureCalcCard(db, quoteId, dealId, userId, opt(input.calcTitle, 80)?.replace(/\s+/g, ' ') ?? null, input.calcComms === undefined ? undefined : { comms: Array.isArray(input.calcComms) ? input.calcComms : [], commsLine: input.calcCommsLine !== false, ...(input.calcOut !== undefined ? { prodOut: Array.isArray(input.calcOut) ? input.calcOut : [], prodSwitch: input.calcProdSwitch !== false } : {}) });
   // Decision matrix only: the deal room's matrix card is what it opens (added, or shown again), starting where the rep chose.
-  if (matrixOnly) {
+  if (wantMatrix) {
     const { ensureMatrixCard } = await import('./decisionMatrix');
     await ensureMatrixCard(db, quoteId, dealId, userId, input.matrixStart ?? null);
   }
@@ -315,7 +352,7 @@ async function ensureCalcCard(db: Client, quoteId: number, dealId: number, userI
 }
 
 /** The link's name for emails and pages: the proposal's, "{deal} deal room", or "{deal} ROI calculator". */
-export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'> & { calcOnly?: boolean; matrixOnly?: boolean }, dealName: string) => (l.calcOnly ? `${dealName} ROI calculator` : l.matrixOnly ? `${dealName} vendor decision matrix` : l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
+export const linkTitle = (l: Pick<ShareLink, 'proposalName' | 'content'> & { calcOnly?: boolean; matrixOnly?: boolean; parts?: ShareParts }, dealName: string) => (l.parts && l.content === 'room' && !l.parts.room && l.parts.calc && l.parts.matrix ? `${dealName} ROI calculator and decision matrix` : l.calcOnly ? `${dealName} ROI calculator` : l.matrixOnly ? `${dealName} vendor decision matrix` : l.content === 'room' ? `${dealName} deal room` : l.proposalName?.trim() || `${dealName} proposal`);
 
 /** The first email: the link starts counting down from today. */
 export async function startExpiry(db: Client, linkId: number, today = isoDay()): Promise<void> {
@@ -354,7 +391,7 @@ export interface PublicLink extends ShareLink {
 export async function linkByToken(db: Client, token: string): Promise<PublicLink | null> {
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(token)) return null;
   const r = await db.execute({
-    sql: `SELECT l.*, v.version_no, d.customer_name, d.owner_id, u.name AS owner_name, u.email AS owner_email FROM share_links l JOIN quote_versions v ON v.id = l.version_id
+    sql: `SELECT l.*, v.version_no, (SELECT COUNT(*) FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'calculator' AND r.deleted_at IS NULL AND r.hidden = 0) AS has_calc, (SELECT COUNT(*) FROM deal_resources r WHERE r.deal_id = l.deal_id AND r.kind = 'matrix' AND r.deleted_at IS NULL AND r.hidden = 0) AS has_matrix, d.customer_name, d.owner_id, u.name AS owner_name, u.email AS owner_email FROM share_links l JOIN quote_versions v ON v.id = l.version_id
           JOIN deals d ON d.id = l.deal_id LEFT JOIN users u ON u.id = d.owner_id WHERE l.token = ?`,
     args: [token],
   });
@@ -452,7 +489,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done' | 'prospect_plan';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done' | 'prospect_plan' | 'prospect_bookmark';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -464,6 +501,8 @@ export interface ProspectNotification {
   body: string | null;
   reply: boolean;
   versionId: number | null;
+  /** Comments: where (a deal room section's thread is "sec:<id>"). */
+  page?: string | null;
   /** Agreement requests: what they confirmed or changed. */
   agreement?: AgreementPayload | null;
   /** The ROI calculator: how many numbers they've changed. */
@@ -476,12 +515,14 @@ export interface ProspectNotification {
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
   /** A plan step checked off in the deal room: the step and its plan's title. */
   plan?: { step: string; title: string } | null;
+  /** Bookmarks in the deal room (one person's, gathered for an hour): what they saved, newest first. */
+  marks?: Array<{ kind: 's' | 'c'; title: string; where: string | null }>;
 }
 
 /** Unread prospect notifications for a user on one deal (newest first). */
 export async function prospectNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
   const r = await db.execute({
-    sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
+    sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.page AS c_page, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
                  a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
                  ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, md.email AS md_email, md.share AS md_share, md.deal_id AS md_deal, pc.step_id AS pc_step, pc.done_by AS pc_by, pc.done_email AS pc_email, ps.title AS ps_title, ps.body AS ps_body, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
                  (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
@@ -499,14 +540,14 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
+  const marks = await bookmarkNotifications(db, userId, quoteId);
   // Finished scoring: named only for people who share full scores; "Evaluator N" for anonymized; nothing for private.
   const doneWho = new Map<string, { who: string; email: string; done: number } | null>();
   for (const x of r.rows.filter((y) => y.kind === 'prospect_matrix_done' && y.md_email != null)) {
     const { matrixDoneLabel } = await import('./decisionMatrix');
     doneWho.set(String(x.id), await matrixDoneLabel(db, Number(x.md_deal), String(x.md_email)));
   }
-  return r.rows
-    // A step checked back off (or its plan deleted): nothing to say.
+  const rest = r.rows
     .filter((x) => x.kind !== 'prospect_plan' || (x.pc_step != null && x.ps_title != null))
     .filter((x) => (x.kind === 'prospect_plan' ? true : x.kind === 'prospect_matrix_done' ? doneWho.get(String(x.id)) != null : x.kind === 'prospect_matrix_add' || x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
@@ -564,8 +605,26 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
         body: comment ? String(x.body) : null,
         reply: comment && x.parent_id != null,
         versionId: comment && x.version_id != null ? Number(x.version_id) : null,
+        page: comment && x.c_page != null ? String(x.c_page) : null,
       };
     });
+  return [...rest, ...marks].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));
+}
+
+/** Unread bookmark notifications: each gathers one person's bookmarks for an hour (left out once they're all taken off). */
+async function bookmarkNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
+  const r = await db.execute({
+    sql: "SELECT n.id, n.task_id, n.created_at FROM user_notifications n WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind = 'prospect_bookmark' AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)",
+    args: [userId, quoteId],
+  });
+  const { bookmarkBatch } = await import('./roomBookmarks');
+  const out: ProspectNotification[] = [];
+  for (const x of r.rows) {
+    const b = await bookmarkBatch(db, Number(x.task_id));
+    if (!b?.items.length) continue;
+    out.push({ id: Number(x.id), kind: 'prospect_bookmark', who: b.name || b.email, email: b.email, createdAt: b.items[0].createdAt, commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, marks: b.items.map((m) => ({ kind: m.kind, title: m.title, where: m.kind === 'c' ? m.where : null })) });
+  }
+  return out;
 }
 
 export async function markProspectNotificationsRead(db: Client, userId: number, ids: number[]): Promise<void> {

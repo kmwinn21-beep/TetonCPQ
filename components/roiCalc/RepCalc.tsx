@@ -15,6 +15,7 @@ import { RoiCalcPage } from './RoiCalcPage';
 import { CalcCommsPicker, type CalcComm, type CalcProducts } from './CalcComms';
 import { useMoney } from '@/components/money';
 import { useTrack } from '@/lib/usage/track';
+import { repSlots, useRepCalcNotes } from './CalcNotes';
 
 export interface CalcInfo {
   usage: CalcUsage | null;
@@ -232,9 +233,22 @@ export function CalcWhoUsed({ info, linkPeople, onSee }: { info: CalcInfo | null
 }
 
 /** The Page tab: the page as a person sees it (or Teton's case), read only. */
-export function RepCalcPage({ r, info, person, setPerson }: { r: Resource; info: CalcInfo | null; person: string | null; setPerson: (email: string | null) => void }) {
+export function RepCalcPage({ r, info, person, setPerson, quoteId, edit, go = 0 }: { r: Resource; info: CalcInfo | null; person: string | null; setPerson: (email: string | null) => void; quoteId: number; edit: boolean; /** Bumped to show the walkthrough's button (from the room editor): scrolled to and glowing for a few seconds. */ go?: number }) {
   useTrack('roi');
+  const notes = useRepCalcNotes(quoteId);
+  const slots = useMemo(() => repSlots(notes, edit), [notes, edit]);
   const u = info?.usage;
+  const ready = !!u?.draft && !!u.outputs;
+  useEffect(() => {
+    if (!go || !ready) return;
+    const el = document.querySelector<HTMLElement>('[data-calc-whole]');
+    if (!el) return;
+    const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' });
+    el.classList.add('calc-add-glow');
+    const t = setTimeout(() => el.classList.remove('calc-add-glow'), 3000);
+    return () => (clearTimeout(t), el.classList.remove('calc-add-glow'));
+  }, [go, ready]);
   if (!u) return <p className="mt-6 text-[13px] text-[#6B7380]">Loading…</p>;
   if (!u.draft || !u.outputs) return <p className="mt-6 rounded-xl border border-[#F2D29B] bg-[#FFF8EC] px-4 py-3 text-[13px] text-[#7A4A00]">{u.unavailable}</p>;
   const tried = u.people.filter((p) => p.opens > 0 || p.changedAt);
@@ -259,8 +273,9 @@ export function RepCalcPage({ r, info, person, setPerson }: { r: Resource; info:
         </select>
       </div>
       <div className="rounded-2xl border border-[#E8E4DC] overflow-hidden">
-        <RoiCalcPage draft={u.draft} outputs={u.outputs} overrides={p?.overrides ?? {}} lockPerf={u.lockPerf} title={r.title} whose={p ? nameOf(p) : null} embedded />
+        <RoiCalcPage draft={u.draft} outputs={u.outputs} overrides={p?.overrides ?? {}} lockPerf={u.lockPerf} title={r.title} whose={p ? nameOf(p) : null} embedded notes={slots} />
       </div>
+      {notes.ui}
     </div>
   );
 }

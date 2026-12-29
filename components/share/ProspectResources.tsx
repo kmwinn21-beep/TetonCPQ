@@ -16,6 +16,8 @@ import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
 import type { BcDoc } from '@/lib/proposal/layout';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { SiteView } from '@/components/resources/site/SiteView';
+import { MarksContext } from '@/components/resources/site/parts';
+import { BookmarksView, useBookmarks } from './ProspectBookmarks';
 import type { SiteLive } from '@/components/resources/site/LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
@@ -25,6 +27,7 @@ import { NoveltyGroups, NoveltyPanel, ScrollPanel } from './ProspectNovelty';
 import { SwipeSheet, usePhone } from '@/components/form/SwipeSheet';
 import { cardLook } from '@/components/resources/CardIcon';
 import type { AgreementState } from './ProspectAgreement';
+import { useProspectCalcNotes } from '@/components/roiCalc/CalcNotes';
 import { RoiCalcPage } from '@/components/roiCalc/RoiCalcPage';
 import { useCalcNumbers } from '@/components/roiCalc/useCalcNumbers';
 import { calcPage, times } from '@/lib/roiCalc/page';
@@ -85,9 +88,11 @@ function useHeartbeat(push: (e: Record<string, unknown>) => void, target: Target
   }, [key, push]);
 }
 
-export type ProspectTabId = 'proposal' | 'resources' | 'agreement';
+export type ProspectTabId = 'proposal' | 'resources' | 'calc' | 'matrix' | 'agreement';
+/** The cards behind the ROI calculator and decision matrix tabs (when the link shares them as tabs). */
+export type TabItems = Partial<Record<'calc' | 'matrix', number>>;
 
-export function useResourcesTab(token: string, proposalPage: string | null, team = false) {
+export function useResourcesTab(token: string, proposalPage: string | null, team = false, tabItems: TabItems = {}) {
   const [room, setRoom] = useState<ProspectRoom | null>(null);
   const [plans, setPlans] = useState<FloorPlanInfo[]>([]);
   // Documents in the room, by card id (as the shared version has them).
@@ -177,9 +182,10 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
     (t: ProspectTabId) => {
       setTabState(t);
       if (t === 'resources') push(sel === 'team' ? { target: 'team', kind: 'open' } : { target: 'item', resourceId: sel, kind: 'open' });
+      if ((t === 'calc' || t === 'matrix') && tabItems[t]) push({ target: 'item', resourceId: tabItems[t], kind: 'open' });
       window.scrollTo({ top: 0 });
     },
-    [push, sel],
+    [push, sel, tabItems.calc, tabItems.matrix], // eslint-disable-line react-hooks/exhaustive-deps
   );
   // Proposal pages they move to (after a few seconds there), for "keeps coming back to pricing".
   const lastPage = useRef<string | null>(null);
@@ -191,9 +197,27 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
     }, 4000);
     return () => clearTimeout(t);
   }, [tab, proposalPage, push]);
-  useHeartbeat(push, tab === 'proposal' ? { target: 'proposal', detail: proposalPage } : sel === 'team' ? { target: 'team' } : { target: 'item', resourceId: sel });
+  const tabItem = tab === 'calc' || tab === 'matrix' ? tabItems[tab] : undefined;
+  useHeartbeat(push, tab === 'proposal' ? { target: 'proposal', detail: proposalPage } : tabItem ? { target: 'item', resourceId: tabItem } : sel === 'team' ? { target: 'team' } : { target: 'item', resourceId: sel });
   const newCount = room ? room.resources.filter(isNew).length : 0;
-  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu };
+  // Website rooms: the prospect's bookmarks, and a section to show once the room tab opens (from the Bookmarks tab).
+  const bm = useBookmarks(token, room);
+  const [jump, setJump] = useState<number | null>(null);
+  // The room's first page tab: their bookmarks in place of the page.
+  const [bmOpen, setBmOpen] = useState(false);
+  const goSection = useCallback((id: number) => {
+    setSel('team');
+    setBmOpen(false);
+    setJump(id);
+    setTabState('resources');
+  }, []);
+  const openBookmarks = useCallback(() => {
+    setSel('team');
+    setBmOpen(true);
+    setTabState('resources');
+    window.scrollTo({ top: 0 });
+  }, []);
+  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection, bmOpen, setBmOpen, openBookmarks };
 }
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
@@ -221,10 +245,20 @@ export function SectionsButton({ rt, label }: { rt: ResourcesTab; /** Shown besi
 export function TabSwitch({ rt, tabs, className = '', agreementCount = 0 }: { rt: ResourcesTab; /** The tabs this person sees. */ tabs: ProspectTabId[]; className?: string; /** Agreement documents waiting for this person's review. */ agreementCount?: number }) {
   if (tabs.length < 2) return null;
   return (
-    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="Proposal, resources or agreement">
+    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="What to look at">
       {tabs.map((t) => (
-        <button key={t} type="button" role="radio" aria-checked={rt.tab === t} onClick={() => rt.setTab(t)} className={`relative z-[1] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-[30px] px-3 rounded-[8px] text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 ${rt.tab === t ? 'text-teton-ink' : 'text-[#6B7380]'}`}>
-          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : rt.room?.tabName ?? 'Resources'}
+        <button key={t} type="button" role="radio" aria-checked={rt.tab === t} onClick={() => rt.setTab(t)} className={`relative z-[1] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-[30px] ${tabs.length > 3 ? 'px-1.5 sm:px-3 text-[12.5px] sm:text-[13px]' : 'px-3 text-[13px]'} rounded-[8px] font-semibold whitespace-nowrap transition-colors duration-200 ${rt.tab === t ? 'text-teton-ink' : 'text-[#6B7380]'}`}>
+          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : t === 'calc' ? (
+            <>
+              <span className={tabs.length > 3 ? 'sm:hidden' : 'hidden'}>ROI</span>
+              <span className={tabs.length > 3 ? 'hidden sm:inline' : ''}>ROI calculator</span>
+            </>
+          ) : t === 'matrix' ? (
+            <>
+              <span className={tabs.length > 3 ? 'sm:hidden' : 'hidden'}>Matrix</span>
+              <span className={tabs.length > 3 ? 'hidden sm:inline' : ''}>Decision matrix</span>
+            </>
+          ) : rt.room?.tabName ?? 'Resources'}
           {t === 'agreement' && agreementCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#E8664A] text-white text-[10px] font-bold grid place-items-center" aria-label={`${agreementCount} waiting for your review`}>{agreementCount}</span>}
           {t === 'resources' && rt.newCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#3F8CEA] text-white text-[10px] font-bold grid place-items-center">{rt.newCount}</span>}
         </button>
@@ -328,7 +362,7 @@ function Card({ on, icon, bg, fg, title, sub, chips, fresh, onClick, rec = false
   );
 }
 
-export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null, proposal = true }: { rt: ResourcesTab; token: string; allowComments: boolean; /** The link has a proposal tab (for a website room's "open the proposal" buttons). */ proposal?: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
+export function ResourcesView({ rt, token, allowComments, agreement = null, docRead = null, calcData = null, proposal = true, agreementTab = false }: { rt: ResourcesTab; token: string; allowComments: boolean; /** The link has an Agreement tab (an agreement was shared with this person). */ agreementTab?: boolean; /** The link has a proposal tab (for a website room's "open the proposal" buttons). */ proposal?: boolean; agreement?: AgreementState | null; /** What documents need to be read (null: they can't be on this link). */ docRead?: DocReadCtx | null; /** The shared version's figures, for the ROI calculator (null: the proposal isn't shown here). */ calcData?: { draft: QuoteDraft; outputs: StoredOutputs } | null }) {
   const comments = useComments();
   const room = rt.room!;
   const replies = useItemReplies(token, comments.threads, rt.sel);
@@ -369,8 +403,19 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   }, [selSection]);
   const r = rt.sel === 'team' ? null : room.resources.find((x) => x.id === rt.sel) ?? null;
   // Website rooms: the page they're on, and where they were when they opened a card (to go back to).
-  const [sitePage, setSitePage] = useState(() => room.pages[0]?.id ?? '');
+  const [sitePage, setSitePage] = useState(() => room.roomSections.find((x) => x.id === rt.jump)?.pageId ?? room.pages[0]?.id ?? '');
   const siteY = useRef(0);
+  // From the Bookmarks tab: show that section.
+  const { jump, setJump } = rt;
+  useEffect(() => {
+    if (jump == null) return;
+    const sec = room.roomSections.find((x) => x.id === jump);
+    setJump(null);
+    if (!sec) return;
+    setSitePage(sec.pageId);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => document.getElementById(`site-sec-${sec.id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 120);
+  }, [jump, setJump, room.roomSections]);
   const openFromSite = (id: number) => {
     siteY.current = window.scrollY;
     rt.select(id);
@@ -399,6 +444,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     booking,
     contactName: room.contact?.name ?? null,
     onProposal: proposal ? () => rt.setTab('proposal') : undefined,
+    onAgreement: agreementTab ? () => rt.setTab('agreement') : undefined,
     check: async (sid, stepId, done) => {
       const r = await fetch(`/api/share/${token}/sections/${sid}/check`, { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ stepId, done }) });
       const j = (await r.json().catch(() => ({}))) as { checks?: Record<string, { by: string; at: string }>; error?: string };
@@ -424,6 +470,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   // The ROI calculator: this person's numbers (saved for them), and its card's chips ("5.6× Teton's case").
   const hasCalc = !!calcData && room.resources.some((x) => x.kind === 'calculator');
   const cn = useCalcNumbers(token, hasCalc);
+  const calcNotes = useProspectCalcNotes(token, r?.kind === 'calculator', hasCalc);
   // The card's choice of communities and products on the shared figures.
   const calcCard = room.resources.find((x) => x.kind === 'calculator') ?? null;
   const cDraft = useMemo(() => (calcData ? withCalcChoice(calcData.draft, calcCard?.calc) : null), [calcData, calcCard?.calc]);
@@ -518,10 +565,12 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
       {r && r.kind === 'calculator' ? (
         <main data-res-main className="flex-1 min-w-0">
           {calcData && cn.ready ? (
-            <RoiCalcPage key={r.id} draft={cDraft ?? calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} />
+            <RoiCalcPage key={r.id} draft={cDraft ?? calcData.draft} outputs={calcData.outputs} overrides={cn.canEdit ? cn.overrides : {}} onChange={cn.canEdit ? cn.change : undefined} standalone={!cn.canEdit} lockPerf={cn.lockPerf} title={r.title} welcome={cn.welcome} onWelcomeDone={cn.doneWelcome} person={cn.name} pdfFile={(o) => `/api/share/${encodeURIComponent(token)}/calculator/pdf?o=${encodeURIComponent(JSON.stringify(o))}`} onDownload={() => rt.push({ target: 'item', resourceId: r.id, kind: 'download' })} notes={calcNotes.slots} />
           ) : (
+
             <p className="px-8 pt-8 text-[14px] text-teton-ui-gray">{calcData ? 'Loading your numbers…' : 'The calculator isn’t available right now.'}</p>
           )}
+          {calcNotes.ui}
         </main>
       ) : r && r.kind === 'matrix' ? (
         <main data-res-main className="flex-1 min-w-0">
@@ -570,6 +619,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             {mainEl}
           </div>
         ) : (
+          <MarksContext.Provider value={rt.bm.marks}>
           <SiteView
             data={{ site: room.site, pages: room.pages, sections: room.roomSections, resources: room.resources, contact: room.contact, team: room.team, customer: room.customer, booking, logoUrl: room.logoAt ? `/api/share/${token}/logo?v=${room.logoAt}` : null }}
             page={sitePage}
@@ -579,7 +629,10 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             ctx={ctx}
             live={live}
             onSeen={onSeen}
+            bookmarks={rt.bm.on ? { saved: rt.bm.shown.length > 0, open: rt.bmOpen, setOpen: rt.setBmOpen, view: <BookmarksView b={rt.bm} room={room} goSection={rt.goSection} openCard={openFromSite} /> } : null}
+            media={room.videos?.length ? { videos: room.videos, src: (v) => `/api/share/${token}/videos/${v.id}?v=${encodeURIComponent(v.updatedAt)}`, track: (v, e) => void fetch(`/api/share/${token}/videos/${v.id}/play`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(e), keepalive: true }).catch(() => {}), dismissKey: token } : null}
           />
+          </MarksContext.Provider>
         )}
       </div>
     );

@@ -23,6 +23,7 @@ import { ScrollPanel } from '@/components/form/ScrollPanel';
 import { acceptedTextOf, compareRounds } from './compare';
 import { ChangeText, DocView, cellLabel, kindLabel } from './DocView';
 import { useTrack } from '@/lib/usage/track';
+import { AgreementNoteControls, RepRoundNotes, RoundNoteControls, RoundNoteTag } from './RoundNotes';
 
 interface State {
   view: AgreementView;
@@ -180,8 +181,10 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const docLabel = v?.doc ? shortName(v.doc) : 'Agreement';
   const waiting = last && !last.sent ? last : null;
 
+  const roundLabel = (rid: number) => `${docLabel} · round ${v?.rounds.find((r) => r.id === rid)?.no ?? ''}`;
   return createPortal(
     <SigningCtx.Provider value={signing}>
+    <RepRoundNotes quoteId={quoteId} label={roundLabel}>
     <div className={`fixed inset-0 z-[85] flex flex-col bg-[#F7F4EE] ${leaving ? 'drawer-out' : 'drawer-in'}`} role="dialog" aria-modal="true" aria-label="Agreement">
       <div className="flex flex-wrap items-center gap-2 sm:gap-3 px-4 sm:px-5 py-3 bg-[#14191F] text-white">
         <div className="min-w-0 flex-1">
@@ -235,6 +238,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
                 <small className={`block text-[11px] font-semibold mt-0.5 ${!r.sent ? 'text-[#8A5A00]' : r.side === 'prospect' && r.changes.some((c) => !c.decision) && r.id === last?.id ? 'text-[#A63A22]' : 'text-[#1F6B3A]'}`}>
                   {!r.sent ? 'Not sent yet' : r.side === 'prospect' ? `${r.changes.filter((c) => !c.decision).length} of ${r.changes.length} open` : v.prospectAccepted?.round === r.no ? (v.prospectAccepted.byEmail ? '✓ Accepted · logged by email' : '✓ Accepted by the prospect') : 'Sent'}
                 </small>
+                <RoundNoteTag roundId={r.id} />
               </button>
             ))}
             {canUpload && (
@@ -307,6 +311,7 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
         </div>
       )}
     </div>
+    </RepRoundNotes>
     </SigningCtx.Provider>,
     document.body,
   );
@@ -445,7 +450,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
               ))}
             </div>
           )}
-          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" />
+          <NotesBox notes={roundNotes} roundId={round.id} canReply={caps.review && live} canNote={caps.view && !v.readOnly} act={act} busy={busy} label="Notes on this round" video={<RoundNoteControls roundId={round.id} label={`${v.doc ? shortName(v.doc) : 'Agreement'} · round ${round.no}`} canRecord={caps.review && !v.readOnly} />} />
           {!done && finish}
         </ScrollPanel>
       </div>
@@ -509,13 +514,14 @@ function ChangeCard({ n, c, where, notes, selected, onSelect, onGoTo, canDecide,
   );
 }
 
-function NotesBox({ notes, roundId, changeId, canReply, canNote, act, busy, compact = false, label }: { notes: NoteView[]; roundId?: number; changeId?: number; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; compact?: boolean; label?: string }) {
+function NotesBox({ notes, roundId, changeId, canReply, canNote, act, busy, compact = false, label, video }: { notes: NoteView[]; roundId?: number; changeId?: number; canReply: boolean; canNote: boolean; act: (b: Record<string, unknown>) => Promise<boolean>; busy: boolean; compact?: boolean; label?: string; /** A round's walkthrough (or 🎥 / 🎙 to record one). */ video?: React.ReactNode }) {
   const [body, setBody] = useState('');
   const [vis, setVis] = useState<'internal' | 'shared'>('internal');
   if (!canNote && !notes.length) return null;
   return (
     <div className={compact ? 'mt-2 space-y-1.5' : 'rounded-xl bg-white border border-[#E7E2D9] px-3 py-2.5 space-y-1.5'}>
       {label && <p className="text-[10.5px] font-extrabold uppercase tracking-[.8px] text-teton-ui-gray">{label}</p>}
+      {video}
       {notes.map((n) => (
         <div key={n.id} className={`rounded-lg px-2.5 py-1.5 text-[12px] ${n.visibility === 'internal' ? 'bg-[#FFF3D6] text-[#5E3E00]' : n.team ? 'bg-[#E8F1FD] text-[#163F78]' : 'bg-[#F0EBFB] text-[#3B2873]'}`}>
           <span className="flex items-center gap-1.5 text-[10.5px] font-bold">
@@ -584,7 +590,7 @@ function SignBox({ st, quoteId, act, busy, pick, onStartOver }: { st: State; quo
   const needed = v.documents.filter((d) => !d.skipped);
   const anyFinal = needed.some((d) => d.status === 'final' || d.status === 'signed');
   const signed = v.signBlockers.length === 1 && /already signed/.test(v.signBlockers[0]);
-  if (needed.length < 2 && !signed && !caps.finish) return null;
+  if (needed.length < 2 && !signed && !caps.finish && !caps.review) return null;
   return (
     <div className={`mt-4 rounded-xl border px-4 py-3.5 ${signed ? 'bg-[#F4FBF6] border-[#CFE8D7]' : 'bg-white border-[#E7E2D9]'}`}>
       <p className="text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">The whole agreement</p>
@@ -601,6 +607,7 @@ function SignBox({ st, quoteId, act, busy, pick, onStartOver }: { st: State; quo
           );
         })}
       </ul>
+      <AgreementNoteControls canRecord={caps.review} />
       <div className="mt-2.5 flex flex-wrap items-center gap-2">
         {!signed && caps.finish && (
           <button type="button" disabled={busy || v.signBlockers.length > 0} className="btn-primary text-sm disabled:opacity-40" onClick={() => window.confirm('Mark the agreement signed? The deal is marked won.') && void act({ action: 'signed' })}>Mark signed (deal → Won)</button>

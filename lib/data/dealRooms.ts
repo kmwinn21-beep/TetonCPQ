@@ -3,6 +3,8 @@
  * videos, embedded videos, links, one pagers, scoped floor plans) with their blocks, what a signed-in prospect looked
  * at, and the engagement summary the team sees.
  */
+import { listVideos, publicVideos } from './roomVideos';
+import type { RoomVideo } from '@/lib/resources/roomVideo';
 import { scopeApprovalOf } from './dealStage';
 import { PROSPECT_APPROVER, scopeKey } from '@/lib/quote/scopeStamp';
 import type { Client, Row } from '@libsql/client';
@@ -16,7 +18,7 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, sectionCards, withPicks, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
 import { logoVersion } from './roomLogo';
 import { listSections, seedSite } from './roomSite';
 import { linkShowsProposal, roomFacts } from './roomFacts';
@@ -472,6 +474,8 @@ export interface ProspectRoom {
   facts: RoomFacts;
   /** Website rooms: the customer's logo's version (null: none, the header shows their initials). */
   logoAt: string | null;
+  /** Website rooms: the rep's room video and the notes on the sections they see. */
+  videos: RoomVideo[];
 }
 /**
  * The deal room for a prospect. Document cards show only when `docIds` has their document (the documents in the
@@ -485,7 +489,7 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
   const byId = new Map(profiles.map((p) => [p.userId, p]));
   const contact = room.contactUserId ? byId.get(room.contactUserId) : null;
   // (Which library item a card came from is Teton's business.)
-  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId))) && (x.kind !== 'calculator' || !!opts.calc)).map(({ libraryItemId: _lib, ...x }) => x);
+  const resources = (await listResources(db, l.dealId)).filter((x) => !x.hidden && !isSlot(x) && (x.kind !== 'document' || (!!x.pageId && !!docIds?.has(x.pageId))) && (x.kind !== 'calculator' || !!opts.calc) && (x.kind !== 'matrix' || !l.partsSet || l.parts.matrix)).map(({ libraryItemId: _lib, ...x }) => x);
   return {
     tabName: room.tabName,
     heading: room.heading.replace(/\{customer\}/gi, l.dealName),
@@ -501,15 +505,22 @@ export async function roomForLink(db: Client, l: PublicLink, docIds?: ReadonlySe
 }
 
 /** A website room as the prospect sees it: no hidden sections, no cards they can't open, no empty pages. */
-async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[], o: { booking: boolean; who: { email: string; team: boolean } | null }): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections' | 'facts' | 'logoAt'>> {
-  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS, logoAt: null };
+async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resources: Resource[], o: { booking: boolean; who: { email: string; team: boolean } | null }): Promise<Pick<ProspectRoom, 'style' | 'customer' | 'pages' | 'site' | 'roomSections' | 'facts' | 'logoAt' | 'videos'>> {
+  if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS, logoAt: null, videos: [] };
   const shown = new Set(resources.map((x) => x.id));
   const all = (await listSections(db, l.dealId)).filter((s) => !s.hidden);
   const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
   const roomSections = all
     .map((s): RoomSection => {
+      if (s.type === 'picks') return { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 'c' || shown.has(Number(k.slice(1))))) };
       if (s.type === 'cards' || s.type === 'carousel') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
       if (s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId)) return { ...s, body: { resourceId: null } };
+      // Implementation plan: only the pieces the rep shows, with something in them.
+      if (s.type === 'implementation') {
+        const f = facts.implementation;
+        const blocks = s.body.blocks.filter((b) => !b.hidden && (b.kind === 'text' ? !!b.text.trim() : !!f && (b.kind !== 'resources' || f.resources.rows.length > 0)));
+        return { ...s, body: { ...s.body, blocks } };
+      }
       // A layout: blocks with nothing (or a card they can't open) drop out, and so do rows left empty.
       if (s.type === 'layout') {
         const rows = s.body.rows
@@ -531,6 +542,8 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
           return s.body.resourceId != null;
         case 'proposal':
           return !!facts.proposal;
+        case 'implementation':
+          return s.body.blocks.length > 0;
         case 'agreement':
           return !!facts.agreement;
         case 'people':
@@ -543,9 +556,14 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
           return true;
       }
     })
+    // Recommendations: only the sections this person sees (once the rest are settled), and none left empty.
+    .map((s, _i, kept) => (s.type === 'picks' ? { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 's' || kept.some((x) => x.id === Number(k.slice(1)) && x.type !== 'picks'))) } : s))
+    .filter((s) => s.type !== 'picks' || s.body.order.length > 0)
     .map((s) => ({ ...fillBody(s as RoomSection, l.dealName), title: fillCustomer(s.title, l.dealName) }) as RoomSection);
   const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
-  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)), facts, logoAt: await logoVersion(db, l.dealId) };
+  const seen = roomSections.filter((s) => pages.some((p) => p.id === s.pageId));
+  const videos = publicVideos(await listVideos(db, l.dealId), new Set(seen.map((s) => s.id)), new Set(pages.map((p) => p.id)));
+  return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: seen, facts, logoAt: await logoVersion(db, l.dealId), videos };
 }
 
 export type EventKind = 'open' | 'time' | 'video' | 'download' | 'click' | 'page';
@@ -619,6 +637,8 @@ export interface Activity {
     sections: Array<{ key: string; title: string; page: string; hidden: boolean }>;
     seen: Record<string, string>;
     checks: Array<{ email: string | null; by: string; step: string; plan: string; at: string }>;
+    /** What prospects bookmarked (sections `s<id>`, cards `r<id>`), newest first, with their time on it. */
+    bookmarks: Array<{ key: string; kind: 's' | 'c'; title: string; where: string | null; email: string; name: string | null; at: string; time: number }>;
   } | null;
 }
 export async function activityFor(db: Client, quoteId: number, days = 90): Promise<Activity> {
@@ -692,6 +712,14 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
       const s = secs.find((x) => x.id === sid);
       return s?.type === 'plan' ? { step: s.body.phases.flatMap((p) => p.steps).find((x) => x.id === step)?.text || 'A step', plan: s.title } : null;
     };
+    const { namedBookmarks } = await import('./roomBookmarks');
+    const marks = (await namedBookmarks(db, d.dealId)).filter((m) => Date.parse(`${m.createdAt.replace(' ', 'T')}Z`) >= Date.now() - days * 86400000);
+    const timeOn = (ids: number[], email: string) => ids.reduce((t, id) => t + (cells[`r${id}|${email}`]?.time ?? 0), 0);
+    const bookmarks = marks.map((m) => {
+      const sec = secs.find((x) => x.id === m.sectionId);
+      return { key: m.kind === 's' ? `s${m.id}` : `r${m.id}`, kind: m.kind, title: fillCustomer(m.title, d.customer), where: m.kind === 'c' && m.where ? fillCustomer(m.where, d.customer) : null, email: m.email, name: m.name, at: m.createdAt, time: timeOn(m.kind === 's' ? (sec ? sectionCards(sec) : []) : [m.id], m.email) };
+    });
+    for (const m of marks) if (!people.some((p) => p.email === m.email)) people.push({ email: m.email, name: m.name, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
     site = {
       sections: secs.filter((x) => pageName.has(x.pageId)).map((x) => ({ key: `s${x.id}`, title: fillCustomer(x.title, d.customer), page: pageName.get(x.pageId)!, hidden: x.hidden })),
       seen,
@@ -699,6 +727,7 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
         const t = stepText(Number(x.section_id), String(x.step_id));
         return t ? [{ email: x.done_email == null ? null : String(x.done_email), by: String(x.done_by), ...t, at: String(x.done_at) }] : [];
       }),
+      bookmarks,
     };
     for (const x of views.rows) if (!people.some((p) => p.email === String(x.email))) people.push({ email: String(x.email), name: null, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
   }

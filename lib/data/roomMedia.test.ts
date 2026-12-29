@@ -14,7 +14,8 @@ import { getQuoteEditor, saveDraft, saveVersion } from './quotes';
 import { newCommunity } from '@/lib/quote/draft';
 import { getLogo, logoVersion, setLogo } from './roomLogo';
 import { US_MONEY } from '@/lib/money';
-import { newBody, normalizeBody, remapBody, sectionCards, type RoomSection } from '@/lib/resources/site';
+import { newBody, normalizeBody, remapBody, sectionCards, withPicks, type RoomSection } from '@/lib/resources/site';
+import { copySections } from './duplicateDeal';
 import type { PriceLine } from '@/lib/pricing/lines';
 import type { PriceBook } from '@/lib/pricing/catalog';
 
@@ -95,6 +96,53 @@ describe('carousel and layout sections', () => {
     const copy = put.sections.find((x) => x.id === put.id)!;
     expect(sectionCards(copy)).toHaveLength(1);
     expect(sectionCards(copy)[0]).not.toBe(b.id);
+  });
+});
+
+describe('recommendations', () => {
+  it('keeps the picks in order, with a note each for the cards it has', () => {
+    const b = normalizeBody('picks', { resourceIds: [4, 4, 9, 'x'], sectionIds: [7], order: ['s7', 'c9', 'c99', 's7'], notes: { 4: 'Start here', 9: '  ', 12: 'gone', s7: 'The app, screen by screen' }, text: 'For {customer}' });
+    // The order given, then what it missed; notes only for what's picked.
+    expect(b).toEqual({ resourceIds: [4, 9], sectionIds: [7], order: ['s7', 'c9', 'c4'], notes: { 4: 'Start here', s7: 'The app, screen by screen' }, text: 'For {customer}' });
+    expect(newBody('picks')).toMatchObject({ resourceIds: [], sectionIds: [], order: [], notes: {} });
+    // Copied elsewhere: cards point at their copies; section picks (this room's sections) drop out.
+    expect(remapBody('picks', b, new Map([[4, 40]]))).toEqual({ resourceIds: [40], sectionIds: [], order: ['c40'], notes: { 40: 'Start here' }, text: 'For {customer}' });
+    // Taking one out keeps the rest in order, with their notes.
+    expect(withPicks(b, ['c4', 's7'])).toMatchObject({ resourceIds: [4], sectionIds: [7], order: ['c4', 's7'], notes: { 4: 'Start here', s7: 'The app, screen by screen' } });
+  });
+
+  it('picks whole sections: the prospect sees the ones they can, and a copied deal points at its copies', async () => {
+    const a = await addResource(db, deal.quoteId, { kind: 'link', url: 'https://example.com/s1', title: 'Screens' }, dana);
+    const car = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'carousel', title: 'A closer look', body: { resourceIds: [a.id] } }, dana);
+    const off = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'text', title: 'Internal', hidden: true, body: { body: 'x' } }, dana);
+    const pk = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'picks', title: 'Picks', body: { sectionIds: [car.id, off.id, 999999], order: [`s${off.id}`, `s${car.id}`], notes: { [`s${car.id}`]: 'Start here' } } }, dana);
+    const saved = (await listSections(db, deal.dealId)).find((x) => x.id === pk.id)!;
+    expect(saved.type === 'picks' && saved.body.order).toEqual([`s${off.id}`, `s${car.id}`]);
+    const made = await saveShareLink(db, deal.quoteId, { content: 'room', emails: ['Maria Santos <maria@abc.example>'] }, dana);
+    const room = (await roomForLink(db, (await linkByToken(db, made.token))!, null, { who: { email: 'maria@abc.example', team: false } }))!;
+    const seen = room.roomSections.find((x) => x.id === pk.id)!;
+    expect(seen.type === 'picks' && seen.body.order).toEqual([`s${car.id}`]);
+
+    const other = await createDeal(db, 'Willow Haven', { userId: dana });
+    const b2 = await addResource(db, other.quoteId, { kind: 'link', url: 'https://example.com/s1', title: 'Screens' }, dana);
+    await copySections(db, deal.dealId, other.dealId, new Map([[a.id, b2.id]]), null);
+    const copies = await listSections(db, other.dealId);
+    const car2 = copies.find((x) => x.type === 'carousel' && x.body.resourceIds.includes(b2.id))!;
+    const pk2 = copies.find((x) => x.type === 'picks' && x.title === 'Picks')!;
+    expect(pk2.type === 'picks' && pk2.body.order).toContain(`s${car2.id}`);
+    expect(pk2.type === 'picks' && pk2.body.notes[`s${car2.id}`]).toBe('Start here');
+  });
+
+  it('shows the prospect only the picks they can open, and none when there are none', async () => {
+    const a = await addResource(db, deal.quoteId, { kind: 'link', url: 'https://example.com/r1', title: 'Overview video' }, dana);
+    const sec = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'picks', title: 'Dana’s picks for you', body: { resourceIds: [99999, a.id], notes: { [a.id]: 'Worth it for {customer}' } } }, dana);
+    const empty = await insertSection(db, deal.quoteId, { pageId: 'overview', type: 'picks', title: 'More picks' }, dana);
+    expect(sectionCards((await listSections(db, deal.dealId)).find((x) => x.id === sec.id)!)).toEqual([a.id]);
+    const made = await saveShareLink(db, deal.quoteId, { content: 'room', emails: ['Maria Santos <maria@abc.example>'] }, dana);
+    const room = (await roomForLink(db, (await linkByToken(db, made.token))!, null, { who: { email: 'maria@abc.example', team: false } }))!;
+    const seen = room.roomSections.find((x) => x.id === sec.id)!;
+    expect(seen.type === 'picks' && seen.body.notes[a.id]).toBe('Worth it for Maple Grove');
+    expect(room.roomSections.some((x) => x.id === empty.id)).toBe(false);
   });
 });
 

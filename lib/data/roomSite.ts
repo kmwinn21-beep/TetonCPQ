@@ -4,7 +4,7 @@
  */
 import type { Client, Row } from '@libsql/client';
 import type { RoomSettings } from '@/lib/resources/model';
-import { SECTION_TYPES, newBody, normalizeBody, remapRows, type RoomSection, type SectionType } from '@/lib/resources/site';
+import { SECTION_TYPES, newBody, normalizeBody, remapRows, withPicks, type RoomSection, type SectionBodies, type SectionType } from '@/lib/resources/site';
 import { dealOfQuote, getRoom, listResources } from './dealRooms';
 
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -31,11 +31,19 @@ export async function listSections(db: Client, dealId: number): Promise<RoomSect
 /** Only the deal's own cards. */
 async function cleanBody(db: Client, dealId: number, type: SectionType, v: unknown) {
   const body = normalizeBody(type, v);
-  if (type !== 'cards' && type !== 'embed' && type !== 'carousel' && type !== 'layout') return body;
+  if (type !== 'cards' && type !== 'embed' && type !== 'carousel' && type !== 'layout' && type !== 'picks') return body;
   const own = new Set((await listResources(db, dealId)).map((x) => x.id));
   if ('resourceIds' in body) body.resourceIds = body.resourceIds.filter((n) => own.has(n));
   if ('rows' in body) body.rows = remapRows(body.rows, new Map([...own].map((n) => [n, n])));
   if ('resourceId' in body && body.resourceId && !own.has(body.resourceId)) body.resourceId = null;
+  if (type === 'picks' && 'sectionIds' in body) {
+    const pb = body as SectionBodies['picks'];
+    const order = pb.order.filter((k) => k[0] !== 'c' || own.has(Number(k.slice(1))));
+    if (!pb.sectionIds.length) return withPicks(pb, order);
+    const r = await db.execute({ sql: `SELECT id FROM room_sections WHERE deal_id = ? AND deleted_at IS NULL AND type <> 'picks' AND id IN (${pb.sectionIds.map(() => '?').join(',')})`, args: [dealId, ...pb.sectionIds] });
+    const mine = new Set(r.rows.map((x) => Number(x.id)));
+    return withPicks(pb, order.filter((k) => k[0] !== 's' || mine.has(Number(k.slice(1)))));
+  }
   return body;
 }
 

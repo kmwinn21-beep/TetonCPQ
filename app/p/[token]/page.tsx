@@ -126,6 +126,10 @@ export default async function SharedProposalPage({ params }: { params: { token: 
   const stakeVars = await stakeholderVarsFor(db, l.dealId, JSON.stringify(stored));
   // A deal-room link the calculator was shared on keeps it as a card (on the same version's figures).
   const calcNow = hideProposal && l.calcShared ? await calcForLink(db, l, who) : null;
+  // Ticked in Share: the calculator and the matrix are tabs of their own.
+  const calcTabC = l.partsSet && l.parts.calc ? (calcNow ?? (await calcForLink(db, l, who))) : null;
+  const calcTab = calcTabC ? { title: calcTabC.card.title, resourceId: calcTabC.card.id, draft: calcTabC.draft, outputs: calcTabC.outputs } : null;
+  const matrixTab = l.partsSet && l.parts.matrix ? ((await matrixForLink(db, l, who))?.resourceId ?? null) : null;
   const calcFigures = calcNow ? { draft: calcNow.draft, outputs: calcNow.outputs } : null;
   return (
     <MoneyProvider format={money}>
@@ -144,6 +148,8 @@ export default async function SharedProposalPage({ params }: { params: { token: 
       teamOnly={!!who.team && !l.people.length}
       lines={hideProposal ? [] : lines}
       calcFigures={calcFigures}
+      calcTab={calcTab}
+      matrixTab={matrixTab}
       docFigures={docsOk && v.outputs ? { draft: v.inputs, outputs: v.outputs, lines } : null}
       edits={hideProposal ? {} : custom.edits}
       layout={custom.layout}

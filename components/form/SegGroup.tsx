@@ -1,6 +1,6 @@
 'use client';
 
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useLayoutEffect, useRef, useState } from 'react';
 
 /**
  * A row of mutually exclusive buttons with a selection pill that slides to the
@@ -10,23 +10,35 @@ import { useLayoutEffect, useRef, useState } from 'react';
  */
 export function SegGroup({ className = '', thumbClass = 'bg-brand-secondary', label, role = 'radiogroup', children }: { className?: string; thumbClass?: string; label?: string; role?: string; children: React.ReactNode }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [box, setBox] = useState<{ left: number; top: number; width: number; height: number } | null>(null);
+  type Box = { left: number; top: number; width: number; height: number };
+  const [box, setBox] = useState<Box | null>(null);
   const [ready, setReady] = useState(false);
+  // Where the pill is now. Measuring compares against this and sets state only on a real move, so a measurement never
+  // schedules a render by itself (a functional setState after every render can loop until React gives up).
+  const at = useRef<Box | null>(null);
+  const place = useCallback(() => {
+    const el = ref.current;
+    if (!el) return;
+    const on = el.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], [role="tab"][aria-selected="true"], input:checked + *');
+    let next: Box | null = null;
+    if (on) {
+      const a = el.getBoundingClientRect();
+      const b = on.getBoundingClientRect();
+      next = { left: b.left - a.left - el.clientLeft, top: b.top - a.top - el.clientTop, width: b.width, height: b.height };
+    }
+    const prev = at.current;
+    const same = (x: number, y: number) => Math.abs(x - y) < 0.5;
+    if (prev === next || (prev && next && same(prev.left, next.left) && same(prev.top, next.top) && same(prev.width, next.width) && same(prev.height, next.height))) return;
+    at.current = next;
+    setBox(next);
+  }, []);
 
+  // After each render: the chosen option may have changed.
+  useLayoutEffect(place);
+  // Once: follow size changes, attribute flips made outside React, and radio inputs.
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return;
-    const place = () => {
-      const on = el.querySelector<HTMLElement>('[aria-checked="true"], [aria-pressed="true"], [role="tab"][aria-selected="true"], input:checked + *');
-      if (!on) return setBox(null);
-      const a = el.getBoundingClientRect();
-      const b = on.getBoundingClientRect();
-      setBox((prev) => {
-        const next = { left: b.left - a.left - el.clientLeft, top: b.top - a.top - el.clientTop, width: b.width, height: b.height };
-        return prev && prev.left === next.left && prev.top === next.top && prev.width === next.width && prev.height === next.height ? prev : next;
-      });
-    };
-    place();
     // Animate only after the first placement, so the pill doesn't slide in on load.
     const t = requestAnimationFrame(() => setReady(true));
     const ro = new ResizeObserver(place);
@@ -40,7 +52,7 @@ export function SegGroup({ className = '', thumbClass = 'bg-brand-secondary', la
       mo.disconnect();
       el.removeEventListener('change', place);
     };
-  });
+  }, [place]);
 
   return (
     <div ref={ref} role={role} aria-label={label} className={`relative isolate ${className}`}>

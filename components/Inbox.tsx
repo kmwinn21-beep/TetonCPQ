@@ -351,8 +351,8 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                   <>
                     <b>{m.author.name}</b> mentioned you
                   </>,
-                  `${m.area === 'deliverable' ? 'Business case' : m.area === 'task' ? 'Task' : 'Inputs'} · ${m.label} · ${ago(m.createdAt)}`,
-                  () => go(m.area === 'deliverable' && m.versionId ? `/proposal/${m.versionId}?comment=${m.threadId}` : `/quotes/${d.quoteId}?comment=${m.threadId}`, { quoteId: d.quoteId, mentions: [m.id] }),
+                  `${m.room ? 'Deal room' : m.area === 'deliverable' ? 'Business case' : m.area === 'task' ? 'Task' : 'Inputs'} · ${m.label} · ${ago(m.createdAt)}`,
+                  () => go(m.room ? `/quotes/${d.quoteId}?room=1&comment=${m.threadId}` : m.area === 'deliverable' && m.versionId ? `/proposal/${m.versionId}?comment=${m.threadId}` : `/quotes/${d.quoteId}?comment=${m.threadId}`, { quoteId: d.quoteId, mentions: [m.id] }),
                   () => void read({ quoteId: d.quoteId, mentions: [m.id] }),
                 ),
               )}
@@ -424,6 +424,8 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                     () => go(`/quotes/${d.quoteId}?room=calc&person=${encodeURIComponent(n.email)}`, { prospect: [n.id] }),
                     () => void read({ prospect: [n.id] }),
                   )
+                ) : n.kind === 'prospect_bookmark' ? (
+                  <BookmarkRow key={`pr${n.id}`} n={n} open={() => go(`/quotes/${d.quoteId}?room=activity`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />
                 ) : n.kind === 'prospect_proposal' ? (
                   <ProposalRow key={`pr${n.id}`} n={n} dealName={d.dealName} open={() => go(`/quotes/${d.quoteId}`, { prospect: [n.id] })} read={() => void read({ prospect: [n.id] })} />
                 ) : n.kind === 'prospect_agreement' ? (
@@ -432,7 +434,7 @@ function NotificationsDrawer({ onClose, onChanged }: { onClose: () => void; onCh
                 <ProspectRow
                   key={`pr${n.id}`}
                   n={n}
-                  open={() => go(n.versionId && n.threadId ? `/proposal/${n.versionId}?comment=${n.threadId}` : `/quotes/${d.quoteId}`, { prospect: [n.id] })}
+                  open={() => go(n.page?.startsWith('sec:') && n.threadId ? `/quotes/${d.quoteId}?room=1&comment=${n.threadId}` : n.versionId && n.threadId ? `/proposal/${n.versionId}?comment=${n.threadId}` : `/quotes/${d.quoteId}`, { prospect: [n.id] })}
                   read={() => void read({ prospect: [n.id] })}
                 />
                 ),
@@ -524,6 +526,42 @@ function AgreementRow({ n, dealName, open, read }: { n: ProspectNotification; de
 }
 
 /** A prospect asked for a proposal from the deal room: products, communities, pricing, copies, notes. */
+/** A prospect bookmarked things in the deal room (theirs from one hour, in one row). */
+function BookmarkRow({ n, open, read }: { n: ProspectNotification; open: () => void; read: () => void }) {
+  const m = n.marks ?? [];
+  const tag = <span className="ml-1 rounded-full bg-[#E4EFFD] px-1.5 py-px text-[9.5px] font-bold uppercase tracking-[.4px] text-[#1F5FB5] align-middle">Prospect</span>;
+  return (
+    <li className="px-4 py-2.5 bg-[#F5F9FF]">
+      <div className="flex items-start gap-2">
+        <span className="mt-0.5 w-[22px] h-[22px] flex-shrink-0 rounded-full grid place-items-center bg-[#E4EFFD] text-[#1F5FB5]" aria-hidden="true">
+          <svg viewBox="0 0 24 24" className="w-3 h-3" fill="currentColor"><path d="M6 3h12v18l-6-4-6 4Z" /></svg>
+        </span>
+        <div className="min-w-0 flex-1 text-[12.5px] leading-snug">
+          <b>{n.who}</b>
+          {tag} bookmarked <b>{m[m.length - 1]?.title ?? 'something'}</b>
+          {m.length > 1 ? ` and ${m.length - 1} more` : ''}
+          <span className="block text-[11px] text-teton-ui-gray">Deal room · {ago(n.createdAt)}</span>
+          <ul className="mt-2 rounded-lg border border-teton-off-white border-l-[3px] border-l-[#3F8CEA] bg-white px-2.5 py-1">
+            {m.map((x, i) => (
+              <li key={i} className="py-1 text-[12px] text-teton-dark-gray truncate">
+                <b className="font-semibold text-teton-ink">{x.title}</b> · {x.kind === 's' ? 'section' : x.where ? `in ${x.where}` : 'item'}
+              </li>
+            ))}
+          </ul>
+          <div className="mt-2 flex flex-wrap gap-1.5">
+            <button type="button" className="rounded-md bg-teton-ink px-2 py-0.5 text-[11px] font-semibold text-white hover:opacity-90" onClick={open}>
+              See in Activity ↗
+            </button>
+            <button type="button" className="rounded-md border border-teton-pale-gray bg-white px-2 py-0.5 text-[11px] font-medium text-teton-dark-gray hover:bg-teton-almost-white" onClick={read}>
+              Mark as read
+            </button>
+          </div>
+        </div>
+      </div>
+    </li>
+  );
+}
+
 function ProposalRow({ n, dealName, open, read }: { n: ProspectNotification; dealName: string; open: () => void; read: () => void }) {
   const p = n.proposal;
   const lines: Array<[string, React.ReactNode]> = p
@@ -647,7 +685,7 @@ function ProspectRow({ n, open, read }: { n: ProspectNotification; open: () => v
             )}
             {n.kind === 'prospect_comment' && (
               <button type="button" className="rounded-md border border-teton-pale-gray bg-white px-2 py-0.5 text-[11px] font-medium text-teton-dark-gray hover:bg-teton-almost-white" onClick={open}>
-                Open in proposal ↗
+                {n.page?.startsWith('sec:') ? 'Open in the deal room ↗' : 'Open in proposal ↗'}
               </button>
             )}
             <button type="button" className="rounded-md border border-teton-pale-gray bg-white px-2 py-0.5 text-[11px] font-medium text-teton-dark-gray hover:bg-teton-almost-white" onClick={read}>

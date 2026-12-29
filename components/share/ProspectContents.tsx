@@ -10,6 +10,8 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useComments } from '@/components/proposal/Comments';
+import { noteOnPage, usePageNotes } from '@/components/proposal/PageNotes';
+import { clock } from '@/lib/resources/roomVideo';
 
 interface Entry {
   id: string;
@@ -118,6 +120,7 @@ export function ContentsButton({ c, className = '' }: { c: ReturnType<typeof use
 
 export function ContentsPanel({ c }: { c: ReturnType<typeof useContents> }) {
   const comments = useComments();
+  const pn = usePageNotes();
   const { pages, current, seen, mode, open, setOpen } = c;
   // Keep showing the panel while it slides away.
   const [shown, setShown] = useState(open);
@@ -180,6 +183,8 @@ export function ContentsPanel({ c }: { c: ReturnType<typeof useContents> }) {
           const on = p.id === current;
           const done = !on && seen.has(p.id);
           const here = counts(p.id);
+          const note = noteOnPage(pn, p.id);
+          const playing = !!note && pn?.playing?.id === note.id;
           return (
             <li key={p.id} className="relative">
               {on && <span className="absolute -left-3 top-2 bottom-2 w-[3px] rounded bg-[#D9553F] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" aria-hidden="true" />}
@@ -193,7 +198,23 @@ export function ContentsPanel({ c }: { c: ReturnType<typeof useContents> }) {
                 <span className={`w-[22px] h-[22px] flex-shrink-0 rounded-md grid place-items-center text-[11px] font-bold transition-colors duration-200 ${on ? 'bg-[#D9553F] text-white' : done ? 'bg-[#E6F2EA] text-[#256B41]' : 'bg-[#F1EEE8] text-teton-ui-gray'}`}>{done ? '✓' : i + 1}</span>
                 <span className="min-w-0 flex-1 truncate">{p.title}</span>
                 {here.length > 0 && <span className="w-6" aria-hidden="true" />}
+                {note && <span className="w-7" aria-hidden="true" />}
               </button>
+              {note && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!playing) go(p.id);
+                    pn!.play(note);
+                  }}
+                  aria-pressed={playing}
+                  aria-label={`${note.kind === 'audio' ? 'Listen to' : 'Watch'} the note on ${p.title} (${clock(note.seconds)})`}
+                  title={`${note.kind === 'audio' ? 'Listen' : 'Watch'} · ${clock(note.seconds)}`}
+                  className={`absolute top-1/2 -translate-y-1/2 ${here.length > 0 ? 'right-10' : 'right-1.5'} grid h-7 w-7 place-items-center rounded-full text-[9px] transition-colors duration-200 ${playing ? 'bg-[#3FA672] text-white' : 'bg-[#151517] text-white hover:bg-[#2E3440]'}`}
+                >
+                  {playing ? '❚❚' : '▶'}
+                </button>
+              )}
               {here.length > 0 && (
                 <button type="button" onClick={() => comments.open({ threadId: here[0].id })} className="absolute right-1.5 top-1/2 -translate-y-1/2 inline-flex items-center gap-0.5 h-6 px-1.5 rounded-md text-[11px] font-semibold text-[#1F5FB5] hover:bg-[#EEF5FE]" aria-label={`${here.length} comment${here.length === 1 ? '' : 's'} on ${p.title}`}>
                   <svg className="w-3.5 h-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={1.5} aria-hidden="true"><path d="M3 3.5h10v7H7l-3 2.5v-2.5H3z" strokeLinejoin="round" /></svg>

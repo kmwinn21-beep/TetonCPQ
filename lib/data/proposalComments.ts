@@ -51,6 +51,8 @@ export interface MentionItem {
   versionId: number | null;
   versionNo: number | null;
   label: string;
+  /** On a deal room section (opens in the deal room editor). */
+  room?: boolean;
   preview: string;
   author: Person;
   createdAt: string;
@@ -279,7 +281,7 @@ export async function deleteComment(db: Client, versionId: number | CommentScope
 export async function unreadMentions(db: Client, quoteId: number, v: Viewer): Promise<MentionItem[]> {
   const r = await db.execute({
     // A deleted version's comments open on the deal's active version.
-    sql: `SELECT c.*, u.name AS author_name, COALESCE(c.version_id, (SELECT active_version_id FROM quotes WHERE id = ?)) AS open_version FROM proposal_comments c JOIN users u ON u.id = c.author_id
+    sql: `SELECT c.*, COALESCE(c.page, (SELECT pc.page FROM proposal_comments pc WHERE pc.id = c.parent_id)) AS spot, u.name AS author_name, COALESCE(c.version_id, (SELECT active_version_id FROM quotes WHERE id = ?)) AS open_version FROM proposal_comments c JOIN users u ON u.id = c.author_id
           WHERE c.deal_id = (SELECT deal_id FROM quotes WHERE id = ?) AND c.author_id <> ?
             AND EXISTS (SELECT 1 FROM json_each(c.mentions) j WHERE j.value = ?)
             AND NOT EXISTS (SELECT 1 FROM comment_reads r WHERE r.user_id = ? AND r.comment_id = c.id)
@@ -293,6 +295,7 @@ export async function unreadMentions(db: Client, quoteId: number, v: Viewer): Pr
     versionId: x.open_version == null ? null : Number(x.open_version),
     versionNo: x.version_no == null ? null : Number(x.version_no),
     label: String(x.target_label ?? 'General'),
+    room: x.spot != null && String(x.spot).startsWith('sec:'),
     preview: String(x.body).replace(/\s+/g, ' ').slice(0, 140),
     author: person(x.author_id, x.author_name),
     createdAt: String(x.created_at),

@@ -1,6 +1,6 @@
 'use client';
 
-/** Insights: the page title and its tabs (Pricing, Pilots, Sales cycle, Team activity). */
+/** Insights: the page title and its tabs (Pricing, Pilots, Sales cycle, Team activity, Deal rooms). */
 import { createContext, useContext, useEffect, useState, useTransition } from 'react';
 import { usePathname, useRouter, useSearchParams } from 'next/navigation';
 import { SegGroup } from '@/components/form/SegGroup';

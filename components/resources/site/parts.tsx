@@ -1,7 +1,8 @@
 'use client';
 
 /** Small pieces the website room's sections share (SiteView, SiteMedia). */
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useComments, BubbleIcon } from '@/components/proposal/Comments';
 import type { Resource } from '@/lib/resources/model';
 import { cardLook } from '../CardIcon';
 import { fileKind, metaOf } from '../Viewers';
@@ -21,11 +22,11 @@ export function Grow({ value, onChange, label, className = '', placeholder }: { 
   return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
 }
 
-export function CardTile({ r, onOpen, wide = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean }) {
+export function CardTile({ r, onOpen, wide = false, foot = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean }) {
   const look = cardLook(r);
   const sub = [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
   return (
-    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''}`}>
+    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''}`}>
       <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
         {look.node}
       </span>
@@ -112,4 +113,84 @@ export function moveTo<T>(list: T[], from: number, to: number): T[] {
   const [x] = next.splice(from, 1);
   next.splice(to, 0, x);
   return next;
+}
+
+/** ☆ / ★: recommend a section or card (it joins the room's Recommendations), or take the star off. */
+export function StarBtn({ on, onClick, what, className, n }: { on: boolean; onClick: () => void; what: string; className: string; n?: number | null }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} aria-label={on ? `Stop recommending ${what}` : `Recommend ${what}`} title={on ? 'Recommended: click to take it out of your picks' : 'Recommend: adds it to your picks'} className={`${className} transition-colors duration-200 motion-reduce:transition-none ${on ? '!text-[#8B5CF6] bg-[#F1EFFF]' : ''}`}>
+      <span aria-hidden="true" className="text-[15px] leading-none">{on ? '★' : '☆'}</span>
+      {on && n ? <span className="ml-0.5 text-[11px] font-bold">#{n}</span> : null}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- the prospect's bookmarks
+
+export type MarkKind = 's' | 'c';
+/** The prospect's bookmarks (sections, and single cards in a section); none while editing. */
+export interface SiteMarks {
+  has: (kind: MarkKind, id: number) => boolean;
+  toggle: (kind: MarkKind, id: number, sectionId: number) => void;
+}
+export const MarksContext = createContext<SiteMarks | null>(null);
+export const useMarks = () => useContext(MarksContext);
+
+export const BookmarkIcon = ({ on, className = 'w-4 h-4' }: { on: boolean; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 3h12v18l-6-4-6 4Z" />
+  </svg>
+);
+
+/** A section's Save / Saved (the prospect). */
+export function SaveSection({ id, title }: { id: number; title: string }) {
+  const m = useMarks();
+  if (!m) return null;
+  const on = m.has('s', id);
+  return (
+    <button type="button" aria-pressed={on} onClick={() => m.toggle('s', id, id)} aria-label={on ? `Remove ${title} from your bookmarks` : `Bookmark ${title}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this section: it shows on your Bookmarks tab'} className={`flex-none h-9 min-w-9 px-2.5 sm:px-3 inline-flex items-center justify-center gap-1.5 rounded-[10px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#EEF4FD] text-[#1F5FB5]' : 'border border-[#E1DDD5] text-[#5A6270] hover:text-teton-ink hover:border-[#C9CDD3]'}`}>
+      <BookmarkIcon on={on} className="w-[15px] h-[15px]" />
+      {/* Phones: the icon only, so the title keeps the room. */}
+      <span className="max-sm:sr-only">{on ? 'Saved' : 'Save'}</span>
+    </button>
+  );
+}
+
+/** One card's bookmark inside a section (the prospect). */
+export function MarkBtn({ id, sectionId, what, className, dark = false }: { id: number; sectionId: number; what: string; className: string; dark?: boolean }) {
+  const m = useMarks();
+  if (!m) return null;
+  const on = m.has('c', id);
+  return (
+    <button type="button" aria-pressed={on} onClick={(e) => (e.stopPropagation(), m.toggle('c', id, sectionId))} aria-label={on ? `Remove ${what} from your bookmarks` : `Bookmark ${what}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this'} className={`${className} transition-colors duration-200 motion-reduce:transition-none ${on ? (dark ? '!text-[#9CC3F5]' : '!text-[#1F5FB5]') : ''}`}>
+      <BookmarkIcon on={on} className="w-[15px] h-[15px]" />
+    </button>
+  );
+}
+
+/** 💬 at the right of a section's title row: that section's thread (the deal's comments). */
+export function SectionComments({ id, title }: { id: number; title: string }) {
+  const { enabled, threads, open } = useComments();
+  if (!enabled) return null;
+  const page = `sec:${id}`;
+  const n = threads.filter((t) => t.page === page && !t.resolvedAt).length;
+  return (
+    <button type="button" onClick={() => open({ target: { page, block: null, label: title }, scope: true })} aria-haspopup="dialog" aria-label={`Comments on ${title}${n ? ` (${n} open)` : ''}`} title="Comment on this section" className="relative w-9 h-9 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink transition-colors">
+      <BubbleIcon className="w-[17px] h-[17px]" />
+      {n > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E5533D] text-white text-[10px] font-bold grid place-items-center">{n}</span>}
+    </button>
+  );
+}
+
+/** The calculator's tile on the room page (editing) while it has no walkthrough: straight to recording one. */
+export function CalcTileVideo({ onGo }: { onGo: () => void }) {
+  return (
+    <button type="button" onClick={onGo} className="absolute bottom-3 left-[74px] inline-flex min-h-[32px] items-center gap-1.5 rounded-full border border-dashed border-[#2F7BEA] bg-[#EEF5FE] px-3 text-[12.5px] font-bold text-[#1F5FB5] transition-colors hover:bg-[#E2EEFD]">
+      <svg viewBox="0 0 20 20" className="h-4 w-4 flex-none" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" aria-hidden="true">
+        <rect x="2.5" y="5" width="10.5" height="10" rx="2" />
+        <path d="M13 8.5l4.5-2.5v8L13 11.5z" />
+      </svg>
+      Add a walkthrough
+    </button>
+  );
 }

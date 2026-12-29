@@ -5,6 +5,7 @@
  * the agreement's status, the people on the deal, questions, and the booking page. The deal's figures and people come
  * in `facts`; the rep's editor shows the same sections with what's editable (the plan's steps, the intro lines).
  */
+import { ImplementationBody } from './ImplSection';
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { bookingEmbed, planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
@@ -30,6 +31,8 @@ export interface SiteLive {
   qa?: { threads: QaThread[]; ask: (s: RoomSection, body: string) => Promise<string | null>; canAsk: boolean } | null;
   /** Opens the proposal tab. */
   onProposal?: () => void;
+  /** Opens the Agreement tab (only once an agreement has been shared with this person). */
+  onAgreement?: () => void;
   booking: string | null;
   /** The booking page's owner (the room's main contact). */
   contactName?: string | null;
@@ -39,6 +42,8 @@ export interface SiteLive {
   notes?: Partial<Record<'proposal' | 'agreement' | 'people', string>>;
   /** The editor: the version the share link shows the prospect (null: no link yet). */
   sharedVersionNo?: number | null;
+  /** The editor: the deal's Implementation inputs (for the Implementation plan section). */
+  inputsHref?: string | null;
 }
 
 const btnPri = 'min-h-[42px] px-4 rounded-[11px] bg-[#151517] text-white text-[14px] font-semibold inline-flex items-center justify-center gap-2 hover:bg-black transition-colors disabled:opacity-50';
@@ -81,6 +86,8 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
       return <Plan s={s} body={s.body} live={live} edit={edit} />;
     case 'proposal':
       return <Proposal s={s} body={s.body} live={live} edit={edit} />;
+    case 'implementation':
+      return <ImplementationBody s={s} body={s.body} live={live} edit={edit} />;
     case 'agreement': {
       const a = live.facts.agreement;
       return (
@@ -370,7 +377,12 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {!edit && live.onProposal && (
           <button type="button" onClick={live.onProposal} className={btnPri}>
-            View the full proposal →
+            View Full Proposal →
+          </button>
+        )}
+        {!edit && live.onAgreement && (
+          <button type="button" onClick={live.onAgreement} className={btnSec}>
+            Review Agreements →
           </button>
         )}
         {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo ? (

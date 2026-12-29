@@ -9,6 +9,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Activity, ActivityCell } from '@/lib/data/dealRooms';
 import { PersonPhoto } from './Person';
+import type { VideoActivity } from '@/lib/data/roomVideos';
+import { VideoGrid, videoTiles, videoTimeline } from './VideoActivity';
 
 export const fmtDur = (sec: number) => {
   const s = Math.round(sec);
@@ -48,11 +50,15 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
   const [days, setDays] = useState(30);
   const [who, setWho] = useState<string>('all');
   const [a, setA] = useState<Activity | null>(null);
+  const [va, setVa] = useState<VideoActivity | null>(null);
   const [leaving, setLeaving] = useState(false);
   useEffect(() => {
     void fetch(`/api/quotes/${quoteId}/resources/activity?days=${days}`, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { activity?: Activity }) => j.activity && setA(j.activity));
+      .then((j: { activity?: Activity; videos?: VideoActivity }) => {
+        if (j.activity) setA(j.activity);
+        setVa(j.videos ?? null);
+      });
   }, [quoteId, days]);
   const close = () => (setLeaving(true), setTimeout(onClose, 180));
   useEffect(() => {
@@ -71,6 +77,10 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
   const people = a ? a.people.filter((p) => who === 'all' || p.email === who) : [];
   const visited = a ? a.people.filter((p) => p.firstOpenedAt || Object.keys(a.cells).some((k) => k.endsWith(`|${p.email}`))) : [];
   const rows = a ? a.rows.filter((r) => !r.hidden) : [];
+  // Bookmarks (for the period and person picked), and who bookmarked what (`${key}|${email}`).
+  const marks = a?.site?.bookmarks.filter((m) => who === 'all' || m.email === who) ?? [];
+  const marked = new Set(marks.map((m) => `${m.key}|${m.email}`));
+  const vTiles = videoTiles(va, who);
   const opened = a ? rows.filter((r) => r.key.startsWith('r') && a.people.some((p) => a.cells[`${r.key}|${p.email}`])).length : 0;
   const resourceCount = rows.filter((r) => r.key.startsWith('r')).length;
   const newest = a ? [...a.people].filter((p) => p.firstOpenedAt).sort((x, y) => (y.firstOpenedAt! > x.firstOpenedAt! ? 1 : -1))[0] : null;
@@ -143,20 +153,69 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
             <p className="py-16 text-center text-sm text-teton-ui-gray">Loading…</p>
           ) : (
             <>
-              <div className="mt-4 grid gap-3 grid-cols-2 lg:grid-cols-4">
+              <div className={`mt-4 grid gap-3 grid-cols-2 ${marks.length ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`}>
                 {[
                   [`${visited.length} of ${a.people.length}`, 'people on the link have visited', newest?.firstOpenedAt ? `${newest.name || newest.email} first visited ${when(newest.firstOpenedAt)}` : null],
                   [fmtDur(a.totalTime), 'total time spent', a.weekTime ? `${fmtDur(a.weekTime)} in the last 7 days` : null],
                   [`${opened} of ${resourceCount}`, 'resources opened', resourceCount - opened ? `${resourceCount - opened} not opened yet` : resourceCount ? 'All opened' : null],
                   [a.lastVisit ? when(a.lastVisit.at) : '—', a.lastVisit ? `last visit · ${nameOf(a, a.lastVisit.email)}` : 'no visits yet', null],
+                  ...(marks.length ? [[`${marks.length}`, `bookmark${marks.length === 1 ? '' : 's'} · ${new Set(marks.map((m) => m.email)).size} ${new Set(marks.map((m) => m.email)).size === 1 ? 'person' : 'people'}`, `Latest: ${marks[0].title}`] as [string, string, string]] : []),
                 ].map(([big, label, note], i) => (
-                  <div key={i} className="rounded-[14px] border border-[#E8E4DC] bg-white px-4 py-3.5">
-                    <b className="block text-[22px] sm:text-[24px] font-bold tracking-[-.5px]">{big}</b>
+                  <div key={i} className={`rounded-[14px] border px-4 py-3.5 ${i === 4 ? 'border-[#C9DDF7] bg-[#F4F8FE]' : 'border-[#E8E4DC] bg-white'}`}>
+                    <b className="flex items-center gap-1.5 text-[22px] sm:text-[24px] font-bold tracking-[-.5px]">{i === 4 && <Mark className="w-[18px] h-[18px] text-[#1F5FB5]" />}{big}</b>
                     <span className="text-[12px] text-[#6B7380]">{label}</span>
                     {note && <small className="block mt-1 text-[11.5px] font-semibold text-[#256B41]">{note}</small>}
                   </div>
                 ))}
               </div>
+              {vTiles.length > 0 && (
+                <div className="mt-3 grid gap-3 grid-cols-1 sm:grid-cols-3">
+                  {vTiles.map(([big, label, note], i) => (
+                    <div key={i} className="rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-4 py-3.5">
+                      <b className="block text-[22px] sm:text-[24px] font-bold tracking-[-.5px]">{big}</b>
+                      <span className="text-[12px] text-[#6B7380]">{label}</span>
+                      {note && <small className="block mt-1 text-[11.5px] font-semibold text-[#1F5FB5]">{note}</small>}
+                    </div>
+                  ))}
+                </div>
+              )}
+              {va && va.items.length > 0 && people.length > 0 && (
+                <div className="mt-4 rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5 overflow-x-auto">
+                  <VideoGrid va={{ ...va, events: va.events.filter((e) => who === 'all' || e.email === who) }} people={people} pages={pages} />
+                </div>
+              )}
+              {marks.length > 0 && (
+                <div className="mt-4 rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5 overflow-x-auto">
+                  <p className="mb-2 flex text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">
+                    Bookmarked<span className="ml-auto normal-case tracking-normal font-medium text-[11.5px] text-[#6B7380]">saved by the prospect to come back to</span>
+                  </p>
+                  <table className="w-full min-w-[560px] border-collapse text-[12.5px]">
+                    <thead>
+                      <tr className="text-left text-[11px] font-semibold text-[#6B7380]">
+                        <th className="py-1.5 pr-2 font-semibold">Section or item</th>
+                        <th className="py-1.5 px-2 font-semibold">Who</th>
+                        <th className="py-1.5 px-2 font-semibold">Saved</th>
+                        <th className="py-1.5 pl-2 text-right font-semibold">Time on it</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {marks.map((m) => (
+                        <tr key={`${m.key}|${m.email}`} className="border-t border-[#F1EEE7]">
+                          <td className="py-2 pr-2">
+                            <button type="button" className="text-left hover:underline disabled:no-underline" disabled={!onPick || m.kind === 's'} onClick={() => onPick?.(m.key)}>
+                              <b className="flex items-center gap-1.5 text-[12.5px]"><Mark className="w-3 h-3 flex-none text-[#1F5FB5]" />{m.title}</b>
+                            </button>
+                            <small className="block pl-[18px] text-[11px] text-[#8A919C]">{m.kind === 's' ? 'Section' : m.where ? `In ${m.where}` : 'Item'}</small>
+                          </td>
+                          <td className="py-2 px-2">{m.name || nameOf(a, m.email)}</td>
+                          <td className="py-2 px-2 text-[#6B7380]">{when(m.at)}</td>
+                          <td className="py-2 pl-2 text-right tabular-nums">{m.time ? fmtDur(m.time) : '—'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
               <div className="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1fr)_360px] items-start">
                 <div className="rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5 overflow-x-auto">
                   <p className="mb-2.5 flex text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">
@@ -189,7 +248,10 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                               const c = a.cells[`${r.key}|${p.email}`];
                               return (
                                 <td key={p.email} className="px-1 py-1.5 text-center">
-                                  <span className={`inline-grid place-items-center min-w-[64px] h-[30px] px-2.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap ${LEVEL[level(c)]}`}>{cellText(r.key, c, r.duration)}</span>
+                                  <span className={`relative inline-grid place-items-center min-w-[64px] h-[30px] px-2.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap ${LEVEL[level(c)]}`}>
+                                    {cellText(r.key, c, r.duration)}
+                                    {marked.has(`${r.key}|${p.email}`) && <Mark className="absolute -top-1.5 -right-1 w-3.5 h-3.5 text-[#1F5FB5]" label={`${p.name || p.email} bookmarked it`} />}
+                                  </span>
                                 </td>
                               );
                             })}
@@ -218,7 +280,10 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                                 const at = a.site!.seen[`${sec.key}|${p.email}`];
                                 return (
                                   <td key={p.email} className="px-1 py-1.5 text-center">
-                                    <span className={`inline-grid place-items-center min-w-[64px] h-[30px] px-2.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap ${at ? LEVEL[1] : LEVEL[0]}`} title={at ? `Last seen ${when(at)}` : undefined}>{at ? 'Seen' : '—'}</span>
+                                    <span className={`relative inline-grid place-items-center min-w-[64px] h-[30px] px-2.5 rounded-lg text-[11.5px] font-semibold whitespace-nowrap ${at ? LEVEL[1] : LEVEL[0]}`} title={at ? `Last seen ${when(at)}` : undefined}>
+                                      {at ? 'Seen' : '—'}
+                                      {marked.has(`${sec.key}|${p.email}`) && <Mark className="absolute -top-1.5 -right-1 w-3.5 h-3.5 text-[#1F5FB5]" label={`${p.name || p.email} bookmarked it`} />}
+                                    </span>
                                   </td>
                                 );
                               })}
@@ -232,10 +297,12 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
                 <div className="space-y-4">
                   <div className="rounded-[15px] border border-[#E8E4DC] bg-white px-4 py-3.5">
                     <p className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[1.6px] text-[#8A919C]">Recent</p>
-                    {!a.recent.length && !a.site?.checks.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
+                    {!a.recent.length && !a.site?.checks.length && !va?.events.length && <p className="py-3 text-[12.5px] text-teton-ui-gray">Nothing yet.</p>}
                     {[
                       ...a.recent.map((e) => ({ at: e.at, email: e.email, name: nameOf(a, e.email), text: <>{e.kind === 'download' ? 'downloaded' : e.kind === 'click' ? 'clicked' : 'opened'} <b>{e.title}</b></> })),
                       ...(a.site?.checks ?? []).map((c) => ({ at: c.at, email: c.email ?? '', name: c.by, text: <>checked off <b>{c.step}</b> in {c.plan}</> })),
+                      ...marks.map((m) => ({ at: m.at, email: m.email, name: m.name || nameOf(a, m.email), text: <>bookmarked <b>{m.title}</b>{m.where ? <> in {m.where}</> : null}</> })),
+                      ...videoTimeline(va, who, pages).map((e) => ({ ...e, name: nameOf(a, e.email) })),
                     ]
                       .filter((e) => who === 'all' || e.email === who)
                       .sort((x, y) => (x.at < y.at ? 1 : x.at > y.at ? -1 : 0))
@@ -271,5 +338,15 @@ export function ActivityView({ quoteId, customer, onClose, onPick }: { quoteId: 
       </div>
     </div>,
     document.body,
+  );
+}
+
+/** The bookmark mark (filled). */
+function Mark({ className, label }: { className: string; label?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="currentColor" role={label ? 'img' : undefined} aria-label={label} aria-hidden={label ? undefined : true}>
+      {label && <title>{label}</title>}
+      <path d="M6 3h12v18l-6-4-6 4Z" />
+    </svg>
   );
 }

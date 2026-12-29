@@ -1,4 +1,5 @@
 'use client';
+import { PageNoteInline, PageNoteSlot, PageNoteTool } from './PageNotes';
 import { useTypes } from '@/lib/types/client';
 
 /**
@@ -1052,6 +1053,7 @@ function PageSlot({ id, index, order, last, children }: { id: string; index: num
               Page {index + 1} · {title}
             </span>
             <CommentHere className={btn} target={{ page: id, block: null, label: title }} />
+            <PageNoteTool id={id} title={title} />
             <button type="button" className={btn} disabled={index === 0} onClick={() => move(-1)} aria-label={`Move ${title} earlier`} title="Move earlier">
               ↑
             </button>
@@ -1068,6 +1070,7 @@ function PageSlot({ id, index, order, last, children }: { id: string; index: num
             </button>
           </div>
         )}
+        <PageNoteSlot id={id} title={title} editable={editable} />
         {children}
       </div>
       {pageSel && insp.main &&
@@ -1077,6 +1080,9 @@ function PageSlot({ id, index, order, last, children }: { id: string; index: num
               <button type="button" className={inspBtn} disabled={index === 0} onClick={() => move(-1)} aria-label={`Move ${title} earlier`}>↑ Earlier</button>
               <button type="button" className={inspBtn} disabled={index === order.length - 1} onClick={() => move(1)} aria-label={`Move ${title} later`}>↓ Later</button>
             </InspRow>
+            {editable && (
+              <PageNoteInline id={id} />
+            )}
             <InspRow label="Add a page after this one">
               <button type="button" className={inspBtn} onClick={addAfter}>+ Add page</button>
             </InspRow>

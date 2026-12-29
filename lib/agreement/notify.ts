@@ -9,6 +9,7 @@ import { mailer } from '@/lib/email/send';
 import { emailConfig } from '@/lib/email/registry';
 import { noticeEmail, type NoticeDoc, type NoticeKind } from '@/lib/email/agreementNotices';
 import { renderAgreementEmail } from './emails';
+import { clock } from '@/lib/resources/roomVideo';
 import { agreementPeople, type Actor, type Level, type PersonView } from '@/lib/data/agreementDocs';
 
 const SYSTEM = 'Teton Agreements';
@@ -76,8 +77,12 @@ export async function notifyTetonSend(db: Client, dealId: number, baseUrl: strin
   const to = c.people.filter((p) => emails.includes(p.email));
   const note = (await db.execute({ sql: "SELECT body FROM agreement_notes WHERE round_id = ? AND visibility = 'shared' AND author_id IS NOT NULL ORDER BY id DESC LIMIT 1", args: [Number(r.id)] })).rows[0];
   const me = await userEmail(db, actor.id);
+  // A walkthrough on the round (shared with them): the email says so.
+  const walk = (await db.execute({ sql: "SELECT v.kind, v.seconds, u.name FROM room_videos v LEFT JOIN users u ON u.id = v.created_by WHERE v.target = ? AND v.internal = 0", args: [`round:${Number(r.id)}`] })).rows[0];
+  const walkLine = walk ? `${String(walk.name ?? actor.name ?? 'Teton').split(/\s+/)[0]} left a ${clock(Number(walk.seconds))} ${walk.kind === 'audio' ? 'audio' : 'video'} walkthrough of this round. Open the agreement to ${walk.kind === 'audio' ? 'listen' : 'watch'}.` : null;
+  const noteText = [note ? String(note.body) : null, walkLine].filter(Boolean).join('\n\n') || null;
   for (const p of to) {
-    const m = await renderAgreementEmail(db, dealId, actor, baseUrl, { kind, docIds: [docId], note: note ? String(note.body) : null }, { name: p.name, email: p.email });
+    const m = await renderAgreementEmail(db, dealId, actor, baseUrl, { kind, docIds: [docId], note: noteText }, { name: p.name, email: p.email });
     await mailer().send({ fromName: `${actor.name || 'Teton'} (Teton)`, to: p.email, replyTo: me?.email ?? null, subject: m.subject, html: m.html, text: m.text });
   }
   return to.length;

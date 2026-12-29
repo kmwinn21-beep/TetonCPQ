@@ -11,7 +11,7 @@ import type { Resource } from '@/lib/resources/model';
 import { emptyBlock, type LayoutBlock, type LayoutRow, type RoomPage, type RoomSection, type SectionBodies } from '@/lib/resources/site';
 import { ResourceView, metaOf, type ViewCtx } from '../Viewers';
 import type { SiteData, SiteEdit } from './SiteView';
-import { CardTile, Grow, Pop, btnPri, btnSec, moveTo, paras, showsInline, useSort } from './parts';
+import { CardTile, Grow, MarkBtn, Pop, btnPri, btnSec, moveTo, paras, StarBtn, showsInline, useSort } from './parts';
 
 const tool = 'w-8 h-8 grid place-items-center rounded-lg text-[13px] text-[#5A6270] hover:bg-[#F1EEE8] hover:text-teton-ink disabled:opacity-35 disabled:hover:bg-transparent transition-colors';
 const note = 'text-[12px] leading-snug text-[#8A919C]';
@@ -100,8 +100,10 @@ export function Carousel({ s, body, data, ctx, onOpen, edit }: { s: RoomSection;
                         </span>
                       </button>
                     )}
+                    {!edit && <MarkBtn id={x.id} sectionId={s.id} what={name(x)} dark={on} className={`w-9 h-10 flex-none grid place-items-center rounded-md ${on ? 'text-white/50 hover:text-white' : 'text-[#B4B8BD] hover:text-[#1F5FB5]'}`} />}
                     {edit && renaming !== x.id && (
                       <>
+                        <StarBtn on={edit.starOf('c', x.id) != null} onClick={() => edit.star('c', x.id)} what={name(x)} className={`w-8 h-9 flex-none grid place-items-center rounded-md ${on ? 'text-white/60 hover:text-white' : 'text-[#A9ADB4] hover:text-[#8B5CF6]'}`} />
                         <button type="button" onClick={() => setRenaming(x.id)} aria-label={`Rename ${name(x)} here`} title="Rename (in this carousel)" className={`w-8 h-9 flex-none grid place-items-center rounded-md text-[12px] ${on ? 'text-white/60 hover:text-white' : 'text-[#8A919C] hover:text-teton-ink'}`}>
                           ✎
                         </button>

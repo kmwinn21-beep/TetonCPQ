@@ -44,8 +44,9 @@ const calcDraft = (card: Resource, draft: QuoteDraft): QuoteDraft => withCalcCho
 export async function calcForLink(db: Client, l: PublicLink, who: { email: string; team?: boolean | null }) {
   const card = await calcCard(db, l.dealId);
   if (!card || card.hidden) return null;
-  if (l.content === 'room' && !l.calcShared) return null;
-  if (!who.team && !l.calcShared && !(await prospectAccess(db, l.dealId, who.email)).showProposal) return null;
+  // Ticked in Share: on the link exactly while it's ticked. An older link keeps its rules.
+  if (l.partsSet ? !l.parts.calc : l.content === 'room' && !l.calcShared) return null;
+  if (!l.partsSet && !who.team && !l.calcShared && !(await prospectAccess(db, l.dealId, who.email)).showProposal) return null;
   const v = await getVersion(db, await calcVersionId(db, l.dealId, l.content, l.versionId));
   if (!v || !v.outputs || calcUnavailable(v.inputs, !!v.outputs)) return null;
   return { card, draft: calcDraft(card, v.inputs), outputs: v.outputs as StoredOutputs, lockPerf: card.calc?.lockPerf === true, canEdit: l.calcEdit };

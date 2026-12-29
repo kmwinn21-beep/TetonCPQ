@@ -4,11 +4,12 @@
  * The rep's editor for a website-style deal room: the room as the prospect will see it, changed in place (see
  * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
  */
-import { useEffect, useRef, useState } from 'react';
+import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource, RoomSettings } from '@/lib/resources/model';
-import { LIVE_TYPES, SECTION_TYPES, sectionCards, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
+import { LIVE_TYPES, SECTION_TYPES, newBody, sectionCards, withPicks, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { cardLook } from '../CardIcon';
 import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
@@ -29,31 +30,37 @@ export const personOf = (p: Profile, line: string | null = null): RoomPerson => 
 /** A drawer from the right that slides in and back out (showing what it had while it leaves). */
 export function SideDrawer({ open, onClose, label, children, wide = false }: { open: boolean; onClose: () => void; label: string; children: React.ReactNode; wide?: boolean }) {
   const [shown, setShown] = useState(open);
+  const [tucked, setTucked] = useState(false);
   const last = useRef<React.ReactNode>(children);
   if (open) last.current = children;
   useEffect(() => {
     if (open) return setShown(true);
+    setTucked(false);
     const t = setTimeout(() => setShown(false), 200);
     return () => clearTimeout(t);
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), onClose());
+    // Tucked away, Esc brings it back rather than closing it.
+    const k = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopImmediatePropagation(), tucked ? setTucked(false) : onClose());
     window.addEventListener('keydown', k, true);
     return () => window.removeEventListener('keydown', k, true);
-  }, [open, onClose]);
+  }, [open, onClose, tucked]);
+  const tuck = useMemo(() => ({ tucked, tuck: setTucked }), [tucked]);
   if (!shown) return null;
   return (
-    <div data-res-modal className="fixed inset-0 z-[110]" role="dialog" aria-modal="true" aria-label={label}>
-      <div className={`absolute inset-0 bg-black/30 ${open ? '[animation:fadeIn_.2s_ease-out]' : 'opacity-0 transition-opacity duration-200'} motion-reduce:[animation:none]`} onClick={onClose} />
-      <div className={`absolute right-0 top-0 bottom-0 w-full ${wide ? 'sm:w-[560px]' : 'sm:w-[460px]'} bg-[#FBF8F3] shadow-[-16px_0_40px_rgba(0,0,0,.18)] flex flex-col ${open ? 'drawer-in' : 'drawer-out'}`}>
+    <div data-res-modal className={`fixed inset-0 z-[110] ${tucked ? 'pointer-events-none' : ''}`} role="dialog" aria-modal={!tucked} aria-label={label}>
+      <div className={`absolute inset-0 bg-black/30 ${tucked ? 'opacity-0 transition-opacity duration-200' : open ? '[animation:fadeIn_.2s_ease-out]' : 'opacity-0 transition-opacity duration-200'} motion-reduce:[animation:none]`} onClick={onClose} />
+      <div aria-hidden={tucked || undefined} className={`absolute right-0 top-0 bottom-0 w-full ${wide ? 'sm:w-[560px]' : 'sm:w-[460px]'} bg-[#FBF8F3] shadow-[-16px_0_40px_rgba(0,0,0,.18)] flex flex-col ${tucked ? 'drawer-tucked' : open ? 'drawer-in' : 'drawer-out'}`}>
         <div className="flex items-center gap-3 border-b border-[#E8E4DC] px-5 py-3.5">
           <h2 className="flex-1 text-[16px] font-bold">{label}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="w-10 h-10 rounded-[10px] grid place-items-center text-[16px] hover:bg-white">
             ✕
           </button>
         </div>
-        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">{open ? children : last.current}</div>
+        <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-5 py-4 pb-[max(16px,env(safe-area-inset-bottom))]">
+          <DrawerTuck.Provider value={tuck}>{open ? children : last.current}</DrawerTuck.Provider>
+        </div>
       </div>
     </div>
   );
@@ -73,6 +80,7 @@ export function SiteEditor({
   upload,
   openLibrary,
   openCard,
+  calcVideo = null,
   ctx,
   setError,
   reload,
@@ -85,6 +93,9 @@ export function SiteEditor({
   setLogoAt,
   setProfiles,
   sharedVersionNo,
+  setRecommended,
+  videoOpen = false,
+  setVideoOpen = () => {},
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -101,11 +112,13 @@ export function SiteEditor({
   openLibrary: (done: (ids: number[]) => void) => void;
   /** A card's own settings and page (the Cards view). */
   openCard: (id: number) => void;
+  /** The calculator has no walkthrough yet: its tile offers one (to its Page tab). */
+  calcVideo?: (() => void) | null;
   ctx: ViewCtx;
   setError: (m: string | null) => void;
   /** Reloads the room (after sections that brought cards with them). */
   reload: () => Promise<void>;
-  notify: (m: string) => void;
+  notify: (m: string | { text: string; actions: Array<{ label: string; run: () => void }> }) => void;
   /** What the deal-aware sections show. */
   facts: RoomFacts;
   setFacts: (f: RoomFacts) => void;
@@ -118,6 +131,11 @@ export function SiteEditor({
   setProfiles: (p: Profile[]) => void;
   /** The version the share link shows the prospect (null: no link yet). */
   sharedVersionNo: number | null;
+  /** Stars a card (recommended) or takes its star off, as the card's own "Recommend this" switch does. */
+  setRecommended: (id: number, on: boolean) => void;
+  /** The room video's drawer (opened from Room options too). */
+  videoOpen?: boolean;
+  setVideoOpen?: (o: boolean) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -128,12 +146,25 @@ export function SiteEditor({
   const [saving, setSaving] = useState<RoomSection | null>(null);
   const secsRef = useRef(sections);
   secsRef.current = sections;
+  // The cards as they are now (an Undo runs later, from an older render).
+  const resRef = useRef(resources);
+  resRef.current = resources;
   const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
   const fail = (e: Error) => setError(e.message);
+  const vapi = useVideoApi(quoteId, fail);
+  // A section's note being recorded or uploaded.
+  const [recording, setRecording] = useState<{ sectionId: number; mode: 'video' | 'audio' | 'upload' } | null>(null);
+  const noteOf = (id: number) => vapi.videos.find((v) => v.sectionId === id) ?? null;
   const [loadingFacts, setLoadingFacts] = useState<number | null>(null);
   const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
 
   const edit: SiteEdit = {
+    calcVideo,
+    noteTool: (sec) => <NoteTool s={sec} has={!!noteOf(sec.id)} onPick={(mode) => setRecording({ sectionId: sec.id, mode })} />,
+    noteBar: (sec, play) => {
+      const v = noteOf(sec.id);
+      return v ? <NoteBar v={v} play={play} onTitle={(title) => vapi.patch(sec.id, { title })} onRedo={() => setRecording({ sectionId: sec.id, mode: v.kind })} onRemove={() => void vapi.remove(sec.id)} /> : null;
+    },
     setSite: (p: Partial<SiteHeader>) => setSettings({ site: { ...settings.site, ...p } }),
     setPages: (pages: RoomPage[]) => {
       setSettings({ pages });
@@ -141,6 +172,14 @@ export function SiteEditor({
     },
     addAt: (pageId, after) => setAdding({ pageId, after }),
     patch: (id, p) => {
+      // Recommendations: a card that joins one is starred; one that leaves every one loses its star.
+      const was = secsRef.current.find((x) => x.id === id);
+      if (was?.type === 'picks' && p.body && typeof p.body === 'object' && Array.isArray((p.body as { resourceIds?: unknown }).resourceIds)) {
+        const now = new Set((p.body as { resourceIds: number[] }).resourceIds);
+        const elsewhere = new Set(secsRef.current.flatMap((x) => (x.type === 'picks' && x.id !== id ? x.body.resourceIds : [])));
+        for (const r of now) if (!was.body.resourceIds.includes(r) && !resources.find((x) => x.id === r)?.recommended) setRecommended(r, true);
+        for (const r of was.body.resourceIds) if (!now.has(r) && !elsewhere.has(r)) setRecommended(r, false);
+      }
       replace(id, (s) => ({ ...s, ...(p.title !== undefined ? { title: p.title } : {}), ...(p.hidden !== undefined ? { hidden: p.hidden } : {}), ...(p.body !== undefined ? { body: p.body } : {}) }) as RoomSection);
       const key = `sec${id}:${Object.keys(p).sort().join(',')}`;
       later(key, () => api(`${base}/${id}`, 'PATCH', p));
@@ -193,7 +232,53 @@ export function SiteEditor({
         fail(e as Error);
       }
     },
+    starOf: (kind, id) => {
+      const key = `${kind}${id}`;
+      for (const x of secsRef.current) if (x.type === 'picks' && x.body.order.includes(key)) return x.body.order.indexOf(key) + 1;
+      return kind === 'c' && resources.find((r) => r.id === id)?.recommended ? 0 : null;
+    },
+    star: (kind, id) => void star(kind, id),
+    goTo: (id) => {
+      const t = secsRef.current.find((x) => x.id === id);
+      if (!t) return;
+      setPage(t.pageId);
+      reveal(id);
+    },
   };
+  // Stars: a card or section goes into the room's (first) Recommendations, made at the top of the first page if there
+  // are none; starring it again takes it out of every one (and a card's own star off).
+  const star = async (kind: 'c' | 's', id: number) => {
+    const resources = resRef.current;
+    const key = `${kind}${id}`;
+    const name = kind === 'c' ? resources.find((r) => r.id === id)?.title ?? 'The card' : secsRef.current.find((x) => x.id === id)?.title ?? 'The section';
+    const holding = secsRef.current.filter((x): x is Extract<RoomSection, { type: 'picks' }> => x.type === 'picks' && x.body.order.includes(key));
+    const undo = { label: 'Undo', run: () => void star(kind, id) };
+    if (holding.length || (kind === 'c' && resources.find((r) => r.id === id)?.recommended)) {
+      for (const x of holding) edit.patch(x.id, { body: withPicks(x.body, x.body.order.filter((k) => k !== key)) });
+      if (kind === 'c' && holding.length !== 1) setRecommended(id, false);
+      notify({ text: `“${name}” is no longer recommended`, actions: [undo] });
+      return;
+    }
+    let to = secsRef.current.find((x): x is Extract<RoomSection, { type: 'picks' }> => x.type === 'picks') ?? null;
+    if (to) edit.patch(to.id, { body: withPicks(to.body, [...to.body.order, key]) });
+    else {
+      const first = contact?.name.trim().split(/\s+/)[0];
+      const pageId = settings.pages[0]?.id ?? page;
+      try {
+        const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId, after: 0, type: 'picks', ...(first ? { title: `${first}’s picks for you` } : {}), body: withPicks(newBody('picks'), [key]) });
+        setSections(j.roomSections);
+        to = (j.roomSections.find((x) => x.id === j.ids[0]) as Extract<RoomSection, { type: 'picks' }> | undefined) ?? null;
+        if (kind === 'c') setRecommended(id, true);
+      } catch (e) {
+        fail(e as Error);
+        return;
+      }
+    }
+    const at = to ? withPicks(to.body, [...to.body.order, key]).order.length : 0;
+    const go = to ? { label: 'Go to picks ↓', run: () => edit.goTo(to!.id) } : null;
+    notify({ text: `“${name}” added to ${to?.title ?? 'your picks'}${at ? ` (#${at})` : ''}`, actions: go ? [undo, go] : [undo] });
+  };
+
   const reveal = (id: number | undefined) => {
     if (id) setTimeout(() => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
   };
@@ -218,10 +303,15 @@ export function SiteEditor({
   const add = async (type: SectionType) => {
     if (!adding) return;
     try {
-      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after });
+      // Recommendations start with the cards already starred, under the main contact's name.
+      const picks = type === 'picks' ? resources.filter((x) => x.recommended && !x.hidden).map((x) => x.id) : [];
+      const first = contact?.name.trim().split(/\s+/)[0];
+      const extra = type === 'picks' ? { ...(first ? { title: `${first}’s picks for you` } : {}), body: { ...newBody('picks'), resourceIds: picks } } : {};
+      const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId: adding.pageId, type, after: adding.after, ...extra });
       setSections(j.roomSections);
       setAdding(null);
       const made = j.roomSections.find((s) => s.id === j.ids[0]);
+      if (made?.type === 'picks' && !picks.length) setTimeout(() => ((pickOne.current = null), setPicking(made.id)), 220);
       // A section of cards or an embed starts by picking what it shows.
       if (made && (made.type === 'cards' || made.type === 'embed' || made.type === 'carousel')) setTimeout(() => ((pickOne.current = null), setPicking(made.id)), 220);
       // A section that shows the deal's figures or people: fetch them.
@@ -259,6 +349,7 @@ export function SiteEditor({
         onProposal={() => {}}
         ctx={ctx}
         edit={edit}
+        media={vapi.videos.length ? { videos: vapi.videos, src: vapi.fileUrl, editRoom: () => setVideoOpen(true) } : null}
         stickyTop={0}
         seen={(sec) => {
           const who = facts.seen?.[sec.id] ?? [];
@@ -272,6 +363,7 @@ export function SiteEditor({
           contactName: contact?.name ?? null,
           loading: loadingFacts,
           sharedVersionNo,
+          inputsHref: `/quotes/${quoteId}?tab=implementation`,
           check: async (sid, stepId, done) => {
             try {
               const j = await api<{ checks: RoomFacts['checks'] }>(`${base}/${sid}/check`, 'PUT', { stepId, done });
@@ -284,6 +376,12 @@ export function SiteEditor({
           notes: hasLink ? {} : { proposal: 'Share the deal first: this shows the totals of the version the link shares. Until then, it stays hidden from the prospect.' },
         }}
       />
+      <SideDrawer open={videoOpen} onClose={() => setVideoOpen(false)} label="Room video">
+        <RoomVideoPanel api={vapi} resources={resources} sections={sections} pages={settings.pages} booking={settings.showBooking && !!contact?.schedulingUrl} contactName={contact?.name ?? ''} />
+      </SideDrawer>
+      <SideDrawer open={!!recording} onClose={() => setRecording(null)} label={recording ? `${recording.mode === 'audio' ? 'Audio' : recording.mode === 'video' ? 'Video' : 'A'} note on “${sections.find((x) => x.id === recording.sectionId)?.title ?? 'this section'}”` : 'Note'}>
+        {recording && <NoteRecorder key={`${recording.sectionId}-${recording.mode}`} mode={recording.mode} api={vapi} sectionId={recording.sectionId} onDone={() => setRecording(null)} />}
+      </SideDrawer>
       <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>
         <AddSection quoteId={quoteId} post={post} onNew={(t) => void add(t)} toLibrary={() => window.open('/library?view=sections', '_blank', 'noopener')} />
       </SideDrawer>
@@ -302,6 +400,7 @@ export function SiteEditor({
               const one = pickOne.current;
               if (one) ids[0] && one(ids[0]);
               else if (picked.type === 'embed') edit.patch(picked.id, { body: { resourceId: ids[0] ?? null } });
+              else if (picked.type === 'picks') edit.patch(picked.id, { body: withPicks(picked.body, [...picked.body.order.filter((k) => k[0] === 's' || ids.includes(Number(k.slice(1)))), ...ids.filter((n) => !picked.body.resourceIds.includes(n)).map((n) => `c${n}`)]) });
               else if ('resourceIds' in picked.body) edit.patch(picked.id, { body: { ...picked.body, resourceIds: ids } });
               pickOne.current = null;
               setPicking(null);

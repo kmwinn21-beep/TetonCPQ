@@ -29,9 +29,11 @@ import type { Profile } from '@/lib/data/profiles';
 import { PersonPhoto } from './Person';
 import { KIND_META, ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from './Viewers';
 import { ActivityView, engagementLine, fmtDur } from './ActivityView';
+import { CommentsProvider } from '@/components/proposal/Comments';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
+import { CalcNotesBox, CalcVideoChip, useCalcVideos } from '@/components/roiCalc/CalcNotes';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
@@ -218,6 +220,10 @@ export function ResourcesEditor({
   const fileRef = useRef<HTMLInputElement | null>(null);
   // Website rooms: the room page (edited in place) or the Cards (each card's settings and page, as in a classic room).
   const [view, setView] = useState<'site' | 'cards'>(focusId ? 'cards' : 'site');
+  // The calculator's notes, from the room editor: how many (re-read when they come back to the room page), and a bump
+  // that takes them to its Page tab with the walkthrough's button lit up.
+  const calcVideos = useCalcVideos(quoteId, !!calcCard && !!d?.canEdit, `${view}|${calcCard?.id ?? ''}`);
+  const [calcGo, setCalcGo] = useState(0);
   // A website section waiting on cards added from the library.
   const libDone = useRef<((ids: number[]) => void) | null>(null);
   const [styleAsk, setStyleAsk] = useState<RoomStyle | null>(null);
@@ -243,10 +249,11 @@ export function ResourcesEditor({
   const reload = useCallback(() => api<Data>(`${base}?version=${versionId}`).then(setD), [base, versionId]);
   // Starting over from a template or another deal's room; saving this room as a template (or updating its template).
   const [starting, setStarting] = useState<null | 'template' | 'copy'>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A short note at the bottom; with actions (Undo, Go to…), it stays a little longer.
+  const [notice, setNotice] = useState<string | { text: string; actions: Array<{ label: string; run: () => void }> } | null>(null);
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4500);
+    const t = setTimeout(() => setNotice(null), typeof notice === 'string' ? 4500 : 7000);
     return () => clearTimeout(t);
   }, [notice]);
   const [saveTpl, setSaveTpl] = useState<null | { update: { id: number; name: string } | null }>(null);
@@ -276,7 +283,8 @@ export function ResourcesEditor({
   useEffect(() => {
     // Esc closes the editor (or the picker over it), never the Share dialog behind it. The Activity view handles its own.
     const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
+      // The section comments drawer closes on its own Esc.
+      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal], [role="dialog"][aria-label="Comments"]')) return;
       e.stopImmediatePropagation();
       if (!document.querySelector('[data-res-modal]')) close();
     };
@@ -343,6 +351,7 @@ export function ResourcesEditor({
     const order = (d?.settings.sections ?? []).map((s) => ({ sectionId: s.id, ids: next.filter((r) => r.sectionId === s.id).map((r) => r.id) }));
     later('order', () => api(`${base}/items`, 'PUT', { order }));
   };
+  const [videoOpen, setVideoOpen] = useState(false);
   const upload = useCallback(async (f: File) => {
     try {
       return (await uploadResourceFile(quoteId, f)).id;
@@ -366,6 +375,16 @@ export function ResourcesEditor({
   if (typeof document === 'undefined') return null;
   const r = d && sel !== 'team' ? d.resources.find((x) => x.id === sel) ?? null : null;
   const site = d?.settings.style === 'website';
+  /** To the calculator's Page tab, with the walkthrough's button lit up (from the room editor). */
+  const goCalcVideo = () => {
+    if (!calcCard) return;
+    setSel(calcCard.id);
+    setMode('page');
+    setCalcPerson(null);
+    setView('cards');
+    setSheet(true);
+    setCalcGo((n) => n + 1);
+  };
   const repCtx = (dd: Data): ViewCtx => ({
     mode: 'rep',
     fileUrl: (x, o) => `${base}/files/${o?.f ?? x.file?.id}${o?.dl ? '?dl=1' : ''}`,
@@ -418,6 +437,7 @@ export function ResourcesEditor({
                 {([
                   [site ? '☰' : '◧', site ? 'Switch to the classic style…' : 'Switch to the website style…', () => setStyleAsk(site ? 'classic' : 'website')],
                   null,
+                  ...(site ? ([['🎥', 'Room video…', () => (setView('site'), setVideoOpen(true))], null] as const) : []),
                   ['🧭', 'Start over from a template…', () => setStarting('template')],
                   ['⧉', 'Copy another deal’s room…', () => setStarting('copy')],
                   null,
@@ -441,11 +461,15 @@ export function ResourcesEditor({
   );
   return createPortal(
     <div className={`no-print fixed inset-0 z-[95] flex flex-col bg-[#FBF8F3] text-teton-ink ${closing ? 'opacity-0 transition-opacity duration-200' : '[animation:fadeIn_.2s_ease-out]'} motion-reduce:[animation:none] motion-reduce:transition-none`} role="dialog" aria-modal="true" aria-label="Resources editor" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Section comments: the deal's threads; the drawer sits inside this layer, above the editor. */}
+      <CommentsProvider versionId={versionId} versionNo={0} quoteId={quoteId}>
       {/* Share, inside this layer so it sits above the editor (the picker and dialog are fixed, full-screen). */}
       {shareMenu !== false && (
         <SharePicker
           quoteId={quoteId}
           anchor={shareMenu}
+          canProposal={!!d?.latestSaved}
+          versionNo={d?.latestSaved?.versionNo ?? null}
           onClose={() => setShareMenu(false)}
           onPick={(c) => {
             setShareMenu(false);
@@ -453,7 +477,7 @@ export function ResourcesEditor({
           }}
         />
       )}
-      {sharing && <ShareDialog key={sharing} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
+      {sharing && <ShareDialog key={sharing === 'current' ? 'current' : Object.entries(sharing).filter(([, v]) => v).map(([k]) => k).join()} quoteId={quoteId} versionId={d?.latestSaved?.id ?? null} versionNo={d?.latestSaved?.versionNo ?? null} pick={sharing === 'current' ? undefined : sharing} pickFirst fromRoomEditor onClose={shareClosed} />}
       <div className="flex-shrink-0 bg-[#16181D] text-white px-4 md:px-5 py-2">
         <div className="flex items-center gap-3 min-h-[48px] md:min-h-[48px]">
           <div className="min-w-0 flex-1 md:flex-none">
@@ -514,7 +538,7 @@ export function ResourcesEditor({
         <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} currentStyle={starting ? d.settings.style : null} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
       ) : site && view === 'site' ? (
         <>
-          <ViewSwitch view={view} setView={setView} />
+          <ViewSwitch view={view} setView={setView} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />
           <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <SiteEditor
               quoteId={quoteId}
@@ -530,6 +554,7 @@ export function ResourcesEditor({
               upload={upload}
               openLibrary={(done) => ((libDone.current = done), setPicker({ sectionId: null }))}
               openCard={(id) => (setSel(id), setMode('settings'), setView('cards'), setSheet(true))}
+              calcVideo={calcVideos && !calcVideos.whole ? goCalcVideo : null}
               ctx={repCtx(d)}
               setError={setError}
               reload={reload}
@@ -542,12 +567,15 @@ export function ResourcesEditor({
               setLogoAt={(logoAt) => setD((x) => (x ? { ...x, logoAt } : x))}
               setProfiles={(profiles) => setD((x) => (x ? { ...x, profiles } : x))}
               sharedVersionNo={d.sharedDocs?.versionNo ?? null}
+              setRecommended={(id, on) => setResource(id, { recommended: on })}
+              videoOpen={videoOpen}
+              setVideoOpen={setVideoOpen}
             />
           </main>
         </>
       ) : (
         <>
-        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} />}
+        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <CardList
             top={
@@ -592,7 +620,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} go={calcGo} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -655,7 +683,7 @@ export function ResourcesEditor({
                   ) : r.kind === 'matrix' ? (
                     <RepMatrix quoteId={quoteId} />
                   ) : r.kind === 'calculator' ? (
-                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} />
+                    <RepCalcPage r={r} info={calc.info} person={calcPerson} setPerson={setCalcPerson} quoteId={quoteId} edit={d.canEdit} go={calcGo} />
                   ) : r.kind === 'document' && r.pageId ? (
                     <RepDocPreview quoteId={quoteId} docId={r.pageId} versionId={d.docsVersionId} stamp={d.sharedDocs} />
                   ) : (
@@ -724,9 +752,15 @@ export function ResourcesEditor({
         />
       )}
       {notice && (
-        <p role="status" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl bg-[#16181D] px-4 py-2.5 text-[13px] text-white shadow-lg [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
-          {notice}
-        </p>
+        <div role="status" className="fixed bottom-5 left-1/2 z-[120] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#16181D] px-4 py-2.5 text-[13px] text-white shadow-lg [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
+          <span>{typeof notice === 'string' ? notice : notice.text}</span>
+          {typeof notice !== 'string' &&
+            notice.actions.map((a) => (
+              <button key={a.label} type="button" onClick={() => (setNotice(null), a.run())} className="min-h-[32px] font-semibold text-[#C9C3FF] hover:text-white">
+                {a.label}
+              </button>
+            ))}
+        </div>
       )}
       {showActivity && (
         <ActivityView
@@ -772,13 +806,14 @@ export function ResourcesEditor({
           />
         </>
       )}
+      </CommentsProvider>
     </div>,
     document.body,
   );
 }
 
 /** Website rooms: the room page itself, or each card's settings and page. */
-function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number }) {
+function ViewSwitch({ view, setView, loose = 0, extra = null }: { view: 'site' | 'cards'; setView: (v: 'site' | 'cards') => void; /** Cards on no section (the prospect doesn't see them). */ loose?: number; /** On the right (the calculator's videos). */ extra?: React.ReactNode }) {
   return (
     <div className="flex-shrink-0 flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-[#E8E4DC] bg-white px-4 md:px-5 py-2">
       <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Room page or cards">
@@ -790,6 +825,7 @@ function ViewSwitch({ view, setView, loose = 0 }: { view: 'site' | 'cards'; setV
       </SegGroup>
       <span className="text-[12px] text-teton-ui-gray">{view === 'site' ? 'The room as your prospect sees it. Click any text to change it.' : 'Each card’s settings and its own page. Sections on the room page show them.'}</span>
       {view === 'cards' && loose > 0 && <span className="rounded-full bg-[#FFF4D6] px-2.5 py-1 text-[11.5px] font-semibold text-[#7A4B00]">{loose} {loose === 1 ? 'card isn’t' : 'cards aren’t'} on the room page yet</span>}
+      {extra}
     </div>
   );
 }
@@ -1370,7 +1406,7 @@ function TeamEditor({ d, setSettings }: { d: Data; setSettings: (p: Partial<Room
 
 // ---------------------------------------------------------------- a card's settings
 
-function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove, upload, reload, canLibrary }: { calcInfo: CalcInfo | null; onSeeCalc: (email: string) => void; d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
+function ItemSettings({ calcInfo, onSeeCalc, d, r, quoteId, activity, setResource, remove, upload, reload, canLibrary }: { calcInfo: CalcInfo | null; onSeeCalc: (email: string) => void; d: Data; r: Resource; quoteId: number; activity: Activity | null; setResource: (id: number, p: Partial<Resource> & { fileId?: number }) => void; remove: () => void; upload: (f: File) => Promise<number | null>; reload: () => Promise<void>; canLibrary: boolean }) {
   // A card from the library: replacing its file asks whether that's just here (it leaves the library) or in the library.
   const [pending, setPending] = useState<File | null>(null);
   const [libErr, setLibErr] = useState<string | null>(null);
@@ -1546,6 +1582,7 @@ function ItemSettings({ calcInfo, onSeeCalc, d, r, activity, setResource, remove
           <Switch on={r.recommended} disabled={!edit} onChange={(v) => setResource(r.id, { recommended: v })} label="Recommend this" />
         </div>
       </div>
+      {r.kind === 'calculator' && <CalcNotesBox quoteId={quoteId} edit={edit} />}
       {r.kind === 'calculator' && <CalcSettingsBox r={r} info={calcInfo} edit={edit} versionNo={null} onCalc={(c) => setResource(r.id, { calc: { ...(r.calc ?? { lockPerf: false, notify: true }), ...c } })} />}
       {r.kind === 'calculator' ? (
         <CalcWhoUsed info={calcInfo} linkPeople={activity ? activity.people.map((p) => ({ email: p.email, name: p.name ?? null, emailedAt: null })) : []} onSee={onSeeCalc} />

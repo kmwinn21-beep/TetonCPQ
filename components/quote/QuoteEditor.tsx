@@ -57,6 +57,8 @@ import { DealStages, useDealStage } from './DealStages';
 import { DealHeaderCards, StagePill } from './DealHeaderCards';
 import { ApproveScopeDialog, ScopeApprovalContext, scopeApprovalState } from './ScopeApproval';
 import { useMoney } from '@/components/money';
+import { CatchUpDialog, LinkBehind, MovedToast } from './LinkCatchUp';
+import type { CatchUp } from '@/lib/data/linkCatchUp';
 
 const navLink = (active: boolean) => `block px-3 py-1.5 rounded-md hover:bg-teton-off-white ${active ? 'text-teton-ink font-medium' : 'text-teton-dark-gray'}`;
 
@@ -122,6 +124,15 @@ const SaveIcon = () => (
 export function QuoteEditor({ initial, access }: { initial: QuoteEditorData; access: DealAccess }) {
   // The input tab showing; opening a section anywhere (a link, a check that failed) switches to the tab that holds it.
   const [tab, setTab] = useState<DealTab>('pricing');
+  // ?tab=implementation (e.g. from the deal room's Implementation plan section) opens that tab once.
+  useEffect(() => {
+    const u = new URL(window.location.href);
+    const want = u.searchParams.get('tab');
+    if (!want) return;
+    if ((['pricing', 'communities', 'implementation', 'terms', 'assumptions'] as const).includes(want as DealTab)) setTab(want as DealTab);
+    u.searchParams.delete('tab');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }, []);
   const onOpen = useCallback((id: string) => {
     const t = tabOfSection(id);
     if (t) setTab(t);
@@ -404,21 +415,75 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
   const [versionError, setVersionError] = useState<string | null>(null);
   const [savingVersion, setSavingVersion] = useState(false);
 
-  async function saveVersion(noteOverride?: string) {
+  /** Products and valid fields: else says what to fix (and opens it). */
+  async function readyToSave(): Promise<boolean> {
     setVersionError(null);
     if (Array.isArray(getValues('products')) && !getValues('products')!.length) {
       setVersionError('Add a product in Products & Pricing first.');
       setNoteOpen(false);
       sections.setOpen('pricing', true);
-      return;
+      return false;
     }
     if (!(await trigger())) {
       setVersionError('Fix the highlighted fields first.');
       setNoteOpen(false);
       // Fields in collapsed sections are hidden, not removed: open those sections and scroll to the first.
       requestAnimationFrame(() => revealInvalidSections(sections.setOpen));
+      return false;
+    }
+    return true;
+  }
+
+  // Save version when the shared link shows an older version: ask whether to move it too (LinkCatchUp).
+  const [catchUp, setCatchUp] = useState<CatchUp | null>(null);
+  const [behind, setBehind] = useState<{ fromId: number; fromNo: number; toId: number; toNo: number; figures: CatchUp['figures'] } | null>(null);
+  const [moved, setMoved] = useState<{ text: string; fromId: number; fromNo: number; toId: number; toNo: number; figures: CatchUp['figures'] } | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const moveLink = async (versionId: number, notify = false, figures: CatchUp['figures'] = []) => {
+    const r = await fetch(`/api/quotes/${initial.quoteId}/share/catch-up`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ versionId, notify, figures }) });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Could not update the link');
+    return j as { versionNo: number; emailed: string[] };
+  };
+
+  /** Save version, first asking about the shared link when it shows an older version. */
+  async function saveWithAsk(noteOverride?: string) {
+    if (!(await readyToSave())) return;
+    await chain.current;
+    const info = (await fetch(`/api/quotes/${initial.quoteId}/share/catch-up`, { cache: 'no-store' })
+      .then((r) => (r.ok ? r.json() : { ask: false }))
+      .catch(() => ({ ask: false }))) as CatchUp;
+    if (info.ask) {
+      askNote.current = noteOverride;
+      setCatchUp(info);
       return;
     }
+    await saveVersion(noteOverride);
+  }
+  const askNote = useRef<string | undefined>(undefined);
+
+  async function answerCatchUp(update: boolean, notify = false) {
+    const info = catchUp;
+    if (!info?.from) return;
+    const saved = await saveVersion(askNote.current);
+    setCatchUp(null);
+    if (!saved) return;
+    const figures = info.figures ?? [];
+    setBehind(null);
+    setMoved(null);
+    if (!update) return setBehind({ fromId: info.from.id, fromNo: info.from.no, toId: saved.versionId, toNo: saved.versionNo, figures });
+    try {
+      const r = await moveLink(saved.versionId, notify, figures);
+      const n = r.emailed.length;
+      setMoved({ text: `Saved v${saved.versionNo} · the deal room and link now show v${saved.versionNo}${n ? ` · emailed ${n === 1 ? '1 person' : `${n} people`}` : ''}`, fromId: info.from.id, fromNo: info.from.no, toId: saved.versionId, toNo: saved.versionNo, figures });
+    } catch (e) {
+      setVersionError(e instanceof Error ? e.message : 'Could not update the link');
+      setBehind({ fromId: info.from.id, fromNo: info.from.no, toId: saved.versionId, toNo: saved.versionNo, figures });
+    }
+  }
+
+  async function saveVersion(noteOverride?: string): Promise<{ versionId: number; versionNo: number } | null> {
+    if (!(await readyToSave())) return null;
     setSavingVersion(true);
     try {
       // Let any autosave in flight finish first, so this goes out with the latest revision.
@@ -443,8 +508,10 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
       setNoteOpen(false);
       setScopePrompt(null);
       setChangesOpen(false);
+      return { versionId: Number(body.versionId), versionNo: Number(body.versionNo) };
     } catch (e) {
       setVersionError(e instanceof Error ? e.message : 'Could not save the version');
+      return null;
     } finally {
       setSavingVersion(false);
     }
@@ -580,7 +647,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
                     value={note}
                     onChange={(e) => setNote(e.target.value)}
                     onKeyDown={(e) => {
-                      if (e.key === 'Enter') (e.preventDefault(), void saveVersion());
+                      if (e.key === 'Enter') (e.preventDefault(), void saveWithAsk());
                       if (e.key === 'Escape') setNoteOpen(false);
                     }}
                     aria-label="Proposal name"
@@ -596,7 +663,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
                   ref={saveBtnRef}
                   type="button"
                   className={saveBtn}
-                  onClick={() => (noteOpen ? void saveVersion() : setNoteOpen(true))}
+                  onClick={() => (noteOpen ? void saveWithAsk() : setNoteOpen(true))}
                   disabled={noteOpen ? savingVersion : !values.communities?.length}
                   aria-label={noteOpen ? `Save v${draftNo}` : 'Save version'}
                 >
@@ -629,6 +696,34 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             )}
           </div>
           {versionError && <p className="w-full text-sm bg-teton-red/30 rounded px-2 py-1">{versionError}</p>}
+          {behind && (
+            <LinkBehind
+              fromNo={behind.fromNo}
+              toNo={behind.toNo}
+              busy={linkBusy}
+              onDismiss={() => setBehind(null)}
+              onUpdate={() => {
+                setLinkBusy(true);
+                void moveLink(behind.toId)
+                  .then(() => (setBehind(null), setMoved({ text: `The deal room and link now show v${behind.toNo}`, fromId: behind.fromId, fromNo: behind.fromNo, toId: behind.toId, toNo: behind.toNo, figures: behind.figures })))
+                  .catch((e) => setVersionError(e instanceof Error ? e.message : 'Could not update the link'))
+                  .finally(() => setLinkBusy(false));
+              }}
+            />
+          )}
+          <CatchUpDialog info={catchUp} busy={savingVersion} onCancel={() => setCatchUp(null)} onJust={() => void answerCatchUp(false)} onUpdate={(notify) => void answerCatchUp(true, notify)} />
+          <MovedToast
+            text={moved?.text ?? null}
+            onDone={() => setMoved(null)}
+            onUndo={() => {
+              const m = moved;
+              if (!m) return;
+              setMoved(null);
+              void moveLink(m.fromId)
+                .then(() => setBehind({ fromId: m.fromId, fromNo: m.fromNo, toId: m.toId, toNo: m.toNo, figures: m.figures }))
+                .catch((e) => setVersionError(e instanceof Error ? e.message : 'Could not undo'));
+            }}
+          />
           {access.archived && <ArchivedBanner quoteId={initial.quoteId} info={access.archived} canUnarchive={access.canDelete} />}
           {initial.duplicatedFrom && <DuplicatedBanner quoteId={initial.quoteId} from={initial.duplicatedFrom} />}
           {!access.inputs && !access.archived && (
@@ -783,7 +878,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
                         net: computed.result?.kpis.netBenefit12 ?? null,
                         was: activeVersion ? { inv: activeVersion.totalInvestment12, net: activeVersion.netBenefit12 } : null,
                         saving: savingVersion,
-                        onSave: () => void saveVersion(),
+                        onSave: () => void saveWithAsk(),
                         onDiscard: () => discardChanges(false),
                         scopeLost,
                         onDiscardKeepScope: () => discardChanges(true),
