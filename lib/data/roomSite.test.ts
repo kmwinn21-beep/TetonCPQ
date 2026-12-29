@@ -106,4 +106,10 @@ describe('website rooms', () => {
     expect(normalizeSite({ title: '', status: { next: 'Site survey · Jan 16' } }).title).toBe('{customer} & Teton');
     expect(normalizeSite({ status: { next: 'Site survey · Jan 16' } }).status).toEqual({ show: false, stage: '', next: 'Site survey · Jan 16', decision: '' });
   });
+
+  it('ROI snapshot: shows every part and their numbers unless turned off', () => {
+    expect(normalizeBody('roi', {})).toEqual({ text: '', measuring: true, scenarios: true, table: true, label: 'Open the ROI calculator', numbers: 'theirs' });
+    expect(normalizeBody('roi', { measuring: false, table: false, label: '  See the math  ', numbers: 'teton', text: 'Hi' })).toEqual({ text: 'Hi', measuring: false, scenarios: true, table: false, label: 'See the math', numbers: 'teton' });
+    expect(normalizeBody('roi', { numbers: 'other', label: 7 }).numbers).toBe('theirs');
+  });
 });

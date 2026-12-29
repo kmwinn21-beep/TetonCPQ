@@ -26,7 +26,7 @@ export interface SiteHeader {
   status: SiteStatus;
 }
 
-export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout' | 'picks' | 'implementation';
+export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout' | 'picks' | 'implementation' | 'roi';
 /** A mutual action plan's step: done or not is kept apart (room_plan_checks), so either side can check it off. */
 export interface PlanStep {
   id: string;
@@ -114,9 +114,16 @@ export interface SectionBodies {
    * months, or Month 1, 2… with no dates. `fromKickoff`: the stage cards leave out the stages before kick-off.
    */
   implementation: { blocks: ImplBlock[]; dates: 'dates' | 'relative'; fromKickoff: boolean };
+  /**
+   * The ROI calculator's Measuring success and ROI scenarios, view only, with a button to the calculator. `numbers`:
+   * the prospect's own numbers (once they've changed some) or always Teton's case.
+   */
+  roi: { text: string; measuring: boolean; scenarios: boolean; table: boolean; label: string; numbers: 'theirs' | 'teton' };
 }
+/** The ROI snapshot's button, unless the rep words it otherwise. */
+export const ROI_LABEL = 'Open the ROI calculator';
 /** Sections whose content comes from the deal. */
-export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'agreement', 'people', 'qa', 'booking', 'implementation']);
+export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'roi', 'agreement', 'people', 'qa', 'booking', 'implementation']);
 export type RoomSection = {
   [T in SectionType]: { id: number; pageId: string; position: number; type: T; title: string; hidden: boolean; body: SectionBodies[T]; updatedAt: string };
 }[SectionType];
@@ -135,6 +142,7 @@ export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: strin
   { type: 'plan', name: 'Mutual action plan', hint: 'Phases, steps, owners and dates both sides can check off', title: 'Our plan together' },
   { type: 'implementation', name: 'Implementation plan', hint: 'Your timeline, stages and who’s needed, from the deal’s inputs, plus your own text', title: 'Your implementation plan' },
   { type: 'proposal', name: 'Proposal summary', hint: 'Live totals and products from the shared proposal', title: 'Your proposal at a glance' },
+  { type: 'roi', name: 'ROI snapshot', hint: 'Your calculator’s annual return and scenarios, with a button to the full calculator', title: 'Your return on Teton' },
   { type: 'agreement', name: 'Agreement status', hint: 'Where each agreement document stands, live', title: 'Agreement' },
   { type: 'people', name: 'Stakeholders', hint: 'Who’s involved on both sides, with titles', title: 'Who’s involved' },
   { type: 'qa', name: 'Questions', hint: 'The prospect asks here; you’re told and answer from Teton', title: 'Questions and answers' },
@@ -226,6 +234,8 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
         const notes = { ...notesOf(t, list), ...Object.fromEntries(secs.flatMap((id) => (str(t[`s${id}`], 280).trim() ? [[`s${id}`, str(t[`s${id}`], 280)]] : []))) };
         return { resourceIds: list, sectionIds: secs, order: pickOrder(o.order, list, secs), notes, text: line(o.text, 160) };
       }
+      case 'roi':
+        return { text: str(o.text, 1200), measuring: o.measuring !== false, scenarios: o.scenarios !== false, table: o.table !== false, label: line(o.label, 40) || ROI_LABEL, numbers: o.numbers === 'teton' ? 'teton' : 'theirs' };
       case 'implementation':
         return { blocks: implBlocksOf(o.blocks), dates: o.dates === 'relative' ? 'relative' : 'dates', fromKickoff: o.fromKickoff === true };
       case 'cta': {
@@ -357,6 +367,7 @@ export function newBody<T extends SectionType>(type: T): SectionBodies[T] {
     agreement: { text: 'Each document’s status updates here as it moves between us.' },
     qa: { text: 'Ask anything about the proposal, the product or the rollout. We’ll answer right here.' },
     booking: { text: 'Pick a time that works for you.' },
+    roi: { text: 'A snapshot of your ROI calculator. Open it to see how each number is worked out, or change any of them.' },
     picks: { text: 'The things worth your time first.' },
     layout: { rows: [{ id: 'r1', blocks: [emptyBlock('b1'), emptyBlock('b2'), emptyBlock('b3')] }] },
   };
@@ -411,6 +422,8 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), notes: Object.fromEntries(Object.entries(s.body.notes).map(([k, v]) => [k, fillCustomer(v, customer)])) } };
     case 'layout':
       return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
+    case 'roi':
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer) } };
     case 'implementation':
       return { ...s, body: { ...s.body, blocks: s.body.blocks.map((b) => (b.kind === 'text' ? { ...b, text: fillCustomer(b.text, customer) } : b)) } };
     case 'plan':
