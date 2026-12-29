@@ -5,7 +5,7 @@
  * The same view is the prospect's page and the rep's editor: with `edit`, titles and text can be changed in place and
  * each section gets its toolbar. Cards open on their own page (onOpen); a Large embed shows its card right here.
  */
-import { NoteButton, VideoDock, type SiteMedia } from './VideoDock';
+import { NoteButton, NoteMark, VideoDock, type SiteMedia } from './VideoDock';
 import type { RoomVideo } from '@/lib/resources/roomVideo';
 import { useEffect, useRef, useState } from 'react';
 import { SegGroup } from '@/components/form/SegGroup';
@@ -81,6 +81,34 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
   const cur = pages.find((p) => p.id === page) ?? pages[0];
   const secs = data.sections.filter((s) => s.pageId === cur?.id && (edit || !s.hidden));
   const [onSec, setOnSec] = useState<number | null>(null);
+  // Section notes the prospect has played (kept per link), and the 8 s pulse each time they open a room page.
+  const playedKey = media?.dismissKey ? `teton-notes-played-${media.dismissKey}` : null;
+  const [played, setPlayed] = useState<number[]>([]);
+  useEffect(() => {
+    if (!playedKey) return;
+    try {
+      const a = JSON.parse(localStorage.getItem(playedKey) ?? '[]');
+      if (Array.isArray(a)) setPlayed(a.filter((x) => typeof x === 'number'));
+    } catch {}
+  }, [playedKey]);
+  const markPlayed = (id: number) =>
+    setPlayed((p) => {
+      if (p.includes(id)) return p;
+      const n = [...p, id];
+      try {
+        if (playedKey) localStorage.setItem(playedKey, JSON.stringify(n));
+      } catch {}
+      return n;
+    });
+  const [pulse, setPulse] = useState(true);
+  useEffect(() => {
+    setPulse(true);
+    const t = setTimeout(() => setPulse(false), 8000);
+    return () => clearTimeout(t);
+  }, [cur?.id, bookmarks?.open]);
+  const who = data.contact ? data.contact.name.split(/\s+/)[0]! : 'your Teton team';
+  // A page tab's marker: ▶ if any of its notes is a video; played once every one has been.
+  const pageNotes = (pid: string) => (edit ? [] : data.sections.filter((s) => s.pageId === pid && !s.hidden).map((s) => noteOf(s.id)).filter((v): v is RoomVideo => !!v));
   // "On this page": the section in view.
   useEffect(() => {
     const els = secs.map((s) => document.getElementById(`site-sec-${s.id}`)).filter((x): x is HTMLElement => !!x);
@@ -199,11 +227,16 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                     <span className="flex-none self-center mx-1.5 h-6 w-px bg-[#E1DDD5]" aria-hidden="true" />
                   </>
                 )}
-                {pages.map((p) => (
-                  <button key={p.id} type="button" role="tab" aria-selected={!bookmarks?.open && p.id === cur?.id} onClick={() => (bookmarks?.setOpen(false), setPage(p.id))} className={`relative z-[1] min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none ${!bookmarks?.open && p.id === cur?.id ? 'text-white' : 'text-[#5A6270] hover:text-teton-ink'}`}>
-                    {p.name}
-                  </button>
-                ))}
+                {pages.map((p) => {
+                  const on = !bookmarks?.open && p.id === cur?.id;
+                  const ns = pageNotes(p.id);
+                  return (
+                    <button key={p.id} type="button" role="tab" aria-selected={on} onClick={() => (bookmarks?.setOpen(false), setPage(p.id))} className={`relative z-[1] inline-flex items-center gap-2 min-h-[40px] px-3.5 rounded-[10px] text-[14px] font-semibold whitespace-nowrap transition-colors duration-200 motion-reduce:transition-none ${on ? 'text-white' : 'text-[#5A6270] hover:text-teton-ink'}`}>
+                      {p.name}
+                      {ns.length > 0 && <NoteMark key={`${cur?.id}-${bookmarks?.open}`} audio={ns.every((v) => v.kind === 'audio')} played={ns.every((v) => played.includes(v.id))} pulse={pulse} dark={on} who={who} />}
+                    </button>
+                  );
+                })}
               </SegGroup>
             </div>
             {edit && (
@@ -229,7 +262,10 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           <h2 className="mb-2 text-[12px] font-semibold text-[#8A919C]">On this page</h2>
           {secs.map((s) => (
             <button key={s.id} type="button" onClick={() => go(s.id)} className={`relative text-left rounded-lg pl-4 pr-3 py-1.5 text-[14px] leading-snug transition-colors duration-200 before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1.5 before:h-1.5 before:rounded-full before:transition-colors ${onSec === s.id ? 'font-semibold text-teton-ink before:bg-[#66C995]' : 'text-[#5A6270] before:bg-transparent hover:bg-white'} ${s.hidden ? 'opacity-50' : ''}`}>
-              {s.title}
+              <span className="inline-flex max-w-full items-center gap-2">
+                <span className="min-w-0">{s.title}</span>
+                {!edit && noteOf(s.id) && <NoteMark key={cur?.id} audio={noteOf(s.id)!.kind === 'audio'} played={played.includes(noteOf(s.id)!.id)} pulse={pulse} who={who} />}
+              </span>
             </button>
           ))}
         </aside>
@@ -257,7 +293,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   <span className={`flex items-center gap-1 ${edit ? '' : 'ml-auto'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
                     {edit?.noteTool?.(s)}
-                    {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} onPlay={() => setNote(note?.sectionId === s.id ? null : noteOf(s.id))} />}
+                    {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} pulse={pulse} onPlay={() => (markPlayed(noteOf(s.id)!.id), setNote(note?.sectionId === s.id ? null : noteOf(s.id)))} />}
                     {!edit && <SaveSection id={s.id} title={s.title} />}
                     <SectionComments id={s.id} title={s.title} />
                   </span>
