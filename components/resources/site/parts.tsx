@@ -113,3 +113,13 @@ export function moveTo<T>(list: T[], from: number, to: number): T[] {
   next.splice(to, 0, x);
   return next;
 }
+
+/** ☆ / ★: recommend a section or card (it joins the room's Recommendations), or take the star off. */
+export function StarBtn({ on, onClick, what, className, n }: { on: boolean; onClick: () => void; what: string; className: string; n?: number | null }) {
+  return (
+    <button type="button" onClick={onClick} aria-pressed={on} aria-label={on ? `Stop recommending ${what}` : `Recommend ${what}`} title={on ? 'Recommended: click to take it out of your picks' : 'Recommend: adds it to your picks'} className={`${className} transition-colors duration-200 motion-reduce:transition-none ${on ? '!text-[#8B5CF6] bg-[#F1EFFF]' : ''}`}>
+      <span aria-hidden="true" className="text-[15px] leading-none">{on ? '★' : '☆'}</span>
+      {on && n ? <span className="ml-0.5 text-[11px] font-bold">#{n}</span> : null}
+    </button>
+  );
+}

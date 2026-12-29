@@ -16,7 +16,7 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, withPicks, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
 import { logoVersion } from './roomLogo';
 import { listSections, seedSite } from './roomSite';
 import { linkShowsProposal, roomFacts } from './roomFacts';
@@ -508,7 +508,8 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
   const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
   const roomSections = all
     .map((s): RoomSection => {
-      if (s.type === 'cards' || s.type === 'carousel' || s.type === 'picks') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
+      if (s.type === 'picks') return { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 'c' || shown.has(Number(k.slice(1))))) };
+      if (s.type === 'cards' || s.type === 'carousel') return { ...s, body: { ...s.body, resourceIds: s.body.resourceIds.filter((n) => shown.has(n)) } } as RoomSection;
       if (s.type === 'embed' && s.body.resourceId && !shown.has(s.body.resourceId)) return { ...s, body: { resourceId: null } };
       // A layout: blocks with nothing (or a card they can't open) drop out, and so do rows left empty.
       if (s.type === 'layout') {
@@ -524,7 +525,6 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
       switch (s.type) {
         case 'cards':
         case 'carousel':
-        case 'picks':
           return s.body.resourceIds.length > 0;
         case 'layout':
           return s.body.rows.length > 0;
@@ -544,6 +544,9 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
           return true;
       }
     })
+    // Recommendations: only the sections this person sees (once the rest are settled), and none left empty.
+    .map((s, _i, kept) => (s.type === 'picks' ? { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 's' || kept.some((x) => x.id === Number(k.slice(1)) && x.type !== 'picks'))) } : s))
+    .filter((s) => s.type !== 'picks' || s.body.order.length > 0)
     .map((s) => ({ ...fillBody(s as RoomSection, l.dealName), title: fillCustomer(s.title, l.dealName) }) as RoomSection);
   const pages = room.pages.filter((p) => roomSections.some((s) => s.pageId === p.id));
   return { style: 'website', customer: l.dealName, pages, site: { ...room.site, title: fillCustomer(room.site.title, l.dealName), subtitle: fillCustomer(room.site.subtitle, l.dealName) }, roomSections: roomSections.filter((s) => pages.some((p) => p.id === s.pageId)), facts, logoAt: await logoVersion(db, l.dealId) };

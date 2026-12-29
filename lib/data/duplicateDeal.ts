@@ -10,7 +10,7 @@ import { normalizeDraft, type QuoteDraft } from '@/lib/quote/draft';
 import { normalizeCommonAreas, normalizeRoomTypes } from '@/lib/quote/roomTypes';
 import { createDeal, saveDraft, saveVersion } from './quotes';
 import { emptyDetails, getDealDetails } from './dealDetails';
-import { remapRows, remapTitles, type LayoutRow } from '@/lib/resources/site';
+import { remapOrder, remapRows, remapTitles, type LayoutRow } from '@/lib/resources/site';
 import { dealMarket } from './markets';
 
 const httpError = (message: string, status = 400) => Object.assign(new Error(message), { status });
@@ -251,14 +251,33 @@ export async function copySections(db: Client, fromDeal: number, toDeal: number,
     if (b.resourceId != null) b.resourceId = cardMap.get(Number(b.resourceId)) ?? null;
     if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], cardMap);
     if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, cardMap);
-    if (b.notes && typeof b.notes === 'object') b.notes = remapTitles(b.notes as Record<string, string>, cardMap);
+    // Notes: a card's (by id) to its copy; a section pick's ('s<id>') kept for the pass below.
+    if (b.notes && typeof b.notes === 'object') {
+      const n = b.notes as Record<string, string>;
+      b.notes = { ...remapTitles(n, cardMap), ...Object.fromEntries(Object.entries(n).filter(([k]) => k[0] === 's')) };
+    }
+    if (Array.isArray(b.order)) b.order = remapOrder(b.order as string[], cardMap, new Map(((b.sectionIds as unknown[]) ?? []).map((n) => [Number(n), Number(n)])));
     return JSON.stringify(b);
   };
-  await db.batch(
+  const made = await db.batch(
     ss.rows.map((x) => ({
       sql: 'INSERT INTO room_sections (deal_id, page_id, position, type, title, hidden, body, created_by) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
       args: [toDeal, x.page_id, x.position, x.type, x.title, x.hidden, remap(x.body), userId],
     })),
+    'write',
+  );
+  // Recommendations that pick whole sections: point them at the copies.
+  const secMap = new Map(ss.rows.map((x, i) => [Number(x.id), Number(made[i].lastInsertRowid)]));
+  const picks = ss.rows.flatMap((x, i) => (x.type === 'picks' ? [{ id: secMap.get(Number(x.id))!, body: remap(x.body) }] : []));
+  if (!picks.length) return;
+  await db.batch(
+    picks.map((x) => {
+      const b = JSON.parse(x.body) as { sectionIds?: unknown[]; order?: string[]; notes?: Record<string, string> };
+      b.sectionIds = (b.sectionIds ?? []).map((n) => secMap.get(Number(n))).filter((n) => n != null);
+      b.order = remapOrder(b.order ?? [], new Map([...cardMap.values()].map((n) => [n, n])), secMap);
+      b.notes = Object.fromEntries(Object.entries(b.notes ?? {}).flatMap(([k, v]) => (k[0] !== 's' ? [[k, v]] : secMap.has(Number(k.slice(1))) ? [[`s${secMap.get(Number(k.slice(1)))}`, v]] : [])));
+      return { sql: 'UPDATE room_sections SET body = ? WHERE id = ?', args: [JSON.stringify(b), x.id] };
+    }),
     'write',
   );
 }

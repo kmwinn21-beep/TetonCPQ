@@ -15,7 +15,7 @@ import { PersonPhoto } from '../Person';
 import { ResourceView, type ViewCtx } from '../Viewers';
 import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
-import { CardTile, Grow, Pop, btnPri, btnSec, paras } from './parts';
+import { CardTile, Grow, Pop, StarBtn, btnPri, btnSec, paras } from './parts';
 import { Carousel, Layout } from './SiteMedia';
 
 export interface SiteEdit {
@@ -39,6 +39,12 @@ export interface SiteEdit {
   setLogo: (f: File | null) => Promise<void>;
   /** Your profile photo (everywhere you show). */
   setPhoto: (f: File) => Promise<void>;
+  /** Where a card or a section is in the room's Recommendations (1-based; 0: starred but in none; null: not starred). */
+  starOf: (kind: 'c' | 's', id: number) => number | null;
+  /** Stars a card or section (into the Recommendations, made if there are none), or takes its star off. */
+  star: (kind: 'c' | 's', id: number) => void;
+  /** Shows a section (switching page first). */
+  goTo: (id: number) => void;
 }
 
 export interface SiteData {
@@ -210,6 +216,11 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   ) : (
                     <h2 id={`site-h-${s.id}`} className="min-w-0 flex-1 text-[20px] sm:text-[22px] font-bold tracking-[-.02em] break-words">{s.title}</h2>
                   )}
+                  {edit && s.type !== 'picks' && edit.starOf('s', s.id) != null && (
+                    <button type="button" onClick={() => { const p = data.sections.find((x) => x.type === 'picks' && x.body.order.includes(`s${s.id}`)); if (p) edit.goTo(p.id); }} title="Go to the Recommendations" className="rounded-full bg-[#5B4BC4] px-2.5 py-1 text-[11.5px] font-semibold text-white [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+                      ★ Recommended · #{edit.starOf('s', s.id)}
+                    </button>
+                  )}
                   {edit && s.hidden && <span className="rounded-full bg-[#EEF0F2] px-2.5 py-1 text-[11.5px] font-semibold text-[#5A6270]">Hidden from the prospect</span>}
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
@@ -292,6 +303,7 @@ function SectionTools({ s, i, n, pages, edit }: { s: RoomSection; i: number; n: 
   return (
     <div className="flex items-center gap-0.5 ml-auto">
       <span className="mr-1 text-[11.5px] font-semibold text-[#8A919C] max-sm:hidden">{sectionTypeName(s.type)}</span>
+      {s.type !== 'picks' && <StarBtn on={edit.starOf('s', s.id) != null} onClick={() => edit.star('s', s.id)} what="this section" className={btn} />}
       <button type="button" className={btn} disabled={i === 0} onClick={() => edit.move(s, -1)} aria-label="Move up" title="Move up">↑</button>
       <button type="button" className={btn} disabled={i === n - 1} onClick={() => edit.move(s, 1)} aria-label="Move down" title="Move down">↓</button>
       <button type="button" className={btn} onClick={() => edit.patch(s.id, { hidden: !s.hidden })} aria-label={s.hidden ? 'Show to the prospect' : 'Hide from the prospect'} title={s.hidden ? 'Show to the prospect' : 'Hide from the prospect'}>
@@ -508,6 +520,7 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
             {list.map((r) => (
               <div key={r.id} className="relative">
                 <CardTile r={r} onOpen={onOpen} />
+                {edit && <StarBtn on={edit.starOf('c', r.id) != null} n={edit.starOf('c', r.id)} onClick={() => edit.star('c', r.id)} what={r.title} className="absolute top-2 right-11 h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-lg bg-white/90 text-[#8A919C] hover:text-[#8B5CF6] shadow-sm" />}
                 {edit && (
                   <button type="button" onClick={() => edit.patch(s.id, { body: { ...s.body, resourceIds: s.body.resourceIds.filter((x) => x !== r.id) } })} aria-label={`Take ${r.title} out of this section`} title="Take it out of this section (the card stays in the room)" className="absolute top-2 right-2 w-8 h-8 grid place-items-center rounded-lg bg-white/90 text-[13px] text-[#5A6270] hover:text-[#B4442C] shadow-sm">
                     ✕
@@ -577,7 +590,7 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
       );
     }
     case 'picks':
-      return <Picks s={s} body={s.body} data={data} onOpen={onOpen} edit={edit} />;
+      return <Picks s={s} body={s.body} data={data} onOpen={onOpen} setPage={setPage} edit={edit} />;
     case 'carousel':
       return <Carousel s={s} body={s.body} data={data} ctx={ctx} onOpen={onOpen} edit={edit} />;
     case 'layout':

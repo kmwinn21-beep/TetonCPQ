@@ -8,7 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource, RoomSettings } from '@/lib/resources/model';
-import { LIVE_TYPES, SECTION_TYPES, newBody, sectionCards, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
+import { LIVE_TYPES, SECTION_TYPES, newBody, sectionCards, withPicks, type RoomFacts, type RoomPage, type RoomSection, type SectionType, type SiteHeader } from '@/lib/resources/site';
 import { cardLook } from '../CardIcon';
 import { EmbedForm } from '../EmbedForm';
 import { metaOf, type ViewCtx } from '../Viewers';
@@ -106,7 +106,7 @@ export function SiteEditor({
   setError: (m: string | null) => void;
   /** Reloads the room (after sections that brought cards with them). */
   reload: () => Promise<void>;
-  notify: (m: string) => void;
+  notify: (m: string | { text: string; actions: Array<{ label: string; run: () => void }> }) => void;
   /** What the deal-aware sections show. */
   facts: RoomFacts;
   setFacts: (f: RoomFacts) => void;
@@ -131,6 +131,9 @@ export function SiteEditor({
   const [saving, setSaving] = useState<RoomSection | null>(null);
   const secsRef = useRef(sections);
   secsRef.current = sections;
+  // The cards as they are now (an Undo runs later, from an older render).
+  const resRef = useRef(resources);
+  resRef.current = resources;
   const contact = profiles.find((p) => p.userId === settings.contactUserId) ?? null;
   const fail = (e: Error) => setError(e.message);
   const [loadingFacts, setLoadingFacts] = useState<number | null>(null);
@@ -204,7 +207,53 @@ export function SiteEditor({
         fail(e as Error);
       }
     },
+    starOf: (kind, id) => {
+      const key = `${kind}${id}`;
+      for (const x of secsRef.current) if (x.type === 'picks' && x.body.order.includes(key)) return x.body.order.indexOf(key) + 1;
+      return kind === 'c' && resources.find((r) => r.id === id)?.recommended ? 0 : null;
+    },
+    star: (kind, id) => void star(kind, id),
+    goTo: (id) => {
+      const t = secsRef.current.find((x) => x.id === id);
+      if (!t) return;
+      setPage(t.pageId);
+      reveal(id);
+    },
   };
+  // Stars: a card or section goes into the room's (first) Recommendations, made at the top of the first page if there
+  // are none; starring it again takes it out of every one (and a card's own star off).
+  const star = async (kind: 'c' | 's', id: number) => {
+    const resources = resRef.current;
+    const key = `${kind}${id}`;
+    const name = kind === 'c' ? resources.find((r) => r.id === id)?.title ?? 'The card' : secsRef.current.find((x) => x.id === id)?.title ?? 'The section';
+    const holding = secsRef.current.filter((x): x is Extract<RoomSection, { type: 'picks' }> => x.type === 'picks' && x.body.order.includes(key));
+    const undo = { label: 'Undo', run: () => void star(kind, id) };
+    if (holding.length || (kind === 'c' && resources.find((r) => r.id === id)?.recommended)) {
+      for (const x of holding) edit.patch(x.id, { body: withPicks(x.body, x.body.order.filter((k) => k !== key)) });
+      if (kind === 'c' && holding.length !== 1) setRecommended(id, false);
+      notify({ text: `“${name}” is no longer recommended`, actions: [undo] });
+      return;
+    }
+    let to = secsRef.current.find((x): x is Extract<RoomSection, { type: 'picks' }> => x.type === 'picks') ?? null;
+    if (to) edit.patch(to.id, { body: withPicks(to.body, [...to.body.order, key]) });
+    else {
+      const first = contact?.name.trim().split(/\s+/)[0];
+      const pageId = settings.pages[0]?.id ?? page;
+      try {
+        const j = await api<{ roomSections: RoomSection[]; ids: number[] }>(base, 'POST', { pageId, after: 0, type: 'picks', ...(first ? { title: `${first}’s picks for you` } : {}), body: withPicks(newBody('picks'), [key]) });
+        setSections(j.roomSections);
+        to = (j.roomSections.find((x) => x.id === j.ids[0]) as Extract<RoomSection, { type: 'picks' }> | undefined) ?? null;
+        if (kind === 'c') setRecommended(id, true);
+      } catch (e) {
+        fail(e as Error);
+        return;
+      }
+    }
+    const at = to ? withPicks(to.body, [...to.body.order, key]).order.length : 0;
+    const go = to ? { label: 'Go to picks ↓', run: () => edit.goTo(to!.id) } : null;
+    notify({ text: `“${name}” added to ${to?.title ?? 'your picks'}${at ? ` (#${at})` : ''}`, actions: go ? [undo, go] : [undo] });
+  };
+
   const reveal = (id: number | undefined) => {
     if (id) setTimeout(() => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }), 80);
   };
@@ -318,6 +367,7 @@ export function SiteEditor({
               const one = pickOne.current;
               if (one) ids[0] && one(ids[0]);
               else if (picked.type === 'embed') edit.patch(picked.id, { body: { resourceId: ids[0] ?? null } });
+              else if (picked.type === 'picks') edit.patch(picked.id, { body: withPicks(picked.body, [...picked.body.order.filter((k) => k[0] === 's' || ids.includes(Number(k.slice(1)))), ...ids.filter((n) => !picked.body.resourceIds.includes(n)).map((n) => `c${n}`)]) });
               else if ('resourceIds' in picked.body) edit.patch(picked.id, { body: { ...picked.body, resourceIds: ids } });
               pickOne.current = null;
               setPicking(null);

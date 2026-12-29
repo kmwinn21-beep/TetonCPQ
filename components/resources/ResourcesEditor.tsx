@@ -243,10 +243,11 @@ export function ResourcesEditor({
   const reload = useCallback(() => api<Data>(`${base}?version=${versionId}`).then(setD), [base, versionId]);
   // Starting over from a template or another deal's room; saving this room as a template (or updating its template).
   const [starting, setStarting] = useState<null | 'template' | 'copy'>(null);
-  const [notice, setNotice] = useState<string | null>(null);
+  // A short note at the bottom; with actions (Undo, Go to…), it stays a little longer.
+  const [notice, setNotice] = useState<string | { text: string; actions: Array<{ label: string; run: () => void }> } | null>(null);
   useEffect(() => {
     if (!notice) return;
-    const t = setTimeout(() => setNotice(null), 4500);
+    const t = setTimeout(() => setNotice(null), typeof notice === 'string' ? 4500 : 7000);
     return () => clearTimeout(t);
   }, [notice]);
   const [saveTpl, setSaveTpl] = useState<null | { update: { id: number; name: string } | null }>(null);
@@ -725,9 +726,15 @@ export function ResourcesEditor({
         />
       )}
       {notice && (
-        <p role="status" className="fixed bottom-5 left-1/2 z-[120] -translate-x-1/2 rounded-xl bg-[#16181D] px-4 py-2.5 text-[13px] text-white shadow-lg [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
-          {notice}
-        </p>
+        <div role="status" className="fixed bottom-5 left-1/2 z-[120] flex w-max max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center gap-x-3 gap-y-1 rounded-xl bg-[#16181D] px-4 py-2.5 text-[13px] text-white shadow-lg [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]">
+          <span>{typeof notice === 'string' ? notice : notice.text}</span>
+          {typeof notice !== 'string' &&
+            notice.actions.map((a) => (
+              <button key={a.label} type="button" onClick={() => (setNotice(null), a.run())} className="min-h-[32px] font-semibold text-[#C9C3FF] hover:text-white">
+                {a.label}
+              </button>
+            ))}
+        </div>
       )}
       {showActivity && (
         <ActivityView

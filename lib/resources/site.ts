@@ -88,8 +88,11 @@ export interface SectionBodies {
   carousel: { resourceIds: number[]; titles: Record<string, string> };
   /** Rows of one to three blocks side by side. */
   layout: { rows: LayoutRow[] };
-  /** The rep's recommendations, in order, each with a line on why (by card id). The cards are starred (recommended). */
-  picks: { resourceIds: number[]; notes: Record<string, string>; text: string };
+  /**
+   * The rep's recommendations: cards (starred: recommended) and whole sections, in `order` (keys 'c<card id>' and
+   * 's<section id>'), each with a line on why (keyed by card id, or 's<section id>').
+   */
+  picks: { resourceIds: number[]; sectionIds: number[]; order: string[]; notes: Record<string, string>; text: string };
 }
 /** Sections whose content comes from the deal. */
 export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'agreement', 'people', 'qa', 'booking']);
@@ -196,8 +199,10 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
         return { rows: rowsOf(o.rows) };
       case 'picks': {
         const list = ids(o.resourceIds).slice(0, 12);
+        const secs = ids(o.sectionIds).slice(0, 12);
         const t = o.notes && typeof o.notes === 'object' ? (o.notes as Record<string, unknown>) : {};
-        return { resourceIds: list, notes: notesOf(t, list), text: line(o.text, 160) };
+        const notes = { ...notesOf(t, list), ...Object.fromEntries(secs.flatMap((id) => (str(t[`s${id}`], 280).trim() ? [[`s${id}`, str(t[`s${id}`], 280)]] : []))) };
+        return { resourceIds: list, sectionIds: secs, order: pickOrder(o.order, list, secs), notes, text: line(o.text, 160) };
       }
       case 'cta': {
         const action = o.action === 'proposal' || o.action === 'link' ? o.action : 'book';
@@ -210,6 +215,23 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
 }
 
 /** A carousel's own names for its items (the card keeps its title elsewhere), for the items it has. */
+/** The picks' order: the keys given that it has, then any it has that weren't given (cards, then sections). */
+function pickOrder(v: unknown, cards: number[], secs: number[]): string[] {
+  const all = [...cards.map((n) => `c${n}`), ...secs.map((n) => `s${n}`)];
+  const have = new Set(all);
+  const out = [...new Set((Array.isArray(v) ? v : []).map(String))].filter((k) => have.has(k));
+  return [...out, ...all.filter((k) => !out.includes(k))];
+}
+
+/** A Recommendations body with these picks (keys 'c<card>' / 's<section>'), in this order; notes kept for the ones left. */
+export function withPicks(b: SectionBodies['picks'], keys: string[]): SectionBodies['picks'] {
+  const order = [...new Set(keys)];
+  const resourceIds = order.filter((k) => k[0] === 'c').map((k) => Number(k.slice(1)));
+  const sectionIds = order.filter((k) => k[0] === 's').map((k) => Number(k.slice(1)));
+  const keep = new Set([...resourceIds.map(String), ...sectionIds.map((n) => `s${n}`)]);
+  return { ...b, resourceIds, sectionIds, order, notes: Object.fromEntries(Object.entries(b.notes).filter(([k]) => keep.has(k))) };
+}
+
 const notesOf = (t: Record<string, unknown>, list: number[]) => Object.fromEntries(list.flatMap((id) => (str(t[id], 280).trim() ? [[String(id), str(t[id], 280)]] : [])));
 const titlesOf = (t: Record<string, unknown>, list: number[]) => Object.fromEntries(list.flatMap((id) => (line(t[id], 80) ? [[String(id), line(t[id], 80)]] : [])));
 
@@ -446,7 +468,18 @@ export function remapBody<T extends SectionType>(type: T, body: unknown, map: Re
   if (Array.isArray(b.rows)) b.rows = remapRows(b.rows as LayoutRow[], map);
   if (b.titles && typeof b.titles === 'object') b.titles = remapTitles(b.titles as Record<string, string>, map);
   if (b.notes && typeof b.notes === 'object') b.notes = remapTitles(b.notes as Record<string, string>, map);
+  // Recommendations: section picks point at this room's sections, so a copy elsewhere drops them (duplicateDeal remaps).
+  if (Array.isArray(b.order)) b.order = remapOrder(b.order as string[], map, new Map());
+  if (Array.isArray(b.sectionIds)) b.sectionIds = [];
   return b as SectionBodies[T];
+}
+
+/** A Recommendations order with its cards and sections pointed at their copies (ones not copied drop out). */
+export function remapOrder(order: string[], cards: ReadonlyMap<number, number>, secs: ReadonlyMap<number, number>): string[] {
+  return order.flatMap((k) => {
+    const to = (k[0] === 'c' ? cards : secs).get(Number(k.slice(1)));
+    return to ? [`${k[0]}${to}`] : [];
+  });
 }
 
 /** A carousel's item names, keyed by the cards' copies. */
