@@ -17,7 +17,8 @@ export async function GET(_req: Request, { params }: { params: { id: string } })
     const [threads, people] = await Promise.all([listComments(db, vid, u), mentionable(db)]);
     // Whether the deal has a live link (comments can then be shared with the prospect).
     const link = await db.execute({ sql: 'SELECT 1 FROM share_links l JOIN quotes q ON q.deal_id = l.deal_id JOIN quote_versions v ON v.quote_id = q.id WHERE v.id = ? AND l.revoked_at IS NULL LIMIT 1', args: [vid] });
-    return NextResponse.json({ threads, people, me: u.id, shareLink: link.rows.length > 0 }, { headers: { 'cache-control': 'no-store' } });
+    const no = await db.execute({ sql: 'SELECT version_no FROM quote_versions WHERE id = ?', args: [vid] });
+    return NextResponse.json({ threads, people, me: u.id, shareLink: link.rows.length > 0, versionNo: no.rows[0] ? Number(no.rows[0].version_no) : undefined }, { headers: { 'cache-control': 'no-store' } });
   } catch (e) {
     return jsonError(e);
   }

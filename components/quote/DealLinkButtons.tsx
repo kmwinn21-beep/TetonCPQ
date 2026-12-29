@@ -266,6 +266,19 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
   useEffect(load, [load]);
   const roomOnly = link?.content === 'room';
   const canOpen = room && roomVersion != null;
+  // From a notification (?room=activity, ?room=1 with ?comment=…, ?resources=1): open the deal room editor once.
+  const [startActivity, setStartActivity] = useState(false);
+  useEffect(() => {
+    if (!canOpen || typeof window === 'undefined') return;
+    const u = new URL(window.location.href);
+    const want = u.searchParams.get('room') ?? (u.searchParams.get('resources') === '1' ? '1' : null);
+    if (!want) return;
+    setStartActivity(want === 'activity');
+    setEditing(true);
+    u.searchParams.delete('room');
+    u.searchParams.delete('resources');
+    window.history.replaceState(null, '', u.pathname + u.search + u.hash);
+  }, [canOpen]);
   if (!loaded || (!canOpen && !link && !canShare)) return null;
   const copy = async () => {
     if (!link) return;
@@ -319,7 +332,8 @@ export function DealRoomTile({ quoteId, version, canShare = true }: { quoteId: n
           quoteId={quoteId}
           versionId={link?.versionId ?? roomVersion ?? 0}
           linkUrl={link ? `${window.location.origin}/p/${link.token}` : null}
-          onClose={() => (setEditing(false), load())}
+          startWithActivity={startActivity}
+          onClose={() => (setEditing(false), setStartActivity(false), load())}
         />,
         document.body,
       )}

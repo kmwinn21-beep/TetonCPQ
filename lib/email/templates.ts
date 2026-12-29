@@ -667,3 +667,44 @@ export function teamEmail(i: TeamEmailInput) {
 
 /** The building blocks, for the other email modules (agreement notices). */
 export const emailKit = { layout: (l: Parameters<typeof layout>[0]) => layout(l), box, accessNote, esc, para, FONT, C };
+
+// ---------------------------------------------------------------- to the deal's owner: a prospect bookmarked things
+
+export interface BookmarksEmailInput {
+  baseUrl: string;
+  /** The deal room's Activity (the deal page, opening it). */
+  url: string;
+  /** The prospect (name, else email). */
+  who: string;
+  email: string;
+  dealName: string;
+  ownerName: string;
+  /** What they saved: a section, or a card (and the section it's in). */
+  items: Array<{ kind: 's' | 'c'; title: string; where: string | null }>;
+  t?: EmailText;
+}
+export function bookmarksEmail(i: BookmarksEmailInput) {
+  const d = emailDef('bookmarks')!.defaults;
+  const t = { ...d, ...Object.fromEntries(Object.entries(i.t ?? {}).filter(([, v]) => typeof v === 'string' && v.trim())) } as EmailText;
+  const n = i.items.length;
+  const count = n === 1 ? '1 thing' : `${n} things`;
+  const first = firstNameOf(i.who === i.email ? null : i.who, i.email) ?? i.who;
+  const v = { prospect: i.who, 'prospect first name': first, count, deal: i.dealName, 'first name': firstWord(i.ownerName) };
+  const lab = (k: string) => `<td style="width:84px;padding:11px 14px;background:#FBF8F3;font:600 12.5px ${FONT};color:${C.muted};vertical-align:top">${k}</td>`;
+  const table = `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border:1px solid ${C.line};border-radius:12px;border-collapse:separate;overflow:hidden">${i.items
+    .map((x) => `<tr>${lab(x.kind === 's' ? 'Section' : 'Item')}<td style="padding:11px 14px;font:400 14px/1.5 ${FONT};color:#2A2F36"><b style="font-weight:600;color:${C.ink}">${esc(x.title)}</b>${x.where ? `<span style="color:${C.muted}"> · in ${esc(x.where)}</span>` : ''}</td></tr>`)
+    .join('')}</table>`;
+  const lede = fill(t.intro, v);
+  const html = layout({
+    baseUrl: i.baseUrl,
+    preheader: `${i.who} bookmarked ${count} in the ${i.dealName} deal room.`,
+    eyebrow: fill(t.eyebrow, v),
+    heading: fill(t.heading, v),
+    lede,
+    body: box(table, 18),
+    cta: { label: fill(t.button, v) || 'Open the deal room', url: i.url },
+    footer: `${esc(fill(t.footer, v))}<br>Reply to this email to reach ${esc(first)} directly.`,
+  });
+  const text = [lede, '', ...i.items.map((x) => `${x.kind === 's' ? 'Section' : 'Item'}: ${x.title}${x.where ? ` (in ${x.where})` : ''}`), '', `${fill(t.button, v)}: ${i.url}`].join('\n');
+  return { subject: fill(t.subject, v), html, text };
+}

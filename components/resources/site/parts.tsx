@@ -1,7 +1,8 @@
 'use client';
 
 /** Small pieces the website room's sections share (SiteView, SiteMedia). */
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
+import { useComments, BubbleIcon } from '@/components/proposal/Comments';
 import type { Resource } from '@/lib/resources/model';
 import { cardLook } from '../CardIcon';
 import { fileKind, metaOf } from '../Viewers';
@@ -120,6 +121,62 @@ export function StarBtn({ on, onClick, what, className, n }: { on: boolean; onCl
     <button type="button" onClick={onClick} aria-pressed={on} aria-label={on ? `Stop recommending ${what}` : `Recommend ${what}`} title={on ? 'Recommended: click to take it out of your picks' : 'Recommend: adds it to your picks'} className={`${className} transition-colors duration-200 motion-reduce:transition-none ${on ? '!text-[#8B5CF6] bg-[#F1EFFF]' : ''}`}>
       <span aria-hidden="true" className="text-[15px] leading-none">{on ? '★' : '☆'}</span>
       {on && n ? <span className="ml-0.5 text-[11px] font-bold">#{n}</span> : null}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------- the prospect's bookmarks
+
+export type MarkKind = 's' | 'c';
+/** The prospect's bookmarks (sections, and single cards in a section); none while editing. */
+export interface SiteMarks {
+  has: (kind: MarkKind, id: number) => boolean;
+  toggle: (kind: MarkKind, id: number, sectionId: number) => void;
+}
+export const MarksContext = createContext<SiteMarks | null>(null);
+export const useMarks = () => useContext(MarksContext);
+
+export const BookmarkIcon = ({ on, className = 'w-4 h-4' }: { on: boolean; className?: string }) => (
+  <svg viewBox="0 0 24 24" className={className} fill={on ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth={2} strokeLinejoin="round" aria-hidden="true">
+    <path d="M6 3h12v18l-6-4-6 4Z" />
+  </svg>
+);
+
+/** A section's Save / Saved (the prospect). */
+export function SaveSection({ id, title }: { id: number; title: string }) {
+  const m = useMarks();
+  if (!m) return null;
+  const on = m.has('s', id);
+  return (
+    <button type="button" aria-pressed={on} onClick={() => m.toggle('s', id, id)} aria-label={on ? `Remove ${title} from your bookmarks` : `Bookmark ${title}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this section: it shows on your Bookmarks tab'} className={`h-9 px-3 inline-flex items-center gap-1.5 rounded-[10px] text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${on ? 'bg-[#EEF4FD] text-[#1F5FB5]' : 'border border-[#E1DDD5] text-[#5A6270] hover:text-teton-ink hover:border-[#C9CDD3]'}`}>
+      <BookmarkIcon on={on} className="w-[15px] h-[15px]" />
+      {on ? 'Saved' : 'Save'}
+    </button>
+  );
+}
+
+/** One card's bookmark inside a section (the prospect). */
+export function MarkBtn({ id, sectionId, what, className, dark = false }: { id: number; sectionId: number; what: string; className: string; dark?: boolean }) {
+  const m = useMarks();
+  if (!m) return null;
+  const on = m.has('c', id);
+  return (
+    <button type="button" aria-pressed={on} onClick={(e) => (e.stopPropagation(), m.toggle('c', id, sectionId))} aria-label={on ? `Remove ${what} from your bookmarks` : `Bookmark ${what}`} title={on ? 'In your Bookmarks: click to remove it' : 'Bookmark this'} className={`${className} transition-colors duration-200 motion-reduce:transition-none ${on ? (dark ? '!text-[#9CC3F5]' : '!text-[#1F5FB5]') : ''}`}>
+      <BookmarkIcon on={on} className="w-[15px] h-[15px]" />
+    </button>
+  );
+}
+
+/** 💬 at the right of a section's title row: that section's thread (the deal's comments). */
+export function SectionComments({ id, title }: { id: number; title: string }) {
+  const { enabled, threads, open } = useComments();
+  if (!enabled) return null;
+  const page = `sec:${id}`;
+  const n = threads.filter((t) => t.page === page && !t.resolvedAt).length;
+  return (
+    <button type="button" onClick={() => open({ target: { page, block: null, label: title }, scope: true })} aria-haspopup="dialog" aria-label={`Comments on ${title}${n ? ` (${n} open)` : ''}`} title="Comment on this section" className="relative w-9 h-9 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink transition-colors">
+      <BubbleIcon className="w-[17px] h-[17px]" />
+      {n > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E5533D] text-white text-[10px] font-bold grid place-items-center">{n}</span>}
     </button>
   );
 }

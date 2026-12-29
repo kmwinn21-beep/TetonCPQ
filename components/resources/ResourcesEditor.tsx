@@ -29,6 +29,7 @@ import type { Profile } from '@/lib/data/profiles';
 import { PersonPhoto } from './Person';
 import { KIND_META, ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from './Viewers';
 import { ActivityView, engagementLine, fmtDur } from './ActivityView';
+import { CommentsProvider } from '@/components/proposal/Comments';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
@@ -277,7 +278,8 @@ export function ResourcesEditor({
   useEffect(() => {
     // Esc closes the editor (or the picker over it), never the Share dialog behind it. The Activity view handles its own.
     const k = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal]')) return;
+      // The section comments drawer closes on its own Esc.
+      if (e.key !== 'Escape' || shareUp.current || document.querySelector('[aria-label="Activity"][data-res-modal], [role="dialog"][aria-label="Comments"]')) return;
       e.stopImmediatePropagation();
       if (!document.querySelector('[data-res-modal]')) close();
     };
@@ -442,6 +444,8 @@ export function ResourcesEditor({
   );
   return createPortal(
     <div className={`no-print fixed inset-0 z-[95] flex flex-col bg-[#FBF8F3] text-teton-ink ${closing ? 'opacity-0 transition-opacity duration-200' : '[animation:fadeIn_.2s_ease-out]'} motion-reduce:[animation:none] motion-reduce:transition-none`} role="dialog" aria-modal="true" aria-label="Resources editor" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      {/* Section comments: the deal's threads; the drawer sits inside this layer, above the editor. */}
+      <CommentsProvider versionId={versionId} versionNo={0} quoteId={quoteId}>
       {/* Share, inside this layer so it sits above the editor (the picker and dialog are fixed, full-screen). */}
       {shareMenu !== false && (
         <SharePicker
@@ -780,6 +784,7 @@ export function ResourcesEditor({
           />
         </>
       )}
+      </CommentsProvider>
     </div>,
     document.body,
   );

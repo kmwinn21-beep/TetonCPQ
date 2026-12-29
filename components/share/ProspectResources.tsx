@@ -16,6 +16,8 @@ import { ProspectDocReader, type DocReadCtx } from './ProspectDocReader';
 import type { BcDoc } from '@/lib/proposal/layout';
 import { bcPagesOf } from '@/lib/proposal/bcPages';
 import { SiteView } from '@/components/resources/site/SiteView';
+import { BookmarkIcon, MarksContext } from '@/components/resources/site/parts';
+import { useBookmarks } from './ProspectBookmarks';
 import type { SiteLive } from '@/components/resources/site/LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
@@ -85,7 +87,7 @@ function useHeartbeat(push: (e: Record<string, unknown>) => void, target: Target
   }, [key, push]);
 }
 
-export type ProspectTabId = 'proposal' | 'resources' | 'agreement';
+export type ProspectTabId = 'proposal' | 'resources' | 'bookmarks' | 'agreement';
 
 export function useResourcesTab(token: string, proposalPage: string | null, team = false) {
   const [room, setRoom] = useState<ProspectRoom | null>(null);
@@ -193,7 +195,18 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
   }, [tab, proposalPage, push]);
   useHeartbeat(push, tab === 'proposal' ? { target: 'proposal', detail: proposalPage } : sel === 'team' ? { target: 'team' } : { target: 'item', resourceId: sel });
   const newCount = room ? room.resources.filter(isNew).length : 0;
-  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu };
+  // Website rooms: the prospect's bookmarks, and a section to show once the room tab opens (from the Bookmarks tab).
+  const bm = useBookmarks(token, room);
+  const [jump, setJump] = useState<number | null>(null);
+  const goSection = useCallback(
+    (id: number) => {
+      setSel('team');
+      setJump(id);
+      setTabState('resources');
+    },
+    [],
+  );
+  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection };
 }
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
@@ -221,10 +234,12 @@ export function SectionsButton({ rt, label }: { rt: ResourcesTab; /** Shown besi
 export function TabSwitch({ rt, tabs, className = '', agreementCount = 0 }: { rt: ResourcesTab; /** The tabs this person sees. */ tabs: ProspectTabId[]; className?: string; /** Agreement documents waiting for this person's review. */ agreementCount?: number }) {
   if (tabs.length < 2) return null;
   return (
-    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="Proposal, resources or agreement">
+    <SegGroup className={`relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5 ${className}`} thumbClass="bg-white shadow-sm rounded-[8px]" label="Proposal, resources, bookmarks or agreement">
       {tabs.map((t) => (
         <button key={t} type="button" role="radio" aria-checked={rt.tab === t} onClick={() => rt.setTab(t)} className={`relative z-[1] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 h-[30px] px-3 rounded-[8px] text-[13px] font-semibold whitespace-nowrap transition-colors duration-200 ${rt.tab === t ? 'text-teton-ink' : 'text-[#6B7380]'}`}>
-          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : rt.room?.tabName ?? 'Resources'}
+          {t === 'bookmarks' && <BookmarkIcon on={rt.tab === t} className={`w-[14px] h-[14px] ${tabs.length > 3 ? '' : 'sm:hidden'}`} />}
+          {t === 'proposal' ? 'Proposal' : t === 'agreement' ? 'Agreement' : t === 'bookmarks' ? <span className={tabs.length > 3 ? 'max-sm:sr-only' : ''}>Bookmarks</span> : rt.room?.tabName ?? 'Resources'}
+          {t === 'bookmarks' && rt.bm.shown.length > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#3F8CEA] text-white text-[10px] font-bold grid place-items-center" aria-label={`${rt.bm.shown.length} saved`}>{rt.bm.shown.length}</span>}
           {t === 'agreement' && agreementCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#E8664A] text-white text-[10px] font-bold grid place-items-center" aria-label={`${agreementCount} waiting for your review`}>{agreementCount}</span>}
           {t === 'resources' && rt.newCount > 0 && <span className="min-w-[17px] h-[17px] px-1 rounded-full bg-[#3F8CEA] text-white text-[10px] font-bold grid place-items-center">{rt.newCount}</span>}
         </button>
@@ -369,8 +384,19 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
   }, [selSection]);
   const r = rt.sel === 'team' ? null : room.resources.find((x) => x.id === rt.sel) ?? null;
   // Website rooms: the page they're on, and where they were when they opened a card (to go back to).
-  const [sitePage, setSitePage] = useState(() => room.pages[0]?.id ?? '');
+  const [sitePage, setSitePage] = useState(() => room.roomSections.find((x) => x.id === rt.jump)?.pageId ?? room.pages[0]?.id ?? '');
   const siteY = useRef(0);
+  // From the Bookmarks tab: show that section.
+  const { jump, setJump } = rt;
+  useEffect(() => {
+    if (jump == null) return;
+    const sec = room.roomSections.find((x) => x.id === jump);
+    setJump(null);
+    if (!sec) return;
+    setSitePage(sec.pageId);
+    const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    setTimeout(() => document.getElementById(`site-sec-${sec.id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 120);
+  }, [jump, setJump, room.roomSections]);
   const openFromSite = (id: number) => {
     siteY.current = window.scrollY;
     rt.select(id);
@@ -570,6 +596,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             {mainEl}
           </div>
         ) : (
+          <MarksContext.Provider value={rt.bm.marks}>
           <SiteView
             data={{ site: room.site, pages: room.pages, sections: room.roomSections, resources: room.resources, contact: room.contact, team: room.team, customer: room.customer, booking, logoUrl: room.logoAt ? `/api/share/${token}/logo?v=${room.logoAt}` : null }}
             page={sitePage}
@@ -580,6 +607,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
             live={live}
             onSeen={onSeen}
           />
+          </MarksContext.Provider>
         )}
       </div>
     );

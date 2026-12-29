@@ -16,7 +16,7 @@ import { cardImageExists } from './cardImages';
 import { PACK_IDS, TINT_IDS } from '@/lib/resources/iconPack';
 import type { PublicLink } from './shareLinks';
 import { isDocId } from '@/lib/proposal/docs';
-import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, withPicks, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
+import { DEFAULT_PAGES, DEFAULT_SITE, EMPTY_FACTS, fillBody, fillCustomer, isStyle, sectionCards, withPicks, type RoomFacts, normalizePages, normalizeSite, type RoomPage, type RoomSection, type RoomStyle, type SiteHeader } from '@/lib/resources/site';
 import { logoVersion } from './roomLogo';
 import { listSections, seedSite } from './roomSite';
 import { linkShowsProposal, roomFacts } from './roomFacts';
@@ -623,6 +623,8 @@ export interface Activity {
     sections: Array<{ key: string; title: string; page: string; hidden: boolean }>;
     seen: Record<string, string>;
     checks: Array<{ email: string | null; by: string; step: string; plan: string; at: string }>;
+    /** What prospects bookmarked (sections `s<id>`, cards `r<id>`), newest first, with their time on it. */
+    bookmarks: Array<{ key: string; kind: 's' | 'c'; title: string; where: string | null; email: string; name: string | null; at: string; time: number }>;
   } | null;
 }
 export async function activityFor(db: Client, quoteId: number, days = 90): Promise<Activity> {
@@ -696,6 +698,14 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
       const s = secs.find((x) => x.id === sid);
       return s?.type === 'plan' ? { step: s.body.phases.flatMap((p) => p.steps).find((x) => x.id === step)?.text || 'A step', plan: s.title } : null;
     };
+    const { namedBookmarks } = await import('./roomBookmarks');
+    const marks = (await namedBookmarks(db, d.dealId)).filter((m) => Date.parse(`${m.createdAt.replace(' ', 'T')}Z`) >= Date.now() - days * 86400000);
+    const timeOn = (ids: number[], email: string) => ids.reduce((t, id) => t + (cells[`r${id}|${email}`]?.time ?? 0), 0);
+    const bookmarks = marks.map((m) => {
+      const sec = secs.find((x) => x.id === m.sectionId);
+      return { key: m.kind === 's' ? `s${m.id}` : `r${m.id}`, kind: m.kind, title: fillCustomer(m.title, d.customer), where: m.kind === 'c' && m.where ? fillCustomer(m.where, d.customer) : null, email: m.email, name: m.name, at: m.createdAt, time: timeOn(m.kind === 's' ? (sec ? sectionCards(sec) : []) : [m.id], m.email) };
+    });
+    for (const m of marks) if (!people.some((p) => p.email === m.email)) people.push({ email: m.email, name: m.name, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
     site = {
       sections: secs.filter((x) => pageName.has(x.pageId)).map((x) => ({ key: `s${x.id}`, title: fillCustomer(x.title, d.customer), page: pageName.get(x.pageId)!, hidden: x.hidden })),
       seen,
@@ -703,6 +713,7 @@ export async function activityFor(db: Client, quoteId: number, days = 90): Promi
         const t = stepText(Number(x.section_id), String(x.step_id));
         return t ? [{ email: x.done_email == null ? null : String(x.done_email), by: String(x.done_by), ...t, at: String(x.done_at) }] : [];
       }),
+      bookmarks,
     };
     for (const x of views.rows) if (!people.some((p) => p.email === String(x.email))) people.push({ email: String(x.email), name: null, emailedAt: null, firstOpenedAt: null, lastSeenAt: null });
   }

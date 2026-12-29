@@ -15,7 +15,7 @@ import { PersonPhoto } from '../Person';
 import { ResourceView, type ViewCtx } from '../Viewers';
 import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
-import { CardTile, Grow, Pop, StarBtn, btnPri, btnSec, paras } from './parts';
+import { CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
 import { Carousel, Layout } from './SiteMedia';
 
 export interface SiteEdit {
@@ -209,7 +209,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, 0)} first={!secs.length} />}
           {secs.map((s, i) => (
             <div key={s.id} className="flex flex-col gap-5 sm:gap-6">
-              <section id={`site-sec-${s.id}`} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${s.hidden ? 'opacity-70' : ''}`}>
+              <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border border-[#E8E4DC] bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${s.hidden ? 'opacity-70' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
                   {edit ? (
                     <input id={`site-h-${s.id}`} aria-label="Section title" value={s.title} onChange={(e) => edit.patch(s.id, { title: e.target.value })} maxLength={120} className="min-w-0 flex-1 basis-[220px] text-[20px] sm:text-[22px] font-bold tracking-[-.02em] rounded-md px-1 -mx-1 outline-none hover:bg-[#F4F1EB] focus:bg-[#F4F1EB] transition-colors" />
@@ -224,6 +224,11 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {edit && s.hidden && <span className="rounded-full bg-[#EEF0F2] px-2.5 py-1 text-[11.5px] font-semibold text-[#5A6270]">Hidden from the prospect</span>}
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
+                  <span className={`flex items-center gap-1 ${edit ? '' : 'ml-auto'}`}>
+                    {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
+                    {!edit && s.type !== 'picks' && <SaveSection id={s.id} title={s.title} />}
+                    <SectionComments id={s.id} title={s.title} />
+                  </span>
                 </div>
                 <SectionBody s={s} data={data} ctx={ctx} onOpen={onOpen} onProposal={onProposal} edit={edit} setPage={setPage} live={live ?? { facts: EMPTY_FACTS, booking: data.booking, contactName: data.contact?.name ?? null, onProposal }} />
               </section>
@@ -520,6 +525,7 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
             {list.map((r) => (
               <div key={r.id} className="relative">
                 <CardTile r={r} onOpen={onOpen} />
+                {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-2 right-2 w-9 h-9 grid place-items-center rounded-lg bg-white/90 text-[#A9ADB4] hover:text-[#1F5FB5] shadow-sm" />}
                 {edit && <StarBtn on={edit.starOf('c', r.id) != null} n={edit.starOf('c', r.id)} onClick={() => edit.star('c', r.id)} what={r.title} className="absolute top-2 right-11 h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-lg bg-white/90 text-[#8A919C] hover:text-[#8B5CF6] shadow-sm" />}
                 {edit && (
                   <button type="button" onClick={() => edit.patch(s.id, { body: { ...s.body, resourceIds: s.body.resourceIds.filter((x) => x !== r.id) } })} aria-label={`Take ${r.title} out of this section`} title="Take it out of this section (the card stays in the room)" className="absolute top-2 right-2 w-8 h-8 grid place-items-center rounded-lg bg-white/90 text-[13px] text-[#5A6270] hover:text-[#B4442C] shadow-sm">

@@ -1995,4 +1995,30 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       )`,
     ],
   },
+  {
+    id: 81,
+    name: 'Deal rooms: the prospect’s bookmarks',
+    sql: [
+      // A prospect's bookmark on a website section ('s') or one card in a section ('c': target is the card, section_id
+      // where they saved it). Per deal and email, so it follows them across links. Taking one off keeps the row
+      // (removed_at), for the rep's notification batch. mail_id / mail_at: the owner's batched email it's in.
+      `CREATE TABLE room_bookmarks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        deal_id INTEGER NOT NULL REFERENCES deals(id),
+        link_id INTEGER REFERENCES share_links(id),
+        email TEXT NOT NULL,
+        name TEXT,
+        kind TEXT NOT NULL,
+        target_id INTEGER NOT NULL,
+        section_id INTEGER,
+        team INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        removed_at TEXT,
+        mail_id TEXT,
+        mail_at TEXT,
+        UNIQUE (deal_id, email, kind, target_id)
+      )`,
+      `CREATE INDEX idx_room_bookmarks_deal ON room_bookmarks(deal_id, removed_at)`,
+    ],
+  },
 ];

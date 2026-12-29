@@ -31,7 +31,8 @@ interface Ctx {
   enabled: boolean;
   threads: CommentThread[];
   /** Opens the drawer: with a box for a new comment on a spot, or at one thread. */
-  open: (o?: { target?: CommentTarget; threadId?: number }) => void;
+  /** scope: show only the threads on the target's page (a deal room section's 💬). */
+  open: (o?: { target?: CommentTarget; threadId?: number; scope?: boolean }) => void;
   /** Replace the threads (after something else added a comment, e.g. a prospect answering a question). */
   setThreads?: (t: CommentThread[]) => void;
 }
@@ -77,7 +78,9 @@ export function CommentsProvider({ versionId, versionNo, quoteId, prospect = nul
   const [me, setMe] = useState<number | null>(null);
   // The deal has a live shared link: new comments can be shown to the prospect too.
   const [shareLink, setShareLink] = useState(false);
-  const [drawer, setDrawer] = useState<{ target?: CommentTarget; threadId?: number } | null>(null);
+  const [drawer, setDrawer] = useState<{ target?: CommentTarget; threadId?: number; scope?: boolean } | null>(null);
+  // The version's number (from the API when the caller doesn't know it, e.g. the deal room editor).
+  const [vNo, setVNo] = useState(versionNo);
   const [error, setError] = useState<string | null>(null);
   const loaded = useRef(false);
 
@@ -85,7 +88,7 @@ export function CommentsProvider({ versionId, versionNo, quoteId, prospect = nul
     async (path: string, init?: RequestInit) => {
       setError(null);
       const r = await fetch(`${base}${path}`, { ...init, headers: { 'content-type': 'application/json' } });
-      const j = (await r.json().catch(() => ({}))) as { threads?: CommentThread[]; people?: Person[]; me?: number; error?: string; id?: number; shareLink?: boolean };
+      const j = (await r.json().catch(() => ({}))) as { threads?: CommentThread[]; people?: Person[]; me?: number; error?: string; id?: number; shareLink?: boolean; versionNo?: number };
       if (!r.ok) {
         setError(j.error ?? 'Something went wrong. Try again.');
         return null;
@@ -94,9 +97,10 @@ export function CommentsProvider({ versionId, versionNo, quoteId, prospect = nul
       if (j.people) setPeople(j.people);
       if (j.me != null) setMe(j.me);
       if (j.shareLink != null) setShareLink(j.shareLink);
+      if (j.versionNo != null && !versionNo) setVNo(j.versionNo);
       return j;
     },
-    [base],
+    [base, versionNo],
   );
 
   useEffect(() => {
@@ -119,7 +123,7 @@ export function CommentsProvider({ versionId, versionNo, quoteId, prospect = nul
     void fetch(`/api/quotes/${quoteId}/mentions`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ids }) });
   }, [drawer, threads, me, quoteId]);
 
-  const open = useCallback((o: { target?: CommentTarget; threadId?: number } = {}) => setDrawer(o), []);
+  const open = useCallback((o: { target?: CommentTarget; threadId?: number; scope?: boolean } = {}) => setDrawer(o), []);
   const value = useMemo(() => ({ enabled, threads, open, setThreads }), [enabled, threads, open]);
   return (
     <CommentsContext.Provider value={value}>
@@ -131,7 +135,7 @@ export function CommentsProvider({ versionId, versionNo, quoteId, prospect = nul
           threads={threads}
           people={people}
           me={me}
-          versionNo={versionNo}
+          versionNo={vNo}
           audience={prospect ? 'prospect' : 'team'}
           shareLink={!prospect && shareLink}
           error={error}
@@ -235,7 +239,7 @@ export interface ThreadOps {
   audience?: 'team' | 'prospect';
 }
 interface DrawerProps {
-  state: { target?: CommentTarget; threadId?: number } | null;
+  state: { target?: CommentTarget; threadId?: number; scope?: boolean } | null;
   onClose: () => void;
   threads: CommentThread[];
   people: Person[];
@@ -271,9 +275,11 @@ function CommentsDrawer(p: DrawerProps) {
   const list = useRef<HTMLDivElement>(null);
   // Commenting on a page that's filtered out adds it to the filter, so the new comment shows.
   const tKey = p.state?.target ? p.state.target.page ?? '' : null;
+  const scoped = !!p.state?.scope;
   useEffect(() => {
+    if (tKey != null && scoped) return setPicked(tKey ? [tKey] : []);
     if (tKey != null) setPicked((k) => (k.length && !k.includes(tKey) ? [...k, tKey] : k));
-  }, [tKey]);
+  }, [tKey, scoped]);
   // Keep showing the last content while the drawer leaves.
   useEffect(() => {
     if (p.state) {

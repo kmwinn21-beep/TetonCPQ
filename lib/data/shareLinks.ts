@@ -452,7 +452,7 @@ export async function addProspectComment(db: Client, l: PublicLink, who: { email
 
 export interface ProspectNotification {
   id: number;
-  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done' | 'prospect_plan';
+  kind: 'prospect_comment' | 'prospect_open' | 'prospect_agreement' | 'prospect_proposal' | 'prospect_calc' | 'prospect_calc_add' | 'prospect_matrix_add' | 'prospect_matrix_done' | 'prospect_plan' | 'prospect_bookmark';
   /** Who: the prospect's name, or their email. */
   who: string;
   email: string;
@@ -464,6 +464,8 @@ export interface ProspectNotification {
   body: string | null;
   reply: boolean;
   versionId: number | null;
+  /** Comments: where (a deal room section's thread is "sec:<id>"). */
+  page?: string | null;
   /** Agreement requests: what they confirmed or changed. */
   agreement?: AgreementPayload | null;
   /** The ROI calculator: how many numbers they've changed. */
@@ -476,12 +478,14 @@ export interface ProspectNotification {
   proposal?: import('./proposalRequestModel').ProposalPayload | null;
   /** A plan step checked off in the deal room: the step and its plan's title. */
   plan?: { step: string; title: string } | null;
+  /** Bookmarks in the deal room (one person's, gathered for an hour): what they saved, newest first. */
+  marks?: Array<{ kind: 's' | 'c'; title: string; where: string | null }>;
 }
 
 /** Unread prospect notifications for a user on one deal (newest first). */
 export async function prospectNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
   const r = await db.execute({
-    sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
+    sql: `SELECT n.id, n.kind, n.created_at, c.id AS comment_id, c.parent_id, c.page AS c_page, c.target_label, c.body, c.prospect_email, c.prospect_name, c.version_id, e.email AS open_email,
                  a.email AS ag_email, a.name AS ag_name, a.payload AS ag_payload, pr.email AS pr_email, pr.name AS pr_name, pr.payload AS pr_payload, rc.email AS rc_email, rc.changed AS rc_changed,
                  ca.email AS ca_email, ca.name AS ca_name, ca.start_from AS ca_from, ca.added_by AS ca_by, md.email AS md_email, md.share AS md_share, md.deal_id AS md_deal, pc.step_id AS pc_step, pc.done_by AS pc_by, pc.done_email AS pc_email, ps.title AS ps_title, ps.body AS ps_body, (SELECT e3.name FROM share_link_emails e3 WHERE e3.link_id = ca.link_id AND e3.email = ca.added_by) AS ca_by_name,
                  (SELECT e2.name FROM share_link_emails e2 JOIN share_links l2 ON l2.id = e2.link_id WHERE l2.deal_id = rc.deal_id AND e2.email = rc.email AND e2.name IS NOT NULL ORDER BY e2.id DESC LIMIT 1) AS rc_name
@@ -499,14 +503,14 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
           ORDER BY n.created_at DESC, n.id DESC`,
     args: [userId, quoteId],
   });
+  const marks = await bookmarkNotifications(db, userId, quoteId);
   // Finished scoring: named only for people who share full scores; "Evaluator N" for anonymized; nothing for private.
   const doneWho = new Map<string, { who: string; email: string; done: number } | null>();
   for (const x of r.rows.filter((y) => y.kind === 'prospect_matrix_done' && y.md_email != null)) {
     const { matrixDoneLabel } = await import('./decisionMatrix');
     doneWho.set(String(x.id), await matrixDoneLabel(db, Number(x.md_deal), String(x.md_email)));
   }
-  return r.rows
-    // A step checked back off (or its plan deleted): nothing to say.
+  const rest = r.rows
     .filter((x) => x.kind !== 'prospect_plan' || (x.pc_step != null && x.ps_title != null))
     .filter((x) => (x.kind === 'prospect_plan' ? true : x.kind === 'prospect_matrix_done' ? doneWho.get(String(x.id)) != null : x.kind === 'prospect_matrix_add' || x.kind === 'prospect_calc_add' ? x.ca_email != null && x.ca_by != null : x.kind === 'prospect_calc' ? x.rc_email != null : x.kind === 'prospect_comment' ? x.comment_id != null : x.kind === 'prospect_agreement' ? x.ag_payload != null : x.kind === 'prospect_proposal' ? x.pr_payload != null : x.open_email != null))
     .map((x): ProspectNotification => {
@@ -564,8 +568,26 @@ export async function prospectNotifications(db: Client, userId: number, quoteId:
         body: comment ? String(x.body) : null,
         reply: comment && x.parent_id != null,
         versionId: comment && x.version_id != null ? Number(x.version_id) : null,
+        page: comment && x.c_page != null ? String(x.c_page) : null,
       };
     });
+  return [...rest, ...marks].sort((a, b) => (a.createdAt < b.createdAt ? 1 : a.createdAt > b.createdAt ? -1 : b.id - a.id));
+}
+
+/** Unread bookmark notifications: each gathers one person's bookmarks for an hour (left out once they're all taken off). */
+async function bookmarkNotifications(db: Client, userId: number, quoteId: number): Promise<ProspectNotification[]> {
+  const r = await db.execute({
+    sql: "SELECT n.id, n.task_id, n.created_at FROM user_notifications n WHERE n.user_id = ? AND n.read_at IS NULL AND n.kind = 'prospect_bookmark' AND n.deal_id = (SELECT deal_id FROM quotes WHERE id = ?)",
+    args: [userId, quoteId],
+  });
+  const { bookmarkBatch } = await import('./roomBookmarks');
+  const out: ProspectNotification[] = [];
+  for (const x of r.rows) {
+    const b = await bookmarkBatch(db, Number(x.task_id));
+    if (!b?.items.length) continue;
+    out.push({ id: Number(x.id), kind: 'prospect_bookmark', who: b.name || b.email, email: b.email, createdAt: b.items[0].createdAt, commentId: null, threadId: null, label: null, body: null, reply: false, versionId: null, marks: b.items.map((m) => ({ kind: m.kind, title: m.title, where: m.kind === 'c' ? m.where : null })) });
+  }
+  return out;
 }
 
 export async function markProspectNotificationsRead(db: Client, userId: number, ids: number[]): Promise<void> {

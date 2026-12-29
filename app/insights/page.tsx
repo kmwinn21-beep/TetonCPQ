@@ -14,12 +14,14 @@ import { TABS, type TabKey } from '@/lib/insights/tabs';
 import { PricingTab } from '@/components/insights/PricingTab';
 import { PilotsTab } from '@/components/insights/PilotsTab';
 import { UsageDashboard } from '@/components/usage/UsageDashboard';
+import { RoomsTab } from '@/components/insights/RoomsTab';
+import { roomInsights, roomPeriodOf } from '@/lib/insights/rooms';
 
 export const dynamic = 'force-dynamic';
 
 type Params = { tab?: string; range?: string; period?: string; market?: string; role?: string; type?: string; owner?: string };
 
-/** Insights: pricing, pilots, the sales cycle and the team's activity. Admins, and whoever has "View Insights" (RevOps and the VP of Sales by default). */
+/** Insights: pricing, pilots, the sales cycle, the team's activity and what prospects bookmark in deal rooms. Admins, and whoever has "View Insights" (RevOps and the VP of Sales by default). */
 export default async function InsightsPage({ searchParams }: { searchParams: Params }) {
   const user = await requirePageUser();
   if (!allowed(user, 'usage.view')) redirect('/deals');
@@ -27,6 +29,15 @@ export default async function InsightsPage({ searchParams }: { searchParams: Par
   const tab: TabKey = TABS.some((t) => t.key === searchParams.tab) ? (searchParams.tab as TabKey) : 'pricing';
   const markets = (await listMarkets(db)).filter((m) => m.deals > 0 || m.people > 0).map((m) => ({ code: m.code, name: m.name }));
   const market = markets.some((m) => m.code === searchParams.market) ? searchParams.market! : null;
+
+  if (tab === 'rooms') {
+    const period = roomPeriodOf(searchParams.range);
+    return (
+      <InsightsShell tab={tab}>
+        <RoomsTab r={await roomInsights(db, { period, market })} period={period} markets={markets} market={market} />
+      </InsightsShell>
+    );
+  }
 
   if (tab === 'cycle' || tab === 'team') {
     const roles = (await listRoles(db)).filter((r) => r.users > 0).map((r) => ({ key: r.key, name: r.name }));
