@@ -7,7 +7,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { pdfjs } from '@/lib/client/pdf';
 
-export function PdfPages({ url, height = '72vh', label }: { url: string; height?: string; label: string }) {
+export function PdfPages({ url, height = '72vh', label, extra }: { url: string; height?: string; label: string; /** More buttons on the bar (the carousel's Expand and Download). */ extra?: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   const [pages, setPages] = useState<Array<{ src: string; w: number; h: number }>>([]);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +83,7 @@ export function PdfPages({ url, height = '72vh', label }: { url: string; height?
           <button type="button" className={btn} aria-label="Fit" disabled={zoom === 1} onClick={() => setZoom(1)}>
             ⤢
           </button>
+          {extra}
         </div>
       )}
     </div>

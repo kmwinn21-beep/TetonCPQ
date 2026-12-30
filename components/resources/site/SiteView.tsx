@@ -302,6 +302,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
                     {edit?.noteTool?.(s)}
                     {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} pulse={pulse} onPlay={() => (markPlayed(noteOf(s.id)!.id), setNote(note?.sectionId === s.id ? null : noteOf(s.id)))} />}
+                    <ProposalButton s={s} edit={edit} onProposal={live?.onProposal ?? onProposal} />
                     {!edit && <SaveSection id={s.id} title={s.title} />}
                     <SectionComments id={s.id} title={s.title} />
                   </span>
@@ -686,3 +687,25 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
   }
 }
 
+/** Proposal summary and List pricing: "View Full Proposal" in the title row, beside Save. In the editor it shows
+ *  where it'll be (List pricing's words are typed over there; its Proposal link switch turns it off). */
+function ProposalButton({ s, edit, onProposal }: { s: RoomSection; edit: SiteEdit | null; onProposal?: () => void }) {
+  if (s.type !== 'proposal' && !(s.type === 'pricing' && s.body.proposalLink)) return null;
+  const label = s.type === 'pricing' ? s.body.button || 'View Full Proposal' : 'View Full Proposal';
+  const cls = 'inline-flex h-9 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-[#151517] px-4 text-[13px] font-semibold text-white';
+  if (edit)
+    return s.type === 'pricing' ? (
+      <span className={cls}>
+        <input aria-label="The button’s words" size={Math.max(8, s.body.button.length)} value={s.body.button} maxLength={40} placeholder="View Full Proposal" onChange={(e) => edit.patch(s.id, { body: { ...s.body, button: e.target.value } })} className="min-w-0 bg-transparent text-white outline-none placeholder:text-white/50 border-b border-dotted border-white/40 focus:border-white" />
+        <span aria-hidden="true">→</span>
+      </span>
+    ) : (
+      <span className={`${cls} opacity-70`} title="Opens the proposal for the prospect">View Full Proposal →</span>
+    );
+  if (!onProposal) return null;
+  return (
+    <button type="button" onClick={onProposal} className={`${cls} hover:bg-black transition-colors`}>
+      {label} <span aria-hidden="true">→</span>
+    </button>
+  );
+}

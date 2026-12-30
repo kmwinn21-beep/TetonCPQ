@@ -11,12 +11,42 @@ import type { Resource } from '@/lib/resources/model';
 import { emptyBlock, type LayoutBlock, type LayoutRow, type RoomPage, type RoomSection, type SectionBodies } from '@/lib/resources/site';
 import { ResourceView, metaOf, type ViewCtx } from '../Viewers';
 import type { SiteData, SiteEdit } from './SiteView';
+import { PdfPages } from '../PdfPages';
+import { DownloadIcon, ExpandIcon, popsUp } from './FilePop';
 import { CardTile, Grow, MarkBtn, Pop, btnPri, btnSec, moveTo, paras, StarBtn, showsInline, useSort } from './parts';
 
 const tool = 'w-8 h-8 grid place-items-center rounded-lg text-[13px] text-[#5A6270] hover:bg-[#F1EEE8] hover:text-teton-ink disabled:opacity-35 disabled:hover:bg-transparent transition-colors';
 const note = 'text-[12px] leading-snug text-[#8A919C]';
 
 // ------------------------------------------------------------------ carousel
+
+const barBtn = 'h-8 rounded-lg px-2 inline-flex items-center gap-1 text-[12.5px] font-semibold text-teton-ink hover:bg-teton-almost-white';
+/** A carousel's PDF or image: its viewer, with Expand (the pop-up) and Download on the bar. */
+function CarouselFile({ r, ctx, onExpand }: { r: Resource; ctx: ViewCtx; onExpand: () => void }) {
+  const extra = (
+    <>
+      <span className="mx-0.5 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />
+      <button type="button" onClick={onExpand} className={barBtn} title="Open larger">
+        <ExpandIcon /> <span className="max-sm:sr-only">Expand</span>
+      </button>
+      {r.allowDownload && (
+        <a href={ctx.fileUrl(r, { dl: true })} className={barBtn} title="Download">
+          <DownloadIcon /> <span className="max-sm:sr-only">Download</span>
+        </a>
+      )}
+    </>
+  );
+  if (r.file?.mime === 'application/pdf') return <PdfPages url={ctx.fileUrl(r)} label={r.title} extra={extra} />;
+  return (
+    <div className="relative rounded-2xl bg-[#EDEAE4]">
+      <button type="button" onClick={onExpand} className="block w-full cursor-zoom-in" aria-label={`Open ${r.title} larger`}>
+        {/* eslint-disable-next-line @next/next/no-img-element */}
+        <img src={ctx.fileUrl(r)} alt={r.description || r.title} className="mx-auto block max-h-[72vh] w-auto max-w-full" />
+      </button>
+      <div className="absolute right-3 top-3 flex items-center gap-0.5 rounded-[10px] bg-white p-[3px] shadow-[0_4px_14px_rgba(0,0,0,.15)]">{extra}</div>
+    </div>
+  );
+}
 
 export function Carousel({ s, body, data, ctx, onOpen, edit }: { s: RoomSection; body: SectionBodies['carousel']; data: SiteData; ctx: ViewCtx; onOpen: (id: number) => void; edit: SiteEdit | null }) {
   const list = body.resourceIds.map((id) => data.resources.find((x) => x.id === id)).filter((x): x is Resource => !!x);
@@ -47,7 +77,9 @@ export function Carousel({ s, body, data, ctx, onOpen, edit }: { s: RoomSection;
         {r && (
           <div className="min-w-0 self-start overflow-hidden rounded-[18px] border border-[#EFEBE4] bg-white">
             <div key={r.id} className="[animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none]">
-              {showsInline(r) ? (
+              {popsUp(r) && !edit ? (
+                <CarouselFile r={r} ctx={ctx} onExpand={() => onOpen(r.id)} />
+              ) : showsInline(r) ? (
                 <ResourceView r={r} ctx={ctx} bare />
               ) : (
                 <div className="p-4 sm:p-5">
