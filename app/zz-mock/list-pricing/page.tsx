@@ -215,7 +215,7 @@ export default function Mock() {
               <Note n={2}>Pilot rates and credits stay on the proposal; these are the rates once in service.</Note>
               <Note n={3}>Four cards to a row at most. A fifth card starts a new row, at the same width, so prices line up.</Note>
               <Note n={4}>The fifth card was added by the rep (blank, then filled in). It has no list price, so nothing is struck through.</Note>
-              <Note n={5}>OpEx / CapEx shows when the deal is priced both ways: OpEx is the subscription, CapEx buying the equipment outright (next frame). The labels are editable and the rep can turn the switch off. A deal priced one way shows no switch.</Note>
+              <Note n={5}>The prospect sees the OpEx / CapEx switch only when the rep turns it on (editor, note 6), and only on a deal priced both ways (“How do they buy?” → Both). OpEx is the subscription, CapEx buying the equipment outright (next frame). With the switch off, the prospect sees just the side the rep picks.</Note>
             </>
           }
         >
@@ -254,6 +254,7 @@ export default function Mock() {
               <Note n={3}>Included lines say “From the price book”: the defaults for that SKU. Typing over one makes it custom on this deal only.</Note>
               <Note n={4}>“+ Add a card” adds a blank card with placeholder text in every field. The rep fills in what they want and can add a list price to strike through.</Note>
               <Note n={5}>Cards drag to reorder. Past four, they wrap to the next row.</Note>
+              <Note n={6}>“Prospect can switch OpEx / CapEx” (blue): on, the prospect gets the switch; off (shown here), they don’t, and the rep picks the one side they see. It only appears when the deal’s “How do they buy?” is Both. The rep always has the switch, to edit either side.</Note>
             </>
           }
         >
@@ -269,7 +270,7 @@ export default function Mock() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-semibold text-[#2E3440]">
                 <Switch l="List price struck through" />
-                <Switch l="OpEx / CapEx switch" />
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#CFE0F7] bg-[#F4F8FE] py-1 pl-3 pr-1.5"><Switch l="Prospect can switch OpEx / CapEx" on={false} /><span className="text-[#5A6270]">They see</span><SegGroup className="relative inline-flex rounded-[9px] bg-white p-[2px] gap-0.5" thumbClass="bg-[#151517] rounded-[7px]" label="Which side the prospect sees"><button type="button" role="radio" aria-checked className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-white">OpEx</button><button type="button" role="radio" aria-checked={false} className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-[#5A6270]">CapEx</button></SegGroup></span>
                 <Switch l="What’s included" />
                 <Switch l="Quantities" />
                 <Switch l="Proposal link" />
