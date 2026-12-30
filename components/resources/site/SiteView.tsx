@@ -108,6 +108,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
   }, [cur?.id, bookmarks?.open]);
   const who = data.contact ? data.contact.name.split(/\s+/)[0]! : 'your Teton team';
   // A page tab's marker: ▶ if any of its notes is a video; played once every one has been.
+  const markCol = !edit && secs.some((s) => noteOf(s.id));
   const pageNotes = (pid: string) => (edit ? [] : data.sections.filter((s) => s.pageId === pid && !s.hidden).map((s) => noteOf(s.id)).filter((v): v is RoomVideo => !!v));
   // "On this page": the section in view.
   useEffect(() => {
@@ -262,9 +263,10 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           <h2 className="mb-2 text-[12px] font-semibold text-[#8A919C]">On this page</h2>
           {secs.map((s) => (
             <button key={s.id} type="button" onClick={() => go(s.id)} className={`relative text-left rounded-lg pl-4 pr-3 py-1.5 text-[14px] leading-snug transition-colors duration-200 before:absolute before:left-0 before:top-1/2 before:-translate-y-1/2 before:w-1.5 before:h-1.5 before:rounded-full before:transition-colors ${onSec === s.id ? 'font-semibold text-teton-ink before:bg-[#66C995]' : 'text-[#5A6270] before:bg-transparent hover:bg-white'} ${s.hidden ? 'opacity-50' : ''}`}>
-              <span className="inline-flex max-w-full items-center gap-2">
+              {/* The note markers line up in one column at the right edge. */}
+              <span className={markCol ? 'grid grid-cols-[minmax(0,1fr)_15px] items-center gap-2' : 'block'}>
                 <span className="min-w-0">{s.title}</span>
-                {!edit && noteOf(s.id) && <NoteMark key={cur?.id} audio={noteOf(s.id)!.kind === 'audio'} played={played.includes(noteOf(s.id)!.id)} pulse={pulse} who={who} />}
+                {markCol && (noteOf(s.id) ? <NoteMark key={cur?.id} audio={noteOf(s.id)!.kind === 'audio'} played={played.includes(noteOf(s.id)!.id)} pulse={pulse} who={who} /> : <span aria-hidden="true" />)}
               </span>
             </button>
           ))}
