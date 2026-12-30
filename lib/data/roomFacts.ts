@@ -14,7 +14,11 @@ import { displayName } from '@/lib/proposal/names';
 import { formatMoney, moneyOf, type MoneyFormat } from '@/lib/money';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import type { ImplementationFacts, ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
+import type { ImplementationFacts, PriceCardFact, PricingFacts, ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
+import { cardName } from '@/lib/proposal/names';
+import { computeCapex, grossBaseRows, grossSensorRow } from '@/lib/pricing/capex';
+import { bedParts } from '@/lib/proposal/offer';
+import { roomCardOf } from '@/lib/pricing/roomCard';
 import { runModel } from '@/lib/model';
 import { pilotPlan } from '@/lib/quote/pilotGoLives';
 import { normalizePlan, scheduleFor } from '@/lib/quote/implementationPlan';
@@ -136,6 +140,94 @@ export function productRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, l
   return [...by.values()].map((r) => ({ name: r.name, qty: r.qty, monthly: r.monthly ? $(r.monthly) : null, oneTime: r.oneTime ? $(r.oneTime) : null }));
 }
 
+const perOf = (book: PriceBook, sku: string): string => {
+  const p = book[sku];
+  if (p?.per && p.per !== 'flat') return p.per;
+  return p?.pricingModel?.startsWith('per_bed') ? 'bed' : 'unit';
+};
+
+/**
+ * The deal's unit prices, one card per price book item: the subscription's from its price lines (each community's
+ * rate after the pilot; pilot lines and credits left out), the purchase's from the equipment pricing. Names are each
+ * item's card name; wording from its Deal room card.
+ */
+export function pricingFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLine[], money: MoneyFormat, versionNo: number): PricingFacts {
+  const card = (sku: string, fallback: string, x: { rate: number; rateMax: number; per?: string; recurring: boolean; qty: number | null; list?: number | null }): PriceCardFact => {
+    const p = book[sku];
+    const per = x.per ?? perOf(book, sku);
+    const t = roomCardOf(p, sku, per, x.recurring);
+    const list = x.list !== undefined ? x.list : p && p.pricingModel !== 'multiplier' && p.list > 0 ? p.list : null;
+    return { key: sku, name: cardName(draft, sku, p?.cardName || p?.name || fallback), rate: x.rate, rateMax: x.rateMax, list, per, recurring: x.recurring, qty: x.qty, eyebrow: t.eyebrow, note: t.note, desc: t.desc, groups: t.groups };
+  };
+  const opex: PriceCardFact[] = [];
+  if (draft.presentation !== 'capex') {
+    const kept = lines.filter((l) => !l.pilot && l.phase !== 'pilot' && !l.concessionCode && l.unitNet >= 0 && l.qty > 0);
+    // Monthly: each community's latest rate (after any intro rate); once: every charge.
+    const latest = new Map<string, PriceLine>();
+    for (const l of kept.filter((x) => x.billing === 'monthly')) {
+      const k = `${l.communityPosition}|${l.sku}`;
+      const cur = latest.get(k);
+      if (!cur || l.startMonth > cur.startMonth) latest.set(k, l);
+    }
+    const by = new Map<string, { sku: string; desc: string; recurring: boolean; min: number; max: number; list: number; qty: number }>();
+    for (const l of [...latest.values(), ...kept.filter((x) => x.billing === 'one_time')]) {
+      const r = by.get(l.sku) ?? { sku: l.sku, desc: l.description, recurring: l.billing === 'monthly', min: l.unitNet, max: l.unitNet, list: 0, qty: 0 };
+      r.min = Math.min(r.min, l.unitNet);
+      r.max = Math.max(r.max, l.unitNet);
+      r.list = Math.max(r.list, l.unitList);
+      r.qty += l.qty;
+      by.set(l.sku, r);
+    }
+    for (const r of by.values()) opex.push(card(r.sku, r.desc, { rate: r.min, rateMax: r.max, recurring: r.recurring, qty: r.qty, list: r.list > 0 ? r.list : null }));
+    // Recurring first, then one-time (each in the price lines' order).
+    opex.sort((a, b) => Number(b.recurring) - Number(a.recurring));
+  }
+  const capex: PriceCardFact[] = [];
+  if (draft.presentation === 'capex' || draft.presentation === 'both') {
+    try {
+      const c = computeCapex(draft);
+      const ino = draft.commercial.ecall === 'inovonics';
+      const upfront = c.softwareBilling === 'upfront';
+      const parts = bedParts(draft);
+      // The price before any pilot conversion credit: the highest per unit.
+      for (const g of grossBaseRows(c)) {
+        const sku = g.key === 'none' ? SKU.capexBase : g.key === 'ecallonly' ? (ino ? SKU.capexEcallInstallInovonics : SKU.capexEcallInstallBle) : g.key === 'inovonics' ? SKU.capexBaseInovonics : SKU.capexBaseBle;
+        capex.push(card(sku, g.key === 'ecallonly' ? 'E-Call installation' : 'Base package', { rate: g.maxPer, rateMax: g.maxPer, per: g.key === 'ecallonly' ? 'bed' : 'room', recurring: false, qty: g.units }));
+      }
+      const sen = grossSensorRow(c);
+      if (sen) capex.push(card(SKU.capexSensor, 'Additional sensors', { rate: sen.maxPer, rateMax: sen.maxPer, per: 'sensor', recurring: false, qty: sen.units }));
+      const monBeds = parts.mon + parts.both;
+      if (monBeds > 0) {
+        const rate = upfront ? c.pricing.softwareUpfront ?? 480 : c.pricing.softwareRate;
+        capex.unshift(card(upfront ? SKU.capexSoftwareUpfront : SKU.capexSoftware, 'Software & services', { rate, rateMax: rate, per: 'bed', recurring: !upfront, qty: monBeds }));
+      }
+      if (parts.ecall > 0) {
+        const rate = upfront ? c.pricing.ecallSoftwareUpfront ?? 240 : c.pricing.ecallSoftware ?? 5;
+        capex.push(card(upfront ? SKU.capexEcallSoftwareUpfront : SKU.capexEcallSoftware, 'E-Call software', { rate, rateMax: rate, per: 'bed', recurring: !upfront, qty: parts.ecall }));
+      }
+      for (const it of c.items ?? []) {
+        if (capex.some((x) => x.key === it.sku) || it.qty <= 0) continue;
+        capex.push(card(it.sku, it.name, { rate: it.perUnit, rateMax: it.perUnit, recurring: it.billing === 'monthly', qty: it.qty, list: it.list > 0 ? it.list : null }));
+      }
+    } catch {
+      // No equipment pricing for this deal: the purchase side stays empty.
+    }
+  }
+  return { opex, capex, money, versionNo };
+}
+
+/** A version's unit prices for List pricing (null: no version). */
+export async function versionPricing(db: Client, dealId: number, versionId: number): Promise<PricingFacts | null> {
+  const v = await getVersion(db, versionId);
+  if (!v) return null;
+  const draft = v.status === 'draft';
+  const money = await dealMoney(db, dealId);
+  const book = (await loadPriceBook(db, money.code)).book;
+  let lines = draft || !v.outputs ? [] : await getVersionLines(db, v.id, v.inputs.communities.map((c) => c.name || 'Unnamed community'));
+  if (!lines.length) lines = buildPriceLines(v.inputs, toModelInputs(v.inputs), book, undefined, moneyOf(money));
+  return { ...pricingFacts(v.inputs, book, lines, money, v.versionNo), ...(draft ? { draft: true } : {}) };
+}
+
 /** A version's proposal facts (null: no figures saved). */
 export async function versionProposal(db: Client, dealId: number, versionId: number): Promise<ProposalFacts | null> {
   const v = await getVersion(db, versionId);
@@ -203,13 +295,15 @@ export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor
   const has = (t: RoomSection['type']) => sections.some((s) => s.type === t);
   const plans = sections.filter((s) => s.type === 'plan').map((s) => s.id);
   // Each part only when a section needs it, all at once.
-  const [proposal, agreement, people, checks, seen, implementation] = await Promise.all([
+  const [proposal, agreement, people, checks, seen, implementation, pricing] = await Promise.all([
     has('proposal') && o.proposal && o.versionId ? versionProposal(db, o.dealId, o.versionId).catch(() => null) : null,
     has('agreement') ? agreementSummary(db, o.dealId) : null,
     has('people') ? agreementPeople(db, o.dealId) : [],
     plans.length ? db.execute({ sql: `SELECT section_id, step_id, done_by, done_at FROM room_plan_checks WHERE deal_id = ? AND section_id IN (${plans.map(() => '?').join(',')})`, args: [o.dealId, ...plans] }) : null,
     o.seen ? sectionSeen(db, o.dealId) : undefined,
     has('implementation') && o.versionId ? versionImplementation(db, o.versionId).catch(() => null) : null,
+    // Unit prices are proposal figures: only for people who may see the proposal.
+    has('pricing') && o.proposal && o.versionId ? versionPricing(db, o.dealId, o.versionId).catch(() => null) : null,
   ]);
   const out: RoomFacts = {
     proposal,
@@ -217,6 +311,7 @@ export async function roomFacts(db: Client, sections: RoomSection[], o: FactsFor
     people: people.filter((p) => p.name && !o.teamEmails.has(p.email)).map((p) => ({ name: p.name!, title: p.title, organization: p.organization, signs: p.signatory })),
     checks: {},
     ...(has('implementation') ? { implementation } : {}),
+    ...(has('pricing') ? { pricing } : {}),
   };
   for (const x of checks?.rows ?? []) out.checks[`${x.section_id}:${x.step_id}`] = { by: String(x.done_by), at: String(x.done_at) };
   if (seen) out.seen = seen;

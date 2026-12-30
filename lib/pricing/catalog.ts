@@ -41,6 +41,8 @@ export interface Product {
   displayName?: string | null;
   /** A shorter name for proposal unit price cards; unset: the item name. */
   cardName?: string | null;
+  /** What a deal room's List pricing card starts with for it (lib/pricing/roomCard); unset: the standard wording. */
+  roomCard?: import('./roomCard').RoomCard | null;
 }
 
 export type Billing = 'monthly' | 'once' | 'years';

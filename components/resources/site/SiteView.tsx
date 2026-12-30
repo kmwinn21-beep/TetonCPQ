@@ -279,6 +279,12 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
                   {/* Recommendations: the rep's photo, left of the title. */}
                   {s.type === 'picks' && data.contact && <PersonPhoto name={data.contact.name} photoUrl={data.contact.photoUrl} size={40} className="flex-none" />}
+                  {/* List pricing: an eyebrow above the title. */}
+                  {s.type === 'pricing' && (edit || s.body.eyebrow) && (
+                    <span className="basis-full -mb-1.5 text-[11.5px] font-bold uppercase tracking-[0.12em] text-[#C0392B]">
+                      {edit ? <input aria-label="Eyebrow above the title" value={s.body.eyebrow} placeholder="Eyebrow (optional)" maxLength={40} onChange={(e) => edit.patch(s.id, { body: { ...s.body, eyebrow: e.target.value } })} className="w-full max-w-[320px] bg-transparent uppercase outline-none placeholder:normal-case placeholder:tracking-normal placeholder:font-normal placeholder:text-[#B0B5BC] rounded px-1 -mx-1 hover:bg-[#F4F1EB] focus:bg-[#F4F1EB]" /> : s.body.eyebrow}
+                    </span>
+                  )}
                   {edit ? (
                     <input id={`site-h-${s.id}`} aria-label="Section title" value={s.title} onChange={(e) => edit.patch(s.id, { title: e.target.value })} maxLength={120} className="min-w-0 flex-1 basis-[220px] text-[20px] sm:text-[22px] font-bold tracking-[-.02em] rounded-md px-1 -mx-1 outline-none hover:bg-[#F4F1EB] focus:bg-[#F4F1EB] transition-colors" />
                   ) : (
