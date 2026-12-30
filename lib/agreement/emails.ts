@@ -33,7 +33,9 @@ export async function agreementEmailDocs(db: Client, dealId: number, actor: Extr
     if (kind === 'sent') {
       const t = [...v.rounds].reverse().find((r) => r.side === 'teton');
       const no = t?.no ?? 1;
-      out.push({ name: d.name, round: no, detail: `Round ${no} · ready for your review`, pill: { text: 'Prospect Review', tone: 'turn' }, answered: true });
+      // Sent with others: say which are first drafts and which answer their redlines.
+      const answers = pick.length > 1 && v.rounds.some((r) => r.side === 'prospect' && r.sent && r.no < no);
+      out.push({ name: d.name, round: no, detail: pick.length > 1 ? `Round ${no} · ${answers ? 'Teton’s answer to your changes' : 'first draft'}` : `Round ${no} · ready for your review`, pill: { text: 'Prospect Review', tone: 'turn' }, answered: true });
       continue;
     }
     const p = [...v.rounds].reverse().find((r) => r.side === 'prospect' && r.sent);

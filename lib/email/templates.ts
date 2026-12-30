@@ -505,6 +505,8 @@ export interface AgreementEmailDoc {
 /** "the Master Services Agreement and the Order Form" */
 export const docList = (names: string[]) => (names.length <= 1 ? `the ${names[0] ?? 'agreement'}` : `the ${names.slice(0, -1).join(', the ')} and the ${names[names.length - 1]}`);
 const shortDoc = (n: string) => (/^master services agreement$/i.test(n) ? 'MSA' : n);
+/** "A", "A and B", "A, B and C". */
+const andList = (xs: string[]) => (xs.length <= 2 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}`);
 
 export interface AgreementDocsEmailInput {
   kind: 'sent' | 'responded';
@@ -534,19 +536,19 @@ export function agreementDocsDefaults(i: Pick<AgreementDocsEmailInput, 'kind' | 
   const names = answered.map((d) => d.name);
   const rep = firstWord(i.repName) || 'Teton';
   if (i.t?.subject && i.t.intro) {
-    const v = { 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: answered.map((d) => shortDoc(d.name)).join(' and '), 'document list': docList(names) };
+    const v = { 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: andList(answered.map((d) => shortDoc(d.name))), 'document list': docList(names) };
     // {first name} stays a placeholder here: it's filled per person.
     return { subject: fill(i.t.subject, v), intro: fill(i.t.intro.replace(/\{first name\}/gi, '\u0000'), v).replace(/\u0000/g, '{first name}') };
   }
   if (i.kind === 'sent') {
     return {
-      subject: `Your agreement with Teton is ready to review: ${answered.map((d) => shortDoc(d.name)).join(' and ')}`,
+      subject: `Your agreement with Teton is ready to review: ${andList(answered.map((d) => shortDoc(d.name)))}`,
       intro: `Hi {first name}, ${rep} sent ${docList(names)} for your review.${names.length > 1 ? ' Each one moves on its own: you can accept one and redline the other.' : ''}`,
     };
   }
   const one = answered.length === 1 ? answered[0] : null;
   return {
-    subject: `Teton responded to your ${answered.map((d) => shortDoc(d.name)).join(' and ')} changes`,
+    subject: `Teton responded to your ${andList(answered.map((d) => shortDoc(d.name)))} changes`,
     intro: one && one.round ? `Hi {first name}, ${rep} reviewed the ${one.name} you sent (round ${one.round - 1}). Here’s where it stands.` : `Hi {first name}, ${rep} reviewed the changes you sent on ${docList(names)}. Here’s where they stand.`,
   };
 }
@@ -587,8 +589,11 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
       : turn
         ? `<b style="color:${C.ink}">Happy with it?</b> Click <b style="color:${C.ink}">Accept Teton’s ${esc(turn.name)}</b> on the Agreement tab. Otherwise download round ${turn.round ?? ''}, make your changes in Word and upload it.`
         : null;
-  const tv = { 'first name': i.first, 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: i.docs.filter((d) => d.answered !== false).map((d) => shortDoc(d.name)).join(' and '), 'document list': docList(i.docs.filter((d) => d.answered !== false).map((d) => d.name)) };
+  const tv = { 'first name': i.first, 'rep name': i.repName, 'rep first name': rep, deal: i.dealName, documents: andList(i.docs.filter((d) => d.answered !== false).map((d) => shortDoc(d.name))), 'document list': docList(i.docs.filter((d) => d.answered !== false).map((d) => d.name)) };
   const heading = i.t?.heading ? fill(i.t.heading, tv) : i.kind === 'sent' ? (i.docs.filter((d) => d.answered !== false).length > 1 ? 'Your agreement documents are ready' : `Your ${shortDoc(i.docs[0]?.name ?? 'agreement')} is ready`) : 'Teton responded to your changes';
+  const many = i.docs.filter((d) => d.answered !== false).length > 1;
+  // The default button, for several documents.
+  const plural = (l: string) => (many && l === 'Review the agreement' ? 'Review the agreements' : l);
   if (i.t?.after && how && !i.viewer) how = esc(fill(i.t.after, tv)).replace(/^([^.?!]+[.?!])/, `<b style="color:${C.ink}">$1</b>`);
   const html = layout({
     baseUrl: i.baseUrl,
@@ -597,7 +602,7 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
     heading,
     lede,
     body: table + noteHtml,
-    cta: { label: i.t?.button ? fill(i.t.button, tv) : i.viewer ? 'Review the agreement' : i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response', url: i.url },
+    cta: { label: i.t?.button ? plural(fill(i.t.button, tv)) : i.viewer ? 'Review the agreement' : i.kind === 'sent' ? (many ? 'Review the agreements' : 'Review the agreement') : 'See Teton’s response', url: i.url },
     after: how ? accessNote([how]) : '',
     sentBy: i.repName,
     marks: i.marks,
@@ -613,7 +618,7 @@ export function agreementDocsEmail(i: AgreementDocsEmailInput) {
     ]),
     ...(note ? ['', `A note from ${rep}:`, note] : []),
     '',
-    `${i.kind === 'sent' ? 'Review the agreement' : 'See Teton’s response'}: ${i.url}`,
+    `${i.kind === 'sent' ? (many ? 'Review the agreements' : 'Review the agreement') : 'See Teton’s response'}: ${i.url}`,
     ...(how ? ['', how.replace(/<[^>]+>/g, '')] : []),
     '',
     `Sent by ${i.repName} · Teton`,

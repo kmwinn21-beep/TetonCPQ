@@ -172,6 +172,8 @@ export interface DocMeta {
   version: number;
   /** The prospect's side only: an upload not sent to Teton yet: a draft, waiting on a lead reviewer (for the viewer: "mine"), or sent back. */
   pending: 'draft' | 'review' | 'mine' | 'returned' | null;
+  /** Teton's side only: Teton's latest round, uploaded but not sent to the prospect yet. */
+  ready?: { no: number; fileName: string } | null;
 }
 export interface DefaultDoc {
   kind: string;
@@ -305,10 +307,19 @@ async function docMetas(db: Client, aid: number, dealSigned: boolean, viewer?: s
   };
   const sent = await db.execute({ sql: 'SELECT r.document_id, COUNT(*) AS n FROM agreement_rounds r WHERE r.agreement_id = ? AND r.sent_at IS NOT NULL AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id) GROUP BY r.document_id', args: [aid] });
   const started = new Set(sent.rows.filter((r) => Number(r.n) > 0).map((r) => Number(r.document_id)));
+  // Each document's latest round of its version: Teton's and not sent yet means it's ready to go (Teton's view only).
+  const latest = viewer
+    ? []
+    : (await db.execute({ sql: 'SELECT r.document_id, r.side, r.no, r.file_name, r.sent_at FROM agreement_rounds r WHERE r.agreement_id = ? AND r.version = (SELECT version FROM agreement_documents WHERE id = r.document_id) AND r.no = (SELECT MAX(no) FROM agreement_rounds x WHERE x.document_id = r.document_id AND x.version = r.version)', args: [aid] })).rows;
+  const readyOf = (id: number, skipped: boolean, status: Status): DocMeta['ready'] => {
+    if (viewer || skipped || status === 'final' || status === 'signed') return null;
+    const r = latest.find((x) => Number(x.document_id) === id);
+    return r && String(r.side) === 'teton' && r.sent_at == null ? { no: Number(r.no), fileName: String(r.file_name ?? '') } : null;
+  };
   return rows.map((d) => {
     const skipped = Number(d.skipped) === 1;
     const status = dealSigned && !skipped ? 'signed' : (String(d.status) as Status);
-    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)), pending: pendingOf(Number(d.id)), version: Number(d.version ?? 1) };
+    return { id: Number(d.id), kind: String(d.kind), name: String(d.name), position: Number(d.position), skipped, skipNote: d.skip_note == null ? null : String(d.skip_note), status, label: statusLabel(String(d.status) as Status, skipped, dealSigned), started: started.has(Number(d.id)), pending: pendingOf(Number(d.id)), version: Number(d.version ?? 1), ...(viewer ? {} : { ready: readyOf(Number(d.id), skipped, status) }) };
   });
 }
 
@@ -836,6 +847,26 @@ export async function sendTetonRound(db: Client, dealId: number, actor: Extract<
   );
   const names = to.map((p) => p.name || p.email);
   await log(db, dealId, Number(d.agreement_id), 'teton_send', `sent ${docName(d)} round ${Number(last.no)} to ${names.length > 3 ? `${names.slice(0, 3).join(', ')} and ${names.length - 3} more` : names.join(', ')}`, actor, Number(d.id));
+}
+
+/**
+ * Send several documents' waiting Teton rounds at once: each goes as its own round (as if sent one by one), to the
+ * same people with the same note. Everything is checked before anything is sent.
+ */
+export async function sendTetonRounds(db: Client, dealId: number, actor: Extract<Actor, { kind: 'team' }>, docIds: unknown, opts: { to?: unknown; add?: unknown; note?: unknown } = {}) {
+  if (!actor.caps.review) throw httpError('You don’t have permission to send agreement rounds', 403);
+  const ids = [...new Set((Array.isArray(docIds) ? docIds : []).map(Number).filter((n) => n > 0))].slice(0, 20);
+  if (!ids.length) throw httpError('Pick at least one document to send.');
+  for (const id of ids) {
+    const d = await needDoc(db, dealId, id);
+    const last = await latestRound(db, Number(d.id));
+    if (!last || last.side !== 'teton' || last.sent_at != null) throw httpError(`The ${docName(d)} has no Teton round waiting to send.`);
+  }
+  const added = (Array.isArray(opts.add) ? opts.add : []).map((x: NewRecipient) => String(x?.email ?? '').trim().toLowerCase()).filter(Boolean);
+  const to = Array.isArray(opts.to) ? [...(opts.to as unknown[]).map(String), ...added] : undefined;
+  // New people join on the first send; the rest go to the same people.
+  for (const [k, id] of ids.entries()) await sendTetonRound(db, dealId, actor, id, { to, add: k === 0 ? opts.add : [], note: opts.note });
+  return ids;
 }
 
 // ---------------------------------------------------------------- steps done by email (logged, with an audit record)

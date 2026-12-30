@@ -21,6 +21,8 @@ export function docState(d: DocMeta, side: Side): { label: string; tone: 'turn' 
   }
   if (d.status === 'signed') return { label: 'Signed', tone: 'done' };
   if (d.status === 'final') return { label: '✓ Final', tone: 'done' };
+  // Teton's round is uploaded and waiting to go out.
+  if (side === 'team' && d.ready) return { label: 'Ready to send', tone: 'wait' };
   if (d.status === 'draft' || !d.started) return { label: side === 'team' ? 'Not sent' : 'Coming', tone: 'idle' };
   const mine = (d.status === 'with_teton') === (side === 'team');
   // Who's reviewing (the same words on both sides); the colour says whether it's the viewer's turn.
@@ -63,6 +65,6 @@ export function DocSwitcher({ docs, current, onPick, side, dark = false }: { doc
 /** The document that needs this side first: their turn, then the one furthest from final. */
 export function docNeedingYou(docs: DocMeta[], side: Side): number | null {
   const needed = docs.filter((d) => !d.skipped);
-  const rank = (d: DocMeta) => ({ turn: 0, idle: 1, wait: 2, other: 2, done: 3 })[docState(d, side).tone];
+  const rank = (d: DocMeta) => (side === 'team' && d.ready ? 0 : { turn: 0, idle: 1, wait: 2, other: 2, done: 3 }[docState(d, side).tone]);
   return [...needed].sort((a, b) => rank(a) - rank(b) || a.position - b.position)[0]?.id ?? docs[0]?.id ?? null;
 }

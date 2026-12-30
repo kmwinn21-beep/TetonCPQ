@@ -4,7 +4,8 @@
  * Before Teton sends a round: who gets it. Everyone on the prospect's side with agreement access, ticked as on the
  * document's last send; untick someone to leave them out of this send (they keep their access). Add people with first
  * name, last name, title and email (all required) and what they can do; they join the shared link. An optional note
- * is shared with them on the round. No email goes out yet.
+ * is shared with them on the round. With `docs`, several documents' waiting rounds go together (each its own round),
+ * to the same people with the same note, and each person gets one email listing them all.
  */
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
@@ -23,7 +24,14 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const LEVEL: Record<Level, string> = { none: 'No access', view: 'View', comment: 'Comment', redline: 'Upload', lead: 'Lead reviewer' };
 const initials = (s: string) => s.split(/[\s@.]+/).filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('');
 
-export function SendDialog({ quoteId, docId, docName, dealName, round, canAddPeople, onClose, act }: { quoteId: number; docId: number | null; docName: string; dealName: string; round: { no: number; fileName: string }; canAddPeople: boolean; onClose: () => void; act: (b: Record<string, unknown>) => Promise<boolean> }) {
+export interface SendDoc {
+  id: number;
+  name: string;
+  round: { no: number; fileName: string };
+}
+export function SendDialog({ quoteId, docId, docName, dealName, round, docs, canAddPeople, onClose, onSent, act }: { quoteId: number; docId: number | null; docName: string; dealName: string; round: { no: number; fileName: string }; docs?: SendDoc[]; canAddPeople: boolean; onClose: () => void; onSent?: (names: string[], people: number) => void; act: (b: Record<string, unknown>) => Promise<boolean> }) {
+  const many = !!docs && docs.length > 1;
+  const [chosen, setChosen] = useState<Set<number>>(() => new Set((docs ?? []).map((d) => d.id)));
   const [people, setPeople] = useState<PersonView[] | null>(null);
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const [adds, setAdds] = useState<Draft[]>([]);
@@ -77,9 +85,13 @@ export function SendDialog({ quoteId, docId, docName, dealName, round, canAddPeo
     }
     setBusy(true);
     setErr(null);
-    const ok = await act({ action: 'send', to: [...picked], add: adds, note });
+    const ids = (docs ?? []).filter((d) => chosen.has(d.id)).map((d) => d.id);
+    const ok = await act(many ? { action: 'sendAll', docIds: ids, to: [...picked], add: adds, note } : { action: 'send', to: [...picked], add: adds, note });
     setBusy(false);
-    if (ok) close();
+    if (ok) {
+      if (many) onSent?.((docs ?? []).filter((d) => chosen.has(d.id)).map((d) => d.name), count);
+      close();
+    }
   };
   const p = draft ? problems(draft) : null;
   const field = (k: 'first' | 'last' | 'title' | 'email', label: string, type = 'text') => (
@@ -99,17 +111,31 @@ export function SendDialog({ quoteId, docId, docName, dealName, round, canAddPeo
 
   return createPortal(
     <div className="fixed inset-0 z-[95] grid place-items-center bg-black/40 sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && !busy && close()}>
-      <div role="dialog" aria-modal="true" aria-label={`Send the ${docName}`} className={`w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-[600px] sm:rounded-2xl bg-white shadow-2xl flex flex-col overflow-hidden ${leaving ? 'drawer-out' : 'drawer-in'}`}>
+      <div role="dialog" aria-modal="true" aria-label={many ? `Send ${docs!.length} documents` : `Send the ${docName}`} className={`w-full h-full sm:h-auto sm:max-h-[92vh] sm:max-w-[600px] sm:rounded-2xl bg-white shadow-2xl flex flex-col overflow-hidden ${leaving ? 'drawer-out' : 'drawer-in'}`}>
         <div className="px-5 sm:px-6 pt-5 pb-2">
-          <p className="text-[18px] font-semibold">Send the {docName} to {dealName}</p>
-          <p className="text-[13px] text-teton-ui-gray">Check who gets it. They’ll see it on the Agreement tab of their link.</p>
+          <p className="text-[18px] font-semibold">{many ? `Send ${chosen.size} ${chosen.size === 1 ? 'document' : 'documents'} to ${dealName}` : `Send the ${docName} to ${dealName}`}</p>
+          <p className="text-[13px] text-teton-ui-gray">{many ? 'Each goes as its own round, as if you’d sent them one by one. Everyone you pick gets one email listing them all.' : 'Check who gets it. They’ll see it on the Agreement tab of their link.'}</p>
         </div>
         <div className="flex-1 overflow-y-auto px-5 sm:px-6 pb-2">
-          <p className="mt-3 mb-1.5 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">Sending</p>
-          <div className="inline-flex flex-wrap items-baseline gap-x-2 rounded-xl border border-[#E7E2D9] px-3 py-2 text-[12.5px]">
-            <b className="font-semibold">{docName}</b>
-            <span className="text-teton-ui-gray break-all">Round {round.no} · {round.fileName}</span>
-          </div>
+          <p className="mt-3 mb-1.5 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">{many ? 'Documents' : 'Sending'}</p>
+          {many ? (
+            <div className="rounded-xl border border-[#E7E2D9] divide-y divide-[#F1EEE7]">
+              {docs!.map((d) => (
+                <label key={d.id} className="flex items-center gap-3 px-3 py-2.5 cursor-pointer min-h-[52px]">
+                  <input type="checkbox" className="w-4 h-4 accent-[#14191F]" checked={chosen.has(d.id)} onChange={(e) => setChosen((s) => { const n = new Set(s); if (e.target.checked) n.add(d.id); else n.delete(d.id); return n; })} />
+                  <span className="flex-1 min-w-0">
+                    <b className="block text-[13px] font-semibold truncate">{d.name}</b>
+                    <small className="block text-[11.5px] text-teton-ui-gray truncate">Round {d.round.no} · {d.round.fileName}</small>
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div className="inline-flex flex-wrap items-baseline gap-x-2 rounded-xl border border-[#E7E2D9] px-3 py-2 text-[12.5px]">
+              <b className="font-semibold">{docName}</b>
+              <span className="text-teton-ui-gray break-all">Round {round.no} · {round.fileName}</span>
+            </div>
+          )}
           <p className="mt-4 mb-1.5 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">Recipients</p>
           {!people ? (
             <p className="text-[12.5px] text-teton-ui-gray">Loading…</p>
@@ -172,18 +198,18 @@ export function SendDialog({ quoteId, docId, docName, dealName, round, canAddPeo
           )}
           <label className="block mt-3 text-[10.5px] font-extrabold uppercase tracking-[1px] text-teton-ui-gray">
             Note for them (optional)
-            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder={`e.g. Here’s the ${docName}. Happy to walk through it.`} className="input-field mt-1.5 normal-case tracking-normal font-normal text-[13px] resize-y" />
-            <small className="block mt-0.5 normal-case tracking-normal font-normal text-[11px]">Shown to them beside this round on the Agreement tab.</small>
+            <textarea value={note} onChange={(e) => setNote(e.target.value)} maxLength={2000} rows={3} placeholder={many ? 'e.g. Here are all of them for your team. Happy to walk through any of them.' : `e.g. Here’s the ${docName}. Happy to walk through it.`} className="input-field mt-1.5 normal-case tracking-normal font-normal text-[13px] resize-y" />
+            <small className="block mt-0.5 normal-case tracking-normal font-normal text-[11px]">{many ? 'In the email, and beside each document’s round on the Agreement tab.' : 'Shown to them beside this round on the Agreement tab.'}</small>
           </label>
           {err && <p role="alert" className="mt-3 rounded-lg bg-[#FDF0EE] px-3 py-2 text-[12.5px] text-[#B4442C]">{err}</p>}
         </div>
         <div className="flex flex-wrap items-center gap-2 px-5 sm:px-6 py-3.5 border-t border-[#F1EEE7]">
           <span className="flex-1 min-w-[180px] text-[12px] text-teton-ui-gray">
             {count ? `Sending to ${count} ${count === 1 ? 'person' : 'people'}` : 'Pick at least one person'}
-            {left.length > 0 && ` · ${left.length === 1 ? `${left[0].name || left[0].email} won’t get this one` : `${left.length} won’t get this one`}`}
+            {left.length > 0 && ` · ${left.length === 1 ? `${left[0].name || left[0].email} won’t get ${many ? 'these' : 'this one'}` : `${left.length} won’t get ${many ? 'these' : 'this one'}`}`}
           </span>
           <button type="button" className="btn-ghost" disabled={busy} onClick={close}>Cancel</button>
-          <button type="button" className="btn-primary disabled:opacity-40" disabled={busy || !count || !people} onClick={() => void send()}>{busy ? 'Sending…' : `Send to ${count} ${count === 1 ? 'person' : 'people'} →`}</button>
+          <button type="button" className="btn-primary disabled:opacity-40" disabled={busy || !count || !people || (many && !chosen.size)} onClick={() => void send()}>{busy ? 'Sending…' : many ? `Send ${chosen.size} ${chosen.size === 1 ? 'document' : 'documents'} to ${count} ${count === 1 ? 'person' : 'people'} →` : `Send to ${count} ${count === 1 ? 'person' : 'people'} →`}</button>
         </div>
       </div>
     </div>,

@@ -59,30 +59,53 @@ async function sendNotice(db: Client, key: NoticeKind, to: PersonView[], build: 
 
 /** Teton sent a round: "documents ready" for a first round, else "Teton responded", to the people it went to. */
 export async function notifyTetonSend(db: Client, dealId: number, baseUrl: string, actor: Extract<Actor, { kind: 'team' }>, docId: number) {
+  return notifyTetonSends(db, dealId, baseUrl, actor, [docId]);
+}
+
+/**
+ * Teton sent rounds on one or more documents together: one email per person, listing every document. All answers to
+ * their redlines: "Teton responded"; otherwise "documents ready" (which says which ones answer their redlines).
+ */
+export async function notifyTetonSends(db: Client, dealId: number, baseUrl: string, actor: Extract<Actor, { kind: 'team' }>, docIds: number[]) {
   const c = await ctx(db, dealId);
-  const d = await docOf(db, docId);
-  if (!c || !d) return 0;
-  const r = (await db.execute({ sql: "SELECT * FROM agreement_rounds WHERE document_id = ? AND version = ? AND side = 'teton' AND sent_at IS NOT NULL ORDER BY no DESC LIMIT 1", args: [docId, Number(d.version ?? 1)] })).rows[0];
-  if (!r) return 0;
-  const answered = (await db.execute({ sql: "SELECT 1 FROM agreement_rounds WHERE document_id = ? AND version = ? AND side = 'prospect' AND sent_at IS NOT NULL AND no < ? LIMIT 1", args: [docId, Number(d.version ?? 1), Number(r.no)] })).rows.length > 0;
-  const kind = answered ? 'responded' : 'sent';
-  const cfg = await emailConfig(db, answered ? 'ag_responded' : 'ag_sent');
-  if (!cfg.enabled) return 0;
-  let emails: string[] = [];
-  try {
-    emails = r.sent_to ? (JSON.parse(String(r.sent_to)) as string[]) : [];
-  } catch {
-    emails = [];
+  if (!c || !docIds.length) return 0;
+  const sent: Array<{ docId: number; name: string; round: Record<string, unknown>; answered: boolean; to: string[] }> = [];
+  for (const docId of docIds) {
+    const d = await docOf(db, docId);
+    if (!d) continue;
+    const r = (await db.execute({ sql: "SELECT * FROM agreement_rounds WHERE document_id = ? AND version = ? AND side = 'teton' AND sent_at IS NOT NULL ORDER BY no DESC LIMIT 1", args: [docId, Number(d.version ?? 1)] })).rows[0];
+    if (!r) continue;
+    const answered = (await db.execute({ sql: "SELECT 1 FROM agreement_rounds WHERE document_id = ? AND version = ? AND side = 'prospect' AND sent_at IS NOT NULL AND no < ? LIMIT 1", args: [docId, Number(d.version ?? 1), Number(r.no)] })).rows.length > 0;
+    let to: string[] = [];
+    try {
+      to = r.sent_to ? (JSON.parse(String(r.sent_to)) as string[]) : [];
+    } catch {
+      to = [];
+    }
+    sent.push({ docId, name: String(d.name), round: r as Record<string, unknown>, answered, to });
   }
-  const to = c.people.filter((p) => emails.includes(p.email));
-  const note = (await db.execute({ sql: "SELECT body FROM agreement_notes WHERE round_id = ? AND visibility = 'shared' AND author_id IS NOT NULL ORDER BY id DESC LIMIT 1", args: [Number(r.id)] })).rows[0];
+  if (!sent.length) return 0;
+  const kind = sent.every((x) => x.answered) ? 'responded' : 'sent';
+  const cfg = await emailConfig(db, kind === 'responded' ? 'ag_responded' : 'ag_sent');
+  if (!cfg.enabled) return 0;
+  const emails = new Set(sent.flatMap((x) => x.to));
+  const to = c.people.filter((p) => emails.has(p.email));
+  // The note is the same on every round of one send: take the first one's.
+  const note = (await db.execute({ sql: "SELECT body FROM agreement_notes WHERE round_id = ? AND visibility = 'shared' AND author_id IS NOT NULL ORDER BY id DESC LIMIT 1", args: [Number(sent[0].round.id)] })).rows[0];
   const me = await userEmail(db, actor.id);
-  // A walkthrough on the round (shared with them): the email says so.
-  const walk = (await db.execute({ sql: "SELECT v.kind, v.seconds, u.name FROM room_videos v LEFT JOIN users u ON u.id = v.created_by WHERE v.target = ? AND v.internal = 0", args: [`round:${Number(r.id)}`] })).rows[0];
-  const walkLine = walk ? `${String(walk.name ?? actor.name ?? 'Teton').split(/\s+/)[0]} left a ${clock(Number(walk.seconds))} ${walk.kind === 'audio' ? 'audio' : 'video'} walkthrough of this round. Open the agreement to ${walk.kind === 'audio' ? 'listen' : 'watch'}.` : null;
-  const noteText = [note ? String(note.body) : null, walkLine].filter(Boolean).join('\n\n') || null;
+  // A walkthrough on a round (shared with them): the email says so.
+  const walks: string[] = [];
+  for (const x of sent) {
+    const walk = (await db.execute({ sql: "SELECT v.kind, v.seconds, u.name FROM room_videos v LEFT JOIN users u ON u.id = v.created_by WHERE v.target = ? AND v.internal = 0", args: [`round:${Number(x.round.id)}`] })).rows[0];
+    if (!walk) continue;
+    const who = String(walk.name ?? actor.name ?? 'Teton').split(/\s+/)[0];
+    const what = `a ${clock(Number(walk.seconds))} ${walk.kind === 'audio' ? 'audio' : 'video'} walkthrough`;
+    walks.push(sent.length > 1 ? `${who} left ${what} of the ${x.name}.` : `${who} left ${what} of this round. Open the agreement to ${walk.kind === 'audio' ? 'listen' : 'watch'}.`);
+  }
+  if (walks.length && sent.length > 1) walks.push('Open the agreement to watch or listen.');
+  const noteText = [note ? String(note.body) : null, walks.join(' ') || null].filter(Boolean).join('\n\n') || null;
   for (const p of to) {
-    const m = await renderAgreementEmail(db, dealId, actor, baseUrl, { kind, docIds: [docId], note: noteText }, { name: p.name, email: p.email });
+    const m = await renderAgreementEmail(db, dealId, actor, baseUrl, { kind, docIds: sent.map((x) => x.docId), note: noteText }, { name: p.name, email: p.email });
     await mailer().send({ fromName: `${actor.name || 'Teton'} (Teton)`, to: p.email, replyTo: me?.email ?? null, subject: m.subject, html: m.html, text: m.text });
   }
   return to.length;
