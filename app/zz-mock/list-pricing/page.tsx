@@ -4,13 +4,13 @@
 import { SegGroup } from '@/components/form/SegGroup';
 
 type Group = { head: string; items: string[] };
-type Card = { key: string; eyebrow: string; name: string; rate: number | null; list: number | null; unit: string; recurring: boolean; note: string; desc: string; incl: string; groups: Group[]; qty: string; tag?: string; custom?: boolean; blank?: boolean };
+type Card = { key: string; eyebrow: string; name: string; rate: number | null; list: number | null; unit: string; recurring: boolean; note: string; desc: string; incl: string; groups: Group[]; qty: string; custom?: boolean; blank?: boolean };
 
 // Demo numbers only. Names are each SKU's card name; included lines are each SKU's defaults from the price book.
 const BOOK: Card[] = [
   {
     key: 'mon', eyebrow: 'Subscription', name: 'AI Resident Monitoring', rate: 27.9, list: 31.5, unit: 'bed', recurring: true, note: 'Per bed, billed monthly · 36-month term', incl: 'Includes',
-    desc: 'Fall detection and prevention in every resident room, with alerts to your staff’s phones.', tag: 'In your proposal', qty: '120 beds in your proposal',
+    desc: 'Fall detection and prevention in every resident room, with alerts to your staff’s phones.', qty: '120 beds in your proposal',
     groups: [{ head: 'Care', items: ['AI fall detection & prevention', 'Bed and room exit alerts', 'Privacy-first sensors (no cameras)'] }, { head: 'Your team', items: ['Staff app & alerts', 'Insights dashboard', '24/7 support'] }],
   },
   {
@@ -25,6 +25,24 @@ const BOOK: Card[] = [
   },
   {
     key: 'sensor', eyebrow: 'One-time', name: 'Additional Sensors', rate: 140, list: 140, unit: 'sensor', recurring: false, note: 'Per sensor, one-time', incl: 'Includes',
+    desc: 'For larger rooms, bathrooms or shared suites that need a second view.', qty: '14 sensors in your proposal',
+    groups: [{ head: 'Hardware', items: ['Mounting hardware', 'Configured with the room'] }],
+  },
+];
+// CapEx: the same deal bought outright (equipment once, then software & services).
+const CAPEX: Card[] = [
+  {
+    key: 'cbase', eyebrow: 'Equipment · one-time', name: 'Base package', rate: 3950, list: 4400, unit: 'bed', recurring: false, note: 'Per bed, one-time · title passes at install', incl: 'Includes',
+    desc: 'The edge unit and sensor for each room, installed. No separate installation charge.', qty: '120 beds in your proposal',
+    groups: [{ head: 'In each room', items: ['Edge unit + sensor', 'Installation & testing', 'Perpetual embedded license'] }],
+  },
+  {
+    key: 'csoft', eyebrow: 'Subscription', name: 'Software and services', rate: 9, list: 9, unit: 'bed', recurring: true, note: 'Per bed, billed monthly', incl: 'Includes',
+    desc: 'The staff app, alerts and insights, with updates and support, while you run Teton.', qty: '120 beds in your proposal',
+    groups: [{ head: 'Your team', items: ['Staff app & alerts', 'Insights dashboard', 'Updates & 24/7 support'] }],
+  },
+  {
+    key: 'csens', eyebrow: 'Equipment · one-time', name: 'Additional Sensors', rate: 295, list: 295, unit: 'sensor', recurring: false, note: 'Per sensor, one-time', incl: 'Includes',
     desc: 'For larger rooms, bathrooms or shared suites that need a second view.', qty: '14 sensors in your proposal',
     groups: [{ head: 'Hardware', items: ['Mounting hardware', 'Configured with the room'] }],
   },
@@ -63,10 +81,9 @@ function PriceCard({ c, edit = false, over = {}, compact = false }: { c: Card; e
   const blank = !!c.blank;
   const mute = blank ? 'text-[#B0B5BC]' : '';
   return (
-    <div className={`relative flex flex-col rounded-[18px] ${c.tag ? 'border-2 border-[#66C995] shadow-[0_0_0_4px_rgba(102,201,149,0.12)]' : blank ? 'border-2 border-dashed border-[#B0B5BC]' : ring} bg-white p-5`}>
+    <div className={`relative flex flex-col rounded-[18px] ${blank ? 'border-2 border-dashed border-[#B0B5BC]' : ring} bg-white p-5`}>
       <div className="flex items-start gap-2">
         <p className={`text-[11px] font-bold uppercase tracking-[0.1em] text-[#C0392B] ${mute}`}><F edit={edit} on={over.eyebrow}>{c.eyebrow}</F></p>
-        {c.tag && <span className="ml-auto -mt-0.5 rounded-full bg-[#151517] px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-[0.08em] text-white"><F edit={edit}>{c.tag}</F></span>}
       </div>
       <h3 className={`mt-1.5 text-[16px] font-bold text-[#151517] ${mute}`}><F edit={edit} on={over.name}>{c.name}</F></h3>
       <div className="mt-3 flex flex-wrap items-end gap-x-2 gap-y-1">
@@ -115,12 +132,12 @@ function PriceCard({ c, edit = false, over = {}, compact = false }: { c: Card; e
   );
 }
 
-function Toggle({ annual = false, edit = false }: { annual?: boolean; edit?: boolean }) {
+function Toggle({ capex = false, edit = false }: { capex?: boolean; edit?: boolean }) {
   return (
-    <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="Monthly or annual">
+    <SegGroup className="relative inline-flex rounded-[10px] bg-[#F1EEE8] p-[3px] gap-0.5" thumbClass="bg-white shadow-sm rounded-[8px]" label="OpEx or CapEx">
       {[false, true].map((a) => (
-        <button key={String(a)} type="button" role="radio" aria-checked={annual === a} className={`relative z-[1] min-h-[32px] px-3.5 rounded-[8px] text-[12.5px] font-semibold ${annual === a ? 'text-[#151517]' : 'text-[#5A6270]'}`}>
-          <F edit={edit}>{a ? 'Annual' : 'Monthly'}</F>
+        <button key={String(a)} type="button" role="radio" aria-checked={capex === a} title={a ? 'Buy the equipment outright' : 'A monthly subscription'} className={`relative z-[1] min-h-[32px] px-3.5 rounded-[8px] text-[12.5px] font-semibold ${capex === a ? 'text-[#151517]' : 'text-[#5A6270]'}`}>
+          <F edit={edit}>{a ? 'CapEx' : 'OpEx'}</F>
         </button>
       ))}
     </SegGroup>
@@ -184,7 +201,7 @@ export default function Mock() {
           One card per product in the deal: the deal’s actual rate per unit, with the list price struck through when the rate is lower. Included lines come from each product’s defaults in the price book. Every piece of text can be typed over, the rep can add blank cards, and cards sit four to a row at most. Demo numbers.
         </p>
         <div className="mt-4 flex flex-wrap gap-2 text-[12.5px] font-semibold">
-          {['Deal’s rate, list struck through', 'Included lines from the price book', 'Every text editable, eyebrows too', 'Blank cards', '4 per row max'].map((x) => (
+          {['OpEx / CapEx switch', 'Deal’s rate, list struck through', 'Included lines from the price book', 'Every text editable, eyebrows too', 'Blank cards', '4 per row max'].map((x) => (
             <span key={x} className="rounded-full bg-[#E4F5EA] px-3 py-1 text-[#23774D]">✓ {x}</span>
           ))}
         </div>
@@ -198,7 +215,7 @@ export default function Mock() {
               <Note n={2}>Pilot rates and credits stay on the proposal; these are the rates once in service.</Note>
               <Note n={3}>Four cards to a row at most. A fifth card starts a new row, at the same width, so prices line up.</Note>
               <Note n={4}>The fifth card was added by the rep (blank, then filled in). It has no list price, so nothing is struck through.</Note>
-              <Note n={5}>Monthly / Annual switches the recurring rates (one-time ones stay). The rep can turn it off.</Note>
+              <Note n={5}>OpEx / CapEx shows when the deal is priced both ways: OpEx is the subscription, CapEx buying the equipment outright (next frame). The labels are editable and the rep can turn the switch off. A deal priced one way shows no switch.</Note>
             </>
           }
         >
@@ -209,12 +226,30 @@ export default function Mock() {
           </Section>
         </Frame>
 
+        {/* 1b · CapEx */}
+        <Frame
+          label="1b · The same section with CapEx picked"
+          notes={
+            <>
+              <Note n={1}>The cards switch to the deal’s CapEx lines: the equipment per bed (once, title passes at install), software and services per bed per month, and extra sensors. Each still shows the deal’s rate against list.</Note>
+              <Note n={2}>Cards the rep added (Clinical onboarding) show under both, unless the rep pins a card to OpEx or CapEx.</Note>
+              <Note n={3}>The intro and footer can have their own words for each side.</Note>
+            </>
+          }
+        >
+          <Section intro="Buy the equipment once, then a monthly rate for the software and services. Your rate per unit, against our list price." right={<Toggle capex />}>
+            <div className="grid grid-cols-4 gap-4">
+              {[...CAPEX, OWN].map((c) => <PriceCard key={c.key} c={c} />)}
+            </div>
+          </Section>
+        </Frame>
+
         {/* 2 · Editor */}
         <Frame
           label="2 · The rep’s editor: every text editable, blank cards"
           notes={
             <>
-              <Note n={1}>Every text has a dotted underline: the section eyebrow, title, intro, each card’s eyebrow, name, price, struck price, unit, billing line, badge, description, “Includes”, group names, lines, the quantity line, the footer text and the button. Click and type.</Note>
+              <Note n={1}>Every text has a dotted underline: the section eyebrow, title, intro, the OpEx / CapEx labels, each card’s eyebrow, name, price, struck price, unit, billing line, badge, description, “Includes”, group names, lines, the quantity line, the footer text and the button. Click and type.</Note>
               <Note n={2}>A typed value shows <Custom /> (amber) and the deal stops changing it. ↺ puts the deal’s or the price book’s value back.</Note>
               <Note n={3}>Included lines say “From the price book”: the defaults for that SKU. Typing over one makes it custom on this deal only.</Note>
               <Note n={4}>“+ Add a card” adds a blank card with placeholder text in every field. The rep fills in what they want and can add a list price to strike through.</Note>
@@ -234,7 +269,7 @@ export default function Mock() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-semibold text-[#2E3440]">
                 <Switch l="List price struck through" />
-                <Switch l="Monthly / Annual switch" />
+                <Switch l="OpEx / CapEx switch" />
                 <Switch l="What’s included" />
                 <Switch l="Quantities" />
                 <Switch l="Proposal link" />
@@ -331,7 +366,7 @@ export default function Mock() {
           label="4 · Phone"
           notes={
             <>
-              <Note n={1}>One card per row, the tagged card first. The struck list price wraps under the rate if it doesn’t fit.</Note>
+              <Note n={1}>One card per row, with the OpEx / CapEx switch under the title. The struck list price wraps under the rate if it doesn’t fit.</Note>
               <Note n={2}>“What’s included” folds away on each card (animated), so the prices stay close together.</Note>
             </>
           }
