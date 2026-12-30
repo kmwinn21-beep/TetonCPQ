@@ -57,7 +57,6 @@ export interface PricingBody {
   labels: Record<PriceSide, string>;
   /** "Includes", above each card's included lines. */
   incl: string;
-  footer: string;
   button: string;
   cards: PriceCardEdit[];
 }
@@ -79,7 +78,6 @@ export const PRICING_DEFAULTS: Omit<PricingBody, 'cards'> = {
   perRow: 4,
   labels: { opex: 'OpEx', capex: 'CapEx' },
   incl: 'Includes',
-  footer: 'Your rates for this proposal, with the list price struck through where yours is lower. Your proposal has the totals.',
   button: 'View Full Proposal',
 };
 
@@ -132,7 +130,6 @@ export function pricingBodyOf(v: unknown): PricingBody {
     perRow: o.perRow === 2 || o.perRow === 3 ? o.perRow : 4,
     labels: { opex: line(lab.opex, 20) || d.labels.opex, capex: line(lab.capex, 20) || d.labels.capex },
     incl: t('incl', 40),
-    footer: typeof o.footer === 'string' ? str(o.footer, 300) : d.footer,
     button: t('button', 40),
     cards,
   };

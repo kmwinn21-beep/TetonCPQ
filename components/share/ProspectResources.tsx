@@ -19,7 +19,8 @@ import { SiteView } from '@/components/resources/site/SiteView';
 import { MarksContext } from '@/components/resources/site/parts';
 import { BookmarksView, useBookmarks } from './ProspectBookmarks';
 import type { SiteLive } from '@/components/resources/site/LiveSections';
-import { EMPTY_FACTS } from '@/lib/resources/site';
+import { EMPTY_FACTS, sectionCards } from '@/lib/resources/site';
+import { FilePop, popsUp } from '@/components/resources/site/FilePop';
 import { ResourceView, fileKind, metaOf, sizeOf, type ViewCtx } from '@/components/resources/Viewers';
 import type { FloorPlanInfo, ProspectRoom, RoomPerson } from '@/lib/data/dealRooms';
 import type { Resource } from '@/lib/resources/model';
@@ -218,7 +219,7 @@ export function useResourcesTab(token: string, proposalPage: string | null, team
     setTabState('resources');
     window.scrollTo({ top: 0 });
   }, []);
-  return { room, plans, docs, tab, setTab, sel, select, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection, bmOpen, setBmOpen, openBookmarks };
+  return { room, plans, docs, tab, setTab, sel, select, markSeen, isNew, everSeen, returning, watched, newCount, push, menu, setMenu, bm, jump, setJump, goSection, bmOpen, setBmOpen, openBookmarks };
 }
 export type ResourcesTab = ReturnType<typeof useResourcesTab>;
 
@@ -417,7 +418,23 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
     const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     setTimeout(() => document.getElementById(`site-sec-${sec.id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' }), 120);
   }, [jump, setJump, room.roomSections]);
+  // Website rooms: PDFs and images open in a pop-up over the page (with the section's other ones, to move between);
+  // links go straight to the page, in a new tab. Anything else opens on its own page, as before.
+  const [pop, setPop] = useState<{ items: Resource[]; i: number } | null>(null);
   const openFromSite = (id: number) => {
+    const x = room.resources.find((c) => c.id === id);
+    if (x && room.style === 'website' && (popsUp(x) || (x.kind === 'link' && x.url))) {
+      rt.push({ target: 'item', resourceId: id, kind: 'open' });
+      rt.markSeen(x);
+      if (x.kind === 'link') {
+        window.open(ctx.goUrl(x), '_blank', 'noopener,noreferrer');
+        return;
+      }
+      const sec = room.roomSections.find((s) => s.pageId === sitePage && sectionCards(s).includes(id)) ?? room.roomSections.find((s) => sectionCards(s).includes(id));
+      const items = sec ? sectionCards(sec).map((c) => room.resources.find((y) => y.id === c)).filter((y): y is Resource => popsUp(y)) : [x];
+      setPop({ items, i: Math.max(0, items.findIndex((y) => y.id === id)) });
+      return;
+    }
     siteY.current = window.scrollY;
     rt.select(id);
   };
@@ -645,6 +662,7 @@ export function ResourcesView({ rt, token, allowComments, agreement = null, docR
           />
           </MarksContext.Provider>
         )}
+        <FilePop open={pop} ctx={ctx} onClose={() => setPop(null)} />
       </div>
     );
   return (

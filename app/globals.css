@@ -487,6 +487,10 @@ h1, h2, h3 { font-family: var(--font-heading), sans-serif; }
 @keyframes sheetUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
 @keyframes panelIn { from { transform: translateX(100%); } to { transform: translateX(0); } }
 @keyframes fadeScale { from { transform: scale(.97); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+/* A pop-up leaving (the file pop-up). */
+@keyframes popFadeOut { to { opacity: 0; } }
+.pop-fade-out { animation: popFadeOut .18s ease-in forwards; }
+@media (prefers-reduced-motion: reduce) { .pop-fade-out { animation: none; } }
 
 /* A panel that rises from the bottom on a phone and slides in from the right from sm. */
 .sheet-or-panel { animation: sheetUp .25s ease-out; }

@@ -1,6 +1,7 @@
 'use client';
 
 /** Small pieces the website room's sections share (SiteView, SiteMedia). */
+import { ExpandIcon, popsUp } from './FilePop';
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { useComments, BubbleIcon } from '@/components/proposal/Comments';
 import type { Resource } from '@/lib/resources/model';
@@ -24,7 +25,9 @@ export function Grow({ value, onChange, label, className = '', placeholder }: { 
 
 export function CardTile({ r, onOpen, wide = false, foot = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean }) {
   const look = cardLook(r);
-  const sub = [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+  // Links go straight to the page (a new tab), PDFs and images open in a pop-up: the tile says so.
+  const host = r.kind === 'link' && r.url ? hostOf(r.url) : null;
+  const sub = host ? `${host} · opens in a new tab` : [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
   return (
     <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''}`}>
       <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
@@ -35,10 +38,25 @@ export function CardTile({ r, onOpen, wide = false, foot = false }: { r: Resourc
         {r.description && <span className="mt-0.5 block text-[13px] leading-snug text-[#5A6270] line-clamp-2">{r.description}</span>}
         <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C]">{sub}</span>
       </span>
-      <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
+      {host ? (
+        <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">↗</span>
+      ) : popsUp(r) ? (
+        <span className="self-center text-[#8A919C] group-hover:text-teton-ink group-hover:scale-110 transition-transform" aria-hidden="true"><ExpandIcon className="h-4 w-4" /></span>
+      ) : (
+        <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
+      )}
     </button>
   );
 }
+
+/** "teton.ai" from a link. */
+export const hostOf = (url: string) => {
+  try {
+    return new URL(url).hostname.replace(/^www\./, '');
+  } catch {
+    return null;
+  }
+};
 
 /** A small panel under its button that fades in and back out (showing what it had while it leaves). */
 export function Pop({ open, onClose, children, className = '', label }: { open: boolean; onClose: () => void; children: React.ReactNode; className?: string; label: string }) {

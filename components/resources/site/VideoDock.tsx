@@ -471,14 +471,21 @@ function NoteBox({ v, media, ctx, leaving, onClose }: { v: RoomVideo; media: Sit
 
 /** Beside a section's Save: its note, with the rep's photo, ▶ and its length. A Teton-green border makes it stand
  *  out, and it pulses for the first 8 seconds on a page (`pulse`). */
+/** The Teton play logo in a round chip: what note buttons and the room video's button show. */
+export function PlayLogo({ size, soft = false }: { size: number; soft?: boolean }) {
+  return (
+    <span className={`grid flex-none place-items-center rounded-full ${soft ? 'bg-[#F4F1EB]' : 'bg-white'}`} style={{ width: size, height: size }} aria-hidden="true">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/Teton_Play_Logo.png" alt="" width={Math.round(size * 0.6)} height={Math.round(size * 0.56)} className="object-contain" style={{ width: Math.round(size * 0.6), height: Math.round(size * 0.6) }} />
+    </span>
+  );
+}
+
 export function NoteButton({ v, contact, playing, onPlay, pulse = false }: { v: RoomVideo; contact: RoomPerson | null; playing: boolean; onPlay: () => void; pulse?: boolean }) {
   const audio = v.kind === 'audio';
   return (
     <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
-      <span className="relative flex-none">
-        {contact ? <PersonPhoto name={contact.name} photoUrl={contact.photoUrl} size={28} /> : <span className="grid h-7 w-7 place-items-center rounded-full bg-[#EEF0F2] text-[12px]">{audio ? '🎙' : '🎥'}</span>}
-        <span className={`absolute -bottom-0.5 -right-0.5 grid h-3.5 w-3.5 place-items-center rounded-full text-[7px] text-white ${playing ? 'bg-[#3FA672]' : 'bg-[#151517]'}`}>{playing ? '❚❚' : '▶'}</span>
-      </span>
+      <PlayLogo size={28} soft={!playing} />
       <span className="max-sm:sr-only">{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
       <span className="tabular-nums max-sm:hidden">{clock(v.seconds)}</span>
     </button>
@@ -520,16 +527,18 @@ function TuckedVideo({ v, ctx, seen, fresh, onOpen }: { v: RoomVideo; ctx: DockC
       </span>
       <button type="button" onClick={onOpen} aria-label={tip} className="inline-flex h-[52px] items-center gap-2.5 rounded-full bg-[#151517] pl-1.5 pr-1.5 text-left text-white shadow-[0_14px_30px_-10px_rgba(21,21,23,.6)] ring-white transition-shadow duration-200 hover:ring-4 hover:ring-[#2F7BEA]/30 sm:pr-4">
         <span className="relative flex-none">
-          {ctx.contact ? <PersonPhoto name={name} photoUrl={ctx.contact.photoUrl} size={40} /> : <span className="grid h-10 w-10 place-items-center rounded-full bg-[#2E3440] text-[15px]">▶</span>}
+          <PlayLogo size={40} />
           {!watched && !fresh && (
             <svg viewBox="0 0 44 44" className="absolute -inset-[2px] h-[44px] w-[44px] -rotate-90" aria-hidden="true">
               <circle cx="22" cy="22" r="20.5" fill="none" stroke="rgba(255,255,255,.18)" strokeWidth="2.5" />
               {part > 0 && <circle cx="22" cy="22" r="20.5" fill="none" stroke="#3FA672" strokeWidth="2.5" strokeDasharray={C} strokeDashoffset={C * (1 - part)} strokeLinecap="round" />}
             </svg>
           )}
-          <span className={`absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full ring-2 ring-[#151517] ${watched ? 'bg-[#3FA672] text-white' : 'bg-white text-[#151517]'}`} aria-hidden="true">
-            {watched ? <Icon d="M5 12.5l4.5 4.5L19 7" className="h-2.5 w-2.5" /> : <svg viewBox="0 0 16 16" className="h-2 w-2" fill="currentColor"><path d="M4 2.5v11l9-5.5z" /></svg>}
-          </span>
+          {watched && (
+            <span className="absolute -bottom-0.5 -right-0.5 grid h-[18px] w-[18px] place-items-center rounded-full bg-[#3FA672] text-white ring-2 ring-[#151517]" aria-hidden="true">
+              <Icon d="M5 12.5l4.5 4.5L19 7" className="h-2.5 w-2.5" />
+            </span>
+          )}
           {fresh && <span className="absolute -right-1 -top-1 h-3 w-3 rounded-full bg-[#E8664A] ring-2 ring-[#151517]" aria-hidden="true" />}
         </span>
         <span className="leading-tight max-sm:hidden">

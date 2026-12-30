@@ -431,7 +431,7 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
     case 'roi':
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer) } };
     case 'pricing':
-      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), capexText: fillCustomer(s.body.capexText, customer), footer: fillCustomer(s.body.footer, customer) } };
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), capexText: fillCustomer(s.body.capexText, customer) } };
     case 'implementation':
       return { ...s, body: { ...s.body, blocks: s.body.blocks.map((b) => (b.kind === 'text' ? { ...b, text: fillCustomer(b.text, customer) } : b)) } };
     case 'plan':

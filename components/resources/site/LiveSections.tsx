@@ -100,7 +100,7 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
         </div>
       );
     case 'pricing':
-      return <PricingSection s={s} body={s.body} facts={live.facts.pricing} edit={edit} onProposal={live.onProposal} />;
+      return <PricingSection s={s} body={s.body} facts={live.facts.pricing} edit={edit} />;
     case 'agreement': {
       const a = live.facts.agreement;
       return (
@@ -387,23 +387,18 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
           </table>
         </div>
       )}
+      {/* View Full Proposal sits beside Save, in the section's title row. */}
+      {(edit || live.onAgreement) && (
       <div className="mt-4 flex flex-wrap items-center gap-3">
-        {!edit && live.onProposal && (
-          <button type="button" onClick={live.onProposal} className={btnPri}>
-            View Full Proposal →
-          </button>
-        )}
         {!edit && live.onAgreement && (
           <button type="button" onClick={live.onAgreement} className={btnSec}>
             Review Agreements →
           </button>
         )}
-        {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo ? (
+        {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo && (
           <span className="rounded-[10px] bg-[#FFF4D6] px-2.5 py-1.5 text-[12.5px] leading-snug text-[#8A5A00]">
             Showing {f.draft ? 'your draft, ' : ''}v{f.versionNo}. The prospect sees v{live.sharedVersionNo}, the version the link shares, until you share this one.
           </span>
-        ) : (
-          <span className="text-[12.5px] text-[#8A919C]">{f.draft ? `From your draft, v${f.versionNo}. It updates as you change the deal.` : `From proposal v${f.versionNo}. It updates when the proposal does.`}</span>
         )}
         {edit && (
           <button type="button" role="switch" aria-checked={body.lines} onClick={() => edit.patch(s.id, { body: { lines: !body.lines } })} className="ml-auto flex items-center gap-2 min-h-[36px] text-[13px] font-semibold text-[#4A515C]">
@@ -414,6 +409,7 @@ function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies
           </button>
         )}
       </div>
+      )}
     </div>
   );
 }

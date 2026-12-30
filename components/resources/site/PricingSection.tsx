@@ -252,7 +252,7 @@ function Card({ c, body, money, edit, setText, setPrice, setGroups, reset, tools
   );
 }
 
-export function PricingSection({ s, body, facts, edit, onProposal, loading }: { s: RoomSection; body: PricingBody; facts: PricingFacts | null | undefined; edit: SiteEdit | null; onProposal?: () => void; loading?: boolean }) {
+export function PricingSection({ s, body, facts, edit, loading }: { s: RoomSection; body: PricingBody; facts: PricingFacts | null | undefined; edit: SiteEdit | null; loading?: boolean }) {
   const sides = sidesOf(facts);
   const both = sides.length > 1;
   const [view, setView] = useState<PriceSide>(body.side);
@@ -424,23 +424,6 @@ export function PricingSection({ s, body, facts, edit, onProposal, loading }: { 
           </button>
         )}
       </div>
-      {body.proposalLink && (
-        <div className="mt-5 flex flex-col items-stretch gap-3 rounded-[14px] border border-dashed border-[#CFC8BA] px-5 py-3.5 sm:flex-row sm:items-center">
-          <div className="min-w-0 flex-1 text-[13.5px] text-[#5A6270]">
-            {edit ? <Grow label="Footer text" value={body.footer} onChange={(v) => set({ footer: v })} className="!bg-transparent !p-0 !text-[13.5px] border-0 border-b border-dotted !rounded-none !border-[#B0B5BC]" /> : body.footer}
-          </div>
-          <button type="button" onClick={edit ? undefined : onProposal} disabled={!edit && !onProposal} className="inline-flex min-h-[42px] items-center justify-center gap-1 rounded-full bg-[#151517] px-5 text-[13.5px] font-semibold text-white disabled:opacity-60">
-            {edit ? (
-              <span className="text-white [&_input]:text-white [&_input]:border-white/40">
-                <Fit label="Button" value={body.button} onChange={(v) => set({ button: v })} />
-              </span>
-            ) : (
-              body.button
-            )}{' '}
-            <span aria-hidden="true">→</span>
-          </button>
-        </div>
-      )}
     </div>
   );
 }
