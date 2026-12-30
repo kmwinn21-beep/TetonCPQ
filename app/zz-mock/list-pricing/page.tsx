@@ -75,7 +75,8 @@ function F({ edit, on, children, className = '' }: { edit: boolean; on?: boolean
   );
 }
 
-function PriceCard({ c, edit = false, over = {}, compact = false }: { c: Card; edit?: boolean; over?: Record<string, boolean>; compact?: boolean }) {
+type Disc = 'pct' | 'usd' | 'off';
+function PriceCard({ c, edit = false, over = {}, compact = false, disc = 'pct' }: { c: Card; edit?: boolean; over?: Record<string, boolean>; compact?: boolean; disc?: Disc }) {
   const off = c.rate != null && c.list != null && c.list > c.rate + 0.004 ? Math.round((1 - c.rate / c.list) * 100) : 0;
   const per = c.recurring ? `${c.unit} / month` : c.unit;
   const blank = !!c.blank;
@@ -92,7 +93,7 @@ function PriceCard({ c, edit = false, over = {}, compact = false }: { c: Card; e
         <span className={`pb-1 text-[13px] font-semibold text-[#5A6270] ${mute}`}><F edit={edit} on={over.unit}>{per}</F></span>
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {off > 0 && <span className="rounded-full bg-[#E4F5EA] px-2 py-0.5 text-[11.5px] font-bold text-[#23774D]"><F edit={edit}>{`${off}% off list`}</F></span>}
+        {off > 0 && disc !== 'off' && <span className="rounded-full bg-[#E4F5EA] px-2 py-0.5 text-[11.5px] font-bold text-[#23774D]"><F edit={edit}>{disc === 'usd' ? `${money(c.list! - c.rate!)} discount` : `${off}% discount`}</F></span>}
         {!off && c.list != null && !c.custom && <span className="rounded-full bg-[#F1EEE8] px-2 py-0.5 text-[11.5px] font-semibold text-[#5A6270]"><F edit={edit}>List price</F></span>}
         <span className={`text-[12.5px] text-[#8A919C] ${mute}`}><F edit={edit} on={over.note}>{c.note}</F></span>
       </div>
@@ -102,7 +103,6 @@ function PriceCard({ c, edit = false, over = {}, compact = false }: { c: Card; e
           <div className="my-4 h-px bg-[#EFEBE4]" />
           <div className="flex items-center gap-2">
             <p className={`text-[11px] font-bold uppercase tracking-[0.1em] text-[#8A919C] ${mute}`}><F edit={edit} on={over.incl}>{c.incl}</F></p>
-            {edit && !c.custom && <span className="ml-auto rounded-full bg-[#EEF5FE] px-1.5 py-px text-[10.5px] font-semibold text-[#1F5FB5]">From the price book</span>}
           </div>
           <div className="mt-2 flex flex-col gap-3">
             {c.groups.map((g) => (
@@ -211,7 +211,7 @@ export default function Mock() {
           label="1 · What the prospect sees"
           notes={
             <>
-              <Note n={1}>The big number is the deal’s rate per unit. When it’s lower than list, the list price is struck through next to it, with “11% off list”. At list, the card just says “List price”.</Note>
+              <Note n={1}>The big number is the deal’s rate per unit. When it’s lower than list, the list price is struck through next to it, with a “11% discount” pill (or the amount, “$3.60 discount”, or no pill: the rep’s choice). At list, the card just says “List price”.</Note>
               <Note n={2}>Pilot rates and credits stay on the proposal; these are the rates once in service.</Note>
               <Note n={3}>Four cards to a row at most. A fifth card starts a new row, at the same width, so prices line up.</Note>
               <Note n={4}>The fifth card was added by the rep (blank, then filled in). It has no list price, so nothing is struck through.</Note>
@@ -251,10 +251,11 @@ export default function Mock() {
             <>
               <Note n={1}>Every text has a dotted underline: the section eyebrow, title, intro, the OpEx / CapEx labels, each card’s eyebrow, name, price, struck price, unit, billing line, badge, description, “Includes”, group names, lines, the quantity line, the footer text and the button. Click and type.</Note>
               <Note n={2}>A typed value shows <Custom /> (amber) and the deal stops changing it. ↺ puts the deal’s or the price book’s value back.</Note>
-              <Note n={3}>Included lines say “From the price book”: the defaults for that SKU. Typing over one makes it custom on this deal only.</Note>
+              <Note n={3}>Included lines start from that SKU’s defaults in the price book. Typing over one makes it custom on this deal only.</Note>
               <Note n={4}>“+ Add a card” adds a blank card with placeholder text in every field. The rep fills in what they want and can add a list price to strike through.</Note>
               <Note n={5}>Cards drag to reorder. Past four, they wrap to the next row.</Note>
-              <Note n={6}>“Prospect can switch OpEx / CapEx” (blue): on, the prospect gets the switch; off (shown here), they don’t, and the rep picks the one side they see. It only appears when the deal’s “How do they buy?” is Both. The rep always has the switch, to edit either side.</Note>
+              <Note n={6}>“Discount”: on (default), each card under list shows its discount; % or $ picks “25% discount” or “$45 discount” (default %). Off hides the pill; the struck list price stays unless that’s turned off too.</Note>
+              <Note n={7}>“OpEx / CapEx Switch”: on (shown), the prospect gets the switch and “Default view” picks the side they land on. Off, they get no switch and see only the Default view side. It only appears when the deal’s “How do they buy?” is Both. The rep always has the switch, to edit either side.</Note>
             </>
           }
         >
@@ -270,10 +271,11 @@ export default function Mock() {
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 text-[12.5px] font-semibold text-[#2E3440]">
                 <Switch l="List price struck through" />
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#CFE0F7] bg-[#F4F8FE] py-1 pl-3 pr-1.5"><Switch l="Prospect can switch OpEx / CapEx" on={false} /><span className="text-[#5A6270]">They see</span><SegGroup className="relative inline-flex rounded-[9px] bg-white p-[2px] gap-0.5" thumbClass="bg-[#151517] rounded-[7px]" label="Which side the prospect sees"><button type="button" role="radio" aria-checked className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-white">OpEx</button><button type="button" role="radio" aria-checked={false} className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-[#5A6270]">CapEx</button></SegGroup></span>
+                <span className="inline-flex items-center gap-2"><Switch l="Discount" /><SegGroup className="relative inline-flex rounded-[9px] bg-white border border-[#D5D9DE] p-[2px] gap-0.5" thumbClass="bg-[#151517] rounded-[7px]" label="Discount as"><button type="button" role="radio" aria-checked className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-white">%</button><button type="button" role="radio" aria-checked={false} className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-[#5A6270]">$</button></SegGroup></span>
                 <Switch l="What’s included" />
                 <Switch l="Quantities" />
                 <Switch l="Proposal link" />
+                <span className="inline-flex items-center gap-2"><Switch l="OpEx / CapEx Switch" /><span className="text-[#5A6270]">Default View:</span><SegGroup className="relative inline-flex rounded-[9px] bg-white border border-[#D5D9DE] p-[2px] gap-0.5" thumbClass="bg-[#151517] rounded-[7px]" label="Default view"><button type="button" role="radio" aria-checked className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-white">OpEx</button><button type="button" role="radio" aria-checked={false} className="relative z-[1] min-h-[26px] px-2.5 rounded-[7px] text-[12px] font-semibold text-[#5A6270]">CapEx</button></SegGroup></span>
                 <span className="inline-flex items-center gap-2">Per row <span className="rounded-md border border-[#D5D9DE] bg-white px-2 py-1">4 ▾</span></span>
               </div>
             </div>
@@ -309,6 +311,7 @@ export default function Mock() {
               <Note n={1}>Clicking a price opens a small editor: the rate, the list price to strike through (optional), the unit and how it’s billed, each with the deal’s value under it and ↺.</Note>
               <Note n={2}>The price book gets a “Deal room card” area on each SKU: its eyebrow, description and included lines. Every new List pricing card starts from these.</Note>
               <Note n={3}>Changing the price book updates cards that haven’t been typed over; custom text stays.</Note>
+              <Note n={4}>Underneath: the three Discount settings on the same card. The pill’s wording can be typed over like any text.</Note>
             </>
           }
         >
@@ -361,6 +364,16 @@ export default function Mock() {
             </div>
           </div>
         </Frame>
+
+        <div className="mt-6 grid grid-cols-[minmax(0,1fr)_300px] gap-8">
+          <div className="rounded-[26px] bg-[#FBF8F3] p-6">
+            <p className="mb-3 text-[12px] font-bold uppercase tracking-[0.12em] text-[#8A919C]">Discount: % (default) · $ · off</p>
+            <div className="grid grid-cols-3 gap-4">
+              {(['pct', 'usd', 'off'] as Disc[]).map((d) => <PriceCard key={d} c={BOOK[2]} disc={d} compact />)}
+            </div>
+          </div>
+          <div />
+        </div>
 
         {/* 4 · Phone */}
         <Frame
