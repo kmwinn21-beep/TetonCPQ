@@ -93,9 +93,11 @@ export function FilePop({ open, ctx, onClose, onDownload }: { open: { items: Res
         </div>
         <div className="relative min-h-0 flex-1 p-2 sm:p-4">
           {pdf ? (
-            <PdfPages key={r.id} url={ctx.fileUrl(r)} label={r.title} height="100%" />
+            <div className="absolute inset-2 sm:inset-4">
+              <PdfPages key={r.id} url={ctx.fileUrl(r)} label={r.title} height="100%" />
+            </div>
           ) : (
-            <div className={`h-full overflow-auto rounded-2xl bg-[#EDEAE4] ${big ? '' : 'grid place-items-center'}`}>
+            <div className={`absolute inset-2 sm:inset-4 overflow-auto overscroll-contain rounded-2xl bg-[#EDEAE4] ${big ? '' : 'grid place-items-center'}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img key={r.id} src={ctx.fileUrl(r)} alt={r.description || r.title} onClick={() => setBig((b) => !b)} className={`${big ? 'max-w-none cursor-zoom-out' : 'max-h-full max-w-full cursor-zoom-in object-contain'} mx-auto block rounded-md bg-white`} />
             </div>

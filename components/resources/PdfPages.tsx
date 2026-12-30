@@ -56,8 +56,8 @@ export function PdfPages({ url, height = '72vh', label, extra }: { url: string; 
   };
   const btn = 'w-8 h-8 rounded-lg grid place-items-center text-[15px] font-semibold hover:bg-teton-almost-white disabled:opacity-30';
   return (
-    <div className="relative rounded-2xl bg-[#EDEAE4] overflow-hidden">
-      <div ref={box} onScroll={onScroll} className="overflow-auto overscroll-contain p-2 sm:p-4" style={{ height }} aria-label={label}>
+    <div className="relative rounded-2xl bg-[#EDEAE4] overflow-hidden" style={{ height }}>
+      <div ref={box} onScroll={onScroll} className="h-full overflow-auto overscroll-contain p-2 sm:p-4" aria-label={label}>
         {error ? (
           <p className="h-full grid place-items-center text-[13px] text-teton-ui-gray">{error}</p>
         ) : !pages.length ? (
