@@ -5,6 +5,7 @@
  * SiteView), with a drawer to add sections and a picker for the cards a section shows. Changes save as you go.
  */
 import type { RoiLive } from './RoiSection';
+import { isRoomVideo } from '@/lib/resources/roomVideo';
 import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
@@ -98,6 +99,7 @@ export function SiteEditor({
   setRecommended,
   videoOpen = false,
   setVideoOpen = () => {},
+  onRoomVideo,
 }: {
   quoteId: number;
   settings: RoomSettings;
@@ -140,6 +142,8 @@ export function SiteEditor({
   /** The room video's drawer (opened from Room options too). */
   videoOpen?: boolean;
   setVideoOpen?: (o: boolean) => void;
+  /** Whether the room has its video (for the editor strip's button). */
+  onRoomVideo?: (has: boolean) => void;
 }) {
   const base = `/api/quotes/${quoteId}/resources/sections`;
   const [page, setPage] = useState(settings.pages[0]?.id ?? '');
@@ -159,6 +163,8 @@ export function SiteEditor({
   // A section's note being recorded or uploaded.
   const [recording, setRecording] = useState<{ sectionId: number; mode: 'video' | 'audio' | 'upload' } | null>(null);
   const noteOf = (id: number) => vapi.videos.find((v) => v.sectionId === id) ?? null;
+  const hasRoomVideo = vapi.videos.some((v) => isRoomVideo(v));
+  useEffect(() => onRoomVideo?.(hasRoomVideo), [hasRoomVideo]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loadingFacts, setLoadingFacts] = useState<number | null>(null);
   const replace = (id: number, fn: (s: RoomSection) => RoomSection) => setSections(secsRef.current.map((s) => (s.id === id ? fn(s) : s)));
 

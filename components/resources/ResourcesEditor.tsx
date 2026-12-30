@@ -33,7 +33,7 @@ import { CommentsProvider } from '@/components/proposal/Comments';
 import { IconPicker } from './IconPicker';
 import { cardLook } from './CardIcon';
 import { RepDocPreview } from './RepDocPreview';
-import { CalcNotesBox, CalcVideoChip, useCalcVideos } from '@/components/roiCalc/CalcNotes';
+import { CalcNotesBox, CalcVideoChip, RoomVideoChip, useCalcVideos } from '@/components/roiCalc/CalcNotes';
 import { CalcSettingsBox, CalcWhoUsed, RepCalcPage, calcCardPills, useCalcInfo, type CalcInfo } from '@/components/roiCalc/RepCalc';
 import { calcCommsLabel, calcProductsLabel } from '@/components/roiCalc/CalcComms';
 import { RoomStart, SaveTemplateDialog, SetupChecklist, SlotFiller } from './RoomStart';
@@ -364,6 +364,8 @@ export function ResourcesEditor({
     later('order', () => api(`${base}/items`, 'PUT', { order }));
   };
   const [videoOpen, setVideoOpen] = useState(false);
+  // The strip's buttons: the room video's drawer (as in the ⋯ menu), then the calculator's videos.
+  const [hasRoomVideo, setHasRoomVideo] = useState(false);
   const upload = useCallback(async (f: File) => {
     try {
       return (await uploadResourceFile(quoteId, f)).id;
@@ -397,6 +399,12 @@ export function ResourcesEditor({
     setSheet(true);
     setCalcGo((n) => n + 1);
   };
+  const chips = (
+    <span className="ml-auto flex flex-wrap items-center gap-2">
+      {site && d?.canEdit !== false && <RoomVideoChip has={hasRoomVideo} onGo={() => (setView('site'), setVideoOpen(true))} />}
+      <CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />
+    </span>
+  );
   const repCtx = (dd: Data): ViewCtx => ({
     mode: 'rep',
     fileUrl: (x, o) => `${base}/files/${o?.f ?? x.file?.id}${o?.dl ? '?dl=1' : ''}`,
@@ -550,7 +558,7 @@ export function ResourcesEditor({
         <RoomStart key={starting ?? 'new'} quoteId={quoteId} customer={d.customer} replacing={d.resources.length} initial={starting ?? 'template'} currentStyle={starting ? d.settings.style : null} onStarted={() => void started()} onCancel={starting ? () => setStarting(null) : undefined} />
       ) : site && view === 'site' ? (
         <>
-          <ViewSwitch view={view} setView={setView} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />
+          <ViewSwitch view={view} setView={setView} extra={chips} />
           <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
             <SiteEditor
               quoteId={quoteId}
@@ -583,12 +591,13 @@ export function ResourcesEditor({
               setRecommended={(id, on) => setResource(id, { recommended: on })}
               videoOpen={videoOpen}
               setVideoOpen={setVideoOpen}
+              onRoomVideo={setHasRoomVideo}
             />
           </main>
         </>
       ) : (
         <>
-        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} extra={<CalcVideoChip videos={calcVideos} onGo={goCalcVideo} />} />}
+        {site && <ViewSwitch view={view} setView={setView} loose={d.resources.filter((x) => !d.roomSections.some((sec) => sectionCards(sec).includes(x.id))).length} extra={chips} />}
         <div className="flex-1 min-h-0 flex flex-col md:flex-row">
           <CardList
             top={
