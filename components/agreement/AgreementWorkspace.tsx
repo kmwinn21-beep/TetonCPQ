@@ -64,6 +64,9 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   // A previous version being looked at (read-only); null: the current one.
   const verRef = useRef<number | null>(null);
   const [startingOver, setStartingOver] = useState<'doc' | 'all' | null>(null);
+  // Several documents' rounds waiting: send them together.
+  const [sendingAll, setSendingAll] = useState(false);
+  const [sentAll, setSentAll] = useState<{ names: string[]; people: number } | null>(null);
   // E-signature: where signing stands (final PDFs, the request), shared with the boxes below.
   const signing = useSigning(quoteId);
 
@@ -180,6 +183,8 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
   const finals = needed.filter((d) => d.status === 'final' || d.status === 'signed').length;
   const docLabel = v?.doc ? shortName(v.doc) : 'Agreement';
   const waiting = last && !last.sent ? last : null;
+  const ready = caps?.review && v && v.status !== 'signed' ? needed.filter((d) => d.ready) : [];
+  const sendAll = ready.length > 1;
 
   const roundLabel = (rid: number) => `${docLabel} · round ${v?.rounds.find((r) => r.id === rid)?.no ?? ''}`;
   return createPortal(
@@ -208,10 +213,49 @@ export function AgreementWorkspace({ quoteId, dealName, onClose }: { quoteId: nu
           {caps?.log && live && !skipped && v.doc && <EmailMenu withProspect={v.status === 'with_prospect'} round={last?.side === 'teton' && last.sent ? last.no : null} onPick={setOutside} />}
           {(caps?.upload || caps?.finish) && v.doc && v.status !== 'signed' && !v.readOnly && <DocMenu doc={v.doc} count={v.documents.length} neededCount={needed.length} act={act} busy={busy} canUpload={!!caps?.upload} canStartOver={!!caps?.finish} onStartOver={() => setStartingOver('doc')} />}
           <button type="button" onClick={() => setActivity(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]">◷ Activity</button>
+          {sendAll && (
+            <button type="button" disabled={busy} onClick={() => setSendingAll(true)} className="min-h-[36px] px-3.5 rounded-lg bg-teton-ink text-white text-[12.5px] font-bold hover:bg-black [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
+              Send all to the prospect · {ready.length} →
+            </button>
+          )}
           {caps?.review && (
             <button type="button" onClick={() => setEmailing(true)} className="min-h-[36px] px-3 rounded-lg border border-[#E7E2D9] bg-white text-[12.5px] font-semibold hover:bg-[#FBFAF7]" title="Preview the emails the prospect will get, edit them, and send a test">✉ Test email</button>
           )}
         </div>
+      )}
+      <Collapse open={sendAll && !sendingAll}>
+        <div className="mx-4 sm:mx-5 mt-3 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-xl border border-[#F2D29B] bg-[#FFF8EC] px-4 py-2.5 text-[13px] text-[#7A4A00]">
+          <span aria-hidden="true">✉</span>
+          <span className="flex-1 min-w-[200px]">
+            <b>{ready.length} documents are ready to send:</b> {ready.map((d) => `${shortName(d)} round ${d.ready!.no}`).join(', ')}.
+          </span>
+          <button type="button" disabled={busy} onClick={() => setSendingAll(true)} className="min-h-[34px] px-3.5 rounded-full bg-teton-ink text-white text-[12.5px] font-bold">Send all {ready.length} →</button>
+        </div>
+      </Collapse>
+      <Collapse open={!!sentAll}>
+        {sentAll && (
+          <div role="status" className="mx-4 sm:mx-5 mt-3 flex items-center gap-3 rounded-xl border border-[#BFE5CD] bg-[#EEF8F2] px-4 py-2.5 text-[13px] text-[#1F5B3A]">
+            <span aria-hidden="true" className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[#3FA672] text-[12px] font-bold text-white">✓</span>
+            <span className="flex-1">
+              <b>{sentAll.names.length} documents sent to {sentAll.people} {sentAll.people === 1 ? 'person' : 'people'}.</b> {sentAll.names.join(', ')}. Each person gets one email listing them all.
+            </span>
+            <button type="button" aria-label="Dismiss" onClick={() => setSentAll(null)} className="w-8 h-8 shrink-0 rounded-lg hover:bg-black/5">✕</button>
+          </div>
+        )}
+      </Collapse>
+      {sendingAll && v && (
+        <SendDialog
+          quoteId={quoteId}
+          docId={ready[0]?.id ?? null}
+          docName={ready[0]?.name ?? 'agreement'}
+          dealName={dealName}
+          round={ready[0]?.ready ?? { no: 1, fileName: '' }}
+          docs={ready.map((d) => ({ id: d.id, name: d.name, round: d.ready! }))}
+          canAddPeople={!!caps?.people}
+          onClose={() => setSendingAll(false)}
+          onSent={(names, people) => setSentAll({ names, people })}
+          act={act}
+        />
       )}
       {adding && v && <AddDocument onClose={() => setAdding(false)} act={act} upload={upload} busy={busy} />}
       {startingOver && v && <StartOverDialog scope={startingOver} doc={v.doc} docs={v.documents.filter((d) => !d.skipped)} act={act} upload={upload} onClose={() => setStartingOver(null)} />}
@@ -404,7 +448,7 @@ function RoundPanel({ reload, quoteId, dealName, st, round, last, sel, setSel, a
           <b className="block text-[13.5px] text-teton-ink">{status.title}</b>
           {status.body}
         </div>
-        {!round.sent && round.side === 'teton' && caps.review && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => setSending(true)}>Send round {round.no} to the prospect →</button>}
+        {!round.sent && round.side === 'teton' && caps.review && <button type="button" disabled={busy} className="btn-primary text-sm" onClick={() => setSending(true)}>{v.documents.filter((d) => !d.skipped && d.ready).length > 1 ? 'Send this one only →' : `Send round ${round.no} to the prospect →`}</button>}
         {sending && <SendDialog quoteId={quoteId} docId={v.doc?.id ?? null} docName={v.doc?.name ?? 'agreement'} dealName={dealName} round={{ no: round.no, fileName: round.fileName }} canAddPeople={caps.people} onClose={() => setSending(false)} act={act} />}
         {!round.sent && round.side === 'teton' && (caps.upload || caps.review) && <button type="button" disabled={busy} className="btn-ghost text-sm" onClick={() => window.confirm(`Remove round ${round.no}? It hasn’t been sent.`) && void act({ action: 'deleteRound' })}>Remove</button>}
         {reviewable && caps.review && open > 0 && (

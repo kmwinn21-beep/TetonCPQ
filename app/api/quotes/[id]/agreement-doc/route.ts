@@ -2,10 +2,10 @@ import { NextResponse } from 'next/server';
 import { jsonError } from '@/lib/db/server';
 import { teamActor } from '@/lib/agreement/server';
 import { baseUrlOf } from '@/lib/email/send';
-import { notifyAccess, notifyFinal, notifyRestart, notifySigned, notifyTetonSend, queueTetonReply } from '@/lib/agreement/notify';
+import { notifyAccess, notifyFinal, notifyRestart, notifySigned, notifyTetonSend, notifyTetonSends, queueTetonReply } from '@/lib/agreement/notify';
 import { prospectAccess } from '@/lib/data/agreementDocs';
 import type { Client } from '@libsql/client';
-import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, setFinalPdf, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
+import { addDocument, addNote, agreementNotes, decideAll, decideChange, deleteUnsentRound, finalBlockers, getAgreement, markFinal, markSigned, removeDocument, removePerson, renameDocument, reopen, saveSettings, sendRecipients, sendTetonRound, sendTetonRounds, setFinalPdf, setPerson, skipDocument, startOver, type Actor } from '@/lib/data/agreementDocs';
 
 const docParam = (v: unknown) => (Number(v) > 0 ? Number(v) : null);
 
@@ -32,7 +32,7 @@ export async function GET(req: Request, { params }: { params: { id: string } }) 
   }
 }
 
-/** Actions (docId: which document; none = the first needed): send, decide, decideAll, note, final, reopen, deleteRound;
+/** Actions (docId: which document; none = the first needed): send, sendAll (docIds), decide, decideAll, note, final, reopen, deleteRound;
  * deal-wide: signed, person, removePerson, settings; documents: addDocument, renameDocument, skipDocument, removeDocument. */
 export async function POST(req: Request, { params }: { params: { id: string } }) {
   try {
@@ -47,6 +47,11 @@ export async function POST(req: Request, { params }: { params: { id: string } })
         await sendTetonRound(db, dealId, actor, docId, { to: b.to, add: b.add, note: b.note });
         after.push((d) => (d ? notifyTetonSend(db, dealId, base, actor, d) : Promise.resolve()));
         break;
+      case 'sendAll': {
+        const ids = await sendTetonRounds(db, dealId, actor, b.docIds, { to: b.to, add: b.add, note: b.note });
+        after.push(() => notifyTetonSends(db, dealId, base, actor, ids));
+        break;
+      }
       case 'decide':
         await decideChange(db, dealId, actor, Number(b.changeId), b.decision ?? null);
         break;

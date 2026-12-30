@@ -6,6 +6,7 @@
  * Whenever a generic item changes, the line-up's copy of it is refreshed as a new line-up version (new deals use
  * it; open deals show "Update this deal"), so a deal always prices with the version it was built with.
  */
+import { normalizeRoomCard } from '@/lib/pricing/roomCard';
 import { COVER_DEFAULTS, coversOf } from '@/lib/pricing/catalog';
 import { normalizeCover } from '@/lib/quote/roomTypes';
 import { PACK_IDS, TINT_IDS, TINTS, packIcon } from '@/lib/resources/iconPack';
@@ -183,6 +184,8 @@ export interface DetailsPatch {
   generic?: unknown;
   /** E-Call items (COVER_DEFAULTS): the devices the price includes per unit, { wear, wall }. */
   covers?: unknown;
+  /** The Deal room card's wording (lib/pricing/roomCard); null: back to the standard wording. */
+  roomCard?: unknown;
   /** Proposal display name and card name (empty: the item name). Any item, built-in ones too. */
   displayName?: unknown;
   cardName?: unknown;
@@ -234,6 +237,12 @@ export async function updateItemDetails(db: Client, sku: string, p: DetailsPatch
     const was = (key === 'displayName' ? cur.displayName : cur.cardName) ?? null;
     // Cleared: '' (not NULL), so the standard wording isn't filled back in.
     if ((was ?? '') !== v) changes.push([col, label, was, v]);
+  }
+  if (p.roomCard !== undefined) {
+    const was = cur.roomCard ? JSON.stringify(cur.roomCard) : null;
+    const c = normalizeRoomCard(p.roomCard);
+    const next = c ? JSON.stringify(c) : null;
+    if (was !== next) changes.push(['room_card', 'deal room card', was, next]);
   }
   if (p.covers !== undefined) {
     if (!COVER_DEFAULTS[sku]) throw bad('Only E-Call items say which devices their price includes.');

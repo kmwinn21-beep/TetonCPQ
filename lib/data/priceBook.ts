@@ -13,6 +13,7 @@ import { LIVE_MARKET, MARKET_CODES, MARKET_SEED } from '@/lib/pricing/markets';
 import type { ItemThresholds } from '@/lib/pricing/thresholds';
 import { thresholdsBySku } from './thresholds';
 import { pilotBySku } from './pilot';
+import { roomCardCol } from '@/lib/pricing/roomCard';
 
 /** A product's reference price in a market outside the US: a price, not sold there, or no price yet. */
 export interface MarketPrice {
@@ -77,7 +78,7 @@ export function defaultListPrice(sku: string): number | null {
 }
 
 /** The item-detail columns, for SELECTs (see productDetails). */
-export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint, covers, display_name, card_name';
+export const DETAIL_COLS = 'billing, every_years, per_unit, counted, pilot_rule, category, sub, generic, icon, icon_tint, covers, display_name, card_name, room_card';
 /** The detail columns of a database not migrated that far yet (no covers or proposal names). */
 export const DETAIL_COLS_BASIC = DETAIL_COLS.split(', covers')[0];
 
@@ -98,7 +99,7 @@ function coversCol(v: unknown): Product['covers'] {
 }
 
 /** A product row's item details (missing columns before the migration read as unset). */
-export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint' | 'covers' | 'displayName' | 'cardName'> {
+export function productDetails(r: Record<string, unknown>): Pick<Product, 'billing' | 'everyYears' | 'per' | 'counted' | 'pilotRule' | 'category' | 'sub' | 'generic' | 'icon' | 'iconTint' | 'covers' | 'displayName' | 'cardName' | 'roomCard'> {
   const s = (v: unknown) => (v == null ? null : String(v));
   const billing = s(r.billing);
   return {
@@ -115,6 +116,7 @@ export function productDetails(r: Record<string, unknown>): Pick<Product, 'billi
     covers: coversCol(r.covers),
     displayName: s(r.display_name)?.trim() || null,
     cardName: s(r.card_name)?.trim() || null,
+    roomCard: roomCardCol(r.room_card),
   };
 }
 

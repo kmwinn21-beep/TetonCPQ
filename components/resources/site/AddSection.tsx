@@ -31,6 +31,7 @@ export const SECTION_ICON: Record<SectionType, [string, string]> = {
   plan: ['☑', '#EEF8F1'],
   proposal: ['$', '#E5EEFC'],
   roi: ['▦', '#E8F5EC'],
+  pricing: ['%', '#E8F5EC'],
   agreement: ['✍', '#F0EBFB'],
   people: ['◎', '#FDF0EE'],
   qa: ['?', '#FFF4D6'],

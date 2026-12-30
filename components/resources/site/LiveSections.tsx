@@ -7,6 +7,7 @@
  */
 import { ImplementationBody } from './ImplSection';
 import { RoiSnapshot, type RoiLive } from './RoiSection';
+import { PricingSection } from './PricingSection';
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { bookingEmbed, planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
@@ -98,6 +99,8 @@ export function LiveBody({ s, live, edit }: { s: RoomSection; live: SiteLive; ed
           <RoiSnapshot s={s} body={s.body} roi={live.roi} edit={edit} />
         </div>
       );
+    case 'pricing':
+      return <PricingSection s={s} body={s.body} facts={live.facts.pricing} edit={edit} onProposal={live.onProposal} />;
     case 'agreement': {
       const a = live.facts.agreement;
       return (

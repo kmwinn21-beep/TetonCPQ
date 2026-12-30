@@ -5,6 +5,7 @@
  * point at them.
  */
 import { safeUrl } from './model';
+import { pricingBodyOf, type PricingBody } from './pricing';
 
 export type RoomStyle = 'classic' | 'website';
 export const ROOM_STYLES: RoomStyle[] = ['classic', 'website'];
@@ -26,7 +27,7 @@ export interface SiteHeader {
   status: SiteStatus;
 }
 
-export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout' | 'picks' | 'implementation' | 'roi';
+export type SectionType = 'welcome' | 'text' | 'embed' | 'cards' | 'team' | 'cta' | 'plan' | 'proposal' | 'agreement' | 'people' | 'qa' | 'booking' | 'carousel' | 'layout' | 'picks' | 'implementation' | 'roi' | 'pricing';
 /** A mutual action plan's step: done or not is kept apart (room_plan_checks), so either side can check it off. */
 export interface PlanStep {
   id: string;
@@ -119,11 +120,13 @@ export interface SectionBodies {
    * the prospect's own numbers (once they've changed some) or always Teton's case.
    */
   roi: { text: string; measuring: boolean; scenarios: boolean; table: boolean; label: string; numbers: 'theirs' | 'teton' };
+  /** The deal's unit prices against list, as cards (lib/resources/pricing). */
+  pricing: PricingBody;
 }
 /** The ROI snapshot's button, unless the rep words it otherwise. */
 export const ROI_LABEL = 'Open the ROI calculator';
 /** Sections whose content comes from the deal. */
-export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'roi', 'agreement', 'people', 'qa', 'booking', 'implementation']);
+export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'roi', 'pricing', 'agreement', 'people', 'qa', 'booking', 'implementation']);
 export type RoomSection = {
   [T in SectionType]: { id: number; pageId: string; position: number; type: T; title: string; hidden: boolean; body: SectionBodies[T]; updatedAt: string };
 }[SectionType];
@@ -142,6 +145,7 @@ export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: strin
   { type: 'plan', name: 'Mutual action plan', hint: 'Phases, steps, owners and dates both sides can check off', title: 'Our plan together' },
   { type: 'implementation', name: 'Implementation plan', hint: 'Your timeline, stages and who’s needed, from the deal’s inputs, plus your own text', title: 'Your implementation plan' },
   { type: 'proposal', name: 'Proposal summary', hint: 'Live totals and products from the shared proposal', title: 'Your proposal at a glance' },
+  { type: 'pricing', name: 'List pricing', hint: 'Each product’s rate per unit, with the list price struck through; every word editable', title: 'Your pricing, per unit' },
   { type: 'roi', name: 'ROI snapshot', hint: 'Your calculator’s annual return and scenarios, with a button to the full calculator', title: 'Your return on Teton' },
   { type: 'agreement', name: 'Agreement status', hint: 'Where each agreement document stands, live', title: 'Agreement' },
   { type: 'people', name: 'Stakeholders', hint: 'Who’s involved on both sides, with titles', title: 'Who’s involved' },
@@ -236,6 +240,8 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
       }
       case 'roi':
         return { text: str(o.text, 1200), measuring: o.measuring !== false, scenarios: o.scenarios !== false, table: o.table !== false, label: line(o.label, 40) || ROI_LABEL, numbers: o.numbers === 'teton' ? 'teton' : 'theirs' };
+      case 'pricing':
+        return pricingBodyOf(o);
       case 'implementation':
         return { blocks: implBlocksOf(o.blocks), dates: o.dates === 'relative' ? 'relative' : 'dates', fromKickoff: o.fromKickoff === true };
       case 'cta': {
@@ -424,6 +430,8 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
       return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
     case 'roi':
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer) } };
+    case 'pricing':
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), capexText: fillCustomer(s.body.capexText, customer), footer: fillCustomer(s.body.footer, customer) } };
     case 'implementation':
       return { ...s, body: { ...s.body, blocks: s.body.blocks.map((b) => (b.kind === 'text' ? { ...b, text: fillCustomer(b.text, customer) } : b)) } };
     case 'plan':
@@ -447,6 +455,8 @@ export interface RoomFacts {
   checks: Record<string, { by: string; at: string }>;
   /** The rep's view: who has looked at each section (names), by section id. */
   seen?: Record<number, string[]>;
+  /** The deal's unit prices (List pricing sections). */
+  pricing?: PricingFacts | null;
 }
 export interface ImplementationFacts {
   versionNo: number;
@@ -491,6 +501,35 @@ export interface ProposalFacts {
   /** The figures are for version N. */
   versionNo: number;
   /** Version N is a draft (the rep's work in progress; only the editor shows one). */
+  draft?: boolean;
+}
+/** One unit price from the deal, for a List pricing card. */
+export interface PriceCardFact {
+  /** Its SKU (one card per SKU on each side). */
+  key: string;
+  name: string;
+  /** The deal's rate per unit (rateMax above it: communities differ). Pilot rates and credits aren't in it. */
+  rate: number;
+  rateMax: number;
+  /** The price book's list price (null: none). */
+  list: number | null;
+  /** What one unit is: bed, room, sensor, device, community, unit. */
+  per: string;
+  recurring: boolean;
+  /** How many the deal has (null: not counted). */
+  qty: number | null;
+  /** The price book's Deal room card wording. */
+  eyebrow: string;
+  note: string;
+  desc: string;
+  groups: Array<{ head: string; items: string[] }>;
+}
+/** The deal's unit prices for a List pricing section: the subscription's (opex) and the purchase's (capex), as sold. */
+export interface PricingFacts {
+  opex: PriceCardFact[];
+  capex: PriceCardFact[];
+  money: import('@/lib/money').MoneyFormat;
+  versionNo: number;
   draft?: boolean;
 }
 export interface AgreementFacts {

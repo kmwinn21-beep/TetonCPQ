@@ -509,7 +509,7 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
   if (room.style !== 'website') return { style: 'classic', customer: l.dealName, pages: [], site: room.site, roomSections: [], facts: EMPTY_FACTS, logoAt: null, videos: [] };
   const shown = new Set(resources.map((x) => x.id));
   const all = (await listSections(db, l.dealId)).filter((s) => !s.hidden);
-  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
+  const facts = await roomFacts(db, all, { dealId: l.dealId, versionId: l.versionId, proposal: !!o.who && all.some((s) => s.type === 'proposal' || s.type === 'pricing') && (await linkShowsProposal(db, l, o.who)), teamEmails: new Set(l.team.map((t) => t.email)) });
   const roomSections = all
     .map((s): RoomSection => {
       if (s.type === 'picks') return { ...s, body: withPicks(s.body, s.body.order.filter((k) => k[0] !== 'c' || shown.has(Number(k.slice(1))))) };
@@ -545,6 +545,9 @@ async function siteForLink(db: Client, l: PublicLink, room: RoomSettings, resour
         // The ROI snapshot: only with the calculator card in their room (its numbers come from it).
         case 'roi':
           return resources.some((x) => x.kind === 'calculator');
+        // List pricing: the deal's unit prices are proposal figures (only for people who may see the proposal).
+        case 'pricing':
+          return !!facts.pricing && (facts.pricing.opex.length > 0 || facts.pricing.capex.length > 0);
         case 'implementation':
           return s.body.blocks.length > 0;
         case 'agreement':

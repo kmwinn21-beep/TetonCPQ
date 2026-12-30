@@ -11,12 +11,14 @@ import { useEffect, useMemo, useState } from 'react';
 import type { PriceBookRow } from '@/lib/data/priceBook';
 import type { ProductFamilies } from '@/lib/proposal/names';
 import { nameUses } from '@/lib/proposal/nameUses';
+import { billingOf } from '@/lib/pricing/catalog';
+import { includedText, parseIncluded, roomCardOf, type RoomCard } from '@/lib/pricing/roomCard';
 
 const box = 'rounded-[14px] border border-[#E8E4DC] px-3.5 py-3 mb-3';
 const h4 = 'mb-2 text-[10px] font-extrabold uppercase tracking-[1.5px] text-[#8A919C]';
 const input = 'w-full h-10 rounded-[10px] border border-[#D9D4CA] bg-white px-3 text-[13.5px] text-teton-ink placeholder:text-[#A8A39A] focus:outline-none focus:ring-2 focus:ring-brand-accent disabled:bg-[#F7F5F0]';
 
-async function patchNames(sku: string, body: { displayName?: string; cardName?: string }): Promise<PriceBookRow> {
+async function patchNames(sku: string, body: { displayName?: string; cardName?: string; roomCard?: RoomCard | null }): Promise<PriceBookRow> {
   const r = await fetch(`/api/catalog/${encodeURIComponent(sku)}/details`, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error ?? 'Couldn’t save');
@@ -112,6 +114,72 @@ export function ProposalNamesTab({ r, canEdit, onSaved }: { r: PriceBookRow; can
         )}
         <p className="mt-2 text-[11.5px] leading-snug text-[#8A919C]">Words a rep types on a proposal still win. The proposal adds what depends on the deal (“— pilot”, “per bed”).</p>
       </div>
+      <RoomCardBox r={r} canEdit={canEdit} onSaved={onSaved} />
+    </div>
+  );
+}
+
+/** The Deal room card: what a deal room's List pricing card starts with for this item. */
+function RoomCardBox({ r, canEdit, onSaved }: { r: PriceBookRow; canEdit: boolean; onSaved: (r: PriceBookRow) => void }) {
+  const per = r.per && r.per !== 'flat' ? r.per : r.pricingModel.startsWith('per_bed') ? 'bed' : 'unit';
+  const std = roomCardOf({ description: r.description }, r.sku, per, billingOf(r) === 'monthly');
+  const cur = r.roomCard ?? std;
+  const [eyebrow, setEyebrow] = useState(cur.eyebrow);
+  const [note, setNote] = useState(cur.note);
+  const [desc, setDesc] = useState(cur.desc);
+  const [incl, setIncl] = useState(includedText(cur.groups));
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const reset = (c: RoomCard) => (setEyebrow(c.eyebrow), setNote(c.note), setDesc(c.desc), setIncl(includedText(c.groups)));
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => reset(r.roomCard ?? std), [r.sku, JSON.stringify(r.roomCard)]);
+  const next: RoomCard = { eyebrow: eyebrow.trim(), note: note.trim(), desc: desc.trim(), groups: parseIncluded(incl) };
+  const dirty = JSON.stringify(next) !== JSON.stringify({ ...cur, groups: parseIncluded(includedText(cur.groups)) });
+  const save = async (c: RoomCard | null) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      onSaved(await patchNames(r.sku, { roomCard: c }));
+      setMsg({ ok: true, text: c ? 'Saved. Deal rooms use it wherever a rep hasn’t typed over it.' : 'Back to the standard wording.' });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={box}>
+      <p className={h4}>Deal room card</p>
+      <p className="mb-2.5 text-[11.5px] leading-snug text-[#8A919C]">What a List pricing card in a deal room starts with for this item. The name comes from Card name above; the price from the deal.</p>
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+        <label className="block text-[12px] font-semibold text-teton-ink">
+          Eyebrow
+          <input className={`${input} mt-1 font-normal`} value={eyebrow} maxLength={40} disabled={!canEdit} onChange={(e) => setEyebrow(e.target.value)} />
+        </label>
+        <label className="block text-[12px] font-semibold text-teton-ink">
+          Billing line
+          <input className={`${input} mt-1 font-normal`} value={note} maxLength={80} disabled={!canEdit} onChange={(e) => setNote(e.target.value)} />
+        </label>
+      </div>
+      <label className="block mt-2.5 text-[12px] font-semibold text-teton-ink">
+        Description
+        <textarea className={`${input} mt-1 h-auto py-2 font-normal resize-y`} rows={2} value={desc} maxLength={300} disabled={!canEdit} onChange={(e) => setDesc(e.target.value)} />
+      </label>
+      <label className="block mt-2.5 text-[12px] font-semibold text-teton-ink">
+        What’s included
+        <textarea className={`${input} mt-1 h-auto py-2 font-normal resize-y`} rows={5} value={incl} disabled={!canEdit} onChange={(e) => setIncl(e.target.value)} placeholder={'Care:\nAI fall detection\nBed exit alerts'} />
+      </label>
+      <p className="mt-1 text-[11.5px] leading-snug text-[#8A919C]">One line each. A line ending in “:” starts a group (“Care:”).</p>
+      {canEdit && (
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <button type="button" disabled={!dirty || busy} onClick={() => void save(next)} className="h-9 px-3 rounded-[10px] bg-teton-ink text-[12.5px] font-semibold text-white disabled:opacity-40">
+            {busy ? 'Saving…' : 'Save'}
+          </button>
+          {dirty && <button type="button" onClick={() => reset(cur)} className="h-9 px-3 rounded-[10px] text-[12.5px] text-[#6B7380] hover:bg-[#F1EEE8]">Cancel</button>}
+          {r.roomCard && !dirty && <button type="button" disabled={busy} onClick={() => void save(null)} className="h-9 px-3 rounded-[10px] text-[12.5px] font-semibold text-[#1F5FB5] hover:bg-[#EEF5FE]">↺ Standard wording</button>}
+        </div>
+      )}
+      {msg && <p role={msg.ok ? 'status' : 'alert'} className={`mt-2 text-[12px] ${msg.ok ? 'text-[#1F6B3A]' : 'text-[#B4442C]'}`}>{msg.text}</p>}
     </div>
   );
 }

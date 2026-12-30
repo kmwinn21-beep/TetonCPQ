@@ -2091,4 +2091,12 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE share_links ADD COLUMN parts TEXT`,
     ],
   },
+  {
+    id: 85,
+    name: 'Price book: Deal room card wording',
+    sql: [
+      // JSON { eyebrow, note, desc, groups: [{ head, items }] }: what a deal room's List pricing card starts with.
+      `ALTER TABLE products ADD COLUMN room_card TEXT`,
+    ],
+  },
 ];
