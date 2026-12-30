@@ -301,6 +301,27 @@ const Cam = () => (
   </svg>
 );
 
+/** The editor strip's way to the room video (its drawer): a prompt until there is one, then a quiet button. */
+export function RoomVideoChip({ has, onGo }: { has: boolean; onGo: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onGo}
+      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition-colors duration-200 motion-reduce:transition-none ${has ? 'border border-[#D5D9DE] bg-white text-[#2E3440] hover:border-[#8A919C]' : 'border border-dashed border-[#3FA672] bg-[#EEF8F2] text-[#23774D] hover:bg-[#E1F3E8]'}`}
+    >
+      <Cam />
+      {has ? (
+        <span>Deal room video</span>
+      ) : (
+        <>
+          <span className="max-sm:hidden">Add a deal room video</span>
+          <span className="sm:hidden">Add a room video</span>
+        </>
+      )}
+    </button>
+  );
+}
+
 /** The editor strip's way to the calculator's notes: a prompt until there's a walkthrough, then a quiet count. */
 export function CalcVideoChip({ videos, onGo }: { videos: { count: number; whole: boolean } | null; onGo: () => void }) {
   if (!videos) return null;
@@ -309,7 +330,7 @@ export function CalcVideoChip({ videos, onGo }: { videos: { count: number; whole
     <button
       type="button"
       onClick={onGo}
-      className={`ml-auto inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition-colors duration-200 motion-reduce:transition-none ${quiet ? 'border border-[#D5D9DE] bg-white text-[#2E3440] hover:border-[#8A919C]' : 'border border-dashed border-[#2F7BEA] bg-[#EEF5FE] text-[#1F5FB5] hover:bg-[#E2EEFD]'}`}
+      className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-full px-3 text-[12.5px] font-bold transition-colors duration-200 motion-reduce:transition-none ${quiet ? 'border border-[#D5D9DE] bg-white text-[#2E3440] hover:border-[#8A919C]' : 'border border-dashed border-[#2F7BEA] bg-[#EEF5FE] text-[#1F5FB5] hover:bg-[#E2EEFD]'}`}
     >
       <Cam />
       {quiet ? (
