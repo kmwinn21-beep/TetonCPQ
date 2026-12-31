@@ -49,6 +49,42 @@ export interface RoomVideo {
   by?: { name: string; photoUrl: string | null } | null;
   /** The rep's view: who played it. */
   plays?: VideoPlay[];
+  /** The rep's view: the library recording it came from, and how many rooms use that recording. */
+  libraryId?: number | null;
+  libraryRooms?: number;
+}
+
+/** A video or audio recording in the library (Library › Recordings), ready to use as a note in any room. */
+export interface LibraryRecording {
+  id: number;
+  title: string;
+  kind: VideoKind;
+  seconds: number;
+  tags: string[];
+  /** The whole team can use it (else only its owner). */
+  shared: boolean;
+  ownerId: number | null;
+  ownerName: string | null;
+  /** Deal rooms that use it, plays across them, and how much of it those plays reached on average (0–100). */
+  rooms: number;
+  notes: number;
+  plays: number;
+  watched: number | null;
+  lastUsed: string | null;
+  updatedAt: string;
+  /** Its owner, or an admin for a shared one. */
+  canEdit: boolean;
+}
+export const MAX_RECORDING_TAGS = 8;
+/** Tags: trimmed, unique (case-insensitively), at most 8 of 30 characters. */
+export function normalizeTags(v: unknown): string[] {
+  const out: string[] = [];
+  for (const t of Array.isArray(v) ? v : []) {
+    const s = String(t ?? '').replace(/\s+/g, ' ').trim().slice(0, 30);
+    if (s && !out.some((o) => o.toLowerCase() === s.toLowerCase())) out.push(s);
+    if (out.length >= MAX_RECORDING_TAGS) break;
+  }
+  return out;
 }
 
 /** One play or button tap (Activity's timeline). */

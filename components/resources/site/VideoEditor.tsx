@@ -13,6 +13,8 @@ import { SegGroup } from '@/components/form/SegGroup';
 import type { Resource } from '@/lib/resources/model';
 import type { RoomPage, RoomSection } from '@/lib/resources/site';
 import { Pop } from './parts';
+import { Collapse } from '@/components/form/fields';
+import { AlsoSave, RecordingPicker, SaveFields, tagsOf, useRecordings, type SaveMeta } from './RecordingLibrary';
 
 const btn = 'min-h-[40px] px-3.5 rounded-[10px] text-[13.5px] font-semibold inline-flex items-center justify-center gap-1.5 transition-colors disabled:opacity-50';
 const pri = `${btn} bg-[#151517] text-white hover:bg-black`;
@@ -34,6 +36,10 @@ export interface VideoApi {
   /** A deal video (a card's file). */
   useFile: (key: VKey, fileId: number, extra?: { title?: string }) => Promise<boolean>;
   patch: (key: VKey, p: { title?: string; settings?: VideoSettings; internal?: boolean }) => void;
+  /** Library › Recordings: may they save to it; save a note to it; put one of its recordings on a key. */
+  canLibrary: boolean;
+  toLibrary: (key: VKey, meta: SaveMeta) => Promise<boolean>;
+  fromLibrary: (key: VKey, recordingId: number, extra?: { internal?: boolean }) => Promise<boolean>;
   remove: (key: VKey) => Promise<void>;
   fileUrl: (v: RoomVideo) => string;
   busy: string | null;
@@ -50,6 +56,7 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
   const [videos, setVideos] = useState<RoomVideo[]>([]);
   const [busy, setBusy] = useState<string | null>(null);
   const [me, setMe] = useState<string | null>(null);
+  const [canLibrary, setCanLibrary] = useState(false);
   const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>());
   const call = useCallback(
     async (method: 'PUT' | 'DELETE', body?: unknown, q = '') => {
@@ -63,7 +70,7 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
   useEffect(() => {
     void fetch(base, { cache: 'no-store' })
       .then((r) => r.json())
-      .then((j: { videos?: RoomVideo[]; me?: string | null }) => (j.videos && setVideos(j.videos), setMe(j.me ?? null)))
+      .then((j: { videos?: RoomVideo[]; me?: string | null; canLibrary?: boolean }) => (j.videos && setVideos(j.videos), setMe(j.me ?? null), setCanLibrary(!!j.canLibrary)))
       .catch(() => undefined);
   }, [base]);
   return {
@@ -71,6 +78,31 @@ export function useVideoApi(quoteId: number, fail: (e: Error) => void): VideoApi
     busy,
     me,
     fileUrl: (v) => `/api/quotes/${quoteId}/resources/files/${v.fileId}`,
+    canLibrary,
+    toLibrary: async (key, meta) => {
+      try {
+        const r = await fetch(`${base}/library`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...keyBody(key), ...meta }) });
+        const j = (await r.json().catch(() => ({}))) as { videos?: RoomVideo[]; error?: string };
+        if (!r.ok || !j.videos) throw new Error(j.error ?? 'Couldn’t save it to the library');
+        setVideos(j.videos);
+        return true;
+      } catch (e) {
+        fail(e as Error);
+        return false;
+      }
+    },
+    fromLibrary: async (key, recordingId, extra = {}) => {
+      setBusy(busyKey(key));
+      try {
+        await call('PUT', { ...keyBody(key), recordingId, ...extra });
+        return true;
+      } catch (e) {
+        fail(e as Error);
+        return false;
+      } finally {
+        setBusy(null);
+      }
+    },
     attach: async (key, f, seconds, extra = {}) => {
       setBusy(busyKey(key));
       try {
@@ -531,7 +563,7 @@ export function Recorder({ audio, max, onDone, busy, review }: { audio: boolean;
 }
 
 /** Pick a file from the computer or phone (videos, or audio for notes). */
-function UploadPick({ audioToo, busy, onFile }: { audioToo: boolean; busy: boolean; onFile: (f: File) => void }) {
+export function UploadPick({ audioToo, busy, onFile }: { audioToo: boolean; busy: boolean; onFile: (f: File) => void }) {
   const ref = useRef<HTMLInputElement>(null);
   return (
     <div className="rounded-[16px] border border-dashed border-[#C9CDD3] bg-[#FDFCFA] px-5 py-8 text-center">
@@ -722,7 +754,7 @@ const swap = <T,>(a: T[], i: number, j: number) => {
 };
 
 /** A section's 🎥 in its toolbar: record a video or audio note, or upload one. */
-export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'section', hint = 'The prospect plays it from a button beside Save.', more, size = 'h-9 w-9', align = 'right-0', label, labelCls }: { s?: RoomSection; title?: string; has: boolean; onPick: (m: 'video' | 'audio' | 'upload') => void; what?: string; hint?: string; more?: (close: () => void) => React.ReactNode; size?: string; align?: string; /** A worded button instead of the camera icon. */ label?: React.ReactNode; labelCls?: string }) {
+export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'section', hint = 'The prospect plays it from a button beside Save.', more, size = 'h-9 w-9', align = 'right-0', label, labelCls }: { s?: RoomSection; title?: string; has: boolean; onPick: (m: NoteMode) => void; what?: string; hint?: string; more?: (close: () => void) => React.ReactNode; size?: string; align?: string; /** A worded button instead of the camera icon. */ label?: React.ReactNode; labelCls?: string }) {
   const [open, setOpen] = useState(false);
   return (
     <span className="relative">
@@ -741,15 +773,9 @@ export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'secti
       <Pop open={open} onClose={() => setOpen(false)} label={`Add a note on this ${what}`} className={`${align} top-[calc(100%+6px)] w-[300px] text-left text-teton-ink`}>
         <b className="block text-[13.5px]">{has ? 'Replace the note' : `Add a note on this ${what}`}</b>
         <p className="text-[12px] text-[#8A919C]">{hint}</p>
-        <div className="mt-2.5 grid grid-cols-3 gap-2 text-center text-[12.5px] font-semibold">
-          {(
-            [
-              ['video', '🎥', 'Record video'],
-              ['audio', '🎙', 'Record audio'],
-              ['upload', '⬆', 'Upload'],
-            ] as const
-          ).map(([m, i, t]) => (
-            <button key={m} type="button" onClick={() => (setOpen(false), onPick(m))} className="rounded-[12px] border border-[#EFEBE4] bg-[#FDFCFA] px-1.5 py-3 transition-colors hover:border-[#C9CDD3]">
+        <div className="mt-2.5 grid grid-cols-4 gap-1.5 text-center text-[12px] font-semibold leading-tight">
+          {NOTE_MODES.map(([m, i, t]) => (
+            <button key={m} type="button" onClick={() => (setOpen(false), onPick(m))} className={`rounded-[12px] border px-1 py-3 transition-colors ${m === 'library' ? 'border-[#DCD5F5] bg-[#F7F5FE] text-[#5B4BC4] hover:border-[#B9ADEB]' : 'border-[#EFEBE4] bg-[#FDFCFA] hover:border-[#C9CDD3]'}`}>
               <span className="block text-[18px]" aria-hidden="true">
                 {i}
               </span>
@@ -765,7 +791,18 @@ export function NoteTool({ s, title = s?.title ?? '', has, onPick, what = 'secti
 }
 
 /** Under a section's title once it has a note: its title, Play, Re-record, Remove, and who played it. */
-export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, className = 'mb-4', button = false }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void; children?: React.ReactNode; className?: string; /** The title is the prospect's button text (page and agreement notes). */ button?: boolean }) {
+export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, className = 'mb-4', button = false, lib }: { v: RoomVideo; play: () => void; onTitle: (t: string) => void; onRedo: () => void; onRemove: () => void; children?: React.ReactNode; className?: string; /** The title is the prospect's button text (page and agreement notes). */ button?: boolean; /** Library › Recordings: save this note to it, or swap it for another of its recordings. */ lib?: { api: VideoApi; vkey: VKey; onSwap: () => void } }) {
+  const [saving, setSaving] = useState(false);
+  const [meta, setMeta] = useState<SaveMeta>({ title: '', tags: [], shared: true });
+  const [busy, setBusy] = useState(false);
+  const { list } = useRecordings(saving);
+  const fromLib = !!lib && v.libraryId != null;
+  const openSave = () => (setMeta({ title: v.title, tags: [], shared: true }), setSaving(!saving));
+  const save = () => {
+    if (!lib) return;
+    setBusy(true);
+    void lib.api.toLibrary(lib.vkey, { ...meta, title: meta.title.trim() || v.title || (v.kind === 'audio' ? 'Audio note' : 'Video note') }).then((ok) => (setBusy(false), ok && setSaving(false)));
+  };
   return (
     <div className={`${className} flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] border border-[#DCE7F8] bg-[#F4F8FE] px-3 py-2.5 text-left text-teton-ink [animation:fadeUp_.2s_ease-out] motion-reduce:[animation:none]`}>
       <span className="grid h-10 w-10 flex-none place-items-center rounded-full bg-white text-[16px]" aria-hidden="true">
@@ -774,22 +811,56 @@ export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, classNam
       <span className="min-w-0 flex-1 basis-[200px]">
         {button && <span className="block text-[10.5px] font-extrabold uppercase tracking-[1.1px] text-[#5B6B82]">What the button says</span>}
         <input aria-label={button ? 'What the prospect’s button says' : 'The note’s title'} value={v.title} maxLength={80} onChange={(e) => onTitle(e.target.value)} placeholder={button ? walkthroughOf(v.by?.name) : v.kind === 'audio' ? 'Name this audio note' : 'Name this video note'} className={`w-full rounded-md px-1 -mx-1 text-[13.5px] font-semibold outline-none focus:bg-white ${button ? 'bg-white/70 ring-1 ring-[#C9D6EA] focus:ring-[#3F8CEA]' : 'bg-transparent hover:bg-white'}`} />
-        <span className="block text-[12px] text-[#5A6270]">
-          {v.kind === 'audio' ? 'Audio' : 'Video'} note · {clock(v.seconds)} · recorded {recordedOn(v.updatedAt)}
+        <span className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-[12px] text-[#5A6270]">
+          {v.kind === 'audio' ? 'Audio' : 'Video'} note · {clock(v.seconds)}
+          {fromLib ? (
+            <span className="rounded-full bg-[#EEEBFB] px-2 py-0.5 text-[11px] font-bold text-[#5B4BC4]">
+              📚 From the library · in {v.libraryRooms ?? 1} {v.libraryRooms === 1 ? 'room' : 'rooms'}
+            </span>
+          ) : (
+            <> · recorded {recordedOn(v.updatedAt)}</>
+          )}
         </span>
       </span>
-      <span className="flex items-center gap-1.5">
+      <span className="flex flex-wrap items-center gap-1.5">
         <button type="button" onClick={play} className={`${sec} min-h-[34px] px-2.5 text-[12.5px]`}>
           ▶ Play
         </button>
-        <button type="button" onClick={onRedo} className={`${sec} min-h-[34px] px-2.5 text-[12.5px]`}>
-          Re-record
+        {fromLib ? (
+          <button type="button" onClick={lib!.onSwap} className={`${sec} min-h-[34px] px-2.5 text-[12.5px]`} title="Use a different recording from the library">
+            Swap
+          </button>
+        ) : (
+          lib?.api.canLibrary && (
+            <button type="button" onClick={openSave} aria-expanded={saving} className={`${sec} min-h-[34px] px-2.5 text-[12.5px] ${saving ? '!border-[#5B4BC4] !bg-[#F7F5FE]' : '!border-[#D5CCF3]'} !text-[#5B4BC4]`}>
+              📚 Save to library
+            </button>
+          )
+        )}
+        <button type="button" onClick={onRedo} className={`${sec} min-h-[34px] px-2.5 text-[12.5px]`} title={fromLib ? 'Record your own for this room (the library’s stays as it is)' : undefined}>
+          {fromLib ? 'Record my own' : 'Re-record'}
         </button>
         <button type="button" onClick={onRemove} className={`${btn} min-h-[34px] px-2 text-[12.5px] text-[#B4463B] hover:bg-[#FDF0EE]`}>
           Remove
         </button>
       </span>
       {children}
+      {lib && !fromLib && (
+        <Collapse open={saving} className="w-full">
+          <div className="mt-1 rounded-[12px] bg-white/70 p-3">
+            <SaveFields meta={meta} onChange={setMeta} suggestions={tagsOf(list)} placeholder={v.title || 'e.g. What installation week looks like'} />
+            <p className="mt-2 text-[12px] leading-snug text-[#5B6B82]">Saves a copy to Library › Recordings, ready to use in any deal room. This note stays as it is.</p>
+            <div className="mt-2.5 flex gap-2">
+              <button type="button" disabled={busy} onClick={save} className={`${pri} min-h-[36px] text-[13px]`}>
+                {busy ? 'Saving…' : 'Save to library'}
+              </button>
+              <button type="button" onClick={() => setSaving(false)} className={`${sec} min-h-[36px] text-[13px]`}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        </Collapse>
+      )}
       <span className="w-full">
         <PlaysLine plays={v.plays} seconds={v.seconds} />
       </span>
@@ -797,15 +868,36 @@ export function NoteBar({ v, play, onTitle, onRedo, onRemove, children, classNam
   );
 }
 
+/** How a note starts: recorded (video or audio), uploaded, or a recording from the library. */
+export type NoteMode = 'video' | 'audio' | 'upload' | 'library';
+export const NOTE_MODES: ReadonlyArray<readonly [NoteMode, string, string]> = [
+  ['video', '🎥', 'Record video'],
+  ['audio', '🎙', 'Record audio'],
+  ['upload', '⬆', 'Upload'],
+  ['library', '📚', 'From library'],
+];
+/** A drawer's name for a note being made: "Video note", "Audio note", "A note from the library", "A note". */
+export const noteDrawerWord = (m: NoteMode) => (m === 'audio' ? 'Audio note' : m === 'video' ? 'Video note' : m === 'library' ? 'A note from the library' : 'A note');
+
 /** "Dec 18" (a SQLite UTC time). */
 export const recordedOn = (at: string) => new Date(at.replace(' ', 'T') + (at.endsWith('Z') ? '' : 'Z')).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
 
 /** Recording (or uploading) a note, in a drawer. With `button`, the rep also writes the prospect's button text. */
-export function NoteRecorder({ mode, api, sectionId, onDone, extra, button = false }: { mode: 'video' | 'audio' | 'upload'; api: VideoApi; sectionId: VKey; onDone: () => void; extra?: { internal?: boolean }; button?: boolean }) {
+export function NoteRecorder({ mode, api, sectionId, onDone, extra, button = false }: { mode: NoteMode; api: VideoApi; sectionId: VKey; onDone: () => void; extra?: { internal?: boolean }; button?: boolean }) {
   const cur = api.videos.find((v) => isKey(v, sectionId)) ?? null;
   const [title, setTitle] = useState(cur?.title ?? '');
+  const [lib, setLib] = useState<SaveMeta & { on: boolean }>({ on: false, title: '', tags: [], shared: true });
   const busy = api.busy === busyKey(sectionId);
-  const save = (f: File, s: number) => void api.attach(sectionId, f, s, { ...extra, ...(button ? { title: title.trim() } : {}) }).then((ok) => ok && onDone());
+  // Then, with "Also save to the library" on, a copy goes to Library › Recordings (named, else after the note).
+  const toLib = (ok: boolean) => (ok && lib.on ? api.toLibrary(sectionId, { ...lib, title: lib.title.trim() || title.trim() || `${mode === 'audio' ? 'Audio' : 'Video'} note · ${recordedOn(new Date().toISOString())}` }) : ok);
+  const save = (f: File, s: number) => void api.attach(sectionId, f, s, { ...extra, ...(button ? { title: title.trim() } : {}) }).then(toLib).then((ok) => ok && onDone());
+  if (mode === 'library')
+    return (
+      <div className="p-5 pb-0">
+        <RecordingPicker videoOnly={sectionId == null} busy={busy} onUse={(r) => void api.fromLibrary(sectionId, r.id, extra).then((ok) => ok && onDone())} where={button ? 'Its name becomes the prospect’s button text; change it after.' : undefined} />
+      </div>
+    );
+  const also = api.canLibrary && <AlsoSave value={lib} onChange={setLib} />;
   const fallback = walkthroughOf(api.me ?? cur?.by?.name);
   const initials = (api.me ?? cur?.by?.name ?? 'T')
     .split(/\s+/)
@@ -836,10 +928,11 @@ export function NoteRecorder({ mode, api, sectionId, onDone, extra, button = fal
       {mode === 'upload' ? (
         <>
           {field}
+          {also}
           <UploadPick audioToo busy={busy} onFile={(f) => void mediaSeconds(f).then((s) => save(f, s))} />
         </>
       ) : (
-        <Recorder key={mode} audio={mode === 'audio'} max={MAX_NOTE_SECONDS} busy={busy} onDone={(f, s) => save(f, s)} review={field || undefined} />
+        <Recorder key={mode} audio={mode === 'audio'} max={MAX_NOTE_SECONDS} busy={busy} onDone={(f, s) => save(f, s)} review={field || also ? <div className="space-y-3">{field}{also}</div> : undefined} />
       )}
     </div>
   );

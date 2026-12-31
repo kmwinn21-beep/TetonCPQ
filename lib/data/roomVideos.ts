@@ -43,12 +43,16 @@ const sameKey = (v: RoomVideo, k: VideoKey) => v.sectionId === (k.sectionId ?? n
 /** The deal's videos and notes (notes on sections that still exist), with who played them when asked. */
 export async function listVideos(db: Client, dealId: number, o: { plays?: boolean; names?: Map<string, string> } = {}): Promise<RoomVideo[]> {
   const r = await db.execute({
-    sql: `SELECT v.*, u.name AS by_name, up.photo_updated_at AS by_photo FROM room_videos v LEFT JOIN room_sections s ON s.id = v.section_id LEFT JOIN users u ON u.id = v.created_by LEFT JOIN user_profiles up ON up.user_id = v.created_by
+    sql: `SELECT v.*, u.name AS by_name, up.photo_updated_at AS by_photo,
+            (SELECT COUNT(DISTINCT x.deal_id) FROM room_videos x WHERE x.library_recording_id = v.library_recording_id) AS lib_rooms
+          FROM room_videos v LEFT JOIN room_sections s ON s.id = v.section_id LEFT JOIN users u ON u.id = v.created_by LEFT JOIN user_profiles up ON up.user_id = v.created_by
           WHERE v.deal_id = ? AND (v.section_id IS NULL OR (s.id IS NOT NULL AND s.deal_id = v.deal_id)) ORDER BY v.id`,
     args: [dealId],
   });
   const vids = r.rows.map(toVideo);
   if (!o.plays || !vids.length) return vids;
+  // The rep's view: the library recording each came from.
+  r.rows.forEach((x, i) => x.library_recording_id != null && Object.assign(vids[i], { libraryId: Number(x.library_recording_id), libraryRooms: Number(x.lib_rooms) || 0 }));
   const p = await db.execute({ sql: `SELECT p.* FROM room_video_plays p JOIN room_videos v ON v.id = p.video_id WHERE v.deal_id = ? ORDER BY p.last_at DESC`, args: [dealId] });
   const by = new Map<number, VideoPlay[]>();
   for (const x of p.rows) {
@@ -67,7 +71,7 @@ export async function linkNames(db: Client, dealId: number): Promise<Map<string,
 }
 
 /** Is a deal file in use by anything but this video (a card, a card's block, another video)? */
-async function fileInUse(db: Client, dealId: number, fileId: number, exceptVideo: number): Promise<boolean> {
+export async function fileInUse(db: Client, dealId: number, fileId: number, exceptVideo: number): Promise<boolean> {
   const r = await db.execute({
     sql: `SELECT (SELECT COUNT(*) FROM room_videos WHERE file_id = ? AND id <> ?) + (SELECT COUNT(*) FROM deal_resources WHERE deal_id = ? AND (file_id = ? OR blocks LIKE ?)) AS n`,
     args: [fileId, exceptVideo, dealId, fileId, `%"fileId":${fileId}%`],
@@ -126,6 +130,8 @@ export async function saveVideo(db: Client, quoteId: number, input: VideoInput, 
     const changed = fileId !== cur.fileId;
     await db.execute({ sql: "UPDATE room_videos SET file_id = ?, kind = ?, title = ?, seconds = ?, settings = ?, internal = ?, updated_at = datetime('now') WHERE id = ?", args: [fileId, kind, title, seconds, JSON.stringify(settings), internal ? 1 : 0, cur.id] });
     if (changed) {
+      // A new file is no longer the library's recording (applyRecording links it again).
+      await db.execute({ sql: 'UPDATE room_videos SET library_recording_id = NULL WHERE id = ?', args: [cur.id] });
       await db.execute({ sql: 'DELETE FROM room_video_plays WHERE video_id = ?', args: [cur.id] });
       await db.execute({ sql: 'DELETE FROM room_video_events WHERE video_id = ?', args: [cur.id] });
       if (!(await fileInUse(db, d.dealId, cur.fileId, cur.id))) await deleteFile(db, d.dealId, cur.fileId).catch(() => undefined);
