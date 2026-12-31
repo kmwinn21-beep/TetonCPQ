@@ -334,7 +334,7 @@ export function NotePlayer({ v, src, track, contact, where, leaving, onClose, ab
   const large = big && !audio;
   const reply = where.reply;
   return (
-    <div className={large ? `fixed inset-0 ${above ? 'z-[100]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 ${above ? 'z-[96]' : 'z-[70]'} ${left ? 'left-3 max-sm:right-3 sm:bottom-6 sm:left-6' : 'right-3 max-sm:left-3 sm:bottom-6 sm:right-6'}`}>
+    <div className={large ? `fixed inset-0 ${above ? 'z-[112]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 ${above ? 'z-[110]' : 'z-[70]'} ${left ? 'left-3 max-sm:right-3 sm:bottom-6 sm:left-6' : 'right-3 max-sm:left-3 sm:bottom-6 sm:right-6'}`}>
       {large ? <button type="button" aria-label="Make it small" onClick={() => setBig(false)} className="absolute inset-0 cursor-default bg-[#15181d]/55 backdrop-blur-[2px] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" /> : null}
       <div
         role="dialog"
@@ -484,10 +484,10 @@ export function PlayLogo({ size, soft = false }: { size: number; soft?: boolean 
 export function NoteButton({ v, contact, playing, onPlay, pulse = false }: { v: RoomVideo; contact: RoomPerson | null; playing: boolean; onPlay: () => void; pulse?: boolean }) {
   const audio = v.kind === 'audio';
   return (
-    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
+    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`max-sm:mr-auto inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
       <PlayLogo size={28} soft={!playing} />
-      <span className="max-sm:sr-only">{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
-      <span className="tabular-nums max-sm:hidden">{clock(v.seconds)}</span>
+      <span>{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
+      <span className="tabular-nums">{clock(v.seconds)}</span>
     </button>
   );
 }

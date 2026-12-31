@@ -249,7 +249,6 @@ export function useProspectCalcNotes(token: string, active = true, enabled = tru
       top: whole ? (
         <>
           <NotePill v={whole} on={playing?.id === whole.id} onPlay={() => play(whole)} label="on the whole calculator" />
-          <span className="text-[12.5px] text-[#6B7380]">How your return is worked out, in {who === 'your Teton team' ? 'your Teton team’s' : `${who}’s`} words</span>
         </>
       ) : undefined,
       section: (id) => {
@@ -268,7 +267,7 @@ export function useProspectCalcNotes(token: string, active = true, enabled = tru
       ) : undefined,
     };
   }, [notes, playing]);
-  const ui = active ? <NoteDock v={playing} src={(v) => `/api/share/${token}/videos/${v.id}?v=${encodeURIComponent(v.updatedAt)}`} track={track} where={whereOf} onClose={() => setPlaying(null)} left /> : null;
+  const ui = active ? <NoteDock v={playing} src={(v) => `/api/share/${token}/videos/${v.id}?v=${encodeURIComponent(v.updatedAt)}`} track={track} where={whereOf} onClose={() => setPlaying(null)} left above /> : null;
   return { slots, ui };
 }
 

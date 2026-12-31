@@ -1054,12 +1054,14 @@ function Group({ ctx, group, tag, cls, total }: { ctx: PanelCtx; group: 's' | 'r
                 ▶
               </span>
               <span className="min-w-0">{l.label}</span>
-              <span className={`ml-auto tabular-nums whitespace-nowrap ${ch ? 'text-[#B26A00]' : ''}`}>
-                {ch && <s className="text-[#A3A9B2] font-medium text-[11px] mr-1">{money(was)}</s>}
-                {money(l.value)}
-              </span>
+              <span className="sr-only">, {money(l.value)}</span>
             </button>
-            {slot && <span className="no-print flex-none pr-2">{slot}</span>}
+            {/* A note's play button sits left of the amount, so the amounts stay in one column. */}
+            {slot && <span className="no-print flex-none pl-1">{slot}</span>}
+            <button type="button" tabIndex={-1} aria-hidden="true" onClick={() => ctx.toggle(l.id)} className={`flex-none self-stretch pl-2 pr-3 tabular-nums whitespace-nowrap font-semibold text-[12.5px] hover:bg-[#FAF8F4] transition-colors duration-150 ${ch ? 'text-[#B26A00]' : ''}`}>
+              {ch && <s className="text-[#A3A9B2] font-medium text-[11px] mr-1">{money(was)}</s>}
+              {money(l.value)}
+            </button>
             </div>
             <Collapse open={open}>
               <div className="mx-2.5 mb-2.5 bg-[#FAF8F4] border border-[#EFEBE3] rounded-[10px] px-2.5 py-2 text-[12px] leading-[2.05] text-[#3F4752]">

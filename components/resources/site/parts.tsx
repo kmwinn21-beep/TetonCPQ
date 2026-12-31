@@ -23,28 +23,32 @@ export function Grow({ value, onChange, label, className = '', placeholder }: { 
   return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
 }
 
-export function CardTile({ r, onOpen, wide = false, foot = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean }) {
+export function CardTile({ r, onOpen, wide = false, foot = false, mark = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean; /** Room at the end for the bookmark laid over it (the sign then sits by the kind). */ mark?: boolean }) {
   const look = cardLook(r);
   // Links go straight to the page (a new tab), PDFs and images open in a pop-up: the tile says so.
   const host = r.kind === 'link' && r.url ? hostOf(r.url) : null;
   const sub = host ? `${host} · opens in a new tab` : [metaOf(r).label, fileKind(r)].filter((x, i, a) => x && a.indexOf(x) === i).join(' · ');
+  const sign = host ? (
+        <span className="flex-none self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">↗</span>
+      ) : popsUp(r) ? (
+        <span className="flex-none self-center text-[#8A919C] group-hover:text-teton-ink group-hover:scale-110 transition-transform" aria-hidden="true"><ExpandIcon className="h-4 w-4" /></span>
+      ) : (
+        <span className="flex-none self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
+      );
   return (
-    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''}`}>
+    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full min-w-0 flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''} ${mark ? 'pr-14' : ''}`}>
       <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
         {look.node}
       </span>
-      <span className="min-w-0 flex-1 pr-6">
-        <b className="block text-[14.5px] leading-snug break-words">{r.title}</b>
+      <span className={`min-w-0 flex-1 ${mark ? '' : 'pr-6'}`}>
+        <b className="block text-[14.5px] leading-snug [overflow-wrap:anywhere]">{r.title}</b>
         {r.description && <span className="mt-0.5 block text-[13px] leading-snug text-[#5A6270] line-clamp-2">{r.description}</span>}
-        <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C]">{sub}</span>
+        <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C] [overflow-wrap:anywhere]">
+          {sub}
+          {mark && <span className="ml-1.5 inline-flex align-[-3px]">{sign}</span>}
+        </span>
       </span>
-      {host ? (
-        <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:-translate-y-0.5 group-hover:translate-x-0.5 transition-transform" aria-hidden="true">↗</span>
-      ) : popsUp(r) ? (
-        <span className="self-center text-[#8A919C] group-hover:text-teton-ink group-hover:scale-110 transition-transform" aria-hidden="true"><ExpandIcon className="h-4 w-4" /></span>
-      ) : (
-        <span className="self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
-      )}
+      {!mark && sign}
     </button>
   );
 }
@@ -193,7 +197,7 @@ export function SectionComments({ id, title }: { id: number; title: string }) {
   const page = `sec:${id}`;
   const n = threads.filter((t) => t.page === page && !t.resolvedAt).length;
   return (
-    <button type="button" onClick={() => open({ target: { page, block: null, label: title }, scope: true })} aria-haspopup="dialog" aria-label={`Comments on ${title}${n ? ` (${n} open)` : ''}`} title="Comment on this section" className="relative w-9 h-9 grid place-items-center rounded-lg text-[#5A6270] hover:bg-[#F4F1EB] hover:text-teton-ink transition-colors">
+    <button type="button" onClick={() => open({ target: { page, block: null, label: title }, scope: true })} aria-haspopup="dialog" aria-label={`Comments on ${title}${n ? ` (${n} open)` : ''}`} title="Comment on this section" className="relative flex-none w-9 h-9 grid place-items-center rounded-[10px] border border-[#E1DDD5] text-[#5A6270] hover:border-[#C9CDD3] hover:text-teton-ink transition-colors">
       <BubbleIcon className="w-[17px] h-[17px]" />
       {n > 0 && <span className="absolute -top-1 -right-1 min-w-[17px] h-[17px] px-1 rounded-full bg-[#E5533D] text-white text-[10px] font-bold grid place-items-center">{n}</span>}
     </button>
