@@ -5,6 +5,7 @@
  * The same view is the prospect's page and the rep's editor: with `edit`, titles and text can be changed in place and
  * each section gets its toolbar. Cards open on their own page (onOpen); a Large embed shows its card right here.
  */
+import { SwipeSheet } from '@/components/form/SwipeSheet';
 import { NoteButton, NoteMark, VideoDock, type SiteMedia } from './VideoDock';
 import type { RoomVideo } from '@/lib/resources/roomVideo';
 import { useEffect, useRef, useState } from 'react';
@@ -146,6 +147,10 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
   }, [secs.map((s) => s.id).join(','), !!onSeen]); // eslint-disable-line react-hooks/exhaustive-deps
   const reduce = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const go = (id: number) => document.getElementById(`site-sec-${id}`)?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  const [goTo, setGoTo] = useState(false);
+  // Prospect, on a phone: a section with a note (or View Full Proposal) puts its actions on their own row above the
+  // title, so the buttons show their words; otherwise Save and Comment sit beside the title.
+  const ownRow = (s: RoomSection) => !!noteOf(s.id) || s.type === 'proposal' || (s.type === 'pricing' && s.body.proposalLink);
   const goSection = (id: number) => {
     const s = data.sections.find((x) => x.id === id);
     if (bookmarks?.open) bookmarks.setOpen(false);
@@ -274,10 +279,20 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
         </aside>
         <main key={cur?.id} className="min-w-0 flex flex-col gap-5 sm:gap-6 [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none]">
           {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, 0)} first={!secs.length} />}
+          {/* Prospect, on a phone: how many sections, and Go to (a menu of them, from the bottom). */}
+          {!edit && secs.length > 1 && (
+            <div className="sm:hidden -mb-2 -mt-1 flex items-center justify-between px-1">
+              <span className="text-[12.5px] font-semibold text-[#8A919C]">{secs.length} sections</span>
+              <button type="button" onClick={() => setGoTo(true)} aria-haspopup="dialog" className="min-h-[40px] inline-flex items-center gap-1 rounded-full px-3 text-[13.5px] font-semibold text-[#1F5FB5] hover:bg-[#EEF4FD] transition-colors">
+                Go to
+                <svg viewBox="0 0 20 20" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M6 8l4 4 4-4" /></svg>
+              </button>
+            </div>
+          )}
           {secs.map((s, i) => (
             <div key={s.id} className="flex flex-col gap-5 sm:gap-6">
               <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} style={{ scrollMarginTop: stickyTop + 89 }} className={`rounded-[22px] border bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] transition-[border-color,box-shadow] duration-300 motion-reduce:transition-none [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${note?.sectionId === s.id ? 'border-[#3F8CEA] ring-4 ring-[#3F8CEA]/10' : 'border-[#E8E4DC]'} ${s.hidden ? 'opacity-70' : ''}`}>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
+                <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5`}>
                   {/* Recommendations: the rep's photo, left of the title. */}
                   {s.type === 'picks' && data.contact && <PersonPhoto name={data.contact.name} photoUrl={data.contact.photoUrl} size={40} className="flex-none" />}
                   {/* List pricing: an eyebrow above the title. */}
@@ -289,7 +304,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {edit ? (
                     <input id={`site-h-${s.id}`} aria-label="Section title" value={s.title} onChange={(e) => edit.patch(s.id, { title: e.target.value })} maxLength={120} className="min-w-0 flex-1 basis-[220px] text-[20px] sm:text-[22px] font-bold tracking-[-.02em] rounded-md px-1 -mx-1 outline-none hover:bg-[#F4F1EB] focus:bg-[#F4F1EB] transition-colors" />
                   ) : (
-                    <h2 id={`site-h-${s.id}`} className="min-w-0 flex-1 text-[20px] sm:text-[22px] font-bold tracking-[-.02em] break-words">{s.title}</h2>
+                    <h2 id={`site-h-${s.id}`} className={`min-w-0 flex-1 ${ownRow(s) ? '' : 'max-sm:basis-0'} text-[20px] sm:text-[22px] font-bold tracking-[-.02em] break-words`}>{s.title}</h2>
                   )}
                   {edit && s.type !== 'picks' && edit.starOf('s', s.id) != null && (
                     <button type="button" onClick={() => { const p = data.sections.find((x) => x.type === 'picks' && x.body.order.includes(`s${s.id}`)); if (p) edit.goTo(p.id); }} title="Go to the Recommendations" className="rounded-full bg-[#5B4BC4] px-2.5 py-1 text-[11.5px] font-semibold text-white [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]">
@@ -300,7 +315,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                   {/* Prospect, on a phone: the actions get their own row above the title (the note button's words show in full). */}
-                  <span className={`flex items-center gap-1.5 ${edit ? '' : 'ml-auto max-sm:order-first max-sm:w-full max-sm:justify-end'}`}>
+                  <span className={`flex items-center gap-1.5 ${edit ? '' : ownRow(s) ? 'ml-auto max-sm:order-first max-sm:w-full max-sm:justify-end' : 'ml-auto max-sm:self-start'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
                     {edit?.noteTool?.(s)}
                     {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} pulse={pulse} onPlay={() => (markPlayed(noteOf(s.id)!.id), setNote(note?.sectionId === s.id ? null : noteOf(s.id)))} />}
@@ -317,6 +332,21 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           ))}
           {!secs.length && !edit && <p className="text-[14px] text-[#5A6270]">Nothing here yet.</p>}
         </main>
+        {!edit && (
+          <SwipeSheet open={goTo} onClose={() => setGoTo(false)} eyebrow={`${secs.length} sections`} title={cur?.name ? `Go to · ${cur.name}` : 'Go to'}>
+            <ol className="px-3 pb-6">
+              {secs.map((x, k) => (
+                <li key={x.id}>
+                  <button type="button" onClick={() => (setGoTo(false), window.setTimeout(() => go(x.id), 280))} className={`flex w-full min-h-[52px] items-center gap-3 rounded-[12px] px-3 py-2.5 text-left transition-colors ${onSec === x.id ? 'bg-[#F4F1EB]' : 'hover:bg-[#FAF8F4]'}`}>
+                    <span className={`grid h-7 w-7 flex-none place-items-center rounded-full text-[12px] font-bold ${onSec === x.id ? 'bg-[#151517] text-white' : 'bg-[#EEEAE2] text-[#4A515C]'}`}>{k + 1}</span>
+                    <span className="min-w-0 flex-1 text-[15px] font-semibold leading-snug">{x.title}</span>
+                    {noteOf(x.id) && <NoteMark audio={noteOf(x.id)!.kind === 'audio'} played={played.includes(noteOf(x.id)!.id)} pulse={false} who={who} />}
+                  </button>
+                </li>
+              ))}
+            </ol>
+          </SwipeSheet>
+        )}
       </div>
       </div>
       )}
