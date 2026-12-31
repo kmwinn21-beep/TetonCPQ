@@ -2099,4 +2099,28 @@ export const MIGRATIONS: Array<{ id: number; name: string; sql: string[] }> = [
       `ALTER TABLE products ADD COLUMN room_card TEXT`,
     ],
   },
+  {
+    id: 86,
+    name: 'Recordings in the library',
+    sql: [
+      // A video or audio note saved to the library, to put on sections, pages, rounds or the calculator in any room.
+      // Its file is a library file; a room that uses it gets its own copy (the R2 object is shared). shared: the whole
+      // team can use it (else only its owner).
+      `CREATE TABLE library_recordings (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        title TEXT NOT NULL,
+        kind TEXT NOT NULL,
+        seconds REAL NOT NULL DEFAULT 0,
+        tags TEXT NOT NULL DEFAULT '[]',
+        file_id INTEGER NOT NULL REFERENCES library_files(id),
+        shared INTEGER NOT NULL DEFAULT 1,
+        owner_id INTEGER REFERENCES users(id),
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+      )`,
+      // Which library recording a room's note came from (cleared when it's re-recorded or the recording is deleted).
+      `ALTER TABLE room_videos ADD COLUMN library_recording_id INTEGER`,
+      `CREATE INDEX idx_room_videos_library ON room_videos(library_recording_id)`,
+    ],
+  },
 ];

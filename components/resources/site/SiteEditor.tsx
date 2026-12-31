@@ -6,7 +6,7 @@
  */
 import type { RoiLive } from './RoiSection';
 import { isRoomVideo } from '@/lib/resources/roomVideo';
-import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, useVideoApi } from './VideoEditor';
+import { DrawerTuck, NoteBar, NoteRecorder, NoteTool, RoomVideoPanel, noteDrawerWord, useVideoApi, type NoteMode } from './VideoEditor';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Profile } from '@/lib/data/profiles';
 import type { RoomPerson } from '@/lib/data/dealRooms';
@@ -161,7 +161,7 @@ export function SiteEditor({
   const fail = (e: Error) => setError(e.message);
   const vapi = useVideoApi(quoteId, fail);
   // A section's note being recorded or uploaded.
-  const [recording, setRecording] = useState<{ sectionId: number; mode: 'video' | 'audio' | 'upload' } | null>(null);
+  const [recording, setRecording] = useState<{ sectionId: number; mode: NoteMode } | null>(null);
   const noteOf = (id: number) => vapi.videos.find((v) => v.sectionId === id) ?? null;
   const hasRoomVideo = vapi.videos.some((v) => isRoomVideo(v));
   useEffect(() => onRoomVideo?.(hasRoomVideo), [hasRoomVideo]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -173,7 +173,7 @@ export function SiteEditor({
     noteTool: (sec) => <NoteTool s={sec} has={!!noteOf(sec.id)} onPick={(mode) => setRecording({ sectionId: sec.id, mode })} />,
     noteBar: (sec, play) => {
       const v = noteOf(sec.id);
-      return v ? <NoteBar v={v} play={play} onTitle={(title) => vapi.patch(sec.id, { title })} onRedo={() => setRecording({ sectionId: sec.id, mode: v.kind })} onRemove={() => void vapi.remove(sec.id)} /> : null;
+      return v ? <NoteBar v={v} play={play} onTitle={(title) => vapi.patch(sec.id, { title })} onRedo={() => setRecording({ sectionId: sec.id, mode: v.kind })} onRemove={() => void vapi.remove(sec.id)} lib={{ api: vapi, vkey: sec.id, onSwap: () => setRecording({ sectionId: sec.id, mode: 'library' }) }} /> : null;
     },
     setSite: (p: Partial<SiteHeader>) => setSettings({ site: { ...settings.site, ...p } }),
     setPages: (pages: RoomPage[]) => {
@@ -390,7 +390,7 @@ export function SiteEditor({
       <SideDrawer open={videoOpen} onClose={() => setVideoOpen(false)} label="Room video">
         <RoomVideoPanel api={vapi} resources={resources} sections={sections} pages={settings.pages} booking={settings.showBooking && !!contact?.schedulingUrl} contactName={contact?.name ?? ''} />
       </SideDrawer>
-      <SideDrawer open={!!recording} onClose={() => setRecording(null)} label={recording ? `${recording.mode === 'audio' ? 'Audio' : recording.mode === 'video' ? 'Video' : 'A'} note on “${sections.find((x) => x.id === recording.sectionId)?.title ?? 'this section'}”` : 'Note'}>
+      <SideDrawer open={!!recording} onClose={() => setRecording(null)} label={recording ? `${noteDrawerWord(recording.mode)} on “${sections.find((x) => x.id === recording.sectionId)?.title ?? 'this section'}”` : 'Note'}>
         {recording && <NoteRecorder key={`${recording.sectionId}-${recording.mode}`} mode={recording.mode} api={vapi} sectionId={recording.sectionId} onDone={() => setRecording(null)} />}
       </SideDrawer>
       <SideDrawer open={!!adding} onClose={() => setAdding(null)} label="Add a section" wide>

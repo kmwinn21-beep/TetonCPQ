@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { SegGroup } from '@/components/form/SegGroup';
 import { SavedSections } from './SavedSections';
+import { Recordings } from './Recordings';
 import { Collapse } from '@/components/form/fields';
 import { uploadTo } from '@/lib/resources/upload';
 import { tagCounts, winRate, type LibraryCategory, type LibraryItem, type LibraryItemDetail, type LibraryProduct, type Outcome } from '@/lib/data/libraryModel';
@@ -16,16 +17,19 @@ import { BasisToggle, FilterBar, ItemFields, Modal, OutcomeBar, Thumb, api, btn,
 
 type Meta = { title: string; categoryId: number | null; product: LibraryProduct | null; tags: string[] };
 
-/** The library: its content, and the deal room sections people saved. ?view=sections opens on those. */
+type View = 'content' | 'sections' | 'recordings';
+
+/** The library: its content, the deal room sections people saved, and recordings. ?view=sections / recordings opens on those. */
 export function LibraryPage() {
-  const [view, setView] = useState<'content' | 'sections'>('content');
+  const [view, setView] = useState<View>('content');
   useEffect(() => {
-    if (new URLSearchParams(window.location.search).get('view') === 'sections') setView('sections');
+    const v = new URLSearchParams(window.location.search).get('view');
+    if (v === 'sections' || v === 'recordings') setView(v);
   }, []);
-  const pick = (v: 'content' | 'sections') => {
+  const pick = (v: View) => {
     setView(v);
     const u = new URL(window.location.href);
-    if (v === 'sections') u.searchParams.set('view', 'sections');
+    if (v !== 'content') u.searchParams.set('view', v);
     else u.searchParams.delete('view');
     window.history.replaceState(null, '', u);
   };
@@ -36,6 +40,7 @@ export function LibraryPage() {
           [
             ['content', 'Content'],
             ['sections', 'Saved sections'],
+            ['recordings', 'Recordings'],
           ] as const
         ).map(([k, l]) => (
           <button key={k} type="button" role="tab" aria-selected={view === k} onClick={() => pick(k)} className={`min-h-[38px] rounded-md px-4 text-[13.5px] font-semibold transition-colors ${view === k ? 'text-teton-ink' : 'text-[#5A6270] hover:text-teton-ink'}`}>
@@ -44,7 +49,7 @@ export function LibraryPage() {
         ))}
       </SegGroup>
       <div key={view} className="[animation:fadeUp_.18s_ease-out] motion-reduce:[animation:none]">
-        {view === 'content' ? <ContentLibrary /> : <SavedSections />}
+        {view === 'content' ? <ContentLibrary /> : view === 'sections' ? <SavedSections /> : <Recordings />}
       </div>
     </div>
   );

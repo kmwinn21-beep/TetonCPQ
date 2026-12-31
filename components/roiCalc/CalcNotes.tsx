@@ -10,14 +10,14 @@
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { CALC_SECTIONS, CALC_WHOLE, calcTarget, calcWhere, clock, firstName, isCalcTarget, noteButton, type RoomVideo } from '@/lib/resources/roomVideo';
 import type { LineId } from '@/lib/roiCalc/calc';
-import { NoteBar, NoteRecorder, NoteTool, useVideoApi, type VideoApi } from '@/components/resources/site/VideoEditor';
+import { NOTE_MODES, NoteBar, NoteRecorder, NoteTool, noteDrawerWord, useVideoApi, type NoteMode, type VideoApi } from '@/components/resources/site/VideoEditor';
 import { NoteDock, type NoteWhere } from '@/components/resources/site/VideoDock';
 import { SideDrawer } from '@/components/resources/site/SiteEditor';
 import { NotePill } from '@/components/proposal/PageNotes';
 import { SegGroup } from '@/components/form/SegGroup';
 import type { CalcNoteSlots } from './RoiCalcPage';
 
-type Mode = 'video' | 'audio' | 'upload';
+type Mode = NoteMode;
 const ORDER = ['*', 'measuring', 'scenarios', 'staff', 'fall', 'tech', 'care', 'move', 'los'];
 const rank = (v: RoomVideo) => ORDER.indexOf((v.target ?? '').slice(5));
 const keyOf = (t: string) => t.slice(5);
@@ -71,7 +71,7 @@ export function useRepCalcNotes(quoteId: number, o: { above?: boolean } = {}): R
         </p>
       )}
       <NoteDock v={playing} src={api.fileUrl} where={whereOf} onClose={() => setPlaying(null)} left above={o.above} />
-      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec && w ? `${rec.mode === 'audio' ? 'Audio' : rec.mode === 'video' ? 'Video' : 'A'} note on ${w.kind === 'whole' ? 'the whole calculator' : `“${w.name}”`}` : 'Note'}>
+      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec && w ? `${noteDrawerWord(rec.mode)} on ${w.kind === 'whole' ? 'the whole calculator' : `“${w.name}”`}` : 'Note'}>
         {rec && <NoteRecorder key={`${rec.target}-${rec.mode}`} button mode={rec.mode} api={api} sectionId={rec.target} onDone={() => setRec(null)} />}
       </SideDrawer>
     </>
@@ -136,7 +136,7 @@ export function CalcNotesBox({ quoteId, edit, lineName }: { quoteId: number; edi
           return (
             <div key={v.id}>
               <p className="mb-1 text-[10.5px] font-extrabold uppercase tracking-[1.1px] text-[#8A919C]">{w.kind === 'whole' ? 'The whole calculator · top of the page' : w.label}</p>
-              <NoteBar className="" button v={v} play={() => r.play(v)} onTitle={(t) => r.api.patch(v.target!, { title: t })} onRedo={() => r.record(v.target!, v.kind)} onRemove={() => void r.api.remove(v.target!)}>
+              <NoteBar className="" button v={v} play={() => r.play(v)} onTitle={(t) => r.api.patch(v.target!, { title: t })} onRedo={() => r.record(v.target!, v.kind)} onRemove={() => void r.api.remove(v.target!)} lib={{ api: r.api, vkey: v.target!, onSwap: () => r.record(v.target!, 'library') }}>
                 {edit && (
                   <SegGroup label="Who sees it" thumbClass="bg-teton-ink" className="inline-flex rounded-[9px] bg-white p-0.5 text-[12px] font-semibold ring-1 ring-[#E2DED6]">
                     {([false, true] as const).map((hid) => (
@@ -154,15 +154,9 @@ export function CalcNotesBox({ quoteId, edit, lineName }: { quoteId: number; edi
       {!r.notes.length && <p className="rounded-[10px] bg-[#F7F5F1] px-3 py-2.5 text-[12.5px] text-[#6B7380]">No walkthroughs yet.</p>}
       {edit && !whole && (
         <div className="mt-3 flex flex-wrap items-center gap-2 text-[12.5px] font-semibold">
-          {(
-            [
-              ['video', '🎥 Record video'],
-              ['audio', '🎙 Record audio'],
-              ['upload', '⬆ Upload'],
-            ] as const
-          ).map(([m, t]) => (
+          {NOTE_MODES.map(([m, i, t]) => (
             <button key={m} type="button" onClick={() => r.record(CALC_WHOLE, m)} className="min-h-[34px] rounded-[9px] border border-[#D5D9DE] bg-white px-3 hover:border-[#8A919C]">
-              {t}
+              {i} {t}
             </button>
           ))}
           <span className="text-[#6B7380]">on the whole calculator</span>

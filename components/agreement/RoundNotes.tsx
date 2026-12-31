@@ -9,12 +9,12 @@
  */
 import { createContext, useContext, useMemo, useState } from 'react';
 import { AGREEMENT_TARGET, clock, roundTarget, walkthroughOf, type RoomVideo } from '@/lib/resources/roomVideo';
-import { NoteBar, NoteRecorder, useVideoApi } from '@/components/resources/site/VideoEditor';
+import { NoteBar, NoteRecorder, useVideoApi, type NoteMode } from '@/components/resources/site/VideoEditor';
 import { NoteDock, type NoteWhere, type SiteMedia } from '@/components/resources/site/VideoDock';
 import { SideDrawer } from '@/components/resources/site/SiteEditor';
 import { SegGroup } from '@/components/form/SegGroup';
 
-type Mode = 'video' | 'audio' | 'upload';
+type Mode = NoteMode;
 interface Value {
   notes: RoomVideo[];
   playing: RoomVideo | null;
@@ -45,7 +45,7 @@ export function RepRoundNotes({ quoteId, label, children }: { quoteId: number; /
         </p>
       )}
       <NoteDock above v={playing} src={api.fileUrl} where={where} onClose={() => setPlaying(null)} />
-      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec ? `${rec.mode === 'audio' ? 'Audio' : 'Video'} walkthrough of ${rec.label}` : 'Walkthrough'}>
+      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec ? `${rec.mode === 'library' ? 'A walkthrough from the library' : rec.mode === 'audio' ? 'Audio walkthrough' : 'Video walkthrough'} of ${rec.label}` : 'Walkthrough'}>
         {rec && <NoteRecorder key={`${rec.on}-${rec.mode}`} button mode={rec.mode} api={api} sectionId={targetOf(rec.on)} extra={rec.on === 'agreement' ? undefined : { internal: false }} onDone={() => setRec(null)} />}
       </SideDrawer>
     </Ctx.Provider>
@@ -61,7 +61,7 @@ export function RoundNoteControls({ roundId, label, canRecord }: { roundId: numb
   if (v) {
     if (!canRecord) return <RoundNotePill v={v} on={c.playing?.id === v.id} onPlay={() => c.play(v)} label={label} />;
     return (
-      <NoteBar className="" button v={v} play={() => c.play(v)} onTitle={(title) => c.api.patch(target, { title })} onRedo={() => c.record(roundId, v.kind, label)} onRemove={() => void c.api.remove(target)}>
+      <NoteBar className="" button v={v} play={() => c.play(v)} onTitle={(title) => c.api.patch(target, { title })} onRedo={() => c.record(roundId, v.kind, label)} onRemove={() => void c.api.remove(target)} lib={{ api: c.api, vkey: target, onSwap: () => c.record(roundId, 'library', label) }}>
         <SegGroup thumbClass="bg-teton-ink" className="inline-flex rounded-lg bg-white p-0.5 gap-0.5" label="Who sees the walkthrough">
           {([false, true] as const).map((x) => (
             <button key={String(x)} type="button" role="radio" aria-checked={v.internal === x} onClick={() => c.api.patch(target, { internal: x })} className={`h-7 px-2.5 rounded-md text-[11.5px] font-semibold transition-colors duration-200 ${v.internal === x ? 'text-white' : 'text-teton-ui-gray'}`}>
@@ -76,9 +76,9 @@ export function RoundNoteControls({ roundId, label, canRecord }: { roundId: numb
   return (
     <div className="flex flex-wrap items-center gap-1.5">
       <span className="text-[11.5px] font-semibold text-teton-ui-gray">Walk them through it:</span>
-      {(['video', 'audio'] as const).map((m) => (
-        <button key={m} type="button" onClick={() => c.record(roundId, m, label)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DDD3] bg-white px-2.5 text-[12px] font-semibold text-teton-dark-gray transition-colors hover:border-[#8A919C]" aria-label={m === 'video' ? `Record a video walkthrough of ${label}` : `Record an audio walkthrough of ${label}`}>
-          {m === 'video' ? '🎥 Video' : '🎙 Audio'}
+      {(['video', 'audio', 'library'] as const).map((m) => (
+        <button key={m} type="button" onClick={() => c.record(roundId, m, label)} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DDD3] bg-white px-2.5 text-[12px] font-semibold text-teton-dark-gray transition-colors hover:border-[#8A919C]" aria-label={m === 'video' ? `Record a video walkthrough of ${label}` : m === 'audio' ? `Record an audio walkthrough of ${label}` : `Use a recording from the library on ${label}`}>
+          {m === 'video' ? '🎥 Video' : m === 'audio' ? '🎙 Audio' : '📚 From library'}
         </button>
       ))}
     </div>
@@ -92,7 +92,7 @@ export function AgreementNoteControls({ canRecord }: { canRecord: boolean }) {
   const v = noteOn(c.notes, 'agreement');
   if (v) {
     if (!canRecord) return <RoundNotePill v={v} on={c.playing?.id === v.id} onPlay={() => c.play(v)} label="the agreement" />;
-    return <NoteBar className="mt-3" button v={v} play={() => c.play(v)} onTitle={(title) => c.api.patch(AGREEMENT_TARGET, { title })} onRedo={() => c.record('agreement', v.kind, 'the whole agreement')} onRemove={() => void c.api.remove(AGREEMENT_TARGET)} />;
+    return <NoteBar className="mt-3" button v={v} play={() => c.play(v)} onTitle={(title) => c.api.patch(AGREEMENT_TARGET, { title })} onRedo={() => c.record('agreement', v.kind, 'the whole agreement')} onRemove={() => void c.api.remove(AGREEMENT_TARGET)} lib={{ api: c.api, vkey: AGREEMENT_TARGET, onSwap: () => c.record('agreement', 'library', 'the whole agreement') }} />;
   }
   if (!canRecord) return null;
   return (
@@ -100,9 +100,9 @@ export function AgreementNoteControls({ canRecord }: { canRecord: boolean }) {
       <p className="text-[12.5px] font-semibold text-teton-ink">Walk them through the whole agreement</p>
       <p className="text-[11.5px] text-teton-ui-gray">Plays from the top of their Agreement tab, on every document.</p>
       <div className="mt-2 flex flex-wrap gap-1.5">
-        {(['video', 'audio'] as const).map((m) => (
-          <button key={m} type="button" onClick={() => c.record('agreement', m, 'the whole agreement')} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DDD3] bg-white px-2.5 text-[12px] font-semibold text-teton-dark-gray transition-colors hover:border-[#8A919C]" aria-label={m === 'video' ? 'Record a video walkthrough of the whole agreement' : 'Record an audio walkthrough of the whole agreement'}>
-            {m === 'video' ? '🎥 Video' : '🎙 Audio'}
+        {(['video', 'audio', 'library'] as const).map((m) => (
+          <button key={m} type="button" onClick={() => c.record('agreement', m, 'the whole agreement')} className="inline-flex h-8 items-center gap-1 rounded-lg border border-[#E2DDD3] bg-white px-2.5 text-[12px] font-semibold text-teton-dark-gray transition-colors hover:border-[#8A919C]" aria-label={m === 'video' ? 'Record a video walkthrough of the whole agreement' : m === 'audio' ? 'Record an audio walkthrough of the whole agreement' : 'Use a recording from the library on the whole agreement'}>
+            {m === 'video' ? '🎥 Video' : m === 'audio' ? '🎙 Audio' : '📚 From library'}
           </button>
         ))}
       </div>

@@ -9,7 +9,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { clock, noteButton, pageTarget, type RoomVideo } from '@/lib/resources/roomVideo';
-import { NoteBar, NoteRecorder, NoteTool, useVideoApi } from '@/components/resources/site/VideoEditor';
+import { NOTE_MODES, NoteBar, NoteRecorder, NoteTool, noteDrawerWord, useVideoApi, type NoteMode, type VideoApi } from '@/components/resources/site/VideoEditor';
 import { NoteDock, type NoteWhere, type SiteMedia } from '@/components/resources/site/VideoDock';
 import { SideDrawer } from '@/components/resources/site/SiteEditor';
 import { PersonPhoto } from '@/components/resources/Person';
@@ -18,7 +18,7 @@ import { goToPage } from '@/components/share/ProspectContents';
 import { Collapse } from '@/components/form/fields';
 
 export const WHOLE = 'page:*';
-type Mode = 'video' | 'audio' | 'upload';
+type Mode = NoteMode;
 
 export interface PageNotesValue {
   notes: RoomVideo[];
@@ -26,7 +26,7 @@ export interface PageNotesValue {
   play: (v: RoomVideo) => void;
   stop?: () => void;
   /** The rep's tools on a page: add or change its note, and its note's bar. */
-  rep?: { record: (target: string, mode: Mode) => void; patch: (target: string, title: string) => void; remove: (target: string) => void } | null;
+  rep?: { record: (target: string, mode: Mode) => void; patch: (target: string, title: string) => void; remove: (target: string) => void; api: VideoApi } | null;
 }
 const Ctx = createContext<PageNotesValue | null>(null);
 export const usePageNotes = () => useContext(Ctx);
@@ -81,7 +81,7 @@ export function RepPageNotes({ quoteId, editable, children }: { quoteId: number;
       notes,
       playing,
       play: (v) => setPlaying((p) => (p?.id === v.id ? null : v)),
-      rep: editable ? { record: (target, mode) => setRec({ target, mode }), patch: (target, title) => api.patch(target, { title }), remove: (target) => void api.remove(target).then(() => setPlaying(null)) } : null,
+      rep: editable ? { record: (target, mode) => setRec({ target, mode }), patch: (target, title) => api.patch(target, { title }), remove: (target) => void api.remove(target).then(() => setPlaying(null)), api } : null,
     }),
     [notes, playing, editable, api],
   );
@@ -95,7 +95,7 @@ export function RepPageNotes({ quoteId, editable, children }: { quoteId: number;
         </p>
       )}
       <Dock v={playing} src={api.fileUrl} onClose={() => setPlaying(null)} />
-      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec ? `${rec.mode === 'audio' ? 'Audio' : rec.mode === 'video' ? 'Video' : 'A'} note on ${what}` : 'Note'}>
+      <SideDrawer open={!!rec} onClose={() => setRec(null)} label={rec ? `${noteDrawerWord(rec.mode)} on ${what}` : 'Note'}>
         {rec && <NoteRecorder key={`${rec.target}-${rec.mode}`} button mode={rec.mode} api={api} sectionId={rec.target} onDone={() => setRec(null)} />}
       </SideDrawer>
     </Ctx.Provider>
@@ -151,7 +151,7 @@ export function PageNoteSlot({ id, title, editable }: { id: string; title: strin
   if (editable && pn.rep) {
     return (
       <div data-edit-ui className="no-print mx-auto max-w-[8.5in] px-1">
-        <NoteBar className="mb-2" button v={v} play={() => pn.play(v)} onTitle={(t) => pn.rep!.patch(target, t)} onRedo={() => pn.rep!.record(target, v.kind)} onRemove={() => pn.rep!.remove(target)} />
+        <NoteBar className="mb-2" button v={v} play={() => pn.play(v)} onTitle={(t) => pn.rep!.patch(target, t)} onRedo={() => pn.rep!.record(target, v.kind)} onRemove={() => pn.rep!.remove(target)} lib={{ api: pn.rep.api, vkey: target, onSwap: () => pn.rep!.record(target, 'library') }} />
       </div>
     );
   }
@@ -249,14 +249,8 @@ export function PageNoteInline({ id }: { id: string }) {
       </div>
       <Collapse open={open}>
         <div className="mt-1.5 rounded-[12px] border border-[#EFEBE4] bg-[#FDFCFA] p-2.5">
-          <div className="grid grid-cols-3 gap-1.5 text-center text-[12px] font-semibold">
-            {(
-              [
-                ['video', '🎥', 'Record video'],
-                ['audio', '🎙', 'Record audio'],
-                ['upload', '⬆', 'Upload'],
-              ] as const
-            ).map(([m, i, t]) => (
+          <div className="grid grid-cols-4 gap-1.5 text-center text-[11.5px] font-semibold leading-tight">
+            {NOTE_MODES.map(([m, i, t]) => (
               <button key={m} type="button" onClick={() => pick(pageTarget(id), m)} className="rounded-[10px] border border-[#EFEBE4] bg-white px-1 py-2.5 transition-colors hover:border-[#C9CDD3]">
                 <span className="block text-[16px]" aria-hidden="true">
                   {i}

@@ -6,7 +6,8 @@
  */
 import { randomBytes } from 'node:crypto';
 import type { Client } from '@libsql/client';
-import { presign, r2Configured } from '@/lib/storage/r2';
+import { presign, r2Configured, r2Delete } from '@/lib/storage/r2';
+import { MEDIA_TYPES } from '@/lib/resources/roomVideo';
 import { FILE_CHUNK, FILE_TYPES, maxFileSize, type StoredFile, type UploadPlan } from './storedFiles';
 
 const httpError = (message: string, status: number) => Object.assign(new Error(message), { status });
@@ -23,11 +24,12 @@ export async function libraryFileInfo(db: Client, id: number): Promise<StoredFil
   return { id: f.id, name: f.name, mime: f.mime, size: f.size, complete: f.complete };
 }
 
-export async function startLibraryUpload(db: Client, f: { name?: unknown; mime?: unknown; size?: unknown }, userId: number): Promise<UploadPlan> {
+export async function startLibraryUpload(db: Client, f: { name?: unknown; mime?: unknown; size?: unknown; media?: unknown }, userId: number): Promise<UploadPlan> {
   const name = String(f.name ?? '').replace(/[\\/\0]/g, '_').trim().slice(0, 160) || 'File';
-  const mime = String(f.mime ?? '').toLowerCase() || 'application/octet-stream';
+  // A recording (f.media): video or audio, whose type can carry its codecs ("video/webm;codecs=vp9").
+  const mime = (f.media ? String(f.mime ?? '').split(';')[0].trim() : String(f.mime ?? '')).toLowerCase() || 'application/octet-stream';
   const size = Number(f.size);
-  if (!FILE_TYPES.test(mime)) throw httpError('Upload a PDF, a slide deck or document, an image, or a video (MP4, MOV, WebM)', 400);
+  if (f.media ? !MEDIA_TYPES.test(mime) : !FILE_TYPES.test(mime)) throw httpError(f.media ? 'Use a video or audio file (MP4, MOV, WebM, M4A, MP3)' : 'Upload a PDF, a slide deck or document, an image, or a video (MP4, MOV, WebM)', 400);
   if (!Number.isFinite(size) || size <= 0) throw httpError('That file is empty', 400);
   if (size > maxFileSize()) throw httpError(`Files can be up to ${maxFileSize() / 1024 / 1024} MB${r2Configured() ? '' : ' (larger videos need Cloudflare R2 set up)'}`, 400);
   if (r2Configured()) {
@@ -111,4 +113,16 @@ export async function copyDealFileToLibrary(db: Client, dealId: number, fileId: 
   const id = Number(r.rows[0].id);
   if (x.r2_key == null) await db.execute({ sql: 'INSERT INTO library_file_chunks (file_id, idx, data) SELECT ?, idx, data FROM stored_file_chunks WHERE file_id = ?', args: [id, fileId] });
   return id;
+}
+
+/** Deletes a library file (its R2 object too, unless a deal's file or another library file shares it). */
+export async function deleteLibraryFile(db: Client, id: number): Promise<void> {
+  const f = await row(db, id).catch(() => null);
+  if (!f) return;
+  if (f.r2Key) {
+    const others = Number((await db.execute({ sql: 'SELECT (SELECT COUNT(*) FROM stored_files WHERE r2_key = ?) + (SELECT COUNT(*) FROM library_files WHERE r2_key = ? AND id <> ?) AS n', args: [f.r2Key, f.r2Key, id] })).rows[0].n);
+    if (!others) await r2Delete(f.r2Key).catch(() => undefined);
+  }
+  await db.execute({ sql: 'DELETE FROM library_file_chunks WHERE file_id = ?', args: [id] });
+  await db.execute({ sql: 'DELETE FROM library_files WHERE id = ?', args: [id] });
 }
