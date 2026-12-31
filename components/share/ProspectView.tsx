@@ -151,7 +151,7 @@ function Body(p: Props) {
   return (
     <>
       {!p.allowPdf && <style>{'@media print { [data-prospect] .proposal-doc { display: none !important; } [data-prospect]::after { content: "Printing is turned off for this proposal."; display: block; padding: 40px; font: 14px Inter, sans-serif; } }'}</style>}
-      <header className="no-print sticky top-0 z-30 bg-white border-b border-[#ECE8DF]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+      <header data-room-header className="no-print sticky top-0 z-30 bg-white border-b border-[#ECE8DF]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
         <div className="flex items-center gap-1.5 sm:gap-3 px-3 sm:px-6 h-11 sm:h-[60px]">
           <span className="flex items-center flex-shrink-0">
             {/* eslint-disable-next-line @next/next/no-img-element */}

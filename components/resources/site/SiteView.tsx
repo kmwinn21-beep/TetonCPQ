@@ -74,7 +74,8 @@ const badge = (customer: string) => {
   return w[0].length <= 4 && w[0] === w[0].toUpperCase() ? w[0] : w.slice(0, 3).map((x) => x[0]!.toUpperCase()).join('');
 };
 
-export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop = 61, seen = null, live = null, onSeen, bookmarks = null, media = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void; /** The prospect's bookmarks: the first page tab (an icon: filled once something's saved), and what shows when it's picked. */ bookmarks?: { saved: boolean; open: boolean; setOpen: (open: boolean) => void; view: React.ReactNode } | null; /** The rep's room video and section notes. */ media?: SiteMedia | null }) {
+export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = null, stickyTop: topIn = 61, seen = null, live = null, onSeen, bookmarks = null, media = null }: { data: SiteData; page: string; setPage: (id: string) => void; onOpen: (id: number) => void; onProposal?: () => void; ctx: ViewCtx; edit?: SiteEdit | null; stickyTop?: number; /** Rep: a section's "seen" line. */ seen?: ((s: RoomSection) => string | null) | null; /** The deal-aware sections' figures and actions. */ live?: SiteLive | null; /** The prospect had a section in view (for a moment). */ onSeen?: (id: number) => void; /** The prospect's bookmarks: the first page tab (an icon: filled once something's saved), and what shows when it's picked. */ bookmarks?: { saved: boolean; open: boolean; setOpen: (open: boolean) => void; view: React.ReactNode } | null; /** The rep's room video and section notes. */ media?: SiteMedia | null }) {
+  const stickyTop = useHeaderHeight(topIn, !edit);
   const { site, pages } = data;
   const [note, setNote] = useState<RoomVideo | null>(null);
   const noteOf = (id: number) => media?.videos.find((v) => v.sectionId === id) ?? null;
@@ -275,7 +276,7 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
           {edit && cur && <AddHere onClick={() => edit.addAt(cur.id, 0)} first={!secs.length} />}
           {secs.map((s, i) => (
             <div key={s.id} className="flex flex-col gap-5 sm:gap-6">
-              <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} className={`scroll-mt-[150px] rounded-[22px] border bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] transition-[border-color,box-shadow] duration-300 motion-reduce:transition-none [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${note?.sectionId === s.id ? 'border-[#3F8CEA] ring-4 ring-[#3F8CEA]/10' : 'border-[#E8E4DC]'} ${s.hidden ? 'opacity-70' : ''}`}>
+              <section id={`site-sec-${s.id}`} data-bc-page={`sec:${s.id}`} data-bc-title={s.title} aria-labelledby={`site-h-${s.id}`} style={{ scrollMarginTop: stickyTop + 89 }} className={`rounded-[22px] border bg-white p-5 sm:p-7 shadow-[0_1px_2px_rgba(0,0,0,.03)] transition-[border-color,box-shadow] duration-300 motion-reduce:transition-none [animation:fadeUp_.25s_ease-out] motion-reduce:[animation:none] ${note?.sectionId === s.id ? 'border-[#3F8CEA] ring-4 ring-[#3F8CEA]/10' : 'border-[#E8E4DC]'} ${s.hidden ? 'opacity-70' : ''}`}>
                 <div className="flex flex-wrap items-center gap-x-3 gap-y-2 mb-4 sm:mb-5">
                   {/* Recommendations: the rep's photo, left of the title. */}
                   {s.type === 'picks' && data.contact && <PersonPhoto name={data.contact.name} photoUrl={data.contact.photoUrl} size={40} className="flex-none" />}
@@ -298,7 +299,8 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {edit && s.hidden && <span className="rounded-full bg-[#EEF0F2] px-2.5 py-1 text-[11.5px] font-semibold text-[#5A6270]">Hidden from the prospect</span>}
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
-                  <span className={`flex items-center gap-1 ${edit ? '' : 'ml-auto'}`}>
+                  {/* Prospect, on a phone: the actions get their own row above the title (the note button's words show in full). */}
+                  <span className={`flex items-center gap-1.5 ${edit ? '' : 'ml-auto max-sm:order-first max-sm:w-full max-sm:justify-end'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
                     {edit?.noteTool?.(s)}
                     {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} pulse={pulse} onPlay={() => (markPlayed(noteOf(s.id)!.id), setNote(note?.sectionId === s.id ? null : noteOf(s.id)))} />}
@@ -601,12 +603,12 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
       const list = s.body.resourceIds.map((id) => data.resources.find((x) => x.id === id)).filter((x): x is Resource => !!x);
       return (
         <div>
-          <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((r) => (
-              <div key={r.id} className="relative">
-                <CardTile r={r} onOpen={onOpen} foot={!!edit?.calcVideo && r.kind === 'calculator'} />
+              <div key={r.id} className="relative min-w-0">
+                <CardTile r={r} onOpen={onOpen} foot={!!edit?.calcVideo && r.kind === 'calculator'} mark={!edit} />
                 {edit?.calcVideo && r.kind === 'calculator' && <CalcTileVideo onGo={edit.calcVideo} />}
-                {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-2 right-2 w-9 h-9 grid place-items-center rounded-lg bg-white/90 text-[#A9ADB4] hover:text-[#1F5FB5] shadow-sm" />}
+                {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-1/2 right-2 -translate-y-1/2 w-10 h-10 grid place-items-center rounded-lg text-[#A9ADB4] hover:bg-[#F4F1EB] hover:text-[#1F5FB5]" />}
                 {edit && <StarBtn on={edit.starOf('c', r.id) != null} n={edit.starOf('c', r.id)} onClick={() => edit.star('c', r.id)} what={r.title} className="absolute top-2 right-11 h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-lg bg-white/90 text-[#8A919C] hover:text-[#8B5CF6] shadow-sm" />}
                 {edit && (
                   <button type="button" onClick={() => edit.patch(s.id, { body: { ...s.body, resourceIds: s.body.resourceIds.filter((x) => x !== r.id) } })} aria-label={`Take ${r.title} out of this section`} title="Take it out of this section (the card stays in the room)" className="absolute top-2 right-2 w-8 h-8 grid place-items-center rounded-lg bg-white/90 text-[13px] text-[#5A6270] hover:text-[#B4442C] shadow-sm">
@@ -708,4 +710,20 @@ function ProposalButton({ s, edit, onProposal }: { s: RoomSection; edit: SiteEdi
       {label} <span aria-hidden="true">→</span>
     </button>
   );
+}
+
+/** The prospect's top header can be taller than the desktop's 61 px (two rows on a phone): the page tabs stick
+ *  right under it at its real height. */
+function useHeaderHeight(fallback: number, on: boolean) {
+  const [h, setH] = useState(fallback);
+  useEffect(() => {
+    const el = on ? document.querySelector<HTMLElement>('[data-room-header]') : null;
+    if (!el) return setH(fallback);
+    const set = () => setH(Math.round(el.getBoundingClientRect().height) || fallback);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fallback, on]);
+  return h;
 }

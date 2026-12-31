@@ -484,10 +484,10 @@ export function PlayLogo({ size, soft = false }: { size: number; soft?: boolean 
 export function NoteButton({ v, contact, playing, onPlay, pulse = false }: { v: RoomVideo; contact: RoomPerson | null; playing: boolean; onPlay: () => void; pulse?: boolean }) {
   const audio = v.kind === 'audio';
   return (
-    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
+    <button type="button" onClick={onPlay} aria-pressed={playing} aria-label={`${audio ? 'Listen to' : 'Watch'} ${contact ? first(contact.name) + '’s' : 'the'} note on this section (${clock(v.seconds)})`} title={v.title || undefined} className={`max-sm:mr-auto inline-flex h-9 flex-none items-center gap-2 whitespace-nowrap rounded-full border pl-1 pr-3 text-[13px] font-semibold transition-colors duration-200 motion-reduce:transition-none ${playing ? 'border-[#151517] bg-[#151517] text-white' : `border-[#66C995] bg-white text-[#2E3440] shadow-[0_0_0_3px_rgba(102,201,149,0.18)] hover:border-[#3FA672] ${pulse ? 'note-pulse' : ''}`}`}>
       <PlayLogo size={28} soft={!playing} />
-      <span className="max-sm:sr-only">{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
-      <span className="tabular-nums max-sm:hidden">{clock(v.seconds)}</span>
+      <span>{playing ? 'Playing' : audio ? 'Listen' : 'Watch'} · </span>
+      <span className="tabular-nums">{clock(v.seconds)}</span>
     </button>
   );
 }
