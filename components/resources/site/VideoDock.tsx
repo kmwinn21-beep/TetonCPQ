@@ -334,7 +334,7 @@ export function NotePlayer({ v, src, track, contact, where, leaving, onClose, ab
   const large = big && !audio;
   const reply = where.reply;
   return (
-    <div className={large ? `fixed inset-0 ${above ? 'z-[100]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 ${above ? 'z-[96]' : 'z-[70]'} ${left ? 'left-3 max-sm:right-3 sm:bottom-6 sm:left-6' : 'right-3 max-sm:left-3 sm:bottom-6 sm:right-6'}`}>
+    <div className={large ? `fixed inset-0 ${above ? 'z-[112]' : 'z-[90]'} flex items-center justify-center p-6` : `fixed bottom-3 ${above ? 'z-[110]' : 'z-[70]'} ${left ? 'left-3 max-sm:right-3 sm:bottom-6 sm:left-6' : 'right-3 max-sm:left-3 sm:bottom-6 sm:right-6'}`}>
       {large ? <button type="button" aria-label="Make it small" onClick={() => setBig(false)} className="absolute inset-0 cursor-default bg-[#15181d]/55 backdrop-blur-[2px] [animation:fadeIn_.2s_ease-out] motion-reduce:[animation:none]" /> : null}
       <div
         role="dialog"
