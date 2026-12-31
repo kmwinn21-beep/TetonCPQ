@@ -606,9 +606,9 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
             {list.map((r) => (
               <div key={r.id} className="relative min-w-0">
-                <CardTile r={r} onOpen={onOpen} foot={!!edit?.calcVideo && r.kind === 'calculator'} mark={!edit} />
+                <CardTile r={r} onOpen={onOpen} foot={!!edit?.calcVideo && r.kind === 'calculator'} over={edit ? 64 : 28} />
                 {edit?.calcVideo && r.kind === 'calculator' && <CalcTileVideo onGo={edit.calcVideo} />}
-                {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-1/2 right-2 -translate-y-1/2 w-10 h-10 grid place-items-center rounded-lg text-[#A9ADB4] hover:bg-[#F4F1EB] hover:text-[#1F5FB5]" />}
+                {!edit && <MarkBtn id={r.id} sectionId={s.id} what={r.title} className="absolute top-2 right-2 w-9 h-9 grid place-items-center rounded-lg bg-white/90 text-[#A9ADB4] hover:text-[#1F5FB5] shadow-sm" />}
                 {edit && <StarBtn on={edit.starOf('c', r.id) != null} n={edit.starOf('c', r.id)} onClick={() => edit.star('c', r.id)} what={r.title} className="absolute top-2 right-11 h-8 min-w-8 px-1.5 inline-flex items-center justify-center rounded-lg bg-white/90 text-[#8A919C] hover:text-[#8B5CF6] shadow-sm" />}
                 {edit && (
                   <button type="button" onClick={() => edit.patch(s.id, { body: { ...s.body, resourceIds: s.body.resourceIds.filter((x) => x !== r.id) } })} aria-label={`Take ${r.title} out of this section`} title="Take it out of this section (the card stays in the room)" className="absolute top-2 right-2 w-8 h-8 grid place-items-center rounded-lg bg-white/90 text-[13px] text-[#5A6270] hover:text-[#B4442C] shadow-sm">

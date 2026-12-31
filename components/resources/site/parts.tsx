@@ -23,7 +23,7 @@ export function Grow({ value, onChange, label, className = '', placeholder }: { 
   return <textarea ref={ref} aria-label={label} value={value} placeholder={placeholder} onChange={(e) => onChange(e.target.value)} rows={3} className={`w-full resize-none rounded-[10px] border border-transparent bg-[#FBF8F3] px-3 py-2.5 text-[15px] leading-relaxed outline-none hover:border-[#E8E4DC] focus:border-[#3F8CEA] focus:bg-white transition-colors ${className}`} />;
 }
 
-export function CardTile({ r, onOpen, wide = false, foot = false, mark = false }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean; /** Room at the end for the bookmark laid over it (the sign then sits by the kind). */ mark?: boolean }) {
+export function CardTile({ r, onOpen, wide = false, foot = false, over = 0 }: { r: Resource; onOpen: (id: number) => void; wide?: boolean; /** Room below for a button laid over the tile (the calculator's walkthrough). */ foot?: boolean; /** Room (px) kept clear beside the title for buttons laid over the tile's top-right corner (the bookmark; the editor's star and ×). */ over?: number }) {
   const look = cardLook(r);
   // Links go straight to the page (a new tab), PDFs and images open in a pop-up: the tile says so.
   const host = r.kind === 'link' && r.url ? hostOf(r.url) : null;
@@ -36,19 +36,19 @@ export function CardTile({ r, onOpen, wide = false, foot = false, mark = false }
         <span className="flex-none self-center text-[16px] text-[#8A919C] group-hover:text-teton-ink group-hover:translate-x-0.5 transition-transform" aria-hidden="true">→</span>
       );
   return (
-    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full min-w-0 flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''} ${mark ? 'pr-14' : ''}`}>
+    <button type="button" onClick={() => onOpen(r.id)} className={`group w-full h-full min-w-0 flex items-start gap-3.5 rounded-[16px] border border-[#EFEBE4] bg-[#FDFCFA] p-4 text-left hover:border-[#C9CDD3] hover:bg-white transition-colors ${wide ? 'sm:p-5' : ''} ${foot ? 'pb-14' : ''}`}>
       <span className="w-11 h-11 rounded-[12px] grid place-items-center flex-none overflow-hidden text-[17px]" style={{ background: look.bg, color: look.fg }} aria-hidden="true">
         {look.node}
       </span>
-      <span className={`min-w-0 flex-1 ${mark ? '' : 'pr-6'}`}>
-        <b className="block text-[14.5px] leading-snug [overflow-wrap:anywhere]">{r.title}</b>
+      <span className="min-w-0 flex-1">
+        <b className="block text-[14.5px] leading-snug [overflow-wrap:anywhere]" style={over ? { paddingRight: over, minHeight: 32 } : undefined}>{r.title}</b>
         {r.description && <span className="mt-0.5 block text-[13px] leading-snug text-[#5A6270] line-clamp-2">{r.description}</span>}
-        <span className="mt-1.5 block text-[12px] font-semibold text-[#8A919C] [overflow-wrap:anywhere]">
-          {sub}
-          {mark && <span className="ml-1.5 inline-flex align-[-3px]">{sign}</span>}
+        {/* The kind, with the expand / new-tab sign at the row's right end. */}
+        <span className="mt-1.5 flex items-center gap-2 text-[12px] font-semibold text-[#8A919C]">
+          <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{sub}</span>
+          {sign}
         </span>
       </span>
-      {!mark && sign}
     </button>
   );
 }
