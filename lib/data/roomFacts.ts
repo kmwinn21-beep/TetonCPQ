@@ -21,6 +21,7 @@ import { bedParts } from '@/lib/proposal/offer';
 import { roomCardOf } from '@/lib/pricing/roomCard';
 import { runModel } from '@/lib/model';
 import { pilotPlan } from '@/lib/quote/pilotGoLives';
+import { dealProducts } from '@/lib/quote/products';
 import { normalizePlan, scheduleFor } from '@/lib/quote/implementationPlan';
 import { allocationTable } from '@/lib/quote/resources';
 
@@ -79,10 +80,31 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
       then: f.recurringMonthly > 0 ? $(f.recurringMonthly) : null,
       thenFrom: m + 1,
       lines: pilotRows(draft, book, lines, money),
+      items: pilotItems(draft, book, lines, money),
     };
   }
 
-  return { tiles, lines: productRows(draft, book, lines, money), pilot, versionNo };
+  return { tiles, lines: productRows(draft, book, lines, money), scope: proposalScope(draft, lines), pilot, versionNo };
+}
+
+const MON_SKUS = new Set<string>([SKU.platform, SKU.snf, SKU.bundleBle, SKU.bundleInovonics, SKU.capexBase, SKU.capexBaseBle, SKU.capexBaseInovonics]);
+const ECALL_SKUS: Record<string, 'ble' | 'inovonics'> = {
+  [SKU.bundleBle]: 'ble', [SKU.ecallBle]: 'ble', [SKU.capexBaseBle]: 'ble', [SKU.capexBleRenewal]: 'ble',
+  [SKU.bundleInovonics]: 'inovonics', [SKU.ecallInovonics]: 'inovonics', [SKU.capexBaseInovonics]: 'inovonics', [SKU.capexInovonicsRenewal]: 'inovonics',
+};
+const COMMON_SKUS = new Set<string>([SKU.commonAreaSetup, SKU.commonAreaMonthly]);
+
+/** Which products the proposal takes: what it prices (its lines), or what the deal's products say. */
+export function proposalScope(draft: QuoteDraft, lines: PriceLine[]): NonNullable<ProposalFacts['scope']> {
+  const ps = dealProducts(draft);
+  const priced = lines.filter((l) => l.qty > 0 && l.unitNet >= 0);
+  const ecallSku = priced.map((l) => ECALL_SKUS[l.sku]).find(Boolean);
+  const ecall = ecallSku ?? (ps.includes('ecall') ? (draft.commercial.ecall === 'inovonics' ? 'inovonics' : 'ble') : null);
+  return {
+    mon: priced.some((l) => MON_SKUS.has(l.sku)) || ps.includes('subscription') || ps.includes('capex'),
+    ecall,
+    common: priced.some((l) => COMMON_SKUS.has(l.sku)) || ps.includes('commonArea'),
+  };
 }
 
 const INSTALL_SKUS = new Set<string>([SKU.install, SKU.commonAreaSetup]);
@@ -93,6 +115,31 @@ export function oneTimeSplit(lines: PriceLine[], pilotMonths: number): { install
     install: Math.max(0, once.filter((l) => INSTALL_SKUS.has(l.sku)).reduce((s, l) => s + lineTotal(l), 0)),
     pilot: Math.max(0, once.filter((l) => pilotMonths > 0 && l.startMonth <= pilotMonths).reduce((s, l) => s + lineTotal(l), 0)),
   };
+}
+
+/** A rate per unit: "$83", or "$49–$99" where the lines differ. */
+const rateText = (money: MoneyFormat, rates: number[]): string | null => {
+  if (!rates.length) return null;
+  const lo = Math.min(...rates);
+  const hi = Math.max(...rates);
+  const f = (n: number) => formatMoney(money, n, { cents: 'upto' });
+  return hi - lo < 0.005 ? f(lo) : `${f(lo)}–${f(hi)}`;
+};
+const isPilotLine = (x: PriceLine) => x.pilot || x.phase === 'pilot' || (/\bpilot\b/i.test(x.description) && !/credit/i.test(x.description));
+
+/** What's in the pilot, by product across its communities: units, the monthly fee (less pilot credits) and the rate. */
+export function pilotItems(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, lines: PriceLine[], money: MoneyFormat): NonNullable<NonNullable<ProposalFacts['pilot']>['items']> {
+  const by = new Map<string, { name: string; sku: string; qty: number; monthly: number; rates: number[] }>();
+  for (const l of lines.filter((x) => isPilotLine(x) && x.billing === 'monthly' && x.phase !== 'conversion')) {
+    const r = by.get(l.sku) ?? { name: displayName(draft, l.sku, book[l.sku]?.displayName || book[l.sku]?.name || l.description), sku: l.sku, qty: 0, monthly: 0, rates: [] };
+    if (l.unitNet >= 0) {
+      r.qty += l.qty;
+      r.rates.push(l.unitNet);
+    }
+    r.monthly += l.qty * l.unitNet;
+    by.set(l.sku, r);
+  }
+  return [...by.values()].filter((r) => r.qty > 0).map((r) => ({ name: r.name, qty: r.qty, monthly: formatMoney(money, Math.max(0, r.monthly)), unit: rateText(money, r.rates), per: perOf(book, r.sku) }));
 }
 
 /** What's in the pilot, community by community: each product's pilot units and monthly fee (less pilot credits). */
@@ -120,10 +167,10 @@ export function productRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, l
     const cur = latest.get(k);
     if (!cur || l.startMonth > cur.startMonth) latest.set(k, l);
   }
-  const by = new Map<string, { name: string; qty: number; monthly: number; oneTime: number }>();
+  const by = new Map<string, { name: string; sku: string; qty: number; monthly: number; oneTime: number; rates: number[]; credit: number }>();
   const row = (l: PriceLine) => {
     const name = displayName(draft, l.sku, book[l.sku]?.displayName || book[l.sku]?.name || l.description);
-    const r = by.get(l.sku) ?? { name, qty: 0, monthly: 0, oneTime: 0 };
+    const r = by.get(l.sku) ?? { name, sku: l.sku, qty: 0, monthly: 0, oneTime: 0, rates: [], credit: 0 };
     by.set(l.sku, r);
     return r;
   };
@@ -131,13 +178,31 @@ export function productRows(draft: Pick<QuoteDraft, 'names'>, book: PriceBook, l
     const r = row(l);
     r.qty += l.qty;
     r.monthly += l.qty * l.unitNet;
+    r.rates.push(l.unitNet);
   }
   for (const l of kept.filter((x) => x.billing === 'one_time')) {
     const r = row(l);
-    if (!r.monthly) r.qty += l.qty;
+    if (!r.monthly) {
+      r.qty += l.qty;
+      r.rates.push(l.unitNet);
+    }
     r.oneTime += l.qty * l.unitNet;
   }
-  return [...by.values()].map((r) => ({ name: r.name, qty: r.qty, monthly: r.monthly ? $(r.monthly) : null, oneTime: r.oneTime ? $(r.oneTime) : null }));
+  // Credits on what's billed once sit on lines of the same item (less than zero); the pilot's own charges aren't here.
+  for (const l of lines.filter((x) => x.billing === 'one_time' && x.unitNet < 0 && x.phase !== 'pilot')) {
+    const r = by.get(l.sku);
+    if (r) r.credit += -l.qty * l.unitNet;
+  }
+  return [...by.values()].map((r) => ({
+    name: r.name,
+    qty: r.qty,
+    monthly: r.monthly ? $(r.monthly) : null,
+    oneTime: r.oneTime ? $(r.oneTime) : null,
+    unit: rateText(money, r.rates),
+    per: perOf(book, r.sku),
+    oneTimeNet: r.oneTime ? $(Math.max(0, r.oneTime - r.credit)) : null,
+    credit: r.oneTime && r.credit > 0.005 ? $(r.credit) : null,
+  }));
 }
 
 const perOf = (book: PriceBook, sku: string): string => {

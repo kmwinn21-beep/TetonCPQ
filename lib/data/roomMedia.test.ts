@@ -9,7 +9,7 @@ import { addResource, roomForLink, saveRoom } from './dealRooms';
 import { insertSection, listSections, updateSection } from './roomSite';
 import { linkByToken, saveShareLink } from './shareLinks';
 import { addSaved, saveSection } from './savedSections';
-import { oneTimeSplit, pilotRows, versionProposal } from './roomFacts';
+import { oneTimeSplit, pilotItems, pilotRows, versionProposal } from './roomFacts';
 import { getQuoteEditor, saveDraft, saveVersion } from './quotes';
 import { newCommunity } from '@/lib/quote/draft';
 import { getLogo, logoVersion, setLogo } from './roomLogo';
@@ -148,6 +148,16 @@ describe('recommendations', () => {
 
 describe('the pilot at a glance', () => {
   const line = (p: Partial<PriceLine>): PriceLine => ({ communityPosition: 0, communityName: 'Maple Grove North', sku: 'SENSOR', description: 'Sensor (pilot)', qty: 1, unitList: 10, unitNet: 10, billing: 'monthly', startMonth: 1, termMonths: 3, concessionCode: null, pilot: true, ...p });
+  it('sums the pilot by product across its communities, with the rate per unit', () => {
+    const book = { SENSOR: { name: 'Sensor', displayName: 'Teton sensor', pricingModel: 'per_bed_month' } } as unknown as PriceBook;
+    const items = pilotItems({ names: {} } as never, book, [
+      line({ qty: 40, unitNet: 25 }),
+      line({ qty: 40, unitNet: -5, concessionCode: 'PILOT_CREDIT' }),
+      line({ communityPosition: 1, communityName: 'Cedar Ridge', qty: 20, unitNet: 0, concessionCode: 'PILOT_DISCOUNT' }),
+      line({ qty: 40, unitNet: 99, pilot: undefined, startMonth: 4, description: 'Sensor' }),
+    ], US_MONEY);
+    expect(items).toEqual([{ name: 'Teton sensor', qty: 60, monthly: '$800', unit: '$0–$25', per: 'bed' }]);
+  });
   it('groups the pilot’s lines by community and product, less pilot credits, with display names', () => {
     const book = { SENSOR: { name: 'Sensor', displayName: 'Teton sensor' } } as unknown as PriceBook;
     const rows = pilotRows({ names: {} } as never, book, [

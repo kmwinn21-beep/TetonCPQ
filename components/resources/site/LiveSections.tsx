@@ -8,6 +8,7 @@
 import { ImplementationBody } from './ImplSection';
 import { RoiSnapshot, type RoiLive } from './RoiSection';
 import { PricingSection } from './PricingSection';
+import { ProposalSummary } from './ProposalSummary';
 import { useState } from 'react';
 import { Collapse } from '@/components/form/fields';
 import { bookingEmbed, planId, type PlanPhase, type RoomFacts, type RoomSection, type SectionBodies } from '@/lib/resources/site';
@@ -335,134 +336,30 @@ function Plan({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['pl
 function Proposal({ s, body, live, edit }: { s: RoomSection; body: SectionBodies['proposal']; live: SiteLive; edit: SiteEdit | null }) {
   const f = live.facts.proposal;
   if (!f) return <p className={empty}>{edit ? live.notes?.proposal ?? 'The shared proposal’s totals show here once the link shares a version with figures. Until then, this section stays hidden from the prospect.' : 'Nothing here yet.'}</p>;
-  return (
-    <div>
-      <div className={`grid gap-3 ${f.tiles.length >= 3 ? 'sm:grid-cols-3' : f.tiles.length === 2 ? 'sm:grid-cols-2' : ''}`}>
-        {f.tiles.map((t) => (
-          <div key={t.label} className={`flex flex-col rounded-[16px] p-4 sm:p-5 ${t.main ? 'bg-[#151517] text-white' : 'border border-[#EFEBE4] bg-[#FDFCFA]'}`}>
-            <span className={`block text-[12.5px] font-semibold ${t.main ? 'text-[#B4B8BD]' : 'text-[#5A6270]'}`}>{t.label}</span>
-            <b className="mt-1 block text-[24px] sm:text-[26px] font-bold tracking-[-.02em] tabular-nums">{t.value}</b>
-            {t.sub && <span className={`block text-[12.5px] ${t.main ? 'text-[#8A8F96]' : 'text-[#8A919C]'}`}>{t.sub}</span>}
-            {/* Every card's divider sits at its bottom, so the rows under them line up across the cards. */}
-            {t.foot && t.foot.length > 0 && (
-              <span className="mt-auto block pt-2">
-                <span className={`flex flex-wrap gap-x-3 gap-y-1 border-t pt-2 text-[12.5px] tabular-nums ${t.main ? 'border-white/10 text-[#B4B8BD]' : 'border-[#EFEBE4] text-[#5A6270]'}`}>
-                  {t.foot.map((x) => {
-                    const v = <b className={`font-semibold ${t.main ? 'text-white' : 'text-teton-ink'}`}>{x.value}</b>;
-                    return (
-                      <span key={x.label}>
-                        {x.after ? v : x.label} {x.after ? x.label : v}
-                      </span>
-                    );
-                  })}
-                </span>
-              </span>
-            )}
-          </div>
-        ))}
-      </div>
-      {f.pilot && <PilotPanel p={f.pilot} lines={body.lines} />}
-      {body.lines && f.lines.length > 0 && f.pilot && <p className="mt-5 text-[11.5px] font-extrabold uppercase tracking-[1.4px] text-[#8A919C]">After the pilot</p>}
-      {body.lines && f.lines.length > 0 && (
-        <div className={`${f.pilot ? 'mt-2' : 'mt-4'} overflow-x-auto rounded-[14px] border border-[#EFEBE4]`}>
-          <table className="w-full min-w-[420px] text-[14px]">
-            <thead>
-              <tr className="bg-[#FAF8F4] text-left text-[12px] font-semibold text-[#5A6270]">
-                <th className="px-4 py-2.5">Product</th>
-                <th className="px-3 py-2.5 text-right">Qty</th>
-                <th className="px-3 py-2.5 text-right">Monthly</th>
-                <th className="px-4 py-2.5 text-right">One-time</th>
-              </tr>
-            </thead>
-            <tbody>
-              {f.lines.map((l, i) => (
-                <tr key={i} className="border-t border-[#F3F0EA]">
-                  <td className="px-4 py-2.5 font-semibold">{l.name}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{l.qty.toLocaleString()}</td>
-                  <td className="px-3 py-2.5 text-right tabular-nums">{l.monthly ?? '—'}</td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">{l.oneTime ?? '—'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-      {/* View Full Proposal sits beside Save, in the section's title row. */}
-      {(edit || live.onAgreement) && (
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {!edit && live.onAgreement && (
-          <button type="button" onClick={live.onAgreement} className={btnSec}>
-            Review Agreements →
-          </button>
-        )}
-        {edit && live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo && (
-          <span className="rounded-[10px] bg-[#FFF4D6] px-2.5 py-1.5 text-[12.5px] leading-snug text-[#8A5A00]">
-            Showing {f.draft ? 'your draft, ' : ''}v{f.versionNo}. The prospect sees v{live.sharedVersionNo}, the version the link shares, until you share this one.
-          </span>
-        )}
-        {edit && (
-          <button type="button" role="switch" aria-checked={body.lines} onClick={() => edit.patch(s.id, { body: { lines: !body.lines } })} className="ml-auto flex items-center gap-2 min-h-[36px] text-[13px] font-semibold text-[#4A515C]">
-            Show products
-            <span className={`relative w-[34px] h-5 rounded-full transition-colors duration-200 motion-reduce:transition-none ${body.lines ? 'bg-[#3FA672]' : 'bg-[#C9CDD3]'}`}>
-              <span className={`absolute left-0 top-[3px] h-[14px] w-[14px] rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none ${body.lines ? 'translate-x-[17px]' : 'translate-x-[3px]'}`} />
-            </span>
-          </button>
-        )}
-      </div>
-      )}
-    </div>
-  );
-}
-
-/** The pilot: its length and size, what it costs, and (with the products shown) what's in it at each community. */
-function PilotPanel({ p, lines }: { p: NonNullable<NonNullable<SiteLive['facts']['proposal']>['pilot']>; lines: boolean }) {
-  // Its fee, total and what follows are in the cards above; the panel keeps its size, rate and what's in it.
-  const size = [
-    `${p.months} month${p.months === 1 ? '' : 's'}`,
-    p.communities ? `${p.communities} communit${p.communities === 1 ? 'y' : 'ies'}` : null,
-    p.beds ? `${p.beds.toLocaleString()} beds` : null,
-    p.rate ? `${p.rate} per bed, per month` : null,
-  ]
-    .filter(Boolean)
-    .join(' · ');
-  return (
-    <div className="mt-4 rounded-[18px] border border-[#CFE8D8] bg-[#F4FAF6] p-4 sm:p-5">
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="w-8 h-8 rounded-[10px] grid place-items-center bg-white text-[#2F7A52] text-[15px]" aria-hidden="true">
-          ⚑
+  const typed = Object.keys(body.ov).length;
+  // The editor's row under it: which version it shows, typed-over words back to the deal's, and the products switch.
+  const footer = edit && (
+    <div className="mt-4 flex flex-wrap items-center gap-3">
+      {live.sharedVersionNo != null && live.sharedVersionNo !== f.versionNo && (
+        <span className="rounded-[10px] bg-[#FFF4D6] px-2.5 py-1.5 text-[12.5px] leading-snug text-[#8A5A00]">
+          Showing {f.draft ? 'your draft, ' : ''}v{f.versionNo}. The prospect sees v{live.sharedVersionNo}, the version the link shares, until you share this one.
         </span>
-        <b className="text-[15.5px]">The pilot</b>
-        <span className="rounded-full bg-white px-2.5 py-1 text-[12px] font-semibold text-[#2F7A52]">{size}</span>
-      </div>
-      {lines && p.lines.length > 0 && (
-        <>
-          <p className="mt-4 text-[11.5px] font-extrabold uppercase tracking-[1.4px] text-[#4F7A60]">In the pilot</p>
-          <div className="mt-2 overflow-x-auto rounded-[14px] border border-[#DDEEE3] bg-white">
-            <table className="w-full min-w-[420px] text-[14px]">
-              <thead>
-                <tr className="bg-[#F7FBF8] text-left text-[12px] font-semibold text-[#5A6270]">
-                  <th className="px-4 py-2.5">Community</th>
-                  <th className="px-3 py-2.5">Product</th>
-                  <th className="px-3 py-2.5 text-right">Qty</th>
-                  <th className="px-4 py-2.5 text-right">Monthly</th>
-                </tr>
-              </thead>
-              <tbody>
-                {p.lines.map((l, i) => (
-                  <tr key={i} className="border-t border-[#EEF6F0]">
-                    <td className="px-4 py-2.5 font-semibold">{l.community}</td>
-                    <td className="px-3 py-2.5">{l.name}</td>
-                    <td className="px-3 py-2.5 text-right tabular-nums">{l.qty.toLocaleString()}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums">{l.monthly}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </>
       )}
+      <span className="text-[12.5px] text-[#8A919C]">Click any word or figure to type over it.</span>
+      {typed > 0 && (
+        <button type="button" onClick={() => window.confirm(`Put back the deal’s own words and figures for ${typed} typed-over ${typed === 1 ? 'one' : 'ones'}?`) && edit.patch(s.id, { body: { ...body, ov: {} } })} className="min-h-[36px] text-[12.5px] font-semibold text-[#1F5FB5] hover:underline">
+          ↺ Reset {typed} typed-over
+        </button>
+      )}
+      <button type="button" role="switch" aria-checked={body.lines} onClick={() => edit.patch(s.id, { body: { ...body, lines: !body.lines } })} className="ml-auto flex items-center gap-2 min-h-[36px] text-[13px] font-semibold text-[#4A515C]">
+        Show products
+        <span className={`relative w-[34px] h-5 rounded-full transition-colors duration-200 motion-reduce:transition-none ${body.lines ? 'bg-[#3FA672]' : 'bg-[#C9CDD3]'}`}>
+          <span className={`absolute left-0 top-[3px] h-[14px] w-[14px] rounded-full bg-white transition-transform duration-200 motion-reduce:transition-none ${body.lines ? 'translate-x-[17px]' : 'translate-x-[3px]'}`} />
+        </span>
+      </button>
     </div>
   );
+  return <ProposalSummary s={s} body={body} f={f} edit={edit} footer={footer} />;
 }
 
 // ------------------------------------------------------------------ questions

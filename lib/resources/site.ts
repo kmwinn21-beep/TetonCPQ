@@ -91,7 +91,8 @@ export interface SectionBodies {
   /** Mutual action plan: phases of steps either side checks off. */
   plan: { phases: PlanPhase[] };
   /** The shared proposal's totals (and, with lines, what's in it), live from the deal. */
-  proposal: { lines: boolean };
+  /** `ov`: words and figures the rep typed over, by element (the deal's own show where there's none). */
+  proposal: { lines: boolean; ov: Record<string, string> };
   /** Where the agreement stands, live from the deal. */
   agreement: { text: string };
   /** The people on the deal: the customer's (from the agreement's people) and Teton's. */
@@ -167,6 +168,13 @@ export const DEFAULT_PAGES: RoomPage[] = [
 
 const str = (v: unknown, max: number) => String(v ?? '').replace(/\r\n?/g, '\n').trim().slice(0, max);
 const line = (v: unknown, max: number) => str(v, max).replace(/\s+/g, ' ');
+/** Typed-over words, by element key: at most 200 of them, keys up to 40 characters, words up to 200. */
+const overridesOf = (v: unknown): Record<string, string> => {
+  if (!v || typeof v !== 'object' || Array.isArray(v)) return {};
+  const out: Record<string, string> = {};
+  for (const [k, x] of Object.entries(v as Record<string, unknown>).slice(0, 200)) if (/^[\w.-]{1,40}$/.test(k) && typeof x === 'string') out[k] = line(x, 200);
+  return out;
+};
 export const fillCustomer = (s: string, customer: string) => s.replace(/\{customer\}/gi, customer);
 
 export const isStyle = (v: unknown): v is RoomStyle => v === 'classic' || v === 'website';
@@ -218,7 +226,7 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
       case 'plan':
         return { phases: phasesOf(o.phases) };
       case 'proposal':
-        return { lines: o.lines !== false };
+        return { lines: o.lines !== false, ov: overridesOf(o.ov) };
       case 'agreement':
       case 'qa':
       case 'booking':
@@ -431,6 +439,8 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
       return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
     case 'roi':
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), more: fillCustomer(s.body.more, customer) } };
+    case 'proposal':
+      return { ...s, body: { ...s.body, ov: Object.fromEntries(Object.entries(s.body.ov).map(([k, v]) => [k, fillCustomer(v, customer)])) } };
     case 'pricing':
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), capexText: fillCustomer(s.body.capexText, customer) } };
     case 'implementation':
@@ -484,7 +494,22 @@ export interface ProposalFacts {
     foot?: Array<{ label: string; value: string; after?: boolean }>;
     main?: boolean;
   }>;
-  lines: Array<{ name: string; qty: number; monthly: string | null; oneTime: string | null }>;
+  lines: Array<{
+    name: string;
+    qty: number;
+    monthly: string | null;
+    oneTime: string | null;
+    /** Its rate per unit ("$83", or "$49–$99" where communities differ; null: none). */
+    unit?: string | null;
+    /** What one unit is: bed, room, sensor, device, unit. */
+    per?: string;
+    /** Billed once, less its pilot credits (null: nothing billed once). */
+    oneTimeNet?: string | null;
+    /** The pilot credits taken off what's billed once (null: none). */
+    credit?: string | null;
+  }>;
+  /** Which products the proposal takes (null on versions read before it existed). */
+  scope?: { mon: boolean; ecall: 'ble' | 'inovonics' | null; common: boolean } | null;
   /** The pilot, when the deal has one: what it costs and what's in it, community by community. */
   pilot: {
     months: number;
@@ -498,6 +523,8 @@ export interface ProposalFacts {
     then: string | null;
     thenFrom: number;
     lines: Array<{ name: string; community: string; qty: number; monthly: string }>;
+    /** The same, by product across the pilot communities, with the rate per unit. */
+    items?: Array<{ name: string; qty: number; monthly: string; unit: string | null; per: string }>;
   } | null;
   /** The figures are for version N. */
   versionNo: number;

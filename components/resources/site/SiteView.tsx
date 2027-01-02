@@ -20,6 +20,7 @@ import { LiveBody, type SiteLive } from './LiveSections';
 import { EMPTY_FACTS } from '@/lib/resources/site';
 import { BookmarkIcon, CalcTileVideo, CardTile, Grow, MarkBtn, Pop, SaveSection, SectionComments, StarBtn, btnPri, btnSec, paras } from './parts';
 import { Carousel, Layout } from './SiteMedia';
+import { ProposalButtons } from './ProposalSummary';
 
 export interface SiteEdit {
   /** The calculator has no walkthrough yet: its tile offers one. */
@@ -315,11 +316,11 @@ export function SiteView({ data, page, setPage, onOpen, onProposal, ctx, edit = 
                   {seen?.(s) && <span className="text-[12px] text-[#8A919C] max-sm:order-last max-sm:w-full">{seen(s)}</span>}
                   {edit && <SectionTools s={s} i={i} n={secs.length} pages={pages} edit={edit} />}
                   {/* Prospect, on a phone: the actions get their own row above the title (the note button's words show in full). */}
-                  <span className={`flex items-center gap-1.5 ${edit ? '' : ownRow(s) ? 'ml-auto max-sm:order-first max-sm:w-full max-sm:justify-end' : 'ml-auto max-sm:self-start'}`}>
+                  <span className={`flex items-center gap-1.5 ${edit ? '' : ownRow(s) ? 'ml-auto max-sm:order-first max-sm:w-full max-sm:flex-wrap max-sm:justify-end' : 'ml-auto max-sm:self-start'}`}>
                     {edit && <span className="mx-1 h-5 w-px bg-[#E8E4DC]" aria-hidden="true" />}
                     {edit?.noteTool?.(s)}
                     {!edit && noteOf(s.id) && <NoteButton v={noteOf(s.id)!} contact={data.contact} playing={note?.sectionId === s.id} pulse={pulse} onPlay={() => (markPlayed(noteOf(s.id)!.id), setNote(note?.sectionId === s.id ? null : noteOf(s.id)))} />}
-                    <ProposalButton s={s} edit={edit} onProposal={live?.onProposal ?? onProposal} />
+                    {s.type === 'proposal' ? <ProposalButtons s={s} edit={edit} onProposal={live?.onProposal ?? onProposal} onAgreement={live?.onAgreement} /> : <ProposalButton s={s} edit={edit} onProposal={live?.onProposal ?? onProposal} />}
                     {!edit && <SaveSection id={s.id} title={s.title} />}
                     <SectionComments id={s.id} title={s.title} />
                   </span>
@@ -719,20 +720,18 @@ function SectionBody({ s, data, ctx, onOpen, onProposal, edit, live, setPage }: 
   }
 }
 
-/** Proposal summary and List pricing: "View Full Proposal" in the title row, beside Save. In the editor it shows
- *  where it'll be (List pricing's words are typed over there; its Proposal link switch turns it off). */
+/** List pricing: "View Full Proposal" in the title row, beside Save; its words are typed over there in the editor, and
+ *  its Proposal link switch turns it off. (The Proposal summary's buttons: ProposalButtons.) */
 function ProposalButton({ s, edit, onProposal }: { s: RoomSection; edit: SiteEdit | null; onProposal?: () => void }) {
-  if (s.type !== 'proposal' && !(s.type === 'pricing' && s.body.proposalLink)) return null;
-  const label = s.type === 'pricing' ? s.body.button || 'View Full Proposal' : 'View Full Proposal';
+  if (!(s.type === 'pricing' && s.body.proposalLink)) return null;
+  const label = s.body.button || 'View Full Proposal';
   const cls = 'inline-flex h-9 flex-none items-center gap-1 whitespace-nowrap rounded-full bg-[#151517] px-4 text-[13px] font-semibold text-white';
   if (edit)
-    return s.type === 'pricing' ? (
+    return (
       <span className={cls}>
         <input aria-label="The button’s words" size={Math.max(8, s.body.button.length)} value={s.body.button} maxLength={40} placeholder="View Full Proposal" onChange={(e) => edit.patch(s.id, { body: { ...s.body, button: e.target.value } })} className="min-w-0 bg-transparent text-white outline-none placeholder:text-white/50 border-b border-dotted border-white/40 focus:border-white" />
         <span aria-hidden="true">→</span>
       </span>
-    ) : (
-      <span className={`${cls} opacity-70`} title="Opens the proposal for the prospect">View Full Proposal →</span>
     );
   if (!onProposal) return null;
   return (

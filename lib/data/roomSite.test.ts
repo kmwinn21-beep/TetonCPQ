@@ -112,6 +112,9 @@ describe('website rooms', () => {
     // The line beside the button: the rep's words, and empty stays empty.
     expect((normalizeBody('roi', { more: 'Try yours.' }) as { more: string }).more).toBe('Try yours.');
     expect((normalizeBody('roi', { more: '' }) as { more: string }).more).toBe('');
+    // The Proposal summary's typed-over words: strings by element key, trimmed; anything else dropped.
+    expect(normalizeBody('proposal', {})).toEqual({ lines: true, ov: {} });
+    expect(normalizeBody('proposal', { lines: false, ov: { 'btn.full': '  See it all  ', 'bad key!': 'x', 't.total.v': 5 } })).toEqual({ lines: false, ov: { 'btn.full': 'See it all' } });
     expect(normalizeBody('roi', { measuring: false, table: false, label: '  See the math  ', numbers: 'teton', text: 'Hi' })).toEqual({ text: 'Hi', measuring: false, scenarios: true, table: false, label: 'See the math', numbers: 'teton', more: ROI_MORE });
     expect(normalizeBody('roi', { numbers: 'other', label: 7 }).numbers).toBe('theirs');
   });

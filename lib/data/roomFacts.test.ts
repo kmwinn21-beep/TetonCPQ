@@ -12,7 +12,7 @@ import { addComment, listSharedThreads } from './proposalComments';
 import { addSaved, saveSection } from './savedSections';
 import { setPerson } from './agreementDocs';
 import { dealsPulse } from './dealPulse';
-import { markSectionsSeen, productRows, roomFacts, sectionSeen, setPlanCheck } from './roomFacts';
+import { markSectionsSeen, productRows, proposalScope, roomFacts, sectionSeen, setPlanCheck } from './roomFacts';
 import { US_MONEY } from '@/lib/money';
 import { bookingEmbed, normalizeBody, newBody } from '@/lib/resources/site';
 import type { PriceLine } from '@/lib/pricing/lines';
@@ -48,11 +48,22 @@ describe('the proposal’s products', () => {
       line({ communityPosition: 1, qty: 5, unitNet: 95, startMonth: 4 }),
       line({ qty: 10, unitNet: -20, concessionCode: 'X' }),
       line({ sku: 'INSTALL', billing: 'one_time', qty: 15, unitNet: 100, termMonths: null }),
+      // The pilot's credit on installation: a line of the same item, less than zero.
+      line({ sku: 'INSTALL', billing: 'one_time', qty: 10, unitNet: -100, termMonths: null, concessionCode: 'INSTALL_CREDIT' }),
     ], US_MONEY);
     expect(rows).toEqual([
-      { name: 'Teton sensor', qty: 15, monthly: '$1,425', oneTime: null },
-      { name: 'Installation', qty: 15, monthly: null, oneTime: '$1,500' },
+      { name: 'Teton sensor', qty: 15, monthly: '$1,425', oneTime: null, unit: '$95', per: 'unit', oneTimeNet: null, credit: null },
+      { name: 'Installation', qty: 15, monthly: null, oneTime: '$1,500', unit: '$100', per: 'unit', oneTimeNet: '$500', credit: '$1,000' },
     ]);
+  });
+});
+
+describe('the proposal’s scope', () => {
+  const d = (ecall: string, products: string[] = []) => ({ products, communities: [], commercial: { ecall } }) as never;
+  it('follows what it prices, then the deal’s products', () => {
+    expect(proposalScope(d('none'), [line({ sku: 'TETON-PLATFORM', qty: 10, unitNet: 80 })])).toEqual({ mon: true, ecall: null, common: false });
+    expect(proposalScope(d('none'), [line({ sku: 'BUNDLE-ECALL-INOVONICS', qty: 10, unitNet: 90 }), line({ sku: 'COMMON-AREA-MONTHLY', qty: 2, unitNet: 50 })])).toEqual({ mon: true, ecall: 'inovonics', common: true });
+    expect(proposalScope(d('ble', ['ecall']), [])).toEqual({ mon: false, ecall: 'ble', common: false });
   });
 });
 
