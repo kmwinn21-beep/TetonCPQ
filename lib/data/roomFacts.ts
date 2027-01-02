@@ -14,7 +14,7 @@ import { displayName } from '@/lib/proposal/names';
 import { formatMoney, moneyOf, type MoneyFormat } from '@/lib/money';
 import { SKU, type PriceBook } from '@/lib/pricing/catalog';
 import type { QuoteDraft } from '@/lib/quote/draft';
-import type { ImplementationFacts, PriceCardFact, PricingFacts, ProposalFacts, RoomFacts, RoomSection, SummaryFacts } from '@/lib/resources/site';
+import type { ImplementationFacts, PriceCardFact, PricingFacts, ProposalFacts, RoomFacts, RoomSection } from '@/lib/resources/site';
 import { cardName } from '@/lib/proposal/names';
 import { computeCapex, grossBaseRows, grossSensorRow } from '@/lib/pricing/capex';
 import { bedParts } from '@/lib/proposal/offer';
@@ -82,104 +82,7 @@ export function proposalFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLi
     };
   }
 
-  return { tiles, lines: productRows(draft, book, lines, money), pilot, versionNo, summary: summaryFacts(draft, book, lines, money, f, tiles) };
-}
-
-/** What the Proposal summary's elements show: every total, the lines by community, and both ways to pay. */
-export function summaryFacts(draft: QuoteDraft, book: PriceBook, lines: PriceLine[], money: MoneyFormat, f: ReturnType<typeof headerFigures>, tiles: ProposalFacts['tiles']): SummaryFacts {
-  const $ = (n: number) => formatMoney(money, n);
-  const metrics: SummaryFacts['metrics'] = {};
-  const footOf = (t: ProposalFacts['tiles'][number] | undefined) => [t?.sub, ...(t?.foot ?? []).map((x) => (x.after ? `${x.value} ${x.label}` : `${x.label} ${x.value}`))].filter(Boolean).join(' · ');
-  const tile = (label: string) => tiles.find((t) => t.label === label);
-  const months = f.pilot?.months ?? 0;
-  if (f.pilot) {
-    const t = tiles[0];
-    metrics.pilot = { label: t.label, value: t.value, sub: footOf(t) };
-  }
-  if (f.recurringMonthly > 0) {
-    const t = tiles.find((x) => !x.main && x.label !== 'One-time');
-    metrics.monthly = { label: t?.label ?? 'Monthly recurring', value: $(f.recurringMonthly), sub: footOf(t) };
-    metrics.annual = { label: 'Annual recurring', value: $(f.recurringMonthly * 12), sub: `12 × ${$(f.recurringMonthly)}` };
-  }
-  if (f.oneTime > 0) {
-    const t = tile('One-time');
-    // Install and hardware both: each; one of them: its name.
-    const parts = t?.foot ?? [];
-    metrics.onetime = { label: 'One-time costs', value: $(f.oneTime), sub: parts.length > 1 ? parts.map((x) => `${x.label.replace(/:$/, '')} ${x.value}`).join(' · ') : t?.sub ?? '' };
-  }
-  // The first 12 months of the cash flow: what's billed once in them, and each monthly line's months in them.
-  let once12 = 0;
-  let rec12 = 0;
-  for (const l of lines) {
-    if (l.billing === 'one_time') {
-      if (l.startMonth <= 12) once12 += l.qty * l.unitNet;
-    } else {
-      const end = l.startMonth + (l.termMonths ?? 0) - 1;
-      const m = Math.max(0, Math.min(12, end) - Math.max(1, l.startMonth) + 1);
-      rec12 += m * l.qty * l.unitNet;
-    }
-  }
-  if (once12 + rec12 > 0) metrics.firstyear = { label: 'First-year total', value: $(Math.max(0, once12 + rec12)), sub: `Recurring ${$(Math.max(0, rec12))} + one-time ${$(Math.max(0, once12))}` };
-  metrics.contract = f.type === 'opex' ? { label: 'Total contract value', value: $(f.total), sub: `Over ${plural(f.termMonths, 'month')}` } : { label: 'Total', value: $(f.total), sub: 'Equipment and services' };
-  // Per bed: the monitoring platform's rate once every community is live, against its list price.
-  const kept = lines.filter((l) => !l.pilot && l.phase !== 'pilot' && !l.concessionCode && l.unitNet >= 0 && l.qty > 0);
-  const latest = new Map<string, PriceLine>();
-  for (const l of kept.filter((x) => x.billing === 'monthly')) {
-    const k = `${l.communityPosition}|${l.sku}`;
-    const cur = latest.get(k);
-    if (!cur || l.startMonth > cur.startMonth) latest.set(k, l);
-  }
-  const beds = [...latest.values()].filter((l) => l.sku === SKU.platform);
-  const bedQty = beds.reduce((s, l) => s + l.qty, 0);
-  if (bedQty > 0) {
-    const rate = beds.reduce((s, l) => s + l.qty * l.unitNet, 0) / bedQty;
-    const list = Math.max(...beds.map((l) => l.unitList));
-    const off = list > rate + 0.005 ? Math.round((1 - rate / list) * 100) : 0;
-    metrics.perbed = { label: 'Per bed, per month', value: $(rate), sub: off > 0 ? `List ${$(list)} · ${off}% off` : `${bedQty.toLocaleString()} beds` };
-  }
-  // Rows: each community's latest rate of each recurring product, and its one-time charges, by product.
-  const by = new Map<string, { community: string; name: string; card: string; qty: number; unit: number; monthly: number; oneTime: number }>();
-  const row = (l: PriceLine) => {
-    const k = `${l.communityPosition}|${l.sku}`;
-    const fallback = book[l.sku]?.displayName || book[l.sku]?.name || l.description;
-    const r = by.get(k) ?? { community: l.communityName, name: displayName(draft, l.sku, fallback), card: cardName(draft, l.sku, book[l.sku]?.cardName || book[l.sku]?.name || l.description), qty: 0, unit: l.unitNet, monthly: 0, oneTime: 0 };
-    by.set(k, r);
-    return r;
-  };
-  for (const l of latest.values()) {
-    const r = row(l);
-    r.qty += l.qty;
-    r.monthly += l.qty * l.unitNet;
-    r.unit = l.unitNet;
-  }
-  for (const l of kept.filter((x) => x.billing === 'one_time')) {
-    const r = row(l);
-    if (!r.monthly) {
-      r.qty += l.qty;
-      r.unit = l.unitNet;
-    }
-    r.oneTime += l.qty * l.unitNet;
-  }
-  const totals = { monthly: $([...by.values()].reduce((a, r) => a + r.monthly, 0)), oneTime: $([...by.values()].reduce((a, r) => a + r.oneTime, 0)) };
-  const rows = [...by.values()].map((r) => ({ community: r.community, name: r.name, card: r.card, qty: r.qty, unit: $(r.unit), monthly: r.monthly ? $(r.monthly) : null, oneTime: r.oneTime ? $(r.oneTime) : null }));
-  // Both ways to pay: only where the proposal offers both.
-  let compare: SummaryFacts['compare'] = null;
-  if (draft.presentation === 'both') {
-    try {
-      const o = f.type === 'opex' ? f : headerFigures({ ...draft, presentation: 'opex' }, book);
-      const c = headerFigures({ ...draft, presentation: 'capex' }, book);
-      if (o.recurringMonthly > 0 && c.oneTime > 0)
-        compare = {
-          opex: { value: `${$(o.recurringMonthly)} / month`, sub: o.oneTime > 0 ? `Plus ${$(o.oneTime)} one-time` : 'No hardware to buy' },
-          capex: { value: `${$(c.oneTime)} once`, sub: c.recurringMonthly > 0 ? `Then ${$(c.recurringMonthly)} / month for software and support` : 'Equipment and services' },
-          pick: 'opex',
-        };
-    } catch {
-      compare = null;
-    }
-  }
-  const pilotMonthly = f.pilot && months > 0 ? f.pilot.total / months : 0;
-  return { money, metrics, rows, totals, nums: { monthly: f.recurringMonthly, oneTime: f.oneTime, pilotMonths: months, pilotMonthly }, compare };
+  return { tiles, lines: productRows(draft, book, lines, money), pilot, versionNo };
 }
 
 const INSTALL_SKUS = new Set<string>([SKU.install, SKU.commonAreaSetup]);

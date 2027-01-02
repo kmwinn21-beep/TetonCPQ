@@ -6,8 +6,6 @@
  */
 import { safeUrl } from './model';
 import { pricingBodyOf, type PricingBody } from './pricing';
-import { normalizeBlocks, type SummaryBlock, type SummaryMetric } from './summary';
-import type { MoneyFormat } from '@/lib/money';
 
 export type RoomStyle = 'classic' | 'website';
 export const ROOM_STYLES: RoomStyle[] = ['classic', 'website'];
@@ -93,7 +91,7 @@ export interface SectionBodies {
   /** Mutual action plan: phases of steps either side checks off. */
   plan: { phases: PlanPhase[] };
   /** The shared proposal's totals (and, with lines, what's in it), live from the deal. */
-  proposal: { lines: boolean; blocks: SummaryBlock[] | null };
+  proposal: { lines: boolean };
   /** Where the agreement stands, live from the deal. */
   agreement: { text: string };
   /** The people on the deal: the customer's (from the agreement's people) and Teton's. */
@@ -219,7 +217,7 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
       case 'plan':
         return { phases: phasesOf(o.phases) };
       case 'proposal':
-        return { lines: o.lines !== false, blocks: normalizeBlocks(o.blocks) };
+        return { lines: o.lines !== false };
       case 'agreement':
       case 'qa':
       case 'booking':
@@ -504,22 +502,6 @@ export interface ProposalFacts {
   versionNo: number;
   /** Version N is a draft (the rep's work in progress; only the editor shows one). */
   draft?: boolean;
-  /** What the Proposal summary's elements show (lib/resources/summary). */
-  summary: SummaryFacts;
-}
-/** The figures a Proposal summary's elements show, formatted in the deal's money. */
-export interface SummaryFacts {
-  money: MoneyFormat;
-  /** Each total (missing: not on this deal). */
-  metrics: Partial<Record<SummaryMetric, { label: string; value: string; sub: string }>>;
-  /** After the pilot, community by community: each recurring product's latest rate, and what's billed once. */
-  rows: Array<{ community: string; name: string; card: string; qty: number; unit: string; monthly: string | null; oneTime: string | null }>;
-  /** The rows added up. */
-  totals: { monthly: string; oneTime: string };
-  /** For the payment schedule: per month once live, billed once, and the pilot's length and monthly fee. */
-  nums: { monthly: number; oneTime: number; pilotMonths: number; pilotMonthly: number };
-  /** Both ways to pay, when the proposal offers both. */
-  compare: { opex: { value: string; sub: string }; capex: { value: string; sub: string }; pick: 'opex' | 'capex' } | null;
 }
 /** One unit price from the deal, for a List pricing card. */
 export interface PriceCardFact {
