@@ -562,26 +562,17 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
     o.observe(el);
     return () => o.disconnect();
   }, []);
-  // The stage pill runs from under Deal Room to the Agreement button's right edge (desktop; the tiles load late).
-  const stageBoxRef = useRef<HTMLDivElement>(null);
-  const [stageW, setStageW] = useState<number | null>(null);
-  useEffect(() => {
-    const box = stageBoxRef.current;
-    const row = headerRef.current;
-    if (!box || !row) return;
-    const measure = () => {
-      const end = row.querySelector('[data-tile="Agreement"]') ?? row.querySelector('[data-tile="Deal Room"]');
-      if (!end || !window.matchMedia('(min-width: 640px)').matches) return setStageW(null);
-      const w = Math.round(end.getBoundingClientRect().right - box.getBoundingClientRect().left);
-      setStageW(w > 160 ? w : null);
-    };
-    measure();
-    const ro = new ResizeObserver(measure);
-    ro.observe(row);
-    const mo = new MutationObserver(measure);
-    mo.observe(row, { childList: true, subtree: true });
-    return () => (ro.disconnect(), mo.disconnect());
-  }, []);
+  // The stage pill lives in the Deal panel; its details open under the header, so bring them into view when they open.
+  const toggleStage = () =>
+    setStageOpen((o) => {
+      if (!o)
+        window.setTimeout(() => {
+          const el = document.getElementById('deal-stage-details');
+          const top = el ? el.getBoundingClientRect().top - (headerRef.current?.offsetHeight ?? 0) - 24 : 0;
+          if (el && top < 0) window.scrollTo({ top: window.scrollY + top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+        }, 0);
+      return !o;
+    });
 
   async function viewResults() {
     const snapshot = JSON.stringify(getValues());
@@ -683,10 +674,6 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               {access.archived && <span className="mr-2 inline-flex h-5 items-center rounded-[5px] bg-[#ECEAE6] px-1.5 text-[10.5px] font-bold tracking-wide text-[#5A6270] align-[1px]">ARCHIVED</span>}
               Draft v{draftNo} · <span className={saveState === 'error' || saveState === 'conflict' ? 'bg-teton-red/30 rounded px-1 text-teton-ink' : ''}>{statusText[saveState]}</span>
             </p>
-            {/* The deal's stage, starting under Deal Room (w-0 min-w-full: it never widens the buttons' column). */}
-            <div ref={stageBoxRef} className="mt-2 sm:mt-1 sm:col-start-2 sm:row-start-3 sm:w-0 sm:min-w-full">
-              <StagePill st={stage.data} open={stageOpen} onToggle={() => setStageOpen((o) => !o)} width={stageW} />
-            </div>
             {saveState === 'conflict' && (
               <div role="alert" className="sm:col-span-2 mt-2 flex flex-wrap items-center gap-3 rounded-lg bg-teton-red/30 px-3 py-2 text-sm">
                 <span>This deal was changed in another tab or by someone else since you opened it. Edits made here since then weren’t saved yet, so nothing was overwritten. Keep your changes here (they replace the other version), or reload to see the other version (your unsaved changes here are lost).</span>
@@ -742,7 +729,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
             <p className="w-full text-sm bg-teton-pale-yellow rounded px-2 py-1">Some fields need attention — they’re highlighted below.</p>
           )}
         </header>
-        {/* The stage details, opened from the stage pill in the header. */}
+        {/* The stage details, opened from the stage pill in the Deal panel. */}
         <Collapse open={stageOpen} id="deal-stage-details">
           <div className="mb-3 rounded-2xl border border-[#ECE8DF] bg-white px-3 pb-3 pt-1">
             <DealStages quoteId={initial.quoteId} st={stage.data} saved={saveState === 'saved'} openAgreement={openAgreement} onChanged={() => void stage.reload()} />
@@ -852,6 +839,7 @@ function QuoteEditorBody({ initial, tab, setTab }: { initial: QuoteEditorData; t
               {/* One card: a row per panel, Deal first (each shows its status, and opens in place). */}
               <div className="rounded-[14px] border border-[#ECE8DF] bg-white shadow-sm overflow-hidden [&>.card]:!rounded-none [&>.card]:!border-x-0 [&>.card]:!border-t-0 [&>.card]:!border-b [&>.card]:!border-[#F1EEE7] [&>.card]:!shadow-none [&>.card]:!px-4 [&>.card]:!py-3.5 [&>.card:last-child]:!border-b-0">
               <DealDetailsPanel
+                stage={<StagePill st={stage.data} open={stageOpen} onToggle={toggleStage} />}
                 signedOn={signing.data?.request?.status === 'completed' ? signing.data.request.completedAt : null} quoteId={initial.quoteId} prospectUpdated={!!agreement.data?.open && (agreement.data.open.payload.entity.status === 'updated' || agreement.data.open.payload.signatory.status === 'updated')} />
               <ReadinessPanel onTab={setTab} />
               <SigningCard sg={signing} onOpen={openAgreement} />

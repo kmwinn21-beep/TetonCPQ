@@ -71,7 +71,7 @@ function StatusPills({ d, days }: { d: DealDetails; days: number | null }) {
 }
 const label = 'block text-[10px] font-semibold uppercase tracking-wider text-teton-ui-gray mt-2.5 mb-1';
 
-export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null, tiles }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null; /** Deal Room and Agreement: always shown, under the title. */ tiles?: React.ReactNode }) {
+export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = null, tiles, stage }: { quoteId: number; prospectUpdated?: boolean; signedOn?: string | null; /** Deal Room and Agreement: always shown, under the title. */ tiles?: React.ReactNode; /** The deal's stage pill: always shown, full width under the title row. */ stage?: React.ReactNode }) {
   useTypes();
   const acc = useAccess();
   const mf = useMoney().fmt;
@@ -167,6 +167,7 @@ export function DealDetailsPanel({ quoteId, prospectUpdated = false, signedOn = 
         </TileCompactContext.Provider>
       )}
       </div>
+      {stage && <div className="mt-2.5">{stage}</div>}
       <SheetOrCollapse open={open} onClose={() => setOpen(false)} id="deal-details" title="Deal">
         <div className="pt-2">
           {/* What's done and what's outstanding (display only), above the details. */}

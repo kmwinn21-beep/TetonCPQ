@@ -189,25 +189,22 @@ function DealDetailsCard({ quoteId, name }: { quoteId: number; name: string }) {
       <CardBody id="details">
       <div className="mt-2.5 flex items-center gap-3">
         <span className="grid h-10 w-10 flex-none place-items-center rounded-xl bg-[#E9F0FC] text-[14px] font-extrabold text-[#24589A]" aria-hidden="true">{initials(name)}</span>
-        <div className="min-w-0">
-          <b className="block truncate text-[15px] leading-tight">{name || 'Untitled customer'}</b>
-          <span className="text-[12px] text-[#6B7380]">
-            {where.join(' · ')}
-            {d !== undefined && (
-              <>
-                {where.length ? ' · ' : ''}
-                {d?.hubspotUrl ? (
-                  <a href={d.hubspotUrl} target="_blank" rel="noreferrer" className="inline-block rounded align-[-3px] transition-opacity duration-200 hover:opacity-75 motion-reduce:transition-none" title="Open the deal in HubSpot (new tab)">
-                    <HubSpotLogo />
-                  </a>
-                ) : (
-                  <span className="inline-block align-[-3px] opacity-40 grayscale" title="No HubSpot link yet: add one with Edit">
-                    <HubSpotLogo />
-                  </span>
-                )}
-              </>
-            )}
-          </span>
+        <div className="min-w-0 flex-1">
+          {/* The name wraps; HubSpot stays at the top right of the row. */}
+          <div className="flex items-start gap-3">
+            <b className="min-w-0 flex-1 break-words text-[15px] leading-tight">{name || 'Untitled customer'}</b>
+            {d !== undefined &&
+              (d?.hubspotUrl ? (
+                <a href={d.hubspotUrl} target="_blank" rel="noreferrer" className="mt-px flex-none rounded transition-opacity duration-200 hover:opacity-75 motion-reduce:transition-none" title="Open the deal in HubSpot (new tab)">
+                  <HubSpotLogo />
+                </a>
+              ) : (
+                <span className="mt-px flex-none opacity-40 grayscale" title="No HubSpot link yet: add one with Edit">
+                  <HubSpotLogo />
+                </span>
+              ))}
+          </div>
+          {where.length > 0 && <span className="text-[12px] text-[#6B7380]">{where.join(' · ')}</span>}
         </div>
       </div>
       <p className="mb-1.5 mt-3 text-[10px] font-bold uppercase tracking-[1.2px] text-[#8A919C]">Stakeholders</p>
@@ -487,8 +484,8 @@ function ScopeCard({ draft, stage, canApprove, onApprove }: { draft: QuoteDraft;
  * the header (open / onToggle); the next step is in there. width: the page lines its right edge up with the Agreement
  * button's (unset on phones: as wide as it needs).
  */
-export function StagePill({ st, open, onToggle, width }: { st: StageData | null; open: boolean; onToggle: () => void; width?: number | null }) {
-  if (!st) return <div style={width ? { width } : undefined} className="h-[30px] w-[260px] max-w-full animate-pulse rounded-full border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
+export function StagePill({ st, open, onToggle }: { st: StageData | null; open: boolean; onToggle: () => void }) {
+  if (!st) return <div className="h-[30px] w-full animate-pulse rounded-full border border-[#ECE8DF] bg-white motion-reduce:animate-none" />;
   const v = st.view;
   const cur = v.stages[v.current];
   const sc = st.detail.scoping;
@@ -499,15 +496,14 @@ export function StagePill({ st, open, onToggle, width }: { st: StageData | null;
       ? sc.approval ? (sc.approval.stale ? 'Re-approve scope' : 'Scope approved') : sc.plans > 0 ? 'Scoping' : null
       : cur?.id === 'agreement' && ag.turn ? TURN_LABEL[ag.turn] : null;
   return (
-    <div className="flex min-w-0 items-center text-[13px]">
+    <div className="flex w-full min-w-0 items-center text-[13px]">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={open}
         aria-controls="deal-stage-details"
         title={open ? 'Hide the stage details' : 'Stage details'}
-        style={width ? { width } : undefined}
-        className="flex max-w-full min-w-0 items-center gap-2 rounded-full border border-[#ECE8DF] bg-white py-1 pl-2.5 pr-2.5 hover:border-[#D5D1C7] max-sm:min-h-[36px]"
+        className="flex w-full min-w-0 items-center gap-2 rounded-full border border-[#ECE8DF] bg-white py-1 pl-2.5 pr-2.5 hover:border-[#D5D1C7] max-sm:min-h-[36px]"
       >
         <ol className="flex flex-none items-center gap-[3px]" aria-label={`Stage ${v.current + 1} of ${v.stages.length}`}>
           {v.stages.map((s, i) => {
@@ -524,9 +520,12 @@ export function StagePill({ st, open, onToggle, width }: { st: StageData | null;
           })}
         </ol>
         <span className="truncate font-semibold text-teton-ink">{v.won ? 'Won' : cur?.label}</span>
-        {!v.won && sub && <span className={`${pill} bg-[#E9F0FC] text-[#2F78C8]`}>{sub}</span>}
-        {!v.won && days != null && <span className="whitespace-nowrap text-[#8A919C]">{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
-        <span className={`ml-auto text-[10px] text-[#8A919C] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+        {/* The turn and the days in the stage: at the right, beside the caret. */}
+        <span className="ml-auto flex flex-none items-center gap-2">
+          {!v.won && sub && <span className={`${pill} bg-[#E9F0FC] text-[#2F78C8]`}>{sub}</span>}
+          {!v.won && days != null && <span className="whitespace-nowrap text-[#8A919C]">{days === 0 ? 'today' : `${days} day${days === 1 ? '' : 's'}`}</span>}
+        </span>
+        <span className={`text-[10px] text-[#8A919C] transition-transform duration-200 motion-reduce:transition-none ${open ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
       </button>
     </div>
   );
