@@ -8,7 +8,7 @@ import { createDeal, saveVersion } from './quotes';
 import { linkByToken, saveShareLink, type PublicLink } from './shareLinks';
 import { addResource, getRoom, roomForLink, saveRoom, updateResource } from './dealRooms';
 import { addSection, deleteSection, listSections, reorderSections, updateSection } from './roomSite';
-import { normalizeBody, normalizeSite } from '@/lib/resources/site';
+import { normalizeBody, normalizeSite, ROI_MORE } from '@/lib/resources/site';
 
 let db: Client;
 let dir: string;
@@ -108,8 +108,11 @@ describe('website rooms', () => {
   });
 
   it('ROI snapshot: shows every part and their numbers unless turned off', () => {
-    expect(normalizeBody('roi', {})).toEqual({ text: '', measuring: true, scenarios: true, table: true, label: 'Open the ROI calculator', numbers: 'theirs' });
-    expect(normalizeBody('roi', { measuring: false, table: false, label: '  See the math  ', numbers: 'teton', text: 'Hi' })).toEqual({ text: 'Hi', measuring: false, scenarios: true, table: false, label: 'See the math', numbers: 'teton' });
+    expect(normalizeBody('roi', {})).toEqual({ text: '', measuring: true, scenarios: true, table: true, label: 'Open the ROI calculator', numbers: 'theirs', more: ROI_MORE });
+    // The line beside the button: the rep's words, and empty stays empty.
+    expect((normalizeBody('roi', { more: 'Try yours.' }) as { more: string }).more).toBe('Try yours.');
+    expect((normalizeBody('roi', { more: '' }) as { more: string }).more).toBe('');
+    expect(normalizeBody('roi', { measuring: false, table: false, label: '  See the math  ', numbers: 'teton', text: 'Hi' })).toEqual({ text: 'Hi', measuring: false, scenarios: true, table: false, label: 'See the math', numbers: 'teton', more: ROI_MORE });
     expect(normalizeBody('roi', { numbers: 'other', label: 7 }).numbers).toBe('theirs');
   });
 });

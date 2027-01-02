@@ -102,16 +102,21 @@ export function RoiSnapshot({ s, body, roi, edit }: { s: RoomSection; body: Sect
         <p className="rounded-2xl border border-dashed border-[#C9CDD3] px-5 py-8 text-center text-[14px] leading-relaxed text-[#5A6270]">{edit ? roi?.note ?? 'Loading the calculator…' : roi?.note ?? 'Loading your numbers…'}</p>
       ) : (
         <>
-          <div className="mb-4 flex flex-wrap items-center gap-3">
-            <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[12px] font-semibold ${n ? 'bg-[#E5EEFC] text-[#1F5FB5]' : 'bg-[#F1EEE8] text-[#5A6270]'}`}>
-              <span className={`h-1.5 w-1.5 rounded-full ${n ? 'bg-[#2F7BEA]' : 'bg-[#8A919C]'}`} aria-hidden="true" />
-              {n ? `Showing your numbers · ${n} changed` : `Teton’s ${pg.caseName} case`}
-            </span>
-            {(body.measuring || body.scenarios) && <span className="ml-auto max-sm:hidden">{button}</span>}
-          </div>
           <CalcSections pg={pg} measuring={body.measuring} scenarios={body.scenarios} table={body.table ? 'wide' : false} changed={n > 0} label="Your numbers" tag={false} />
           <div className="mt-4 flex flex-col items-stretch gap-3 rounded-[14px] border border-dashed border-[#D9D4CA] bg-white px-4 py-3 text-center sm:flex-row sm:items-center sm:text-left">
-            <span className="flex-1 text-[13.5px] leading-snug text-[#5A6270]">{n ? 'Change any of your numbers in the calculator, and see how each line is worked out.' : 'Want to try your own numbers? The calculator shows how each line is worked out.'}</span>
+            {edit ? (
+              <textarea
+                aria-label="The line beside the button"
+                value={body.more}
+                rows={2}
+                maxLength={300}
+                placeholder="A line beside the button (optional)"
+                onChange={(e) => set({ more: e.target.value })}
+                className="min-w-0 flex-1 resize-none rounded-[8px] border border-transparent bg-[#FAF8F4] px-2 py-1 text-[13.5px] leading-snug text-[#5A6270] outline-none transition-colors hover:border-[#E3DED4] focus:border-[#3F8CEA] focus:bg-white"
+              />
+            ) : (
+              body.more && <span className="flex-1 whitespace-pre-wrap text-[13.5px] leading-snug text-[#5A6270]">{body.more}</span>
+            )}
             {button}
           </div>
         </>

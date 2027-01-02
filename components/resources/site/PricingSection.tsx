@@ -124,7 +124,6 @@ function Card({ c, body, money, edit, setText, setPrice, setGroups, reset, tools
   const blank = own && !c.name && c.rate == null;
   const disc = body.discount ? discountText(c, body, money) : null;
   const struck = body.strike && c.list != null && c.rate != null && c.list > c.rate + 0.004;
-  const atList = body.strike && !own && c.list != null && c.rate != null && Math.abs(c.list - c.rate) < 0.005;
   const range = c.rate != null && c.rateMax != null && c.rateMax > c.rate + 0.004;
   const per = `${c.unit}${c.recurring ? ' / month' : ''}`;
   const sym = priceText(money, 0).replace(/[0\s.,]/g, '') || '$';
@@ -216,7 +215,6 @@ function Card({ c, body, money, edit, setText, setPrice, setGroups, reset, tools
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
         {disc && <span className="rounded-full bg-[#E4F5EA] px-2 py-0.5 text-[11.5px] font-bold text-[#23774D]">{disc}</span>}
-        {atList && <span className="rounded-full bg-[#F1EEE8] px-2 py-0.5 text-[11.5px] font-semibold text-[#5A6270]">List price</span>}
         {(c.note || edit) && <span className="text-[12.5px] text-[#8A919C]">{T({ k: 'note', v: c.note, label: 'Billing line', placeholder: 'How it’s billed' })}</span>}
       </div>
       {edit && body.strike && c.list == null && own && (

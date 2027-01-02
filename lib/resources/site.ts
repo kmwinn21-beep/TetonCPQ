@@ -119,12 +119,13 @@ export interface SectionBodies {
    * The ROI calculator's Measuring success and ROI scenarios, view only, with a button to the calculator. `numbers`:
    * the prospect's own numbers (once they've changed some) or always Teton's case.
    */
-  roi: { text: string; measuring: boolean; scenarios: boolean; table: boolean; label: string; numbers: 'theirs' | 'teton' };
+  roi: { text: string; measuring: boolean; scenarios: boolean; table: boolean; label: string; numbers: 'theirs' | 'teton'; /** The line beside the calculator button, under the numbers. */ more: string };
   /** The deal's unit prices against list, as cards (lib/resources/pricing). */
   pricing: PricingBody;
 }
 /** The ROI snapshot's button, unless the rep words it otherwise. */
 export const ROI_LABEL = 'Open the ROI calculator';
+export const ROI_MORE = 'Want to try your own numbers? The calculator shows how each line is worked out.';
 /** Sections whose content comes from the deal. */
 export const LIVE_TYPES: ReadonlySet<SectionType> = new Set(['proposal', 'roi', 'pricing', 'agreement', 'people', 'qa', 'booking', 'implementation']);
 export type RoomSection = {
@@ -144,9 +145,9 @@ export const SECTION_TYPES: Array<{ type: SectionType; name: string; hint: strin
   { type: 'cta', name: 'Call to action', hint: 'One clear next step with a button', title: 'Ready for next steps?' },
   { type: 'plan', name: 'Mutual action plan', hint: 'Phases, steps, owners and dates both sides can check off', title: 'Our plan together' },
   { type: 'implementation', name: 'Implementation plan', hint: 'Your timeline, stages and who’s needed, from the deal’s inputs, plus your own text', title: 'Your implementation plan' },
-  { type: 'proposal', name: 'Proposal summary', hint: 'Live totals and products from the shared proposal', title: 'Your proposal at a glance' },
-  { type: 'pricing', name: 'List pricing', hint: 'Each product’s rate per unit, with the list price struck through; every word editable', title: 'Your pricing, per unit' },
-  { type: 'roi', name: 'ROI snapshot', hint: 'Your calculator’s annual return and scenarios, with a button to the full calculator', title: 'Your return on Teton' },
+  { type: 'proposal', name: 'Proposal summary', hint: 'Live totals and products from the shared proposal', title: '{customer}’s Proposal Summary' },
+  { type: 'pricing', name: 'List pricing', hint: 'Each product’s rate per unit, with the list price struck through; every word editable', title: 'Pricing Overview' },
+  { type: 'roi', name: 'ROI snapshot', hint: 'Your calculator’s annual return and scenarios, with a button to the full calculator', title: 'Projected Return on Teton Investment' },
   { type: 'agreement', name: 'Agreement status', hint: 'Where each agreement document stands, live', title: 'Agreement' },
   { type: 'people', name: 'Stakeholders', hint: 'Who’s involved on both sides, with titles', title: 'Who’s involved' },
   { type: 'qa', name: 'Questions', hint: 'The prospect asks here; you’re told and answer from Teton', title: 'Questions and answers' },
@@ -239,7 +240,7 @@ export function normalizeBody<T extends SectionType>(type: T, v: unknown): Secti
         return { resourceIds: list, sectionIds: secs, order: pickOrder(o.order, list, secs), notes, text: line(o.text, 160) };
       }
       case 'roi':
-        return { text: str(o.text, 1200), measuring: o.measuring !== false, scenarios: o.scenarios !== false, table: o.table !== false, label: line(o.label, 40) || ROI_LABEL, numbers: o.numbers === 'teton' ? 'teton' : 'theirs' };
+        return { text: str(o.text, 1200), measuring: o.measuring !== false, scenarios: o.scenarios !== false, table: o.table !== false, label: line(o.label, 40) || ROI_LABEL, numbers: o.numbers === 'teton' ? 'teton' : 'theirs', more: typeof o.more === 'string' ? str(o.more, 300) : ROI_MORE };
       case 'pricing':
         return pricingBodyOf(o);
       case 'implementation':
@@ -429,7 +430,7 @@ export function fillBody(s: RoomSection, customer: string): RoomSection {
     case 'layout':
       return { ...s, body: { rows: s.body.rows.map((r) => ({ ...r, blocks: r.blocks.map((b) => ({ ...b, title: fillCustomer(b.title, customer), text: fillCustomer(b.text, customer) })) })) } };
     case 'roi':
-      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer) } };
+      return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), more: fillCustomer(s.body.more, customer) } };
     case 'pricing':
       return { ...s, body: { ...s.body, text: fillCustomer(s.body.text, customer), capexText: fillCustomer(s.body.capexText, customer) } };
     case 'implementation':
